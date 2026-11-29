@@ -6,6 +6,7 @@ urlpatterns = [
     path("", views.home, name="genetics_home"),
     path("vyzkum/export/", views.research_export, name="genetics_research_export"),
     path("navod/", setup_views.guide, name="genetics_guide"),
+    path("navod/<slug:slug>/", setup_views.guide_chapter, name="genetics_guide_chapter"),
     path("nastaveni/garanti/", setup_views.setup_guarantors, name="genetics_setup_guarantors"),
     path("nastaveni/karty/", setup_views.setup_cards, name="genetics_setup_cards"),
     path("nastaveni/panel/", setup_views.setup_panel, name="genetics_setup_panel"),

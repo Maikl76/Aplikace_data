@@ -383,6 +383,12 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .krok-cislo { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem;
   border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong);
   font-weight: 600; font-size: .8rem; flex: none; }
+/* Průvodce genetikou: čísla značek – stejná barva jako na snímcích (demo/navod/navod.js). */
+.navod-cislo { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem;
+  border-radius: 999px; background: #e8590c; color: #fff; font-weight: 700; font-size: .75rem;
+  flex: none; margin-top: .05rem; }
+.navod-snimek { display: block; width: 100%; height: auto; border-radius: .6rem;
+  border: 1px solid var(--border); }
 .sloupec-radek { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .5rem 1rem;
   align-items: start; padding: .7rem 0; border-top: 1px solid var(--border); }
 .sloupec-radek.prirazeno { background: linear-gradient(90deg, var(--accent-soft), transparent 60%); }

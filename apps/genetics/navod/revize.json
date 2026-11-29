@@ -1,0 +1,160 @@
+{
+  "slug": "revize",
+  "poradi": 4,
+  "nazev": "Revize a schválení karty",
+  "kratce": "Úkoly karty po jednom, návrh AI, souhrn a schválení garantem.",
+  "uvod": "Karta převzatá z podkladů je jen návrh. Do zprávy se z ní smí psát až po revizi a schválení. Úkoly revize vznikají samy z obsahu karty: značky [OVĚŘIT …] a [DOPLNIT …] v textech, revizní záznamy z podkladů a chybějící texty. Laborant nebo metodik je prochází po jednom a každé rozhodnutí odůvodní; garant oblasti pak kartu schválí ze souhrnu.",
+  "role": {
+    "laborantka": "Laborant nebo metodik",
+    "garant": "Garant oblasti"
+  },
+  "kroky": [
+    {
+      "id": "prehled",
+      "vyrez": [{"prvek": "h1"}],
+      "nazev": "Přehled: co je rozpracované",
+      "jako": "laborantka",
+      "url": "/genetika/revize/",
+      "text": [
+        "Genetika → Revize a schválení. Nahoře je postup ve třech krocích – připravit, poslat garantovi, garant schválí – a tlačítko, které vás vrátí k naposledy rozpracované kartě.",
+        "Blokující úkoly musí být vyřešené dřív, než jde karta ke garantovi. Úkoly k doplnění (např. značka v odborném textu, který klient nevidí) schválení neblokují a dají se vyřešit později."
+      ],
+      "znacky": [
+        {"tlacitko": "Pokračovat: CYP1A2", "popis": "Pokračovat tam, kde jste skončili – otevře první nevyřešený úkol rozpracované karty."},
+        {"radek": "CYP1A2 / rs762551", "popis": "Karta v revizi: kolik úkolů blokuje schválení, kolik je jen k doplnění a jak daleko revize je."},
+        {"napis": "1 z 15 připraveno", "popis": "Návrhy AI: kolik úkolů karty už má návrh k posouzení. Tlačítkem Připravit je necháte připravit pro celou kartu."},
+        {"radek": "ACTN3 / rs1815739", "popis": "Karta, které už nic nezbývá – ze souhrnu ji pošlete garantovi."}
+      ]
+    },
+    {
+      "id": "ukol-text",
+      "vyrez": [{"prvek": "h1"}],
+      "nazev": "Úkol: text se značkou k ověření",
+      "jako": "laborantka",
+      "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol=text:genotyp:23:client_text",
+      "text": [
+        "Každá věta, která jde ke klientovi, musí mít oporu ve zdroji. Úkol ukazuje text, jak je v kartě teď, se zvýrazněnou značkou, původní znění z podkladů a zdroje, o které se text opírá – i s hlavním zjištěním a omezeními z knihovny článků.",
+        "Řešení vyberete tlačítkem; u každého je náhled, jak bude text vypadat. Rozhodnutí se zapíše do historie karty s vaším jménem. Úkol jde i přeskočit – zůstane ve frontě."
+      ],
+      "znacky": [
+        {"prvek": "mark", "popis": "Značka k ověření přímo v textu: tvrzení se opírá o zdroje S3 a S6 a čeká na ověření."},
+        {"napis": "Původní znění z podkladů", "popis": "Původní znění z Wordu s podklady – pro srovnání."},
+        {"tlacitko": "Připravit návrhy pro celou kartu", "popis": "Návrh AI si můžete nechat připravit pro celou kartu, nebo jen pro tento úkol (další krok)."},
+        {"tlacitko": "Ověřeno ve zdroji – ponechat text", "popis": "Zdroj tvrzení dokládá: značka zmizí, text i štítky zdrojů zůstanou."},
+        {"tlacitko": "Vyřadit věty se značkou", "popis": "Tvrzení nejde doložit: věty se značkou z karty zmizí – náhled ukazuje, co zbude."},
+        {"tlacitko": "Upravit text", "popis": "Text přepsat vlastními slovy – s povinným odůvodněním, např. podle kterého zdroje."},
+        {"prvek": "div.mb-3:has-text(\"Guest 2018 – kofein\")", "popis": "Zdroj S3 s hlavním zjištěním a omezeními z knihovny článků – proti němu se ověřuje."}
+      ]
+    },
+    {
+      "id": "navrh-ai",
+      "vyrez": [{"prvek": "h1"}, {"tlacitko": "Odmítnout"}],
+      "nazev": "Návrh AI: posoudit a přijmout",
+      "jako": "laborantka",
+      "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol=text:genotyp:24:client_text",
+      "text": [
+        "Návrh AI vzniká jen z obsahu karty, knihovny článků a PubMedu a nic sám neschvaluje. Ukazuje navržené řešení, nový text, zdůvodnění se zdroji a co před přijetím zkontrolovat.",
+        "Přijetím rozhodujete vy: do historie karty se zapíše vaše jméno i to, že šlo o návrh AI. Návrh s výhradou kontroly jedním klikem přijmout nejde, a když se text karty mezitím změní, návrh propadne.",
+        "Návrh na snímku je ukázka pro průvodce, ověřená proti zdroji S3 (Guest 2018)."
+      ],
+      "znacky": [
+        {"napis": "upravit text", "presne": true, "popis": "Navržené řešení a jistota modelu."},
+        {"prvek": "xpath=//div[normalize-space()='Text po přijetí']/following-sibling::*[1]", "popis": "Text karty po přijetí: značka zmizela, výrok o výkonu je upřesněný podle zdroje S3."},
+        {"prvek": "p:has-text(\"Proč:\")", "popis": "Zdůvodnění se zdroji karty; pod ním, co před přijetím zkontrolovat."},
+        {"tlacitko": "Přijmout návrh", "popis": "Přijmout jedním klikem – text se změní a do historie se zapíše vaše jméno i to, že šlo o návrh AI."},
+        {"tlacitko": "Upravit návrh", "popis": "Návrh upravit před přijetím, převzít jen zdůvodnění, nebo ho odmítnout a vyřešit úkol ručně."}
+      ],
+      "akce": [
+        {"klik": {"tlacitko": "Přijmout návrh"}, "popis": "Přijato – aplikace rovnou otevře další úkol karty."}
+      ]
+    },
+    {
+      "id": "revizni-zaznam",
+      "vyrez": [{"prvek": "h1"}, {"tlacitko": "Přeskočit"}],
+      "nazev": "Úkol: revizní záznam",
+      "jako": "laborantka",
+      "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol={ukol_guest}",
+      "text": [
+        "Revizní záznamy přišly s podklady: co recenzent považuje za sporné nebo nedoložené. U záznamu s navrženým zněním volíte mezi původním a navrženým textem; u záznamu-úkolu potvrdíte, jak jste ho vyřešili.",
+        "Každé rozhodnutí potřebuje odůvodnění a zapíše se s vaším jménem a datem – garant ho pak uvidí v souhrnu."
+      ],
+      "znacky": [
+        {"prvek": "xpath=//div[normalize-space()='Co je potřeba udělat']/following-sibling::*[1]", "popis": "Co recenzent požaduje – tady ověřit dávky a velikost účinku ve studii Guest 2018."},
+        {"napis": "Upravit kartu v kroku Zdroje a důkazy", "popis": "Když úkol znamená změnu jinde v kartě, upravíte ji v průvodci kartou a vrátíte se sem zaznamenat rozhodnutí."},
+        {"prvek": "#duvod", "popis": "Odůvodnění je povinné – vyberte hotovou větu nad polem, nebo napište vlastní."},
+        {"tlacitko": "Hotovo – karta upravena", "popis": "Rozhodnutí: hotovo (karta upravena), ponechat beze změny, nebo vyřadit z karty."}
+      ]
+    },
+    {
+      "id": "souhrn",
+      "vyrez": [{"prvek": "h1"}],
+      "nazev": "Souhrn karty a odeslání garantovi",
+      "jako": "laborantka",
+      "url": "/genetika/revize/karta/{karta_actn3}/souhrn/",
+      "text": [
+        "Když kartě nezbývá žádný blokující úkol, souhrn ukáže, jak ji uvidí sportovec, co se změnilo proti podkladům a všechna rozhodnutí revize. Odtud ji jedním tlačítkem pošlete garantovi.",
+        "Na snímku je karta ACTN3: texty pro genotypy převzaté z revidované verze v0.2 nic nevyvozují o síle, výbušnosti ani vhodném sportu – přesně to hlídá omezení interpretace."
+      ],
+      "znacky": [
+        {"napis": "Všechny blokující úkoly jsou vyřešené", "popis": "Stav karty. Dokud zbývá blokující úkol, poslat garantovi nejde."},
+        {"karta": "Jak to uvidí sportovec", "popis": "Přesně ty texty, které půjdou do zprávy: texty pro genotypy, omezení interpretace a doporučení."},
+        {"karta": "Co se změnilo", "popis": "Původní znění z podkladů a nové znění vedle sebe."},
+        {"karta": "Rozhodnutí v revizi", "popis": "Každé rozhodnutí revize s odůvodněním, jménem a datem."},
+        {"tlacitko": "Poslat garantovi", "popis": "Poslat garantovi – karta přejde do stavu V revizi a garant ji uvidí ve svém přehledu."}
+      ],
+      "akce": [
+        {"klik": {"tlacitko": "Poslat garantovi"}, "popis": "Odesláno – teď je řada na garantovi."}
+      ]
+    },
+    {
+      "id": "garant-prehled",
+      "nazev": "Garant: karta čeká na schválení",
+      "jako": "garant",
+      "url": "/genetika/revize/",
+      "text": [
+        "Garant oblasti (nastavuje ho správce v Genetika → krok Garanti) vidí v přehledu revize navíc karty, které čekají na jeho schválení. Schvalovat může jen garant oblasti, do které karta patří."
+      ],
+      "znacky": [
+        {"karta": "Čeká na vaše schválení", "popis": "Karty vaší oblasti, které čekají na schválení."},
+        {"tlacitko": "Otevřít souhrn ke schválení", "popis": "Schvaluje se ze souhrnu – úkoly znovu procházet nemusíte."},
+        {"radek": "ACTN3 / rs1815739", "popis": "V seznamu karet má karta stav „čeká na garanta“."}
+      ],
+      "akce": [
+        {"klik": {"tlacitko": "Otevřít souhrn ke schválení"}, "popis": "Garant otevře souhrn karty."}
+      ]
+    },
+    {
+      "id": "garant-schvaleni",
+      "vyrez": [{"karta": "Další krok"}],
+      "nazev": "Garant: schválit, nebo vrátit s připomínkou",
+      "jako": "garant",
+      "url": "/genetika/revize/karta/{karta_actn3}/souhrn/",
+      "text": [
+        "Garant vidí stejný souhrn jako připravující: jak kartu uvidí sportovec, co se změnilo a všechna rozhodnutí s odůvodněním. Kartu schválí, nebo ji vrátí s připomínkou.",
+        "Schválené znění je neměnné a od té chvíle jediné, které smí do zpráv. Vrácená karta dostane připomínku jako nový úkol a projde revizí znovu."
+      ],
+      "znacky": [
+        {"karta": "Rozhodnutí v revizi", "popis": "Garant vidí každé rozhodnutí s odůvodněním – kdo a proč."},
+        {"tlacitko": "Schválit kartu", "popis": "Schválit: znění se uzamkne a od teď jen ono smí do zpráv. Další změna je nová verze karty."},
+        {"tlacitko": "Vrátit k úpravě", "popis": "Vrátit s připomínkou – ta se připravujícímu objeví jako nový úkol karty."}
+      ],
+      "akce": [
+        {"klik": {"tlacitko": "Schválit kartu"}, "popis": "Karta je schválená."}
+      ]
+    },
+    {
+      "id": "schvaleno",
+      "nazev": "Schválená karta",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_actn3}/",
+      "text": [
+        "Do zprávy jde jen schválená karta; dokud schválená není, je varianta ve zprávě „bez interpretace“. Schválené znění už nikdo nepřepíše – každá další změna je nová verze, která projde revizí a schválením znovu. Vydané zprávy se tím nemění."
+      ],
+      "znacky": [
+        {"napis": "schválil Karel Vzorový", "popis": "Karta je schválená – kdo a kdy ji schválil."},
+        {"napis": "Verze: v1", "popis": "Verze karty: původní znění z podkladů zůstává ke čtení, platí schválená v2."},
+        {"tlacitko": "Nová verze k revizi", "popis": "Další změna je nová verze karty – projde revizí a schválením znovu."}
+      ]
+    }
+  ]
+}

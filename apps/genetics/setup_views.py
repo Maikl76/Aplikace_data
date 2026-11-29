@@ -203,4 +203,26 @@ def setup_panel(request):
 
 @login_required
 def guide(request):
-    return render(request, "genetics/guide.html", {"steps": setup_steps(request.user)})
+    from . import guide_content
+
+    return render(request, "genetics/guide.html", {"steps": setup_steps(request.user),
+                                                   "kapitoly": guide_content.chapters()})
+
+
+@login_required
+def guide_chapter(request, slug):
+    """Kapitola průvodce: kroky se snímky a očíslovanými značkami (ukázková data)."""
+    from django.http import Http404
+
+    from . import guide_content
+
+    data = guide_content.chapter(slug)
+    if data is None:
+        raise Http404("Kapitola průvodce neexistuje.")
+    chapters = guide_content.chapters()
+    i = [c["slug"] for c in chapters].index(data["slug"])
+    return render(request, "genetics/guide_chapter.html", {
+        "chapter": data, "chapters": chapters,
+        "prev": chapters[i - 1] if i > 0 else None,
+        "next": chapters[i + 1] if i + 1 < len(chapters) else None,
+    })
