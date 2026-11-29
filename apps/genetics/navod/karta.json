@@ -1,0 +1,221 @@
+{
+  "slug": "karta",
+  "poradi": 3,
+  "nazev": "Genová karta",
+  "kratce": "Nová karta, průvodce kartou v osmi krocích, zdroje a důkazy, kontrola před schválením.",
+  "uvod": "Karta je oficiální stanovisko laboratoře k jedné variantě: co gen dělá, co znamená každý genotyp pro klienta, jaká doporučení z toho plynou a proč, co se říkat nesmí a odkud to víme. Vzniká v aplikaci – kartu založí správce a garant ji projde průvodcem kartou v osmi krocích.",
+  "role": {
+    "spravce": "Správce",
+    "garant": "Garant oblasti"
+  },
+  "kroky": [
+    {
+      "id": "nova",
+      "nazev": "Nová karta",
+      "jako": "spravce",
+      "url": "/genetika/karta/nova/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Nová karta založí variantu: gen, rsID, oblast (podle ní se najde garant, který kartu schvaluje) a genotypy přesně tak, jak je bude psát laboratoř. Vznikne varianta, návrh karty v1 a položka panelu; dál vede průvodce kartou.",
+        "Zdroj frekvencí genotypů je povinný, když karta frekvence uvádí – konkrétní soubor a odkaz."
+      ],
+      "znacky": [
+        {
+          "prvek": "label:has(input[name=rsid])",
+          "popis": "Gen a rsID – identita varianty."
+        },
+        {
+          "prvek": "label:has(select[name=domain])",
+          "popis": "Oblast: podle ní se najde garant, který kartu schvaluje."
+        },
+        {
+          "prvek": "label:has(input[name=genotypes])",
+          "popis": "Genotypy přesně jak je píše laboratoř; jiné zápisy (např. RR = CC) patří do pole pod tím."
+        },
+        {
+          "prvek": "label:has(input[name=frequency_source])",
+          "popis": "Zdroj frekvencí: konkrétní soubor a odkaz – povinný, když karta frekvence uvádí."
+        },
+        {
+          "tlacitko": "Založit kartu a pokračovat",
+          "popis": "Založí variantu, návrh karty a položku panelu a otevře průvodce kartou."
+        }
+      ]
+    },
+    {
+      "id": "pruvodce",
+      "nazev": "Průvodce kartou: osm kroků",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/upravit/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Průvodce vede osmi kroky: varianta → co gen dělá → texty pro genotypy → doporučení s důvody → kontext z dotazníku → co zpráva říkat nesmí → zdroje a důkazy → kontrola a schválení. U každého kroku je stav z dat a Další krok vede na první nedokončený.",
+        "Pod kroky jsou revizní priority a revizní záznamy z podkladů – rozhodnou se v kroku 8 najednou, nebo po jednom v revizi krok za krokem."
+      ],
+      "znacky": [
+        {
+          "karta": "Kroky karty",
+          "popis": "Osm kroků karty se stavem; Upravit otevře krok."
+        },
+        {
+          "tlacitko": "Další krok",
+          "popis": "První nedokončený krok karty."
+        },
+        {
+          "karta": "Revizní záznamy k rozhodnutí",
+          "popis": "Revizní záznamy z podkladů, které čekají na rozhodnutí."
+        },
+        {
+          "tlacitko": "Revize krok za krokem",
+          "popis": "Totéž po jednom úkolu – kapitola Revize a schválení."
+        }
+      ]
+    },
+    {
+      "id": "genotypy",
+      "nazev": "Krok 3: texty pro genotypy",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/upravit/genotypy/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Text pro každý genotyp – pro klienta povinně (co studie u genotypu popisují a co z výsledku určit nejde), odborně volitelně. Text pro klienta jde do zprávy doslova; nahoře je připomínka, které výroky se v něm objevit nesmí (např. „jste rychlý metabolizér“), a u každého genotypu původní znění z podkladů.",
+        "Frekvence genotypu smí být jen se zdrojem: konkrétní soubor a populace s odkazem (např. gnomAD v4, Evropané). Klient frekvence ve zprávě nevidí."
+      ],
+      "znacky": [
+        {
+          "napis": "Text jde do zprávy doslova.",
+          "popis": "Připomínka kroku: text jde do zprávy doslova; pod ní výroky, které se objevit nesmí."
+        },
+        {
+          "prvek": "input[name=freq_AA]",
+          "popis": "Frekvence genotypu s populací."
+        },
+        {
+          "prvek": "textarea[name=text_AA]",
+          "popis": "Text pro klienta – povinný; jde do zprávy doslova."
+        },
+        {
+          "prvek": "label:has(input[name=frequency_source])",
+          "popis": "Zdroj frekvencí – povinný, jakmile karta frekvence uvádí."
+        },
+        {
+          "tlacitko": "Uložit a dál",
+          "popis": "Uložit a pokračovat krokem Doporučení s důvody."
+        }
+      ]
+    },
+    {
+      "id": "zdroje",
+      "nazev": "Krok 7: zdroje",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/upravit/zdroje/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Každé tvrzení v kartě má mít zdroj. Zdroje mají štítky S1, S2… – na ně se odkazují texty karty – a citaci s autory, názvem, časopisem a rokem. Zdroj se propojí s článkem v knihovně; v revizi pak ukáže i hlavní zjištění a omezení."
+      ],
+      "znacky": [
+        {
+          "napis": "Zdroje (literatura)",
+          "presne": true,
+          "popis": "Zdroje karty se štítky S1, S2…"
+        },
+        {
+          "prvek": "select:has-text(\"Guest N (2018)\")",
+          "popis": "Propojení se článkem v knihovně – v revizi pak hlavní zjištění a omezení."
+        },
+        {
+          "prvek": "textarea:has-text(\"Guest, N.\"), input[value^=\"Guest, N.\"]",
+          "popis": "Citace zdroje S3: autoři, název, časopis, rok."
+        }
+      ]
+    },
+    {
+      "id": "dukazy",
+      "nazev": "Krok 7: důkazy a přípustné závěry",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/upravit/zdroje/",
+      "text": [
+        "Řádek důkazů (E01, E02…) říká, co zdroj dokládá, jaká má omezení a co z něj smí do zprávy: znak, zdroje, podklad a omezení (co studie ukazují a na jakém vzorku) a použití ve zprávě."
+      ],
+      "znacky": [
+        {
+          "napis": "Důkazy a přípustné závěry",
+          "presne": true,
+          "popis": "Řádky důkazů E01, E02…"
+        },
+        {
+          "prvek": "textarea:has-text(\"Guest 2018: 10km\"), input[value^=\"Guest 2018: 10km\"]",
+          "popis": "Podklad a omezení: co studie ukazují a na jakém vzorku – i se značkami k ověření."
+        },
+        {
+          "prvek": "textarea:has-text(\"Populační asociace\"), input[value^=\"Populační asociace\"]",
+          "popis": "Použití ve zprávě: jen populační asociace („v některých studiích“), žádná predikce účinku u klienta ani dávka podle genotypu."
+        }
+      ]
+    },
+    {
+      "id": "kontrola",
+      "nazev": "Karta a kontrola před schválením",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Čitelná verze karty se vším, co obsahuje. Nahoře je kontrola před schválením: co schválení blokuje (značky k ověření v textech pro klienta, nerozhodnuté revizní záznamy) a co je jen k doplnění (např. značky v řádcích důkazů). Dokud něco blokuje, schválit kartu nejde.",
+        "Odtud jde karta k revizi garantovi (kapitola Revize a schválení). Kartu, která se nemá používat, správce vyřadí."
+      ],
+      "znacky": [
+        {
+          "karta": "Kontrola před schválením",
+          "popis": "Kontrolní seznam: co kartě ještě chybí ke schválení."
+        },
+        {
+          "tlacitko": "Upravit",
+          "popis": "Průvodce kartou."
+        },
+        {
+          "tlacitko": "Poslat k revizi garantovi",
+          "popis": "Karta jde garantovi ke schválení."
+        }
+      ]
+    },
+    {
+      "id": "interakce",
+      "nazev": "Kombinace s variantou na kartě",
+      "jako": "garant",
+      "url": "/genetika/karta/{karta_cyp1a2}/",
+      "text": [
+        "Na kartě jsou i všechny kombinace (interakce), ve kterých varianta je – i ty z jiných karet. Hypotézy posuzuje a schvaluje správce v Interakcích variant; do zprávy se kombinace nedostávají a s variantou mimo panel je nelze vyhodnotit."
+      ],
+      "znacky": [
+        {
+          "karta": "Navržené interakce a kombinace",
+          "popis": "Kombinace s touto variantou a jejich stav."
+        },
+        {
+          "tlacitko": "Nová kombinace",
+          "popis": "Založit kombinaci s touto variantou."
+        }
+      ]
+    }
+  ]
+}

@@ -42,7 +42,7 @@ def chapters() -> list[dict]:
         data = _read(path)
         n = len(data["kroky"])
         out.append({"slug": data["slug"], "nazev": data["nazev"], "kratce": data["kratce"],
-                    "poradi": data["poradi"],
+                    "poradi": data["poradi"], "video": data.get("video", ""),
                     "kroku": f"{n} {plural(n, 'krok', 'kroky', 'kroků')}"})
     return sorted(out, key=lambda c: (c["poradi"], c["slug"]))
 

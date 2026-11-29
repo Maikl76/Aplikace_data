@@ -15,9 +15,15 @@ jsou smyšlené.
 ## Vyrobení
 
 ```bash
-bash demo/navod/vyrobit.sh revize            # snímky → static/navod/genetika/revize-*.webp
-NAVOD_VEN=~/videa bash demo/navod/vyrobit.sh revize --video   # navíc ~/videa/genetika-revize.mp4
+bash demo/navod/vyrobit.sh revize                 # snímky → static/navod/genetika/revize-*.webp
+bash demo/navod/vyrobit.sh karta zprava           # víc kapitol nad jednou připravenou databází
+NAVOD_VEN=~/videa bash demo/navod/vyrobit.sh vse --video   # všechny kapitoly i s videi
 ```
+
+Videa se jmenují `genetika-<pořadí>-<kapitola>.mp4` (např. `genetika-4-revize.mp4`),
+takže se v pořadí kapitol i seřadí. Kapitola s `"ai": false` (zpráva) běží
+s vypnutou AI – souhrn zprávy napíše šablona; ostatní mají AI „zapnutou“ jen kvůli
+panelu návrhů v revizi (model nikam nevolá, ukázkový návrh připraví `priprava.py`).
 
 Potřebuje Python prostředí aplikace, Node s Playwrightem (Chromium)
 a ffmpeg s kodeky libwebp a libx264. Snímky patří do repozitáře
@@ -46,7 +52,9 @@ a značkou – upravte kapitolu.
 ```
 
 - `jako` – účet z `priprava.py` (`spravce`, `laborantka`, `garant`); `role` ho popíše.
-- `{…}` v adrese – cíle, které zapíše `priprava.py` (pk karet, klíče úkolů).
+- `{…}` v adrese – cíle, které zapíše `priprava.py` (pk karet, sportovců a zprávy, klíče úkolů).
+  Stav pro kapitolu připraví `priprava.py` podle `$NAVOD_KAPITOLA` (např. schválená ACTN3,
+  ověřený vzorek a koncept zprávy pro kapitolu Zpráva).
 - Prvek se hledá jedním z klíčů: `tlacitko` (tlačítko či odkaz podle textu),
   `radek` (řádek tabulky s textem), `karta` (karta s nadpisem), `napis`
   (text; `"presne": true` pro přesnou shodu) nebo `prvek` (selektor Playwrightu).
@@ -54,6 +62,8 @@ a značkou – upravte kapitolu.
 - `vyrez` – co má být na snímku navíc vidět (bez značky), např. název karty.
 - `akce` – kliknutí po snímku, které posune stav pro další krok (přijmout návrh,
   poslat garantovi, schválit).
+- `"video": "https://…"` (nepovinné, u kapitoly) – odkaz na video kapitoly na
+  fakultním úložišti; stránka kapitoly i úvod návodu pak ukážou tlačítko.
 
 Novou kapitolu přidáte souborem v `apps/genetics/navod/`, případným
 doplněním stavu v `priprava.py` a spuštěním `vyrobit.sh`; v aplikaci se

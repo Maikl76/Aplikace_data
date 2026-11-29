@@ -1,0 +1,115 @@
+{
+  "slug": "zprava",
+  "poradi": 6,
+  "nazev": "Genetická zpráva",
+  "kratce": "Koncept ze schválených karet, oblasti ve třech krocích, kontrola, vydání a celá zpráva.",
+  "uvod": "Zprávu aplikace složí sama a nic nevymýšlí: cíl klienta → genotypy → oblasti, každá ve třech krocích (co víme → co z toho lze vyvodit → další krok) → doporučení s důvody → co změřit podle cíle → omezení a zdroje. Diagnostik ji zkontroluje a vydá; sportovec ji vidí v portálu.",
+  "ai": false,
+  "role": {
+    "laborantka": "Laborant / diagnostik"
+  },
+  "kroky": [
+    {
+      "id": "sestavit",
+      "nazev": "Sestavit koncept",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec}/",
+      "text": [
+        "Z ověřeného vzorku sestavíte koncept – pro sportovce, nebo pro lékaře. Text pro genotyp je doslova ze schválené karty; bez schválené karty zůstane varianta bez interpretace. Trenér genetickou zprávu nedostává."
+      ],
+      "znacky": [
+        {"karta": "Genetická zpráva", "popis": "Koncepty a vydané zprávy sportovce."},
+        {"prvek": "select[name=pro]", "popis": "Pro koho: sportovec, nebo lékař."},
+        {"tlacitko": "Sestavit koncept", "popis": "Složí koncept z ověřeného vzorku, dotazníku a schválených karet."}
+      ]
+    },
+    {
+      "id": "koncept",
+      "nazev": "Koncept: postup a souhrn",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Koncept má vlastní postup: koncept → souhrn → doporučení → kontrola → vydání → předání.",
+        "Souhrn nahoře je jediné místo pro jazykový model – a i ten se kontroluje. V ukázce je model vypnutý, souhrn napsala šablona."
+      ],
+      "znacky": [
+        {"karta": "Postup zprávy", "popis": "Postup zprávy se stavem; Další krok vede na první nedokončený."},
+        {"karta": "Souhrn", "popis": "Souhrn – jediné místo pro jazykový model; dá se upravit."},
+        {"tlacitko": "Otevřít celou zprávu", "popis": "Zpráva tak, jak ji dostane sportovec."}
+      ]
+    },
+    {
+      "id": "genotypy",
+      "nazev": "Genotypy a karty",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/",
+      "text": [
+        "Genotypy vzorku s oblastí, kvalitou a kartou – schválenou verzí, ze které text pochází, nebo „bez interpretace“, když karta schválená není."
+      ],
+      "znacky": [
+        {"karta": "Genotypy (", "popis": "Všechny genotypy vzorku i s kartou, ze které text pochází."},
+        {"radek": "ACTN3", "popis": "ACTN3: text ze schválené karty v2."},
+        {"radek": "ACE", "popis": "ACE: karta zatím neschválená – zpráva o variantě nic netvrdí."}
+      ]
+    },
+    {
+      "id": "oblast",
+      "nazev": "Oblast ve třech krocích",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/",
+      "vyrez": [{"karta": "Výkon a trénink"}],
+      "text": [
+        "Každá oblast ve třech krocích: co víme (laboratorní nález, odpověď v dotazníku, měření z testování) → co z toho lze vyvodit (text doslova ze schválené karty) → další krok.",
+        "Měření ukáže zpráva podle přepínače na stránce Genetika – nikdy jako potvrzení genu."
+      ],
+      "znacky": [
+        {"napis": "Co víme", "presne": true, "popis": "Co víme: laboratorní nález a měření z testování."},
+        {"napis": "Co z toho lze vyvodit", "popis": "Co z toho lze vyvodit: text doslova ze schválené karty (ACTN3, karta v2)."},
+        {"napis": "Další krok", "presne": true, "popis": "Další krok: odkaz na doporučení."}
+      ]
+    },
+    {
+      "id": "doporuceni",
+      "nazev": "Doporučení, bez interpretace, zdroje",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/",
+      "text": [
+        "Doporučení s důvody z karet, co doplnit nebo změřit podle cíle klienta, varianty bez interpretace a zdroje. Rozpor mezi kartami se nevyřeší sám – označí se k odbornému posouzení."
+      ],
+      "znacky": [
+        {"karta": "Doporučení (", "popis": "Doporučení z karet, každé s důvodem."},
+        {"karta": "Bez interpretace", "popis": "Varianty, jejichž karta zatím není schválená – zpráva o nich nic netvrdí."},
+        {"karta": "Zdroje (", "popis": "Zdroje, ze kterých texty pocházejí."}
+      ]
+    },
+    {
+      "id": "vydani",
+      "nazev": "Kontrola, vydání a doložitelnost",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/",
+      "text": [
+        "Diagnostik zkontroluje text proti výsledkům a souhlasům a zprávu vydá. Vydání je nevratné – oprava se dělá vydáním nové verze. Vydanou zprávu vidí sportovec v portálu."
+      ],
+      "znacky": [
+        {"karta": "Vydat zprávu", "popis": "Vydat: nevratné; oprava je nová verze zprávy."},
+        {"karta": "Doložitelnost", "popis": "Kdo text sestavil (šablona, nebo model), verze karet a otisk vstupů – zpráva se dá zpětně ověřit."}
+      ]
+    },
+    {
+      "id": "nahled",
+      "nazev": "Celá zpráva",
+      "jako": "laborantka",
+      "url": "/zpravy/{zprava}/nahled/",
+      "text": [
+        "Zpráva tak, jak ji dostane sportovec: souhrn, cíl klienta a dostupné podklady, přehled genotypů, výsledky podle oblastí, praktická doporučení s důvody, co doplnit nebo změřit a omezení interpretace s použitými zdroji."
+      ],
+      "znacky": [
+        {"napis": "Zpráva z genetického vyšetření", "popis": "Zpráva pro sportovce."},
+        {"napis": "1. Cíl klienta a dostupné podklady", "popis": "Cíl klienta a z čeho zpráva vychází."},
+        {"napis": "2. Přehled zjištěných genotypů", "popis": "Přehled genotypů."},
+        {"napis": "3. Výsledky podle oblastí", "popis": "Oblasti ve třech krocích; dál doporučení, co změřit a omezení se zdroji."}
+      ]
+    }
+  ]
+}

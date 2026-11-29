@@ -14,7 +14,7 @@
       <h2 class="card-title mb-1">Průvodce se snímky</h2>
       <p class="text-sm text-2 mb-2">Krok za krokem na ukázkových (smyšlených) datech: co kde je, kdo co dělá a proč.</p>
       <ul class="space-y-1.5">
-        {% for k in kapitoly %}<li class="text-sm"><a class="link font-medium" href="{% url 'genetics_guide_chapter' k.slug %}">{{ k.nazev }}</a> <span class="text-muted">– {{ k.kratce }} ({{ k.kroku }})</span></li>{% endfor %}
+        {% for k in kapitoly %}<li class="text-sm"><a class="link font-medium" href="{% url 'genetics_guide_chapter' k.slug %}">{{ k.nazev }}</a> <span class="text-muted">– {{ k.kratce }} ({{ k.kroku }})</span>{% if k.video %} · <a class="link" href="{{ k.video }}" target="_blank" rel="noopener">video</a>{% endif %}</li>{% endfor %}
       </ul>
     </section>
   {% endif %}

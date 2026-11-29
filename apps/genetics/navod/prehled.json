@@ -1,0 +1,73 @@
+{
+  "slug": "prehled",
+  "poradi": 1,
+  "nazev": "Přehled a role",
+  "kratce": "Kde co v genetice je, kdo za co odpovídá a v jakém pořadí se pracuje.",
+  "uvod": "Genetika má tři oddělené části: obsah (genové karty – co o variantě smíme říkat), lidé (souhlas, vzorek, dotazník) a zpráva. Hlavní riziko genetiky ve sportu je říct víc, než víme – proto má každá věta ve zprávě dohledatelný původ ve schválené kartě a měření má vždy přednost před genem. Kapitola ukazuje, kde co je a kdo za co odpovídá.",
+  "role": {
+    "spravce": "Správce"
+  },
+  "kroky": [
+    {
+      "id": "stranka",
+      "nazev": "Stránka Genetika: průvodce nastavením",
+      "jako": "spravce",
+      "url": "/genetika/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Menu Genetika. Nahoře je průvodce nastavením v pěti krocích: garanti oblastí, genové karty, panel a laboratoř, revize a schválení karet a volitelně interakce variant. U každého kroku je stav z dat a tlačítko přímo tam; Další krok vede na první nedokončený.",
+        "Jak to funguje otevře tento návod; Nová karta založí kartu další varianty."
+      ],
+      "znacky": [
+        {"karta": "Průvodce nastavením", "popis": "Pět kroků nastavení se stavem z dat – co je hotové a co ještě chybí."},
+        {"tlacitko": "Další krok", "popis": "Vede na první nedokončený krok nastavení."},
+        {"tlacitko": "Jak to funguje", "popis": "Tento návod: obsah – lidé – zpráva, kdo co dělá a průvodce se snímky."},
+        {"tlacitko": "Nová karta", "popis": "Založí genovou kartu další varianty – dál vede průvodce kartou."}
+      ]
+    },
+    {
+      "id": "karty",
+      "nazev": "Varianty a karty",
+      "jako": "spravce",
+      "url": "/genetika/",
+      "vyrez": [{"napis": "Varianty a karty", "presne": true}],
+      "text": [
+        "Tabulka variant: oblast, genotypy, schválená a rozpracovaná verze karty. Do zpráv se píše jen ze schválené verze; rozpracovaná se upravuje v průvodci kartou a prochází revizí (kapitoly Genová karta a Revize a schválení).",
+        "Načíst z Wordu je zkratka, která z podkladů založí víc karet najednou."
+      ],
+      "znacky": [
+        {"radek": "ACTN3 rs1815739", "popis": "Schválená karta (v2) – z ní se píše do zpráv. Zobrazit otevře čitelnou verzi."},
+        {"radek": "ACE rs1799752", "popis": "Zatím jen návrh (v2) – Upravit otevře průvodce kartou."},
+        {"tlacitko": "Načíst z Wordu", "popis": "Zkratka: z podkladů ve Wordu založí víc karet najednou, jako návrhy."}
+      ]
+    },
+    {
+      "id": "souhrny",
+      "nazev": "Garanti, měření ve zprávě, vzorky a výzkum",
+      "jako": "spravce",
+      "url": "/genetika/",
+      "text": [
+        "Pod tabulkou jsou přehledy: kdo garantuje kterou oblast, aktivní panel laboratoře, přepínač měření v genetické zprávě, interakce variant, počet vzorků a výzkum s frekvencemi genotypů v populaci laboratoře."
+      ],
+      "znacky": [
+        {"karta": "Garanti oblastí", "popis": "Kdo garantuje kterou oblast – jen garant smí schválit kartu své oblasti."},
+        {"karta": "Měření v genetické zprávě", "popis": "Jak genetická zpráva ukáže výsledky z testování – nastavuje správce (kapitola Nastavení)."},
+        {"karta": "Vzorky", "popis": "Kolik vzorků je zadaných a kolik čeká na ověření – zadávají se na kartě sportovce."},
+        {"karta": "Výzkum", "popis": "Anonymizovaný export pro výzkum (kapitola Výzkum)."}
+      ]
+    },
+    {
+      "id": "role",
+      "nazev": "Kdo co dělá",
+      "jako": "spravce",
+      "url": "/genetika/navod/",
+      "text": [
+        "Stránka Jak genetika funguje shrnuje obsah, lidi a zprávu a tabulkou rolí ukazuje, kdo co dělá a kde: správce nastavuje, garant oblasti schvaluje karty, laborant a diagnostik pracují se sportovcem a zprávou, sportovec dává souhlas a vyplňuje dotazník, výzkumník vidí jen anonymizovaná data. Trenér genetiku nevidí nikdy."
+      ],
+      "znacky": [
+        {"karta": "Kdo co dělá", "popis": "Role, co dělají a kde v aplikaci."},
+        {"karta": "Stav nastavení", "popis": "Stav nastavení genetiky – totéž co kroky na stránce Genetika."}
+      ]
+    }
+  ]
+}

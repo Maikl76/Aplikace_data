@@ -1,0 +1,89 @@
+{
+  "slug": "sportovec",
+  "poradi": 5,
+  "nazev": "Sportovec: souhlas, vzorek, dotazník",
+  "kratce": "Souhlas s genetickými daty, vzorek a genotypy, ověření příslušnosti a dotazník.",
+  "uvod": "Práce u sportovce jde v pěti krocích: souhlas → vzorek a výsledek → ověření → dotazník → zpráva. Genetika je v aplikaci jen pro dospělé, bez souhlasu nejde nic uložit a trenér genetiku nevidí nikdy.",
+  "role": {
+    "laborantka": "Laborant / diagnostik"
+  },
+  "kroky": [
+    {
+      "id": "souhlas",
+      "nazev": "Souhlas s genetickými daty",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec_bez_souhlasu}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Karta sportovce → Genetika. Bez souhlasu s genetickými daty nejde nic uložit. Souhlas dává jen dospělý sportovec – sám v portálu (Souhlasy a sdílení), nebo laboratoř zapíše podepsaný.",
+        "Odvolání souhlasu všechny uložené genotypy sportovce smaže."
+      ],
+      "znacky": [
+        {"tlacitko": "Zapsat souhlas", "popis": "Zapsat podepsaný souhlas – jinak ho sportovec udělí sám v portálu."},
+        {"karta": "Postup", "popis": "Postup v pěti krocích; bez souhlasu dál nejde."},
+        {"tlacitko": "Další krok: Souhlas", "popis": "První nedokončený krok – tady souhlas."}
+      ]
+    },
+    {
+      "id": "postup",
+      "nazev": "Postup u sportovce",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Postup v pěti krocích – souhlas → vzorek a výsledek → ověření → dotazník → zpráva – se stavem z dat; Další krok vede na první nedokončený. Tady má sportovec platný souhlas a vzorek s výsledkem z laboratoře, který čeká na ověření."
+      ],
+      "znacky": [
+        {"karta": "Postup", "popis": "Pět kroků se stavem z dat."},
+        {"tlacitko": "Další krok: Ověření", "popis": "První nedokončený krok – tady ověření vzorku."},
+        {"tlacitko": "Odvolat souhlas", "popis": "Souhlas platí. Odvoláním se všechny uložené genotypy sportovce smažou."}
+      ]
+    },
+    {
+      "id": "vzorek",
+      "nazev": "Nový vzorek a výsledek",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec}/",
+      "text": [
+        "Nový vzorek: laboratoř, data odběru a výsledku, číslo u laboratoře a genotypy opsané z výsledku. Zápis se převede na zápis aplikace podle panelu (např. RX → CT); co nejde převést, se označí jako nejasné – aplikace zápis nikdy nehádá."
+      ],
+      "znacky": [
+        {"karta": "Nový vzorek a výsledek", "popis": "Formulář pro výsledek z laboratoře."},
+        {"tlacitko": "Uložit vzorek", "popis": "Uloží vzorek s genotypy – čeká pak na ověření."}
+      ]
+    },
+    {
+      "id": "overeni",
+      "nazev": "Ověření příslušnosti",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec}/",
+      "text": [
+        "Uložený vzorek: genotyp v zápisu aplikace, zápis laboratoře a kvalita. Diagnostik potvrdí, že výsledek patří tomuto člověku – Ověřit příslušnost. Zprávu lze sestavit jen z ověřeného vzorku; chybný výsledek se označí jako nevalidní vstup."
+      ],
+      "znacky": [
+        {"prvek": "table:has-text(\"Zápis laboratoře\")", "popis": "Genotypy vzorku: v zápisu aplikace, jak je napsala laboratoř, a kvalita."},
+        {"tlacitko": "Ověřit příslušnost", "popis": "Potvrzení, že výsledek patří tomuto sportovci."},
+        {"tlacitko": "Nevalidní vstup", "popis": "Výsledek je chybný nebo nepatří sportovci – nepoužije se."}
+      ],
+      "akce": [
+        {"klik": {"tlacitko": "Ověřit příslušnost"}, "popis": "Ověřeno – ze vzorku jde sestavit zprávu."}
+      ]
+    },
+    {
+      "id": "dotaznik",
+      "nazev": "Dotazník ke genetickému vyšetření",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{sportovec}/dotaznik/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Dotazník doplňuje výsledek o kontext: cíl, trénink a výkon, pohybový aparát, regenerace, kofein, laktóza. Sportovec ho vyplní v portálu, nebo ho laborant zapíše s ním; uloží se tlačítkem Uložit odpovědi dole.",
+        "„Nevím“ a „netýká se“ jsou plnohodnotné odpovědi – nikdy se nepočítají jako „ne“. Odpovědi se ve zprávě objeví v části „co víme“ vedle laboratorního nálezu."
+      ],
+      "znacky": [
+        {"napis": "„Nevím“ a „netýká se“", "popis": "„Nevím“ a „netýká se“ jsou plnohodnotné odpovědi."},
+        {"napis": "Profil a cíle", "presne": true, "popis": "Profil a cíle – podle cíle klienta zpráva navrhne, co změřit."},
+        {"prvek": "label:has-text(\"vytrvalost a aerobní kapacita\")", "popis": "Odpovědi se vybírají z nabídky."}
+      ]
+    }
+  ]
+}

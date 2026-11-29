@@ -59,6 +59,7 @@ _PATHS = {
     "trash": '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>'
              '<path d="M10 11v6M14 11v6"/>',
     "dna": '<path d="M7 3c0 6 10 6 10 12M17 3c0 6-10 6-10 12M7 15c0 2 .5 4 1 6M17 15c0 2-.5 4-1 6M8 7h8M8 11h8"/>',
+    "play": '<path d="M7 5v14l11-7z"/>',
 }
 
 

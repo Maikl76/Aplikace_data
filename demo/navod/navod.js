@@ -137,12 +137,19 @@ const smazatZnacky = (page) => page.evaluate(
   () => document.querySelectorAll('.navod-znacka').forEach((e) => e.remove()));
 
 async function snimek(page, nazev, boxes) {
-  const main = await page.locator('main').first().boundingBox();
-  const doc = await page.evaluate(() => ({
-    x: window.scrollX, y: window.scrollY, h: document.documentElement.scrollHeight }));
+  const mainEl = await page.$('main');
+  const main = mainEl ? await mainEl.boundingBox() : null;
+  const doc = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY,
+    w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight }));
   const top = Math.max(0, Math.min(...boxes.map((b) => b.y)) - 18);
   const bottom = Math.min(doc.h, Math.max(...boxes.map((b) => b.y + b.h)) + 18);
-  const clip = { x: main.x + doc.x, y: top, width: main.width, height: bottom - top };
+  let left = Math.max(0, Math.min(...boxes.map((b) => b.x)) - 24);
+  let width = Math.min(doc.w, Math.max(...boxes.map((b) => b.x + b.w)) + 24) - left;
+  if (main && width > 0.55 * main.width) {   // v aplikaci celá šířka obsahu, úzký výřez zůstane úzký
+    left = main.x + doc.x;
+    width = main.width;
+  }
+  const clip = { x: left, y: top, width, height: bottom - top };
   await page.screenshot({ path: path.join(VEN, `${nazev}.png`), fullPage: true, clip });
 }
 
@@ -221,12 +228,16 @@ async function kliknout(page, a, nadpis) {
 
 (async () => {
   fs.mkdirSync(VEN, { recursive: true });
-  const browser = await chromium.launch();
+  // česká data a ovládací prvky (pole data, výběr souboru) – jazyk bere Chromium z prostředí
+  const browser = await chromium.launch({ args: ['--lang=cs-CZ'],
+    env: { ...process.env, LANG: 'cs_CZ.UTF-8', LANGUAGE: 'cs', LC_ALL: 'cs_CZ.UTF-8' } });
   const videoDir = path.join(VEN, 'nahravky');
   const context = await browser.newContext(VIDEO
-    ? { viewport: { width: 1280, height: 720 }, recordVideo: { dir: videoDir, size: { width: 1280, height: 720 } } }
-    : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
+    ? { viewport: { width: 1280, height: 720 }, locale: 'cs-CZ',
+      recordVideo: { dir: videoDir, size: { width: 1280, height: 720 } } }
+    : { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, locale: 'cs-CZ' });
   const page = await context.newPage();
+  page.on('dialog', (dialog) => dialog.accept());     // „Opravdu…?“ patří k ukazované akci
   let ucet = null;
 
   for (const [i, krok] of KAPITOLA.kroky.entries()) {

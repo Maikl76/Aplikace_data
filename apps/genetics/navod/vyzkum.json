@@ -1,0 +1,37 @@
+{
+  "slug": "vyzkum",
+  "poradi": 7,
+  "nazev": "Výzkum: export a frekvence",
+  "kratce": "Anonymizovaný export pro výzkum a frekvence genotypů v populaci laboratoře.",
+  "uvod": "Výzkum pracuje jen s anonymizovanými daty osob, které daly souhlas s výzkumem i s genetikou a mají ověřený vzorek. Export smí stáhnout správce, laborant nebo výzkumník; výzkumník vidí jen anonymizovaná data.",
+  "role": {
+    "spravce": "Správce"
+  },
+  "kroky": [
+    {
+      "id": "export",
+      "nazev": "Anonymizovaný export",
+      "jako": "spravce",
+      "url": "/genetika/",
+      "text": [
+        "Export (ZIP) je bez kódu a jména: věk v pásmech, měření po měsících, z dotazníku jen volby a čísla. Vydá se až od 5 osob – s pár řádky by šel člověk poznat i bez jména – a každé stažení je v auditu."
+      ],
+      "znacky": [
+        {"karta": "Výzkum", "popis": "Kolik osob splňuje podmínky a co export obsahuje."},
+        {"tlacitko": "Anonymizovaný export (ZIP)", "popis": "Stáhne ZIP s anonymizovanými tabulkami; stažení se zapíše do auditu."}
+      ]
+    },
+    {
+      "id": "frekvence",
+      "nazev": "Frekvence genotypů v populaci laboratoře",
+      "jako": "spravce",
+      "url": "/genetika/",
+      "text": [
+        "Kolik osob má který genotyp – jen z osob se souhlasem s výzkumem a u varianty až od 5 výsledků. Frekvence není mírou výhodnosti genotypu; karty uvádějí frekvence z literatury se zdrojem."
+      ],
+      "znacky": [
+        {"karta": "Frekvence genotypů v populaci laboratoře", "popis": "Vlastní frekvence genotypů laboratoře u každé varianty panelu."}
+      ]
+    }
+  ]
+}

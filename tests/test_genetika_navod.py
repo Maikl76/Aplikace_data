@@ -26,10 +26,12 @@ def test_kapitola_je_uplna_a_ma_snimky(path):
     assert data["slug"] == path.stem and guide_content.SLUG.match(data["slug"])
     for key in ("nazev", "kratce", "uvod", "role", "kroky", "poradi"):
         assert data[key], key
+    assert data.get("video", "https://").startswith("https://")   # odkaz na video kapitoly
     ids = [step["id"] for step in data["kroky"]]
     assert len(ids) == len(set(ids))
     for step in data["kroky"]:
-        assert step["jako"] in data["role"] and step["url"].startswith("/genetika/")
+        # adresa uvnitř aplikace (genetika, zprávy), nikdy jinam
+        assert step["jako"] in data["role"] and re.match(r"^/[a-z]", step["url"])
         # cíle v adrese doplní demo/navod/priprava.py (pk karet, klíče úkolů)
         for target in re.findall(r"\{(\w+)\}", step["url"]):
             assert f'"{target}":' in PRIPRAVA, target
@@ -65,3 +67,18 @@ def test_stranka_kapitoly_a_odkaz_z_navodu(client):
 def test_neznama_kapitola(client):
     assert client.get(reverse("genetics_guide_chapter", args=["neni"])).status_code == 404
     assert guide_content.chapter("../revize") is None
+
+
+def test_vsechny_kapitoly_v_poradi_se_snimky(client):
+    chapters = guide_content.chapters()
+    assert len(chapters) == len(CHAPTERS) >= 7
+    order = [c["poradi"] for c in chapters]
+    assert order == sorted(set(order))                     # pořadí jednoznačné
+    index = client.get(reverse("genetics_guide")).content.decode()
+    links = [index.index(reverse("genetics_guide_chapter", args=[c["slug"]])) for c in chapters]
+    assert links == sorted(links)
+    for c in chapters:
+        data = guide_content.chapter(c["slug"])
+        html = client.get(reverse("genetics_guide_chapter", args=[c["slug"]])).content.decode()
+        assert all(step["obrazek"] and f'src="{step["obrazek"]}"' in html for step in data["kroky"])
+        assert "Kapitoly průvodce" in html                 # přepínání mezi kapitolami
