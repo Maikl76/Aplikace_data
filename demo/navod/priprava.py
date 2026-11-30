@@ -120,7 +120,8 @@ ReviewProposal.objects.update_or_create(card=cyp, task_key=cc.key, defaults={
 guest = next((t for t in review.tasks_for(cyp) if t.title == "Důkaz E03 – Guest 2018"), None)
 if guest is None:
     raise SystemExit("CYP1A2: revizní záznam „Důkaz E03 – Guest 2018“ chybí.")
-targets.update({"karta_cyp1a2": cyp.pk, "karta_actn3": actn3.pk, "ukol_guest": guest.key})
+targets.update({"karta_cyp1a2": cyp.pk, "karta_actn3": actn3.pk, "ukol_guest": guest.key,
+                "oblast_vykon": actn3.variant.domain_id})
 
 # --- sportovci ---------------------------------------------------------------------------
 # Se vzorkem (ukazkova_genetika: souhlas a neověřený vzorek) a dospělý bez souhlasu.

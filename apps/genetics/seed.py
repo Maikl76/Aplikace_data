@@ -1,4 +1,5 @@
-"""Startovní oblasti genetiky – zakládá je seed_catalog, dál se spravují v administraci."""
+"""Startovní oblasti genetiky – zakládá je seed_catalog, dál se spravují v aplikaci
+(Genetika → Oblasti a garanti, apps/genetics/domain_views.py)."""
 
 from .models import Domain
 

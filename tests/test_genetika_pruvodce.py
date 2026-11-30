@@ -32,11 +32,11 @@ def test_prehled_vede_ctyrmi_kroky_a_ukazuje_dalsi(org):
     page = client.get(reverse("genetics_home"))
     assert page.status_code == 200
     assert [s["title"] for s in page.context["steps"]] == [
-        "Garanti oblastí", "Genové karty", "Panel a laboratoř", "Revize a schválení karet",
+        "Oblasti a garanti", "Genové karty", "Panel a laboratoř", "Revize a schválení karet",
         "Interakce variant"]
     assert page.context["next_step"]["n"] == 1
     text = page.content.decode()
-    assert "Průvodce nastavením" in text and "Další krok: Garanti oblastí" in text
+    assert "Průvodce nastavením" in text and "Další krok: Oblasti a garanti" in text
     assert "Jak to funguje" in text and "/admin/genetics/" not in text  # bez „Stav týmu“ ani odkaz
 
     for domain in Domain.objects.filter(is_active=True):
@@ -47,12 +47,12 @@ def test_prehled_vede_ctyrmi_kroky_a_ukazuje_dalsi(org):
     # výzkumník kroky vidí, ale bez tlačítek; laborant garanty nenastavuje
     _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
     text = r_client.get(reverse("genetics_home")).content.decode()
-    assert "Nastavit garanty" not in text and reverse("genetics_card_new") not in text
+    assert "Nastavit oblasti" not in text and reverse("genetics_card_new") not in text
     assert "Nová karta" not in text and "Načíst z Wordu" not in text
     Domain.objects.get(code="vykon").guarantors.clear()
     _, lab_client = _user(org, Role.LAB, "laborant")
     text = lab_client.get(reverse("genetics_home")).content.decode()
-    assert "Nastavit garanty" not in text and "nastavuje správce" in text
+    assert "Nastavit oblasti" not in text and "nastavuje správce" in text
     assert "Nová karta" in text and "Načíst z Wordu" in text
     assert reverse("genetics_setup_guarantors") not in text
 
@@ -185,6 +185,6 @@ def test_navod_je_v_aplikaci_a_v_o_aplikaci(org):
     assert page.status_code == 200
     text = page.content.decode()
     assert "Jak genetika v aplikaci funguje" in text and "Kdo co dělá" in text
-    assert "Stav nastavení" in text and "Garanti oblastí" in text
+    assert "Stav nastavení" in text and "Oblasti a garanti" in text
     about = client.get(reverse("about")).content.decode()
     assert reverse("genetics_guide") in about and 'id="genetika"' in about

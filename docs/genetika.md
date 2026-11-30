@@ -36,7 +36,7 @@ kontrola úplnosti) a co zůstává k rozhodnutí: [genetika-soulad-s-podklady.m
 | Kde | Co |
 |---|---|
 | menu **Genetika** | průvodce nastavením (4 kroky s tlačítkem *Další krok*), přehled variant a karet s *Upravit* / *Schválit*, fronta „čeká na garanta“, garanti, panely, počet vzorků, výzkum; odkaz *Jak to funguje* |
-| **Genetika → nastavení** | `/genetika/nastaveni/garanti/` (správce), `/genetika/nastaveni/karty/` (nahrání Wordu), `/genetika/nastaveni/panel/` (laboratoř, zápis genotypů, vypnutí variant) |
+| **Genetika → nastavení** | `/genetika/nastaveni/garanti/` (správce: oblasti a garanti; oblast se přidává a upravuje na `/genetika/nastaveni/oblasti/…`), `/genetika/nastaveni/karty/` (nahrání Wordu), `/genetika/nastaveni/panel/` (laboratoř, zápis genotypů, vypnutí variant) |
 | **Genetika → karta** | čitelná verze karty, kontrola před schválením, tlačítka *Upravit*, *Poslat k revizi*, *Schválit*, *Vrátit k úpravě*, *Nová verze*, *Vyřadit* |
 | **Genetika → Nová karta** | `/genetika/karta/nova/`: gen, rsID, oblast, genotypy (a jiné zápisy); vznikne varianta, návrh karty v1 a položka panelu; dál vede průvodce kartou |
 | **Genetika → karta → Upravit** | průvodce kartou (`/genetika/karta/<id>/upravit/`): přehled osmi kroků se stavem z dat a stránka pro každý krok (`…/upravit/<krok>/`): varianta, co gen dělá, texty pro genotypy, doporučení s důvody, kontext z dotazníku (scénáře i jejich texty), co zpráva říkat nesmí, zdroje a důkazy, kontrola a schválení (revizní záznamy, *Poslat k revizi*, *Schválit*) |
@@ -58,9 +58,16 @@ pokročilé“ (vzorky ke čtení, technické záznamy); účet pro ni potřebuj
 týmu“ (is_staff) a skupiny oprávnění srovná `seed_roles` (spustit.bat
 i aktualizace serveru ho volají samy).
 
-1. **Garanti oblastí** (správce; `/genetika/nastaveni/garanti/`). Ke každé
+1. **Oblasti a garanti** (správce; `/genetika/nastaveni/garanti/`). Ke každé
    oblasti aspoň jeden metodik z účtů správce / diagnostik. Bez garanta nejde
-   karta oblasti schválit.
+   karta oblasti schválit. Tamtéž *Přidat oblast* a u každé *Upravit oblast*
+   (`/genetika/nastaveni/oblasti/<id>/`): název, popis, pořadí, **ukazatele
+   oblasti** (co zpráva ukáže v části „Co víme“ před genotypem), sledování
+   únavy a RPE, vypnutí a zapnutí. Výchozích šest oblastí aplikace při startu
+   doplní, proto je jde jen vypnout; vlastní prázdnou oblast i smazat. Oblast
+   s kartami nejde vypnout ani smazat – karty se nejdřív přesunou (průvodce
+   kartou → krok Varianta; schválená karta přes *Nová verze k revizi*, kterou
+   pak schválí garant nové oblasti). Administrace pro oblasti potřeba není.
 2. **Genové karty** (správce nebo laborant). Tlačítko *Nová karta*
    (`/genetika/karta/nova/`) založí variantu – gen, rsID, oblast, genotypy
    přesně jak je píše laboratoř, případně jiné zápisy (`CC=RR, CT=RX`) –

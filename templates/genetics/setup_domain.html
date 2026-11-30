@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{% if domain %}{{ domain.name }}{% else %}Nová oblast{% endif %} – oblasti genetiky – FTVS{% endblock %}
+{% block content %}
+<div class="max-w-3xl space-y-4">
+  <div>
+    <a href="{% url 'genetics_setup_guarantors' %}" class="text-sm link">← Oblasti a garanti</a>
+    <h1 class="text-2xl font-semibold leading-tight">{% if domain %}{{ domain.name }}{% else %}Nová oblast{% endif %}
+      {% if domain and not domain.is_active %}<span class="badge badge-warn align-middle">vypnutá</span>{% endif %}
+      {% if default %}<span class="badge align-middle" title="Aplikace ji zakládá sama – jde jen vypnout">výchozí</span>{% endif %}</h1>
+    <p class="text-sm text-2 mt-1">Oblast určuje, kdo kartu schvaluje (garant oblasti), a co genetická zpráva v oblasti ukáže z měření – vždy před genotypem.</p>
+  </div>
+
+  <form method="post" class="card p-4 space-y-4">{% csrf_token %}
+    <input type="hidden" name="akce" value="ulozit">
+    <div class="grid sm:grid-cols-4 gap-3">
+      <label class="block sm:col-span-3"><span class="text-sm font-medium">Název</span>
+        <input name="nazev" value="{{ data.name }}" maxlength="120" required class="input mt-1" placeholder="např. Výživa a hydratace"></label>
+      <label class="block"><span class="text-sm font-medium">Pořadí</span>
+        <input name="poradi" type="number" min="0" max="999" value="{{ data.order }}" class="input mt-1"></label>
+    </div>
+    <label class="block"><span class="text-sm font-medium">Popis</span> <span class="text-xs text-muted">(co oblast zahrnuje – vidí ho garanti)</span>
+      <textarea name="popis" rows="2" class="input mt-1">{{ data.description }}</textarea></label>
+
+    <fieldset>
+      <legend class="text-sm font-medium">Ukazatele oblasti <span class="text-xs text-muted font-normal">– vybráno {{ vybrano }}</span></legend>
+      <p class="text-xs text-muted mb-2">Genetická zpráva je u oblasti ukáže v části „Co víme“ před genotypem: poslední hodnotu s testem, datem a kvalitou – podle přepínače Měření v genetické zprávě na stránce Genetika.</p>
+      {% for g in groups %}
+        <details class="py-1">
+          <summary class="text-sm cursor-pointer">{{ g.name }}</summary>
+          <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-1 mb-2 text-sm">
+            {% for i in g.items %}<label class="flex items-center gap-1.5"><input type="checkbox" name="ukazatele" value="{{ i.metric.pk }}" {% if i.checked %}checked{% endif %}> {{ i.metric.name }}{% if i.metric.unit and i.metric.unit != "-" %} <span class="text-muted">[{{ i.metric.unit }}]</span>{% endif %}</label>{% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+      <ul class="text-xs text-2 mt-1 flex flex-wrap gap-1">{% for g in groups %}{% for i in g.items %}{% if i.checked %}<li class="badge">{{ i.metric.name }}</li>{% endif %}{% endfor %}{% endfor %}</ul>
+    </fieldset>
+
+    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="unava" value="on" class="mt-1" {% if data.uses_fatigue %}checked{% endif %}>
+      <span>Sledovat únavu a RPE <span class="block text-xs text-muted">Zpráva v oblasti ukáže subjektivní únavu z testovacích dnů a RPE po testech.</span></span></label>
+
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary">{% icon "check" %}{% if domain %}Uložit oblast{% else %}Založit oblast{% endif %}</button>
+      <a href="{% url 'genetics_setup_guarantors' %}" class="btn">Zpět</a>
+    </div>
+  </form>
+
+  {% if domain %}
+    <section class="card p-4">
+      <h2 class="card-title mb-1">Karty v oblasti ({{ variants|length }})</h2>
+      {% if variants %}
+        <p class="text-sm text-2 mb-2">Do jiné oblasti kartu přesunete v průvodci kartou – krok Varianta, pole Oblast. Schválenou kartu nejdřív otevřete jako novou verzi (Nová verze k revizi); schválí ji pak garant nové oblasti.</p>
+        <ul class="text-sm space-y-1">
+          {% for v in variants %}
+            <li class="flex flex-wrap items-center gap-2">
+              <span class="font-medium">{{ v.gene }}</span> <span class="text-muted">{{ v.rsid }}</span>
+              {% if v.karta %}<span class="badge">v{{ v.karta.version }} · {{ v.karta.get_status_display|lower }}</span>
+                {% if v.upravit %}<a class="link" href="{% url 'genetics_card_step' v.karta.pk 'varianta' %}">přesunout (krok Varianta)</a>
+                {% else %}<a class="link" href="{% url 'genetics_card' v.karta.pk %}">karta</a>{% endif %}
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-muted">Žádná karta – oblast jde vypnout{% if not default %} i smazat{% endif %}.</p>
+      {% endif %}
+    </section>
+
+    <section class="card p-4">
+      <h2 class="card-title mb-1">{% if domain.is_active %}Vypnout{% if not default %} nebo smazat{% endif %}{% else %}Zapnout{% endif %}</h2>
+      {% if domain.is_active %}
+        <p class="text-sm text-2 mb-3">Vypnutá oblast se nenabízí u nových karet ani mezi garanty; zapnout ji jde kdykoli zase tady.{% if default %} Výchozí oblast smazat nejde – aplikace by ji při startu založila znovu.{% else %} Smazání je nevratné.{% endif %}{% if variants %} Dokud jsou v oblasti karty, nejde ani jedno – karty by zůstaly bez garanta.{% endif %}</p>
+        <div class="flex flex-wrap gap-2">
+          <form method="post">{% csrf_token %}<button name="akce" value="vypnout" class="btn" {% if variants %}disabled title="Nejdřív přesuňte karty do jiné oblasti"{% endif %}>Vypnout oblast</button></form>
+          {% if not default %}<form method="post" onsubmit="return confirm('Smazat oblast „{{ domain.name|escapejs }}“? Smazání je nevratné.')">{% csrf_token %}<button name="akce" value="smazat" class="btn" style="color: var(--bad)" {% if variants %}disabled title="Nejdřív přesuňte karty do jiné oblasti"{% endif %}>Smazat oblast</button></form>{% endif %}
+        </div>
+      {% else %}
+        <p class="text-sm text-2 mb-3">Oblast je vypnutá: nenabízí se u nových karet ani mezi garanty.</p>
+        <form method="post">{% csrf_token %}<button name="akce" value="zapnout" class="btn btn-primary">Zapnout oblast</button></form>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

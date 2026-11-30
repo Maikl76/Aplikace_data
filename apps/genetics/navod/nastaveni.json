@@ -2,25 +2,84 @@
   "slug": "nastaveni",
   "poradi": 2,
   "nazev": "Nastavení genetiky",
-  "kratce": "Garanti oblastí, panel a laboratoř, karty z Wordu, měření ve zprávě a interakce.",
-  "uvod": "Nastavení dělá správce jednou na začátku a pak jen při změnách: kdo garantuje kterou oblast, která laboratoř genotypizuje a jak zapisuje genotypy, odkud se berou karty, jak zpráva ukáže měření a jak se posuzují kombinace variant.",
+  "kratce": "Oblasti a garanti, panel a laboratoř, karty z Wordu, měření ve zprávě a interakce.",
+  "uvod": "Nastavení dělá správce jednou na začátku a pak jen při změnách: které oblasti genetika sleduje a kdo je garantuje, která laboratoř genotypizuje a jak zapisuje genotypy, odkud se berou karty, jak zpráva ukáže měření a jak se posuzují kombinace variant.",
   "role": {
     "spravce": "Správce"
   },
   "kroky": [
     {
       "id": "garanti",
-      "nazev": "Garanti oblastí",
+      "nazev": "Oblasti a garanti",
       "jako": "spravce",
       "url": "/genetika/nastaveni/garanti/",
-      "vyrez": [{"prvek": "h1"}],
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
       "text": [
-        "Za každou oblast – výkon a trénink, pohybový aparát, regenerace, kofein, laktóza, hmotnost a metabolický kontext – odpovídá garant (metodik). Jen garant smí schválit genovou kartu své oblasti, a schválená karta je jediné, z čeho se píše do zpráv."
+        "Za každou oblast – výkon a trénink, pohybový aparát, regenerace, kofein, laktóza, hmotnost a metabolický kontext – odpovídá garant (metodik). Jen garant smí schválit genovou kartu své oblasti, a schválená karta je jediné, z čeho se píše do zpráv.",
+        "Novou oblast přidáte tlačítkem Přidat oblast; název, popis, pořadí, ukazatele pro zprávu a vypnutí změníte v Upravit oblast (další krok)."
       ],
       "znacky": [
-        {"karta": "Výkon a trénink", "popis": "Oblast s popisem; zaškrtnuté účty jsou její garanti."},
-        {"napis": "Karel Vzorový", "popis": "Garant oblasti – smí schvalovat její karty. Garantů může být víc."},
-        {"tlacitko": "Uložit garanty", "popis": "Uložit garanty všech oblastí najednou."}
+        {
+          "tlacitko": "Přidat oblast",
+          "popis": "Nová oblast – název, popis, ukazatele pro zprávu."
+        },
+        {
+          "karta": "Výkon a trénink",
+          "popis": "Oblast s popisem, počtem karet a ukazatelů; zaškrtnuté účty jsou garanti."
+        },
+        {
+          "napis": "Karel Vzorový",
+          "popis": "Garant oblasti – smí schvalovat její karty. Garantů může být víc."
+        },
+        {
+          "tlacitko": "Upravit oblast",
+          "popis": "Úprava oblasti: název, popis, pořadí, ukazatele, únava a RPE, vypnutí."
+        },
+        {
+          "tlacitko": "Uložit garanty",
+          "popis": "Uložit garanty všech oblastí najednou."
+        }
+      ]
+    },
+    {
+      "id": "oblast",
+      "nazev": "Úprava oblasti",
+      "jako": "spravce",
+      "url": "/genetika/nastaveni/oblasti/{oblast_vykon}/",
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
+      "text": [
+        "Název, popis, pořadí a ukazatele oblasti – měření, která genetická zpráva ukáže u oblasti v části „Co víme“ před genotypem. Oblast může sledovat i únavu a RPE z testovacích dnů.",
+        "Dole jsou karty oblasti a vypnutí. Výchozí oblast jde jen vypnout (aplikace ji při startu doplní), vlastní prázdnou i smazat. Oblast s kartami nejde vypnout ani smazat – karty se nejdřív přesunou do jiné oblasti (průvodce kartou → krok Varianta)."
+      ],
+      "znacky": [
+        {
+          "prvek": "label:has(input[name=nazev])",
+          "popis": "Název oblasti – podle něj ji vybírá nová karta."
+        },
+        {
+          "prvek": "fieldset",
+          "popis": "Ukazatele oblasti z katalogu po skupinách; vybrané jsou vypsané pod nimi."
+        },
+        {
+          "prvek": "label:has(input[name=unava])",
+          "popis": "Sledovat únavu a RPE ve zprávě."
+        },
+        {
+          "karta": "Karty v oblasti",
+          "popis": "Karty oblasti a odkaz, kde je přesunout jinam."
+        },
+        {
+          "tlacitko": "Vypnout oblast",
+          "popis": "Vypnout jde jen oblast bez karet; výchozí oblast smazat nejde."
+        }
       ]
     },
     {
@@ -28,14 +87,28 @@
       "nazev": "Panel a laboratoř",
       "jako": "spravce",
       "url": "/genetika/nastaveni/panel/",
-      "vyrez": [{"prvek": "h1"}],
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
       "text": [
-        "Která laboratoř genotypizuje, které varianty se vyšetřují a jak laboratoř genotypy zapisuje. Aplikace zápis nikdy nehádá – převede jen to, co je tu výslovně uvedené (např. RR = CC, RX = CT, XX = TT u ACTN3); co nepozná, uloží jako nejasný zápis.", "Variantu, kterou nechcete používat (např. zatím bez schválené karty), vypněte: zmizí ze zpráv, uložené výsledky zůstanou."
+        "Která laboratoř genotypizuje, které varianty se vyšetřují a jak laboratoř genotypy zapisuje. Aplikace zápis nikdy nehádá – převede jen to, co je tu výslovně uvedené (např. RR = CC, RX = CT, XX = TT u ACTN3); co nepozná, uloží jako nejasný zápis.",
+        "Variantu, kterou nechcete používat (např. zatím bez schválené karty), vypněte: zmizí ze zpráv, uložené výsledky zůstanou."
       ],
       "znacky": [
-        {"prvek": "label:has(input[name=laborator])", "popis": "Laboratoř, která genotypizaci provádí."},
-        {"radek": "ACTN3 rs1815739", "popis": "Varianta panelu: zaškrtnutá se používá; vedle genotypy v aplikaci, jak je píše laboratoř (prázdné = stejně jako aplikace) a označení u laboratoře."},
-        {"tlacitko": "Uložit panel", "popis": "Uložit laboratoř, varianty a zápisy."}
+        {
+          "prvek": "label:has(input[name=laborator])",
+          "popis": "Laboratoř, která genotypizaci provádí."
+        },
+        {
+          "radek": "ACTN3 rs1815739",
+          "popis": "Varianta panelu: zaškrtnutá se používá; vedle genotypy v aplikaci, jak je píše laboratoř (prázdné = stejně jako aplikace) a označení u laboratoře."
+        },
+        {
+          "tlacitko": "Uložit panel",
+          "popis": "Uložit laboratoř, varianty a zápisy."
+        }
       ]
     },
     {
@@ -43,13 +116,23 @@
       "nazev": "Karty z podkladů ve Wordu",
       "jako": "spravce",
       "url": "/genetika/nastaveni/karty/",
-      "vyrez": [{"prvek": "h1"}],
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
       "text": [
         "Zkratka ke kroku Genové karty: Word s podklady založí víc karet najednou. Každá vznikne jako původní znění (jen ke čtení) a návrh; návrh pak projde revizí a schválením – Word sám nic neschvaluje. Varianty, které v katalogu už jsou, se nepřepíší."
       ],
       "znacky": [
-        {"tlacitko": "Soubor .docx", "popis": "Vyberte Word s podklady (.docx)."},
-        {"tlacitko": "Načíst karty", "popis": "Založí karty jako návrhy s původním zněním k porovnání."}
+        {
+          "tlacitko": "Soubor .docx",
+          "popis": "Vyberte Word s podklady (.docx)."
+        },
+        {
+          "tlacitko": "Načíst karty",
+          "popis": "Založí karty jako návrhy s původním zněním k porovnání."
+        }
       ]
     },
     {
@@ -61,9 +144,18 @@
         "Přepínač na stránce Genetika určuje, jak genetická zpráva ukáže výsledky z testování. Jen dostupnost (V1): zpráva uvede, které výsledky jsou k dispozici, bez hodnot. Hodnoty měření: hodnota s testem, datem a kvalitou, norma jen s referenčním souborem. Měření se nikdy neuvádí jako potvrzení genu."
       ],
       "znacky": [
-        {"karta": "Měření v genetické zprávě", "popis": "Jak genetická zpráva ukáže výsledky z testování. Přepínač platí pro všechny oblasti; vydané zprávy nemění."},
-        {"tlacitko": "Jen dostupnost (V1)", "popis": "Jen které výsledky jsou k dispozici, bez hodnot."},
-        {"tlacitko": "Hodnoty měření", "popis": "Hodnota s testem, datem a kvalitou; norma jen s referenčním souborem."}
+        {
+          "karta": "Měření v genetické zprávě",
+          "popis": "Jak genetická zpráva ukáže výsledky z testování. Přepínač platí pro všechny oblasti; vydané zprávy nemění."
+        },
+        {
+          "tlacitko": "Jen dostupnost (V1)",
+          "popis": "Jen které výsledky jsou k dispozici, bez hodnot."
+        },
+        {
+          "tlacitko": "Hodnoty měření",
+          "popis": "Hodnota s testem, datem a kvalitou; norma jen s referenčním souborem."
+        }
       ]
     },
     {
@@ -71,14 +163,27 @@
       "nazev": "Interakce variant",
       "jako": "spravce",
       "url": "/genetika/interakce/",
-      "vyrez": [{"prvek": "h1"}],
+      "vyrez": [
+        {
+          "prvek": "h1"
+        }
+      ],
       "text": [
         "Kombinace genotypů více variant (např. ACE × ACTN3). Z podkladů přicházejí jako hypotézy k odbornému posouzení; stav (hypotéza → schváleno / zamítnuto) mění správce. Schválená kombinace se ukazuje na kartě, do zprávy se kombinace nedostávají; vyhodnotit z výsledku jde jen kombinaci, jejíž všechny varianty jsou v panelu. Je to volitelný pátý krok nastavení."
       ],
       "znacky": [
-        {"napis": "hypotéz čeká na posouzení", "popis": "Kolik hypotéz čeká na odborné posouzení."},
-        {"tlacitko": "Nová kombinace", "popis": "Nová kombinace – formulář ve čtyřech částech, i s variantami mimo katalog."},
-        {"radek": "ACE rs1799752 (I/D) a ACTN3", "popis": "Kombinace z podkladů: varianty, oblasti a stav – zatím hypotéza."}
+        {
+          "napis": "hypotéz čeká na posouzení",
+          "popis": "Kolik hypotéz čeká na odborné posouzení."
+        },
+        {
+          "tlacitko": "Nová kombinace",
+          "popis": "Nová kombinace – formulář ve čtyřech částech, i s variantami mimo katalog."
+        },
+        {
+          "radek": "ACE rs1799752 (I/D) a ACTN3",
+          "popis": "Kombinace z podkladů: varianty, oblasti a stav – zatím hypotéza."
+        }
       ]
     }
   ]

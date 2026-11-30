@@ -48,10 +48,10 @@ def setup_steps(user) -> list[dict]:
                    if any(c.status == GeneCard.Status.APPROVED for c in v.cards.all()))
     panel = _catalog(GenePanel, user).filter(is_active=True).order_by("pk").first()
     return [
-        {"n": 1, "title": "Garanti oblastí", "done": bool(domains) and with_guarantor == len(domains),
+        {"n": 1, "title": "Oblasti a garanti", "done": bool(domains) and with_guarantor == len(domains),
          "text": f"{with_guarantor} z {len(domains)} oblastí má garanta – bez garanta nejde "
-                 "kartu oblasti schválit.",
-         "url": reverse("genetics_setup_guarantors"), "button": "Nastavit garanty",
+                 "kartu oblasti schválit. Oblasti se tamtéž přidávají a upravují.",
+         "url": reverse("genetics_setup_guarantors"), "button": "Nastavit oblasti",
          "admin_only": True},
         {"n": 2, "title": "Genové karty", "done": bool(variants),
          "text": (f"{len(variants)} variant v katalogu; další kartu založí Nová karta."
@@ -77,10 +77,20 @@ def setup_steps(user) -> list[dict]:
 
 @login_required
 def setup_guarantors(request):
+    """Oblasti a jejich garanti; oblast se přidává a upravuje na vlastní stránce (domain_views)."""
     if not _is_admin(request.user):
-        return _denied(request, "Garanty oblastí nastavuje správce.")
-    domains = list(_catalog(Domain, request.user).filter(is_active=True)
-                   .prefetch_related("guarantors").order_by("order"))
+        return _denied(request, "Oblasti a garanty nastavuje správce.")
+    from django.db.models import Count
+
+    from .domain_views import is_default
+
+    everything = list(_catalog(Domain, request.user).prefetch_related("guarantors")
+                      .annotate(karet=Count("variants", distinct=True),
+                                ukazatelu=Count("metrics", distinct=True))
+                      .order_by("order", "name"))
+    for domain in everything:
+        domain.vychozi = is_default(domain)
+    domains = [d for d in everything if d.is_active]
     people = list(User.objects.filter(organization=request.user.organization, is_active=True,
                                       role__in=(Role.ADMIN, Role.LAB, Role.METHODOLOGIST))
                   .order_by("last_name", "username"))
@@ -92,7 +102,8 @@ def setup_guarantors(request):
         messages.success(request, "Garanti oblastí jsou uložení.")
         return redirect("genetics_home")
     rows = [{"domain": d, "chosen": {u.pk for u in d.guarantors.all()}} for d in domains]
-    return render(request, "genetics/setup_guarantors.html", {"rows": rows, "people": people})
+    return render(request, "genetics/setup_guarantors.html", {
+        "rows": rows, "people": people, "inactive": [d for d in everything if not d.is_active]})
 
 
 # --- 2. karty z Wordu ---------------------------------------------------------------

@@ -15,7 +15,7 @@
       "url": "/genetika/",
       "vyrez": [{"prvek": "h1"}],
       "text": [
-        "Menu Genetika. Nahoře je průvodce nastavením v pěti krocích: garanti oblastí, genové karty, panel a laboratoř, revize a schválení karet a volitelně interakce variant. U každého kroku je stav z dat a tlačítko přímo tam; Další krok vede na první nedokončený.",
+        "Menu Genetika. Nahoře je průvodce nastavením v pěti krocích: oblasti a garanti, genové karty, panel a laboratoř, revize a schválení karet a volitelně interakce variant. U každého kroku je stav z dat a tlačítko přímo tam; Další krok vede na první nedokončený.",
         "Jak to funguje otevře tento návod; Nová karta založí kartu další varianty."
       ],
       "znacky": [

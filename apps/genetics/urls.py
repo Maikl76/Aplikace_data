@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import card_wizard, interaction_views, review_views, setup_views, views
+from . import card_wizard, domain_views, interaction_views, review_views, setup_views, views
 
 urlpatterns = [
     path("", views.home, name="genetics_home"),
@@ -8,6 +8,8 @@ urlpatterns = [
     path("navod/", setup_views.guide, name="genetics_guide"),
     path("navod/<slug:slug>/", setup_views.guide_chapter, name="genetics_guide_chapter"),
     path("nastaveni/garanti/", setup_views.setup_guarantors, name="genetics_setup_guarantors"),
+    path("nastaveni/oblasti/nova/", domain_views.domain_edit, name="genetics_domain_new"),
+    path("nastaveni/oblasti/<int:pk>/", domain_views.domain_edit, name="genetics_domain_edit"),
     path("nastaveni/karty/", setup_views.setup_cards, name="genetics_setup_cards"),
     path("nastaveni/panel/", setup_views.setup_panel, name="genetics_setup_panel"),
     path("nastaveni/mereni/", views.measurement_mode_set, name="genetics_measurement_mode"),
