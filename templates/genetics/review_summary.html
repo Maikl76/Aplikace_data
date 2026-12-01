@@ -61,7 +61,7 @@
       <h2 class="card-title mb-2">Rozhodnutí v revizi ({{ decided|length }})</h2>
       {% for r in decided %}
         <div class="text-sm mb-2"><span class="font-medium">{{ r.part }}</span> <span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.decision_note|slice:":9" == "Návrh AI " %} <span class="badge badge-accent">návrh AI</span>{% endif %}
-          <div class="text-xs text-2">{{ r.decision_note|default:"— bez odůvodnění —" }}{% if r.decided_by %} · {{ r.decided_by.get_full_name|default:r.decided_by.get_username }}, {{ r.decided_at|date:"d.m.Y" }}{% endif %}</div></div>
+          <div class="text-xs text-2">{{ r.decision_note|default:"— bez odůvodnění —" }}{% if r.decider_label %} · {{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}{% endif %}</div></div>
       {% empty %}<p class="text-sm text-muted">Zatím nic nerozhodnuto.</p>{% endfor %}
     </section>
   </div>
@@ -93,7 +93,7 @@
   {% elif card.status == "review" %}
     <p class="text-sm">Karta čeká na garanta oblasti „{{ variant.domain }}“: {{ guarantors }}.</p>
   {% elif card.status == "approved" %}
-    <p class="text-sm">Karta je schválená{% if card.approved_by %} ({{ card.approved_by.get_full_name|default:card.approved_by.get_username }}, {{ card.approved_at|date:"d.m.Y" }}){% endif %}.</p>
+    <p class="text-sm">Karta je schválená{% if card.approver_label %} ({{ card.approver_label }}, {{ card.approved_at|date:"d.m.Y" }}){% endif %}.</p>
   {% else %}
     <p class="text-sm text-muted">Karta je {{ card.get_status_display|lower }}.</p>
   {% endif %}

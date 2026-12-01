@@ -85,8 +85,8 @@ class CardRevisionInline(admin.StackedInline):
     model = CardRevision
     extra = 0
     fields = ("part", "original", "proposal", "reason", "source",
-              ("decision", "decided_by", "decided_at"))
-    readonly_fields = ("decided_by", "decided_at")
+              ("decision", "decided_by", "decided_by_name", "decided_at"))
+    readonly_fields = ("decided_by", "decided_by_name", "decided_at")
 
 
 @admin.register(GeneCard)
@@ -95,15 +95,15 @@ class GeneCardAdmin(admin.ModelAdmin):
     list_filter = ("status", "variant__domain", "organization")
     search_fields = ("variant__gene", "variant__rsid")
     autocomplete_fields = ["variant"]
-    readonly_fields = ("stav", "status", "version", "supersedes", "approved_by", "approved_at",
-                       "created_by", "import_note")
+    readonly_fields = ("stav", "status", "version", "supersedes", "approved_by", "approved_by_name",
+                       "approved_at", "created_by", "import_note")
     fieldsets = (
         (None, {"fields": ("stav", "organization", "variant", ("version", "status"),
                            "supersedes", "review_priorities")}),
         ("Biologie", {"fields": ("biology_expert", "biology_client", "effect", "limitations")}),
         ("Frekvence a oblasti", {"fields": ("frequency_note", "related_areas")}),
         ("Z podkladů", {"fields": ("import_note", "change_summary"), "classes": ("collapse",)}),
-        ("Schválení", {"fields": ("created_by", "approved_by", "approved_at"),
+        ("Schválení", {"fields": ("created_by", "approved_by", "approved_by_name", "approved_at"),
                        "classes": ("collapse",)}),
     )
     inlines = [GenotypeTextInline, RecommendationInline, CardEvidenceInline, CardSourceInline,

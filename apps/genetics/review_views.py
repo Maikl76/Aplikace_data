@@ -252,8 +252,7 @@ def summary(request, pk):
     texts = {t.genotype: t for t in card.genotype_texts.all()}
     decided = list(card.revisions.exclude(decision=CardRevision.Decision.OPEN)
                    .select_related("decided_by").order_by("decided_at", "pk"))
-    preparers = sorted({(r.decided_by.get_full_name() or r.decided_by.get_username())
-                        for r in decided if r.decided_by_id})
+    preparers = sorted({r.decider_label for r in decided if r.decider_label})
     return render(request, "genetics/review_summary.html", {
         "card": card, "variant": variant, "tasks": tasks,
         "progress": review.progress(card, tasks) if card.is_editable else None,

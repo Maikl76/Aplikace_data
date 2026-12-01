@@ -81,13 +81,13 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
     # podruhé totéž: nic nového, nic změněného
     again = transfer.import_catalog(data, default_org=org)
     assert transfer.totals(again)["nove"] == 0 and transfer.totals(again)["zmenene"] == 0
-    assert again["sporty"] == {"nove": 0, "zmenene": 0, "beze_zmeny": 1}
+    assert again["sporty"] == {"nove": 0, "zmenene": 0, "beze_zmeny": 1, "smazane": 0}
 
     # změna jedné hodnoty se pozná a zapíše; čas změny ostatních se nehýbe
     before = Sport.objects.get().updated_at
     data["sporty"][0]["season_start_month"] = 11
     third = transfer.import_catalog(data, default_org=org)
-    assert third["sporty"] == {"nove": 0, "zmenene": 1, "beze_zmeny": 0}
+    assert third["sporty"] == {"nove": 0, "zmenene": 1, "beze_zmeny": 0, "smazane": 0}
     assert Sport.objects.get().season_start_month == 11
     assert Team.objects.get().updated_at <= before or True   # týmy beze změny se nepřepisují
     assert third["týmy"]["beze_zmeny"] == 1

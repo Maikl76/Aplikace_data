@@ -64,7 +64,9 @@ i aktualizace serveru ho volají samy).
    (`/genetika/nastaveni/oblasti/<id>/`): název, popis, pořadí, **ukazatele
    oblasti** (co zpráva ukáže v části „Co víme“ před genotypem), sledování
    únavy a RPE, vypnutí a zapnutí. Výchozích šest oblastí aplikace při startu
-   doplní, proto je jde jen vypnout; vlastní prázdnou oblast i smazat. Oblast
+   doplní, proto je jde jen vypnout; vlastní prázdnou oblast i smazat. Výchozí
+   ukazatele (výkon, pohybový aparát, hmotnost) se oblasti doplní jen jednou –
+   když je správce odškrtne, start aplikace je nevrátí. Oblast
    s kartami nejde vypnout ani smazat – karty se nejdřív přesunou (průvodce
    kartou → krok Varianta; schválená karta přes *Nová verze k revizi*, kterou
    pak schválí garant nové oblasti). Administrace pro oblasti potřeba není.
@@ -144,13 +146,50 @@ i aktualizace serveru ho volají samy).
 (spustit.bat ho volá při každém startu). Klíč se nesmí měnit ani ztratit –
 zálohujte ho spolu s databází, stejně jako klíč jmen.
 
-## Přenos katalogu
+## Přenos genetiky mezi instancemi
 
-Oblasti, varianty, panely, karty (včetně verzí, stavů a revizních záznamů)
-a interakce se přenáší s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`).
-Garanti jsou účty a nepřenáší se; vzorky a genotypy do katalogu nepatří
-nikdy. Načtení nahradí obsah karty se stejnou variantou a verzí obsahem ze
-souboru.
+Genetika se připravuje na jednom místě – třeba ve zkušebním provozu na
+PythonAnywhere – a do ostatních instancí (laboratorní počítač, fakultní
+server) se přenese balíčkem: **Nastavení → Přenos nastavení → Jen genetika
+a články** (nebo celý balíček tlačítkem *Stáhnout balíček*), v cílové
+instanci *Nahrát balíček* a po kontrole náhledu *Načíst do této aplikace*.
+Přes git totéž s celým katalogem: `ulozit-katalog.bat` / `nacist-katalog.bat`.
+Před stažením balíčku aktualizujte obě instance na stejnou verzi aplikace.
+
+Přenese se:
+
+- oblasti (název, popis, pořadí, vypnutí, přepínač měření ve zprávě, únava)
+  i s **ukazateli** pro „Co víme“ – podle kódů; ukazatel, který v cílové
+  instanci není, načtení zastaví se srozumitelnou zprávou (pak načtěte celý
+  balíček s katalogem testů),
+- varianty, panel a laboratoř se zápisem genotypů,
+- karty všech verzí: stav, datum schválení, texty, doporučení, scénáře,
+  nepřípustné výroky, zdroje a důkazy **napojené na články knihovny**
+  (podle DOI, PMID, nebo názvu a roku) a revizní záznamy s rozhodnutím,
+  odůvodněním a datem; rozpracovaná revize pokračuje, kde skončila,
+- **kdo kartu schválil a kdo rozhodl** revizní záznam: s účtem se spáruje,
+  jen když je v cílové instanci účet se stejným přihlašovacím i celým jménem
+  (jinak by se rozhodnutí připsalo jinému člověku); jinak se uloží a ukáže
+  jméno. Soubor `katalog/katalog.json` v repozitáři (přes git) nese jen
+  jména, přihlašovací jména ne,
+- interakce a obecné nepřípustné výroky,
+- knihovna článků (bez PDF) se stavem zařazení, hlavním zjištěním a tématy
+  a dotazník ke genetickému vyšetření.
+
+Nepřenáší se účty – **garanty oblastí přiřaďte v cílové instanci znovu**
+(Genetika → Oblasti a garanti) –, PDF článků, nepotvrzené návrhy AI (k článkům
+i k revizi karet; v cílové instanci se dají vytvořit znovu) a historie změn.
+Vzorky, genotypy, souhlasy a zprávy sportovců do balíčku nepatří nikdy.
+
+Genetika se **zrcadlí**: načtení ji srovná podle balíčku. Interakce, obecné
+nepřípustné výroky a vlastní oblasti bez karet, které v balíčku nejsou (ve
+zdrojové instanci smazané nebo přejmenované), se smažou – náhled je ukáže ve
+sloupci *Smazané*. Interakce varianty, o které balíček nic neví, výchozí
+oblasti a oblasti s kartami zůstanou; karty, varianty ani články se nemažou
+nikdy. Proto genetiku upravujte jen na jednom místě a přenášejte jedním
+směrem. Opakované načtení stejného balíčku nic nemění; části karty se
+nahradí, jen když se liší (náhled pak kartu ukáže jako změněnou). Článek bez
+DOI a PMID se páruje podle názvu a roku – po přejmenování přijde jako nový.
 
 ## Revize a schválení krok za krokem
 
@@ -399,10 +438,11 @@ nepopisuje jako potvrzení nebo vysvětlení genotypu.
   *Hodnoty měření* je rozšíření nad V1 (viz další body). Přepínač nastaví
   všechny oblasti najednou (po oblastech jde v administraci: *hodnoty
   měření ve zprávě*); vydané zprávy nemění.
-- **Ukazatele oblasti.** Každá oblast má v administraci (Genetika → Oblasti)
-  seznam ukazatelů z katalogu (*ukazatele oblasti*); seed doplní výchozí
-  výběr jen do oblasti bez ukazatelů. V režimu hodnot je v části 3 u každé
-  oblasti v kroku *Co víme* tabulka měření: poslední hodnota z posledního
+- **Ukazatele oblasti.** Každá oblast má seznam ukazatelů z katalogu
+  (*ukazatele oblasti*, Genetika → Oblasti a garanti → Upravit oblast); seed
+  doplní výchozí výběr jen jednou, pak ho volí správce. V režimu hodnot je
+  v části 3 u každé oblasti v kroku *Co víme* tabulka měření: poslední
+  hodnota z posledního
   roku s **testem (protokol a verze) a kvalitou** (počet platných pokusů,
   ručně upravená nebo podezřelá hodnota), norma slovy **jen s referenčním
   souborem** (citace normy, n) a změna proti minulému měření posouzená

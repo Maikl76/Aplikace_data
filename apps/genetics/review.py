@@ -379,9 +379,10 @@ def _act_revision(card, task, action, *, user, note) -> str:
     revision.decision = action
     revision.decision_note = note
     revision.decided_by = user
+    revision.decided_by_name = ""
     revision.decided_at = timezone.now()
-    revision.save(update_fields=["decision", "decision_note", "decided_by", "decided_at",
-                                 "updated_at"])
+    revision.save(update_fields=["decision", "decision_note", "decided_by", "decided_by_name",
+                                 "decided_at", "updated_at"])
     applied = apply_revision(card, revision)
     return applied or f"{revision.part}: {revision.get_decision_display().lower()}."
 

@@ -24,11 +24,13 @@
       <ul class="text-xs text-muted mt-2 grid grid-cols-2 gap-x-3">
         {% for label, n in inventory.items %}<li>{{ label|s_poctem:n }}</li>{% endfor %}
       </ul>
-      <form method="post" class="mt-3">
+      <form method="post" class="mt-3 flex flex-wrap gap-2">
         {% csrf_token %}
         <input type="hidden" name="akce" value="stahnout">
         <button type="submit" class="btn btn-primary">{% icon "download" %}Stáhnout balíček</button>
+        <button type="submit" name="obsah" value="genetika" class="btn">{% icon "download" %}Jen genetika a články</button>
       </form>
+      <p class="text-xs text-muted mt-2"><strong>Jen genetika a články:</strong> genetika, knihovna článků a dotazník ke genetice – bez testů, norem a voleb pracoviště. Hodí se, když se genetika připravuje jinde (třeba ve zkušebním provozu) než zbytek nastavení.</p>
     </section>
     <section class="card p-4">
       <h2 class="card-title mb-1">Nahrát balíček</h2>
@@ -45,10 +47,13 @@
     <h2 class="card-title mb-1">Co se přenáší a co ne</h2>
     <p class="text-2"><strong>Přenáší se:</strong> sporty a týmy, testy a ukazatele s MDC, baterie testů s intervalem opakování,
       normy, pravidla, články (bez PDF), dotazníky, přístroje a profily importu, nabídka objednávek, pokyny pro model,
-      genetika (oblasti, varianty, panely, karty, interakce) a volby pracoviště (koncept sám, interní reference).</p>
-    <p class="text-2 mt-1"><strong>Nepřenáší se:</strong> sportovci, měření, zprávy, objednávky a termíny, účty kolegů a jejich přístupy,
-      klíče a nastavení v souboru <code>.env</code>, jazykové modely. Načtení přidává a mění, <strong>nikdy nemaže</strong>:
-      co jste v druhé instanci smazali, tady zůstane.</p>
+      genetika (oblasti s ukazateli, varianty, panely, karty se zdroji napojenými na články, revize, interakce; kdo kartu schválil
+      a kdo rozhodl, přijde jako jméno) a volby pracoviště (koncept sám, interní reference).</p>
+    <p class="text-2 mt-1"><strong>Nepřenáší se:</strong> sportovci, měření, zprávy, objednávky a termíny, účty kolegů a jejich přístupy
+      (garanty oblastí přiřaďte znovu), PDF článků a nepotvrzené návrhy AI, klíče a nastavení v souboru <code>.env</code>, jazykové modely.</p>
+    <p class="text-2 mt-1">Načtení přidává a mění; co jste v druhé instanci smazali, tady zůstane – <strong>kromě genetiky</strong>.
+      Ta se připravuje na jednom místě a do ostatních instancí se zrcadlí: interakce, obecné nepřípustné výroky a vlastní oblasti
+      bez karet, které v balíčku nejsou (smazané nebo přejmenované), se smažou. Náhled je ukáže ve sloupci Smazané.</p>
     <p class="text-2 mt-1">Záznamy se párují podle kódů; stejné položky se nepřepisují. Když se totéž upraví na obou stranách,
       platí to, co se načetlo později. Alternativa přes GitHub pro počítače s gitem: <code>ulozit-katalog.bat</code> a <code>nacist-katalog.bat</code>.</p>
   </section>
@@ -64,7 +69,7 @@
             <td>{% if h.direction == "ven" %}<span class="badge">staženo</span>{% elif h.applied_at %}<span class="badge badge-good">načteno</span>{% elif h.error %}<span class="badge badge-bad">chyba</span>{% else %}<a href="{% url 'transfer_preview' h.pk %}" class="badge badge-accent">náhled čeká</a>{% endif %}</td>
             <td class="text-sm break-all">{% if h.direction == "dovnitr" and h.source %}{{ h.source }}{% if h.source_created %} <span class="text-muted">({{ h.source_created|slice:":10" }})</span>{% endif %} · {% endif %}{{ h.original_name }}</td>
             <td class="text-sm">
-              {% if h.counts.vysledek %}{% with t=h.counts.vysledek %}{% for label, e in t.items %}{% if e.nove or e.zmenene %}{{ label }}: {% if e.nove %}+{{ e.nove }}{% endif %}{% if e.zmenene %}{% if e.nove %} / {% endif %}~{{ e.zmenene }}{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}{% endwith %}
+              {% if h.counts.vysledek %}{% with t=h.counts.vysledek %}{% for label, e in t.items %}{% if e.nove or e.zmenene or e.smazane %}{{ label }}: {% if e.nove %}+{{ e.nove }}{% endif %}{% if e.zmenene %}{% if e.nove %} / {% endif %}~{{ e.zmenene }}{% endif %}{% if e.smazane %}{% if e.nove or e.zmenene %} / {% endif %}−{{ e.smazane }}{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}{% endwith %}
               {% elif h.error %}<span class="text-muted">{{ h.error|truncatechars:90 }}</span>
               {% elif h.direction == "ven" %}<span class="text-muted">{% for label, n in h.counts.polozky.items %}{{ label|s_poctem:n }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
             </td>

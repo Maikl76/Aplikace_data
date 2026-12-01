@@ -10,8 +10,9 @@ from .export_katalog import DEFAULT
 
 
 class Command(BaseCommand):
-    help = ("Načte katalog ze souboru (viz export_katalog). Přidává a aktualizuje, "
-            "nic nemaže.")
+    help = ("Načte katalog ze souboru (viz export_katalog). Přidává a aktualizuje; maže jen "
+            "v genetice, která se zrcadlí (interakce, obecné nepřípustné výroky a vlastní "
+            "oblasti bez karet, které v souboru nejsou).")
 
     def add_arguments(self, parser):
         parser.add_argument("--soubor", default=str(DEFAULT))
@@ -40,5 +41,6 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(f"Katalog načten z {path}"))
         for label, entry in counts.items():
-            self.stdout.write(f"  {label}: nových {entry['nove']}, změněných {entry['zmenene']}, "
-                              f"beze změny {entry['beze_zmeny']}")
+            deleted = f", smazaných {entry['smazane']}" if entry.get("smazane") else ""
+            self.stdout.write(f"  {label}: nových {entry['nove']}, změněných {entry['zmenene']}"
+                              f"{deleted}, beze změny {entry['beze_zmeny']}")

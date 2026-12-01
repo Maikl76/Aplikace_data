@@ -37,9 +37,16 @@ def seed_domains() -> int:
             defaults={"name": name, "description": description, "order": order,
                       "uses_fatigue": code in DOMAIN_FATIGUE})
         created += is_new
-        if code in DOMAIN_METRICS and not domain.metrics.exists():
-            domain.metrics.set(MetricDef.objects.filter(organization__isnull=True,
-                                                        code__in=DOMAIN_METRICS[code]))
+        # Výchozí ukazatele jen jednou: pak je volí správce (Oblasti a garanti) a smí
+        # odškrtnout i všechny. Dokud katalog ukazatele nemá, zkusí se to při dalším startu.
+        if code in DOMAIN_METRICS and not domain.metrics_seeded:
+            defaults = MetricDef.objects.filter(organization__isnull=True,
+                                                code__in=DOMAIN_METRICS[code])
+            if defaults.exists():
+                if not domain.metrics.exists():
+                    domain.metrics.set(defaults)
+                domain.metrics_seeded = True
+                domain.save(update_fields=["metrics_seeded"])
     return created
 
 

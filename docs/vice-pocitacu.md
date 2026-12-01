@@ -59,6 +59,9 @@ provoz na webu, druhý počítač, jednou fakultní server:
 
 1. V instanci, kde jste to nastavili: **Nastavení → Přenos nastavení →
    Stáhnout balíček**. Uloží se soubor `nastaveni-<zkratka>-<datum>.json`.
+   Tlačítko **Jen genetika a články** stáhne jen genetiku, knihovnu článků
+   a dotazník ke genetice (`genetika-<zkratka>-<datum>.json`) – bez
+   zkušebních úprav testů, norem a voleb pracoviště.
 2. V druhé instanci: **Nastavení → Přenos nastavení → Nahrát balíček**.
    Ukáže se náhled, co je nové, co se změní a co je stejné; nic se nezapíše,
    dokud nekliknete **Načíst do této aplikace**.
@@ -68,15 +71,20 @@ Historie přenosů na téže stránce říká, kdy se co stáhlo a načetlo.
 
 Pravidla:
 
-- Načtení **přidává a mění, nikdy nemaže**: co jste v jedné instanci
-  smazali, v druhé zůstane (smažte to tam ručně).
+- Načtení **přidává a mění**: co jste v jedné instanci smazali, v druhé
+  zůstane (smažte to tam ručně). Výjimkou je **genetika**, která se
+  připravuje na jednom místě a zrcadlí se: smazané a přejmenované interakce,
+  obecné nepřípustné výroky a prázdné vlastní oblasti se smažou i v druhé
+  instanci (náhled je ukáže ve sloupci *Smazané*) – viz
+  [genetika.md](genetika.md#přenos-genetiky-mezi-instancemi).
 - Záznamy se párují podle kódů; stejné položky se nepřepisují, takže je
   v náhledu vidět, co přenos opravdu změní.
 - Když se totéž upraví na obou stranách, platí to, co se načetlo později.
   Dokud se nastavení teprve tvoří, domluvte se, kde se co upravuje,
   a přenášejte často.
 - Nepřenáší se sportovci, měření, zprávy, objednávky a termíny, účty
-  kolegů a jejich přístupy, klíče v `.env` ani jazykové modely.
+  kolegů a jejich přístupy (garanty genetiky přiřaďte znovu), PDF článků,
+  návrhy AI, klíče v `.env` ani jazykové modely.
 
 Alternativa přes GitHub (počítače s gitem): **`ulozit-katalog.bat`** uloží
 balíček do `katalog/katalog.json` a nahraje ho, **`nacist-katalog.bat`** ho

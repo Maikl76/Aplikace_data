@@ -12,9 +12,14 @@ s náhledem), nebo příkazy export_katalog / import_katalog přes git.
 Sportovci, měření, zprávy, objednávky, účty ani klíče do balíčku nepatří.
 
 Záznamy se párují podle kódů (ne podle čísel řádků, ta jsou v každé
-databázi jiná). Import přidává a aktualizuje, nikdy nemaže: co v souboru
-chybí, zůstane v databázi beze změny. Beze změny se nepřepisuje ani to,
-co je v souboru stejné – jde pak poznat, co přenos opravdu změnil.
+databázi jiná). Import přidává a aktualizuje: co v souboru chybí, zůstane
+v databázi beze změny – kromě genetiky, která se připravuje na jednom místě
+a do ostatních instancí se zrcadlí (viz apps/genetics/transfer.py). Beze
+změny se nepřepisuje ani to, co je v souboru stejné – jde pak poznat, co
+přenos opravdu změnil.
+
+Balíček „jen genetika a články“ (export_genetics_package) nese genetiku,
+knihovnu článků a dotazník ke genetice – bez zkušebních úprav zbytku katalogu.
 """
 
 import socket
@@ -84,15 +89,56 @@ def _article_key(article) -> dict:
     return {"title": article.title, "year": article.year}
 
 
+GENETICS_ONLY = "genetika"
+
+
+def _meta(content: str = "") -> dict:
+    meta = {"vytvoreno": timezone.now().isoformat(timespec="seconds"),
+            "instance": instance_label(),
+            "organizace": list(Organization.objects.order_by("short_name")
+                               .values_list("short_name", flat=True))}
+    if content:
+        meta["obsah"] = content
+    return meta
+
+
+def _articles() -> list[dict]:
+    return [
+        {**_plain(a, skip={"pdf", "ai_draft", "ai_writing_model",
+                           "ai_writing_started_at", "ai_writing_part"}),
+         # Témata: ukazatele a testy podle kódu (čísla řádků se mezi databázemi liší).
+         "metriky": sorted({m.code for m in a.metrics.all()}),
+         "testy": sorted({p.code for p in a.protocols.all()}),
+         "sporty": [_sport(sp) for sp in a.sports.order_by("code")]}
+        for a in Article.objects.order_by("year", "title").prefetch_related("metrics", "protocols")
+    ]
+
+
+def _questionnaires(queryset) -> list[dict]:
+    return [{"organizace": _org(q), **_plain(q),
+             "otazky": [_plain(o, skip={"questionnaire"}) for o in q.questions.all()]}
+            for q in queryset.order_by("code")]
+
+
+def export_genetics_package() -> dict:
+    """Jen genetika, knihovna článků a dotazník ke genetice (karty se o ně opírají)."""
+    from apps.genetics.seed import QUESTIONNAIRE_CODE
+
+    return {
+        "format": FORMAT_VERSION,
+        "meta": _meta(GENETICS_ONLY),
+        "clanky": _articles(),
+        "dotazniky": _questionnaires(Questionnaire.objects.filter(code=QUESTIONNAIRE_CODE)),
+        "genetika": _genetics_export(),
+    }
+
+
 def export_catalog() -> dict:
     from apps.booking.models import Offer
 
     return {
         "format": FORMAT_VERSION,
-        "meta": {"vytvoreno": timezone.now().isoformat(timespec="seconds"),
-                 "instance": instance_label(),
-                 "organizace": list(Organization.objects.order_by("short_name")
-                                    .values_list("short_name", flat=True))},
+        "meta": _meta(),
         "pracoviste": [
             {"organizace": o.short_name, **{k: getattr(o, k) for k in ORGANIZATION_SETTINGS}}
             for o in Organization.objects.order_by("short_name")
@@ -155,27 +201,14 @@ def export_catalog() -> dict:
         ],
         # Pokyny pro jazykový model k variantám zprávy (AI zprávy → Pokyny).
         "styly_zprav": _report_styles(),
-        "dotazniky": [
-            {"organizace": _org(q), **_plain(q),
-             "otazky": [_plain(o, skip={"questionnaire"}) for o in q.questions.all()]}
-            for q in Questionnaire.objects.order_by("code")
-        ],
+        "dotazniky": _questionnaires(Questionnaire.objects.all()),
         "normy": [
             {"organizace": _org(n), "metrika": n.metric.code, "sport": _sport(n.sport),
              **_plain(n)}
             for n in Norm.objects.select_related("metric", "sport")
             .order_by("metric__code", "sex", "age_min", "speed", "pk")
         ],
-        "clanky": [
-            {**_plain(a, skip={"pdf", "ai_draft", "ai_writing_model",
-                               "ai_writing_started_at", "ai_writing_part"}),
-             # Témata: ukazatele a testy podle kódu (čísla řádků se mezi databázemi liší).
-             "metriky": sorted({m.code for m in a.metrics.all()}),
-             "testy": sorted({p.code for p in a.protocols.all()}),
-             "sporty": [_sport(sp) for sp in a.sports.order_by("code")]}
-            for a in Article.objects.order_by("year", "title")
-            .prefetch_related("metrics", "protocols")
-        ],
+        "clanky": _articles(),
         "genetika": _genetics_export(),
         "pravidla": [
             {
@@ -219,13 +252,14 @@ def _same(current, new) -> bool:
 
 
 def empty_counts() -> dict:
-    return {"nove": 0, "zmenene": 0, "beze_zmeny": 0}
+    return {"nove": 0, "zmenene": 0, "beze_zmeny": 0, "smazane": 0}
 
 
 class _Importer:
     def __init__(self, default_org: Organization | None):
         self.default_org = default_org
         self.counts: dict[str, dict[str, int]] = {}
+        self.last = ""          # jak dopadl poslední upsert: nove / zmenene / beze_zmeny
 
     def org(self, short_name):
         if short_name is None:
@@ -256,11 +290,24 @@ class _Importer:
         existing = model.objects.filter(**lookup).first()
         if existing is not None and all(_same(getattr(existing, k), v)
                                         for k, v in values.items()):
-            self.count(label, "beze_zmeny")
+            self.last = "beze_zmeny"
+            self.count(label, self.last)
             return existing
         obj, created = model.objects.update_or_create(**lookup, defaults=values)
-        self.count(label, "nove" if created else "zmenene")
+        self.last = "nove" if created else "zmenene"
+        self.count(label, self.last)
         return obj
+
+    def changed_relations(self, label):
+        """Záznam sám je stejný, ale změnily se jeho vazby nebo části – v náhledu je to změna."""
+        if self.last == "beze_zmeny":
+            entry = self.counts[label]
+            entry["beze_zmeny"] -= 1
+            entry["zmenene"] += 1
+            self.last = "zmenene"
+
+    def deleted(self, label):
+        self.count(label, "smazane")
 
     def metric(self, code, org):
         metric = (MetricDef.objects.filter(code=code, organization=org).first()
@@ -268,6 +315,15 @@ class _Importer:
         if metric is None:
             raise ImportError_(f"Metrika „{code}“ v souboru chybí.")
         return metric
+
+
+def _set_related(manager, objects) -> bool:
+    """Nastaví vazby (témata článku); vrací, zda se změnily – kvůli poctivému náhledu."""
+    objects = list(objects)
+    if set(manager.values_list("pk", flat=True)) == {o.pk for o in objects}:
+        return False
+    manager.set(objects)
+    return True
 
 
 def _protocol(item: dict, org) -> Protocol:
@@ -310,12 +366,12 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         imp.upsert("týmy", Team, {"organization": sport.organization, "sport": sport,
                                   "name": item["name"]}, {})
 
-    for item in data["metriky"]:
+    for item in data.get("metriky", []):
         org = imp.org(item["organizace"])
         imp.upsert("metriky", MetricDef, {"organization": org, "code": item["code"]},
                    _data_fields(item, "code"))
 
-    for item in data["protokoly"]:
+    for item in data.get("protokoly", []):
         org = imp.org(item["organizace"])
         protocol = imp.upsert(
             "protokoly", Protocol,
@@ -397,7 +453,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
                        _data_fields(q, "code"))
 
     # Normy nemají přirozený klíč; párují se podle toho, pro koho platí.
-    for item in data["normy"]:
+    for item in data.get("normy", []):
         org = imp.org(item["organizace"])
         # Starší soubory mají úroveň, stranu a režim jako volný text.
         for lost in normalize_fields(item):
@@ -412,19 +468,24 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         imp.upsert("normy", Norm, lookup,
                    _data_fields(item, "metrika", "sport", *lookup))
 
-    for item in data["clanky"]:
+    for item in data.get("clanky", []):
         key = _article_key(Article(**{k: item.get(k) for k in ("doi", "pmid", "title",
                                                                   "year")}))
         article = imp.upsert("články", Article, key,
                              _data_fields(item, *key, "metriky", "testy", "sporty"))
+        changed = False
         if "metriky" in item:
-            article.metrics.set(MetricDef.objects.filter(code__in=item["metriky"]))
+            changed |= _set_related(article.metrics,
+                                    MetricDef.objects.filter(code__in=item["metriky"]))
         if "testy" in item:
-            article.protocols.set(Protocol.objects.filter(code__in=item["testy"]))
+            changed |= _set_related(article.protocols,
+                                    Protocol.objects.filter(code__in=item["testy"]))
         if "sporty" in item:
-            article.sports.set([imp.sport(sp) for sp in item["sporty"]])
+            changed |= _set_related(article.sports, [imp.sport(sp) for sp in item["sporty"]])
+        if changed:
+            imp.changed_relations("články")
 
-    for item in data["pravidla"]:
+    for item in data.get("pravidla", []):
         org = imp.org(item["organizace"])
         rule = imp.upsert(
             "pravidla", Rule,
@@ -475,7 +536,7 @@ def describe(data: dict) -> dict:
     genetics = data.get("genetika") or {}
     counts["genové karty"] = len(genetics.get("karty") or [])
     return {"instance": meta.get("instance", ""), "vytvoreno": meta.get("vytvoreno", ""),
-            "organizace": meta.get("organizace", []),
+            "organizace": meta.get("organizace", []), "obsah": meta.get("obsah", ""),
             "polozky": {k: v for k, v in counts.items() if v}}
 
 

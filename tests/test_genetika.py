@@ -606,7 +606,7 @@ def test_katalog_genetiky_projde_tam_a_zpet(org):
     assert GeneInteraction.objects.get().source_card == v1
     assert ForbiddenStatement.objects.get(card__isnull=True).text == "nevyužíváte potenciál"
     # Druhé načtení jen aktualizuje.
-    assert import_catalog(data)["genové karty"] == {"nove": 0, "zmenene": 0, "beze_zmeny": 2}
+    assert import_catalog(data)["genové karty"] == {"nove": 0, "zmenene": 0, "beze_zmeny": 2, "smazane": 0}
 
 
 # --- administrace: skupiny rolí ---------------------------------------------------------

@@ -16,7 +16,7 @@
     <p class="text-xs text-muted mb-2">Sporná tvrzení a úkoly z podkladů. U každého rozhodněte: <strong>ponechat</strong> původní znění, <strong>upravit</strong> podle návrhu, nebo <strong>vyřadit</strong> z karty – vždy s odůvodněním. U interpretací genotypů a vysvětlení pro klienta se rozhodnutí propíše do textu karty (ručně upravený text zůstane). Nerozhodnutý záznam schválení zastaví; původní znění i rozhodnutí zůstávají v historii karty.</p>
     {% for r in revisions %}
       <div class="text-sm mb-3 pb-3 border-b" style="border-color: var(--border)">
-        <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span>{% if r.decision != "open" %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.decided_by %}<span class="text-xs text-muted">{{ r.decided_by.get_full_name|default:r.decided_by.get_username }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}{% endif %}</div>
+        <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span>{% if r.decision != "open" %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}{% endif %}</div>
         {% if r.original %}<div class="text-xs text-muted mt-1">původně: {{ r.original }}</div>{% endif %}
         {% if r.proposal %}<div class="mt-1">návrh: {{ r.proposal }}</div>{% endif %}
         {% if r.reason %}<div class="text-xs text-muted mt-1">{{ r.reason }}</div>{% endif %}

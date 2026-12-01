@@ -134,6 +134,7 @@ def domain_edit(request, pk=None):
                             show_measurements=reference.show_measurements if reference else True)
         for field in ("name", "description", "order", "uses_fatigue"):
             setattr(domain, field, data[field])
+        domain.metrics_seeded = True      # ukazatele volí správce – výchozí se už nevrátí
         domain.save()
         domain.metrics.set(data["metrics"])
         record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, domain,

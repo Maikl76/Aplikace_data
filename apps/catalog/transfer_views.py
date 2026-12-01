@@ -1,7 +1,7 @@
 """
-Nastavení → Přenos nastavení: balíček se vším, co se v aplikaci nastavuje,
-ke stažení a k nahrání z jiné instance – s náhledem, co se změní, než se
-něco zapíše. Jen správce.
+Nastavení → Přenos nastavení: balíček se vším, co se v aplikaci nastavuje
+(nebo jen s genetikou a články), ke stažení a k nahrání z jiné instance –
+s náhledem, co se změní, než se něco zapíše. Jen správce.
 """
 
 import json
@@ -57,14 +57,16 @@ def transfer_settings(request):
 
 
 def _download(request, org):
-    data = transfer.export_catalog()
+    genetics_only = request.POST.get("obsah") == transfer.GENETICS_ONLY
+    data = transfer.export_genetics_package() if genetics_only else transfer.export_catalog()
     content = json.dumps(data, ensure_ascii=False, indent=1, default=str)
-    name = f"nastaveni-{slugify(org.short_name) or 'ftvs'}-{timezone.localdate():%Y-%m-%d}.json"
+    prefix = "genetika" if genetics_only else "nastaveni"
+    name = f"{prefix}-{slugify(org.short_name) or 'ftvs'}-{timezone.localdate():%Y-%m-%d}.json"
     SettingsTransfer.objects.create(
         organization=org, direction=SettingsTransfer.Direction.OUT, user=request.user,
         original_name=name, source=transfer.instance_label(),
         counts={"polozky": transfer.describe(data)["polozky"]})
-    record(request, AuditLog.Action.EXPORT, org, prenos="nastaveni", soubor=name)
+    record(request, AuditLog.Action.EXPORT, org, prenos=prefix, soubor=name)
     response = HttpResponse(content, content_type="application/json; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
@@ -92,10 +94,10 @@ def _upload(request, org, uploaded):
                             source=info["instance"][:200], source_created=info["vytvoreno"][:40])
     item.file.save(f"{timezone.now():%Y%m%d-%H%M%S}.json", ContentFile(raw), save=False)
     try:
-        item.counts = {"polozky": info["polozky"],
+        item.counts = {"polozky": info["polozky"], "obsah": info["obsah"],
                        "nahled": transfer.preview_catalog(data, default_org=org)}
     except transfer.ImportError_ as exc:
-        item.counts = {"polozky": info["polozky"]}
+        item.counts = {"polozky": info["polozky"], "obsah": info["obsah"]}
         item.error = str(exc)
     item.save()
     return redirect("transfer_preview", pk=item.pk)
@@ -123,6 +125,7 @@ def transfer_preview(request, pk):
     return render(request, "catalog/transfer_preview.html", {
         "item": item, "rows": rows, "totals": transfer.totals(counts),
         "polozky": item.counts.get("polozky") or {},
+        "jen_genetika": item.counts.get("obsah") == transfer.GENETICS_ONLY,
         "nasucho": item.applied_at is None,
     })
 
@@ -144,7 +147,8 @@ def _apply(request, org, item):
     item.save()
     total = transfer.totals(counts)
     record(request, AuditLog.Action.UPDATE, item, prenos="nastaveni", zdroj=item.source, **total)
+    deleted = f", {total['smazane']} smazaných v genetice" if total["smazane"] else ""
     messages.success(request, f"Nastavení načteno z balíčku „{item.original_name}“: "
-                              f"{total['nove']} nových a {total['zmenene']} změněných položek, "
-                              f"{total['beze_zmeny']} beze změny.")
+                              f"{total['nove']} nových a {total['zmenene']} změněných položek"
+                              f"{deleted}, {total['beze_zmeny']} beze změny.")
     return redirect("transfer_settings")

@@ -352,6 +352,7 @@ def approve(card, *, by) -> GeneCard:
             card.supersedes = old
     card.status = GeneCard.Status.APPROVED
     card.approved_by = by
+    card.approved_by_name = ""
     card.approved_at = timezone.now()
     card.save()
     return card

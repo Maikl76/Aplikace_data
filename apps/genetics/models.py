@@ -21,6 +21,13 @@ from apps.core.models import TimeStampedModel
 from . import crypto
 
 
+def person_label(user) -> str:
+    """Jméno účtu k zobrazení (celé jméno, jinak přihlašovací)."""
+    if user is None:
+        return ""
+    return user.get_full_name() or user.get_username()
+
+
 class Domain(CatalogModel):
     """Oblast, za kterou odpovídá konkrétní metodik (garant)."""
 
@@ -49,6 +56,9 @@ class Domain(CatalogModel):
         "sledovat únavu a RPE", default=False,
         help_text="Zpráva v oblasti ukáže subjektivní únavu z testovacích dnů a RPE po testech.")
     is_active = models.BooleanField("aktivní", default=True)
+    metrics_seeded = models.BooleanField(
+        "výchozí ukazatele doplněny", default=False, editable=False,
+        help_text="Výchozí ukazatele se oblasti doplní jen jednou; pak je volí správce (i žádné).")
 
     class Meta:
         verbose_name = "oblast"
@@ -255,6 +265,9 @@ class GeneCard(CatalogModel):
                                     on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="approved_gene_cards")
     approved_at = models.DateTimeField("schváleno", null=True, blank=True)
+    approved_by_name = models.CharField(
+        "schválil (jméno)", max_length=150, blank=True,
+        help_text="Kdo kartu schválil v jiné instanci, když tu jeho účet není (přenos nastavení).")
 
     class Meta:
         verbose_name = "genová karta"
@@ -278,6 +291,11 @@ class GeneCard(CatalogModel):
     @property
     def is_approved(self) -> bool:
         return self.status == self.Status.APPROVED
+
+    @property
+    def approver_label(self) -> str:
+        """Kdo kartu schválil: účet, jinak jméno přenesené z jiné instance."""
+        return person_label(self.approved_by) or self.approved_by_name
 
     def text_for(self, genotype: str):
         return self.genotype_texts.filter(genotype=genotype).first()
@@ -587,6 +605,9 @@ class CardRevision(TimeStampedModel):
                                    on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
     decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+    decided_by_name = models.CharField(
+        "rozhodl (jméno)", max_length=150, blank=True,
+        help_text="Kdo rozhodl v jiné instanci, když tu jeho účet není (přenos nastavení).")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="zapsal",
                                    on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
@@ -598,6 +619,11 @@ class CardRevision(TimeStampedModel):
 
     def __str__(self):
         return f"{self.card} – {self.part}"
+
+    @property
+    def decider_label(self) -> str:
+        """Kdo rozhodl: účet, jinak jméno přenesené z jiné instance."""
+        return person_label(self.decided_by) or self.decided_by_name
 
 
 class ReviewProposal(TimeStampedModel):

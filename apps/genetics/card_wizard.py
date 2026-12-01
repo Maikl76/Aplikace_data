@@ -685,8 +685,9 @@ def _save_kontrola(card, request) -> list[str]:
             else:
                 revision.decision = decision
                 revision.decided_by = None if open_ else request.user
+                revision.decided_by_name = ""
                 revision.decided_at = None if open_ else timezone.now()
-                changed += ["decision", "decided_by", "decided_at"]
+                changed += ["decision", "decided_by", "decided_by_name", "decided_at"]
                 if applied := review.apply_revision(card, revision):
                     messages.info(request, applied)
         if changed:

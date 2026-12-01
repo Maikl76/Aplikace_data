@@ -12,7 +12,7 @@
         <span class="badge">{{ variant.domain }}</span>
         {% if variant.subtitle %}<span class="badge">{{ variant.subtitle }}</span>{% endif %}
         {% if not variant.is_active %}<span class="badge badge-warn">varianta vypnuta</span>{% endif %}
-        {% if card.approved_by %}<span class="badge badge-good">schválil {{ card.approved_by.get_full_name|default:card.approved_by.get_username }} · {{ card.approved_at|date:"d.m.Y" }}</span>{% endif %}
+        {% if card.approver_label %}<span class="badge badge-good">schválil {{ card.approver_label }} · {{ card.approved_at|date:"d.m.Y" }}</span>{% endif %}
       </div>
       {% if versions|length > 1 %}
         <p class="text-xs text-muted mt-2">Verze: {% for v in versions %}{% if v.pk == card.pk %}<strong>v{{ v.version }}</strong>{% else %}<a class="link" href="{% url 'genetics_card' v.pk %}">v{{ v.version }}</a>{% endif %} ({{ v.get_status_display|lower }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
@@ -139,7 +139,7 @@
         <h2 class="card-title mb-2">Revizní záznamy</h2>
         {% for r in revisions %}
           <div class="text-sm mb-3 pb-3 border-b" style="border-color: var(--border)">
-            <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span><span class="badge {% if r.decision == 'accepted' %}badge-good{% elif r.decision == 'open' %}badge-warn{% endif %}">{{ r.get_decision_display }}</span>{% if r.decided_by %}<span class="text-xs text-muted">{{ r.decided_by.get_full_name|default:r.decided_by.get_username }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}</div>
+            <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span><span class="badge {% if r.decision == 'accepted' %}badge-good{% elif r.decision == 'open' %}badge-warn{% endif %}">{{ r.get_decision_display }}</span>{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}</div>
             {% if r.decision_note %}<p class="text-xs mt-1"><span class="text-muted">Odůvodnění:</span> {{ r.decision_note }}</p>{% endif %}
             {% if r.original %}<p class="text-xs text-muted mt-1">Původní znění</p><p class="text-2">{{ r.original }}</p>{% endif %}
             {% if r.proposal %}<p class="text-xs text-muted mt-1">Návrh</p><p>{{ r.proposal }}</p>{% endif %}
