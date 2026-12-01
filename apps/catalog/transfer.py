@@ -564,6 +564,8 @@ FORMS = {
     "nabídka objednávek": ("položka nabídky", "položky nabídky", "položek nabídky"),
     "pokyny pro model": ("pokyn pro model", "pokyny pro model", "pokynů pro model"),
     "genové karty": ("genová karta", "genové karty", "genových karet"),
+    "sportovci": ("sportovec", "sportovci", "sportovců"),
+    "účty": ("účet", "účty", "účtů"),
 }
 
 

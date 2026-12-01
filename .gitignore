@@ -22,6 +22,10 @@ db.sqlite3-*
 .vscode/
 .DS_Store
 
+# kopie celé aplikace z PythonAnywhere (nacist-z-pythonanywhere.bat) – nese šifrovací klíče
+ftvs-kopie-*.zip
+/media-pred-kopii/
+
 # data – reálná data sportovců nikdy nepatří do repozitáře
 /data/
 *.xlsx

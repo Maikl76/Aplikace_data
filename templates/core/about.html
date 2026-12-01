@@ -476,7 +476,7 @@
       </div>
       <h3>Přenos nastavení mezi instancemi</h3>
       <p>Co se nastaví na jednom místě (zkušební provoz na webu, laboratorní počítač, server), jde přenést na druhé jedním souborem: {% if pristup.manage %}<a class="link" href="{% url 'transfer_settings' %}">Nastavení → Přenos nastavení</a>{% else %}Nastavení → Přenos nastavení{% endif %} → <em>Stáhnout balíček</em>; v druhé instanci <em>Nahrát balíček</em>. Před zápisem se ukáže, co je nové, co se změní a co je stejné; nic se nezapíše bez potvrzení. Funguje oběma směry, jen pro správce.</p>
-      <p class="text-sm text-muted">Přenáší se sporty a týmy, testy a ukazatele s MDC, baterie, normy, pravidla, články (bez PDF), dotazníky, přístroje a profily importu, nabídka objednávek, pokyny pro model, genetika a volby pracoviště. Nepřenáší se sportovci, měření, zprávy, objednávky, účty, klíče ani modely. Balíček jde stáhnout i <em>jen s genetikou a články</em>. Načtení nemaže – kromě genetiky, která se připravuje na jednom místě a zrcadlí se (smazané a přejmenované interakce, obecné nepřípustné výroky a prázdné vlastní oblasti se smažou i tady). Přes git jde totéž příkazy <code>ulozit-katalog.bat</code> a <code>nacist-katalog.bat</code>.</p>
+      <p class="text-sm text-muted">Přenáší se sporty a týmy, testy a ukazatele s MDC, baterie, normy, pravidla, články (bez PDF), dotazníky, přístroje a profily importu, nabídka objednávek, pokyny pro model, genetika a volby pracoviště. Nepřenáší se sportovci, měření, zprávy, objednávky, účty, klíče ani modely. Balíček jde stáhnout i <em>jen s genetikou a články</em>. Načtení nemaže – kromě genetiky, která se připravuje na jednom místě a zrcadlí se (smazané a přejmenované interakce, obecné nepřípustné výroky a prázdné vlastní oblasti se smažou i tady). Přes git jde totéž příkazy <code>ulozit-katalog.bat</code> a <code>nacist-katalog.bat</code>. Ve zkušebním provozu se smyšlenými daty jde stáhnout i <em>kopii celé aplikace</em> – lokální verze ji načte souborem <code>nacist-z-pythonanywhere.bat</code> a je pak přesnou kopií webu.</p>
     </section>
 
     {# ================================================================== #}
@@ -544,6 +544,7 @@
             <tr><td><code>spustit-sit.bat</code></td><td>Totéž, ale aplikace je dostupná i z tabletu a telefonů ve Wi-Fi laboratoře (adresa <code>http://192.168.x.x:8000</code>, najdete ji v okně na řádku IPv4). Jen v síti laboratoře.</td></tr>
             <tr><td><code>ulozit-ukazku-zpravy.bat</code></td><td>Uloží poslední vydanou zprávu od AI z ukázkových dat, aby se ukázala i na PythonAnywhere (tam model neběží).</td></tr>
             <tr><td><code>ulozit-katalog.bat</code> / <code>nacist-katalog.bat</code></td><td>Přenos katalogu (metriky, MDC, pravidla, baterie) mezi počítači přes git.</td></tr>
+            <tr><td><code>nacist-z-pythonanywhere.bat</code></td><td>Zkušební provoz: načte kopii celé aplikace staženou na PythonAnywhere (Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace). Lokální stav nejdřív zazálohuje.</td></tr>
           </tbody>
         </table>
       </div>

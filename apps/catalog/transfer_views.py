@@ -5,15 +5,17 @@ s náhledem, co se změní, než se něco zapíše. Jen správce.
 """
 
 import json
+import tempfile
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.core import kopie
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
@@ -43,6 +45,8 @@ def transfer_settings(request):
     if request.method == "POST":
         if request.POST.get("akce") == "stahnout":
             return _download(request, org)
+        if request.POST.get("akce") == "kopie":
+            return _download_copy(request, org)
         if uploaded := request.FILES.get("balicek"):
             return _upload(request, org, uploaded)
         return redirect("transfer_settings")
@@ -51,6 +55,7 @@ def transfer_settings(request):
     return render(request, "catalog/transfer.html", {
         "instance": transfer.instance_label(),
         "inventory": transfer.inventory(),
+        "kopie_dostupna": kopie.available(),
         "history": history,
         "pending": [h for h in history if h.pending],
     })
@@ -70,6 +75,26 @@ def _download(request, org):
     response = HttpResponse(content, content_type="application/json; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
+
+
+def _download_copy(request, org):
+    """Kopie celé aplikace pro lokální verzi – jen ve zkušebním provozu (apps/core/kopie.py)."""
+    if not kopie.available():
+        raise Http404("Kopie celé aplikace je jen ve zkušebním provozu.")
+    handle = tempfile.TemporaryFile()
+    try:
+        info = kopie.build_copy(handle)
+    except kopie.CopyError as exc:
+        handle.close()
+        messages.error(request, str(exc))
+        return redirect("transfer_settings")
+    handle.seek(0)
+    name = f"{kopie.PREFIX}{timezone.localtime():%Y-%m-%d-%H%M}.zip"
+    SettingsTransfer.objects.create(
+        organization=org, direction=SettingsTransfer.Direction.OUT, user=request.user,
+        original_name=name, source=transfer.instance_label(), counts={"polozky": info["pocty"]})
+    record(request, AuditLog.Action.EXPORT, org, prenos="kopie", soubor=name)
+    return FileResponse(handle, as_attachment=True, filename=name, content_type="application/zip")
 
 
 def _upload(request, org, uploaded):

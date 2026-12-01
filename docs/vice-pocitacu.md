@@ -7,6 +7,7 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
 | nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
 | sportovci, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
+| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
 
 Na počítačích jsou jen vymyšlená data (`seed_demo`), takže každý má svoje
@@ -91,6 +92,42 @@ balíček do `katalog/katalog.json` a nahraje ho, **`nacist-katalog.bat`** ho
 na druhém počítači načte. Na serveru totéž příkazem
 `python manage.py import_katalog --organizace <zkratka>`; zkratku
 organizace je potřeba zadat, pokud se na serveru jmenuje jinak.
+
+
+## Kopie celé aplikace z PythonAnywhere (zkušební provoz)
+
+Dokud jsou všude jen smyšlení sportovci, je nejjednodušší přenést
+z PythonAnywhere do lokální verze **všechno** najednou: databázi, nahrané
+soubory a šifrovací klíče. Lokální verze je pak přesnou kopií webu – i se
+smazaným a přejmenovaným, s účty (přihlašujete se stejně jako na webu),
+připomínkami kolegů a smyšlenými sportovci – a dá se v ní všechno ladit.
+
+1. Na PythonAnywhere: **Nastavení → Přenos nastavení → Stáhnout kopii celé
+   aplikace**. Do Stažených souborů se uloží `ftvs-kopie-<datum>.zip`.
+2. Na počítači zavřete okna aplikace: okno `spustit.bat` a minimalizovaná
+   okna „Denni udrzba“ a „Sledovana slozka“.
+3. Dvakrát klikněte na **`nacist-z-pythonanywhere.bat`** (nebo na něj
+   stažený soubor přetáhněte myší), zkontrolujte, co kopie obsahuje,
+   a napište `ano`.
+4. Aplikaci spusťte jako obvykle souborem `spustit.bat`.
+
+Co se při tom stane:
+
+- lokální databáze, nahrané soubory a `.env` se nejdřív zazálohují do
+  `Zalohy-FTVS` (návrat ze zálohy je popsaný níže),
+- databáze a nahrané soubory se nahradí kopií a do `.env` se zapíšou
+  šifrovací klíče z webu – ostatní nastavení v `.env` (model, cesty) zůstane,
+- lokální jazykové modely (*AI zprávy → modely*) zůstanou, údaje o zálohách
+  a údržbě webu se smažou a všichni se odhlásí,
+- stažený soubor se smaže, protože obsahuje šifrovací klíče (do gitu se
+  nedostane ani omylem – je v `.gitignore`).
+
+Pojistky: kopii nabídne jen zkušební provoz (`DEMO_MODE=True`, jen smyšlená
+data); kopie z novější verze aplikace se nenačte – nejdřív `spustit.bat`
+stáhne novou verzi; do databáze s výzkumnými daty PRODEF se kopie nenačte.
+Co jste mezitím změnili jen v lokální verzi, kopie přepíše – nastavení proto
+upravujte na PythonAnywhere. Až budou na počítači skutečná data, kopii už
+nenačítejte; pak platí *Přenos nastavení mezi instancemi* výše.
 
 
 ## Záloha laboratorního počítače

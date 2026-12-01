@@ -253,6 +253,13 @@ disk nefunguje a může ztratit data, proto je v `.env` `SQLITE_WAL=False`
 přepnula, aktualizace vrátí do klasického režimu – vypíše
 „Režim databáze: delete“.
 
+### Kopie do lokální verze
+
+Co se tady připraví, dostanete do lokální verze najednou: *Nastavení →
+Přenos nastavení → Stáhnout kopii celé aplikace* (jen ve zkušebním provozu,
+`DEMO_MODE=True`) a na počítači `nacist-z-pythonanywhere.bat`. Lokální verze
+je pak přesnou kopií webu; postup a pojistky jsou v `docs/vice-pocitacu.md`.
+
 ## Jazykový model ve zkušebním provozu (Gemini)
 
 Lokální model na PythonAnywhere neběží. Aby si kolegové mohli vyzkoušet

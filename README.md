@@ -63,6 +63,7 @@ aplikace poběží i v ostrém nasazení. Reálná data sem nepatří.
 | `zalohovat.bat` | záloha navíc, mimo denní: databáze, nahrané soubory a `.env` s klíči do `Zalohy-FTVS` (nebo do složky zadané jako parametr) |
 | `ulozit-katalog.bat` | po změně katalogu v administraci: uloží ho do repozitáře a nahraje |
 | `nacist-katalog.bat` | na druhém počítači: načte uložený katalog |
+| `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
 
 Postup pro práci na víc počítačích a přenos nastavení mezi instancemi je v [docs/vice-pocitacu.md](docs/vice-pocitacu.md),
 přístup přes web a kde má aplikace běžet (otevřené rozhodnutí) v [docs/pristup-pres-web.md](docs/pristup-pres-web.md),
