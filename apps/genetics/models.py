@@ -20,6 +20,12 @@ from apps.core.models import TimeStampedModel
 
 from . import crypto
 
+# Odůvodnění rozhodnutí v revizi, které vzniklo z návrhu AI (souhrn karty to ukáže štítkem):
+# „Návrh AI (model) přijat: …“ = návrh přijatý jedním klikem (review_ai.accept),
+# „Podle návrhu AI (model): …“ = člověk převzal zdůvodnění nebo upravil návrh a uložil sám.
+AI_ACCEPTED = "Návrh AI ("
+AI_ADOPTED = "Podle návrhu AI"
+
 
 def person_label(user) -> str:
     """Jméno účtu k zobrazení (celé jméno, jinak přihlašovací)."""
@@ -625,6 +631,16 @@ class CardRevision(TimeStampedModel):
         """Kdo rozhodl: účet, jinak jméno přenesené z jiné instance."""
         return person_label(self.decided_by) or self.decided_by_name
 
+    @property
+    def ai_origin(self) -> str:
+        """Štítek pro souhrn: rozhodnutí z návrhu AI (přijaté, nebo převzaté a upravené)."""
+        note = self.decision_note or ""
+        if note.startswith(AI_ACCEPTED):
+            return "návrh AI"
+        if note.startswith(AI_ADOPTED):
+            return "podle návrhu AI"
+        return ""
+
 
 class ReviewProposal(TimeStampedModel):
     """
@@ -672,6 +688,12 @@ class ReviewProposal(TimeStampedModel):
 
     def __str__(self):
         return f"{self.card} – {self.task_key}"
+
+    @property
+    def adopted_reason(self) -> str:
+        """Zdůvodnění převzaté do ručního řešení – s označením, že je od AI (historie karty)."""
+        who = f"{AI_ADOPTED} ({self.model})" if self.model else AI_ADOPTED
+        return f"{who}: {self.justification}".strip()
 
 
 class GeneticSample(TimeStampedModel):

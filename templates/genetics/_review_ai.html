@@ -34,8 +34,8 @@
         {% csrf_token %}
         <input type="hidden" name="ukol" value="{{ task.key }}"><input type="hidden" name="base" value="{{ task.base }}">
         <button name="akce" value="navrh" class="btn btn-primary" {% if proposal.issues %}disabled{% endif %}>{% icon "check" %}Přijmout návrh</button>
-        {% if proposal.decision == "upravit" and task.kind != "revize" %}<button type="button" class="btn" @click="text = '{{ proposal.text|escapejs }}'; duvod = '{{ proposal.justification|escapejs }}'; edit = true">{% icon "edit" %}Upravit návrh</button>{% endif %}
-        {% if proposal.justification %}<button type="button" class="btn" @click="duvod = '{{ proposal.justification|escapejs }}'">Převzít zdůvodnění</button>{% endif %}
+        {% if proposal.decision == "upravit" and task.kind != "revize" %}<button type="button" class="btn" @click="text = '{{ proposal.text|escapejs }}'; duvod = '{{ proposal.adopted_reason|escapejs }}'; edit = true; $nextTick(() => { const el = document.getElementById('text'); if (el) { el.scrollIntoView({block: 'center'}); el.focus() } })">{% icon "edit" %}Upravit návrh</button>{% endif %}
+        {% if proposal.justification %}<button type="button" class="btn" title="Zkopíruje zdůvodnění do ručního řešení s označením, že je od AI{% if task.kind != 'revize' %}, a otevře úpravu textu{% endif %}. Uložíte ho sami." @click="duvod = '{{ proposal.adopted_reason|escapejs }}';{% if task.kind != 'revize' %} edit = true;{% endif %} $nextTick(() => { const el = document.getElementById('{% if task.kind == 'revize' %}duvod{% else %}duvod-text{% endif %}'); if (el) { el.scrollIntoView({block: 'center'}); el.focus() } })">Převzít zdůvodnění</button>{% endif %}
         <button name="akce" value="navrh_odmitnout" class="btn">Odmítnout</button>
       </form>
       <p class="text-xs text-muted mt-2">Návrh připravil model {{ proposal.model|default:"—" }} jen z obsahu karty, knihovny článků a PubMedu. Přijetím ho potvrzujete vy – do historie karty se zapíše i s tím, že šlo o návrh AI.</p>

@@ -60,7 +60,7 @@
     <section class="card p-4">
       <h2 class="card-title mb-2">Rozhodnutí v revizi ({{ decided|length }})</h2>
       {% for r in decided %}
-        <div class="text-sm mb-2"><span class="font-medium">{{ r.part }}</span> <span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.decision_note|slice:":9" == "Návrh AI " %} <span class="badge badge-accent">návrh AI</span>{% endif %}
+        <div class="text-sm mb-2"><span class="font-medium">{{ r.part }}</span> <span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.ai_origin %} <span class="badge badge-accent">{{ r.ai_origin }}</span>{% endif %}
           <div class="text-xs text-2">{{ r.decision_note|default:"— bez odůvodnění —" }}{% if r.decider_label %} · {{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}{% endif %}</div></div>
       {% empty %}<p class="text-sm text-muted">Zatím nic nerozhodnuto.</p>{% endfor %}
     </section>

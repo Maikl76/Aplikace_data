@@ -251,6 +251,12 @@ pozadí; obrazovka úkolu se během přípravy sama obnovuje.
   zdrojů, čísla jen z podkladů, nový zdroj jen z kandidátů. Návrh s výhradou
   nejde přijmout jedním klikem – jde ho *Upravit* (předvyplní text
   i zdůvodnění) nebo *Odmítnout*.
+- **Převzít zdůvodnění**: když souhlasíte s tím, *proč* AI změnu navrhuje,
+  ale úkol chcete vyřešit jinak (třeba větu přeformulovat místo vyřazení),
+  tlačítko zkopíruje zdůvodnění do ručního řešení a u textu rovnou otevře
+  jeho úpravu; text upravíte a uložíte sami. Převzaté i upravené zdůvodnění
+  začíná „Podle návrhu AI (model): …“ (stejně u *Upravit návrh*), takže
+  historie karty ukáže původ a v souhrnu má rozhodnutí štítek *podle návrhu AI*.
 - **Přijímá člověk, po jednom.** *Přijmout návrh* provede akci úkolu
   s odůvodněním „Návrh AI (model) přijat: …“; do historie karty se zapíše
   i s tím, že šlo o návrh AI, a v souhrnu má štítek *návrh AI*. Hromadné

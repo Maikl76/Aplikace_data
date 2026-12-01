@@ -151,3 +151,41 @@ def test_navrhy_kontrola_a_prijeti_po_jednom(karta, org, model, pubmed):  # noqa
     assert "Návrhy AI" in page and "připraveno" in page
     summary = client.get(reverse("genetics_review_summary", args=[card.pk])).content.decode()
     assert summary.count(">návrh AI<") == 2
+
+
+def test_prevzate_zduvodneni_otevre_upravu_a_v_historii_je_od_ai(karta, org, model):  # noqa: F811
+    from django.utils.html import escapejs
+
+    from apps.genetics.models import CardRevision
+
+    card = karta["card"]
+    _, client = _user(org, Role.LAB, "laborant")
+    url = reverse("genetics_review_task", args=[card.pk])
+    tasks = review.tasks_for(card)
+    cc = review.find(tasks, f"text:genotyp:{card.genotype_texts.get(genotype='CC').pk}:client_text")
+    ab = review.find(tasks, f"revize:{karta['ab'].pk}")
+    for task, decision in ((cc, "vyradit"), (ab, "ponechat")):
+        ReviewProposal.objects.create(card=card, task_key=task.key, base=task.base, status="ready",
+                                      decision=decision, model="testovaci-model",
+                                      justification="S1 velikost efektu neuvádí.")
+    reason = "Podle návrhu AI (testovaci-model): S1 velikost efektu neuvádí."
+
+    # Text: zdůvodnění s označením původu a rovnou otevřená úprava textu.
+    page = client.get(url + f"?ukol={cc.key}").content.decode()
+    assert f"duvod = '{escapejs(reason)}'; edit = true;" in page   # v JS zakódované
+    assert "getElementById('duvod-text')" in page and "Převzít zdůvodnění" in page
+    # Revizní záznam: políčko Odůvodnění je vidět, jen se vyplní (žádná úprava textu).
+    page = client.get(url + f"?ukol={ab.key}").content.decode()
+    assert f"duvod = '{escapejs(reason)}'; $nextTick" in page and "getElementById('duvod')" in page
+    assert "edit = true" not in page
+
+    # Uloží člověk vlastní text s převzatým zdůvodněním → v souhrnu „podle návrhu AI“.
+    client.post(url, {"ukol": cc.key, "base": cc.base, "akce": "ulozit", "duvod": reason,
+                      "text": "Studie popisují malý rozdíl mezi skupinami [S1]. "
+                              "Z výsledku nelze určit Vaši výkonnost."})
+    record = card.revisions.get(part=cc.title)
+    assert record.decision_note == reason and record.ai_origin == "podle návrhu AI"
+    summary = client.get(reverse("genetics_review_summary", args=[card.pk])).content.decode()
+    assert "podle návrhu AI" in summary
+    assert CardRevision(decision_note="Návrh AI (m) přijat: x").ai_origin == "návrh AI"
+    assert CardRevision(decision_note="Podle S1.").ai_origin == ""
