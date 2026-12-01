@@ -123,10 +123,7 @@ def test_navrhy_kontrola_a_prijeti_po_jednom(karta, org, model, pubmed):  # noqa
     assert karta["ab"].decision == "accepted"
     assert karta["ab"].decision_note.endswith("Návrh je přesnější a odpovídá S1.")
 
-    # odmítnutý návrh se při další přípravě pro kartu nevrátí; zastaralý se nepřijme
-    task = review.find(review.tasks_for(card), "text:karta:biology_client")
-    client.post(url, {"ukol": task.key, "base": task.base, "akce": "navrh_odmitnout"})
-    assert ReviewProposal.objects.get(task_key=task.key).status == "dismissed"
+    # platný návrh se při další přípravě pro kartu nepřipravuje znovu; zastaralý se nepřijme
     assert review_ai.start(card) == 0
     card.refresh_from_db()
     card.limitations = "Z genotypu nelze určit výkon [S1, OVĚŘIT jinak]."
@@ -153,7 +150,7 @@ def test_navrhy_kontrola_a_prijeti_po_jednom(karta, org, model, pubmed):  # noqa
     assert summary.count(">návrh AI<") == 2
 
 
-def test_prevzate_zduvodneni_otevre_upravu_a_v_historii_je_od_ai(karta, org, model):  # noqa: F811
+def test_navrh_jde_prijmout_nebo_upravit_a_v_historii_je_od_ai(karta, org, model):  # noqa: F811
     from django.utils.html import escapejs
 
     from apps.genetics.models import CardRevision
@@ -170,16 +167,18 @@ def test_prevzate_zduvodneni_otevre_upravu_a_v_historii_je_od_ai(karta, org, mod
                                       justification="S1 velikost efektu neuvádí.")
     reason = "Podle návrhu AI (testovaci-model): S1 velikost efektu neuvádí."
 
-    # Text: zdůvodnění s označením původu a rovnou otevřená úprava textu.
+    # Text: jen Přijmout, nebo Upravit – úprava začne textem po přijetí a zdůvodněním od AI.
     page = client.get(url + f"?ukol={cc.key}").content.decode()
-    assert f"duvod = '{escapejs(reason)}'; edit = true;" in page   # v JS zakódované
-    assert "getElementById('duvod-text')" in page and "Převzít zdůvodnění" in page
-    # Revizní záznam: políčko Odůvodnění je vidět, jen se vyplní (žádná úprava textu).
+    after = review.without_flagged(card, cc.current, client=cc.blocking)
+    assert f"text = '{escapejs(after)}'; duvod = '{escapejs(reason)}'; edit = true;" in page
+    assert "Přijmout návrh" in page and "Upravit návrh" in page
+    assert "Převzít zdůvodnění" not in page and "Odmítnout" not in page
+    # Revizní záznam: Upravit vyplní viditelné odůvodnění, rozhodnutí se vybere pod ním.
     page = client.get(url + f"?ukol={ab.key}").content.decode()
     assert f"duvod = '{escapejs(reason)}'; $nextTick" in page and "getElementById('duvod')" in page
-    assert "edit = true" not in page
+    assert "edit = true" not in page and "Odmítnout" not in page
 
-    # Uloží člověk vlastní text s převzatým zdůvodněním → v souhrnu „podle návrhu AI“.
+    # Uloží člověk upravený text se zdůvodněním od AI → v souhrnu „podle návrhu AI“.
     client.post(url, {"ukol": cc.key, "base": cc.base, "akce": "ulozit", "duvod": reason,
                       "text": "Studie popisují malý rozdíl mezi skupinami [S1]. "
                               "Z výsledku nelze určit Vaši výkonnost."})
@@ -189,3 +188,5 @@ def test_prevzate_zduvodneni_otevre_upravu_a_v_historii_je_od_ai(karta, org, mod
     assert "podle návrhu AI" in summary
     assert CardRevision(decision_note="Návrh AI (m) přijat: x").ai_origin == "návrh AI"
     assert CardRevision(decision_note="Podle S1.").ai_origin == ""
+    # Návrh bez zdůvodnění: odůvodnění napíše člověk (samotné označení nestačí).
+    assert ReviewProposal(model="m", justification="  ").adopted_reason == ""

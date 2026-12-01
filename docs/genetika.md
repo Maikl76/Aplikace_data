@@ -249,19 +249,17 @@ pozadí; obrazovka úkolu se během přípravy sama obnovuje.
 - **Kontrola návrhu**: řešení povolené pro daný úkol, zdůvodnění, žádná
   značka k ověření, žádný nepřípustný výrok, odkazy jen na existující štítky
   zdrojů, čísla jen z podkladů, nový zdroj jen z kandidátů. Návrh s výhradou
-  nejde přijmout jedním klikem – jde ho *Upravit* (předvyplní text
-  i zdůvodnění) nebo *Odmítnout*.
-- **Převzít zdůvodnění**: když souhlasíte s tím, *proč* AI změnu navrhuje,
-  ale úkol chcete vyřešit jinak (třeba větu přeformulovat místo vyřazení),
-  tlačítko zkopíruje zdůvodnění do ručního řešení a u textu rovnou otevře
-  jeho úpravu; text upravíte a uložíte sami. Převzaté i upravené zdůvodnění
-  začíná „Podle návrhu AI (model): …“ (stejně u *Upravit návrh*), takže
-  historie karty ukáže původ a v souhrnu má rozhodnutí štítek *podle návrhu AI*.
-- **Přijímá člověk, po jednom.** *Přijmout návrh* provede akci úkolu
-  s odůvodněním „Návrh AI (model) přijat: …“; do historie karty se zapíše
-  i s tím, že šlo o návrh AI, a v souhrnu má štítek *návrh AI*. Hromadné
-  přijetí není. Odmítnutý návrh se při další přípravě nevrátí (jen na
-  *Připravit návrh znovu*); návrh ke staršímu znění textu se nepřijme.
+  nejde přijmout jedním klikem – opraví se přes *Upravit návrh*.
+- **Dvě tlačítka: přijmout, nebo upravit.** *Přijmout návrh* provede akci
+  úkolu s odůvodněním „Návrh AI (model) přijat: …“; do historie karty se
+  zapíše i s tím, že šlo o návrh AI, a v souhrnu má štítek *návrh AI*.
+  *Upravit návrh* otevře úpravu s textem, jaký by byl po přijetí, a se
+  zdůvodněním „Podle návrhu AI (model): …“; text i zdůvodnění jde změnit
+  a uložit (v souhrnu štítek *podle návrhu AI*). U revizního záznamu
+  předvyplní odůvodnění a rozhodnutí se vybere pod ním. Jiné řešení (ověřeno
+  ve zdroji, vyřadit věty, vlastní text) je pod *Vyřešit jinak – ručně*.
+  Hromadné přijetí není; platný návrh se znovu nepřipravuje a návrh ke
+  staršímu znění textu se nepřijme.
 - Bez modelu revize funguje stejně, jen bez návrhů; bez internetu (offline
   server) návrhy vzniknou bez kandidátů z PubMedu.
 

@@ -691,9 +691,11 @@ class ReviewProposal(TimeStampedModel):
 
     @property
     def adopted_reason(self) -> str:
-        """Zdůvodnění převzaté do ručního řešení – s označením, že je od AI (historie karty)."""
+        """Zdůvodnění upraveného návrhu – s označením, že je od AI (historie karty)."""
+        if not self.justification.strip():
+            return ""          # bez zdůvodnění ho napíše člověk – samotné označení nestačí
         who = f"{AI_ADOPTED} ({self.model})" if self.model else AI_ADOPTED
-        return f"{who}: {self.justification}".strip()
+        return f"{who}: {self.justification.strip()}"
 
 
 class GeneticSample(TimeStampedModel):

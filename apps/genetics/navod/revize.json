@@ -48,8 +48,8 @@
     },
     {
       "id": "navrh-ai",
-      "vyrez": [{"prvek": "h1"}, {"tlacitko": "Odmítnout"}],
-      "nazev": "Návrh AI: posoudit a přijmout",
+      "vyrez": [{"prvek": "h1"}, {"napis": "Návrh připravil model"}],
+      "nazev": "Návrh AI: přijmout, nebo upravit",
       "jako": "laborantka",
       "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol=text:genotyp:24:client_text",
       "text": [
@@ -62,7 +62,7 @@
         {"prvek": "xpath=//div[normalize-space()='Text po přijetí']/following-sibling::*[1]", "popis": "Text karty po přijetí: značka zmizela, výrok o výkonu je upřesněný podle zdroje S3."},
         {"prvek": "p:has-text(\"Proč:\")", "popis": "Zdůvodnění se zdroji karty; pod ním, co před přijetím zkontrolovat."},
         {"tlacitko": "Přijmout návrh", "popis": "Přijmout jedním klikem – text se změní a do historie se zapíše vaše jméno i to, že šlo o návrh AI."},
-        {"tlacitko": "Upravit návrh", "popis": "Návrh upravit před přijetím, převzít jen zdůvodnění, nebo ho odmítnout a vyřešit úkol ručně."}
+        {"tlacitko": "Upravit návrh", "popis": "Otevře úpravu s textem po přijetí a zdůvodněním od AI – upravíte a uložíte sami; v historii bude „Podle návrhu AI“."}
       ],
       "akce": [
         {"klik": {"tlacitko": "Přijmout návrh"}, "popis": "Přijato – aplikace rovnou otevře další úkol karty."}

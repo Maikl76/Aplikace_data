@@ -405,8 +405,3 @@ def accept(card, task, proposal, *, user) -> str:
     proposal.accepted_by, proposal.accepted_at = user, timezone.now()
     proposal.save(update_fields=["status", "accepted_by", "accepted_at", "updated_at"])
     return message
-
-
-def dismiss(card, task) -> None:
-    card.review_proposals.filter(task_key=task.key).update(
-        status=ReviewProposal.Status.DISMISSED, updated_at=timezone.now())

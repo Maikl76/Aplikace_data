@@ -111,10 +111,6 @@ def task_view(request, pk):
         if request.POST.get("base") != task.base:
             messages.error(request, "Text úkolu se mezitím změnil – zkontrolujte aktuální znění.")
             return redirect(_task_url(card, key))
-        if action == "navrh_odmitnout":
-            review_ai.dismiss(card, task)
-            messages.info(request, "Návrh AI je odmítnutý – úkol vyřešte sami.")
-            return redirect(_task_url(card, key))
         try:
             if action == "navrh":
                 proposal = review_ai.proposal_for(card, task)
