@@ -49,6 +49,10 @@ from .models import (
 )
 
 SKIP = {"id", "created_at", "updated_at", "organization"}
+# Klíč úkolu revize obsahuje čísla řádků – platí jen v instanci, kde vznikl, nepřenáší se.
+# Starší balíček nová pole revizního záznamu nemá – při porovnání platí výchozí hodnoty.
+REVISION_LOCAL = ("decided_by_name", "task_key")
+REVISION_DEFAULTS = {"text_before": None, "reverted": False}
 CHILDREN = ("texty", "doporuceni", "dukazy", "zdroje", "nepripustne", "scenare", "revize")
 ARTICLE_KEYS = ("doi", "pmid", "title", "year")
 
@@ -139,7 +143,7 @@ def _card_children(card, *, compare: bool = False) -> dict:
         "scenare": [{**_plain(s), "otazka": s.question.code if s.question_id else None,
                      "texty": [_plain(t) for t in s.texts.all()]}
                     for s in card.scenarios.select_related("question").prefetch_related("texts")],
-        "revize": [{**_plain(r, skip={"decided_by_name"}),
+        "revize": [{**_plain(r, skip=set(REVISION_LOCAL)),
                     "rozhodl": (r.decider_label if compare
                                 else _person(r.decided_by, r.decided_by_name))}
                    for r in card.revisions.select_related("decided_by")],
@@ -373,7 +377,7 @@ def _wanted_children(item: dict, people) -> dict:
         "nepripustne": item.get("nepripustne", []),
         "scenare": [{**row, "otazka": _code(_question(row.get("otazka")))}
                     for row in item.get("scenare", [])],
-        "revize": [{**_fields(row, "decided_by_name"),
+        "revize": [{**REVISION_DEFAULTS, **_fields(row, *REVISION_LOCAL),
                     "rozhodl": _label(*people.resolve(row.get("rozhodl")))}
                    for row in item.get("revize", [])],
     })
@@ -418,4 +422,4 @@ def _children(card, item: dict, people=None) -> None:
     for row in item.get("revize", []):
         user, name = people.resolve(row.get("rozhodl"))
         CardRevision.objects.create(card=card, decided_by=user, decided_by_name=name,
-                                    **_fields(row, "rozhodl", "decided_by_name"))
+                                    **_fields(row, "rozhodl", *REVISION_LOCAL))

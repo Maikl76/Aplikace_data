@@ -66,7 +66,7 @@
         {"tlacitko": "Ponechat původní text", "popis": "AI se spletla a tvrzení je ve zdroji doložené: text zůstane, zmizí jen značka [OVĚŘIT]."}
       ],
       "akce": [
-        {"klik": {"tlacitko": "Přijmout návrh"}, "popis": "Přijato – aplikace rovnou otevře další úkol karty."}
+        {"klik": {"tlacitko": "Přijmout návrh"}, "popis": "Přijato – aplikace rovnou otevře další úkol karty. Nahoře zůstane pruh s tlačítkem Vrátit, kdybyste si to rozmysleli."}
       ]
     },
     {
@@ -100,7 +100,7 @@
         {"napis": "Všechny blokující úkoly jsou vyřešené", "popis": "Stav karty. Dokud zbývá blokující úkol, poslat garantovi nejde."},
         {"karta": "Jak to uvidí sportovec", "popis": "Přesně ty texty, které půjdou do zprávy: texty pro genotypy, omezení interpretace a doporučení."},
         {"karta": "Co se změnilo", "popis": "Původní znění z podkladů a nové znění vedle sebe."},
-        {"karta": "Rozhodnutí v revizi", "popis": "Každé rozhodnutí revize s odůvodněním, jménem a datem."},
+        {"karta": "Rozhodnutí v revizi", "popis": "Každé rozhodnutí revize s odůvodněním, jménem a datem. Dokud karta není schválená, jde každé vrátit tlačítkem Vrátit – text karty se vrátí na předchozí znění."},
         {"tlacitko": "Poslat garantovi", "popis": "Poslat garantovi – karta přejde do stavu V revizi a garant ji uvidí ve svém přehledu."}
       ],
       "akce": [

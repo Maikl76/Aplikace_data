@@ -17,14 +17,19 @@
     {% for r in revisions %}
       <div class="text-sm mb-3 pb-3 border-b" style="border-color: var(--border)">
         <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span>{% if r.decision != "open" %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}{% endif %}</div>
-        {% if r.original %}<div class="text-xs text-muted mt-1">původně: {{ r.original }}</div>{% endif %}
-        {% if r.proposal %}<div class="mt-1">návrh: {{ r.proposal }}</div>{% endif %}
+        {% if r.original %}<div class="text-xs text-muted mt-1">{% if r.is_undo_record %}zrušené znění{% else %}původně{% endif %}: {{ r.original }}</div>{% endif %}
+        {% if r.proposal %}<div class="mt-1">{% if r.is_undo_record %}obnovené znění{% elif r.is_review_change %}nové znění{% else %}návrh{% endif %}: {{ r.proposal }}</div>{% endif %}
         {% if r.reason %}<div class="text-xs text-muted mt-1">{{ r.reason }}</div>{% endif %}
         {% if r.source %}<div class="text-xs text-muted">zdroj: {{ r.source }}</div>{% endif %}
+        {% if r.is_review_change or r.is_undo_record %}
+          <p class="text-xs mt-2">{% if r.reverted %}<span class="badge badge-warn">vráceno</span> {% endif %}{% if r.is_undo_record %}<span class="badge badge-warn">vrácení rozhodnutí</span> {% endif %}<span class="text-muted">Odůvodnění:</span> {{ r.decision_note|default:"—" }}</p>
+          <p class="text-xs text-muted mt-1">Zápis z revize krok za krokem – text karty už odpovídá rozhodnutí, tady se nemění.{% if not r.is_undo_record and not r.reverted %} Rozmysleli jste si to? <a class="link" href="{% url 'genetics_review_summary' card.pk %}">Vrátit jde v souhrnu karty</a>.{% endif %}</p>
+        {% else %}
         <div class="grid sm:grid-cols-[auto_1fr] gap-2 mt-2 items-start">
           <select name="rev_decision_{{ r.pk }}" class="input w-auto text-sm py-1" aria-label="Rozhodnutí: {{ r.part }}">{% for value, label in decisions %}<option value="{{ value }}" {% if r.decision == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
           <textarea name="rev_note_{{ r.pk }}" rows="1" maxlength="5000" class="input text-sm py-1" placeholder="Odůvodnění (povinné u rozhodnutí) – např. zdroj, proč ponechat nebo vyřadit" aria-label="Odůvodnění: {{ r.part }}">{{ r.decision_note }}</textarea>
         </div>
+        {% endif %}
       </div>
     {% endfor %}
   </section>

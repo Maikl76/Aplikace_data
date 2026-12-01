@@ -218,7 +218,7 @@ vede revizi karet jednoduše a postupně:
 3. **Souhrn karty** (`…/souhrn/`): zbývající úkoly, *Jak to uvidí sportovec*
    (texty pro genotypy, omezení, doporučení), *Co se změnilo* proti
    původnímu znění, *Rozhodnutí v revizi* (kdo, kdy, odůvodnění; štítek
-   *návrh AI*). Připravující (laborant, metodik) kartu bez blokujících úkolů
+   *návrh AI*; tlačítko *Vrátit* – viz níže). Připravující (laborant, metodik) kartu bez blokujících úkolů
    *Pošle garantovi*; garant oblasti ji ze souhrnu *Schválí*, nebo *Vrátí
    k úpravě s připomínkou* – připomínka se připravujícímu objeví jako úkol
    karty. Když úkoly rozhodoval i sám garant, souhrn na chybějící druhý
@@ -226,6 +226,34 @@ vede revizi karet jednoduše a postupně:
 
 Průvodce kartou v osmi krocích zůstává pro podrobnou úpravu; úkol na něj
 odkáže, když je potřeba změnit víc než jeden text.
+
+### Vrátit rozhodnutí
+
+Rozhodnutí v revizi jde vrátit jedním klikem (přijatý návrh AI i ruční
+řešení – *Upravit návrh*, *Ponechat původní text*, vyřazené věty, rozhodnutí
+revizního záznamu):
+
+- **Hned po akci** – na další stránce je pruh se zprávou („Návrh AI přijat –
+  …“) a tlačítkem *Vrátit*. Pruh je jen jednou, hned po akci.
+- **Později v souhrnu karty** – v části *Rozhodnutí v revizi* má každé
+  rozhodnutí *Vrátit*, dokud karta není schválená a text se od rozhodnutí
+  nezměnil (ručně upravený text se nepřepisuje – vrátí se ručně v průvodci
+  kartou).
+
+Vrácení vrátí text karty **přesně** na předchozí znění (i se značkou
+[OVĚŘIT …]), úkol se vrátí do fronty a návrh AI, který rozhodnutí přinesl, se
+znovu nabídne. U revizního záznamu se rozhodnutí vrátí na *K rozhodnutí*
+a text karty na znění před rozhodnutím. Zdroj z PubMedu, který s rozhodnutím
+přidal návrh AI, z karty zmizí, když na něj žádný jiný text karty neodkazuje
+(článek v knihovně zůstane). V historii zůstane obojí: původní rozhodnutí
+se štítkem *vráceno* a záznam „Vráceno: …“ (kdo, kdy, zrušené a obnovené
+znění); vrácená rozhodnutí se do postupu „hotovo X z Y“ nepočítají.
+
+V kroku *Kontrola* průvodce kartou jsou zápisy z revize krok za krokem jen ke
+čtení (vrací se v souhrnu karty). Revizní záznam přepnutý v kroku Kontrola na
+*K rozhodnutí* vrátí text karty na znění před rozhodnutím – text tak vždy
+odpovídá rozhodnutí. Při přenosu do jiné instance se rozhodnutí přenese
+i s tím, zda bylo vrácené; změněný text se tam dohledá podle obsahu.
 
 ### Návrhy AI
 

@@ -139,10 +139,10 @@
         <h2 class="card-title mb-2">Revizní záznamy</h2>
         {% for r in revisions %}
           <div class="text-sm mb-3 pb-3 border-b" style="border-color: var(--border)">
-            <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span><span class="badge {% if r.decision == 'accepted' %}badge-good{% elif r.decision == 'open' %}badge-warn{% endif %}">{{ r.get_decision_display }}</span>{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}</div>
+            <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span>{% if r.is_undo_record %}<span class="badge badge-warn">vrácení rozhodnutí</span>{% else %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% elif r.decision == 'open' %}badge-warn{% endif %}">{{ r.get_decision_display }}</span>{% endif %}{% if r.reverted %}<span class="badge badge-warn">vráceno</span>{% endif %}{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}</div>
             {% if r.decision_note %}<p class="text-xs mt-1"><span class="text-muted">Odůvodnění:</span> {{ r.decision_note }}</p>{% endif %}
-            {% if r.original %}<p class="text-xs text-muted mt-1">Původní znění</p><p class="text-2">{{ r.original }}</p>{% endif %}
-            {% if r.proposal %}<p class="text-xs text-muted mt-1">Návrh</p><p>{{ r.proposal }}</p>{% endif %}
+            {% if r.original %}<p class="text-xs text-muted mt-1">{% if r.is_undo_record %}Zrušené znění{% else %}Původní znění{% endif %}</p><p class="text-2">{{ r.original }}</p>{% endif %}
+            {% if r.proposal %}<p class="text-xs text-muted mt-1">{% if r.is_undo_record %}Obnovené znění{% elif r.is_review_change %}Nové znění{% else %}Návrh{% endif %}</p><p>{{ r.proposal }}</p>{% endif %}
             {% if r.reason %}<p class="text-xs text-muted mt-1">Důvod: {{ r.reason }}</p>{% endif %}
             {% if r.source %}<p class="text-xs text-muted">Zdroj: {{ r.source }}</p>{% endif %}
           </div>

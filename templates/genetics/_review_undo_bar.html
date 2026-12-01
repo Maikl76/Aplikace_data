@@ -1,0 +1,13 @@
+{% load ui %}{% if just_done %}
+  <div class="card px-4 py-3 mb-4 text-sm border-l-4 flex flex-wrap items-center justify-between gap-3" style="border-left-color: var(--good)" role="status" data-testid="vratit-pruh">
+    <span>{{ just_done.zprava }}</span>
+    {% if just_done.zaznam %}
+      <form method="post" action="{% url 'genetics_review_undo' card.pk %}" class="flex items-center gap-2">{% csrf_token %}
+        <input type="hidden" name="zaznam" value="{{ just_done.zaznam.pk }}">
+        <input type="hidden" name="zpet" value="ukol">
+        <span class="text-xs text-muted">Rozmysleli jste si to?</span>
+        <button class="btn btn-sm" title="Text karty se vrátí přesně na předchozí znění a úkol zpět do fronty; v historii zůstane obojí.">{% icon "undo" %}Vrátit</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}

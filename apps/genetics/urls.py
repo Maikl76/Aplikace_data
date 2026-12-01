@@ -16,6 +16,8 @@ urlpatterns = [
     path("revize/", review_views.overview, name="genetics_review"),
     path("revize/karta/<int:pk>/", review_views.task_view, name="genetics_review_task"),
     path("revize/karta/<int:pk>/souhrn/", review_views.summary, name="genetics_review_summary"),
+    path("revize/karta/<int:pk>/vratit-rozhodnuti/", review_views.undo,
+         name="genetics_review_undo"),
     path("interakce/", interaction_views.interaction_list, name="genetics_interactions"),
     path("interakce/nova/", interaction_views.interaction_edit, name="genetics_interaction_new"),
     path("interakce/<int:pk>/", interaction_views.interaction_edit,

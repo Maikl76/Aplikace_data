@@ -6,6 +6,10 @@ ve zprávě objeví, zdroje karty, akce s odůvodněním) → souhrn karty: co s
 změnilo proti původnímu znění, jak to uvidí sportovec, rozhodnutí revize
 a tlačítko pro garanta. Úkoly připravuje laborant nebo metodik, kartu
 schvaluje garant oblasti (services.approve).
+
+Rozhodnutí jde vrátit jedním klikem: hned po vyřešení úkolu (pruh „Vrátit“ na další
+stránce) i později v souhrnu karty, dokud karta není schválená a text se mezitím
+nezměnil (review.undo).
 """
 
 import re
@@ -15,6 +19,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from apps.core.audit import record
 from apps.core.models import AuditLog
@@ -26,6 +31,8 @@ from .setup_views import _may_setup
 from .views import _catalog, _denied
 
 LABEL = re.compile(r"\bS\d+\b")
+# Poslední vyřešený úkol – na další stránce se nabídne „Vrátit“ (review.undo).
+JUST_DONE = "revize_vratit"
 
 
 def _card(request, pk):
@@ -111,6 +118,8 @@ def task_view(request, pk):
         if request.POST.get("base") != task.base:
             messages.error(request, "Text úkolu se mezitím změnil – zkontrolujte aktuální znění.")
             return redirect(_task_url(card, key))
+        was_open = (task.kind != review.REVISION
+                    or task.revision.decision == CardRevision.Decision.OPEN)
         try:
             if action == "navrh":
                 proposal = review_ai.proposal_for(card, task)
@@ -124,7 +133,10 @@ def task_view(request, pk):
             return redirect(_task_url(card, key))
         record(request, AuditLog.Action.UPDATE, card, karta=str(card), ukol=key, akce=action,
                navrh_ai=action == "navrh")
-        messages.success(request, message)
+        done = _done_record(card, task) if was_open else None
+        request.session[JUST_DONE] = {
+            "karta": card.pk, "zaznam": done.pk if done else None,
+            "zprava": (f"Návrh AI přijat – {message}" if action == "navrh" else message)}
         remaining = review.tasks_for(card)
         following = review.next_after(remaining, key)
         if not remaining or not any(t.blocking for t in remaining) and task.blocking:
@@ -142,7 +154,7 @@ def task_view(request, pk):
     proposal = review_ai.proposal_for(card, task)
     ai = review_ai.card_state(card, tasks)
     return render(request, "genetics/review_task.html", {
-        "proposal": proposal, "ai": ai,
+        "proposal": proposal, "ai": ai, "just_done": _just_done(request, card),
         # s platným návrhem AI je hlavní cestou návrh; ruční řešení se schová
         "ai_first": bool(ai["available"] and proposal and proposal.fresh
                          and proposal.status == proposal.Status.READY),
@@ -158,6 +170,52 @@ def task_view(request, pk):
         "next": following, "step_title": TITLES.get(task.step, ""),
         "step_url": reverse("genetics_card_step", args=[card.pk, task.step]),
     })
+
+
+def _done_record(card, task):
+    """Revizní záznam, který akce úkolu zapsala nebo rozhodla – ten jde vrátit."""
+    if task.kind == review.REVISION:
+        return task.revision
+    return card.revisions.filter(task_key=task.key).order_by("-pk").first()
+
+
+def _just_done(request, card):
+    """Zpráva o právě vyřešeném úkolu a záznam, který jde vrátit (jen jednou, hned po akci)."""
+    data = request.session.pop(JUST_DONE, None)
+    if not isinstance(data, dict) or data.get("karta") != card.pk:
+        return None
+    revision = None
+    if isinstance(data.get("zaznam"), int):
+        revision = card.revisions.filter(pk=data["zaznam"]).first()
+        if revision is not None and review.undo_problem(card, revision):
+            revision = None
+    return {"zprava": str(data.get("zprava", "")), "zaznam": revision}
+
+
+@login_required
+@require_POST
+def undo(request, pk):
+    """Vrátí rozhodnutí revize: text karty na předchozí znění, úkol zpět do fronty."""
+    user = request.user
+    if not _may_setup(user):
+        return _denied(request, "Rozhodnutí revize vrací správce, laborant nebo metodik.")
+    card = _card(request, pk)
+    number = request.POST.get("zaznam", "")
+    revision = card.revisions.filter(pk=int(number)).first() if number.isdigit() else None
+    if revision is None:
+        messages.error(request, "Rozhodnutí jsem v kartě nenašel.")
+        return redirect("genetics_review_summary", pk=card.pk)
+    try:
+        message, key = review.undo(card, revision, user=user)
+    except review.ActionError as exc:
+        messages.error(request, str(exc))
+        return redirect("genetics_review_summary", pk=card.pk)
+    record(request, AuditLog.Action.UPDATE, card, karta=str(card), akce="vratit_rozhodnuti",
+           zaznam=revision.pk, ukol=key)
+    messages.success(request, message)
+    if request.POST.get("zpet") == "ukol" and key:
+        return redirect(_task_url(card, key))
+    return redirect("genetics_review_summary", pk=card.pk)
 
 
 @transaction.atomic
@@ -248,9 +306,11 @@ def summary(request, pk):
     texts = {t.genotype: t for t in card.genotype_texts.all()}
     decided = list(card.revisions.exclude(decision=CardRevision.Decision.OPEN)
                    .select_related("decided_by").order_by("decided_at", "pk"))
+    for r in decided:
+        r.undoable = card.is_editable and not review.undo_problem(card, r)
     preparers = sorted({r.decider_label for r in decided if r.decider_label})
     return render(request, "genetics/review_summary.html", {
-        "card": card, "variant": variant, "tasks": tasks,
+        "card": card, "variant": variant, "tasks": tasks, "just_done": _just_done(request, card),
         "progress": review.progress(card, tasks) if card.is_editable else None,
         "checklist": services.checklist(card) if card.is_editable else None,
         "changes": _changes(card, original), "original_label": original_label,

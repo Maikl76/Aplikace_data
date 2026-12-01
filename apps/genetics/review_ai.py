@@ -21,7 +21,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import review, services
-from .models import CardRevision, CardSource, ForbiddenStatement, ReviewProposal
+from .models import (
+    AI_SOURCE_TITLE,
+    CardRevision,
+    CardSource,
+    ForbiddenStatement,
+    ReviewProposal,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -383,7 +389,7 @@ def _add_source(card, data: dict) -> CardSource:
             curator_note="Navrženo jazykovým modelem při revizi karty – ověřit.")
     url = f"https://doi.org/{data['doi']}" if data.get("doi") else data.get("url", "")
     return CardSource.objects.create(
-        card=card, label=label, title="Nový zdroj z PubMedu (návrh AI) – k ověření",
+        card=card, label=label, title=AI_SOURCE_TITLE,
         citation=_citation(data), url=url[:500], article=article, order=card.sources.count())
 
 

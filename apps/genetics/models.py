@@ -25,6 +25,13 @@ from . import crypto
 # „Podle návrhu AI (model): …“ = člověk převzal zdůvodnění nebo upravil návrh a uložil sám.
 AI_ACCEPTED = "Návrh AI ("
 AI_ADOPTED = "Podle návrhu AI"
+# Revize krok za krokem: záznam o změně textu karty a záznam o vrácení rozhodnutí.
+REVIEW_REASON = "Vyřešeno v revizi krok za krokem"
+UNDO_PREFIX = "Vráceno: "
+# Starší zápisy z revize krok za krokem mají v důvodu jen problémy úkolu (review.tasks_for).
+LEGACY_REVIEW_REASONS = ("značka k ověření [", "nepřípustný výrok „", "text chybí")
+# Zdroj z PubMedu, který do karty přidal přijatý (nebo upravený) návrh AI.
+AI_SOURCE_TITLE = "Nový zdroj z PubMedu (návrh AI) – k ověření"
 
 
 def person_label(user) -> str:
@@ -614,6 +621,15 @@ class CardRevision(TimeStampedModel):
     decided_by_name = models.CharField(
         "rozhodl (jméno)", max_length=150, blank=True,
         help_text="Kdo rozhodl v jiné instanci, když tu jeho účet není (přenos nastavení).")
+    task_key = models.CharField(
+        "úkol revize", max_length=200, blank=True, editable=False,
+        help_text="Úkol revize krok za krokem, ze kterého záznam o změně textu vznikl – podle "
+                  "něj jde změnu vrátit. Platí jen v této instanci (obsahuje čísla řádků).")
+    # None = rozhodnutí text karty nezměnilo; "" = text před rozhodnutím byl prázdný.
+    text_before = models.TextField(  # noqa: DJ001
+        "text před rozhodnutím", null=True, blank=True, editable=False,
+        help_text="Text karty před rozhodnutím, když ho rozhodnutí změnilo – kvůli vrácení.")
+    reverted = models.BooleanField("vráceno", default=False, editable=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="zapsal",
                                    on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
@@ -630,6 +646,17 @@ class CardRevision(TimeStampedModel):
     def decider_label(self) -> str:
         """Kdo rozhodl: účet, jinak jméno přenesené z jiné instance."""
         return person_label(self.decided_by) or self.decided_by_name
+
+    @property
+    def is_undo_record(self) -> bool:
+        """Záznam o vrácení rozhodnutí (jen historie, nevrací se)."""
+        return self.part.startswith(UNDO_PREFIX)
+
+    @property
+    def is_review_change(self) -> bool:
+        """Záznam o změně textu v revizi krok za krokem – ne sporné tvrzení k rozhodnutí."""
+        return bool(self.task_key) or self.reason.startswith((REVIEW_REASON,
+                                                               *LEGACY_REVIEW_REASONS))
 
     @property
     def ai_origin(self) -> str:

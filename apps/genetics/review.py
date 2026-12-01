@@ -10,18 +10,31 @@ Revize karty krok za krokem: jedna fronta úkolů, jeden úkol na obrazovce.
 záznam (původní znění, nové znění, důvod, kdo a kdy) – nic se při revizi
 neztratí bez záznamu. Úkoly připravuje laborant nebo metodik, kartu pak
 garant schvaluje ze souhrnu (apps/genetics/review_views.py).
+
+Rozhodnutí jde vrátit (undo), dokud karta není schválená a text se od té doby
+nezměnil: text se vrátí přesně na předchozí znění, revizní záznam je zase
+k rozhodnutí a do historie přibude záznam „Vráceno: …“.
 """
 
 import hashlib
 import re
 from dataclasses import dataclass, field
 
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from . import services
 from .card_steps import STEPS
-from .models import CardRevision, GeneCard, GenotypeText
+from .models import (
+    AI_SOURCE_TITLE,
+    REVIEW_REASON,
+    UNDO_PREFIX,
+    CardRevision,
+    GeneCard,
+    GenotypeText,
+    ReviewProposal,
+    ScenarioText,
+)
 
 TEXT, REVISION, MISSING = "text", "revize", "chybi"
 
@@ -196,8 +209,9 @@ def next_after(tasks: list[Task], key: str) -> Task | None:
 def progress(card, tasks=None) -> dict:
     tasks = tasks_for(card) if tasks is None else tasks
     blocking = sum(1 for t in tasks if t.blocking)
-    done = card.revisions.exclude(decision=CardRevision.Decision.OPEN).exclude(
-        decision_note="").count()
+    done = (card.revisions.exclude(decision=CardRevision.Decision.OPEN)
+            .exclude(decision_note="").exclude(reverted=True)
+            .exclude(part__startswith=UNDO_PREFIX).count())
     total = done + len(tasks)
     return {"blocking": blocking, "optional": len(tasks) - blocking, "done": done,
             "total": total, "open": len(tasks),
@@ -278,27 +292,59 @@ def apply_revision(card, revision) -> str:
     Rozhodnutí se u interpretace a vysvětlení propíše do textu karty:
     ponechat = původní znění, upravit = návrh, vyřadit = text pryč. Jen když
     text karty je jedno z obou znění – ručně upravený text se nepřepisuje.
+    Text před změnou si záznam zapamatuje (text_before) – kvůli vrácení.
     """
     target = revision_target(card, revision.part)
-    if target is None or not card.is_editable:
+    before, message = None, ""
+    if target is not None and card.is_editable:
+        obj, name = target
+        raw = getattr(obj, name) or ""
+        current = raw.strip()
+        new = _decision_change(revision, current)
+        if new is not None and new != current:
+            setattr(obj, name, new)
+            obj.save(update_fields=[name, "updated_at"] if obj is card else [name])
+            before = raw
+            message = (f"{revision.part}: text karty upraven podle rozhodnutí "
+                       f"„{revision.get_decision_display().lower()}“.")
+    if revision.pk and revision.text_before != before:
+        revision.text_before = before
+        revision.save(update_fields=["text_before"])
+    return message
+
+
+def restore_before(card, revision) -> str:
+    """
+    Text karty zpět na znění před rozhodnutím (rozhodnutí se mění na „k rozhodnutí“) –
+    jen když ho rozhodnutí změnilo a od té doby se nezměnil.
+    """
+    if revision.text_before is None or not card.is_editable:
         return ""
-    obj, name = target
-    current = (getattr(obj, name) or "").strip()
+    target = revision_target(card, revision.part)
+    if target is None or (getattr(*target) or "").strip() != _decided_text(revision):
+        return ""
+    _save_text(*target, revision.text_before)
+    return f"{revision.part}: text karty vrácen na znění před rozhodnutím."
+
+
+def _decision_change(revision, current: str):
+    """Na co rozhodnutí změní text (None = nemění): jen když je text jedno z obou znění."""
     original, proposal = revision.original.strip(), revision.proposal.strip()
     decision = CardRevision.Decision
-    new = None
     if revision.decision == decision.ACCEPTED and proposal and current == original:
-        new = proposal
-    elif revision.decision == decision.REJECTED and original and current == proposal:
-        new = original
-    elif revision.decision == decision.REMOVED and current and current in (original, proposal):
-        new = ""
-    if new is None or new == current:
+        return proposal
+    if revision.decision == decision.REJECTED and original and current == proposal:
+        return original
+    if revision.decision == decision.REMOVED and current and current in (original, proposal):
         return ""
-    setattr(obj, name, new)
-    obj.save(update_fields=[name, "updated_at"] if obj is card else [name])
-    return (f"{revision.part}: text karty upraven podle rozhodnutí "
-            f"„{revision.get_decision_display().lower()}“.")
+    return None
+
+
+def _decided_text(revision) -> str:
+    """Text, který rozhodnutí do karty propsalo."""
+    decision = CardRevision.Decision
+    return {decision.ACCEPTED: revision.proposal.strip(),
+            decision.REJECTED: revision.original.strip()}.get(revision.decision, "")
 
 
 class ActionError(Exception):
@@ -307,8 +353,8 @@ class ActionError(Exception):
 
 def _record(card, task, *, old: str, new: str, decision, note: str, user, source="") -> None:
     CardRevision.objects.create(
-        card=card, part=task.title, original=old, proposal=new,
-        reason="Vyřešeno v revizi krok za krokem: " + "; ".join(task.problems),
+        card=card, part=task.title, original=old, proposal=new, task_key=task.key,
+        reason=f"{REVIEW_REASON}: " + "; ".join(task.problems),
         source=source, decision=decision, decision_note=note, decided_by=user,
         decided_at=timezone.now(), created_by=user)
 
@@ -392,3 +438,149 @@ def add_remark(card, *, user, text: str) -> CardRevision:
     return CardRevision.objects.create(card=card, part="Připomínka garanta", reason=text,
                                        source=user.get_full_name() or user.get_username(),
                                        created_by=user)
+
+
+# --- vrácení rozhodnutí ----------------------------------------------------------------
+
+CARD_FIELDS = ("biology_client", "limitations", "biology_expert", "effect")
+ROW_FIELDS = {"genotyp": ("client_text", "expert_text"), "doporuceni": ("text",),
+              "dukaz": ("basis_text", "usage"), "scenar": ("text",)}
+
+
+def _rows(card, kind: str):
+    if kind == "scenar":
+        return ScenarioText.objects.filter(scenario__card=card)
+    return {"genotyp": card.genotype_texts, "doporuceni": card.recommendations,
+            "dukaz": card.evidence}[kind].all()
+
+
+def target_for_key(card, key: str):
+    """Pole karty podle klíče úkolu (text:…, chybi:…); None, když v kartě není."""
+    parts = key.split(":")
+    if len(parts) == 3 and parts[:2] == ["text", "karta"] and parts[2] in CARD_FIELDS:
+        return card, parts[2]
+    if parts == ["chybi", "biology_client"]:
+        return card, "biology_client"
+    if len(parts) == 3 and parts[:2] == ["chybi", "genotyp"]:
+        row = card.genotype_texts.filter(genotype=parts[2]).first()
+        return (row, "client_text") if row else None
+    if (len(parts) == 4 and parts[0] == "text" and parts[1] in ROW_FIELDS
+            and parts[2].isdigit() and parts[3] in ROW_FIELDS[parts[1]]):
+        row = _rows(card, parts[1]).filter(pk=int(parts[2])).first()
+        return (row, parts[3]) if row else None
+    return None
+
+
+def _text_fields(card):
+    """Všechna textová pole karty – k dohledání staršího záznamu bez klíče úkolu."""
+    for name in CARD_FIELDS:
+        yield card, name
+    for kind, names in ROW_FIELDS.items():
+        for row in _rows(card, kind):
+            for name in names:
+                yield row, name
+
+
+def _change_target(card, revision):
+    """Kterého pole se záznam o změně textu týká: podle klíče úkolu, jinak podle obsahu."""
+    if revision.task_key and (target := target_for_key(card, revision.task_key)):
+        return target
+    if revision.proposal:
+        hits = [(obj, name) for obj, name in _text_fields(card)
+                if (getattr(obj, name) or "") == revision.proposal]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def _mentions(card, label: str) -> bool:
+    """Odkazuje na štítek zdroje některý text karty (revizní záznamy jsou jen historie)?"""
+    pattern = re.compile(rf"\b{re.escape(label)}\b")
+    rows = [card, *card.genotype_texts.all(), *card.recommendations.all(),
+            *card.evidence.all(), *card.scenarios.all(), *_rows(card, "scenar")]
+    return any(pattern.search(getattr(obj, f.attname) or "")
+               for obj in rows for f in obj._meta.concrete_fields
+               if isinstance(f, models.CharField | models.TextField))
+
+
+def _drop_added_source(card, revision) -> str:
+    """Zdroj, který s rozhodnutím přidal návrh AI, z karty zmizí – když na něj nic neodkazuje."""
+    if not revision.source:
+        return ""
+    source = card.sources.filter(citation=revision.source, title=AI_SOURCE_TITLE).first()
+    if source is None or _mentions(card, source.label):
+        return ""
+    source.delete()
+    return source.label
+
+
+def _save_text(obj, name: str, value: str) -> None:
+    setattr(obj, name, value)
+    obj.save(update_fields=[name, "updated_at"] if isinstance(obj, GeneCard) else [name])
+
+
+def undo_problem(card, revision) -> str:
+    """Proč rozhodnutí nejde vrátit; prázdné = jde."""
+    if not card.is_editable:
+        return "Karta už není návrh ani v revizi – změna jde jen v nové verzi."
+    if revision.is_undo_record or revision.reverted:
+        return "Tohle rozhodnutí už je vrácené."
+    if revision.decision == CardRevision.Decision.OPEN:
+        return "Záznam čeká na rozhodnutí – není co vracet."
+    changed = "Text se od rozhodnutí změnil – vraťte ho ručně v průvodci kartou."
+    if revision.is_review_change:
+        target = _change_target(card, revision)
+        if target is None:
+            return ("Nejde poznat, kterého textu se rozhodnutí týká – vraťte ho ručně "
+                    "v průvodci kartou.")
+        if (getattr(*target) or "") != revision.proposal:
+            return changed
+    elif revision.text_before is not None:
+        target = revision_target(card, revision.part)
+        if target is None or (getattr(*target) or "").strip() != _decided_text(revision):
+            return changed
+    return ""
+
+
+@transaction.atomic
+def undo(card, revision, *, user) -> tuple[str, str]:
+    """
+    Vrátí rozhodnutí: text karty přesně na předchozí znění, revizní záznam zase
+    k rozhodnutí, do historie záznam „Vráceno: …“; návrh AI, který rozhodnutí
+    přinesl, se znovu nabídne. Vrací (zprávu, klíč úkolu, který je zase otevřený).
+    """
+    if problem := undo_problem(card, revision):
+        raise ActionError(problem)
+    label = revision.get_decision_display().lower()
+    note = revision.decision_note.strip()
+    dropped = ""
+    if revision.is_review_change:
+        obj, name = _change_target(card, revision)
+        before, after = revision.original, revision.proposal
+        _save_text(obj, name, before)
+        revision.reverted = True
+        revision.save(update_fields=["reverted", "updated_at"])
+        key = revision.task_key
+        dropped = _drop_added_source(card, revision)
+    else:
+        before = after = ""
+        if restore_before(card, revision):
+            before, after = revision.text_before, _decided_text(revision)
+        revision.decision = CardRevision.Decision.OPEN
+        revision.decision_note = ""
+        revision.decided_by, revision.decided_by_name, revision.decided_at = None, "", None
+        revision.text_before = None
+        revision.save(update_fields=["decision", "decision_note", "decided_by", "decided_by_name",
+                                     "decided_at", "text_before", "updated_at"])
+        key = f"revize:{revision.pk}"
+    CardRevision.objects.create(
+        card=card, part=UNDO_PREFIX + revision.part, original=after, proposal=before,
+        reason="Vráceno v revizi krok za krokem.", decision=CardRevision.Decision.ACCEPTED,
+        decision_note=(f"Vráceno rozhodnutí „{label}“" + (f": {note}" if note else ".")
+                       + (f" Zdroj {dropped} přidaný návrhem AI odebrán." if dropped else "")),
+        decided_by=user, decided_at=timezone.now(), created_by=user)
+    if key:
+        card.review_proposals.filter(task_key=key, status=ReviewProposal.Status.USED).update(
+            status=ReviewProposal.Status.READY, accepted_by=None, accepted_at=None)
+    extra = f" Zdroj {dropped}, který přidal návrh AI, je z karty pryč." if dropped else ""
+    return f"{revision.part}: vráceno – úkol je zase k vyřešení.{extra}", key

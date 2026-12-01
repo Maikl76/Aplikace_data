@@ -10,6 +10,7 @@
   </div>
   <a href="{% url 'genetics_review_summary' card.pk %}" class="btn btn-sm">Souhrn karty</a>
 </div>
+{% include "genetics/_review_undo_bar.html" %}
 
 <div class="flex items-center gap-3 mb-4 text-sm">
   <div class="flex-1 h-2 rounded-full overflow-hidden" style="background: var(--surface-2)"><div class="h-full" style="width: {{ progress.percent }}%; background: var(--good)"></div></div>

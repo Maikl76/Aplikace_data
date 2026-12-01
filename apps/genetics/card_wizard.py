@@ -670,6 +670,8 @@ def _save_kontrola(card, request) -> list[str]:
     post = request.POST
     problems = []
     for revision in card.revisions.all():
+        if revision.is_review_change or revision.is_undo_record:
+            continue        # zápis z revize krok za krokem – vrací se v souhrnu karty
         changed = []
         note = post.get(f"rev_note_{revision.pk}")
         if note is not None and note.strip() != revision.decision_note:
@@ -683,6 +685,8 @@ def _save_kontrola(card, request) -> list[str]:
                 problems.append(f"„{revision.part}“: rozhodnutí „{label}“ potřebuje odůvodnění "
                                 "– rozhodnutí se neuložilo.")
             else:
+                if open_ and (restored := review.restore_before(card, revision)):
+                    messages.info(request, restored)
                 revision.decision = decision
                 revision.decided_by = None if open_ else request.user
                 revision.decided_by_name = ""

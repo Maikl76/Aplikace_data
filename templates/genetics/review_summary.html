@@ -13,6 +13,7 @@
     <a href="{% url 'genetics_card' card.pk %}" class="btn btn-sm">Celá karta</a>
   </div>
 </div>
+{% include "genetics/_review_undo_bar.html" %}
 
 {% if progress %}
   {% if progress.blocking %}
@@ -59,9 +60,13 @@
 
     <section class="card p-4">
       <h2 class="card-title mb-2">Rozhodnutí v revizi ({{ decided|length }})</h2>
+      {% if card.is_editable %}<p class="text-xs text-muted mb-2">Rozmysleli jste si některé rozhodnutí? „Vrátit“ vrátí text karty přesně na předchozí znění a úkol zpět do fronty – jde to, dokud karta není schválená a text se mezitím nezměnil.</p>{% endif %}
       {% for r in decided %}
-        <div class="text-sm mb-2"><span class="font-medium">{{ r.part }}</span> <span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% if r.ai_origin %} <span class="badge badge-accent">{{ r.ai_origin }}</span>{% endif %}
-          <div class="text-xs text-2">{{ r.decision_note|default:"— bez odůvodnění —" }}{% if r.decider_label %} · {{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}{% endif %}</div></div>
+        <div class="text-sm mb-2 flex items-start justify-between gap-2"{% if r.reverted or r.is_undo_record %} style="opacity: .75"{% endif %}>
+          <div class="min-w-0"><span class="font-medium">{{ r.part }}</span> {% if r.is_undo_record %}<span class="badge badge-warn">vrácení rozhodnutí</span>{% else %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% endif %}">{{ r.get_decision_display }}</span>{% endif %}{% if r.ai_origin %} <span class="badge badge-accent">{{ r.ai_origin }}</span>{% endif %}{% if r.reverted %} <span class="badge badge-warn">vráceno</span>{% endif %}
+            <div class="text-xs text-2">{{ r.decision_note|default:"— bez odůvodnění —" }}{% if r.decider_label %} · {{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}{% endif %}</div></div>
+          {% if r.undoable %}<form method="post" action="{% url 'genetics_review_undo' card.pk %}" class="shrink-0">{% csrf_token %}<input type="hidden" name="zaznam" value="{{ r.pk }}"><input type="hidden" name="zpet" value="souhrn"><button class="btn btn-sm" title="Vrátit rozhodnutí – text karty se vrátí na předchozí znění, úkol zpět do fronty." aria-label="Vrátit rozhodnutí: {{ r.part }}">{% icon "undo" %}Vrátit</button></form>{% endif %}
+        </div>
       {% empty %}<p class="text-sm text-muted">Zatím nic nerozhodnuto.</p>{% endfor %}
     </section>
   </div>
