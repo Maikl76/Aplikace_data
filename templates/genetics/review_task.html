@@ -72,16 +72,15 @@
         {% endif %}
       </div>
 
-      <div class="mt-4 space-y-3" x-data="{ edit: {% if task.kind == 'chybi' %}true{% else %}false{% endif %}, duvod: '', text: '{{ task.current|escapejs }}' }">
+      <div class="mt-4 space-y-3" x-data="{ edit: {% if task.kind == 'chybi' and not ai_first %}true{% else %}false{% endif %}, duvod: '', text: '{{ task.current|escapejs }}' }">
         {% include "genetics/_review_ai.html" %}
-        <details class="space-y-3" {% if not ai_first %}open{% endif %}>
-          <summary class="cursor-pointer text-sm link {% if not ai_first %}hidden{% endif %}">Vyřešit jinak – ručně</summary>
-          <div class="space-y-3 mt-3">
+        {% if not ai_first %}{# s návrhem AI: Přijmout / Upravit / Ponechat původní text (v panelu návrhu) #}
+          <div class="space-y-3">
         {% if task.verifiable %}
           <form method="post" class="p-3 rounded-lg border" style="border-color: var(--border)">
             {% csrf_token %}
             <input type="hidden" name="ukol" value="{{ task.key }}"><input type="hidden" name="base" value="{{ task.base }}">
-            <button name="akce" value="overeno" class="btn {% if not ai_first %}btn-primary{% endif %}">{% icon "check" %}Ověřeno ve zdroji – ponechat text</button>
+            <button name="akce" value="overeno" class="btn btn-primary">{% icon "check" %}Ověřeno ve zdroji – ponechat text</button>
             <p class="text-xs text-muted mt-2">Značka zmizí, štítky zdrojů zůstanou:</p>
             <p class="text-sm mt-1 whitespace-pre-line">{{ preview_verified }}</p>
           </form>
@@ -97,8 +96,8 @@
           <button type="button" class="btn" x-show="!edit" @click="edit = true">{% icon "edit" %}Upravit text</button>
         {% endif %}
           </div>
-        </details>
-        <form method="post" x-show="edit" class="p-3 rounded-lg border" style="border-color: var(--border);{% if task.kind != 'chybi' %} display: none{% endif %}">
+        {% endif %}
+        <form method="post" x-show="edit" class="p-3 rounded-lg border" style="border-color: var(--border);{% if task.kind != 'chybi' or ai_first %} display: none{% endif %}">
           {% csrf_token %}
           <input type="hidden" name="ukol" value="{{ task.key }}"><input type="hidden" name="base" value="{{ task.base }}">
           <label class="block text-sm font-medium" for="text">{% if task.kind == "chybi" %}Napište text{% else %}Upravený text{% endif %}</label>

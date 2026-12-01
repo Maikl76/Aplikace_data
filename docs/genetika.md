@@ -256,10 +256,12 @@ pozadí; obrazovka úkolu se během přípravy sama obnovuje.
   *Upravit návrh* otevře úpravu s textem, jaký by byl po přijetí, a se
   zdůvodněním „Podle návrhu AI (model): …“; text i zdůvodnění jde změnit
   a uložit (v souhrnu štítek *podle návrhu AI*). U revizního záznamu
-  předvyplní odůvodnění a rozhodnutí se vybere pod ním. Jiné řešení (ověřeno
-  ve zdroji, vyřadit věty, vlastní text) je pod *Vyřešit jinak – ručně*.
-  Hromadné přijetí není; platný návrh se znovu nepřipravuje a návrh ke
-  staršímu znění textu se nepřijme.
+  předvyplní odůvodnění a rozhodnutí se vybere pod ním. U textu se značkou
+  [OVĚŘIT] je navíc *Ponechat původní text* – když se AI splete a tvrzení
+  je ve zdroji doložené, text zůstane a zmizí jen značka. Ruční řešení
+  (ověřeno ve zdroji, vyřadit věty, vlastní text) se ukazuje jen u úkolu bez
+  návrhu AI. Hromadné přijetí není; platný návrh se znovu nepřipravuje
+  a návrh ke staršímu znění textu se nepřijme.
 - Bez modelu revize funguje stejně, jen bez návrhů; bez internetu (offline
   server) návrhy vzniknou bez kandidátů z PubMedu.
 

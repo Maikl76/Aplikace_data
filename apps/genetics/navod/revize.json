@@ -62,7 +62,8 @@
         {"prvek": "xpath=//div[normalize-space()='Text po přijetí']/following-sibling::*[1]", "popis": "Text karty po přijetí: značka zmizela, výrok o výkonu je upřesněný podle zdroje S3."},
         {"prvek": "p:has-text(\"Proč:\")", "popis": "Zdůvodnění se zdroji karty; pod ním, co před přijetím zkontrolovat."},
         {"tlacitko": "Přijmout návrh", "popis": "Přijmout jedním klikem – text se změní a do historie se zapíše vaše jméno i to, že šlo o návrh AI."},
-        {"tlacitko": "Upravit návrh", "popis": "Otevře úpravu s textem po přijetí a zdůvodněním od AI – upravíte a uložíte sami; v historii bude „Podle návrhu AI“."}
+        {"tlacitko": "Upravit návrh", "popis": "Otevře úpravu s textem po přijetí a zdůvodněním od AI – upravíte a uložíte sami; v historii bude „Podle návrhu AI“."},
+        {"tlacitko": "Ponechat původní text", "popis": "AI se spletla a tvrzení je ve zdroji doložené: text zůstane, zmizí jen značka [OVĚŘIT]."}
       ],
       "akce": [
         {"klik": {"tlacitko": "Přijmout návrh"}, "popis": "Přijato – aplikace rovnou otevře další úkol karty."}

@@ -39,6 +39,7 @@
         {% else %}
           <button type="button" class="btn" @click="text = '{{ proposal_preview|escapejs }}'; duvod = '{{ proposal.adopted_reason|escapejs }}'; edit = true; $nextTick(() => { const el = document.getElementById('text'); if (el) { el.scrollIntoView({block: 'center'}); el.focus() } })">{% icon "edit" %}Upravit návrh</button>
         {% endif %}
+        {% if task.verifiable and proposal.decision != "overeno" %}<button name="akce" value="overeno" class="btn" title="AI se spletla a text je ve zdroji doložený: zůstane, jak je, zmizí jen značka [OVĚŘIT]">Ponechat původní text</button>{% endif %}
       </form>
       <p class="text-xs text-muted mt-2">Návrh připravil model {{ proposal.model|default:"—" }} jen z obsahu karty, knihovny článků a PubMedu. Přijmete ho, nebo upravíte a uložíte sami{% if task.kind == "revize" %} (odůvodnění se předvyplní, rozhodnutí vyberete níže){% endif %} – do historie karty se zapíše i s tím, že šlo o návrh AI.</p>
 

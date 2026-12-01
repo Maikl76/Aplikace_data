@@ -161,9 +161,12 @@ def test_navrh_jde_prijmout_nebo_upravit_a_v_historii_je_od_ai(karta, org, model
     tasks = review.tasks_for(card)
     cc = review.find(tasks, f"text:genotyp:{card.genotype_texts.get(genotype='CC').pk}:client_text")
     ab = review.find(tasks, f"revize:{karta['ab'].pk}")
-    for task, decision in ((cc, "vyradit"), (ab, "ponechat")):
+    lim = review.find(tasks, "text:karta:limitations")
+    tt = review.find(tasks, "chybi:genotyp:TT")
+    for task, decision in ((cc, "vyradit"), (ab, "ponechat"), (lim, "vyradit"), (tt, "upravit")):
         ReviewProposal.objects.create(card=card, task_key=task.key, base=task.base, status="ready",
                                       decision=decision, model="testovaci-model",
+                                      text="Byl zjištěn genotyp TT." if task is tt else "",
                                       justification="S1 velikost efektu neuvádí.")
     reason = "Podle návrhu AI (testovaci-model): S1 velikost efektu neuvádí."
 
@@ -173,10 +176,25 @@ def test_navrh_jde_prijmout_nebo_upravit_a_v_historii_je_od_ai(karta, org, model
     assert f"text = '{escapejs(after)}'; duvod = '{escapejs(reason)}'; edit = true;" in page
     assert "Přijmout návrh" in page and "Upravit návrh" in page
     assert "Převzít zdůvodnění" not in page and "Odmítnout" not in page
+    # S návrhem AI jen tři tlačítka – ruční řešení se neukazuje; text se značkou jde ponechat.
+    assert "Ponechat původní text" in page and "Vyřešit jinak" not in page
+    assert "Vyřadit věty se značkou" not in page and "Ověřeno ve zdroji – ponechat text" not in page
+    # Chybějící text s návrhem: prázdný editor se neotevře, jen přes Upravit návrh.
+    page = client.get(url + f"?ukol={tt.key}").content.decode()
+    assert "x-data=\"{ edit: false" in page and "Ponechat původní text" not in page
+    # Bez návrhu AI je ruční řešení vidět rovnou.
+    page = client.get(url + "?ukol=text:karta:biology_client").content.decode()
+    assert "Vyřadit věty se značkou" in page and "Upravit text" in page and "Vyřešit jinak" not in page
+    # AI se spletla: Ponechat původní text = text zůstane, zmizí jen značka [OVĚŘIT].
+    client.post(url, {"ukol": lim.key, "base": lim.base, "akce": "overeno"})
+    card.refresh_from_db()
+    assert card.limitations == "Z genotypu nelze určit výkon [S1]."
+    assert card.revisions.get(part=lim.title).decision_note == "Ověřeno ve zdroji karty."
     # Revizní záznam: Upravit vyplní viditelné odůvodnění, rozhodnutí se vybere pod ním.
     page = client.get(url + f"?ukol={ab.key}").content.decode()
     assert f"duvod = '{escapejs(reason)}'; $nextTick" in page and "getElementById('duvod')" in page
     assert "edit = true" not in page and "Odmítnout" not in page
+    assert "Ponechat původní text" not in page
 
     # Uloží člověk upravený text se zdůvodněním od AI → v souhrnu „podle návrhu AI“.
     client.post(url, {"ukol": cc.key, "base": cc.base, "akce": "ulozit", "duvod": reason,
