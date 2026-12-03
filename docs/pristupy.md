@@ -36,9 +36,13 @@ potvrzené sportovcem (ne tato nastavení).
 | exporty | ano | ne | ano | ne |
 | knihovna článků (úpravy) | ano | ne | ano | ne |
 
-**Nový účet kolegy nemá žádný sport**, dokud mu ho správce nepřidělí:
-do té doby nevidí žádného sportovce. Krok *Přístupy kolegů* ve Stavu
-pracoviště hlásí účty, u kterých správce přístup ještě nepotvrdil.
+**Nový účet kolegy nesmí nic, dokud mu správce přístup nepotvrdí:** nemá
+žádný sport ani žádné oprávnění – nevidí sportovce, objednávky (s kontakty
+a zdravotními údaji klientů), vyšetření ani genetiku a nic neupraví. Na
+Přehledu mu to aplikace vysvětlí. Správce v *Kolegové → Přístup* najde
+předvyplněnou šablonu role; po kontrole a uložení začne přístup platit.
+Krok *Přístupy kolegů* ve Stavu pracoviště hlásí účty, u kterých správce
+přístup ještě nepotvrdil.
 
 **Stávající účty** dostaly při aktualizaci přístup odpovídající dnešnímu
 chování (všechny sporty, laborant i s genetikou a vydáváním), ale jako
@@ -56,7 +60,21 @@ sport) a vidí jen importy, které nahrál sám (náhled nese jména ze souboru)
 Hlídač sledované složky běží pod systémovým účtem bez omezení.
 
 Bez oprávnění *Jména* se jména nedešifrují nikde: v seznamech, ve zprávách
-(zpráva pod kódem), v e‑mailech ani v exportech.
+(zpráva pod kódem), v e‑mailech ani v exportech. Ani ve formuláři *Upravit
+sportovce*: jméno, datum narození a kontakty se tam neukážou a uložení je
+nezmění (upraví se jen sport, tým, kategorie, úroveň, poznámka a souhlasy).
+Nového sportovce takový účet nezakládá – zadává se jméno a kontrola duplicit
+podle jména by prozradila, kdo už v databázi je.
+
+**Zadávání měření** (*provedení testu*, režim u přístroje, podmínky
+provedení) jde jen u sportovců v rozsahu účtu – mimo rozsah stránka
+„neexistuje“ a nic se nezapíše ani nesmaže.
+
+**Genetika:** souhlas s genetikou a vzorky na kartě sportovce vidí jen účet
+s přístupem ke genetice (ostatní ani nepoznají, jestli sportovec genetické
+vyšetření má). **Výzkumný export genetiky** a vlastní frekvence genotypů:
+správce, nebo účet s přístupem ke genetice **i** k exportům dat – a jen ze
+sportovců v rozsahu účtu (README exportu rozsah uvede).
 
 ## Mazání a stahování zpráv
 
@@ -114,4 +132,6 @@ ostatní ukázkové účty.
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).
 - Menu a tlačítka berou `pristup` z context processoru.
 - Každá změna přístupu je v auditu (`nastaveni=pristup`). Testy:
-  `tests/test_pristupy.py`.
+  `tests/test_pristupy.py` a `tests/test_pristupy_rozsah.py` – ten projde
+  všechny adresy se sportovcem, jeho testovacím dnem, provedením testu
+  a zprávou a hlídá, že sportovec jiného sportu není k vidění na žádné z nich.

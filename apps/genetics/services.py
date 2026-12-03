@@ -181,7 +181,13 @@ def invalidate_sample(sample, *, reason: str) -> GeneticSample:
 
 
 def summary_for(subject, user) -> dict:
-    """Pro kartu sportovce: stav souhlasu a vzorků, bez samotných genotypů."""
+    """
+    Pro kartu sportovce: stav souhlasu a vzorků, bez samotných genotypů. Účet
+    bez přístupu ke genetice se nedozví ani to, že sportovec genetický souhlas
+    nebo vzorek má – i to je údaj o genetickém vyšetření.
+    """
+    if not may_view_genotypes(user):
+        return {"may_view": False}
     state = consent_state(subject)
     samples = list(subject.genetic_samples.select_related("panel").order_by("-created_at")[:5])
     return {"state": state, "samples": samples,

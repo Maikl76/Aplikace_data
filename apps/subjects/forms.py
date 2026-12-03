@@ -37,15 +37,24 @@ class SubjectForm(forms.Form):
         initial=[Consent.Scope.TESTING, Consent.Scope.LONGITUDINAL])
     confirm_duplicate = forms.BooleanField(required=False)
 
-    def __init__(self, *args, sports=None, teams=None, **kwargs):
+    # Šifrovaná identita: vidí a upravuje ji jen účet s oprávněním „Jména sportovců“.
+    IDENTITY_FIELDS = ("first_name", "last_name", "birth_date", "email", "phone",
+                       "confirm_duplicate")
+
+    def __init__(self, *args, sports=None, teams=None, identity=True, **kwargs):
         super().__init__(*args, **kwargs)
+        self.identity = identity
+        if not identity:
+            for name in self.IDENTITY_FIELDS:
+                self.fields.pop(name)
         self.fields["sport"].queryset = sports if sports is not None else Sport.objects.none()
         self.fields["team"].queryset = teams if teams is not None else Team.objects.none()
         for field in self.fields.values():
             if not isinstance(field.widget, (forms.RadioSelect, forms.CheckboxSelectMultiple,
                                              forms.CheckboxInput)):
                 field.widget.attrs.setdefault("class", "input mt-1")
-        self.fields["first_name"].widget.attrs["autofocus"] = True
+        if identity:
+            self.fields["first_name"].widget.attrs["autofocus"] = True
 
     def clean_team(self):
         team, sport = self.cleaned_data.get("team"), self.cleaned_data.get("sport")

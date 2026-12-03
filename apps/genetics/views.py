@@ -39,10 +39,17 @@ def _is_admin(user) -> bool:
 
 
 def _may_research(user) -> bool:
-    """Anonymizovaný export a frekvence: správce, nebo účet s oprávněním k exportům."""
+    """
+    Anonymizovaný export a frekvence: správce, nebo účet s přístupem ke genetice
+    i k exportům dat (genotypy jsou genetická data – samotné exporty nestačí).
+    """
     from apps.core import access
 
-    return access.manage(user) or access.can(user, "exports")
+    return access.manage(user) or (access.can(user, "genetics") and access.can(user, "exports"))
+
+
+RESEARCH_DENIED = ("Výzkumný export genetiky stáhne správce, nebo účet s přístupem ke genetice "
+                   "i k exportům dat. Přístup nastavuje správce v Kolegové → Přístup.")
 
 
 def _denied(request, reason):
@@ -73,9 +80,9 @@ def home(request):
     vyzkum = None
     if _may_research(user) and user.organization_id:
         try:
-            eligible = len(research.eligible_subjects(user.organization))
+            eligible = len(research.eligible_subjects(user.organization, user))
             vyzkum = {"osob": eligible, "minimum": research.MIN_SUBJECTS,
-                      "frekvence": research.frequencies(user.organization)
+                      "frekvence": research.frequencies(user.organization, user)
                       if crypto.configured() else []}
         except Exception:  # bez klíče nebo s jiným klíčem genotypy nejdou číst
             vyzkum = {"osob": 0, "minimum": research.MIN_SUBJECTS, "frekvence": []}
@@ -136,12 +143,12 @@ def research_export(request):
     from django.http import HttpResponse
 
     if not _may_research(request.user):
-        return _denied(request, "Výzkumný export smí stáhnout správce, laborant nebo výzkumník.")
+        return _denied(request, RESEARCH_DENIED)
     if not crypto.configured():
         messages.error(request, crypto.CHYBI)
         return redirect("genetics_home")
     try:
-        content, count = research.build_export(request.user.organization)
+        content, count = research.build_export(request.user.organization, request.user)
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("genetics_home")

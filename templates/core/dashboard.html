@@ -4,7 +4,7 @@
 <div class="mb-5">
   <div class="eyebrow">{{ dnes_datum|date:"l j. F Y" }}</div>
   <h1 class="text-2xl font-semibold">Přehled laboratoře</h1>
-  {% if rozsah %}<p class="text-sm text-muted mt-1">Váš rozsah: <strong>{{ rozsah }}</strong>. Vidíte jen sportovce, měření a zprávy těchto sportů{% if not pristup.names %}, pod kódy{% endif %}.</p>{% endif %}
+  {% if ceka_na_pristup %}<p class="text-sm mt-2 p-3 rounded-lg" style="background: var(--warn-soft); color: var(--warn)" data-ceka-na-pristup>Správce vám ještě nenastavil přístup – zatím nevidíte sportovce ani objednávky a nic neupravíte. Ozvěte se mu; nastaví vám ho v Kolegové → Přístup.</p>{% elif rozsah %}<p class="text-sm text-muted mt-1">Váš rozsah: <strong>{{ rozsah }}</strong>. Vidíte jen sportovce, měření a zprávy těchto sportů{% if not pristup.names %}, pod kódy{% endif %}.</p>{% endif %}
 </div>
 
 {% if nastaveni_ceka %}

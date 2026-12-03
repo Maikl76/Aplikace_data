@@ -209,7 +209,8 @@ class Access(TimeStampedModel):
                                 on_delete=models.CASCADE, related_name="access")
     configured = models.BooleanField(
         "přístup potvrdil správce", default=False,
-        help_text="Dokud ne, platí výchozí šablona podle role; Stav pracoviště na to upozorní.")
+        help_text="Nový kolega do potvrzení nemá žádná oprávnění; účty z doby před přístupy "
+                  "mají do potvrzení šablonu role. Stav pracoviště na nepotvrzené upozorní.")
     # rozsah dat
     all_sports = models.BooleanField("všechny sporty", default=True)
     sports = models.ManyToManyField("subjects.Sport", verbose_name="sporty", blank=True,

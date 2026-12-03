@@ -161,15 +161,25 @@ def flags(user) -> dict:
 
 def initial_for(user) -> Access:
     """
-    Přístup nového účtu kolegy: šablona podle role a – mimo správce – zatím
-    žádný sport. Bez přidělených sportů kolega nevidí žádného sportovce;
-    správce rozsah nastaví hned po založení účtu.
+    Přístup nového účtu kolegy: zatím žádná oprávnění a – mimo správce – žádný
+    sport. Kolega nic nevidí ani neupraví (ani objednávky s kontakty a zdravotními
+    údaji), dokud mu správce přístup nepotvrdí v Kolegové → Přístup; editor mu
+    tam nabídne šablonu role. Správce má vždy vše.
     """
     forget(user)
     access, _ = Access.objects.update_or_create(
-        user=user, defaults={**preset(user.role), "all_sports": user.role == Role.ADMIN,
+        user=user, defaults={**dict.fromkeys(FLAGS, False), "all_sports": user.role == Role.ADMIN,
                              "configured": False})
     return access
+
+
+def waiting(user) -> bool:
+    """Nový kolega, kterému správce ještě nepotvrdil přístup – zatím nesmí nic."""
+    if manage(user):
+        return False                 # správce má vždy vše
+    access = profile(user)
+    return bool(access is not None and not access.configured
+                and not any(getattr(access, key) for key in FLAGS))
 
 
 def grant(user, **values) -> Access | None:

@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.analytics import queries
 from apps.catalog.models import Question
+from apps.core import access
 from apps.measurements import questionnaires
 from apps.measurements.models import TestSession
 from apps.subjects.models import Consent, Subject
@@ -50,9 +51,14 @@ def _valid_consent(subject, scope) -> bool:
     return any(c.is_valid for c in subject.consents.all() if c.scope == scope)
 
 
-def eligible_subjects(organization) -> list:
-    """Sportovci s ověřeným vzorkem a platným souhlasem s výzkumem i genetikou."""
-    rows = (Subject.objects.filter(organization=organization, genetic_samples__status=GeneticSample.Status.VERIFIED)
+def eligible_subjects(organization, user=None) -> list:
+    """
+    Sportovci s ověřeným vzorkem a platným souhlasem s výzkumem i genetikou.
+    S účtem jen ti v jeho rozsahu (sporty, týmy) – export ani frekvence nesmí
+    vynést data sportovců, které účet nevidí.
+    """
+    base = Subject.objects.for_user(user) if user is not None else Subject.objects.all()
+    rows = (base.filter(organization=organization, genetic_samples__status=GeneticSample.Status.VERIFIED)
             .distinct().select_related("sport").prefetch_related("consents").order_by("pk"))
     return [s for s in rows if _valid_consent(s, Consent.Scope.RESEARCH)
             and _valid_consent(s, Consent.Scope.GENETICS)]
@@ -150,9 +156,12 @@ u konkrétní osoby. Data slouží výzkumu, ne hodnocení jednotlivce.
 """
 
 
-def build_export(organization) -> tuple[bytes, int]:
-    """ZIP se čtyřmi CSV a README. Vrací (obsah, počet osob); pod minimum vyhodí ValueError."""
-    subjects = eligible_subjects(organization)
+def build_export(organization, user=None) -> tuple[bytes, int]:
+    """
+    ZIP se čtyřmi CSV a README. Vrací (obsah, počet osob); pod minimum vyhodí ValueError.
+    S účtem jen sportovci v jeho rozsahu (README to uvede).
+    """
+    subjects = eligible_subjects(organization, user)
     if len(subjects) < MIN_SUBJECTS:
         raise ValueError(f"Export se vydá až od {MIN_SUBJECTS} sportovců s platným souhlasem "
                          f"s výzkumem i genetikou a ověřeným vzorkem (teď {len(subjects)}).")
@@ -164,9 +173,11 @@ def build_export(organization) -> tuple[bytes, int]:
     }
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("README.txt", README.format(
-            org=organization.name, date=timezone.localdate().strftime("%d.%m.%Y"),
-            n=len(subjects)))
+        text = README.format(org=organization.name, n=len(subjects),
+                             date=timezone.localdate().strftime("%d.%m.%Y"))
+        if user is not None and (scope := access.scope_text(user)):
+            text += f"\nRozsah: jen sportovci v rozsahu účtu, který export stáhl ({scope}).\n"
+        archive.writestr("README.txt", text)
         for name, rows in tables.items():
             archive.writestr(name, _csv(rows))
     return buffer.getvalue(), len(subjects)
@@ -182,13 +193,13 @@ def _csv(rows: list[dict]) -> str:
     return out.getvalue()
 
 
-def frequencies(organization) -> list[dict]:
+def frequencies(organization, user=None) -> list[dict]:
     """
     Vlastní frekvence genotypů v populaci laboratoře – jen z osob se souhlasem
     s výzkumem, jen pro varianty s aspoň MIN_SUBJECTS výsledky. Frekvence
     není mírou výhodnosti genotypu.
     """
-    subjects = eligible_subjects(organization)
+    subjects = eligible_subjects(organization, user)
     counts: dict[int, Counter] = {}
     for row in genotype_rows(subjects):
         if row["kvalita"] != "ok" or not row["genotyp"]:

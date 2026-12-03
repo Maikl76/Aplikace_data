@@ -677,11 +677,18 @@ def run_device(request, pk):
     return _run_entry(request, pk, device=True)
 
 
+def _scoped_run(request, pk, *related):
+    """
+    Provedení testu jen u sportovce v rozsahu účtu (pracoviště, sporty, týmy) –
+    stejně jako testovací den. Mimo rozsah stránka „neexistuje“ a nic se nezapíše.
+    """
+    sessions = TestSession.objects.for_user(request.user)
+    return get_object_or_404(
+        ProtocolRun.objects.select_related(*related).filter(session__in=sessions), pk=pk)
+
+
 def _run_entry(request, pk, *, device: bool):
-    run = get_object_or_404(
-        ProtocolRun.objects.select_related("protocol", "session__subject"), pk=pk)
-    if run.session.organization_id != request.user.organization_id and not request.user.is_superuser:
-        return redirect("session_list")
+    run = _scoped_run(request, pk, "protocol", "session__subject")
     from apps.subjects.search import label
 
     label([run.session], request.user)
@@ -789,10 +796,7 @@ def run_conditions(request, pk):
     se ukládá do podmínek provedení jako ``kofein_mg_kg`` – genetická zpráva
     z ní pozná pokus s kofeinem a porovná ho s provedením bez kofeinu.
     """
-    run = get_object_or_404(
-        ProtocolRun.objects.select_related("session"), pk=pk)
-    if run.session.organization_id != request.user.organization_id and not request.user.is_superuser:
-        return redirect("session_list")
+    run = _scoped_run(request, pk, "session")
     if request.method == "POST":
         conditions = dict(run.conditions or {})
         dose = parse_value(request.POST.get("kofein_mg_kg", ""))

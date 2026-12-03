@@ -5,7 +5,7 @@
 <div class="max-w-4xl">
   <a href="{% url 'colleagues' %}" class="text-sm link">← Kolegové</a>
   <h1 class="text-2xl font-semibold leading-tight">Přístup: {{ target.get_full_name|default:target.get_username }}</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Role je šablona výchozích hodnot; tady nastavíte přesně, <strong>na co účet vidí</strong> (sporty, případně jen týmy; jména; genetika) a <strong>co smí</strong>. Platí to všude: v seznamech, hledání, Přehledu, týmovém přehledu, importu i exportech. Každá změna je v auditu.{% if not profile.configured %} <span class="badge badge-warn">přístup zatím nepotvrzen – platí výchozí šablona</span>{% endif %}</p>
+  <p class="text-sm text-2 mt-1 mb-4">Role je šablona výchozích hodnot; tady nastavíte přesně, <strong>na co účet vidí</strong> (sporty, případně jen týmy; jména; genetika) a <strong>co smí</strong>. Platí to všude: v seznamech, hledání, Přehledu, týmovém přehledu, importu i exportech. Každá změna je v auditu.{% if waiting %} <span class="badge badge-warn">nový účet – zatím nic nevidí ani neupraví</span> Zaškrtnuté je podle šablony role; platit začne, až přístup uložíte.{% elif not profile.configured %} <span class="badge badge-warn">přístup zatím nepotvrzen – platí výchozí šablona role</span>{% endif %}</p>
 
   <form method="post" class="space-y-3">{% csrf_token %}
     <section class="card p-4">

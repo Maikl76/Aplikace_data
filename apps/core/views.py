@@ -86,6 +86,7 @@ def dashboard(request):
         "may_act": request.user.is_superuser or request.user.role not in READ_ONLY,
         "nastaveni_ceka": nastaveni_ceka,
         "rozsah": access.scope_text(request.user),
+        "ceka_na_pristup": access.waiting(request.user),
         "objednavky": objednavky,
         "tiles": [
             ("Aktivní sportovci", Subject.objects.for_user(request.user)
@@ -313,7 +314,11 @@ def colleague_access(request, pk):
 
     chosen_sports = set(profile.sports.values_list("pk", flat=True))
     chosen_teams = set(profile.teams.values_list("pk", flat=True))
-    groups = [(title, [(key, label, help_text, getattr(profile, key))
+    shown = {key: getattr(profile, key) for key in access.FLAGS}
+    waiting = access.waiting(target)
+    if waiting:      # nový kolega: nabídnout šablonu role – platit začne až po uložení
+        shown = access.preset(target.role)
+    groups = [(title, [(key, label, help_text, shown[key])
                        for key, label, help_text in items]) for title, items in access.GROUPS]
     return render(request, "core/colleague_access.html", {
         "target": target, "profile": profile, "sports": sports, "teams": teams,
@@ -322,6 +327,7 @@ def colleague_access(request, pk):
         "groups": groups, "roles": lab_roles, "is_self": is_self,
         "is_admin_target": target.role == Role.ADMIN or target.is_superuser,
         "summary": access.summary(target), "preset": access.preset(target.role),
+        "waiting": waiting,
     })
 
 

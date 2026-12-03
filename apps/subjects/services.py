@@ -84,17 +84,23 @@ def _consents(subject, wanted: set[str]):
             valid[scope].save(update_fields=["revoked_on", "updated_at"])
 
 
-def _apply(subject, identity, organization, data):
+def _apply_profile(subject, organization, data):
+    """Údaje bez identity: sport, tým, pohlaví, kategorie, úroveň, strana, poznámka."""
     subject.sport = _sport(organization, data)
     team = data.get("team")
     subject.team = team if team is not None and team.sport_id == subject.sport_id else None
     subject.sex = data["sex"]
-    subject.birth_year = data["birth_date"].year
+    if data.get("birth_date"):
+        subject.birth_year = data["birth_date"].year
     subject.category = data.get("category", "").strip()
     subject.level = data["level"]
     subject.dominant_side = data.get("dominant_side", "")
     subject.note = data.get("note", "").strip()
     subject.save()
+
+
+def _apply(subject, identity, organization, data):
+    _apply_profile(subject, organization, data)
 
     from . import crypto
 
@@ -125,17 +131,25 @@ def update_subject(subject, data) -> Subject:
     return subject
 
 
-def initial(subject) -> dict:
-    """Hodnoty pro formulář úprav (dešifrovaná identita)."""
+@transaction.atomic
+def update_profile(subject, data) -> Subject:
+    """Úprava účtem bez oprávnění ke jménům: identita (jméno, narození, kontakty) zůstane."""
+    _apply_profile(subject, subject.organization, data)
+    _consents(subject, set(data.get("consents", [])))
+    return subject
+
+
+def initial(subject, *, identity: bool = True) -> dict:
+    """Hodnoty pro formulář úprav (dešifrovaná identita jen s oprávněním ke jménům)."""
     data = {"sport": subject.sport_id, "team": subject.team_id, "sex": subject.sex,
             "category": subject.category,
             "level": subject.level, "dominant_side": subject.dominant_side,
             "note": subject.note,
             "consents": [c.scope for c in subject.consents.all() if c.is_valid]}
-    identity = SubjectIdentity.objects.filter(subject=subject).first()
-    if identity is not None:
-        data.update(first_name=identity.first_name, last_name=identity.last_name,
-                    birth_date=identity.birth_date, email=identity.email, phone=identity.phone)
+    found = SubjectIdentity.objects.filter(subject=subject).first() if identity else None
+    if found is not None:
+        data.update(first_name=found.first_name, last_name=found.last_name,
+                    birth_date=found.birth_date, email=found.email, phone=found.phone)
     return data
 
 

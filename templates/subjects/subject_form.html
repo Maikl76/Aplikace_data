@@ -43,6 +43,7 @@
 
   <section class="card p-5">
     <h2 class="card-title mb-3">Osobní údaje <span class="text-xs text-muted font-normal">– šifrovaně</span></h2>
+    {% if not form.identity %}<p class="text-sm text-muted mb-3" data-bez-identity>Jméno, datum narození a kontakty vidí a upravuje jen účet s oprávněním Jména sportovců – tady zůstanou beze změny. Přístup nastavuje správce v Kolegové → Přístup.</p>{% endif %}
     <div class="grid sm:grid-cols-2 gap-4">
       {% for field in form %}{% if field.name in "first_name last_name birth_date" %}
         <label class="block">

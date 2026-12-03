@@ -302,6 +302,12 @@ def subject_new(request):
     if not _may_edit(request.user):
         messages.error(request, "Sportovce zakládá laborant nebo správce.")
         return redirect("subject_list")
+    if not request.user.sees_identity:
+        # Založení znamená zadat jméno a kontrola duplicit by prozradila, kdo už v databázi je.
+        messages.error(request, "Nového sportovce zakládá účet s oprávněním Jména sportovců "
+                                "(zadává se jméno a hlídají se duplicity podle jména). Přístup "
+                                "nastavuje správce v Kolegové → Přístup.")
+        return redirect("subject_list")
     organization = request.user.organization or booking.organization()
     if organization is None:
         messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
@@ -344,17 +350,26 @@ def subject_edit(request, pk):
     if not _may_edit(request.user):
         messages.error(request, "Údaje sportovce upravuje laborant nebo správce.")
         return redirect("subject_detail", pk=pk)
-    if not settings.IDENTITY_ENCRYPTION_KEY:
+    # Bez oprávnění ke jménům se identita (jméno, narození, kontakty) nedešifruje ani nemění.
+    identity = request.user.sees_identity
+    if identity and not settings.IDENTITY_ENCRYPTION_KEY:
         messages.error(request, "Chybí šifrovací klíč – jméno nejde přečíst ani uložit.")
         return redirect("subject_detail", pk=pk)
     sports = Sport.objects.for_user(request.user).order_by("name")
     teams = Team.objects.for_user(request.user).select_related("sport").order_by("name")
     if request.method == "POST":
-        form = SubjectForm(request.POST, sports=sports, teams=teams)
+        form = SubjectForm(request.POST, sports=sports, teams=teams, identity=identity)
         if form.is_valid() and form.cleaned_data.get("new_sport") and not _may_add_sport(request.user):
             form.add_error("new_sport", "Nový sport zakládá správce nebo účet se všemi sporty – "
                                         "vyberte sport ze seznamu.")
             return _form_page(request, form, subject=subject)
+        if not identity:
+            if form.is_valid():
+                services.update_profile(subject, form.cleaned_data)
+                record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code)
+                messages.success(request, "Údaje uloženy.")
+                return redirect("subject_detail", pk=subject.pk)
+            return _form_page(request, form, subject)
         duplicates = _check(request, form, subject.organization, subject)
         if duplicates is not None and "exact" not in duplicates:
             services.update_subject(subject, form.cleaned_data)
@@ -363,8 +378,10 @@ def subject_edit(request, pk):
             _same_name_note(request, duplicates)
             return redirect("subject_detail", pk=subject.pk)
         return _form_page(request, form, subject, duplicates)
-    record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code, identita=True)
-    form = SubjectForm(initial=services.initial(subject), sports=sports, teams=teams)
+    if identity:
+        record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code, identita=True)
+    form = SubjectForm(initial=services.initial(subject, identity=identity), sports=sports,
+                       teams=teams, identity=identity)
     return _form_page(request, form, subject)
 
 

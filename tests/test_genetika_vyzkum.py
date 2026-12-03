@@ -156,6 +156,9 @@ def test_stazeni_prikaz_a_frekvence(populace, tmp_path, settings):
     researcher, r_client = _user(P["org"], Role.RESEARCHER, "vyzkum")
     assert r_client.get("/genetika/vyzkum/export/").status_code == 403   # bez exportů jen čte
     access.grant(researcher, exports=True)                              # zapnul správce
+    page = r_client.get("/genetika/vyzkum/export/")
+    assert page.status_code == 403 and "přístupem ke genetice" in page.content.decode()
+    access.grant(researcher, genetics=True)          # genotypy jsou genetická data – i genetika
     assert r_client.get("/genetika/vyzkum/export/").status_code == 200
     coach, coach_client = _user(P["org"], Role.COACH, "trener")
     assert coach_client.get("/genetika/vyzkum/export/").url == "/trener/"
