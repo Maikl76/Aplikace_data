@@ -25,6 +25,7 @@ exit /b 0
 
 :chyba
 echo.
-echo Neco se nepovedlo - zprava je vyse. Puvodni stav je v zaloze ve slozce Zalohy-FTVS.
+echo Neco se nepovedlo - zprava je vyse. Rika i to, jestli se neco zmenilo
+echo a kde je pripadne zaloha puvodniho stavu (slozka Zalohy-FTVS).
 pause
 exit /b 1

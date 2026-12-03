@@ -182,9 +182,13 @@ def test_prikaz_nenacte_do_databaze_s_vyzkumnymi_daty_ani_bez_kopie(web, tmp_pat
     path = _copy(tmp_path)
     Subject.objects.create(organization=Organization.objects.get(), code="P001",
                            sport=Sport.objects.get(), source_key="prodef:1")
-    with pytest.raises(CommandError, match="PRODEF"):
+    with pytest.raises(CommandError, match="PRODEF") as refused:
         call_command("nacist_kopii", str(path), "--ano", stdout=io.StringIO())
-    assert path.exists()
+    message = str(refused.value)
+    # řekne, že se nic nezměnilo, co udělat místo kopie a že stažený soubor má smazat
+    assert "Nic jsem nezměnil." in message and "Stáhnout balíček" in message
+    assert "Nahrát a ukázat změny" in message and f"Stažený soubor {path} smažte" in message
+    assert path.exists() and Subject.objects.filter(source_key="prodef:1").exists()
 
     monkeypatch.setattr(kopie, "find_copy", lambda: None)
     with pytest.raises(CommandError, match="nenašel"):

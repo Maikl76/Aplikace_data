@@ -39,18 +39,23 @@ class Command(BaseCommand):
                 "kopii celé aplikace; soubor ftvs-kopie-….zip nechte ve Stažených souborech "
                 "(nebo ho přetáhněte myší na nacist-z-pythonanywhere.bat).")
         if reason := kopie.research_data_reason():
-            raise CommandError(reason)
+            raise CommandError(
+                f"{reason} Nic jsem nezměnil.\n"
+                "Nastavení, genetiku a články sem přeneste balíčkem – sportovce a měření nechá "
+                "být: na PythonAnywhere Nastavení → Přenos nastavení → Stáhnout balíček, tady "
+                "(po spustit.bat) Nastavení → Přenos nastavení → Nahrát a ukázat změny.\n"
+                f"Stažený soubor {path} smažte – obsahuje šifrovací klíče.")
         try:
             database = backup.database_file()
         except backup.BackupError as exc:
-            raise CommandError(str(exc)) from exc
+            raise CommandError(f"{exc} Nic jsem nezměnil.") from exc
 
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 copy = kopie.open_copy(path, Path(tmp))
                 kopie.check_versions(copy)
             except kopie.CopyError as exc:
-                raise CommandError(str(exc)) from exc
+                raise CommandError(f"{exc} Nic jsem nezměnil.") from exc
             meta = copy.meta
             self.stdout.write(f"Kopie: {path}")
             self.stdout.write(f"  z {meta.get('instance') or '?'}, vytvořená "

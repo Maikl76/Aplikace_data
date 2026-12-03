@@ -7,7 +7,7 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
 | nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
 | sportovci, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
-| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) |
+| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač s výzkumnými daty PRODEF, tam **balíček** |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
 
 Na počítačích jsou jen vymyšlená data (`seed_demo`), takže každý má svoje
@@ -125,6 +125,17 @@ Co se při tom stane:
 Pojistky: kopii nabídne jen zkušební provoz (`DEMO_MODE=True`, jen smyšlená
 data); kopie z novější verze aplikace se nenačte – nejdřív `spustit.bat`
 stáhne novou verzi; do databáze s výzkumnými daty PRODEF se kopie nenačte.
+Každé odmítnutí napíše „Nic jsem nezměnil“ – databáze zůstane, jak byla.
+
+**Počítač s výzkumnými daty PRODEF** (např. v laboratoři): kopie by data
+přepsala, proto se tam nenačte. Nastavení, genetiku a články tam přeneste
+**balíčkem** podle *Přenosu nastavení mezi instancemi* výše – na
+PythonAnywhere *Stáhnout balíček*, na počítači (po `spustit.bat`, který
+stáhne novou verzi) *Nahrát balíček*. Sportovci a měření zůstanou. Účty se
+balíčkem nepřenáší: garanty oblastí tam přiřaďte jednou ručně (*Genetika →
+Oblasti a garanti*), kdo kartu schválil a kdo rozhodl, přijde jako jméno.
+Stažený `ftvs-kopie-….zip` na takovém počítači smažte – obsahuje šifrovací
+klíče webu.
 Co jste mezitím změnili jen v lokální verzi, kopie přepíše – nastavení proto
 upravujte na PythonAnywhere. Až budou na počítači skutečná data, kopii už
 nenačítejte; pak platí *Přenos nastavení mezi instancemi* výše.
