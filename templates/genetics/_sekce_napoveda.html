@@ -1,0 +1,9 @@
+{% load ui %}{# Nadpis sekce karty s nápovědou: najetí myší (nebo ťuknutí na ⓘ) ukáže, co sekce znamená, jak ji upravit a s čím souvisí – apps/genetics/card_help.py #}
+<div class="info-hlava{% if not v_radku %} {{ mezera|default:'mb-2' }}{% endif %}" x-data="{ open: false }" :class="{ 'je-otevrena': open }" @click.outside="open = false" @keydown.escape="open = false">
+  <div class="info-radek"><h2 class="card-title">{{ nadpis }}</h2><button type="button" class="info-ikona" @click="open = !open" :aria-expanded="open.toString()" aria-expanded="false" aria-controls="napoveda-{{ klic }}" aria-label="Co znamená sekce {{ nadpis }}">{% icon "info" %}</button></div>
+  <div class="info-bublina" id="napoveda-{{ klic }}" data-napoveda="{{ klic }}">
+    <p><strong>Co to je:</strong> {{ h.co }}</p>
+    <p><strong>Upravit:</strong> {{ h.upravit }}{% if h.odkaz %} <a class="link" href="{{ h.odkaz }}">{{ h.odkaz_text }}</a>.{% endif %}{% if h.pozn %} {{ h.pozn }}{% endif %}</p>
+    <p><strong>Souvislosti:</strong> {{ h.souvislosti }}</p>
+  </div>
+</div>

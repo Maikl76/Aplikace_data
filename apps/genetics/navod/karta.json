@@ -181,7 +181,8 @@
       ],
       "text": [
         "Čitelná verze karty se vším, co obsahuje. Nahoře je kontrola před schválením: co schválení blokuje (značky k ověření v textech pro klienta, nerozhodnuté revizní záznamy) a co je jen k doplnění (např. značky v řádcích důkazů). Dokud něco blokuje, schválit kartu nejde.",
-        "Odtud jde karta k revizi garantovi (kapitola Revize a schválení). Kartu, která se nemá používat, správce vyřadí."
+        "Odtud jde karta k revizi garantovi (kapitola Revize a schválení). Kartu, která se nemá používat, správce vyřadí.",
+        "U nadpisu každé sekce je ikona ⓘ: po najetí myší (na tabletu ťuknutím) ukáže, co sekce znamená, jestli a kde se dá upravit a s čím v aplikaci souvisí."
       ],
       "znacky": [
         {

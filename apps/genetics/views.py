@@ -25,7 +25,7 @@ from apps.measurements.models import QuestionnaireResponse
 from apps.reports.models import Audience, Report
 from apps.subjects.models import Subject
 
-from . import crypto, research, seed, services
+from . import card_help, crypto, research, seed, services
 from .models import Domain, GeneCard, GenePanel, GeneticSample, GeneVariant
 
 
@@ -176,6 +176,9 @@ def card(request, pk):
         "recommendations": [r for r in recommendations if r.genotype == g],
     } for g in variant.genotypes]
     versions = list(variant.cards.order_by("version"))
+    may_edit = request.user.role != Role.RESEARCHER
+    working = next((v for v in reversed(versions)
+                    if v.status in GeneCard.EDITABLE and v.pk != card.pk), None)
     return render(request, "genetics/card.html", {
         "card": card, "variant": variant, "genotypes": genotypes,
         "general": [r for r in recommendations if not r.genotype],
@@ -188,9 +191,10 @@ def card(request, pk):
         "checklist": services.checklist(card) if card.is_editable else None,
         "versions": versions,
         "may_approve": services.may_approve(request.user, card),
-        "may_edit": request.user.role != Role.RESEARCHER,
+        "may_edit": may_edit,
         "may_retire": _is_admin(request.user),
         "has_working": variant.cards.filter(status__in=GeneCard.EDITABLE).exists(),
+        "napoveda": card_help.for_card(card, may_edit=may_edit, working=working),
     })
 
 

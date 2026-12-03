@@ -36,8 +36,8 @@
 </div>
 
 {% if checklist %}
-  <section class="card p-4 mb-5 border-l-4" style="border-left-color: {% if checklist.ok %}var(--good){% else %}var(--warn){% endif %}">
-    <h2 class="card-title mb-1">Kontrola před schválením</h2>
+  <section class="card p-4 mb-5 border-l-4 info-sekce" style="border-left-color: {% if checklist.ok %}var(--good){% else %}var(--warn){% endif %}">
+    {% include "genetics/_sekce_napoveda.html" with klic="kontrola" nadpis="Kontrola před schválením" h=napoveda.kontrola mezera="mb-1" %}
     {% if checklist.blocking %}
       <p class="text-sm mb-1"><strong>Blokuje schválení:</strong></p>
       <ul class="text-sm list-disc pl-5 space-y-0.5">{% for i in checklist.blocking %}<li>{{ i.text }}</li>{% endfor %}</ul>
@@ -51,9 +51,9 @@
 
 <div class="grid lg:grid-cols-3 gap-4">
   <div class="lg:col-span-2 space-y-4">
-    {% if card.review_priorities %}<section class="card p-4"><h2 class="card-title mb-1">Revizní priority</h2><p class="text-sm whitespace-pre-line">{{ card.review_priorities }}</p></section>{% endif %}
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Biologická funkce</h2>
+    {% if card.review_priorities %}<section class="card p-4 info-sekce">{% include "genetics/_sekce_napoveda.html" with klic="priority" nadpis="Revizní priority" h=napoveda.priority mezera="mb-1" %}<p class="text-sm whitespace-pre-line">{{ card.review_priorities }}</p></section>{% endif %}
+    <section class="card p-4 info-sekce">
+      {% include "genetics/_sekce_napoveda.html" with klic="biologie" nadpis="Biologická funkce" h=napoveda.biologie %}
       {% if card.biology_client %}<p class="text-xs text-muted">Pro klienta</p><p class="text-sm mb-3 whitespace-pre-line">{{ card.biology_client }}</p>{% endif %}
       {% if card.biology_expert %}<p class="text-xs text-muted">Odborně</p><p class="text-sm mb-3 whitespace-pre-line">{{ card.biology_expert }}</p>{% endif %}
       {% if card.effect %}<p class="text-xs text-muted">Účinek varianty</p><p class="text-sm whitespace-pre-line">{{ card.effect }}</p>{% endif %}
@@ -61,8 +61,8 @@
       {% if variant.notation %}<p class="text-xs text-muted mt-3">Varianta: {{ variant.notation }}{% if variant.strand_note %} · {{ variant.strand_note }}{% endif %}</p>{% endif %}
     </section>
 
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Genotypy</h2>
+    <section class="card p-4 info-sekce">
+      {% include "genetics/_sekce_napoveda.html" with klic="genotypy" nadpis="Genotypy" h=napoveda.genotypy %}
       {% if card.frequency_note %}<p class="text-xs text-muted mb-3 whitespace-pre-line">{{ card.frequency_note }}</p>{% endif %}
       <div class="space-y-4">
         {% for g in genotypes %}
@@ -80,8 +80,8 @@
     </section>
 
     {% if scenarios %}
-      <section class="card p-4">
-        <h2 class="card-title mb-1">Kontext dotazníku a měření</h2>
+      <section class="card p-4 info-sekce">
+        {% include "genetics/_sekce_napoveda.html" with klic="kontext" nadpis="Kontext dotazníku a měření" h=napoveda.kontext mezera="mb-1" %}
         <p class="text-xs text-muted mb-3">Odpověď ani měření genotyp nepotvrzují. Ve zprávě se použije jen aktivní scénář; scénáře s měřením jsou v první verzi vypnuté.</p>
         <div class="space-y-3">
           {% for s in scenarios %}
@@ -96,8 +96,8 @@
     {% endif %}
 
     {% if interactions or may_edit %}
-      <section class="card p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-1"><h2 class="card-title">Navržené interakce a kombinace</h2>{% if may_edit %}<a href="{% url 'genetics_interaction_new' %}?karta={{ card.pk }}" class="btn btn-sm">{% icon "plus" %}Nová kombinace</a>{% endif %}</div>
+      <section class="card p-4 info-sekce">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">{% include "genetics/_sekce_napoveda.html" with klic="interakce" nadpis="Navržené interakce a kombinace" h=napoveda.interakce v_radku=True %}{% if may_edit %}<a href="{% url 'genetics_interaction_new' %}?karta={{ card.pk }}" class="btn btn-sm">{% icon "plus" %}Nová kombinace</a>{% endif %}</div>
         <p class="text-xs text-muted mb-3">Kombinace, ve kterých varianta je – z této i z jiných karet. Hypotézy k odbornému posouzení; schvaluje správce v <a class="link" href="{% url 'genetics_interactions' %}">Interakcích variant</a>. Do zprávy se kombinace nedostávají; s variantou mimo panel je z testu ani vyhodnotit nejde.</p>
         {% for i in interactions %}
           <div class="mb-3 pb-3 text-sm border-b" style="border-color: var(--border)">
@@ -116,27 +116,27 @@
 
   <div class="space-y-4">
     {% if evidence %}
-      <section class="card p-4">
-        <h2 class="card-title mb-2">Důkazy a přípustné závěry</h2>
+      <section class="card p-4 info-sekce">
+        {% include "genetics/_sekce_napoveda.html" with klic="dukazy" nadpis="Důkazy a přípustné závěry" h=napoveda.dukazy %}
         {% for e in evidence %}
           <div class="text-sm mb-3"><span class="font-medium">{{ e.code }} {{ e.trait }}</span><br><span class="text-2">{{ e.basis_text }}</span>{% if e.usage %}<br><span class="text-xs text-muted">Použití: {{ e.usage }}</span>{% endif %}{% if e.article %}<br><span class="text-xs">článek: {{ e.article }}</span>{% endif %}</div>
         {% endfor %}
       </section>
     {% endif %}
     {% if forbidden %}
-      <section class="card p-4">
-        <h2 class="card-title mb-2">Nepřípustné výroky</h2>
+      <section class="card p-4 info-sekce">
+        {% include "genetics/_sekce_napoveda.html" with klic="vyroky" nadpis="Nepřípustné výroky" h=napoveda.vyroky %}
         <ul class="text-sm list-disc pl-5 space-y-0.5">{% for f in forbidden %}<li>„{{ f.text }}“</li>{% endfor %}</ul>
       </section>
     {% endif %}
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Zdroje</h2>
+    <section class="card p-4 info-sekce">
+      {% include "genetics/_sekce_napoveda.html" with klic="zdroje" nadpis="Zdroje" h=napoveda.zdroje %}
       {% for s in sources %}<p class="text-sm mb-2">{% if s.label %}<span class="badge mr-1">{{ s.label }}</span>{% endif %}{% if s.title %}<span class="font-medium">{{ s.title }}</span><br>{% endif %}<span class="text-2 whitespace-pre-line">{{ s.citation }}</span>{% if s.url %}<br><a class="link text-xs break-all" href="{{ s.url }}" rel="noopener" target="_blank">{{ s.url }}</a>{% endif %}{% if s.article %}<br><span class="text-xs">článek v knihovně: {% if pristup.articles %}<a class="link" href="{% url 'article_edit' s.article_id %}">{{ s.article }}</a>{% else %}{{ s.article }}{% endif %}{% if s.article.status != "approved" %} <span class="badge badge-warn">navrženo</span>{% endif %}</span>{% endif %}</p>{% empty %}<p class="text-sm text-muted">Bez zdrojů.</p>{% endfor %}
       {% if variant.frequency_source %}<p class="text-xs text-muted break-all">Zdroj frekvencí: {{ variant.frequency_source }}</p>{% endif %}
     </section>
     {% if revisions %}
-      <section class="card p-4">
-        <h2 class="card-title mb-2">Revizní záznamy</h2>
+      <section class="card p-4 info-sekce">
+        {% include "genetics/_sekce_napoveda.html" with klic="revize" nadpis="Revizní záznamy" h=napoveda.revize %}
         {% for r in revisions %}
           <div class="text-sm mb-3 pb-3 border-b" style="border-color: var(--border)">
             <div class="flex flex-wrap items-center gap-2"><span class="font-medium">{{ r.part }}</span>{% if r.is_undo_record %}<span class="badge badge-warn">vrácení rozhodnutí</span>{% else %}<span class="badge {% if r.decision == 'accepted' %}badge-good{% elif r.decision == 'open' %}badge-warn{% endif %}">{{ r.get_decision_display }}</span>{% endif %}{% if r.reverted %}<span class="badge badge-warn">vráceno</span>{% endif %}{% if r.decider_label %}<span class="text-xs text-muted">{{ r.decider_label }}, {{ r.decided_at|date:"d.m.Y" }}</span>{% endif %}</div>
@@ -149,8 +149,8 @@
         {% endfor %}
       </section>
     {% endif %}
-    {% if card.change_summary %}<section class="card p-4"><h2 class="card-title mb-1">Přehled změn</h2><p class="text-sm whitespace-pre-line">{{ card.change_summary }}</p></section>{% endif %}
-    {% if card.import_note %}<section class="card p-4"><h2 class="card-title mb-1">Poznámka z podkladů</h2><p class="text-xs text-muted whitespace-pre-line">{{ card.import_note }}</p></section>{% endif %}
+    {% if card.change_summary %}<section class="card p-4 info-sekce">{% include "genetics/_sekce_napoveda.html" with klic="zmeny" nadpis="Přehled změn" h=napoveda.zmeny mezera="mb-1" %}<p class="text-sm whitespace-pre-line">{{ card.change_summary }}</p></section>{% endif %}
+    {% if card.import_note %}<section class="card p-4 info-sekce">{% include "genetics/_sekce_napoveda.html" with klic="poznamka" nadpis="Poznámka z podkladů" h=napoveda.poznamka mezera="mb-1" %}<p class="text-xs text-muted whitespace-pre-line">{{ card.import_note }}</p></section>{% endif %}
   </div>
 </div>
 {% endblock %}

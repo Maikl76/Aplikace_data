@@ -107,6 +107,38 @@ body {
   box-shadow: var(--shadow);
 }
 .card-title { font-weight: 600; font-size: .95rem; }
+
+/* Nápověda k sekci (stránka genové karty): najetí myší na nadpis nebo ťuknutí na ⓘ.
+   Bublina se ukáže s krátkým zpožděním, ať neblikne při přejíždění myší; dá se do ní
+   najet (odkaz na krok průvodce) a Esc ji zavře. Sekce s nápovědou má třídu info-sekce. */
+.info-sekce { position: relative; }
+.info-radek { display: flex; align-items: center; gap: .3rem; }
+.info-ikona {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.5rem; height: 1.5rem; border-radius: 999px; color: var(--muted); cursor: help;
+}
+.info-ikona svg { width: 1rem; height: 1rem; }
+.info-sekce:hover .info-ikona, .info-ikona:focus-visible, .je-otevrena .info-ikona { color: var(--accent); }
+.info-ikona:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.info-bublina {
+  position: absolute; left: 1rem; right: 1rem; max-width: 32rem; z-index: 40; margin-top: .4rem;
+  padding: .7rem .85rem; font-size: .82rem; line-height: 1.45; font-weight: 400; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, .16);
+  opacity: 0; visibility: hidden; transform: translateY(-3px);
+  transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s;
+}
+.info-bublina p + p { margin-top: .35rem; }
+.info-bublina strong { font-weight: 600; }
+.info-hlava:hover .info-bublina {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .12s ease .3s, transform .12s ease .3s, visibility 0s linear .3s;
+}
+.info-hlava:focus-within .info-bublina, .info-hlava.je-otevrena .info-bublina {
+  opacity: 1; visibility: visible; transform: none; transition: none;
+}
+@media (prefers-reduced-motion: reduce) { .info-bublina { transition: none !important; } }
+@media print { .info-ikona, .info-bublina { display: none !important; } }
 .eyebrow {
   font-size: .72rem; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; color: var(--muted);
