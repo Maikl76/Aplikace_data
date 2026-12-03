@@ -9,11 +9,11 @@ from cryptography.fernet import Fernet
 from django.urls import reverse
 
 from apps.catalog.models import MetricDef
-from apps.core.models import Organization, Role
+from apps.core.models import Organization
 from apps.evidence.models import Article
 from apps.genetics.card_steps import card_steps
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika import _card, _editor, _variant
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def _condition(prefix, **extra):
 
 
 def test_scenar_s_merenim_ze_stavitele(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     MetricDef.objects.create(organization=None, code="vo2max", name="VO2max", family="spiro",
                              unit="ml/kg/min")
     variant = _variant(org)
@@ -88,7 +88,7 @@ def test_scenar_s_merenim_ze_stavitele(org):
 
 
 def test_zdroje_a_dukazy_s_clankem_z_knihovny(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     article = Article.objects.create(title="ACTN3 and sprint", authors="Yang N., MacArthur D.",
                                      journal="Am J Hum Genet", year=2003, doi="10.1086/377590",
                                      status=Article.Status.APPROVED)

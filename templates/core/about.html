@@ -112,19 +112,19 @@
             <tr>
               <td class="font-medium whitespace-nowrap">Správce</td>
               <td><span class="badge badge-good">vidí</span></td>
-              <td>Vše jako diagnostik, navíc zakládá uživatele, mění katalog (metriky, MDC, pravidla, normy), schvaluje literaturu a smí mazat.</td>
+              <td>Vše jako diagnostik, navíc zakládá uživatele, mění katalog (metriky, MDC, pravidla, normy), schvaluje literaturu a smí mazat. Jako jediný spravuje pracoviště: kolegy a jejich přístupy, provoz a zálohy, přenos a kopii aplikace, klíče a jazykový model, panel laboratoře a nastavení genetiky.</td>
               <td>plný přístup</td>
             </tr>
             <tr>
               <td class="font-medium whitespace-nowrap">Laborant / diagnostik</td>
               <td><span class="badge badge-good">vidí</span></td>
-              <td>Pro přidělené sporty zakládá sportovce a testovací dny, zadává a importuje měření, píše koncepty zpráv. Vydávání, genetiku nebo exporty mu může správce zapnout.</td>
+              <td>Pro přidělené sporty zakládá sportovce a testovací dny, zadává a importuje měření, píše koncepty zpráv. Vydávání, genetiku sportovců nebo exporty mu může správce zapnout. Genové karty jen čte (upravuje je, jen když je garantem oblasti).</td>
               <td>katalog jen čte; měření a sportovce smí upravit, ne smazat</td>
             </tr>
             <tr>
               <td class="font-medium whitespace-nowrap">Metodik</td>
               <td><span class="badge">jen kódy</span> (správce může zapnout)</td>
-              <td>Odpovídá za přidělené sporty a metodiky měření (rodiny testů): baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Měření nezadává.</td>
+              <td>Odpovídá za přidělené sporty a metodiky měření (rodiny testů): baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Genové karty připravuje a upravuje v oblastech, které mu správce určí (Kolegové → Přístup). Měření nezadává.</td>
               <td>nastavuje pro své sporty a metodiky</td>
             </tr>
             <tr>
@@ -441,8 +441,8 @@
       <h2>Genetika</h2>
       <p>Genové karty (co o variantě smíme říkat), souhlas a vzorek sportovce a genetická zpráva. Hlavní riziko genetiky ve sportu je říct víc, než víme – proto jde do zprávy jen <strong>schválená karta</strong> (schvaluje garant oblasti) a každá věta má dohledatelný původ.</p>
       <ol>
-        <li><strong>Nastavení</strong> ve čtyřech krocích na stránce <a class="link" href="{% url 'genetics_home' %}">Genetika</a>: oblasti a garanti (oblasti se tam i přidávají a upravují) → genové karty → panel a laboratoř → revize a schválení. Každý krok má tlačítko a říká, co chybí.</li>
-        <li><strong>Revize a schválení krok za krokem</strong> (<a class="link" href="{% url 'genetics_review' %}">Genetika → Revize a schválení</a>): jeden úkol na obrazovce (značka k ověření, revizní záznam, chybějící text) s odůvodněním; návrh AI ze zdrojů karty a PubMedu se přijímá po jednom; laborant nebo metodik pošle kartu garantovi, ten ji schválí ze souhrnu, nebo vrátí s připomínkou.</li>
+        <li><strong>Nastavení</strong> ve čtyřech krocích na stránce <a class="link" href="{% url 'genetics_home' %}">Genetika</a>: oblasti a garanti (oblasti se tam i přidávají a upravují) → genové karty → panel a laboratoř → revize a schválení. Každý krok má tlačítko a říká, co chybí. Oblasti a garanty, panel laboratoře a karty z Wordu nastavuje správce; genové karty a jejich revizi dělá správce, garant své oblasti a metodik, kterého správce pro oblast určil v <em>Kolegové → Přístup</em>. Ostatní karty jen čtou.</li>
+        <li><strong>Revize a schválení krok za krokem</strong> ({% if may_manage_cards %}<a class="link" href="{% url 'genetics_review' %}">Genetika → Revize a schválení</a>{% else %}Genetika → Revize a schválení{% endif %}): jeden úkol na obrazovce (značka k ověření, revizní záznam, chybějící text) s odůvodněním; návrh AI ze zdrojů karty a PubMedu se přijímá po jednom; určený metodik (nebo garant) pošle kartu garantovi, ten ji schválí ze souhrnu, nebo vrátí s připomínkou.</li>
         <li><strong>Karta</strong> vzniká v aplikaci (<em>Nová karta</em>) a <strong>průvodce kartou</strong> ji vede osmi kroky: varianta → co gen dělá → texty pro genotypy → doporučení s důvody → kontext z dotazníku a měření (scénář s měřením má podmínku ze stavitele jako u pravidel) → co zpráva říkat nesmí → zdroje a důkazy (článek z knihovny předvyplní citaci) → kontrola a schválení (revizní záznamy: ponechat / upravit / vyřadit, vždy s odůvodněním; frekvence jen se zdrojem). U každého kroku je připomínka, co se v něm nesmí, a vedle polí původní znění. Word s podklady je jen zkratka.</li>
         <li><strong>Interakce variant</strong> (Genetika → Interakce variant, volitelný pátý krok nastavení): kombinace genotypů více variant; z podkladů přicházejí jako hypotézy (18 kombinací z původních karet, i s důkazy a poznámkami), posuzuje je správce, varianta mimo panel se označí; na stránce karty jsou všechny kombinace varianty.</li>
         <li><strong>U sportovce</strong> (karta sportovce → Genetika) vede postup pěti kroky: souhlas → vzorek a výsledek → ověření → dotazník → zpráva. Trenér genetiku nevidí nikdy.</li>
@@ -550,7 +550,7 @@
       </div>
       <ul class="mt-3">
         <li><strong>AI:</strong> {% if llm_enabled %}zapnutá{% if llm_model %}, model {{ llm_model }}{% endif %}{% else %}vypnutá – souhrn skládá šablona{% endif %}.{% if llm_info.remote and llm_info.enabled %} Cloudový model ({{ llm_info.host }}), jen zkušební provoz se smyšlenými daty.{% endif %}{% if llm_info.blocked %} <strong>{{ llm_info.blocked }}</strong>{% endif %} Nastavení v souboru <code>.env</code> (LLM_ENABLED, LLM_MODEL); v LM Studiu musí být model načtený a server spuštěný.</li>
-        <li><strong>Denní údržba:</strong> <code>spustit.bat</code> otevře okno <em>Denni udrzba</em>, které jednou denně zálohuje databázi, nahrané soubory a <code>.env</code> (do <code>Zalohy-FTVS\denni</code>, posledních 7), smaže nedokončené importy starší než 30 dní, pošle připomínky měření a v pondělí e‑mail správci se stavem pracoviště (bez jmen). Co a kdy proběhlo, ukazuje <a class="link" href="{% url 'operations' %}">Nastavení → Provoz a zálohy</a>; na serveru je to plánovaná úloha <code>manage.py udrzba --jednou</code>. Podrobně <code>docs/provoz.md</code>.</li>
+        <li><strong>Denní údržba:</strong> <code>spustit.bat</code> otevře okno <em>Denni udrzba</em>, které jednou denně zálohuje databázi, nahrané soubory a <code>.env</code> (do <code>Zalohy-FTVS\denni</code>, posledních 7), smaže nedokončené importy starší než 30 dní, pošle připomínky měření a v pondělí e‑mail správci se stavem pracoviště (bez jmen). Co a kdy proběhlo, ukazuje {% if is_admin %}<a class="link" href="{% url 'operations' %}">Nastavení → Provoz a zálohy</a>{% else %}<em>Nastavení → Provoz a zálohy</em> (jen správce){% endif %}; na serveru je to plánovaná úloha <code>manage.py udrzba --jednou</code>. Podrobně <code>docs/provoz.md</code>.</li>
         <li><strong>Na serveru:</strong> nová verze se nasazuje příkazem <code>bash deploy/server-update.sh</code> (záloha, úprava databáze, restart, kontrola; <code>--zpet</code> vrátí předchozí verzi). Postup od úpravy po nasazení je v <code>docs/aktualizace-serveru.md</code>.</li>
         <li><strong>Server bez internetu:</strong> nová verze se přenese jako jeden soubor na flash disku (stáhne se z vydání na GitHubu) a na serveru se nainstaluje příkazem <code>sudo bash /opt/ftvs/aktualni/nainstalovat-vydani.sh &lt;balíček&gt;</code> – se zálohou, kontrolou a možností <code>--zpet</code>. Návod v <code>docs/offline-server.md</code>.</li>
         <li><strong>Po aktualizaci vypadá stránka rozházeně?</strong> Stiskněte <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</li>

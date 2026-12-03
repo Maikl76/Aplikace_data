@@ -18,16 +18,23 @@ kontrola úplnosti) a co zůstává k rozhodnutí: [genetika-soulad-s-podklady.m
   rozhodnutí).
 - **Schvaluje garant oblasti.** Za každou oblast (Výkon a trénink, Pohybový
   aparát, Regenerace, Kofein, Laktóza, Hmotnost a metabolický kontext) odpovídá
-  metodik; jen on smí kartu své oblasti schválit, a jen bez blokujících
+  garant; jen on smí kartu své oblasti schválit, a jen bez blokujících
   nedostatků (interpretace pro každý genotyp, důvod u každého doporučení, žádný
   nepřípustný výrok).
+- **Karty upravuje jen určený člověk.** Číst je smí každý v laboratoři;
+  připravovat a upravovat (průvodce kartou, revize, odeslání garantovi, nová
+  verze, kombinace variant) jen správce, garant své oblasti a metodik, kterého
+  správce pro oblast určil v *Kolegové → Přístup* (podrobně
+  [pristupy.md](pristupy.md#genové-karty-kdo-je-upravuje)). Laborant karty
+  jen čte.
 - **Souhlas „Genetická data“ je brána ke všemu** a je jen pro dospělé (od
   18 let, podle data narození). Bez něj se genotyp neuloží; odvolání souhlasu
   genotypy smaže, vzorek zůstane jen jako záznam bez dat, vydané zprávy
   zůstávají.
 - **Genotypy leží šifrovaně vlastním klíčem** (`GENETICS_ENCRYPTION_KEY`,
-  jiný než klíč identity). Vidí je jen správce a laborant. Trenér genetiku
-  nevidí nikdy, výzkumník vidí karty, ne genotypy.
+  jiný než klíč identity). Vidí je jen správce a účet s přístupem ke genetice
+  sportovců (Kolegové → Přístup). Trenér genetiku nevidí nikdy, výzkumník vidí
+  karty, ne genotypy.
 - **Vypnutí.** Varianta jde vypnout (nikde se neukáže, genotypy zůstanou),
   z panelu jde vyřadit, karta jde vyřadit. Nic se nemaže.
 
@@ -58,9 +65,10 @@ pokročilé“ (vzorky ke čtení, technické záznamy); účet pro ni potřebuj
 týmu“ (is_staff) a skupiny oprávnění srovná `seed_roles` (spustit.bat
 i aktualizace serveru ho volají samy).
 
-1. **Oblasti a garanti** (správce; `/genetika/nastaveni/garanti/`). Ke každé
-   oblasti aspoň jeden metodik z účtů správce / diagnostik. Bez garanta nejde
-   karta oblasti schválit. Tamtéž *Přidat oblast* a u každé *Upravit oblast*
+1. **Oblasti a garanti** (jen správce; `/genetika/nastaveni/garanti/`). Ke
+   každé oblasti aspoň jeden garant z účtů správce, laborant nebo metodik (totéž
+   jde u účtu v *Kolegové → Přístup*). Bez garanta nejde karta oblasti
+   schválit. Tamtéž *Přidat oblast* a u každé *Upravit oblast*
    (`/genetika/nastaveni/oblasti/<id>/`): název, popis, pořadí, **ukazatele
    oblasti** (co zpráva ukáže v části „Co víme“ před genotypem), sledování
    únavy a RPE, vypnutí a zapnutí. Výchozích šest oblastí aplikace při startu
@@ -70,7 +78,8 @@ i aktualizace serveru ho volají samy).
    s kartami nejde vypnout ani smazat – karty se nejdřív přesunou (průvodce
    kartou → krok Varianta; schválená karta přes *Nová verze k revizi*, kterou
    pak schválí garant nové oblasti). Administrace pro oblasti potřeba není.
-2. **Genové karty** (správce nebo laborant). Tlačítko *Nová karta*
+2. **Genové karty** (správce, garant své oblasti nebo metodik určený pro
+   oblast; *Načíst z Wordu* jen správce). Tlačítko *Nová karta*
    (`/genetika/karta/nova/`) založí variantu – gen, rsID, oblast, genotypy
    přesně jak je píše laboratoř, případně jiné zápisy (`CC=RR, CT=RX`) –
    a první návrh karty; varianta se rovnou přidá do panelu. Dál vede
@@ -88,7 +97,7 @@ i aktualizace serveru ho volají samy).
    Návrhy karet uložené v repozitáři (`katalog/karty/*.json`) se načtou samy
    při aktualizaci – viz *Návrhy karet ze souboru*.
 
-3. **Panel a laboratoř** (`/genetika/nastaveni/panel/`). Která laboratoř
+3. **Panel a laboratoř** (jen správce; `/genetika/nastaveni/panel/`). Která laboratoř
    genotypizuje; u každé varianty *Použít* (vypnutá varianta zmizí ze zpráv,
    uložené genotypy zůstanou) a zápis laboratoře ve tvaru `RR=CC, RX=CT, XX=TT`
    (předvyplněno z jiných zápisů varianty). Aplikace zápis nikdy nehádá: co
@@ -218,7 +227,7 @@ vede revizi karet jednoduše a postupně:
 3. **Souhrn karty** (`…/souhrn/`): zbývající úkoly, *Jak to uvidí sportovec*
    (texty pro genotypy, omezení, doporučení), *Co se změnilo* proti
    původnímu znění, *Rozhodnutí v revizi* (kdo, kdy, odůvodnění; štítek
-   *návrh AI*; tlačítko *Vrátit* – viz níže). Připravující (laborant, metodik) kartu bez blokujících úkolů
+   *návrh AI*; tlačítko *Vrátit* – viz níže). Připravující (metodik určený pro oblast, garant nebo správce) kartu bez blokujících úkolů
    *Pošle garantovi*; garant oblasti ji ze souhrnu *Schválí*, nebo *Vrátí
    k úpravě s připomínkou* – připomínka se připravujícímu objeví jako úkol
    karty. Když úkoly rozhodoval i sám garant, souhrn na chybějící druhý
@@ -506,7 +515,7 @@ nepopisuje jako potvrzení nebo vysvětlení genotypu.
 
 ## Výzkum: anonymizovaný export a vlastní frekvence
 
-Stránka Genetika (správce, laborant, výzkumník) nabízí **anonymizovaný
+Stránka Genetika (správce, nebo účet s přístupem ke genetice i k exportům) nabízí **anonymizovaný
 export** (ZIP) a **frekvence genotypů v populaci laboratoře**. Do obojího
 vstupují jen sportovci s platným souhlasem **se sekundárním použitím pro
 výzkum** a zároveň **s genetickými daty** a s ověřeným vzorkem.

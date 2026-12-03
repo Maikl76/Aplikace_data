@@ -3,7 +3,7 @@
   <div class="flex flex-wrap items-center gap-2 mb-3">
     <h2 class="card-title flex-1">{{ heading }}</h2>
     {% if not next_step %}<span class="badge badge-good">{{ done_label }}</span>
-    {% elif next_step.admin_only and not is_admin %}<span class="badge badge-warn">Další krok: {{ next_step.title }} – nastavuje správce</span>
+    {% elif next_step.admin_only and not is_admin %}<span class="badge badge-warn">Další krok: {{ next_step.title }} – {{ next_step.who|default:"nastavuje správce" }}</span>
     {% elif next_step.url and may_act %}<a href="{{ next_step.url }}" class="btn btn-primary btn-sm">{% icon "chevron-right" %}Další krok: {{ next_step.title }}</a>
     {% else %}<span class="badge badge-warn">Další krok: {{ next_step.title }}</span>{% endif %}
     {% if remark_url %}<a href="{{ remark_url }}" class="text-xs text-muted" title="Co vám na tomhle postupu nesedí? Správce připomínky sbírá.">Připomínka</a>{% endif %}
@@ -19,7 +19,7 @@
           {% if s.count %}<span class="badge badge-warn" title="čeká">{{ s.count }}</span>{% endif %}
         </div>
         <p class="text-xs text-2 flex-1">{{ s.text }}</p>
-        {% if s.admin_only and not is_admin %}<span class="text-xs text-muted">nastavuje správce</span>
+        {% if s.admin_only and not is_admin %}<span class="text-xs text-muted">{{ s.who|default:"nastavuje správce" }}</span>
         {% elif may_act and s.url and s.button %}<a href="{{ s.url }}" class="btn btn-sm self-start {% if s == next_step %}btn-primary{% endif %}">{{ s.button }}</a>{% endif %}
       </li>
     {% endfor %}

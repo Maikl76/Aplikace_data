@@ -22,7 +22,7 @@ from apps.genetics.models import (
     GeneCard,
     ReviewProposal,
 )
-from tests.test_genetika import _user
+from tests.test_genetika import _editor, _user
 from tests.test_genetika_revize import karta, org  # noqa: F401  (fixtury)
 from tests.test_genetika_revize_ai import CANDIDATE
 from tests.test_llm import model  # noqa: F401  (falešný model)
@@ -43,7 +43,7 @@ def _urls(card):
 
 def test_prijaty_navrh_ai_jde_hned_vratit(karta, org, model):  # noqa: F811
     card = karta["card"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     url, summary_url, undo_url = _urls(card)
     cc = review.find(review.tasks_for(card),
                      f"text:genotyp:{_text(card, 'CC').pk}:client_text")
@@ -93,7 +93,7 @@ def test_prijaty_navrh_ai_jde_hned_vratit(karta, org, model):  # noqa: F811
 
 def test_vratit_jde_jen_dokud_se_text_nezmenil_a_karta_neni_schvalena(karta, org):  # noqa: F811
     card = karta["card"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     _, summary_url, undo_url = _urls(card)
     lim = review.find(review.tasks_for(card), "text:karta:limitations")
     review.act(card, lim, "overeno", user=lab)
@@ -130,7 +130,7 @@ def test_vratit_jde_jen_dokud_se_text_nezmenil_a_karta_neni_schvalena(karta, org
 
 def test_rozhodnuti_revizniho_zaznamu_jde_vratit_i_s_textem(karta, org):  # noqa: F811
     card, ab = karta["card"], karta["ab"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     url, _, undo_url = _urls(card)
     task = review.find(review.tasks_for(card), f"revize:{ab.pk}")
     page = client.post(url, {"ukol": task.key, "base": task.base, "akce": "accepted",
@@ -160,7 +160,7 @@ def test_rozhodnuti_revizniho_zaznamu_jde_vratit_i_s_textem(karta, org):  # noqa
 
 def test_kontrola_neprepise_zapisy_z_revize_a_k_rozhodnuti_vrati_text(karta, org):  # noqa: F811
     card, ab = karta["card"], karta["ab"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     lim = review.find(review.tasks_for(card), "text:karta:limitations")
     review.act(card, lim, "overeno", user=lab)
     rec = card.revisions.get(task_key=lim.key)
@@ -186,7 +186,7 @@ def test_kontrola_neprepise_zapisy_z_revize_a_k_rozhodnuti_vrati_text(karta, org
 
 def test_vraceni_odebere_zdroj_ktery_pridal_navrh_ai(karta, org):  # noqa: F811
     card = karta["card"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     url, _, _ = _urls(card)
     key = f"text:dukaz:{card.evidence.get().pk}:basis_text"
     task = review.find(review.tasks_for(card), key)
@@ -222,7 +222,7 @@ def test_vraceni_odebere_zdroj_ktery_pridal_navrh_ai(karta, org):  # noqa: F811
 
 def test_prenos_nenese_klic_ukolu_a_vraceni_najde_zmenu_podle_obsahu(karta, org):  # noqa: F811
     card = karta["card"]
-    lab, _ = _user(org, Role.LAB, "laborant")
+    lab, _ = _editor(org)
     lim = review.find(review.tasks_for(card), "text:karta:limitations")
     review.act(card, lim, "overeno", user=lab)
 

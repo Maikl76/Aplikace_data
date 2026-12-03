@@ -3,7 +3,7 @@
   "poradi": 7,
   "nazev": "Výzkum: export a frekvence",
   "kratce": "Anonymizovaný export pro výzkum a frekvence genotypů v populaci laboratoře.",
-  "uvod": "Výzkum pracuje jen s anonymizovanými daty osob, které daly souhlas s výzkumem i s genetikou a mají ověřený vzorek. Export smí stáhnout správce, laborant nebo výzkumník; výzkumník vidí jen anonymizovaná data.",
+  "uvod": "Výzkum pracuje jen s anonymizovanými daty osob, které daly souhlas s výzkumem i s genetikou a mají ověřený vzorek. Export stáhne správce nebo účet s přístupem ke genetice i k exportům (nastavuje správce v Kolegové → Přístup) – a jen ze sportovců ve svém rozsahu.",
   "role": {
     "spravce": "Správce"
   },

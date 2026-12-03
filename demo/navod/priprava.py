@@ -42,8 +42,11 @@ def account(username, first, last, role, **grants):
 admin = account("spravce", "Eva", "Ukázková", Role.ADMIN, reports_release=True)
 lab = account("laborantka", "Jana", "Příkladová", Role.LAB, reports_release=True)
 guarantor = account("garant", "Karel", "Vzorový", Role.METHODOLOGIST)
+# genové karty připravuje metodička, kterou správce pro oblasti určil (Kolegové → Přístup)
+methodologist = account("metodicka", "Marta", "Smyšlená", Role.METHODOLOGIST)
 for domain in Domain.objects.all():
     domain.guarantors.add(guarantor)
+    domain.card_editors.add(methodologist)
 
 
 def draft(rsid):
@@ -85,7 +88,7 @@ for _ in range(30):
     if first.title not in ACTN3_DECISIONS:
         raise SystemExit(f"ACTN3: neznámý úkol „{first.title}“ – doplňte rozhodnutí v priprava.py.")
     decision, note = ACTN3_DECISIONS[first.title]
-    review.act(actn3, first, decision, user=lab, note=note)
+    review.act(actn3, first, decision, user=methodologist, note=note)
     actn3.refresh_from_db()
 problems = services.checklist(actn3).blocking
 if problems:
@@ -98,7 +101,7 @@ if KAPITOLA != "revize":
 # --- CYP1A2: rozpracovaná revize (naposledy rozpracovaná – vede na ni Pokračovat) ------
 # Text pro AA je vyřešený (postup karty), AC čeká na ruční řešení, k CC je návrh AI.
 cyp = draft("rs762551")
-review.act(cyp, task(cyp, "text:genotyp:22:client_text"), "overeno", user=lab,
+review.act(cyp, task(cyp, "text:genotyp:22:client_text"), "overeno", user=methodologist,
            note="S3 (Guest 2018): u AA zlepšil kofein čas 10km časovky při 2 i 4 mg/kg.")
 
 cc = task(cyp, "text:genotyp:24:client_text")

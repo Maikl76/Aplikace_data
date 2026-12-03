@@ -4,8 +4,10 @@ Revize a schválení karet krok za krokem.
 Přehled karet s postupem → jeden úkol na obrazovce (co je špatně, kde se text
 ve zprávě objeví, zdroje karty, akce s odůvodněním) → souhrn karty: co se
 změnilo proti původnímu znění, jak to uvidí sportovec, rozhodnutí revize
-a tlačítko pro garanta. Úkoly připravuje laborant nebo metodik, kartu
-schvaluje garant oblasti (services.approve).
+a tlačítko pro garanta. Úkoly připravuje metodik určený pro oblast, kartu
+schvaluje garant oblasti (services.approve). Revizi dělá jen ten, kdo smí karty
+oblasti upravovat: správce, garant oblasti a metodik určený pro oblast
+(services.card_domains); ostatní vidí kartu jen ke čtení.
 
 Rozhodnutí jde vrátit jedním klikem: hned po vyřešení úkolu (pruh „Vrátit“ na další
 stránce) i později v souhrnu karty, dokud karta není schválená a text se mezitím
@@ -27,7 +29,6 @@ from apps.core.models import AuditLog
 from . import review, review_ai, services
 from .card_steps import TITLES
 from .models import CardRevision, GeneCard
-from .setup_views import _may_setup
 from .views import _catalog, _denied
 
 LABEL = re.compile(r"\bS\d+\b")
@@ -53,9 +54,11 @@ def _guarantors(card) -> str:
 @login_required
 def overview(request):
     user = request.user
-    if not _may_setup(user):
-        return _denied(request, "Revizi karet dělá správce, laborant nebo metodik (garant).")
-    cards = list(_catalog(GeneCard, user).filter(status__in=GeneCard.EDITABLE)
+    if not services.may_manage_cards(user):
+        return _denied(request, "Revizi genových karet dělá správce, garant oblasti nebo metodik "
+                                "určený pro oblast (Kolegové → Přístup).")
+    cards = list(_catalog(GeneCard, user).filter(status__in=GeneCard.EDITABLE,
+                                                 variant__domain__in=services.card_domains(user))
                  .select_related("variant", "variant__domain")
                  .order_by("variant__order", "variant__gene", "version"))
     rows = []
@@ -99,9 +102,9 @@ def _sources(card, text: str) -> tuple[list, list]:
 @login_required
 def task_view(request, pk):
     user = request.user
-    if not _may_setup(user):
-        return _denied(request, "Úkoly revize připravuje správce, laborant nebo metodik.")
     card = _card(request, pk)
+    if not services.may_edit_card(user, card):
+        return _denied(request, services.EDITORS_TEXT)
     if not card.is_editable:
         messages.info(request, "Karta není návrh ani v revizi – úkoly jdou jen číst v souhrnu.")
         return redirect("genetics_review_summary", pk=card.pk)
@@ -197,9 +200,9 @@ def _just_done(request, card):
 def undo(request, pk):
     """Vrátí rozhodnutí revize: text karty na předchozí znění, úkol zpět do fronty."""
     user = request.user
-    if not _may_setup(user):
-        return _denied(request, "Rozhodnutí revize vrací správce, laborant nebo metodik.")
     card = _card(request, pk)
+    if not services.may_edit_card(user, card):
+        return _denied(request, services.EDITORS_TEXT)
     number = request.POST.get("zaznam", "")
     revision = card.revisions.filter(pk=int(number)).first() if number.isdigit() else None
     if revision is None:
@@ -293,9 +296,9 @@ def _changes(card, original) -> list[dict]:
 @login_required
 def summary(request, pk):
     user = request.user
-    if not _may_setup(user):
-        return _denied(request, "Revizi karet dělá správce, laborant nebo metodik (garant).")
     card = _card(request, pk)
+    if not services.may_edit_card(user, card):
+        return _denied(request, services.EDITORS_TEXT)
     if request.method == "POST":
         return _summary_action(request, card)
     from .card_wizard import _original

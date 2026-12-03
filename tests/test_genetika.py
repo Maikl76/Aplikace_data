@@ -59,6 +59,21 @@ def _user(org, role, username):
     return user, client
 
 
+def _editor(org, username="metodicka", *, domains=None):
+    """
+    Metodik, kterému správce určil oblasti genových karet (Kolegové → Přístup). Genové
+    karty upravuje jen správce, garant své oblasti a takto určený metodik – laborant ne.
+    Má i přístup ke genetice sportovců. ``domains`` = jen tyto oblasti (jinak všechny).
+    """
+    from apps.core import access
+
+    user, client = _user(org, Role.METHODOLOGIST, username)
+    access.grant(user, genetics=True)
+    for domain in domains if domains is not None else Domain.objects.all():
+        domain.card_editors.add(user)
+    return user, client
+
+
 def _subject(org, code, birth=None, birth_year=None):
     subject = Subject.objects.create(organization=org, code=code, birth_year=birth_year)
     identity = SubjectIdentity(subject=subject)
@@ -338,7 +353,7 @@ def test_prikaz_nacist_karty(org, tmp_path, capsys):
 
 def test_schvaluje_jen_garant_a_jen_bez_blokujicich_nedostatku(org):
     guarantor, g_client = _user(org, Role.LAB, "metodik")
-    lab, lab_client = _user(org, Role.LAB, "laborant")
+    lab, lab_client = _editor(org)        # určená metodička: upravuje, schvalovat nesmí
     admin, admin_client = _user(org, Role.ADMIN, "spravce")
     Domain.objects.get(code="vykon").guarantors.add(guarantor)
     variant = _variant(org)
@@ -357,7 +372,7 @@ def test_schvaluje_jen_garant_a_jen_bez_blokujicich_nedostatku(org):
     draft.refresh_from_db()
     assert draft.status == GeneCard.Status.REVIEW
 
-    # Laborant bez garance schválit nesmí; garant jen bez blokujících nedostatků.
+    # Metodička bez garance schválit nesmí; garant jen bez blokujících nedostatků.
     response = lab_client.post(f"/genetika/karta/{draft.pk}/akce/", {"akce": "schvalit"})
     assert response.status_code == 403 and "garant" in response.content.decode()
     response = g_client.post(f"/genetika/karta/{draft.pk}/akce/", {"akce": "schvalit"}, follow=True)

@@ -8,8 +8,8 @@ Revize karty krok za krokem: jedna fronta úkolů, jeden úkol na obrazovce.
 
 Úkol zmizí, když je vyřešený. Každé vyřešení textu se zapíše jako revizní
 záznam (původní znění, nové znění, důvod, kdo a kdy) – nic se při revizi
-neztratí bez záznamu. Úkoly připravuje laborant nebo metodik, kartu pak
-garant schvaluje ze souhrnu (apps/genetics/review_views.py).
+neztratí bez záznamu. Úkoly připravuje metodik určený pro oblast (nebo garant či
+správce), kartu pak garant schvaluje ze souhrnu (apps/genetics/review_views.py).
 
 Rozhodnutí jde vrátit (undo), dokud karta není schválená a text se od té doby
 nezměnil: text se vrátí přesně na předchozí znění, revizní záznam je zase

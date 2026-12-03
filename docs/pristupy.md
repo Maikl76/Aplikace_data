@@ -14,10 +14,32 @@ věci:
   popisy, přístroje – jen pro vybrané metodiky, tj. rodiny testů);
   exporty dat; úpravy knihovny článků.
 
-Správce má vždy vše a jako jediný spravuje kolegy, pracoviště, provoz
-a zálohy, pokyny pro model a dostane se do administrace Djanga. Sportovec
-a trenér mají vlastní portál; na koho vidí, určuje účet a sdílení
-potvrzené sportovcem (ne tato nastavení).
+Správce má vždy vše a jako jediný spravuje pracoviště: kolegy a jejich
+přístupy, pracoviště a týmy, **provoz a zálohy** (ostatní stránku ani
+neotevřou), přenos nastavení a kopii aplikace, klíče a pokyny pro model,
+v genetice **oblasti a garanty, panel laboratoře, karty z Wordu a měření
+ve zprávě**, vyřazení genové karty a připomínky kolegů; jen on se dostane
+do administrace Djanga. Tohle se jinému účtu nezapíná – kdo to má dělat,
+tomu správce změní roli. Sportovec a trenér mají vlastní portál; na koho
+vidí, určuje účet a sdílení potvrzené sportovcem (ne tato nastavení).
+
+## Panel přístupů
+
+**Kolegové** je tabulka po oblastech: u každého účtu rozsah (sporty,
+týmy), jména a co smí ve sportovcích a měření, zprávách, genetice,
+objednávkách a nastavení – „jen čte“, když nic. Správce, nový účet čekající
+na potvrzení a trenér mají jeden řádek s vysvětlením. Formulář nového
+účtu je pod tabulkou (tlačítko *Nový účet*).
+
+**Přístup** u účtu je rozdělený stejně: role (šablona), rozsah dat a jména,
+pak oblasti – každé oprávnění s jednou větou, co znamená. V genetice navíc
+**oblasti, jejichž genové karty účet upravuje** (jen metodik) a **garant
+oblastí** (kdokoli kromě výzkumníka; totéž jako v Genetika → Oblasti
+a garanti). Rámeček *Co účet uvidí a smí* se při klikání hned přepočítá
+(„Atletika – 6 sportovců, jen kódy sportovců, zprávy: koncepty…“)
+a upozorní třeba na účet bez sportu. Sekce *Jen správce* vyjmenuje, co se
+nezapíná. Dole je **historie změn přístupu** (kdy, kdo, co) z auditu.
+Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 
 ## Výchozí šablony
 
@@ -76,6 +98,30 @@ vyšetření má). **Výzkumný export genetiky** a vlastní frekvence genotypů
 správce, nebo účet s přístupem ke genetice **i** k exportům dat – a jen ze
 sportovců v rozsahu účtu (README exportu rozsah uvede).
 
+## Genové karty: kdo je upravuje
+
+Genové karty (znalostní báze) **čte každý v laboratoři**. Připravuje
+a upravuje je – průvodce kartou, revize krok za krokem včetně návrhů AI
+a vracení rozhodnutí, odeslání garantovi, vrácení k úpravě, nová verze
+a kombinace variant – jen:
+
+- **správce** (všechny oblasti),
+- **garant oblasti** – karty své oblasti; jako jediný je i schvaluje
+  (garantem může být kdokoli kromě výzkumníka, i laborant),
+- **metodik, kterého správce pro oblast určil** v *Kolegové → Přístup →
+  Genetika* – jen karty vybraných oblastí; schválit je nesmí.
+
+Laborant a výzkumník karty jen čtou (na kartě u každé sekce stojí, kdo ji
+upravuje). Metodik, kterému správce ještě nepotvrdil přístup, karty
+neupravuje, ani když je pro oblast určený. Kombinaci variant zapíše jen
+ten, kdo upravuje karty aspoň jedné z jejích variant; posuzuje ji správce.
+Přehled *Revize a schválení* ukazuje jen karty oblastí, které účet upravuje.
+
+**Při aktualizaci** dostali stávající metodici všechny oblasti, aby
+rozdělaná práce běžela dál – správce je v Přístupu zúží. Laboranti úpravy
+karet ztratili (dál je čtou); kdo je má upravovat, tomu správce změní roli
+na metodika, nebo ho udělá garantem oblasti.
+
 ## Mazání a stahování zpráv
 
 - **Smazat koncept** (zprávu, která nikdy nebyla vydaná) smí účet
@@ -131,7 +177,18 @@ ostatní ukázkové účty.
 - `RoleAccessMiddleware` hlídá celé sekce a zapisující akce podle adresy
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).
 - Menu a tlačítka berou `pristup` z context processoru.
-- Každá změna přístupu je v auditu (`nastaveni=pristup`). Testy:
-  `tests/test_pristupy.py` a `tests/test_pristupy_rozsah.py` – ten projde
-  všechny adresy se sportovcem, jeho testovacím dnem, provedením testu
-  a zprávou a hlídá, že sportovec jiného sportu není k vidění na žádné z nich.
+- Genové karty: `apps/genetics/services.py` – `card_domains(user)`
+  (oblasti, jejichž karty účet upravuje), `may_edit_card`,
+  `may_manage_cards`; určení metodici jsou `Domain.card_editors`, garanti
+  `Domain.guarantors`. Hlídají to průvodce kartou, revize, akce na kartě
+  a interakce. Stránky `/genetika/nastaveni/` a `/nastaveni/provoz/` hlídá
+  middleware (jen správce).
+- Panel: `access.AREAS` (oblasti a jejich oprávnění), `access.COLUMNS`
+  (sloupce tabulky Kolegové), `access.overview(user)` (řádek tabulky),
+  `access.history(user)` (historie z auditu), `access.ADMIN_ONLY`.
+- Každá změna přístupu je v auditu (`nastaveni=pristup`, i garance
+  a oblasti karet). Testy: `tests/test_pristupy.py`,
+  `tests/test_pristupy_rozsah.py` – ten projde všechny adresy se sportovcem,
+  jeho testovacím dnem, provedením testu a zprávou a hlídá, že sportovec
+  jiného sportu není k vidění na žádné z nich – a
+  `tests/test_genetika_kdo_upravuje.py` (genové karty, jen správce, panel).

@@ -19,7 +19,7 @@ from apps.genetics.models import (
     Recommendation,
 )
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika import _card, _editor, _user, _variant
 
 
 @pytest.fixture
@@ -81,7 +81,7 @@ def _text(card, genotype):
 
 def test_akce_textoveho_ukolu_se_zapisi_do_historie(karta, org):
     card = karta["card"]
-    user, _ = _user(org, Role.LAB, "laborant")
+    user, _ = _editor(org)
     key = f"text:genotyp:{_text(card, 'CC').pk}:client_text"
     message = review.act(card, review.find(review.tasks_for(card), key), "overeno", user=user)
     assert message.endswith("vyřešeno.")
@@ -119,7 +119,7 @@ def test_akce_textoveho_ukolu_se_zapisi_do_historie(karta, org):
 
 def test_rozhodnuti_revizniho_zaznamu_s_odvodnenim(karta, org):
     card, ab = karta["card"], karta["ab"]
-    user, _ = _user(org, Role.LAB, "laborant")
+    user, _ = _editor(org)
     _text(card, "CT")
     GenotypeText.objects.filter(card=card, genotype="CT").update(client_text="Zjištěn genotyp CT.")
     task = review.find(review.tasks_for(card), f"revize:{ab.pk}")
@@ -139,7 +139,7 @@ def test_rozhodnuti_revizniho_zaznamu_s_odvodnenim(karta, org):
 
 def test_obrazovky_revize_a_schvaleni_garantem(karta, org):
     card = karta["card"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     garant, g_client = _user(org, Role.LAB, "garant")
     card.variant.domain.guarantors.add(garant)
     _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
@@ -248,7 +248,7 @@ def test_vyrazeni_vety_se_znackou_obsahujici_zkratku(karta):
 
 def test_pokracovat_nabidne_kartu_s_blokujicimi_ukoly(karta, org):
     card = karta["card"]
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     resume = client.get(reverse("genetics_review")).context["resume"]
     assert resume["card"] == card and resume["progress"]["blocking"] == 6
     GeneCard.objects.filter(pk=card.pk).update(status=GeneCard.Status.REVIEW)

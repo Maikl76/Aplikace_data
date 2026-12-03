@@ -40,7 +40,6 @@ from .models import (
     CardRevision,
     CardSource,
     ContextScenario,
-    Domain,
     ForbiddenStatement,
     GeneCard,
     GeneVariant,
@@ -48,7 +47,7 @@ from .models import (
     Recommendation,
     ScenarioText,
 )
-from .setup_views import _may_setup, _panel_for
+from .setup_views import _panel_for
 from .views import _catalog, _denied, _is_admin
 
 BLANK_ROWS = 2
@@ -136,15 +135,17 @@ def _variant_values(form: dict, domains, user, variant=None) -> tuple[dict, list
 
 
 def _domains(user):
+    """Oblasti, do kterých smí účet kartu zařadit – jen ty, jejichž karty upravuje."""
     seed.seed_domains()
-    return list(_catalog(Domain, user).filter(is_active=True).order_by("order", "name"))
+    return list(services.card_domains(user).filter(is_active=True).order_by("order", "name"))
 
 
 @login_required
 def card_new(request):
     """Nová varianta a její první návrh karty; dál vede průvodce kartou."""
-    if not _may_setup(request.user):
-        return _denied(request, "Kartu zakládá správce nebo laborant.")
+    if not services.may_manage_cards(request.user):
+        return _denied(request, "Novou kartu zakládá správce, garant oblasti nebo metodik "
+                                "určený pro oblast.")
     domains = _domains(request.user)
     form, errors = _variant_form(), []
     if request.method == "POST":
@@ -172,10 +173,11 @@ def card_new(request):
 
 def _load(request, pk):
     """Karta k úpravě, nebo odpověď (403 / přesměrování), když upravit nejde."""
-    if not _may_setup(request.user):
-        return None, _denied(request, "Kartu upravuje správce nebo laborant (garant).")
     card = get_object_or_404(
         _catalog(GeneCard, request.user).select_related("variant", "variant__domain"), pk=pk)
+    if not services.may_edit_card(request.user, card):
+        return None, _denied(request, f"{services.EDITORS_TEXT} Kartu oblasti "
+                                      f"„{card.variant.domain}“ si tu můžete jen přečíst.")
     if not card.is_editable:
         messages.info(request, READONLY)
         return None, redirect("genetics_card", pk=pk)

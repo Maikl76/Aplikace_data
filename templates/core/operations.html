@@ -53,15 +53,12 @@
     </section>
   </div>
 
-  {% if is_admin %}
-    <form method="post" class="flex flex-wrap gap-2 mb-4">{% csrf_token %}
-      {% if info.sqlite %}<button class="btn btn-primary" name="akce" value="zaloha">{% icon "download" %}Zálohovat teď</button>{% endif %}
-      <button class="btn" name="akce" value="udrzba">{% icon "timer" %}Spustit údržbu teď</button>
-      <button class="btn" name="akce" value="stav" {% if not info.mail %}disabled title="Poštovní server není nastavený"{% endif %}>{% icon "inbox" %}Poslat stav správci teď</button>
-    </form>
-  {% else %}
-    <p class="text-xs text-muted mb-4">Zálohu nebo stav správci spouští ručně správce.</p>
-  {% endif %}
+  {# stránku otevře jen správce (Provoz a zálohy nikdo jiný ani nečte) #}
+  <form method="post" class="flex flex-wrap gap-2 mb-4">{% csrf_token %}
+    {% if info.sqlite %}<button class="btn btn-primary" name="akce" value="zaloha">{% icon "download" %}Zálohovat teď</button>{% endif %}
+    <button class="btn" name="akce" value="udrzba">{% icon "timer" %}Spustit údržbu teď</button>
+    <button class="btn" name="akce" value="stav" {% if not info.mail %}disabled title="Poštovní server není nastavený"{% endif %}>{% icon "inbox" %}Poslat stav správci teď</button>
+  </form>
 
   <details class="card p-4">
     <summary class="cursor-pointer card-title">Co správce dostane e‑mailem (náhled)</summary>

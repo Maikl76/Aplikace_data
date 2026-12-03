@@ -199,6 +199,12 @@ def test_novy_kolega_nesmi_nic_dokud_spravce_nepotvrdi(lab):  # noqa: F811
     assert not access.waiting(spravce) and access.can(spravce, "bookings")
     stary = _user(lab["org"], Role.LAB, "stary_laborant")
     assert not access.profile(stary).configured and access.can(stary, "measure")
+    # starý výzkumník nemá žádné oprávnění, ale čte všechny sporty – „nečeká“, běží dál
+    vyzkumnik = _user(lab["org"], Role.RESEARCHER, "stary_vyzkumnik")
+    assert not access.waiting(vyzkumnik) and access.profile(vyzkumnik).all_sports
+    page = admin.get(reverse("colleagues")).content.decode()
+    row = re.search(r'data-ucet="stary_vyzkumnik">(.*?)</tr>', page, re.S).group(1)
+    assert "přístup nepotvrzen" in row and "nový účet" not in row and "všechny sporty" in row
 
 
 def test_genetika_na_karte_sportovce_jen_s_pristupem(lab):  # noqa: F811

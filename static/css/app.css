@@ -434,3 +434,8 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .semafor-zelena { background: var(--good); }
 .semafor-oranzova { background: var(--warn); }
 .semafor-cervena { background: var(--bad); }
+
+/* Kolegové → Přístup: shrnutí „Co účet uvidí a smí“ zůstává vedle při posouvání. */
+@media (min-width: 1024px) {
+  .pristup-souhrn { position: sticky; top: 4.5rem; }
+}

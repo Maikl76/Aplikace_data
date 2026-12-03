@@ -141,10 +141,9 @@ def test_seznam_hleda_podle_stitku_a_ukaze_je(org):
 def test_krok_zdroje_udrzi_navrzeny_clanek(org):
     from django.urls import reverse
 
-    from apps.core.models import Role
-    from tests.test_genetika import _card, _user, _variant
+    from tests.test_genetika import _card, _editor, _variant
 
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     card = _card(_variant(org, gene="CYP1A2", rsid="rs762551"))
     article = Article.objects.create(title="Caffeine, CYP1A2 genotype, and endurance performance",
                                      authors="Guest N, Corey P", year=2018,

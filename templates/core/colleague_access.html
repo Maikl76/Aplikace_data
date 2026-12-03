@@ -2,68 +2,161 @@
 {% load ui %}
 {% block title %}Přístup účtu – FTVS{% endblock %}
 {% block content %}
-<div class="max-w-4xl">
+{{ data|json_script:"pristup-data" }}
+<div x-data="pristup(JSON.parse(document.getElementById('pristup-data').textContent))">
   <a href="{% url 'colleagues' %}" class="text-sm link">← Kolegové</a>
-  <h1 class="text-2xl font-semibold leading-tight">Přístup: {{ target.get_full_name|default:target.get_username }}</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Role je šablona výchozích hodnot; tady nastavíte přesně, <strong>na co účet vidí</strong> (sporty, případně jen týmy; jména; genetika) a <strong>co smí</strong>. Platí to všude: v seznamech, hledání, Přehledu, týmovém přehledu, importu i exportech. Každá změna je v auditu.{% if waiting %} <span class="badge badge-warn">nový účet – zatím nic nevidí ani neupraví</span> Zaškrtnuté je podle šablony role; platit začne, až přístup uložíte.{% elif not profile.configured %} <span class="badge badge-warn">přístup zatím nepotvrzen – platí výchozí šablona role</span>{% endif %}</p>
+  <div class="flex flex-wrap items-center gap-2 mt-1">
+    <h1 class="text-2xl font-semibold leading-tight">Přístup: {{ target.get_full_name|default:target.get_username }}</h1>
+    <span class="badge">{{ target.get_role_display }}</span>
+    {% if waiting %}<span class="badge badge-warn">nový účet – zatím nic nevidí ani neupraví</span>{% elif not profile.configured and not is_admin_target %}<span class="badge badge-warn">přístup nepotvrzen – platí šablona role</span>{% else %}<span class="badge badge-good">přístup potvrzen</span>{% endif %}
+  </div>
+  <p class="text-sm text-2 mt-1 mb-4 max-w-3xl">Přihlašovací jméno <strong>{{ target.get_username }}</strong>. Nastavte po oblastech, <strong>na co účet vidí a co smí</strong>; v rámečku „Co účet uvidí a smí“ hned vidíte, co to znamená. Platí to všude – v seznamech, hledání, Přehledu, zprávách, importu i exportech – a každá změna je v historii dole.{% if waiting %} Zaškrtnuté je podle šablony role; platit začne, až přístup uložíte.{% endif %}</p>
 
-  <form method="post" class="space-y-3">{% csrf_token %}
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Role</h2>
-      <div class="grid sm:grid-cols-2 gap-3 text-sm items-start">
-        <label class="block"><span class="text-xs text-2">Role (šablona)</span>
-          <select name="role" class="input text-sm py-1.5" {% if is_self %}disabled{% endif %}>{% for value, label in roles %}<option value="{{ value }}" {% if target.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-          {% if is_self %}<span class="block text-xs text-muted">Vlastní roli si nezměníte.</span>{% endif %}</label>
-        <p class="text-xs text-muted">Změna role přepíše oprávnění níže šablonou nové role; rozsah sportů zůstane. Tlačítko <em>Podle role</em> vrátí oprávnění na šablonu kdykoli.{% if is_admin_target %} <strong>Správce má vždy vše</strong> – položky níže se u něj nepoužijí.{% endif %}</p>
-      </div>
-    </section>
-
-    <section class="card p-4" id="rozsah">
-      <h2 class="card-title mb-1">Na které sporty vidí</h2>
-      <p class="text-xs text-muted mb-2">Sportovci, měření, zprávy, Týmové testování a týmový přehled se omezí na vybrané sporty. Účet bez sportů neuvidí žádného sportovce.</p>
-      <div class="text-sm space-y-2">
-        <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="vse" {% if profile.all_sports %}checked{% endif %}> všechny sporty pracoviště</label>
-        <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="sporty" {% if not profile.all_sports %}checked{% endif %}> jen vybrané sporty:</label>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
-          {% for s in sports %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="sporty" value="{{ s.pk }}" {% if s.pk in chosen_sports %}checked{% endif %}> {{ s.name }}</label>{% empty %}<span class="text-muted">Zatím žádný sport.</span>{% endfor %}
-        </div>
-        {% if teams %}
-          <p class="text-xs text-muted pt-1">Volitelně jen některé týmy (užší než sporty; nic nevybráno = všechny týmy sportů):</p>
-          <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
-            {% for t in teams %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="tymy" value="{{ t.pk }}" {% if t.pk in chosen_teams %}checked{% endif %}> {{ t.name }} <span class="text-muted">({{ t.sport.name }})</span></label>{% endfor %}
-          </div>
-        {% endif %}
-      </div>
-    </section>
-
-    <section class="card p-4" id="metodiky">
-      <h2 class="card-title mb-1">Metodiky měření, které nastavuje</h2>
-      <p class="text-xs text-muted mb-2">Platí pro oprávnění <em>Testy, ukazatele, MDC, popisy, přístroje</em>: metodik měření upravuje jen testy své rodiny (silová plošina, izokinetika, spiroergometrie, složení těla…).</p>
-      <div class="text-sm space-y-2">
-        <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="vse" {% if profile.all_families %}checked{% endif %}> všechny metodiky</label>
-        <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="rodiny" {% if not profile.all_families %}checked{% endif %}> jen vybrané:</label>
-        <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
-          {% for code, label in families %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="rodiny" value="{{ code }}" {% if code in chosen_families %}checked{% endif %}> {{ label }}</label>{% endfor %}
-        </div>
-      </div>
-    </section>
-
-    {% for title, items in groups %}
+  <form method="post" class="grid lg:grid-cols-[1fr_18rem] gap-4 items-start">{% csrf_token %}
+    <div class="space-y-3 min-w-0">
       <section class="card p-4">
-        <h2 class="card-title mb-2">{{ title }}</h2>
-        <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-          {% for key, label, help, checked in items %}
-            <label class="flex items-start gap-2"><input type="checkbox" name="{{ key }}" class="mt-1" {% if checked %}checked{% endif %}> <span><strong>{{ label }}</strong><span class="block text-xs text-muted">{{ help }}</span></span></label>
-          {% endfor %}
+        <h2 class="card-title mb-2">Role</h2>
+        <div class="grid sm:grid-cols-2 gap-3 text-sm items-start">
+          <label class="block"><span class="text-xs text-2">Role (šablona)</span>
+            <select name="role" class="input text-sm py-1.5" x-model="role" @change="podleRole()" {% if is_self %}disabled{% endif %}>{% for value, label in roles %}<option value="{{ value }}" {% if target.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            {% if is_self %}<span class="block text-xs text-muted">Vlastní roli si nezměníte.</span>{% endif %}</label>
+          <p class="text-xs text-muted">Změna role předvyplní oprávnění šablonou nové role (rozsah sportů zůstane); upravit je jde dál. <strong>Správce má vždy vše</strong> včetně správy pracoviště.</p>
         </div>
       </section>
-    {% endfor %}
 
-    <div class="flex flex-wrap items-center gap-2">
-      <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit a potvrdit přístup</button>
-      <button class="btn" name="akce" value="podle_role" title="Vrátí oprávnění na šablonu role; sporty a týmy zůstanou">Podle role</button>
-      <span class="text-xs text-muted">Teď: {{ summary }}</span>
+      <section class="card p-4" id="rozsah" x-show="role !== 'admin'">
+        <h2 class="card-title mb-1">Rozsah dat: sporty, týmy a jména</h2>
+        <p class="text-xs text-muted mb-2">Sportovci, měření, zprávy, Týmové testování a týmový přehled se omezí na vybrané sporty (a případně týmy). Účet bez sportů neuvidí žádného sportovce.</p>
+        <div class="text-sm space-y-2">
+          <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="vse" {% if profile.all_sports %}checked {% endif %}x-model="rozsah"> všechny sporty pracoviště</label>
+          <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="sporty" {% if not profile.all_sports %}checked {% endif %}x-model="rozsah"> jen vybrané sporty:</label>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+            {% for s in sports %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="sporty" value="{{ s.pk }}" {% if s.pk in chosen_sports %}checked {% endif %}x-model="sporty" @change="rozsah = 'sporty'"> {{ s.name }}</label>{% empty %}<span class="text-muted">Zatím žádný sport.</span>{% endfor %}
+          </div>
+          {% if teams %}
+            <p class="text-xs text-muted pt-1">Volitelně jen některé týmy (užší než sporty; nic nevybráno = všechny týmy sportů):</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+              {% for t in teams %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="tymy" value="{{ t.pk }}" {% if t.pk in chosen_teams %}checked {% endif %}x-model="tymy"> {{ t.name }} <span class="text-muted">({{ t.sport.name }})</span></label>{% endfor %}
+            </div>
+          {% endif %}
+          <label class="flex items-start gap-2 pt-2 border-t" style="border-color: var(--border)"><input type="checkbox" name="names" class="mt-1" {% if data.f.names %}checked {% endif %}x-model="f.names"> <span><strong>Jména sportovců</strong><span class="block text-xs text-muted">{{ names_help }}</span></span></label>
+        </div>
+      </section>
+
+      {% for area in areas %}
+        <section class="card p-4" id="oblast-{{ area.code }}" x-show="role !== 'admin'">
+          <h2 class="card-title mb-1">{{ area.title }}</h2>
+          <p class="text-xs text-muted mb-2">{{ area.text }}</p>
+          <div class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+            {% for item in area.items %}
+              <label class="flex items-start gap-2"><input type="checkbox" name="{{ item.key }}" class="mt-1" {% if item.on %}checked {% endif %}x-model="f.{{ item.key }}"> <span><strong>{{ item.label }}</strong><span class="block text-xs text-muted">{{ item.help }}</span></span></label>
+            {% endfor %}
+          </div>
+          {% if area.code == "genetika" and domains %}
+            <div class="mt-3 pt-3 border-t text-sm" style="border-color: var(--border)" x-show="role === 'metodik'" id="genove-karty">
+              <p class="font-medium">Genové karty – oblasti, které připravuje a upravuje</p>
+              <p class="text-xs text-muted mb-1">Jen pro metodika. Karty ostatních oblastí si jen přečte; schvaluje garant oblasti. Laborant ani výzkumník karty neupravují.</p>
+              <div class="flex flex-wrap gap-x-4 gap-y-1">{% for d in domains %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="karty" value="{{ d.pk }}" {% if d.pk in chosen_cards %}checked {% endif %}x-model="karty"> {{ d.name }}</label>{% endfor %}</div>
+            </div>
+          {% endif %}
+          {% if area.code == "nastaveni" %}
+            <div class="mt-3 pt-3 border-t text-sm space-y-2" style="border-color: var(--border)" id="metodiky">
+              <p class="font-medium">Metodiky měření, které nastavuje</p>
+              <p class="text-xs text-muted">Platí pro oprávnění <em>Testy, ukazatele, MDC, popisy, přístroje</em>: upravuje jen testy vybrané rodiny (silová plošina, izokinetika, spiroergometrie, složení těla…).</p>
+              <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="vse" {% if profile.all_families %}checked{% endif %}> všechny metodiky</label>
+              <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="rodiny" {% if not profile.all_families %}checked{% endif %}> jen vybrané:</label>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
+                {% for code, label in families %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="rodiny" value="{{ code }}" {% if code in chosen_families %}checked{% endif %}> {{ label }}</label>{% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </section>
+        {% if area.code == "genetika" and domains %}
+          <section class="card p-4" id="garant" x-show="role !== 'researcher'">
+            <h2 class="card-title mb-1">Garant oblastí genetiky</h2>
+            <p class="text-xs text-muted mb-2">Garant schvaluje genové karty své oblasti a smí je i upravovat – jen své oblasti. Bez garanta kartu oblasti nikdo neschválí. Stejné nastavení je v Genetika → Oblasti a garanti.</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{% for d in domains %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="garant" value="{{ d.pk }}" {% if d.pk in chosen_garant %}checked {% endif %}x-model="garant"> {{ d.name }}</label>{% endfor %}</div>
+          </section>
+        {% endif %}
+      {% endfor %}
+
+      <section class="card p-4" id="jen-spravce" x-show="role !== 'admin'">
+        <h2 class="card-title mb-1">Jen správce</h2>
+        <p class="text-xs text-muted mb-2">Tohle se jinému účtu nezapíná – má to jen role Správce. Kdo to má dělat, tomu změňte roli.</p>
+        <ul class="text-sm list-disc pl-5 space-y-0.5 text-2">{% for item in admin_only %}<li>{{ item }}</li>{% endfor %}</ul>
+      </section>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit a potvrdit přístup</button>
+        <button class="btn" name="akce" value="podle_role" title="Vrátí oprávnění na šablonu role; sporty a týmy zůstanou">Podle role</button>
+        <span class="text-xs text-muted">Uloženo teď: {% if waiting %}zatím nic – účet čeká na potvrzení{% else %}{{ summary }}{% endif %}</span>
+      </div>
+
+      <section class="card p-4" id="historie">
+        <h2 class="card-title mb-2">Historie změn přístupu</h2>
+        {% for h in history %}
+          <div class="text-sm mb-2"><span class="text-xs text-muted">{{ h.kdy|date:"d.m.Y H:i" }} · {{ h.kdo }}</span><br>{{ h.co }}</div>
+        {% empty %}<p class="text-sm text-muted">Přístup zatím nikdo neměnil.</p>{% endfor %}
+      </section>
     </div>
+
+    <aside class="card p-4 pristup-souhrn text-sm" aria-live="polite" data-souhrn-pristupu>
+      <h2 class="card-title mb-2">Co účet uvidí a smí</h2>
+      <template x-if="role === 'admin'"><p>Správce vidí a smí <strong>vše</strong> – všechny sporty se jmény, genetiku i správu pracoviště.<span x-show="garant.length" x-text="' Garant: ' + nazvy(garant) + '.'"></span></p></template>
+      <template x-if="role !== 'admin'">
+        <dl class="space-y-2">
+          <template x-for="row in souhrn()" :key="row[0]">
+            <div><dt class="text-xs text-muted" x-text="row[0]"></dt><dd :class="row[2] ? 'font-medium' : 'text-muted'" x-text="row[1]"></dd></div>
+          </template>
+        </dl>
+      </template>
+      <template x-for="w in varovani()" :key="w"><p class="mt-3 p-2 rounded-lg text-xs" style="background: var(--warn-soft); color: var(--warn)" x-text="w"></p></template>
+      <p class="text-xs text-muted mt-3">Počty sportovců jsou podle dnešních aktivních sportovců. Uloží se až tlačítkem dole.</p>
+    </aside>
   </form>
 </div>
+
+<script>
+function pristup(d) {
+  return Object.assign(d, {
+    podleRole() { this.f = Object.assign({}, this.presets[this.role]); },
+    seznam(keys) { return keys.filter(k => this.f[k]).map(k => this.short[k]); },
+    sportovci() {
+      if (this.rozsah === 'sporty' && !this.sporty.length) return 'žádný sport – neuvidí žádného sportovce';
+      const sporty = this.rozsah === 'vse' ? Object.keys(this.sports) : this.sporty;
+      const tymy = this.tymy.filter(t => this.teams[t] && sporty.includes(this.teams[t].sport));
+      if (tymy.length) {
+        const n = tymy.reduce((a, t) => a + this.teams[t].n, 0);
+        return 'jen ' + tymy.map(t => this.teams[t].name).join(', ') + ' – ' + n + ' sportovců';
+      }
+      if (this.rozsah === 'vse') return 'všechny sporty – ' + this.total + ' sportovců';
+      const n = sporty.reduce((a, s) => a + (this.sports[s] ? this.sports[s].n : 0), 0);
+      return sporty.filter(s => this.sports[s]).map(s => this.sports[s].name).join(', ') + ' – ' + n + ' sportovců';
+    },
+    nazvy(ids) { return ids.map(i => this.domains[i]).filter(Boolean).join(', '); },
+    souhrn() {
+      const ano = (items, prazdne) => [items.length ? items.join(', ') : prazdne, items.length > 0];
+      const gen = this.seznam(['genetics']);
+      if (this.role === 'metodik' && this.karty.length) gen.push('upravuje karty: ' + this.nazvy(this.karty));
+      if (this.role !== 'researcher' && this.garant.length) gen.push('garant: ' + this.nazvy(this.garant));
+      return [
+        ['Sportovci', this.sportovci(), true],
+        ['Jména', this.f.names ? 'vidí jména' : 'jen kódy sportovců', this.f.names],
+        ['Sportovci a měření', ...ano(this.seznam(['measure', 'subjects_edit', 'exams']), 'jen čte')],
+        ['Zprávy', ...ano(this.seznam(['reports_draft', 'reports_release']), 'jen čte')],
+        ['Genetika', ...ano(gen, 'genetiku sportovců nevidí; genové karty jen čte')],
+        ['Objednávky', ...ano(this.seznam(['bookings']), 'nevidí')],
+        ['Nastavení a data', ...ano(this.seznam(['settings_sports', 'settings_tests', 'articles', 'exports']), 'jen čte')],
+      ];
+    },
+    varovani() {
+      const out = [];
+      if (this.role === 'admin') return out;
+      if (this.rozsah === 'sporty' && !this.sporty.length) out.push('Bez sportu účet neuvidí žádného sportovce.');
+      if (this.f.reports_release && !this.f.names) out.push('Vydává zprávy, ale nevidí jména – zprávy uvidí jen pod kódy.');
+      return out;
+    },
+  });
+}
+</script>
 {% endblock %}

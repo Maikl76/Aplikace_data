@@ -3,9 +3,9 @@
   "poradi": 4,
   "nazev": "Revize a schválení karty",
   "kratce": "Úkoly karty po jednom, návrh AI, souhrn a schválení garantem.",
-  "uvod": "Karta převzatá z podkladů je jen návrh. Do zprávy se z ní smí psát až po revizi a schválení. Úkoly revize vznikají samy z obsahu karty: značky [OVĚŘIT …] a [DOPLNIT …] v textech, revizní záznamy z podkladů a chybějící texty. Laborant nebo metodik je prochází po jednom a každé rozhodnutí odůvodní; garant oblasti pak kartu schválí ze souhrnu.",
+  "uvod": "Karta převzatá z podkladů je jen návrh. Do zprávy se z ní smí psát až po revizi a schválení. Úkoly revize vznikají samy z obsahu karty: značky [OVĚŘIT …] a [DOPLNIT …] v textech, revizní záznamy z podkladů a chybějící texty. Prochází je po jednom metodik, kterého správce pro oblast určil (nebo garant či správce), a každé rozhodnutí odůvodní; garant oblasti pak kartu schválí ze souhrnu.",
   "role": {
-    "laborantka": "Laborant nebo metodik",
+    "metodicka": "Metodik určený pro oblast",
     "garant": "Garant oblasti"
   },
   "kroky": [
@@ -13,7 +13,7 @@
       "id": "prehled",
       "vyrez": [{"prvek": "h1"}],
       "nazev": "Přehled: co je rozpracované",
-      "jako": "laborantka",
+      "jako": "metodicka",
       "url": "/genetika/revize/",
       "text": [
         "Genetika → Revize a schválení. Nahoře je postup ve třech krocích – připravit, poslat garantovi, garant schválí – a tlačítko, které vás vrátí k naposledy rozpracované kartě.",
@@ -30,7 +30,7 @@
       "id": "ukol-text",
       "vyrez": [{"prvek": "h1"}],
       "nazev": "Úkol: text se značkou k ověření",
-      "jako": "laborantka",
+      "jako": "metodicka",
       "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol=text:genotyp:23:client_text",
       "text": [
         "Každá věta, která jde ke klientovi, musí mít oporu ve zdroji. Úkol ukazuje text, jak je v kartě teď, se zvýrazněnou značkou, původní znění z podkladů a zdroje, o které se text opírá – i s hlavním zjištěním a omezeními z knihovny článků.",
@@ -50,7 +50,7 @@
       "id": "navrh-ai",
       "vyrez": [{"prvek": "h1"}, {"napis": "Návrh připravil model"}],
       "nazev": "Návrh AI: přijmout, nebo upravit",
-      "jako": "laborantka",
+      "jako": "metodicka",
       "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol=text:genotyp:24:client_text",
       "text": [
         "Návrh AI vzniká jen z obsahu karty, knihovny článků a PubMedu a nic sám neschvaluje. Ukazuje navržené řešení, nový text, zdůvodnění se zdroji a co před přijetím zkontrolovat.",
@@ -73,7 +73,7 @@
       "id": "revizni-zaznam",
       "vyrez": [{"prvek": "h1"}, {"tlacitko": "Přeskočit"}],
       "nazev": "Úkol: revizní záznam",
-      "jako": "laborantka",
+      "jako": "metodicka",
       "url": "/genetika/revize/karta/{karta_cyp1a2}/?ukol={ukol_guest}",
       "text": [
         "Revizní záznamy přišly s podklady: co recenzent považuje za sporné nebo nedoložené. U záznamu s navrženým zněním volíte mezi původním a navrženým textem; u záznamu-úkolu potvrdíte, jak jste ho vyřešili.",
@@ -90,7 +90,7 @@
       "id": "souhrn",
       "vyrez": [{"prvek": "h1"}],
       "nazev": "Souhrn karty a odeslání garantovi",
-      "jako": "laborantka",
+      "jako": "metodicka",
       "url": "/genetika/revize/karta/{karta_actn3}/souhrn/",
       "text": [
         "Když kartě nezbývá žádný blokující úkol, souhrn ukáže, jak ji uvidí sportovec, co se změnilo proti podkladům a všechna rozhodnutí revize. Odtud ji jedním tlačítkem pošlete garantovi.",
@@ -113,7 +113,7 @@
       "jako": "garant",
       "url": "/genetika/revize/",
       "text": [
-        "Garant oblasti (nastavuje ho správce v Genetika → krok Garanti) vidí v přehledu revize navíc karty, které čekají na jeho schválení. Schvalovat může jen garant oblasti, do které karta patří."
+        "Garant oblasti (určuje ho správce v Genetika → Oblasti a garanti nebo v Kolegové → Přístup) vidí v přehledu revize navíc karty, které čekají na jeho schválení. Schvalovat může jen garant oblasti, do které karta patří."
       ],
       "znacky": [
         {"karta": "Čeká na vaše schválení", "popis": "Karty vaší oblasti, které čekají na schválení."},

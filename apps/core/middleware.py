@@ -47,6 +47,10 @@ SECTION_RULES = [
     (r"^/kolegove/", None, "manage"),
     (r"^/nastaveni/pracoviste/", None, "manage"),
     (r"^/nastaveni/prenos/", None, "manage"),
+    (r"^/nastaveni/provoz/", None, "manage"),
+    # nastavení genetiky pro celé pracoviště: oblasti a garanti, panel laboratoře,
+    # karty z Wordu, měření ve zprávě – jen správce (genové karty hlídají pohledy po oblastech)
+    (r"^/genetika/nastaveni/", None, "manage"),
     (r"^/zpravy/ai/", None, "manage"),
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
     (r"^/nastaveni/(mdc|import|popisy)/", WRITE, "settings_tests"),

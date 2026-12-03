@@ -58,7 +58,7 @@ def test_stranka_kapitoly_a_odkaz_z_navodu(client):
     for step in data["kroky"]:
         assert step["nazev"] in html and f'src="{step["obrazek"]}"' in html
     assert html.count('class="navod-cislo"') == sum(len(s["znacky"]) for s in data["kroky"])
-    assert "Garant oblasti" in html and "Laborant nebo metodik" in html
+    assert "Garant oblasti" in html and "Metodik určený pro oblast" in html
     index = client.get(reverse("genetics_guide")).content.decode()
     assert reverse("genetics_guide_chapter", args=["revize"]) in index
     assert f"({len(data['kroky'])} kroků)" in index

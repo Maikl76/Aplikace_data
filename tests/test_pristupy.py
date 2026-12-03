@@ -8,6 +8,7 @@ middleware hlídá sekce.
 """
 
 import importlib
+import re
 from datetime import date
 
 import pytest
@@ -211,11 +212,17 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
     steps = {s["title"]: s for s in workplace_steps(admin)}
     assert not steps["Přístupy kolegů"]["done"] and steps["Přístupy kolegů"]["count"] == 1
     page = client.get(reverse("colleagues")).content.decode()
-    assert "přístup nepotvrzen" in page and "všechny sporty · jména" in page
+    row = re.search(r'data-ucet="laborant">(.*?)</tr>', page, re.S).group(1)
+    assert "přístup nepotvrzen" in row and "všechny sporty" in row
+    # tabulka po oblastech: sportovci a měření, zprávy, genetika, objednávky, nastavení
+    cells = re.findall(r"<td>(.*?)</td>", row, re.S)
+    assert "<td>měření, sportovci, vyšetření</td>" in row and "<td>koncepty</td>" in row
+    assert '<span class="text-muted">jen čte karty</span>' in cells
+    assert "<td>objednávky</td>" in row and '<span class="text-muted">jen čte</span>' in cells
 
     url = reverse("colleague_access", args=[laborant.pk])
     assert _client(laborant).get(url).status_code == 403
-    assert "Na které sporty vidí" in client.get(url).content.decode()
+    assert "Rozsah dat: sporty, týmy a jména" in client.get(url).content.decode()
     client.post(url, {"role": Role.LAB, "rozsah": "sporty", "sporty": [lab["hokej"].pk],
                       "metodiky": "vse", "names": "on", "measure": "on", "reports_draft": "on",
                       "akce": "ulozit"})

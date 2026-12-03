@@ -28,7 +28,7 @@ from apps.genetics.models import (
     ScenarioText,
 )
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika import _card, _editor, _user, _variant
 
 
 @pytest.fixture
@@ -45,11 +45,13 @@ def _step(card, slug):
 
 # --- nová karta --------------------------------------------------------------------------
 
-def test_novou_kartu_zalozi_laborant_a_pruvodce_vede_dal(org):
-    _, client = _user(org, Role.LAB, "laborant")
+def test_novou_kartu_zalozi_urceny_metodik_a_pruvodce_vede_dal(org):
+    _, client = _editor(org)
     _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
+    _, l_client = _user(org, Role.LAB, "laborant")
     url = reverse("genetics_card_new")
     assert r_client.get(url).status_code == 403
+    assert l_client.get(url).status_code == 403          # laborant karty nezakládá
     page = client.get(url)
     assert page.status_code == 200 and "Nová genová karta" in page.content.decode()
     home = client.get(reverse("genetics_home")).content.decode()
@@ -89,7 +91,7 @@ def test_novou_kartu_zalozi_laborant_a_pruvodce_vede_dal(org):
 # --- přehled a kroky --------------------------------------------------------------------
 
 def test_prehled_karty_ukazuje_osm_kroku_a_co_chybi(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
     card = _card(_variant(org), texts=False)
     url = reverse("genetics_card_edit", args=[card.pk])
@@ -117,7 +119,7 @@ def test_prehled_karty_ukazuje_osm_kroku_a_co_chybi(org):
 
 
 def test_krok_varianta_upravi_variantu_a_genotypy_hlida(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     variant = _variant(org)
     card = _card(variant)
     url = _step(card, "varianta")
@@ -143,7 +145,7 @@ def test_krok_varianta_upravi_variantu_a_genotypy_hlida(org):
 
 
 def test_kroky_gen_a_genotypy_ulozi_texty_a_ukazi_puvodni_zneni(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     variant = _variant(org)
     original = _card(variant, status=GeneCard.Status.ORIGINAL,
                      limitations="Původní omezení z Wordu.")
@@ -181,7 +183,7 @@ def test_kroky_gen_a_genotypy_ulozi_texty_a_ukazi_puvodni_zneni(org):
 
 
 def test_krok_doporuceni_upravi_prida_a_smaze(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     card = _card(_variant(org))
     url = _step(card, "doporuceni")
     assert client.get(url).status_code == 200
@@ -223,7 +225,7 @@ def test_krok_doporuceni_upravi_prida_a_smaze(org):
 
 
 def test_krok_kontext_spravuje_scenare_i_jejich_texty(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     card = _card(_variant(org))
     scenario = ContextScenario.objects.create(
         card=card, kind=ContextScenario.Kind.QUESTIONNAIRE,
@@ -268,7 +270,7 @@ def test_krok_kontext_spravuje_scenare_i_jejich_texty(org):
 
 def test_krok_vyroky_karty_a_spolecne_jen_spravce(org):
     admin, a_client = _user(org, Role.ADMIN, "spravce")
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     card = _card(_variant(org))
     ForbiddenStatement.objects.create(card=None, text="jste univerzální typ", note="globální")
     url = _step(card, "vyroky")
@@ -276,7 +278,7 @@ def test_krok_vyroky_karty_a_spolecne_jen_spravce(org):
     text = page.content.decode()
     assert "jste univerzální typ" in text and 'name="shared"' not in text
     client.post(url, {"forbidden": "máte více rychlých vláken\n\n„Jste sprinter.“",
-                      "shared": "laborant to nemění", "akce": "ulozit"})
+                      "shared": "metodička to nemění", "akce": "ulozit"})
     assert list(card.forbidden_statements.values_list("text", flat=True)) == [
         "máte více rychlých vláken", "Jste sprinter"]
     assert list(ForbiddenStatement.objects.filter(card__isnull=True).values_list("text", flat=True)) == [
@@ -296,7 +298,7 @@ def test_krok_vyroky_karty_a_spolecne_jen_spravce(org):
 
 
 def test_krok_zdroje_a_dukazy_v_aplikaci(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     card = _card(_variant(org))
     url = _step(card, "zdroje")
     assert client.get(url).status_code == 200
@@ -330,7 +332,7 @@ def test_krok_zdroje_a_dukazy_v_aplikaci(org):
 
 
 def test_kontrola_posle_k_revizi_a_garant_schvali(org):
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     metodik, m_client = _user(org, Role.LAB, "metodik")
     variant = _variant(org)
     variant.domain.guarantors.add(metodik)
@@ -365,7 +367,7 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
     assert resp.url == reverse("genetics_card", args=[card.pk])
     assert "V revizi" in card_steps(card)[7]["text"]
 
-    # laborant bez garance neschválí (403), garant ano; schválená karta je ke čtení
+    # metodička bez garance neschválí (403), garant ano; schválená karta je ke čtení
     assert client.post(url, {"akce": "schvalit"}).status_code == 403
     text = m_client.get(url).content.decode()
     assert 'value="schvalit"' in text and "Vrátit k úpravě" in text
@@ -391,7 +393,7 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
 
 
 def test_nova_verze_otevre_pruvodce_a_ukaze_predchozi_zneni(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     variant = _variant(org)
     card = _card(variant, status=GeneCard.Status.APPROVED, limitations="Verze 1.")
     Recommendation.objects.create(card=card, kind="regeneration", basis="general", text="Spánek 8 h.")
@@ -515,7 +517,7 @@ def test_kazdy_krok_odesle_zpet_presne_to_co_zobrazi(org):
 
 def test_rozhodnuti_revize_se_propise_do_textu_karty(org):
     """Ponechat = původní znění, upravit = návrh, vyřadit = text pryč; ruční úprava zůstane."""
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     card = _card(_variant(org))
     text = card.genotype_texts.get(genotype="CC")
     text.client_text = "Nové znění CC."

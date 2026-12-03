@@ -7,10 +7,9 @@ import re
 
 from django.urls import reverse
 
-from apps.core.models import Role
 from apps.genetics import card_help
 from apps.genetics.models import ContextScenario, ForbiddenStatement, GeneCard
-from tests.test_genetika import _user
+from tests.test_genetika import _editor
 from tests.test_genetika_revize import karta, org  # noqa: F401  (fixtury)
 
 
@@ -29,7 +28,7 @@ def test_kazda_sekce_karty_ma_napovedu_s_cestou_k_uprave(karta, org):  # noqa: F
     ForbiddenStatement.objects.create(card=card, text="jste rozený sprinter")
     ContextScenario.objects.create(card=card, kind="questionnaire", statement="Lépe zvládám "
                                    "delší zátěž.")
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     page = client.get(reverse("genetics_card", args=[card.pk])).content.decode()
 
     keys = re.findall(r'data-napoveda="([a-z]+)"', page)
@@ -57,7 +56,7 @@ def test_kazda_sekce_karty_ma_napovedu_s_cestou_k_uprave(karta, org):  # noqa: F
 
 def test_schvalena_a_puvodni_verze_rekne_kde_se_upravuje(karta, org):  # noqa: F811
     v1, v2 = karta["v1"], karta["card"]
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
 
     # Původní znění: upravuje se rozpracovaná verze v2 – odkaz na ni.
     page = client.get(reverse("genetics_card", args=[v1.pk])).content.decode()
@@ -77,6 +76,6 @@ def test_schvalena_a_puvodni_verze_rekne_kde_se_upravuje(karta, org):  # noqa: F
 
 def test_kdo_kartu_neupravuje_dostane_kdo_ji_upravuje(karta):  # noqa: F811
     help_ = card_help.for_card(karta["card"], may_edit=False)
-    assert help_["dukazy"]["upravit"] == "Upravuje správce, laborant nebo metodik."
+    assert help_["dukazy"]["upravit"].startswith("Vy ne – upravuje správce, garant oblasti")
     assert "odkaz" not in help_["dukazy"]
     assert help_["priority"]["upravit"].startswith("V aplikaci ne")

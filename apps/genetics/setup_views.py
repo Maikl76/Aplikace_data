@@ -17,7 +17,7 @@ from django.urls import reverse
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role, User
 
-from . import seed
+from . import seed, services
 from .cards_import import import_cards
 from .models import (
     Domain,
@@ -32,7 +32,8 @@ PANEL_CODE = "panel-laboratore"
 
 
 def _may_setup(user) -> bool:
-    return user.is_superuser or user.role in (Role.ADMIN, Role.LAB, Role.METHODOLOGIST)
+    """Nastavení genetiky pro celé pracoviště (panel laboratoře, karty z Wordu): jen správce."""
+    return _is_admin(user)
 
 
 # --- kroky nastavení ---------------------------------------------------------------
@@ -47,6 +48,8 @@ def setup_steps(user) -> list[dict]:
     approved = sum(1 for v in variants
                    if any(c.status == GeneCard.Status.APPROVED for c in v.cards.all()))
     panel = _catalog(GenePanel, user).filter(is_active=True).order_by("pk").first()
+    cards_by_others = not services.may_manage_cards(user)
+    who = "upravuje správce, garant oblasti nebo určený metodik"
     return [
         {"n": 1, "title": "Oblasti a garanti", "done": bool(domains) and with_guarantor == len(domains),
          "text": f"{with_guarantor} z {len(domains)} oblastí má garanta – bez garanta nejde "
@@ -57,18 +60,21 @@ def setup_steps(user) -> list[dict]:
          "text": (f"{len(variants)} variant v katalogu; další kartu založí Nová karta."
                   if variants
                   else "Založte první kartu – průvodce vede krok za krokem. Word s podklady "
-                       "je zkratka, která založí všechny karty najednou."),
-         "url": reverse("genetics_card_new"), "button": "Nová karta"},
+                       "(nahrává správce) je zkratka, která založí všechny karty najednou."),
+         "url": reverse("genetics_card_new"), "button": "Nová karta",
+         "admin_only": cards_by_others, "who": who},
         {"n": 3, "title": "Panel a laboratoř", "done": panel is not None and bool(panel.provider),
          "text": (f"{panel.name}: {panel.items.count()} variant, laboratoř "
                   f"{panel.provider or 'nevyplněna'}." if panel
                   else "Která laboratoř genotypizuje a jak píše genotypy."),
-         "url": reverse("genetics_setup_panel"), "button": "Upravit panel"},
+         "url": reverse("genetics_setup_panel"), "button": "Upravit panel",
+         "admin_only": True},
         {"n": 4, "title": "Revize a schválení karet",
          "done": bool(variants) and approved == len(variants),
          "text": f"{approved} z {len(variants)} karet schváleno. Do zprávy jde jen schválená "
                  "karta; revize vede úkol po úkolu, garant schvaluje ze souhrnu.",
-         "url": reverse("genetics_review"), "button": "Revize"},
+         "url": reverse("genetics_review"), "button": "Revize",
+         "admin_only": cards_by_others, "who": who},
         interaction_step(user),
     ]
 
@@ -111,7 +117,7 @@ def setup_guarantors(request):
 @login_required
 def setup_cards(request):
     if not _may_setup(request.user):
-        return _denied(request, "Karty načítá správce nebo laborant.")
+        return _denied(request, "Karty z Wordu načítá správce.")
     variants = _catalog(GeneVariant, request.user).count()
     if request.method == "POST":
         upload = request.FILES.get("soubor")
@@ -180,7 +186,7 @@ def _panel_for(user):
 @login_required
 def setup_panel(request):
     if not _may_setup(request.user):
-        return _denied(request, "Panel upravuje správce nebo laborant.")
+        return _denied(request, "Panel laboratoře nastavuje správce.")
     panel = _panel_for(request.user)
     items = list(panel.items.select_related("variant", "variant__domain").order_by("order", "pk"))
     if request.method == "POST":
@@ -216,8 +222,9 @@ def setup_panel(request):
 def guide(request):
     from . import guide_content
 
-    return render(request, "genetics/guide.html", {"steps": setup_steps(request.user),
-                                                   "kapitoly": guide_content.chapters()})
+    return render(request, "genetics/guide.html", {
+        "steps": setup_steps(request.user), "kapitoly": guide_content.chapters(),
+        "may_manage_cards": services.may_manage_cards(request.user)})
 
 
 @login_required

@@ -104,8 +104,9 @@ def test_stranka_provoz_a_prikaz_udrzba(org):
     page = admin.get(reverse("operations")).content.decode()
     assert "Provoz a zálohy" in page and "Zálohovat teď" in page and "Co správce dostane" in page
     assert "Denní údržba ještě neproběhla" in page or "neběžela" in page
-    lab_page = lab.get(reverse("operations")).content.decode()
-    assert "Zálohovat teď" not in lab_page and "spouští ručně správce" in lab_page
+    # Provoz a zálohy je jen pro správce – ostatní stránku ani neotevřou (ani ke čtení)
+    response = lab.get(reverse("operations"))
+    assert response.status_code == 403 and "Zálohovat teď" not in response.content.decode()
     assert lab.post(reverse("operations"), {"akce": "stav"}).status_code == 403
 
     text = admin.post(reverse("operations"), {"akce": "stav"}, follow=True).content.decode()

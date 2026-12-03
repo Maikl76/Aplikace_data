@@ -39,7 +39,7 @@
 
 <div class="grid lg:grid-cols-3 gap-4 mb-5">
   <section class="card lg:col-span-2 overflow-x-auto" id="karty">
-    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Varianty a karty</h2><span class="text-xs text-muted">{{ approved_count }} z {{ variants|length }} schváleno{% if may_edit %} · <a class="link" href="{% url 'genetics_setup_cards' %}">Načíst z Wordu</a>{% endif %}</span></div>
+    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Varianty a karty</h2><span class="text-xs text-muted">{{ approved_count }} z {{ variants|length }} schváleno{% if is_admin %} · <a class="link" href="{% url 'genetics_setup_cards' %}">Načíst z Wordu</a>{% endif %}</span></div>
     <table class="table text-sm">
       <thead><tr><th>Varianta</th><th>Oblast</th><th>Genotypy</th><th>Schválená</th><th>Rozpracovaná</th><th></th></tr></thead>
       <tbody>
@@ -50,10 +50,10 @@
             <td class="whitespace-nowrap">{% for g in v.genotypes %}{{ v.genotype_label|default:"" }}{{ g }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
             <td>{% if v.approved %}<a class="link" href="{% url 'genetics_card' v.approved.pk %}">v{{ v.approved.version }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
             <td>{% if v.working %}<a class="link" href="{% url 'genetics_card' v.working.pk %}">v{{ v.working.version }}</a> <span class="badge {% if v.working.status == 'review' %}badge-warn{% endif %}">{{ v.working.get_status_display }}</span>{% elif v.latest %}<a class="link text-muted" href="{% url 'genetics_card' v.latest.pk %}">v{{ v.latest.version }} · {{ v.latest.get_status_display|lower }}</a>{% else %}<span class="text-muted">bez karty</span>{% endif %}</td>
-            <td class="whitespace-nowrap text-right">{% if v.working and may_edit %}<a class="btn btn-sm {% if v.working.status == 'review' and v.garant %}btn-primary{% endif %}" href="{% if v.working.status == 'review' and v.garant %}{% url 'genetics_card' v.working.pk %}{% else %}{% url 'genetics_card_edit' v.working.pk %}{% endif %}">{% if v.working.status == 'review' and v.garant %}Schválit{% else %}{% icon "edit" %}Upravit{% endif %}</a>{% elif v.approved %}<a class="btn btn-sm" href="{% url 'genetics_card' v.approved.pk %}">Zobrazit</a>{% elif v.latest %}<a class="btn btn-sm" href="{% url 'genetics_card' v.latest.pk %}">Zobrazit</a>{% endif %}</td>
+            <td class="whitespace-nowrap text-right">{% if v.working and v.editable %}<a class="btn btn-sm {% if v.working.status == 'review' and v.garant %}btn-primary{% endif %}" href="{% if v.working.status == 'review' and v.garant %}{% url 'genetics_card' v.working.pk %}{% else %}{% url 'genetics_card_edit' v.working.pk %}{% endif %}">{% if v.working.status == 'review' and v.garant %}Schválit{% else %}{% icon "edit" %}Upravit{% endif %}</a>{% elif v.approved %}<a class="btn btn-sm" href="{% url 'genetics_card' v.approved.pk %}">Zobrazit</a>{% elif v.latest %}<a class="btn btn-sm" href="{% url 'genetics_card' v.latest.pk %}">Zobrazit</a>{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="text-muted py-6">Zatím žádné karty.{% if may_edit %} Založte první tlačítkem <strong>Nová karta</strong> – průvodce vede krok za krokem; Word s podklady je zkratka pro víc karet najednou.{% endif %}</td></tr>
+          <tr><td colspan="6" class="text-muted py-6">Zatím žádné karty.{% if may_edit %} Založte první tlačítkem <strong>Nová karta</strong> – průvodce vede krok za krokem{% if is_admin %}; Word s podklady je zkratka pro víc karet najednou{% endif %}.{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

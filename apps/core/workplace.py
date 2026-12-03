@@ -97,7 +97,7 @@ def workplace_steps(user) -> list[dict]:
         step(10, "Provoz a zálohy", not provoz["warnings"],
              (" ".join(provoz["warnings"]) if provoz["warnings"] else operations_text(provoz)),
              url=reverse("operations"), button="Provoz a zálohy",
-             count=len(provoz["warnings"]) or None),
+             count=len(provoz["warnings"]) or None, admin_only=True),
         step(11, "Přístupy kolegů", not pending_access,
              (f"{len(pending_access)} účtů má přístup jen podle výchozí šablony role – nastavte "
               "sporty, jména a oprávnění a potvrďte." if pending_access else
@@ -202,7 +202,7 @@ def settings_sections(user) -> list[dict]:
         section("Provoz a zálohy",
                 "Denní záloha a úklid, týdenní stav správci e-mailem, místo na disku; "
                 "co a kdy naposledy proběhlo.",
-                url=reverse("operations"), button="Provoz a zálohy"),
+                url=reverse("operations"), button="Provoz a zálohy", admin_only=True),
         section("Přenos nastavení",
                 "Balíček se vším, co se tu nastavuje (katalog, normy, pravidla, články, genetika, "
                 "sporty, nabídka): stáhnout tady a nahrát v druhé instanci, nebo naopak. "

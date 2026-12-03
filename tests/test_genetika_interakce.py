@@ -11,7 +11,7 @@ from django.urls import reverse
 from apps.core.models import Organization, Role
 from apps.genetics.models import Domain, GeneInteraction, GenePanel, PanelItem
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika import _card, _editor, _user, _variant
 
 
 @pytest.fixture
@@ -34,7 +34,8 @@ def _form(actn3, ace, **extra):
 
 def test_interakce_variant_v_aplikaci(org):
     _, client = _user(org, Role.ADMIN, "spravce")
-    _, lab = _user(org, Role.LAB, "laborant")
+    _, lab = _editor(org)                       # metodička určená pro oblasti karet
+    _, laborant = _user(org, Role.LAB, "laborant")
     _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
     actn3 = _variant(org)
     ace = _variant(org, gene="ACE", rsid="rs1799752", genotypes=["II", "ID", "DD"],
@@ -51,8 +52,11 @@ def test_interakce_variant_v_aplikaci(org):
     new = reverse("genetics_interaction_new")
     assert researcher.get(new).status_code == 403
     assert "Nová kombinace" not in researcher.get(url).content.decode()
+    # laborant kombinace jen čte – zapisuje ten, kdo upravuje genové karty
+    assert laborant.get(new).status_code == 403
+    assert "Nová kombinace" not in laborant.get(url).content.decode()
 
-    # laborant: chyby zápisu; založení jde jen jako hypotéza
+    # metodička: chyby zápisu; založení jde jen jako hypotéza
     text = lab.post(new, _form(actn3, ace, text="", variants=[actn3.rsid], assumption=""),
                     follow=True).content.decode()
     assert "Doplňte text" in text and "potřebuje druhou složku" in text

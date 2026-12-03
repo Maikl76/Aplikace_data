@@ -35,8 +35,9 @@ GROUPS = [
     ("Na co vidí", [
         ("names", "Jména sportovců",
          "Jinak jen kódy. Jména jsou šifrovaná a bez tohoto oprávnění se nedešifrují."),
-        ("genetics", "Genetika",
-         "Genové karty, vzorky, genotypy a genetické zprávy sportovců v rozsahu."),
+        ("genetics", "Genetika sportovců",
+         "Vzorky, genotypy, dotazníky a genetické zprávy sportovců v rozsahu. Genové karty "
+         "(znalostní báze) čte každý v laboratoři i bez tohoto oprávnění."),
         ("exams", "Externí vyšetření",
          "Lékařská vyšetření a omezení zátěže na kartě sportovce."),
         ("bookings", "Objednávky",
@@ -63,6 +64,7 @@ GROUPS = [
 ]
 FLAGS = tuple(key for _, items in GROUPS for key, _, _ in items)
 LABELS = {key: label for _, items in GROUPS for key, label, _ in items}
+HELP = {key: text for _, items in GROUPS for key, _, text in items}
 SHORT = {"names": "jména", "genetics": "genetika", "exams": "vyšetření", "bookings": "objednávky",
          "measure": "měření", "subjects_edit": "sportovci", "reports_draft": "koncepty",
          "reports_release": "vydávání zpráv", "settings_sports": "nastavení sportů",
@@ -174,12 +176,18 @@ def initial_for(user) -> Access:
 
 
 def waiting(user) -> bool:
-    """Nový kolega, kterému správce ještě nepotvrdil přístup – zatím nesmí nic."""
+    """
+    Nový kolega, kterému správce ještě nepotvrdil přístup – zatím nesmí nic: nemá
+    oprávnění ani žádný sport (tak účet zakládá initial_for). Starší nepotvrzený účet
+    se šablonou role (třeba výzkumník: všechny sporty, jen ke čtení) nečeká – běží dál.
+    """
     if manage(user):
         return False                 # správce má vždy vše
     access = profile(user)
     return bool(access is not None and not access.configured
-                and not any(getattr(access, key) for key in FLAGS))
+                and not any(getattr(access, key) for key in FLAGS)
+                and not access.all_sports and not access.sports.exists()
+                and not access.teams.exists())
 
 
 def grant(user, **values) -> Access | None:
@@ -408,3 +416,122 @@ def require(key: str):
             return view(request, *args, **kwargs)
         return wrapper
     return decorator
+
+
+# --- panel přístupů (Kolegové → Přístup) ---------------------------------------------------
+# Editor řadí oprávnění podle oblastí práce, ne podle „vidí / smí“. Jména patří k rozsahu
+# dat; genetika má navíc oblasti (genové karty a garance), které se ukládají u oblastí.
+AREAS = [
+    ("sportovci", "Sportovci a měření",
+     "Co účet dělá se sportovci v rozsahu: měření, údaje a souhlasy, lékařská vyšetření.",
+     ["measure", "subjects_edit", "exams"]),
+    ("zpravy", "Zprávy", "Koncepty zpráv a jejich vydání sportovci, trenérovi nebo lékaři.",
+     ["reports_draft", "reports_release"]),
+    ("genetika", "Genetika",
+     "Genetická data sportovců. Genové karty (znalostní báze) čte každý v laboratoři; "
+     "upravuje je správce, garant své oblasti a metodik v oblastech, které mu tady určíte.",
+     ["genetics"]),
+    ("objednavky", "Objednávky klientů",
+     "Žádosti o testování z veřejného formuláře – kontakty a zdravotní údaje klientů.",
+     ["bookings"]),
+    ("nastaveni", "Nastavení testování a data",
+     "Sporty, baterie, normy a pravidla pro sporty v rozsahu; testy a MDC pro vybrané metodiky "
+     "měření; knihovna článků; exporty dat.",
+     ["settings_sports", "settings_tests", "articles", "exports"]),
+]
+
+# Co patří jen roli Správce – v editoru se nezapíná, jen se ukáže.
+ADMIN_ONLY = [
+    "Kolegové a jejich přístupy", "Pracoviště a týmy", "Provoz a zálohy",
+    "Přenos nastavení a kopie aplikace", "Klíče a jazykový model",
+    "Genetika: oblasti a garanti, panel laboratoře, karty z Wordu, měření ve zprávě",
+    "Vyřazení genové karty", "Připomínky kolegů",
+]
+
+# Sloupce tabulky Kolegové: oblast, nadpis a co v buňce stojí, když účet v oblasti nic nesmí.
+COLUMNS = [
+    ("sportovci", "Sportovci a měření", "jen čte"),
+    ("zpravy", "Zprávy", "jen čte"),
+    ("genetika", "Genetika", "jen čte karty"),
+    ("objednavky", "Objednávky", "nevidí"),
+    ("nastaveni", "Nastavení a data", "jen čte"),
+]
+ROLE_SHORT = {Role.ADMIN: "správce", Role.LAB: "laborant", Role.METHODOLOGIST: "metodik",
+              Role.RESEARCHER: "výzkumník", Role.COACH: "trenér"}
+
+HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny metodiky",
+                  "role": "Role", "sporty": "Sporty", "tymy": "Týmy", "garant": "Garant oblastí",
+                  "karty": "Genové karty – oblasti", "akce": "Akce"}
+
+
+def overview(user, *, domain_names: dict | None = None) -> dict:
+    """
+    Jeden řádek tabulky Kolegové: rozsah a oprávnění po oblastech, jako krátké štítky.
+    ``domain_names`` = {pk: název} pro garanci a karty (jinak se načtou).
+    """
+    from .models import Role
+
+    if user.role == Role.COACH:
+        return {"portal": "portál trenéra – vidí jen sportovce, kteří mu sdílení potvrdí"}
+    if manage(user):
+        return {"admin": True,
+                "garant": list(user.guaranteed_domains.values_list("name", flat=True))}
+    prof = profile(user)
+    if prof is None:
+        return {}
+    waiting_now = waiting(user)
+    sports = list(prof.sports.values_list("name", flat=True))
+    teams = list(prof.teams.values_list("name", flat=True))
+    if waiting_now:
+        rozsah = "zatím nic – čeká na potvrzení"
+    elif prof.all_sports:
+        rozsah = "všechny sporty"
+    else:
+        rozsah = ", ".join(sports) if sports else "žádný sport"
+    if teams and not waiting_now:
+        rozsah += " · jen " + ", ".join(teams)
+
+    def on(*keys):
+        return [SHORT[k] for k in keys if getattr(prof, k)]
+
+    guarantor = list(user.guaranteed_domains.values_list("name", flat=True))
+    cards = (list(user.card_domains.values_list("name", flat=True))
+             if user.role == Role.METHODOLOGIST else [])
+    genetics = on("genetics")
+    if cards:
+        genetics.append("karty: " + ", ".join(cards))
+    if guarantor:
+        genetics.append("garant: " + ", ".join(guarantor))
+    return {
+        "rozsah": rozsah, "jmena": bool(prof.names) and not waiting_now, "waiting": waiting_now,
+        "sportovci": on("measure", "subjects_edit", "exams"),
+        "zpravy": on("reports_draft", "reports_release"),
+        "genetika": genetics,
+        "objednavky": on("bookings"),
+        "nastaveni": on("settings_sports", "settings_tests", "articles", "exports"),
+    }
+
+
+def history(target, limit: int = 8) -> list[dict]:
+    """Poslední změny přístupu účtu z auditu: kdy, kdo a co se změnilo (čitelně)."""
+    from .models import AuditLog
+
+    rows = (AuditLog.objects.filter(object_type=target.__class__.__name__,
+                                    object_id=str(target.pk), detail__nastaveni="pristup")
+            .select_related("user").order_by("-timestamp")[:limit])
+    out = []
+    for row in rows:
+        parts = []
+        for key, value in (row.detail or {}).items():
+            if key in ("kolega", "nastaveni"):
+                continue
+            label = HISTORY_LABELS.get(key, key)
+            if isinstance(value, bool):
+                parts.append(f"{label}: {'zapnuto' if value else 'vypnuto'}")
+            elif isinstance(value, list):
+                parts.append(f"{label}: {', '.join(map(str, value)) or '—'}")
+            else:
+                parts.append(f"{label}: {value}")
+        who = (row.user.get_full_name() or row.user.get_username()) if row.user else "systém"
+        out.append({"kdy": row.timestamp, "kdo": who, "co": "; ".join(parts) or "uloženo beze změny"})
+    return out

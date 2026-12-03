@@ -33,7 +33,7 @@
       "vyrez": [{"napis": "Varianty a karty", "presne": true}],
       "text": [
         "Tabulka variant: oblast, genotypy, schválená a rozpracovaná verze karty. Do zpráv se píše jen ze schválené verze; rozpracovaná se upravuje v průvodci kartou a prochází revizí (kapitoly Genová karta a Revize a schválení).",
-        "Načíst z Wordu je zkratka, která z podkladů založí víc karet najednou."
+        "Načíst z Wordu (jen správce) je zkratka, která z podkladů založí víc karet najednou."
       ],
       "znacky": [
         {"radek": "ACTN3 rs1815739", "popis": "Schválená karta (v2) – z ní se píše do zpráv. Zobrazit otevře čitelnou verzi."},
@@ -62,7 +62,7 @@
       "jako": "spravce",
       "url": "/genetika/navod/",
       "text": [
-        "Stránka Jak genetika funguje shrnuje obsah, lidi a zprávu a tabulkou rolí ukazuje, kdo co dělá a kde: správce nastavuje, garant oblasti schvaluje karty, laborant a diagnostik pracují se sportovcem a zprávou, sportovec dává souhlas a vyplňuje dotazník, výzkumník vidí jen anonymizovaná data. Trenér genetiku nevidí nikdy."
+        "Stránka Jak genetika funguje shrnuje obsah, lidi a zprávu a tabulkou rolí ukazuje, kdo co dělá a kde: správce nastavuje, metodik určený pro oblast karty připravuje, garant oblasti je schvaluje, laborant a diagnostik pracují se sportovcem a zprávou, sportovec dává souhlas a vyplňuje dotazník, výzkumník vidí jen anonymizovaná data. Trenér genetiku nevidí nikdy."
       ],
       "znacky": [
         {"karta": "Kdo co dělá", "popis": "Role, co dělají a kde v aplikaci."},

@@ -114,10 +114,15 @@ def about(request):
     from django.conf import settings
 
     from apps.core.models import Role
+    from apps.genetics import services as genetics
     from apps.reports import llm
 
     return render(request, "core/about.html", {
         "roles": Role,
+        # odkazy na stránky jen pro správce (nebo pro ty, kdo upravují genové karty)
+        # se ostatním ukážou jako text – ať nevedou na „nemáte oprávnění“
+        "is_admin": _is_admin(request.user),
+        "may_manage_cards": genetics.may_manage_cards(request.user),
         "llm_enabled": llm.is_enabled(),
         "llm_model": getattr(settings, "LLM_MODEL", ""),
         "llm_info": llm.describe(),
@@ -213,23 +218,31 @@ def colleagues(request):
     rows = list(people.select_related("access")
                 .order_by("-is_active", "last_name", "first_name", "username"))
     for person in rows:
-        person.pristup = access.summary(person) if person.role != Role.COACH else "portál trenéra"
+        # řádek tabulky: rozsah, jména a oprávnění po oblastech (sloupce access.COLUMNS)
+        person.prehled = access.overview(person)
+        person.bunky = [(person.prehled.get(code) or [], empty)
+                        for code, _, empty in access.COLUMNS]
+        person.role_short = access.ROLE_SHORT.get(person.role, person.get_role_display())
         person.pristup_potvrzen = (person.role in (Role.ADMIN, Role.COACH) or person.is_superuser
                                    or getattr(getattr(person, "access", None), "configured", False))
     return render(request, "core/colleagues.html", {
         "people": rows, "form": form, "link": link, "link_for": link_for,
-        "link_days": service.LINK_DAYS, "link_new": link_for is not None and not link_for.pristup_potvrzen
-        if link_for is not None and hasattr(link_for, "pristup_potvrzen") else False,
+        "link_days": service.LINK_DAYS,
+        "link_new": link_for is not None and access.waiting(link_for),
+        "columns": access.COLUMNS, "span": len(access.COLUMNS) + 2,
     })
 
 
 @login_required
 def colleague_access(request, pk):
     """
-    Přístup účtu kolegy (správce): role jako šablona, rozsah dat (sporty,
-    týmy, metodiky) a oprávnění po položkách. Uložení přístup potvrdí.
+    Přístup účtu kolegy (správce) po oblastech práce: role jako šablona, rozsah dat
+    (sporty, týmy, jména), sportovci a měření, zprávy, genetika (včetně oblastí, jejichž
+    genové karty účet upravuje, a garance oblastí), objednávky a nastavení. Nahoře
+    živé shrnutí, co účet uvidí a smí; dole historie změn. Uložení přístup potvrdí.
     """
     from django.contrib import messages
+    from django.db.models import Count, Q
     from django.shortcuts import get_object_or_404, redirect
 
     from apps.catalog.models import TestFamily
@@ -237,7 +250,8 @@ def colleague_access(request, pk):
     from apps.core.audit import record
     from apps.core.models import AuditLog, Role, User, default_organization
     from apps.core.roles import COLLEAGUE_ROLES, STAFF_ROLES, sync_groups
-    from apps.subjects.models import Sport, Team
+    from apps.genetics.models import Domain
+    from apps.subjects.models import Sport, Subject, Team
 
     if not _is_admin(request.user):
         return render(request, "core/odepreno.html", {"duvod": "Přístupy nastavuje správce."},
@@ -253,6 +267,8 @@ def colleague_access(request, pk):
     sports = list(Sport.objects.filter(organization=org).order_by("name"))
     teams = list(Team.objects.filter(organization=org).select_related("sport")
                  .order_by("sport__name", "name"))
+    domains = list(Domain.objects.filter(Q(organization__isnull=True) | Q(organization=org),
+                                         is_active=True).order_by("order", "name"))
     lab_roles = [(r, Role(r).label) for r in (Role.ADMIN, Role.LAB, Role.METHODOLOGIST,
                                               Role.RESEARCHER)]
     is_self = target.pk == request.user.pk
@@ -265,7 +281,7 @@ def colleague_access(request, pk):
             if is_self:
                 messages.error(request, "Vlastní roli si tady nezměníte – požádejte jiného správce.")
                 return redirect("colleague_access", pk=pk)
-            changes["role"] = f"{target.role} → {role}"
+            changes["role"] = f"{target.get_role_display()} → {Role(role).label}"
             target.role = role
             target.is_staff = role in STAFF_ROLES
             target.save(update_fields=["role", "is_staff"])
@@ -299,6 +315,21 @@ def colleague_access(request, pk):
         profile.save()
         profile.sports.set(chosen_sports)
         profile.teams.set(chosen_teams)
+        # Genetika po oblastech: garant (kromě výzkumníka) a genové karty (jen metodik).
+        before_garant = {d.pk for d in domains if d.guarantors.filter(pk=target.pk).exists()}
+        before_cards = {d.pk for d in domains if d.card_editors.filter(pk=target.pk).exists()}
+        garant = ({d.pk for d in domains if str(d.pk) in post.getlist("garant")}
+                  if target.role != Role.RESEARCHER else set())
+        cards = ({d.pk for d in domains if str(d.pk) in post.getlist("karty")}
+                 if target.role == Role.METHODOLOGIST else set())
+        for domain in domains:
+            (domain.guarantors.add if domain.pk in garant else domain.guarantors.remove)(target)
+            (domain.card_editors.add if domain.pk in cards else domain.card_editors.remove)(target)
+        names = {d.pk: d.name for d in domains}
+        if garant != before_garant:
+            changes["garant"] = [names[i] for i in sorted(garant, key=names.get)]
+        if cards != before_cards:
+            changes["karty"] = [names[i] for i in sorted(cards, key=names.get)]
         access.forget(target)
         after = {key: getattr(profile, key) for key in access.FLAGS}
         after.update(all_sports=profile.all_sports, all_families=profile.all_families)
@@ -318,16 +349,39 @@ def colleague_access(request, pk):
     waiting = access.waiting(target)
     if waiting:      # nový kolega: nabídnout šablonu role – platit začne až po uložení
         shown = access.preset(target.role)
-    groups = [(title, [(key, label, help_text, shown[key])
-                       for key, label, help_text in items]) for title, items in access.GROUPS]
+    areas = [{"code": code, "title": title, "text": text,
+              "items": [{"key": k, "label": access.LABELS[k], "help": access.HELP[k],
+                         "on": bool(shown.get(k))} for k in keys]}
+             for code, title, text, keys in access.AREAS]
+    garant = [d.pk for d in domains if d.guarantors.filter(pk=target.pk).exists()]
+    cards = [d.pk for d in domains if d.card_editors.filter(pk=target.pk).exists()]
+    counts = dict(Subject.objects.filter(organization=org, is_active=True)
+                  .values_list("sport_id").annotate(n=Count("pk")))
+    team_counts = dict(Subject.objects.filter(organization=org, is_active=True)
+                       .values_list("team_id").annotate(n=Count("pk")))
+    data = {
+        "role": target.role, "rozsah": "vse" if profile.all_sports else "sporty",
+        "sporty": [str(i) for i in chosen_sports], "tymy": [str(i) for i in chosen_teams],
+        "f": shown, "garant": [str(i) for i in garant], "karty": [str(i) for i in cards],
+        "presets": {r: access.preset(r) for r, _ in lab_roles},
+        "roles": dict(lab_roles), "short": access.SHORT,
+        "sports": {str(s.pk): {"name": s.name, "n": counts.get(s.pk, 0)} for s in sports},
+        "teams": {str(t.pk): {"name": t.name, "n": team_counts.get(t.pk, 0),
+                              "sport": str(t.sport_id)} for t in teams},
+        "total": sum(counts.values()),
+        "domains": {str(d.pk): d.name for d in domains},
+    }
     return render(request, "core/colleague_access.html", {
         "target": target, "profile": profile, "sports": sports, "teams": teams,
         "chosen_sports": chosen_sports, "chosen_teams": chosen_teams,
         "families": TestFamily.choices, "chosen_families": set(profile.families or []),
-        "groups": groups, "roles": lab_roles, "is_self": is_self,
+        "areas": areas, "names_help": access.HELP["names"], "domains": domains,
+        "chosen_garant": set(garant), "chosen_cards": set(cards),
+        "roles": lab_roles, "is_self": is_self,
         "is_admin_target": target.role == Role.ADMIN or target.is_superuser,
-        "summary": access.summary(target), "preset": access.preset(target.role),
-        "waiting": waiting,
+        "summary": access.summary(target), "waiting": waiting,
+        "admin_only": access.ADMIN_ONLY, "history": access.history(target),
+        "data": data,
     })
 
 
@@ -449,14 +503,14 @@ def operations(request):
     from apps.subjects import retest
 
     user = request.user
+    if not _is_admin(user):
+        return render(request, "core/odepreno.html", {"duvod": "Provoz a zálohy řídí správce."},
+                      status=403)
     org = user.organization
     if org is None:
         messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
         return redirect("workplace")
     if request.method == "POST":
-        if not _is_admin(user):
-            return render(request, "core/odepreno.html", {"duvod": "Provoz a zálohy řídí správce."},
-                          status=403)
         action = request.POST.get("akce", "")
         if action == "zaloha":
             try:
@@ -490,7 +544,7 @@ def operations(request):
     subject, body = maintenance.status_message(org, info, base_url=request.build_absolute_uri("/"))
     return render(request, "core/operations.html", {
         "org": org, "info": info, "mail_subject": subject, "mail_body": body,
-        "is_admin": _is_admin(user), "keep": settings.BACKUP_KEEP_DAILY,
+        "keep": settings.BACKUP_KEEP_DAILY,
         "in_web": settings.MAINTENANCE_IN_WEB,
     })
 

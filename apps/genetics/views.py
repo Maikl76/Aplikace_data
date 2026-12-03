@@ -63,12 +63,14 @@ def home(request):
     user = request.user
     variants = list(_catalog(GeneVariant, user).select_related("domain")
                     .prefetch_related("cards").order_by("order", "gene"))
+    editable = set(services.card_domains(user).values_list("pk", flat=True))
     for v in variants:
         cards = sorted(v.cards.all(), key=lambda c: c.version)
         v.approved = next((c for c in cards if c.status == GeneCard.Status.APPROVED), None)
         v.working = next((c for c in cards if c.status in GeneCard.EDITABLE), None)
         v.latest = cards[-1] if cards else None
         v.garant = v.domain.is_guarantor(user)
+        v.editable = v.domain_id in editable
     review = [v for v in variants if v.working and v.working.status == GeneCard.Status.REVIEW]
     domains = list(_catalog(Domain, user).filter(is_active=True).prefetch_related("guarantors"))
     panels = list(_catalog(GenePanel, user).filter(is_active=True).prefetch_related("items"))
@@ -99,7 +101,7 @@ def home(request):
         "approved_count": sum(1 for v in variants if v.approved),
         "vyzkum": vyzkum, "steps": steps,
         "next_step": next_step(steps), "interactions": interaction_status(user),
-        "may_edit": user.is_superuser or user.role in (Role.ADMIN, Role.LAB, Role.METHODOLOGIST),
+        "may_edit": services.may_manage_cards(user),
         "is_admin": _is_admin(user),
     })
 
@@ -183,7 +185,7 @@ def card(request, pk):
         "recommendations": [r for r in recommendations if r.genotype == g],
     } for g in variant.genotypes]
     versions = list(variant.cards.order_by("version"))
-    may_edit = request.user.role != Role.RESEARCHER
+    may_edit = services.may_edit_card(request.user, card)
     working = next((v for v in reversed(versions)
                     if v.status in GeneCard.EDITABLE and v.pk != card.pk), None)
     return render(request, "genetics/card.html", {
@@ -211,6 +213,8 @@ def card_action(request, pk):
     card = _card(request, pk)
     action = request.POST.get("akce")
     user = request.user
+    if action in ("k_revizi", "vratit", "nova_verze") and not services.may_edit_card(user, card):
+        return _denied(request, services.EDITORS_TEXT)
     try:
         if action == "k_revizi":
             services.submit_for_review(card)
@@ -284,7 +288,8 @@ def _subject(request, pk):
 @login_required
 def subject(request, pk):
     if not services.may_view_genotypes(request.user):
-        return _denied(request, "Genetická data smí otevřít jen správce nebo laborant.")
+        return _denied(request, "Genetická data sportovců vidí jen účet s přístupem ke genetice "
+                                "(nastavuje správce v Kolegové → Přístup).")
     subject = _subject(request, pk)
     record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code, genetika=True)
     state = services.consent_state(subject)
@@ -353,7 +358,7 @@ def report_create(request, pk):
     from . import report as genetics_report
 
     if not services.may_view_genotypes(request.user):
-        return _denied(request, "Genetickou zprávu smí sestavit jen správce nebo laborant.")
+        return _denied(request, "Genetickou zprávu sestaví jen účet s přístupem ke genetice.")
     subject = _subject(request, pk)
     sample = get_object_or_404(subject.genetic_samples, pk=request.POST.get("vzorek"))
     model = request.POST.get("model", "").strip()
@@ -382,7 +387,7 @@ def report_create(request, pk):
 def questionnaire(request, pk):
     """Dotazník ke genetickému vyšetření vyplněný v laboratoři (za sportovce nebo s ním)."""
     if not services.may_view_genotypes(request.user):
-        return _denied(request, "Dotazník genetiky smí otevřít jen správce nebo laborant.")
+        return _denied(request, "Dotazník genetiky otevře jen účet s přístupem ke genetice.")
     subject = _subject(request, pk)
     form = questionnaires.questionnaire(seed.QUESTIONNAIRE_CODE, request.user.organization)
     if form is None:
@@ -446,7 +451,7 @@ def _genotype_row(genotype) -> dict:
 @require_POST
 def subject_action(request, pk):
     if not services.may_view_genotypes(request.user):
-        return _denied(request, "Genetická data smí měnit jen správce nebo laborant.")
+        return _denied(request, "Genetická data mění jen účet s přístupem ke genetice.")
     subject = _subject(request, pk)
     action = request.POST.get("akce")
     try:

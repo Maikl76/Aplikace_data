@@ -18,8 +18,8 @@ from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.core.steps import step
 
+from . import services
 from .models import Domain, GeneCard, GeneInteraction, GenePanel, GeneVariant
-from .setup_views import _may_setup
 from .views import _catalog, _denied, _is_admin
 
 
@@ -71,7 +71,8 @@ def interaction_list(request):
     user = request.user
     status = interaction_status(user)
     return render(request, "genetics/interactions.html", {
-        **status, "step": interaction_step(user, status), "may_edit": _may_setup(user),
+        **status, "step": interaction_step(user, status),
+        "may_edit": services.may_manage_cards(user),
         "is_admin": _is_admin(user),
     })
 
@@ -135,11 +136,32 @@ def _parse(data: dict, variants, domains, interaction, user) -> tuple[dict, list
             "variants": rsids}, errors
 
 
+def _may_edit_interaction(user, interaction=None, card=None, rsids=()) -> bool:
+    """
+    Kombinaci zapisuje a upravuje správce, nebo ten, kdo smí upravovat genové karty
+    některé z jejích variant (garant oblasti, metodik určený pro oblast).
+    """
+    if _is_admin(user):
+        return True
+    editable = set(services.card_domains(user).values_list("pk", flat=True))
+    if not editable:
+        return False
+    cards = [c for c in (card, interaction.source_card if interaction else None) if c is not None]
+    if any(c.variant.domain_id in editable for c in cards):
+        return True
+    wanted = set(rsids) | set((interaction.variants or []) if interaction else [])
+    return GeneVariant.objects.filter(rsid__in=wanted, domain_id__in=editable).exists()
+
+
+DENIED = ("Kombinace variant zapisuje správce, garant oblasti nebo metodik určený pro oblast "
+          "některé z jejích variant.")
+
+
 @login_required
 def interaction_edit(request, pk=None):
     user = request.user
-    if not _may_setup(user):
-        return _denied(request, "Interakce variant zapisuje správce nebo laborant.")
+    if not services.may_manage_cards(user):
+        return _denied(request, DENIED)
     interaction = get_object_or_404(_catalog(GeneInteraction, user), pk=pk) if pk else None
     variants = list(_catalog(GeneVariant, user).select_related("domain").order_by("order", "gene"))
     domains = list(_catalog(Domain, user).filter(is_active=True).order_by("order", "name"))
@@ -148,9 +170,16 @@ def interaction_edit(request, pk=None):
         card = interaction.source_card
     elif request.GET.get("karta"):
         card = _catalog(GeneCard, user).filter(pk=request.GET["karta"]).select_related("variant").first()
+    if (interaction is not None or card is not None) and not _may_edit_interaction(
+            user, interaction, card):
+        return _denied(request, DENIED)
     if request.method == "POST":
         data = _form_data(None, request.POST)
         values, errors = _parse(data, variants, domains, interaction, user)
+        if not errors and not _may_edit_interaction(user, interaction, card,
+                                                    values.get("variants") or []):
+            errors = ["Kombinace musí obsahovat variantu z oblasti, jejíž genové karty "
+                      "upravujete."]
         if not errors:
             created = interaction is None
             if created:

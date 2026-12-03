@@ -24,6 +24,7 @@ from .models import (
     CardRevision,
     CardSource,
     ContextScenario,
+    Domain,
     ForbiddenStatement,
     GeneCard,
     GeneticSample,
@@ -321,6 +322,45 @@ def checklist(card) -> Checklist:
 
 def may_approve(user, card) -> bool:
     return card.variant.domain.is_guarantor(user)
+
+
+# --- kdo připravuje a upravuje genové karty ---------------------------------------------
+# Genové karty (i revize, interakce a návrhy AI k revizi) připravuje a upravuje jen
+# správce, garant oblasti (karty své oblasti) a metodik, kterého správce pro oblast
+# určil (Kolegové → Přístup). Číst karty může každý v laboratoři; schvaluje jen garant.
+EDITORS_TEXT = "Genové karty upravuje správce, garant oblasti nebo metodik určený pro oblast."
+
+
+def card_domains(user):
+    """Oblasti, jejichž genové karty smí účet připravovat a upravovat (queryset)."""
+    from django.db.models import Q
+
+    from apps.core import access
+    from apps.core.models import Role
+
+    if user is None or not getattr(user, "is_authenticated", False):
+        return Domain.objects.none()
+    if access.manage(user):
+        return Domain.objects.filter(Q(organization__isnull=True)
+                                     | Q(organization=user.organization_id))
+    rule = Q(guarantors=user)
+    if user.role == Role.METHODOLOGIST and not access.waiting(user):
+        rule |= Q(card_editors=user)
+    return Domain.objects.filter(rule).distinct()
+
+
+def may_edit_domain(user, domain) -> bool:
+    return domain is not None and card_domains(user).filter(pk=domain.pk).exists()
+
+
+def may_edit_card(user, card) -> bool:
+    """Smí účet kartu upravovat (průvodce, revize, odeslání garantovi, nová verze)?"""
+    return may_edit_domain(user, card.variant.domain)
+
+
+def may_manage_cards(user) -> bool:
+    """Upravuje účet karty aspoň jedné oblasti? (Nová karta, Revize a schválení.)"""
+    return card_domains(user).exists()
 
 
 def submit_for_review(card) -> GeneCard:

@@ -14,7 +14,7 @@ from apps.core.models import Organization, Role
 from apps.genetics import services
 from apps.genetics.models import Domain, GenePanel, GeneVariant, PanelItem
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import KARTY, _docx, _subject, _user, _variant
+from tests.test_genetika import KARTY, _docx, _editor, _subject, _user, _variant
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ def test_prehled_vede_ctyrmi_kroky_a_ukazuje_dalsi(org):
     page = client.get(reverse("genetics_home"))
     assert page.context["steps"][0]["done"] and page.context["next_step"]["n"] == 2
 
-    # výzkumník kroky vidí, ale bez tlačítek; laborant garanty nenastavuje
+    # výzkumník kroky vidí, ale bez tlačítek; laborant garanty nenastavuje ani karty neupravuje
     _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
     text = r_client.get(reverse("genetics_home")).content.decode()
     assert "Nastavit oblasti" not in text and reverse("genetics_card_new") not in text
@@ -53,7 +53,14 @@ def test_prehled_vede_ctyrmi_kroky_a_ukazuje_dalsi(org):
     _, lab_client = _user(org, Role.LAB, "laborant")
     text = lab_client.get(reverse("genetics_home")).content.decode()
     assert "Nastavit oblasti" not in text and "nastavuje správce" in text
-    assert "Nová karta" in text and "Načíst z Wordu" in text
+    assert reverse("genetics_card_new") not in text and "Načíst z Wordu" not in text
+    assert "upravuje správce, garant oblasti nebo určený metodik" in text
+    assert reverse("genetics_setup_guarantors") not in text
+    # metodička určená pro oblasti kartu založí; Word a panel laboratoře jsou jen pro správce
+    _, m_client = _editor(org)
+    text = m_client.get(reverse("genetics_home")).content.decode()
+    assert reverse("genetics_card_new") in text and reverse("genetics_review") in text
+    assert "Načíst z Wordu" not in text and reverse("genetics_setup_panel") not in text
     assert reverse("genetics_setup_guarantors") not in text
 
 
@@ -76,7 +83,7 @@ def test_garanty_nastavuje_spravce_formularem(org):
 # --- karty z Wordu --------------------------------------------------------------------
 
 def test_karty_se_nahraji_z_wordu_v_aplikaci(org, tmp_path):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _user(org, Role.ADMIN, "spravce")
     url = reverse("genetics_setup_cards")
     assert client.get(url).status_code == 200
     path = _docx(tmp_path / "karty.docx", KARTY)
@@ -108,7 +115,7 @@ def test_karty_se_nahraji_z_wordu_v_aplikaci(org, tmp_path):
 
 def test_zkusebni_provoz_nahrava_karty_stejne_jako_laborator(org, tmp_path, settings):
     settings.DEMO_MODE = True
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _user(org, Role.ADMIN, "spravce")
     url = reverse("genetics_setup_cards")
     assert 'name="soubor"' in client.get(url).content.decode()
     path = _docx(tmp_path / "karty.docx", KARTY)
@@ -117,16 +124,23 @@ def test_zkusebni_provoz_nahrava_karty_stejne_jako_laborator(org, tmp_path, sett
     assert "Načteno" in text and GeneVariant.objects.filter(rsid="rs1799752").exists()
 
 
-def test_karty_nahrava_jen_spravce_nebo_laborant(org):
-    _, client = _user(org, Role.RESEARCHER, "vyzkumnik")
-    assert client.get(reverse("genetics_setup_cards")).status_code == 403
-    assert client.get(reverse("genetics_setup_panel")).status_code == 403
+def test_karty_z_wordu_a_panel_laboratore_jen_spravce(org):
+    clients = [_user(org, Role.RESEARCHER, "vyzkumnik")[1], _user(org, Role.LAB, "laborant")[1],
+               _editor(org)[1]]
+    garant, g_client = _user(org, Role.LAB, "garant")
+    Domain.objects.get(code="vykon").guarantors.add(garant)
+    for client in clients + [g_client]:
+        for name in ("genetics_setup_cards", "genetics_setup_panel", "genetics_measurement_mode",
+                     "genetics_setup_guarantors"):
+            assert client.get(reverse(name)).status_code == 403, name
+            assert client.post(reverse(name), {}).status_code == 403, name
+    assert not GenePanel.objects.exists()
 
 
 # --- panel a laboratoř ---------------------------------------------------------------
 
 def test_panel_a_laborator_formularem(org):
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _user(org, Role.ADMIN, "spravce")
     variant = _variant(org)
     url = reverse("genetics_setup_panel")
     assert client.get(url).status_code == 200

@@ -26,7 +26,7 @@ from apps.genetics.models import (
     Recommendation,
 )
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika import _card, _editor, _user, _variant
 
 FILE = Path(settings.BASE_DIR) / "katalog" / "karty" / "cyp1a2.json"
 
@@ -86,7 +86,7 @@ def test_navrh_cyp1a2_se_nacte_a_pruvodce_ho_vede(org):
     assert "už v katalogu, nechávám být" in _load() and variant.cards.count() == 2
 
     # v aplikaci: přehled kroků i původní znění vedle pole
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     page = client.get(reverse("genetics_card_edit", args=[v2.pk]))
     assert page.status_code == 200 and "původní znění z podkladů" in page.content.decode().lower()
     text = client.get(reverse("genetics_card_step", args=[v2.pk, "genotypy"])).content.decode()

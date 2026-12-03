@@ -11,6 +11,7 @@ Krok je slovník s klíči:
   url, button                   – tlačítko; url "#kotva" = skok na stránce
   optional                      – volitelný krok nebrání „vše hotovo“
   admin_only                    – tlačítko jen správci, ostatním „nastavuje správce“
+  who                           – místo „nastavuje správce“ (např. kdo upravuje genové karty)
   count                         – kolik položek čeká (odznak u názvu)
 """
 

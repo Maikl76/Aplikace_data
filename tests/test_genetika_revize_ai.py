@@ -9,12 +9,11 @@ import json
 import pytest
 from django.urls import reverse
 
-from apps.core.models import Role
 from apps.evidence import lookup
 from apps.evidence.models import Article
 from apps.genetics import review, review_ai
 from apps.genetics.models import CardSource, ReviewProposal
-from tests.test_genetika import _user
+from tests.test_genetika import _editor
 from tests.test_genetika_revize import karta, org  # noqa: F401  (fixtury)
 from tests.test_llm import model  # noqa: F401  (falešný model)
 
@@ -45,7 +44,7 @@ def pubmed(monkeypatch):
 
 def test_bez_modelu_navrhy_nejsou(karta, org, settings):  # noqa: F811
     settings.LLM_ENABLED = False
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     page = client.get(reverse("genetics_review_task", args=[karta["card"].pk]))
     assert "Návrh AI" not in page.content.decode()
     with pytest.raises(review.ActionError, match="není zapnutý"):
@@ -54,7 +53,7 @@ def test_bez_modelu_navrhy_nejsou(karta, org, settings):  # noqa: F811
 
 def test_navrhy_kontrola_a_prijeti_po_jednom(karta, org, model, pubmed):  # noqa: F811
     card = karta["card"]
-    lab, client = _user(org, Role.LAB, "laborant")
+    lab, client = _editor(org)
     model.replies = [
         _reply(rozhodnuti="vyradit", zduvodneni="Podíl vláken zdroje karty nedokládají."),
         _reply(rozhodnuti="overeno", zduvodneni="S1 formulaci dokládá.", zdroje=["S1"]),
@@ -156,7 +155,7 @@ def test_navrh_jde_prijmout_nebo_upravit_a_v_historii_je_od_ai(karta, org, model
     from apps.genetics.models import CardRevision
 
     card = karta["card"]
-    _, client = _user(org, Role.LAB, "laborant")
+    _, client = _editor(org)
     url = reverse("genetics_review_task", args=[card.pk])
     tasks = review.tasks_for(card)
     cc = review.find(tasks, f"text:genotyp:{card.genotype_texts.get(genotype='CC').pk}:client_text")
