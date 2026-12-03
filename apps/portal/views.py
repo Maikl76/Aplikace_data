@@ -26,7 +26,7 @@ from apps.core.audit import record
 from apps.core.models import AuditLog, Role
 from apps.measurements import questionnaires
 from apps.measurements.models import QuestionnaireResponse, TestSession
-from apps.reports import followup
+from apps.reports import body_svg, followup
 from apps.reports import notify as report_notify
 from apps.reports.models import Audience, Report
 from apps.subjects import accounts, goals
@@ -421,6 +421,8 @@ def coach_subject(request, pk):
         "trends": trends,
         "sessions": sessions, "reports": reports, "asymetrie": asymetrie,
         "asymetrie_session": posledni, "sharing": sharing,
+        # postava bez omezení zátěže – sdílení s trenérem se týká výsledků, ne zdraví
+        "postava": body_svg.figure(subject),
     })
 
 

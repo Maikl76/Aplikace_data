@@ -15,6 +15,7 @@ from django.utils.text import slugify
 
 from .models import (
     BatteryItem,
+    BodyRegion,
     Direction,
     MetricDef,
     Protocol,
@@ -48,6 +49,7 @@ class MetricRow:
     modes: list = field(default_factory=list)
     speeds: list = field(default_factory=list)
     segments: list = field(default_factory=list)
+    region: str | None = None      # oblast těla (postava); None = formulář ji neposlal
 
 
 def can_edit(user) -> bool:
@@ -113,6 +115,9 @@ def read_rows(post, organization) -> list[MetricRow]:
             row.metric = metrics.get(choice)
             if row.metric is None:
                 continue
+        if prefix + "region" in post:
+            region = post.get(prefix + "region", "")
+            row.region = region if region in BodyRegion.values else ""
         row.sides = [s for s, _ in SIDES if s in post.getlist(prefix + "sides")] or ["B"]
         row.modes = [m for m, _ in MODES if m in post.getlist(prefix + "modes")]
         segments = [s for s in SEGMENTS if s in post.getlist(prefix + "segments")]
@@ -176,8 +181,13 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
                 organization=organization, code=_unique_code(MetricDef, row.new_name, sep="_"),
                 name=row.new_name, family=protocol.family, unit=row.new_unit,
                 direction=row.new_direction, decimals=row.new_decimals,
-                trial_rule=row.new_rule, plausible_min=row.new_min, plausible_max=row.new_max)
+                trial_rule=row.new_rule, plausible_min=row.new_min, plausible_max=row.new_max,
+                body_region=row.region or "")
             new_metrics += 1
+        elif row.region is not None and metric.body_region != row.region:
+            # oblast těla patří metrice – platí ve všech testech, kde se měří
+            metric.body_region = row.region
+            metric.save(update_fields=["body_region", "updated_at"])
         ProtocolMetric.objects.update_or_create(
             protocol=protocol, metric=metric,
             defaults={"order": order, "is_primary": row.primary, "is_optional": row.optional,
@@ -217,6 +227,7 @@ def _row_dict(key, pm=None) -> dict:
                             for s in (pm.speeds if pm else [])),
         "segments": [s for s in segments if s in SEGMENTS],
         "segment_other": ", ".join(s for s in segments if s not in SEGMENTS),
+        "region": pm.metric.body_region if pm else "",
         "new_name": "", "new_unit": "", "new_dir": Direction.NEUTRAL, "new_decimals": 2,
         "new_rule": MetricDef.TrialRule.MEAN, "new_min": "", "new_max": "",
     }
@@ -235,6 +246,7 @@ def posted_rows(post) -> list[dict]:
             "sides": post.getlist(p + "sides"), "modes": post.getlist(p + "modes"),
             "speeds": post.get(p + "speeds", ""), "segments": post.getlist(p + "segments"),
             "segment_other": post.get(p + "segment_other", ""),
+            "region": post.get(p + "region", ""),
             "new_name": post.get(p + "new_name", ""), "new_unit": post.get(p + "new_unit", ""),
             "new_dir": post.get(p + "new_dir", Direction.NEUTRAL),
             "new_decimals": post.get(p + "new_decimals", "2"),

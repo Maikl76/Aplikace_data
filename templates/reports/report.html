@@ -231,7 +231,19 @@
     k dispozici po dalším testování.</p>
 {% endif %}
 
-<h2>4. Stranové rozdíly</h2>
+<h2>4. Postava a stranové rozdíly</h2>
+{% if postava.layers %}
+  <p class="vysvetlivka" style="margin-top:0">Na postavě jsou jen ukazatele s místem na těle (končetiny po stranách, ramena, záda, segmenty složení těla) – celkové ukazatele jsou v tabulkách a grafech výše. Pohled zezadu: levá strana je vlevo. Postava je schematická a podle čísel se nemění; posouzení nese barva i popisek.</p>
+  <div class="grafy postava">
+    {% for l in postava.layers %}
+      <figure class="postava-zprava">
+        <div class="graf-nazev">{{ l.title }}</div>
+        {{ l.svg }}
+        <figcaption>{% if l.summary %}<strong>{{ l.summary|capfirst }}.</strong> {% endif %}{{ l.intro }}{% if l.legenda %}<br>{% for item in l.legenda %}<span style="white-space:nowrap"><svg width="9" height="9" aria-hidden="true" style="vertical-align:-1px"><rect x="0.5" y="0.5" width="8" height="8" rx="2" class="pm pm-{{ item.kind }}" fill="{{ item.fill }}" stroke="{{ item.stroke }}"/></svg> {{ item.text }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% endif %}</figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+{% endif %}
 {% if asymmetries %}
   <figure>{{ asymmetry_svg }}
     <figcaption>

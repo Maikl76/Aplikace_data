@@ -46,7 +46,7 @@ class MetricDefAdmin(admin.ModelAdmin):
     search_fields = ("code", "name")
     fieldsets = (
         (None, {"fields": ("organization", "code", "name", "family", "unit", "decimals",
-                           "direction", "description", "is_active")}),
+                           "direction", "description", "body_region", "is_active")}),
         ("Rozlišení změny od šumu", {
             "fields": ("typical_error", "mdc", "mdc_source", "swc"),
             "description": "Bez MDC nelze u opakovaného měření odlišit skutečnou "

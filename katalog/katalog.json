@@ -19,6 +19,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -39,6 +40,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -59,6 +61,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "kycel",
       "is_active": true
     },
     {
@@ -79,6 +82,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "kycel",
       "is_active": true
     },
     {
@@ -99,6 +103,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "koleno",
       "is_active": true
     },
     {
@@ -119,6 +124,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "koleno",
       "is_active": true
     },
     {
@@ -139,6 +145,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "rameno",
       "is_active": true
     },
     {
@@ -159,6 +166,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "zada",
       "is_active": true
     },
     {
@@ -179,6 +187,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "zada",
       "is_active": true
     },
     {
@@ -199,6 +208,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "zada",
       "is_active": true
     },
     {
@@ -219,6 +229,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "zada",
       "is_active": true
     },
     {
@@ -239,6 +250,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "zada",
       "is_active": true
     },
     {
@@ -259,6 +271,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -279,6 +292,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -299,6 +313,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -319,6 +334,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -339,6 +355,7 @@
       "trial_cv_limit": 10.0,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -359,6 +376,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -379,6 +397,7 @@
       "trial_cv_limit": 10.0,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -399,6 +418,7 @@
       "trial_cv_limit": 10.0,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -419,6 +439,7 @@
       "trial_cv_limit": 10.0,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -439,6 +460,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -459,6 +481,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -479,6 +502,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "predlokti",
       "is_active": true
     },
     {
@@ -499,6 +523,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -519,6 +544,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -539,6 +565,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -559,6 +586,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -579,6 +607,7 @@
       "trial_cv_limit": 10.0,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -599,6 +628,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -619,6 +649,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -639,6 +670,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -659,6 +691,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -679,6 +712,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "rameno",
       "is_active": true
     },
     {
@@ -699,6 +733,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -719,6 +754,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -739,6 +775,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -759,6 +796,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -779,6 +817,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -799,6 +838,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "rameno",
       "is_active": true
     },
     {
@@ -819,6 +859,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "rameno",
       "is_active": true
     },
     {
@@ -839,6 +880,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -859,6 +901,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -879,6 +922,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -899,6 +943,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -919,6 +964,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "noha",
       "is_active": true
     },
     {
@@ -939,6 +985,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -959,6 +1006,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -979,6 +1027,7 @@
       "trial_cv_limit": null,
       "trial_rule": "nejlepsi",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -999,6 +1048,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1019,6 +1069,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1039,6 +1090,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1059,6 +1111,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1079,6 +1132,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1099,6 +1153,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1119,6 +1174,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1139,6 +1195,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1159,6 +1216,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1179,6 +1237,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1199,6 +1258,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1219,6 +1279,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1239,6 +1300,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     },
     {
@@ -1259,6 +1321,7 @@
       "trial_cv_limit": null,
       "trial_rule": "prumer",
       "loinc_code": "",
+      "body_region": "",
       "is_active": true
     }
   ],

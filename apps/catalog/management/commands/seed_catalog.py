@@ -18,6 +18,7 @@ from apps.catalog.models import (
     Questionnaire,
 )
 from apps.catalog.seed_data import (
+    BODY_REGIONS,
     DSI_RULES,
     EXAMPLE_RULES,
     IMPORT_PROFILES,
@@ -58,6 +59,13 @@ class Command(BaseCommand):
             )
             if is_new or not only_missing:
                 created.add(code)
+
+        # Oblast těla (postava) jen nové metrice – stávajícím ji doplnila migrace
+        # a správce ji mohl vědomě změnit nebo smazat.
+        for code, region in BODY_REGIONS.items():
+            if code in created and code in metrics and metrics[code].body_region != region:
+                metrics[code].body_region = region
+                metrics[code].save(update_fields=["body_region"])
 
         for code, extras in METRIC_EXTRAS.items():
             metric = metrics[code]

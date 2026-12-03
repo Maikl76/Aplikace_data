@@ -11,7 +11,7 @@ from apps.core.models import AuditLog
 
 from . import protocol_setup as setup
 from .battery_views import _batteries
-from .models import Direction, MetricDef, Protocol, TestFamily
+from .models import BodyRegion, Direction, MetricDef, Protocol, TestFamily
 
 
 @login_required
@@ -41,7 +41,7 @@ def test_list(request):
 def _form(request, protocol, *, data, rows, battery_ids):
     organization = request.user.organization
     metrics = [{"id": str(m.pk), "label": f"{m.name} [{m.unit}]" if m.unit else m.name,
-                "family": m.get_family_display()}
+                "family": m.get_family_display(), "region": m.body_region}
                for m in setup.available_metrics(organization)]
     batteries = list(_batteries(request.user).select_related("sport").order_by("sport__name",
                                                                                "category"))
@@ -50,7 +50,7 @@ def _form(request, protocol, *, data, rows, battery_ids):
         "batteries": batteries, "battery_ids": {str(b) for b in battery_ids},
         "families": TestFamily.choices, "directions": Direction.choices,
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
-        "segments": setup.SEGMENTS,
+        "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
     })
 
 

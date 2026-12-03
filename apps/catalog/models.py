@@ -95,6 +95,27 @@ class Direction(models.TextChoices):
     NEUTRAL = "neutral", "Neutrální (jen sledovaná)"
 
 
+class BodyRegion(models.TextChoices):
+    """
+    Oblast těla na postavě (karta sportovce, zpráva, portál trenéra). Strana se bere
+    z měření (levá, pravá, oboustranně); prázdná oblast = celkový ukazatel (VO2max,
+    sprint, výška výskoku…), který na postavu nepatří.
+    """
+
+    HEAD = "hlava", "hlava a krk"
+    SHOULDER = "rameno", "rameno"
+    ARM = "paze", "paže (celá)"
+    FOREARM = "predlokti", "předloktí a ruka"
+    TRUNK = "trup", "trup"
+    BACK = "zada", "záda a páteř"
+    HIP = "kycel", "kyčel"
+    LEG = "noha", "dolní končetina (celá)"
+    THIGH = "stehno", "stehno"
+    KNEE = "koleno", "koleno"
+    SHANK = "lytko", "bérec a lýtko"
+    ANKLE = "kotnik", "kotník a chodidlo"
+
+
 class MetricDef(CatalogModel):
     """
     Definice metriky. Kvalifikátory (strana, režim, rychlost, segment)
@@ -162,6 +183,11 @@ class MetricDef(CatalogModel):
                   "(u času sprintu nejkratší). U ukazatelů bez směru se průměruje.")
     loinc_code = models.CharField("kód LOINC", max_length=20, blank=True,
                                   help_text="Jen tam, kde standard existuje (složení těla, laboratoř).")
+    body_region = models.CharField(
+        "oblast těla", max_length=12, choices=BodyRegion.choices, blank=True,
+        help_text="Kde se ukazatel ukáže na postavě; strana se bere z měření. Prázdné = celkový "
+                  "ukazatel (VO2max, sprint…), na postavu nepatří. U segmentů složení těla "
+                  "rozhoduje segment (paže, noha, trup).")
     is_active = models.BooleanField("aktivní", default=True)
 
     class Meta:

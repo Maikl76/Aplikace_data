@@ -372,6 +372,11 @@ def report_context(report) -> dict:
         }
         for s in results.trend_series(session, norms=norms)
     ]
+    # postava k datu měření: změny, strany, složení těla (omezení zátěže do zprávy nejde)
+    from . import body_svg
+
+    context["postava"] = body_svg.figure(session.subject, session_date=session.date,
+                                         layers=("zmeny", "vychozi", "strany", "slozeni"))
     asymmetries = results.asymmetries(session)
     context["asymmetries"] = asymmetries
     if asymmetries:

@@ -14,14 +14,15 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.catalog.models import BodyRegion
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.subjects.models import Subject
 
-from .models import ExternalExam
+from .models import CENTER_REGIONS, ExternalExam
 
 FIELDS = ("exam_type", "date", "provider", "external_reference", "load_restriction",
-          "restriction_valid_until", "note")
+          "restriction_valid_until", "body_region", "body_side", "note")
 
 
 def _may_edit(user) -> bool:
@@ -46,12 +47,13 @@ def _form_data(exam, post=None) -> dict:
         return {"exam_type": ExternalExam.ExamType.MEDICAL, "date": timezone.localdate().isoformat(),
                 "provider": "AKESO", "external_reference": "",
                 "load_restriction": ExternalExam.Restriction.NONE, "restriction_valid_until": "",
-                "note": ""}
+                "body_region": "", "body_side": "", "note": ""}
     return {
         "exam_type": exam.exam_type, "date": exam.date.isoformat(), "provider": exam.provider,
         "external_reference": exam.external_reference, "load_restriction": exam.load_restriction,
         "restriction_valid_until": (exam.restriction_valid_until.isoformat()
                                     if exam.restriction_valid_until else ""),
+        "body_region": exam.body_region, "body_side": exam.body_side,
         "note": exam.note,
     }
 
@@ -81,13 +83,19 @@ def _parse(data: dict) -> tuple[dict, list[str]]:
         errors.append("Datum „omezení platí do“ není platné.")
     if until is not None and when is not None and until < when:
         errors.append("„Omezení platí do“ je dřív než datum vyšetření.")
+    region = data["body_region"] if data["body_region"] in BodyRegion.values else ""
+    side = data["body_side"] if data["body_side"] in ExternalExam.BodySide.values else ""
     if restriction in (ExternalExam.Restriction.NONE, ExternalExam.Restriction.UNKNOWN):
-        until = None
+        until, region, side = None, "", ""      # kde omezit má smysl jen u omezení
+    if not region or region in CENTER_REGIONS:
+        side = ""
+    elif not side:
+        side = ExternalExam.BodySide.BOTH
     provider = data["provider"][:120] or "AKESO"
     values = {"exam_type": exam_type, "date": when, "provider": provider,
               "external_reference": data["external_reference"][:120],
               "load_restriction": restriction, "restriction_valid_until": until,
-              "note": data["note"][:255]}
+              "body_region": region, "body_side": side, "note": data["note"][:255]}
     return values, errors
 
 
@@ -109,7 +117,8 @@ def exam_edit(request, pk, epk=None):
                 setattr(exam, name, value)
             exam.save()
             record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, exam,
-                   subject_code=subject.code, omezeni=exam.load_restriction)
+                   subject_code=subject.code, omezeni=exam.load_restriction,
+                   kde=exam.place)
             active = ExternalExam.active_restriction_for(subject)
             messages.success(request, f"Vyšetření {exam.get_exam_type_display().lower()} "
                                       f"z {exam.date:%d.%m.%Y} je uložené. "
@@ -125,6 +134,8 @@ def exam_edit(request, pk, epk=None):
         "subject": subject, "exam": exam, "data": data,
         "display_name": subject.display_for(user),
         "types": ExternalExam.ExamType.choices, "restrictions": ExternalExam.Restriction.choices,
+        "regions": BodyRegion.choices, "sides": ExternalExam.BodySide.choices,
+        "center_regions": [str(r) for r in CENTER_REGIONS],
         "today": timezone.localdate().isoformat(),
         "restriction": ExternalExam.active_restriction_for(subject),
     })

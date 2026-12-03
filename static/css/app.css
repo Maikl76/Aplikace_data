@@ -439,3 +439,24 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 @media (min-width: 1024px) {
   .pristup-souhrn { position: sticky; top: 4.5rem; }
 }
+
+/* Postava sportovce (apps/reports/body_svg.py). SVG nese světlé barvy pro PDF,
+   tady je přebíjejí proměnné motivu – stejná postava i v tmavém režimu. */
+.postava svg.postava-svg { width: 100%; height: auto; max-width: 22rem; display: block; margin: 0 auto; }
+.postava .pm { cursor: pointer; transition: stroke-width .1s; }
+.postava .pm-base { fill: var(--surface-2); stroke: var(--border-strong); }
+.postava .pm-older { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.postava .pm-recent, .postava .pm-value { fill: color-mix(in srgb, var(--accent) 24%, var(--surface)); stroke: var(--accent); }
+.postava .pm-pair, .postava .pm-noise { fill: color-mix(in srgb, var(--text-2) 14%, var(--surface)); stroke: color-mix(in srgb, var(--text-2) 60%, var(--surface)); }
+.postava .pm-unknown { fill: var(--surface-2); stroke: var(--border-strong); }
+.postava .pm-better { fill: var(--good-soft); stroke: var(--good); }
+.postava .pm-shift { fill: var(--accent-soft); stroke: var(--accent); }
+.postava .pm-warn, .postava .pm-worse { fill: var(--warn-soft); stroke: var(--warn); }
+.postava .pm-restriction { fill: var(--bad-soft); stroke: var(--bad); }
+.postava .pm-text { fill: var(--text); }
+.postava .pm-muted, .postava .pm-bod { fill: var(--text-2); }
+.postava .pm-vodici { stroke: var(--text-2); }
+.postava-mrizka { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 768px) {
+  .postava-mrizka { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
+}

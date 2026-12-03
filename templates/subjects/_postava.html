@@ -1,0 +1,47 @@
+{# Postava sportovce (apps/reports/body_svg.figure): vrstvy, klepnutí na místo vyfiltruje tabulku. #}
+{% if postava.layers %}
+{{ postava.place_labels|json_script:"postava-mista" }}
+<section class="card p-4 mb-8" id="postava" x-data="{ vrstva: '{{ postava.layers.0.code }}', oblast: '', vse: false, mista: JSON.parse(document.getElementById('postava-mista').textContent) }">
+  <style x-text="oblast ? '#postava [data-oblast=&quot;' + oblast + '&quot;] .pm, #postava g.pm[data-oblast=&quot;' + oblast + '&quot;] { stroke-width: 3px; }' : ''"></style>
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+    <h2 class="card-title">Postava</h2>
+    <span class="text-xs text-muted">co se kde na těle měřilo a jak se to mění · klepnutím na místo se tabulka zúží</span>
+  </div>
+  <div class="flex flex-wrap gap-1 mb-3" role="tablist" aria-label="Vrstvy postavy">
+    {% for l in postava.layers %}
+      <button type="button" role="tab" class="btn btn-sm" :class="vrstva === '{{ l.code }}' && 'btn-primary'" :aria-selected="vrstva === '{{ l.code }}'" @click="vrstva = '{{ l.code }}'; oblast = ''; vse = false" data-vrstva="{{ l.code }}">{{ l.title }}</button>
+    {% endfor %}
+  </div>
+  {% for l in postava.layers %}
+    <div x-show="vrstva === '{{ l.code }}'" {% if not forloop.first %}x-cloak{% endif %} class="postava-mrizka" data-postava-vrstva="{{ l.code }}">
+      <div class="postava" @click="const el = $event.target.closest('[data-oblast]'); oblast = el ? el.dataset.oblast : ''">{{ l.svg }}</div>
+      <div class="min-w-0">
+        <p class="text-sm text-2 mb-2">{{ l.intro }}</p>
+        {% if l.summary %}<p class="text-sm font-medium mb-2">{{ l.summary|capfirst }}</p>{% endif %}
+        {% if l.note %}<p class="text-sm mb-2" style="color: var(--warn)">{{ l.note }}</p>{% endif %}
+        <div class="postava flex flex-wrap gap-x-4 gap-y-1 text-xs text-2 mb-2">
+          {% for item in l.legenda %}<span class="inline-flex items-center gap-1.5"><svg width="12" height="12" aria-hidden="true"><rect x="1" y="1" width="10" height="10" rx="3" class="pm pm-{{ item.kind }}" fill="{{ item.fill }}" stroke="{{ item.stroke }}"/></svg>{{ item.text }}</span>{% endfor %}
+        </div>
+        <p class="text-xs mb-1" x-show="oblast" x-cloak>Jen: <strong x-text="mista[oblast] || oblast"></strong> · <button type="button" class="link" @click="oblast = ''">ukázat vše</button></p>
+        <div class="overflow-x-auto">
+          <table class="table text-sm">
+            <thead><tr><th>Kde</th><th>Co</th><th>Hodnota</th><th>Posouzení</th></tr></thead>
+            <tbody>
+              {% for row in l.rows %}
+                <tr x-show="{% if not row.notable %}(vse || oblast) && {% endif %}(!oblast || '{{ row.places_attr }}'.split(' ').includes(oblast))" data-mista="{{ row.places_attr }}"{% if not row.notable %} data-beze-zmeny{% endif %}>
+                  <td class="whitespace-nowrap">{{ row.where }}</td>
+                  <td>{{ row.what }}</td>
+                  <td class="tabular-nums">{{ row.value }}</td>
+                  <td>{% if row.kind == "warn" or row.kind == "worse" %}<span class="badge badge-warn">{{ row.note }}</span>{% elif row.kind == "better" %}<span class="badge badge-good">{{ row.note }}</span>{% elif row.kind == "restriction" %}<span class="badge badge-bad">{{ row.note|default:"platí" }}</span>{% else %}<span class="text-xs text-2">{{ row.note }}</span>{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if l.hidden %}<p class="text-xs mt-1" x-show="!oblast"><button type="button" class="link" @click="vse = !vse" x-text="vse ? 'Skrýt ukazatele beze změny' : 'Ukázat i ukazatele beze změny ({{ l.hidden }})'">Ukázat i ukazatele beze změny ({{ l.hidden }})</button></p>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  {% for note in postava.notes %}<p class="text-xs mt-2" style="color: var(--warn)">{{ note }}</p>{% endfor %}
+</section>
+{% endif %}

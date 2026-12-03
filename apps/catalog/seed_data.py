@@ -478,6 +478,24 @@ IMPORT_PROFILES = [
 #      v %). Vyšší rozptyl = pokus stojí za zopakování. Hodnoty jsou
 #      výchozí nastavení laboratoře, ne normy – upravte podle zkušenosti.
 # ---------------------------------------------------------------------------
+# Kde se ukazatel ukáže na postavě (MetricDef.body_region). Jen ukazatele s místem
+# na těle: končetiny měřené po stranách, rameno, předloktí, klouby z box liftu.
+# Segmenty složení těla určuje segment (paže, noha, trup), ne tahle tabulka.
+BODY_REGIONS = {
+    "cmj_landing_force": "noha", "cmj_peak_force": "noha",
+    "imtp_peak_force": "noha", "imtp_force_100": "noha", "imtp_force_200": "noha",
+    "imtp_rfd_100": "noha", "imtp_rfd_200": "noha",
+    "sls_cop_area": "noha", "sls_mean_velocity": "noha", "sls_total_excursion": "noha",
+    "grip_strength": "predlokti",
+    "shoulder_ir_torque": "rameno", "shoulder_er_torque": "rameno", "ir_er_ratio": "rameno",
+    "boxlift_shoulder_flex": "rameno",
+    "boxlift_hip_flex_lift": "kycel", "boxlift_hip_flex_lower": "kycel",
+    "boxlift_knee_flex_lift": "koleno", "boxlift_knee_flex_lower": "koleno",
+    "boxlift_spine_flex_lift": "zada", "boxlift_spine_flex_lower": "zada",
+    "boxlift_trunk_ext": "zada", "boxlift_trunk_flex_lift": "zada",
+    "boxlift_trunk_flex_lower": "zada",
+}
+
 METRIC_EXTRAS = {
     "cmj_height": {"ods": "vysledek", "cv": 10},
     "cmj_rsi_mod": {"ods": "vysledek", "cv": 10},

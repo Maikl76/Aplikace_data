@@ -46,6 +46,9 @@ kódem.
 - Potvrzením vzniká souhlas „Sdílení výsledků s trenérem“, odvolat ho jde
   kdykoli jedním tlačítkem; trenér od té chvíle nevidí nic.
 - Při anonymizaci sportovce se sdílení odvolá a účty bez sportovce se vypnou.
+- Trenér vidí u sportovce i **postavu** (změny, strany, složení těla, co se
+  měřilo) – bez vrstvy omezení zátěže: sdílení je souhlas se sdílením
+  výsledků, ne zdravotních údajů (viz `postava.md`).
 
 ## Nová zpráva: upozornění a otevření
 

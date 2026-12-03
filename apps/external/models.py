@@ -6,7 +6,8 @@ dokumentace. FTVS nikdy nedrží zdravotnická data – žádné diagnózy,
 žádné nálezy MRI.
 
 Tahle tabulka je jediná výjimka a záměrně minimální: neukládá NÁLEZ,
-jen PROVOZNÍ DŮSLEDEK (je / není omezení zátěže). To stačí jako pojistka,
+jen PROVOZNÍ DŮSLEDEK (je / není omezení zátěže a nepovinně kde – např.
+levé koleno, aby ho laboratoř viděla na postavě). To stačí jako pojistka,
 aby aplikace nedoporučila plyometrii sportovci s omezením, a přitom
 o zdravotním stavu neví nic.
 """
@@ -14,7 +15,11 @@ o zdravotním stavu neví nic.
 from django.db import models
 from django.utils import timezone
 
+from apps.catalog.models import BodyRegion
 from apps.core.models import TimeStampedModel
+
+# Oblasti bez strany (na postavě uprostřed).
+CENTER_REGIONS = (BodyRegion.HEAD, BodyRegion.TRUNK, BodyRegion.BACK)
 
 
 class ExternalExam(TimeStampedModel):
@@ -30,6 +35,11 @@ class ExternalExam(TimeStampedModel):
         FULL = "full", "Plné omezení zátěže"
         UNKNOWN = "unknown", "Neuvedeno"
 
+    class BodySide(models.TextChoices):
+        LEFT = "L", "levá"
+        RIGHT = "R", "pravá"
+        BOTH = "B", "obě strany"
+
     subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
                                 on_delete=models.CASCADE, related_name="external_exams")
     exam_type = models.CharField("typ vyšetření", max_length=12, choices=ExamType.choices)
@@ -42,6 +52,12 @@ class ExternalExam(TimeStampedModel):
                                         choices=Restriction.choices,
                                         default=Restriction.UNKNOWN)
     restriction_valid_until = models.DateField("omezení platí do", null=True, blank=True)
+    body_region = models.CharField(
+        "kde omezit", max_length=12, choices=BodyRegion.choices, blank=True,
+        help_text="Nepovinné: kterou část těla omezení týká (např. koleno) – laboratoř ji "
+                  "uvidí na postavě. Bez diagnózy a bez nálezu.")
+    body_side = models.CharField("strana", max_length=1, choices=BodySide.choices, blank=True,
+                                 help_text="U končetin a ramen; trup, záda a hlava stranu nemají.")
     note = models.CharField("provozní poznámka", max_length=255, blank=True,
                             help_text="Bez diagnóz a bez popisu nálezu.")
 
@@ -52,6 +68,16 @@ class ExternalExam(TimeStampedModel):
 
     def __str__(self):
         return f"{self.subject.code} – {self.get_exam_type_display()} {self.date:%d.%m.%Y}"
+
+    @property
+    def place(self) -> str:
+        """„levé koleno“ / „obě kolena“ – kde omezení platí, čitelně; bez oblasti prázdné."""
+        if not self.body_region:
+            return ""
+        label = self.get_body_region_display()
+        if self.body_region in CENTER_REGIONS or not self.body_side:
+            return label
+        return f"{label} – {self.get_body_side_display()}"
 
     @property
     def restriction_is_active(self) -> bool:

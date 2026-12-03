@@ -13,6 +13,7 @@ from apps.core.models import AuditLog
 from apps.external.models import ExternalExam
 from apps.genetics import services as genetics
 from apps.measurements.models import TestSession
+from apps.reports import body_svg
 
 from . import accounts, goals, retest, search
 from .models import AccountInvitation, Goal, Sport, Subject, Team
@@ -138,6 +139,8 @@ def subject_detail(request, pk):
         "period_to": timezone.localdate(),
         "genetika": genetics.summary_for(subject, request.user),
         "trends": trends,
+        # postava: omezení zátěže jen účtu s přístupem k vyšetřením (jako tabulka vyšetření)
+        "postava": body_svg.figure(subject, restriction=may_see_exams),
         "asymetrie_chart": (_both_themes(lambda theme: charts.asymmetry_chart(asymetrie, theme=theme))
                             if asymetrie else None),
         "asymetrie_rows": asymetrie,

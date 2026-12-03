@@ -73,7 +73,7 @@
         <input type="hidden" name="radek" :value="r.key">
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-6 text-muted tabular-nums" x-text="(i + 1) + '.'"></span>
-          <select :name="'m' + r.key + '_metric'" x-model="r.metric" class="input flex-1 min-w-[14rem]">
+          <select :name="'m' + r.key + '_metric'" x-model="r.metric" @change="if (r.metric !== 'nova') r.region = oblasti[r.metric] || ''" class="input flex-1 min-w-[14rem]">
             <option value="">— vyberte metriku —</option>
             <template x-for="g in skupiny" :key="g.name">
               <optgroup :label="g.name">
@@ -114,9 +114,15 @@
           </div>
         </template>
 
-        <div class="ml-8 flex flex-wrap gap-x-5 gap-y-1 text-sm" x-show="r.metric">
+        <div class="ml-8 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" x-show="r.metric">
           <span class="text-muted">Strany:</span>
           {% for value, label in sides %}<label class="flex items-center gap-1.5"><input type="checkbox" :name="'m' + r.key + '_sides'" value="{{ value }}" x-model="r.sides"> {{ label }}</label>{% endfor %}
+          <label class="flex items-center gap-1.5" title="Kde se ukazatel ukáže na postavě sportovce. Celkový ukazatel (VO2max, sprint) na postavu nepatří; u segmentů složení těla rozhoduje segment.">
+            <span class="text-muted">Na postavě:</span>
+            <select :name="'m' + r.key + '_region'" x-model="r.region" class="input py-1 text-sm">
+              <option value="">celkový ukazatel (ne na postavě)</option>
+              {% for value, label in regions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select></label>
         </div>
         <details class="ml-8" x-show="r.metric" :open="!!(r.segments.length || r.segment_other || r.modes.length || r.speeds)">
           <summary class="text-xs link cursor-pointer">další rozlišení – části těla, režim, rychlost</summary>
@@ -174,15 +180,17 @@ function novyTest() {
     g.items.push(m);
   }
   const radky = JSON.parse(document.getElementById("radky-data").textContent).map(r => ({
-    ...r, sides: r.sides && r.sides.length ? r.sides : ["B"], segments: r.segments || [], modes: r.modes || [] }));
+    ...r, sides: r.sides && r.sides.length ? r.sides : ["B"], segments: r.segments || [], modes: r.modes || [],
+    region: r.region || "" }));
+  const oblasti = Object.fromEntries(metriky.map(m => [m.id, m.region || ""]));
   let dalsi = radky.length + 100;
   return {
-    radky, skupiny,
+    radky, skupiny, oblasti,
     pridat() {
       // první přidaná metrika testu bez klíčové je klíčová (jde odškrtnout)
       this.radky.push({ key: String(dalsi++), metric: "", primary: !this.radky.some(r => r.primary),
         optional: false, sides: ["B"], modes: [],
-        speeds: "", segments: [], segment_other: "", new_name: "", new_unit: "", new_dir: "neutral",
+        speeds: "", segments: [], segment_other: "", region: "", new_name: "", new_unit: "", new_dir: "neutral",
         new_decimals: 2, new_rule: "prumer", new_min: "", new_max: "" });
     },
     posun(i, smer) {
