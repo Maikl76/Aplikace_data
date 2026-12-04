@@ -459,9 +459,10 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 /* postava z obrázku: průsvitné značky stavů přes podklad (fill-opacity v SVG) */
 .postava .pmo { cursor: pointer; }
 .dark .postava .pm-podklad { opacity: .7; }      /* světlá postava na tmavém pozadí neoslňuje */
+.dark .postava .pmo-pair, .dark .postava .pmo-noise, .dark .postava .pmo-unknown { stroke: var(--text-2); }
 .postava .pmo-recent, .postava .pmo-value, .postava .pmo-shift { fill: var(--accent); stroke: var(--accent); }
 .postava .pmo-older { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
-.postava .pmo-pair, .postava .pmo-noise, .postava .pmo-unknown { fill: var(--text-2); stroke: var(--text-2); }
+.postava .pmo-pair, .postava .pmo-noise, .postava .pmo-unknown { fill: var(--text-2); stroke: color-mix(in srgb, var(--text-2) 60%, var(--surface)); }
 .postava .pmo-better { fill: var(--good); stroke: var(--good); }
 .postava .pmo-warn, .postava .pmo-worse { fill: var(--warn); stroke: var(--warn); }
 .postava .pmo-restriction { fill: var(--bad); stroke: var(--bad); }
