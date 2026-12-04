@@ -1,7 +1,7 @@
 """
 Postava sportovce: co se kde na těle měřilo a jak se to mění.
 
-Postava je schematická a neutrální – její tvar se podle čísel nemění (žádné
+Postava je neutrální ilustrace – její tvar se podle čísel nemění (žádné
 „tloustnutí“ ani „hubnutí“), mění se jen barvy a popisky. Na postavu patří jen
 ukazatele s místem na těle: oblast u metriky (``MetricDef.body_region``) nebo
 segment složení těla (paže, noha, trup). Celkové ukazatele (VO2max, sprint,

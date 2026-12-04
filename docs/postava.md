@@ -1,9 +1,14 @@
 # Postava sportovce
 
-Na kartě sportovce, v portálu trenéra a ve zprávě z testování je schematická
-postava. Ukazuje, **co se kde na těle měřilo a jak se to mění**. Je neutrální
-a podle čísel se nemění – žádné „tloustnutí“ ani „hubnutí“ podle hmotnosti
-nebo tuku. Mění se jen barvy a popisky.
+Na kartě sportovce, v portálu trenéra a ve zprávě z testování je postava.
+Ukazuje, **co se kde na těle měřilo a jak se to mění**. Je neutrální a podle
+čísel se nemění – žádné „tloustnutí“ ani „hubnutí“ podle hmotnosti nebo tuku.
+Mění se jen barvy a popisky.
+
+**Podklad podle pohlaví sportovce** (Upravit sportovce): ilustrace muže nebo
+ženy, přes kterou jsou průsvitné barevné značky míst. Když pohlaví není
+uvedené (*Jiné / neuvedeno*), je místo ilustrace neutrální kresba z tvarů
+se stejnými vrstvami. Místa bez dat zůstanou na ilustraci čistá.
 
 Pohled je **zezadu**: levá strana sportovce je vlevo (nic se nepřepočítává
 zrcadlově) a jsou vidět záda. Vedle barvy je vždy i text – popisek s vodicí
@@ -56,7 +61,8 @@ místo postavy tabulku zúží na to místo.
 Ve zprávě z testování je postava v oddílu **4. Postava a stranové rozdíly** –
 k datu měření (pozdější hodnoty do zprávy nepatří): změny, proti výchozímu,
 strany a složení těla, jako statické obrázky stejné na obrazovce, papíře
-i v PDF.
+i v PDF. Obrázek postavy je ve zprávě vložený přímo (JPG v SVG), takže PDF
+nepotřebuje přístup na server a zpráva poslaná dál je úplná.
 
 ## Omezení zátěže a soukromí
 
@@ -73,7 +79,17 @@ ne zdravotních údajů.
   a vrstvy (`build`).
 - `apps/reports/body_svg.py` – kresba SVG (`body_svg`), legenda a `figure()`
   pro stránky a zprávu. Barvy v atributech jsou pro PDF; v aplikaci je přebíjejí
-  třídy `pm-*` z `static/css/app.css` (i tmavý režim).
+  třídy `pm-*` (kresba) a `pmo-*` (značky přes ilustraci) ze `static/css/app.css`
+  (i tmavý režim; ilustrace je v tmavém režimu ztlumená).
+- Ilustrace: `static/img/postava/muz-zezadu.*` a `zena-zezadu.*` – WebP
+  s průhledným pozadím pro stránky, JPG na bílé pro zprávu a PDF; 1000 px
+  vysoké, postava zesvětlená (stejný jas u obou), aby přes ni vynikly barvy.
+  Značky míst jsou v `FIGURES` v pixelech obrázku pro levou stranu (pravá se
+  zrcadlí), stejně tak body pro vodicí čáry popisků (`anchors`).
+- **Výměna ilustrace:** nový obrázek musí mít stejné rozměry a stejně
+  umístěnou postavu, jinak je potřeba znovu nastavit souřadnice v `FIGURES`
+  (kontrola: vykreslit všechna místa najednou a porovnat s obrázkem).
+  Rozměry hlídá test `test_podklady_postavy_v_repozitari`.
 - Šablona `templates/subjects/_postava.html` (karta sportovce i portál trenéra),
   ve zprávě `templates/reports/report.html`.
 - Testy: `tests/test_postava.py`.

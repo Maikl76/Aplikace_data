@@ -2,7 +2,7 @@
 {% if postava.layers %}
 {{ postava.place_labels|json_script:"postava-mista" }}
 <section class="card p-4 mb-8" id="postava" x-data="{ vrstva: '{{ postava.layers.0.code }}', oblast: '', vse: false, mista: JSON.parse(document.getElementById('postava-mista').textContent) }">
-  <style x-text="oblast ? '#postava [data-oblast=&quot;' + oblast + '&quot;] .pm, #postava g.pm[data-oblast=&quot;' + oblast + '&quot;] { stroke-width: 3px; }' : ''"></style>
+  <style x-text="oblast ? '#postava g.pm[data-oblast=&quot;' + oblast + '&quot;], #postava g.pmo[data-oblast=&quot;' + oblast + '&quot;] { stroke-width: 3px; }' : ''"></style>
   <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
     <h2 class="card-title">Postava</h2>
     <span class="text-xs text-muted">co se kde na těle měřilo a jak se to mění · klepnutím na místo se tabulka zúží</span>

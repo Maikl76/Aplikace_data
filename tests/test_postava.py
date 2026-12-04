@@ -1,6 +1,8 @@
 """
-Postava sportovce: schematická postava (pohled zezadu) s vrstvami z měření.
+Postava sportovce: postava (pohled zezadu) s vrstvami z měření.
 
+- podklad podle pohlaví: ilustrace muže nebo ženy (WebP na stránkách, ve zprávě
+  a v PDF vložený JPG), neuvedené pohlaví → neutrální kresba z tvarů;
 - na postavu patří jen ukazatele s místem na těle (oblast u metriky nebo segment
   složení těla); celkové ukazatele (výška výskoku, VO2max) ne;
 - vrstvy: změny proti minulému měření (MDC), rozdíl stran (práh jako ve zprávě),
@@ -13,8 +15,11 @@ Postava sportovce: schematická postava (pohled zezadu) s vrstvami z měření.
 """
 
 import importlib
+import re
 from datetime import date
+from pathlib import Path
 
+from django.conf import settings
 from django.urls import reverse
 
 from apps.analytics import body_map
@@ -134,6 +139,81 @@ def test_svg_postavy_a_popisky(lab):  # noqa: F811
     assert max(ys) <= body_svg.HEIGHT - 34
 
 
+def _jpeg_size(data: bytes) -> tuple[int, int]:
+    """Šířka a výška JPEG ze záhlaví SOF (bez Pillow)."""
+    i = 2
+    while i + 9 < len(data):
+        marker, length = data[i + 1], int.from_bytes(data[i + 2:i + 4], "big")
+        if marker in (0xC0, 0xC1, 0xC2):
+            return (int.from_bytes(data[i + 7:i + 9], "big"),
+                    int.from_bytes(data[i + 5:i + 7], "big"))
+        i += 2 + length
+    raise AssertionError("není JPEG")
+
+
+def _webp_size(data: bytes) -> tuple[int, int]:
+    """Šířka a výška WebP z hlavičky (VP8X s průhledností, nebo bezeztrátový VP8L)."""
+    assert data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if data[12:16] == b"VP8X":
+        return (int.from_bytes(data[24:27], "little") + 1,
+                int.from_bytes(data[27:30], "little") + 1)
+    if data[12:16] == b"VP8L":
+        bits = int.from_bytes(data[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    raise AssertionError(f"neočekávaný WebP: {data[12:16]!r}")
+
+
+def test_podklady_postavy_v_repozitari():
+    """Obrázky postav sedí na rozměry, ke kterým jsou nakalibrované značky."""
+    folder = Path(settings.BASE_DIR) / "static" / "img" / "postava"
+    for fig in body_svg.FIGURES.values():
+        jpg = (folder / f"{fig['file']}.jpg").read_bytes()
+        webp = (folder / f"{fig['file']}.webp").read_bytes()
+        assert _jpeg_size(jpg) == _webp_size(webp) == (fig["width"], 1000)
+        assert len(jpg) < 80_000 and len(webp) < 80_000        # zpráva zůstane lehká
+        assert set(fig["anchors"]) >= set(fig["parts"]) - {"nadlokti"}
+
+
+def test_postava_z_obrazku_podle_pohlavi(lab):  # noqa: F811
+    flora = _flora(lab)                                         # žena
+    layers = {layer["code"]: layer for layer in body_svg.figure(flora)["layers"]}
+    svg = str(layers["strany"]["svg"])
+    assert 'data-postava="zena-zezadu"' in svg
+    assert '<image href="/static/img/postava/zena-zezadu.webp"' in svg
+    assert 'class="pmo pmo-warn"' in svg and 'data-oblast="noha-L"' in svg
+    assert "slabší o 20 %" in svg and "pohled zezadu" in svg
+    assert 'data-oblast="hlava"' not in svg                     # místo bez dat se nekreslí
+    # pravá strana je zrcadlo levé podle osy obrázku
+    kolena = {"title": "Kolena", "states": {
+        "koleno-L": {"kind": "warn", "label": "", "title": "levé"},
+        "koleno-R": {"kind": "better", "label": "", "title": "pravé"}}}
+    svg = str(body_svg.body_svg(kolena, figure=body_svg.FIGURES["F"], href="podklad.webp"))
+    cx = {side: float(re.search(rf'data-oblast="koleno-{side}"><title>[^<]*</title>'
+                                r'<ellipse cx="([\d.]+)"', svg).group(1)) for side in "LR"}
+    assert cx["L"] < body_svg.IMG_WIDTH / 2 < cx["R"]
+    assert abs(cx["L"] + cx["R"] - body_svg.IMG_WIDTH) < 0.3
+
+    flora.sex = "M"
+    svg = str(body_svg.figure(flora)["layers"][1]["svg"])
+    assert 'data-postava="muz-zezadu"' in svg and "muz-zezadu.webp" in svg
+    flora.sex = "X"                                             # neuvedeno → neutrální kresba
+    assert body_svg.figure_for(flora) is None
+    svg = str(body_svg.figure(flora)["layers"][1]["svg"])
+    assert 'data-postava="kresba"' in svg and "<image" not in svg
+    assert 'class="pm pm-warn"' in svg and 'data-oblast="hlava"' in svg
+
+
+def test_zprava_ma_podklad_postavy_vlozeny(lab):  # noqa: F811
+    """Zpráva (i PDF bez přístupu na server) nese obrázek postavy přímo v sobě."""
+    flora = _flora(lab)
+    session = TestSession.objects.get(subject=flora, date=D2)
+    report = report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)
+    html = report_services.render_html(report)
+    assert html.count('data-postava="zena-zezadu"') == 3        # změny, strany, složení
+    assert html.count("data:image/jpeg;base64,/9j/") == 3
+    assert "zena-zezadu.webp" not in html and "/static/img/postava" not in html
+
+
 def test_omezeni_jen_v_laboratori_trener_a_zprava_postavu_bez_nej(lab):  # noqa: F811
     flora = _flora(lab)
     ExternalExam.objects.create(subject=flora, exam_type="medical", date=D2,
@@ -146,23 +226,26 @@ def test_omezeni_jen_v_laboratori_trener_a_zprava_postavu_bez_nej(lab):  # noqa:
     url = reverse("subject_detail", args=[flora.pk])
     page = _client(lab["admin"]).get(url).content.decode()
     assert 'id="postava"' in page and 'data-vrstva="omezeni"' in page
+    assert 'class="pmo pmo-restriction"' in page                # značka na postavě z obrázku
     bez = _user(lab["org"], Role.LAB, "bez_vysetreni", configured=True, exams=False)
     page = _client(bez).get(url).content.decode()
     assert 'data-vrstva="zmeny"' in page and 'data-vrstva="omezeni"' not in page
-    assert "pm-restriction" not in page
+    assert "pm-restriction" not in page and "pmo-restriction" not in page
 
     coach = User.objects.create(username="trener", organization=lab["org"], role=Role.COACH)
     accounts.start_sharing(flora, coach, by=lab["admin"])
     page = _client(coach).get(reverse("coach_subject", args=[flora.pk])).content.decode()
     assert 'id="postava"' in page and 'data-vrstva="strany"' in page
     assert 'data-vrstva="omezeni"' not in page and "pm-restriction" not in page
+    assert "pmo-restriction" not in page
 
     session = TestSession.objects.get(subject=flora, date=D2)
     report = report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)
     html = report_services.render_html(report)
     assert "4. Postava a stranové rozdíly" in html
     assert html.count('class="postava-zprava"') == 3          # změny, strany, složení
-    assert "pm-restriction" not in html and "slabší o 20 %" in html
+    assert "pm-restriction" not in html and "pmo-restriction" not in html
+    assert "slabší o 20 %" in html
 
 
 def test_vysetreni_s_oblasti_omezeni(lab):  # noqa: F811

@@ -456,6 +456,15 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .postava .pm-text { fill: var(--text); }
 .postava .pm-muted, .postava .pm-bod { fill: var(--text-2); }
 .postava .pm-vodici { stroke: var(--text-2); }
+/* postava z obrázku: průsvitné značky stavů přes podklad (fill-opacity v SVG) */
+.postava .pmo { cursor: pointer; }
+.dark .postava .pm-podklad { opacity: .7; }      /* světlá postava na tmavém pozadí neoslňuje */
+.postava .pmo-recent, .postava .pmo-value, .postava .pmo-shift { fill: var(--accent); stroke: var(--accent); }
+.postava .pmo-older { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
+.postava .pmo-pair, .postava .pmo-noise, .postava .pmo-unknown { fill: var(--text-2); stroke: var(--text-2); }
+.postava .pmo-better { fill: var(--good); stroke: var(--good); }
+.postava .pmo-warn, .postava .pmo-worse { fill: var(--warn); stroke: var(--warn); }
+.postava .pmo-restriction { fill: var(--bad); stroke: var(--bad); }
 .postava-mrizka { display: grid; gap: 1rem; align-items: start; }
 @media (min-width: 768px) {
   .postava-mrizka { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }

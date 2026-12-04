@@ -376,7 +376,8 @@ def report_context(report) -> dict:
     from . import body_svg
 
     context["postava"] = body_svg.figure(session.subject, session_date=session.date,
-                                         layers=("zmeny", "vychozi", "strany", "slozeni"))
+                                         layers=("zmeny", "vychozi", "strany", "slozeni"),
+                                         embed=True)
     asymmetries = results.asymmetries(session)
     context["asymmetries"] = asymmetries
     if asymmetries:
