@@ -147,7 +147,7 @@ správce nezapne; měření nezadává.
 
 Co to znamená uvnitř stránek nastavení:
 
-- **Sporty a baterie**: vidí a upravuje jen přidělené sporty; u sportu
+- **Zaměření a baterie**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.

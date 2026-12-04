@@ -152,14 +152,14 @@
       <span class="krok-cislo">3</span>
       <div><h2 class="card-title">Do kterých baterií</h2>
         <p class="text-sm text-muted">Test se pak předvyplní každému novému testovacímu dni sportovců daného sportu (kategorie).
-          Nepovinné – zařadit jde i později v Sporty a baterie.</p></div>
+          Nepovinné – zařadit jde i později v Zaměření a baterie.</p></div>
     </div>
     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
       {% for b in batteries %}
         <label class="flex items-center gap-2"><input type="checkbox" name="baterie" value="{{ b.pk }}" {% if b.pk|stringformat:"s" in battery_ids %}checked{% endif %}>
-          {{ b.sport.name }} – {% if b.category %}{{ b.category }}{% else %}celý sport{% endif %}</label>
+          {{ b.sport.name }} – {% if b.category %}{{ b.category }}{% elif b.sport.is_sport %}celý sport{% else %}celé zaměření{% endif %}</label>
       {% empty %}
-        <p class="text-muted">Zatím žádné baterie. Založíte je v <a class="link" href="{% url 'sport_list' %}">Sporty a baterie</a>.</p>
+        <p class="text-muted">Zatím žádné baterie. Založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</p>
       {% endfor %}
     </div>
   </section>

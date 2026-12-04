@@ -1,18 +1,18 @@
-<nav class="flex flex-wrap gap-1 mb-5 text-sm border-b" style="border-color: var(--border)">
-  <a href="{% url 'sport_list' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'sporty' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'sporty' %}var(--accent){% else %}transparent{% endif %}">Sporty a baterie</a>
-  <a href="{% url 'test_list' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'testy' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'testy' %}var(--accent){% else %}transparent{% endif %}">Testy</a>
-  <a href="{% url 'mdc_settings' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'mdc' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'mdc' %}var(--accent){% else %}transparent{% endif %}">MDC u ukazatelů</a>
-  <a href="{% url 'client_texts' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'popisy' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'popisy' %}var(--accent){% else %}transparent{% endif %}">Popisy pro klienta</a>
-  <a href="{% url 'norms_settings' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'normy' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'normy' %}var(--accent){% else %}transparent{% endif %}">Normy</a>
-  <a href="{% url 'reference_settings' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'reference' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'reference' %}var(--accent){% else %}transparent{% endif %}">Interní reference</a>
-  <a href="{% url 'rules_settings' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'pravidla' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'pravidla' %}var(--accent){% else %}transparent{% endif %}">Pravidla</a>
-  <a href="{% url 'questionnaires_settings' %}" class="px-3 py-2 -mb-px border-b-2 {% if tab == 'dotazniky' %}font-semibold{% else %}text-muted{% endif %}"
-     style="border-color: {% if tab == 'dotazniky' %}var(--accent){% else %}transparent{% endif %}">Dotazníky</a>
+{# Metodika testování: lišta záložek. Barva podle skupiny – co měříme, jak hodnotíme, jak to vysvětlujeme. #}
+<nav class="ml-lista" aria-label="Metodika testování">
+  <div class="ml-mrizka">
+    {% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="testy" adresa="test_list" nazev="Testy" ikona="timer" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="mdc" adresa="mdc_settings" nazev="MDC" ikona="gauge" skupina="hodnotime" %}
+    {% include "catalog/_tab.html" with kod="normy" adresa="norms_settings" nazev="Normy" ikona="chart" skupina="hodnotime" %}
+    {% include "catalog/_tab.html" with kod="reference" adresa="reference_settings" nazev="Interní reference" ikona="users" skupina="hodnotime" %}
+    {% include "catalog/_tab.html" with kod="pravidla" adresa="rules_settings" nazev="Pravidla" ikona="check" skupina="hodnotime" %}
+    {% include "catalog/_tab.html" with kod="popisy" adresa="client_texts" nazev="Popisy pro klienta" ikona="info" skupina="vysvetlujeme" %}
+  </div>
+  <p class="ml-legenda" aria-hidden="true">
+    <span><i class="ml-bod ml-merime"></i>co měříme</span>
+    <span><i class="ml-bod ml-hodnotime"></i>jak hodnotíme</span>
+    <span><i class="ml-bod ml-vysvetlujeme"></i>jak to vysvětlujeme</span>
+  </p>
 </nav>

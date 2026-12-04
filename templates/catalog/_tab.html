@@ -1,0 +1,1 @@
+{% load ui %}<a href="{% url adresa %}" class="ml-tab ml-{{ skupina }}{% if tab == kod %} ml-aktivni{% endif %}"{% if tab == kod %} aria-current="page"{% endif %} data-zalozka="{{ kod }}"><span class="ml-ikona">{% icon ikona %}</span><span class="ml-nazev">{{ nazev }}</span></a>

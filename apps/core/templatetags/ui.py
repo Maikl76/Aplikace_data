@@ -61,6 +61,21 @@ _PATHS = {
     "dna": '<path d="M7 3c0 6 10 6 10 12M17 3c0 6-10 6-10 12M7 15c0 2 .5 4 1 6M17 15c0 2-.5 4-1 6M8 7h8M8 11h8"/>',
     "play": '<path d="M7 5v14l11-7z"/>',
     "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    "target": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>'
+              '<circle cx="12" cy="12" r="1"/>',
+    "clipboard": '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/>'
+                 '<path d="M9 4.5V3h6v1.5"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/>',
+    "gauge": '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5.5"/><path d="M7 17h10"/>',
+    "chart": '<path d="M4 20h16"/><path d="M6.5 20v-6M11 20V8M15.5 20v-9M20 20V5"/>',
+}
+
+# Části aplikace, jejichž stránky leží pod různými adresami: položka menu je
+# aktivní na kterékoli z nich (a jiná položka ji může vyloučit).
+SECTION_PATHS = {
+    # Metodika testování: zaměření a baterie a testy pod /sporty/, ostatní
+    # záložky (MDC, normy, …) historicky pod /nastaveni/.
+    "metodika": ("/sporty/", "/nastaveni/mdc/", "/nastaveni/normy/", "/nastaveni/pravidla/",
+                 "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/popisy/"),
 }
 
 
@@ -111,15 +126,18 @@ def nav_link(context, url_name: str, label: str, icon_name: str, prefix: str = "
     Položka menu; aktivní podle začátku cesty. ``badge`` = počet k vyřízení,
     ``css`` = třída navíc (např. nav-hlavni – Přehled odlišený barvou),
     ``exclude`` = začátek cesty, který patří jiné položce (Individuální
-    testování /mereni/novy/ pod Přehledem testování /mereni/).
+    testování /mereni/novy/ pod Přehledem testování /mereni/). ``prefix``
+    i ``exclude`` může být i název části ze ``SECTION_PATHS`` (např. „metodika“).
     """
     from django.urls import reverse
 
     request = context.get("request")
     url = reverse(url_name) if not url_name.startswith("/") else url_name
     path = request.path if request else ""
-    active = path == url if url == "/" else path.startswith(prefix or url)
-    if active and exclude and path.startswith(exclude):
+    prefixes = SECTION_PATHS.get(prefix) or (prefix or url,)
+    excluded = SECTION_PATHS.get(exclude) or ((exclude,) if exclude else ())
+    active = path == url if url == "/" else path.startswith(tuple(prefixes))
+    if active and excluded and path.startswith(tuple(excluded)):
         active = False
     count = format_html('<span class="nav-pocet" title="k vyřízení">{}</span>', badge) if badge else ""
     classes = "nav-link" + (" active" if active else "") + (f" {css}" if css else "")

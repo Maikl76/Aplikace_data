@@ -1,5 +1,5 @@
 """
-Smazání sportu ve Sportech a testech: nejdřív přehled, co zmizí s ním a co mu
+Smazání sportu nebo zaměření v Metodice testování: nejdřív přehled, co zmizí s ním a co mu
 brání (sportovci, nálezy ve zprávách); smí jen správce nebo účet se všemi sporty.
 """
 

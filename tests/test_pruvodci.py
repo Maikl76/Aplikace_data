@@ -141,7 +141,7 @@ def test_stav_pracoviste_pocita_z_dat(org):
     assert page.status_code == 200
     steps = {s["title"]: s for s in page.context["steps"]}
     assert not steps["Kolegové"]["done"] and steps["Kolegové"]["admin_only"]
-    assert not steps["Sporty a baterie"]["done"]
+    assert not steps["Zaměření a baterie"]["done"]
     assert steps["Přístroje a import"]["optional"] and steps["Objednávky"]["optional"]
     assert page.context["next_step"]["title"] == "Kolegové"
     assert "Nastavení pracoviště" in page.content.decode()
@@ -154,7 +154,7 @@ def test_stav_pracoviste_pocita_z_dat(org):
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["Kolegové"]["done"] and steps["Sporty a baterie"]["done"]
+    assert steps["Kolegové"]["done"] and steps["Zaměření a baterie"]["done"]
     assert steps["Testy a klíčové ukazatele"]["done"]
     assert not steps["MDC u klíčových ukazatelů"]["done"] and "1 z 1" in steps["MDC u klíčových ukazatelů"]["text"]
     metric.mdc = 1.5

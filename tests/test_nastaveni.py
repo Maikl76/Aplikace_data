@@ -62,7 +62,7 @@ def test_nastaveni_ma_stav_pracoviste_a_kategorie(org):
     text = page.content.decode()
     assert "Stav pracoviště" in text and "Kam co patří" in text
     titles = [s["title"] for s in page.context["sections"]]
-    assert titles[:4] == ["Pracoviště a kolegové", "Sporty a baterie testů", "Testy a ukazatele",
+    assert titles[:4] == ["Pracoviště a kolegové", "Zaměření a baterie testů", "Testy a ukazatele",
                           "Přístroje a import"]
     assert "Genetika" in titles and "Klíče a model" in titles
     for name in ("workplace_org", "mdc_settings", "import_profiles", "colleagues", "sport_list"):

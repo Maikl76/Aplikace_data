@@ -5,7 +5,8 @@ from . import battery_views as views
 from . import protocol_views
 
 urlpatterns = [
-    # Články byly dřív pod Sporty a testy – staré odkazy a záložky dál fungují.
+    # Sekce se dřív jmenovala Sporty a testy; adresy /sporty/ zůstaly (pravidla přístupu,
+    # záložky v prohlížečích). Články byly dřív tady – staré odkazy dál fungují.
     path("clanky/", RedirectView.as_view(url="/clanky/", query_string=True)),
     path("clanky/<path:rest>", RedirectView.as_view(url="/clanky/%(rest)s", query_string=True)),
     path("", views.sport_list, name="sport_list"),

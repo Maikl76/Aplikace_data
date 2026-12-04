@@ -119,9 +119,9 @@ def test_import_vede_kroky(org):
 def test_sporty_a_testy_vedou_kroky(org):
     admin, client = _user(org, Role.ADMIN, "spravce")
     steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert list(steps) == ["Sporty", "Baterie testů", "Klíčové ukazatele", "MDC u klíčových ukazatelů",
-                           "Normy a pravidla", "Popisy pro klienta"]
-    assert nxt["title"] == "Sporty"
+    assert list(steps) == ["Sporty a zaměření", "Baterie testů", "Klíčové ukazatele",
+                           "MDC u klíčových ukazatelů", "Normy a pravidla", "Popisy pro klienta"]
+    assert nxt["title"] == "Sporty a zaměření"
 
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     steps, nxt = _steps(client.get(reverse("sport_list")))

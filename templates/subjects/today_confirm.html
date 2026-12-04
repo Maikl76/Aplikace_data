@@ -14,7 +14,7 @@
     <p class="text-sm text-muted mb-2">Založí se s testy baterie sportu:</p>
     <div class="flex flex-wrap gap-1 mb-5">{% for p in protocols %}<span class="badge">{{ p.name }}</span>{% endfor %}</div>
   {% else %}
-    <p class="text-sm text-muted mb-5">Sport nemá baterii testů – testy přidáte v testovacím dni.</p>
+    <p class="text-sm text-muted mb-5">Sport ani zaměření nemá baterii testů – testy přidáte v testovacím dni.</p>
   {% endif %}
   <form method="post" class="flex flex-wrap gap-2">
     {% csrf_token %}

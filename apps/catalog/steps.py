@@ -73,6 +73,18 @@ def key_metric_step(user, c: dict) -> dict:
             "button": "Upravit test" if direct else "Testy", "count": len(problems) or None}
 
 
+def sports_count(sports) -> str:
+    """„5 sportů, 1 jiné zaměření“ – jiná zaměření jen, když nějaká jsou."""
+    from apps.reports.narrative import plural
+
+    other = sum(1 for sport in sports if not sport.is_sport)
+    n = len(sports) - other
+    text = f"{n} {plural(n, 'sport', 'sporty', 'sportů')}"
+    if other:
+        text += f", {other} {plural(other, 'jiné zaměření', 'jiná zaměření', 'jiných zaměření')}"
+    return text
+
+
 def catalog_steps(user, status: dict | None = None) -> list[dict]:
     from django.urls import reverse
 
@@ -84,14 +96,17 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
     keys = key_metric_step(user, c)
     may_add = access.may_add_sport(user)
     return [
-        step(1, "Sporty", bool(sports),
-             f"{len(sports)} sportů." if sports else "Založte sport, který v laboratoři testujete.",
+        step(1, "Sporty a zaměření", bool(sports),
+             sports_count(sports) + "." if sports else
+             "Založte sport nebo jiné zaměření (např. kondice a zdraví), které v laboratoři "
+             "testujete.",
              url=reverse("sport_list") + ("#pridat-sport" if may_add else ""),
-             button="Přidat sport" if may_add else "Sporty"),
+             button="Přidat" if may_add else "Zaměření"),
         step(2, "Baterie testů", bool(sports) and not without,
-             (f"{len(sports) - len(without)} z {len(sports)} sportů má baterii; bez ní se "
-              "testovací den nepředvyplní." if sports else "Které testy se u sportu měří "
-                                                          "a v jakém pořadí."),
+             (f"{len(sports) - len(without)} z {len(sports)} sportů a zaměření má baterii; bez "
+              "ní se testovací den nepředvyplní." if sports else "Které testy se u sportu "
+                                                                 "a zaměření měří a v jakém "
+                                                                 "pořadí."),
              url=reverse("sport_list"), button="Sestavit baterie",
              count=len(without) or None),
         step(3, "Klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],

@@ -23,8 +23,23 @@ class Sex(models.TextChoices):
 
 
 class Sport(OrgScopedModel):
+    """
+    Zaměření sportovce: sport (florbal, tenis), nebo jiné zaměření bez sportu
+    (kondice a zdraví, armádní testování) – pro rekreanty a skupiny, které
+    nesportují závodně. Na zaměření se váže baterie testů, normy, pravidla,
+    týmy i rozsah účtu; druh mění jen to, jak se zaměření popíše.
+    (Kódem se model jmenuje Sport – vznikl dřív než jiná zaměření.)
+    """
+
+    class Kind(models.TextChoices):
+        SPORT = "sport", "Sport"
+        OTHER = "jine", "Jiné zaměření"
+
     name = models.CharField("název", max_length=100)
     code = models.SlugField("kód", max_length=32)
+    kind = models.CharField(
+        "druh", max_length=10, choices=Kind.choices, default=Kind.SPORT,
+        help_text="Sport, nebo jiné zaměření bez sportu (např. kondice a zdraví).")
     # Od tohoto měsíce se počítá „od začátku sezóny“ (florbal září, atletika
     # listopad). Prázdné = kalendářní rok.
     season_start_month = models.PositiveSmallIntegerField(
@@ -32,8 +47,8 @@ class Sport(OrgScopedModel):
         help_text="1–12; od tohoto měsíce se srovnává „od začátku sezóny“. Prázdné = leden.")
 
     class Meta:
-        verbose_name = "sport"
-        verbose_name_plural = "sporty"
+        verbose_name = "zaměření"
+        verbose_name_plural = "zaměření"
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(fields=["organization", "code"], name="uniq_sport_code_per_org"),
@@ -42,10 +57,19 @@ class Sport(OrgScopedModel):
     def __str__(self):
         return self.name
 
+    @property
+    def is_sport(self) -> bool:
+        return self.kind == self.Kind.SPORT
+
+    @property
+    def kind_label(self) -> str:
+        """Nadpis u sportovce: „Sport“, nebo „Zaměření“."""
+        return "Sport" if self.is_sport else "Zaměření"
+
 
 class Team(OrgScopedModel):
     name = models.CharField("název", max_length=120)
-    sport = models.ForeignKey(Sport, verbose_name="sport", on_delete=models.PROTECT,
+    sport = models.ForeignKey(Sport, verbose_name="sport nebo zaměření", on_delete=models.PROTECT,
                               related_name="teams")
 
     class Meta:
@@ -68,7 +92,7 @@ class Subject(OrgScopedModel):
 
     code = models.CharField("kód", max_length=32, db_index=True,
                             help_text="Pseudonym, např. FTVS-0001. Nikdy neobsahuje jméno.")
-    sport = models.ForeignKey(Sport, verbose_name="sport", on_delete=models.PROTECT,
+    sport = models.ForeignKey(Sport, verbose_name="sport nebo zaměření", on_delete=models.PROTECT,
                               related_name="subjects", null=True, blank=True)
     team = models.ForeignKey(Team, verbose_name="tým", on_delete=models.SET_NULL,
                              related_name="subjects", null=True, blank=True)

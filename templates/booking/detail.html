@@ -20,7 +20,7 @@
       <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
         <div><dt class="text-muted">Kdo</dt><dd>{{ booking.get_kind_display }}{% if booking.team_name %} – <strong>{{ booking.team_name }}</strong>{% endif %}</dd></div>
         <div><dt class="text-muted">Termín</dt><dd class="font-medium">{{ booking.slot.start|date:"l j. n. Y, H:i"|capfirst }}{% if booking.slot.location %}, {{ booking.slot.location }}{% endif %}</dd></div>
-        <div><dt class="text-muted">Sport / kategorie</dt><dd>{{ booking.sport_name|default:"—" }}{% if booking.category %} · {{ booking.category }}{% endif %}</dd></div>
+        <div><dt class="text-muted">Sport / kategorie</dt><dd>{{ booking.sport_name|default:"—" }}{% if booking.category %} · {{ booking.category }}{% endif %}{% if focus and not booking.sport_name %}<span class="block text-xs text-muted">bez sportu – po schválení dostane zaměření {{ focus }} (z nabídky)</span>{% endif %}</dd></div>
         <div><dt class="text-muted">Cena (podle ceníku při objednání)</dt><dd>{{ booking.price_total }} Kč</dd></div>
         <div class="sm:col-span-2"><dt class="text-muted">Objednané testy</dt><dd>
           {% for o in booking.offers.all %}<span class="badge mr-1">{{ o.name }} · {{ o.price }} Kč</span>{% endfor %}

@@ -5,9 +5,9 @@
 {% include "catalog/_tabs.html" with tab="normy" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <div class="eyebrow">Nastavení testování</div>
+    <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Normy</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (zpráva ukáže, o kolik SD se sportovec liší), případně percentily. Norma platí jen tam, kde sedí její kritéria – sport, pohlaví, věk, úroveň, strana, režim; nejspecifičtější vyhrává. Každá norma má zdroj, bez něj ji nejde uložit.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (zpráva ukáže, o kolik SD se sportovec liší), případně percentily. Norma platí jen tam, kde sedí její kritéria – sport nebo zaměření, pohlaví, věk, úroveň, strana, režim; nejspecifičtější vyhrává. Každá norma má zdroj, bez něj ji nejde uložit.</p>
   </div>
   {% if can_edit %}<a href="{% url 'norm_new' %}" class="btn btn-primary">{% icon "plus" %}Nová norma</a>{% endif %}
 </div>

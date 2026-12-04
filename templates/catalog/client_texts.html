@@ -5,7 +5,7 @@
 {% include "catalog/_tabs.html" with tab="popisy" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <div class="eyebrow">Nastavení testování</div>
+    <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Popisy pro klienta</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Jedna věta „co to znamená“ ke každému ukazateli – pro sportovce laicky, pro trenéra odborněji – a u testu, jak probíhá. Ukazují se v portálu u klíčových ukazatelů, v seznamu měření („Jak testy probíhají“) a ve vysvětlivkách zprávy. Bez popisu portál ukáže jen číslo. Model může popisy navrhnout; v portálu se objeví až po uložení.</p>
   </div>
@@ -32,7 +32,7 @@
             <td><textarea name="t_{{ r.metric.pk }}" rows="2" maxlength="300" class="input text-sm py-1" placeholder="K čemu v tréninku slouží." {% if not r.editable %}readonly{% endif %}>{{ r.text_t }}</textarea></td>
           </tr>
         {% empty %}
-          <tr><td colspan="3" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Sporty a baterie).</td></tr>
+          <tr><td colspan="3" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
         {% endfor %}
       </tbody>
     </table>

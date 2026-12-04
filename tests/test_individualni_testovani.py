@@ -122,7 +122,7 @@ def test_stejne_testy_jako_minule(lab):
     hrac.save()
     html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
     assert checked_codes(html) == ["grip", "sprint30"]
-    assert "Sport Judo zatím nemá baterii testů" in html
+    assert "„Judo“ zatím nemá baterii testů" in html
 
 
 def test_testy_ciziho_pracoviste_se_nenabizeji(lab):

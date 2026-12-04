@@ -9,7 +9,7 @@ Ke každé řadě klíčového ukazatele (hodnota dne, celek / obě strany) se
 dopočítá (`apps/analytics/compare.py`):
 
 - **od začátku sezóny** – změna proti prvnímu měření v této sezóně. Sezóna
-  začíná měsícem nastaveným u sportu (Nastavení → Sporty a baterie →
+  začíná měsícem nastaveným u sportu (Metodika testování → Zaměření a baterie →
   *Sezóna začíná*); bez nastavení lednem. Je-li poslední měření v sezóně
   jediné, píše se „první měření v sezóně“;
 - **osobní maximum** (u ukazatelů, kde je lepší nižší hodnota, *rekord*) –

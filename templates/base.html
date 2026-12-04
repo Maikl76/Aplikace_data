@@ -89,10 +89,10 @@
       <div class="nav-skupina">
         {% nav_link "article_list" "Články" "book" %}
         {% if pristup.measure %}{% nav_link "import_list" "Import" "upload" %}{% endif %}
-        {% nav_link "sport_list" "Sporty a testy" "list" %}
+        {% nav_link "sport_list" "Metodika testování" "target" "metodika" %}
       </div>
       <div class="nav-skupina">
-        {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" %}
+        {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" %}
         {% if pristup.bookings %}{% nav_link "booking_list" "Objednávky" "inbox" "/objednavky/" nove_objednavky %}{% endif %}
         {% if pristup.manage %}{% nav_link "colleagues" "Kolegové" "users" %}{% nav_link "remarks" "Připomínky" "inbox" "/pripominky/" nove_pripominky %}{% endif %}
         {% nav_link "about" "O aplikaci" "info" %}

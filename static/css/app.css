@@ -470,3 +470,72 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 @media (min-width: 768px) {
   .postava-mrizka { grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); }
 }
+
+/* --- Metodika testování: lišta záložek -------------------------------------------------
+   Tmavě modrý pruh se záložkami ve tvaru lístku; odstín podle skupiny (co měříme,
+   jak hodnotíme, jak to vysvětlujeme), ikona v průsvitném kruhu. Aktivní záložka je
+   plná a orámovaná (nejen barvou). Odstíny drží kontrast bílého textu aspoň 4,5 : 1. */
+.ml-lista {
+  --ml-merime: #0f74c2;
+  --ml-hodnotime: #5468c9;
+  --ml-vysvetlujeme: #0e7689;
+  position: relative; overflow: hidden;
+  margin: 0 0 1.5rem; padding: .75rem .75rem .5rem; border-radius: 1.25rem;
+  background:
+    radial-gradient(120% 140% at 8% -20%, rgba(64, 170, 235, .45), transparent 55%),
+    radial-gradient(90% 120% at 100% 120%, rgba(20, 150, 170, .4), transparent 55%),
+    linear-gradient(115deg, #0a1b55 0%, #12308a 52%, #0c2770 100%);
+  box-shadow: 0 8px 22px -12px rgba(10, 27, 85, .55);
+}
+.ml-mrizka { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 720px) { .ml-mrizka { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ml-tab {
+  --ml: var(--ml-merime);
+  display: flex; align-items: center; gap: .6rem; min-height: 2.9rem;
+  padding: .45rem .9rem .45rem .5rem;
+  border-radius: 1.15rem .35rem 1.15rem .35rem;
+  background: color-mix(in srgb, var(--ml) 42%, transparent);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #fff; text-decoration: none;
+  font-weight: 700; font-size: .78rem; line-height: 1.15; letter-spacing: .045em;
+  text-transform: uppercase;
+  transition: background-color .15s, transform .15s, box-shadow .15s;
+}
+.ml-tab.ml-hodnotime { --ml: var(--ml-hodnotime); }
+.ml-tab.ml-vysvetlujeme { --ml: var(--ml-vysvetlujeme); }
+.ml-tab:hover { background: color-mix(in srgb, var(--ml) 72%, transparent); color: #fff; text-decoration: none; }
+.ml-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ml-tab.ml-aktivni {
+  background: var(--ml);
+  border-color: rgba(255, 255, 255, .85);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .5), 0 6px 14px -6px rgba(0, 0, 0, .55);
+  transform: translateY(-1px);
+}
+.ml-ikona {
+  flex: none; display: grid; place-items: center; width: 1.95rem; height: 1.95rem;
+  border-radius: 999px; background: rgba(255, 255, 255, .2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25);
+}
+.ml-tab.ml-aktivni .ml-ikona { background: rgba(255, 255, 255, .3); }
+.ml-ikona svg { width: 1.05rem; height: 1.05rem; }
+.ml-nazev { min-width: 0; text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+.ml-legenda {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem 1rem;
+  margin: .5rem .25rem 0; font-size: .7rem; color: rgba(255, 255, 255, .8);
+}
+.ml-legenda span { display: inline-flex; align-items: center; gap: .35rem; }
+.ml-bod {
+  display: inline-block; width: .55rem; height: .55rem; border-radius: 999px;
+  background: var(--ml-merime); box-shadow: 0 0 0 1px rgba(255, 255, 255, .6);
+}
+.ml-bod.ml-hodnotime { background: var(--ml-hodnotime); }
+.ml-bod.ml-vysvetlujeme { background: var(--ml-vysvetlujeme); }
+.dark .ml-lista { box-shadow: 0 0 0 1px rgba(120, 150, 230, .2); }
+@media (max-width: 480px) {
+  .ml-tab { font-size: .7rem; letter-spacing: .02em; padding-right: .55rem; }
+  .ml-legenda { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ml-tab { transition: none; }
+  .ml-tab.ml-aktivni { transform: none; }
+}

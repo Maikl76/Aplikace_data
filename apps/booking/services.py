@@ -6,6 +6,11 @@ sportovce (nebo ho založí), uloží souhlasy a založí testovací den
 s objednanými testy. Sportovce hledá stejně jako import z VALD – podle
 hashe jména a data narození – takže klient, který už u nás byl, dostane
 nové testování ke své staré kartě.
+
+Zaměření: klient, který neuvedl sport, dostane zaměření objednané položky
+(např. balíček „Kondice a zdraví“) a položka bez ručně vybraných testů se
+měří podle baterie zaměření. Vazba vede jen z objednávek do Metodiky
+testování – bez objednávek se nic jiného nemění.
 """
 
 from dataclasses import dataclass, field
@@ -213,8 +218,9 @@ def approve(request: BookingRequest, user, *, note: str = "") -> list[Participan
     if request.status != BookingRequest.Status.NEW:
         raise BookingError("Schválit lze jen novou žádost.")
     org = request.organization
-    sport = _sport(org, request.sport_name)
+    sport = _sport(org, request.sport_name) or request.focus()
     protocols = request.protocols()
+    battery = request.battery()
     day = timezone.localtime(request.slot.start).date()
     today = timezone.localdate()
 
@@ -223,6 +229,9 @@ def approve(request: BookingRequest, user, *, note: str = "") -> list[Participan
         subject, _ = match(participant, org)
         if subject is None:
             subject = _new_subject(request, participant, sport)
+        elif subject.sport_id is None and sport is not None:
+            subject.sport = sport                 # dosud bez zaměření – dostane objednané
+            subject.save(update_fields=["sport", "updated_at"])
         for system, value in identity_ids(participant.full_name, participant.birth_date).items():
             SubjectExternalId.objects.get_or_create(subject=subject, system=system, value=value)
 
@@ -237,7 +246,7 @@ def approve(request: BookingRequest, user, *, note: str = "") -> list[Participan
         session, created = TestSession.objects.get_or_create(
             organization=org, subject=subject, date=day,
             defaults={"location": request.slot.location, "season_phase": request.season_phase,
-                      "note": _session_note(request, participant)})
+                      "note": _session_note(request, participant), "battery": battery})
         if not created and not session.note:
             session.note = _session_note(request, participant)
             session.save(update_fields=["note"])

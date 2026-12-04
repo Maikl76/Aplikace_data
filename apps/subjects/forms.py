@@ -1,10 +1,33 @@
 from datetime import date
 
 from django import forms
+from django.forms.models import ModelChoiceIterator
 from django.utils import timezone
 
 from .models import Consent, Sex, Sport, Subject, Team
 from .services import FORM_CONSENTS
+
+
+class _FocusIterator(ModelChoiceIterator):
+    """Sporty a jiná zaměření ve dvou skupinách – skupiny jen, když nějaké jiné zaměření je."""
+
+    def __iter__(self):
+        if self.field.empty_label is not None:
+            yield ("", self.field.empty_label)
+        items = list(self.queryset)
+        if all(item.is_sport for item in items):
+            yield from (self.choice(item) for item in items)
+            return
+        for label, is_sport in (("Sporty", True), ("Jiná zaměření", False)):
+            group = [self.choice(item) for item in items if item.is_sport == is_sport]
+            if group:
+                yield (label, group)
+
+
+class FocusChoiceField(forms.ModelChoiceField):
+    """Výběr zaměření sportovce (sport, nebo jiné zaměření)."""
+
+    iterator = _FocusIterator
 
 
 class SubjectForm(forms.Form):
@@ -13,8 +36,10 @@ class SubjectForm(forms.Form):
     birth_date = forms.DateField(label="Datum narození",
                                  widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     sex = forms.ChoiceField(label="Pohlaví", choices=Sex.choices, widget=forms.RadioSelect)
-    sport = forms.ModelChoiceField(label="Sport", queryset=Sport.objects.none(), required=False,
-                                   empty_label="— vyberte —")
+    sport = FocusChoiceField(label="Sport nebo zaměření", queryset=Sport.objects.none(),
+                             required=False, empty_label="— vyberte —",
+                             help_text="Jiné zaměření (např. kondice a zdraví) pro rekreanty bez "
+                                       "sportu; podle zaměření se vybírá baterie testů.")
     new_sport = forms.CharField(label="nebo nový sport", max_length=100, required=False)
     team = forms.ModelChoiceField(label="Tým", queryset=Team.objects.none(), required=False,
                                   empty_label="— bez týmu —",

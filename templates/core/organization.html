@@ -19,7 +19,7 @@
     </section>
     <section class="card p-4">
       <h2 class="card-title mb-2">Týmy</h2>
-      {% if not sports %}<p class="text-sm text-muted">Nejdřív založte sport (Sporty a baterie).</p>{% endif %}
+      {% if not sports %}<p class="text-sm text-muted">Nejdřív založte sport nebo zaměření (Metodika testování → Zaměření a baterie).</p>{% endif %}
       <div class="space-y-2 text-sm">
         {% for t in teams %}
           <div class="grid sm:grid-cols-3 gap-2 items-center p-2 rounded-lg" style="background: var(--surface-2)">

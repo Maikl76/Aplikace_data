@@ -42,9 +42,10 @@ class Rule(CatalogModel):
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
     version = models.PositiveSmallIntegerField("verze", default=1)
-    applies_to_sport = models.ForeignKey("subjects.Sport", verbose_name="platí pro sport",
+    applies_to_sport = models.ForeignKey("subjects.Sport",
+                                         verbose_name="platí pro sport nebo zaměření",
                                          on_delete=models.CASCADE, null=True, blank=True,
-                                         help_text="Prázdné = napříč sporty.")
+                                         help_text="Prázdné = pro všechny sporty i zaměření.")
     condition = models.JSONField(
         "podmínka", default=dict,
         help_text='Např. {"metric": "ir_er_ratio", "op": "<", "value": 1.0, '

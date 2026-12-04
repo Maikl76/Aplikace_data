@@ -1,17 +1,42 @@
 # Baterie testů a Týmové testování
 
-## Baterie testů (Sporty a testy)
+## Metodika testování
 
-Pro každý sport určíte, které testy se měří a v jakém pořadí. Baterie může
-být i pro **kategorii** (např. hokej – dorost); sportovec s touto kategorií
-dostane ji, ostatní baterii celého sportu. Kategorie se nastavuje u
-sportovce (úprava údajů).
+Sekce v menu (dřív *Sporty a testy*) sdružuje, **co měříme** (zaměření
+a baterie, testy, dotazníky), **jak hodnotíme** (MDC, normy, interní
+reference, pravidla) a **jak to vysvětlujeme** (popisy pro klienta). Lišta
+záložek nahoře má barvu podle těchto tří skupin. Adresy stránek se
+nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungují.
+
+## Zaměření: sport, nebo jiné zaměření
+
+Zaměření sportovce je **sport** (florbal, tenis), nebo **jiné zaměření** bez
+sportu – pro rekreanty a skupiny, které nesportují závodně (kondice
+a zdraví, zdravá záda, senioři, armádní testování). Druh se volí při
+zakládání (*Zaměření a baterie* → název + druh → *Přidat*) a jde změnit
+u zaměření (*Druh* → *Uložit*).
+
+Jiné zaměření funguje stejně jako sport: má baterii (i po kategoriích),
+normy, pravidla, týmy, metodika i rozsah účtu. Druh mění jen popisky – na
+kartě, ve zprávě a v genetické zprávě je u sportovce „Sport: florbal“, nebo
+„Zaměření: Kondice a zdraví“; ve formuláři sportovce jsou sporty a jiná
+zaměření ve dvou skupinách. Rekreační sportovec konkrétního sportu (např.
+běžec) zaměření nepotřebuje: sport běh a úroveň *Rekreační*.
+
+Druh zaměření se přenáší s katalogem i s přenosem nastavení.
+
+## Baterie testů
+
+Pro každý sport nebo zaměření určíte, které testy se měří a v jakém pořadí.
+Baterie může být i pro **kategorii** (např. hokej – dorost); sportovec
+s touto kategorií dostane ji, ostatní baterii celého sportu nebo zaměření.
+Kategorie se nastavuje u sportovce (úprava údajů).
 
 - **Přidat test:** výběr pod baterií → Přidat.
 - **Pořadí:** šipky ↑ ↓.
 - **Odebrat:** ✕. Naměřená data zůstanou, změní se jen to, co se nabízí příště.
-- Nový sport dostane rovnou prázdnou baterii.
-- **Smazat sport** (odkaz u sportu; správce nebo účet se všemi sporty): nejdřív
+- Nový sport nebo zaměření dostane rovnou prázdnou baterii.
+- **Smazat** (odkaz u sportu nebo zaměření; správce nebo účet se všemi sporty): nejdřív
   stránka s tím, co se smaže s ním – baterie, týmy, normy a pravidla platná jen
   pro tento sport, odkaz u článků a sport v rozsahu dat účtů (účet, který by
   pak neviděl nikoho, jmenuje). Sport se **sportovci** (i neaktivními) smazat
@@ -82,7 +107,7 @@ bez strany u testu s levou a pravou stranou), se nepočítá – bublina ji zmí
 
 **Volitelný ukazatel.** Ukazatel, který se běžně neměří nebo ho přístroj
 neexportuje (např. výška u složení těla z DEXA), označte v nastavení testu
-(*Sporty a testy → Testy → upravit*) zaškrtnutím **volitelná** vedle
+(*Metodika testování → Testy → upravit*) zaškrtnutím **volitelná** vedle
 *klíčová*. Do vyplněnosti se pak nepočítá: test je hotový i bez něj
 a koncept zprávy vznikne. V zadávací tabulce má štítek *volitelné*
 a zadat ho jde dál; u hotového testu bublina vypíše volitelné, které

@@ -1,5 +1,5 @@
 """
-Sporty a baterie testů – správa přímo v aplikaci, bez administrace.
+Zaměření (sporty i jiná) a baterie testů – správa přímo v aplikaci, bez administrace.
 
 Úpravy baterie jdou přes HTMX: server vrátí překreslenou kartu baterie
 a ta se v stránce vymění. Žádný JavaScript navíc.
@@ -46,24 +46,30 @@ def _card(request, battery):
 def sport_list(request):
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
+        kind = request.POST.get("druh") or Sport.Kind.SPORT
+        if kind not in Sport.Kind.values:
+            kind = Sport.Kind.SPORT
         org = request.user.organization or default_organization()
         if name and not access.may_add_sport(request.user):
-            messages.error(request, "Nový sport zakládá správce nebo účet se všemi sporty – "
-                                    "sám byste ho ve svém rozsahu neviděl.")
+            messages.error(request, "Nový sport nebo zaměření zakládá správce nebo účet se "
+                                    "všemi sporty a zaměřeními – sám byste ho ve svém rozsahu "
+                                    "neviděl.")
             return redirect("sport_list")
         if name and org is None:
             messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
                                     "u uživatele vyberte organizaci.")
         elif name:
-            code = slugify(name)[:32] or "sport"
+            code = slugify(name)[:32] or "zamereni"
             sport, created = Sport.objects.get_or_create(
-                organization=org, code=code, defaults={"name": name})
+                organization=org, code=code, defaults={"name": name, "kind": kind})
             if created:
                 TestBattery.objects.create(organization=org, sport=sport)
                 record(request, AuditLog.Action.CREATE, sport)
-                messages.success(request, f"Sport „{name}“ založen i s prázdnou baterií testů.")
+                messages.success(request, (f"Sport „{name}“ založen" if sport.is_sport else
+                                           f"Zaměření „{name}“ založeno")
+                                 + " i s prázdnou baterií testů.")
             else:
-                messages.info(request, f"Sport „{sport.name}“ už existuje.")
+                messages.info(request, f"{sport.kind_label} „{sport.name}“ už existuje.")
         return redirect("sport_list")
 
     sports = (Sport.objects.for_user(request.user)
@@ -85,16 +91,28 @@ def sport_list(request):
 
     from .steps import catalog_steps
 
+    others = [sport for sport in sports if not sport.is_sport]
+    groups = [{"kod": "sporty", "nazev": "Sporty", "popis": "baterie podle sportu a kategorie",
+               "polozky": [sport for sport in sports if sport.is_sport],
+               "prazdne": "Zatím žádné sporty. Přidejte první nahoře."}]
+    if others or sports:
+        groups.append({
+            "kod": "jina-zamereni", "nazev": "Jiná zaměření",
+            "popis": "pro rekreanty a skupiny bez sportu – např. kondice a zdraví, zdravá záda, "
+                     "senioři, armádní testování",
+            "polozky": others,
+            "prazdne": "Zatím žádné. Přidejte nahoře název a druh „Jiné zaměření“ – dostane "
+                       "vlastní baterii testů, normy i pravidla jako sport."})
     return render(request, "catalog/sports.html", {
-        "sports": sports, "steps": catalog_steps(request.user),
-        "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
+        "sports": sports, "skupiny": groups, "steps": catalog_steps(request.user),
+        "kinds": Sport.Kind.choices, "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
         "may_add_sport": access.may_add_sport(request.user)})
 
 
 @login_required
 @require_POST
 def sport_season(request, sport_pk):
-    """Měsíc začátku sezóny – od něj se srovnává „od začátku sezóny“."""
+    """Druh zaměření (sport / jiné) a měsíc začátku sezóny – od něj se srovnává „od začátku sezóny“."""
     from apps.analytics.compare import season_phrase
 
     sport = get_object_or_404(Sport.objects.for_user(request.user), pk=sport_pk)
@@ -106,11 +124,20 @@ def sport_season(request, sport_pk):
     except ValueError:
         messages.error(request, "Měsíc začátku sezóny vyberte ze seznamu.")
         return redirect("sport_list")
-    sport.season_start_month = month
-    sport.save(update_fields=["season_start_month", "updated_at"])
-    record(request, AuditLog.Action.UPDATE, sport, sezona_od=month)
-    messages.success(request, f"{sport.name}: sezóna začíná {season_phrase(sport, case='v')}.")
-    return redirect("sport_list")
+    kind = request.POST.get("druh") or sport.kind      # starší formulář druh neposílá
+    if kind not in Sport.Kind.values:
+        messages.error(request, "Druh vyberte ze seznamu.")
+        return redirect("sport_list")
+    changed_kind = kind != sport.kind
+    sport.season_start_month, sport.kind = month, kind
+    sport.save(update_fields=["season_start_month", "kind", "updated_at"])
+    record(request, AuditLog.Action.UPDATE, sport, sezona_od=month, druh=kind)
+    text = f"{sport.name}: sezóna začíná {season_phrase(sport, case='v')}."
+    if changed_kind:
+        text = (f"{sport.name} je teď {'sport' if sport.is_sport else 'jiné zaměření'}; "
+                f"sezóna začíná {season_phrase(sport, case='v')}.")
+    messages.success(request, text)
+    return redirect(reverse("sport_list") + ("#sporty" if sport.is_sport else "#jina-zamereni"))
 
 
 def _count(n: int, one: str, few: str, many: str) -> str:

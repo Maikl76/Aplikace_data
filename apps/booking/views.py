@@ -15,6 +15,8 @@ from apps.catalog.models import Protocol
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.measurements.planning import DERIVED_PROTOCOLS
+from apps.subjects.forms import FocusChoiceField
+from apps.subjects.models import Sport
 
 from . import services
 from .models import BookingRequest, Offer, Slot
@@ -79,7 +81,7 @@ def request_detail(request, pk):
                  if s.pk != booking.slot_id and s.volno >= len(participants)]
     return render(request, "booking/detail.html", {
         "booking": booking, "participants": participants, "slots": slots,
-        "protocols": booking.protocols(),
+        "protocols": booking.protocols(), "focus": booking.focus(),
     })
 
 
@@ -125,18 +127,27 @@ def request_decide(request, pk):
 # --- nabídka ----------------------------------------------------------------
 
 class OfferForm(forms.ModelForm):
+    focus = FocusChoiceField(
+        label="Zaměření", queryset=Sport.objects.none(), required=False,
+        help_text="Nepovinné. Klient, který neuvede sport, dostane toto zaměření. Když nejsou "
+                  "zaškrtnuté žádné testy, měří se podle baterie zaměření (pro kategorii "
+                  "z objednávky) – testy pak udržujete jen v Metodice testování.")
+
     class Meta:
         model = Offer
-        fields = ["kind", "name", "description", "price", "duration_min", "protocols",
+        fields = ["kind", "name", "description", "price", "duration_min", "focus", "protocols",
                   "order", "is_active"]
         widgets = {"protocols": forms.CheckboxSelectMultiple,
                    "description": forms.Textarea(attrs={"rows": 2})}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, focuses=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["protocols"].queryset = (Protocol.objects.filter(is_active=True)
                                              .exclude(code__in=DERIVED_PROTOCOLS).order_by("name"))
         self.fields["protocols"].label_from_instance = lambda p: p.name
+        self.fields["focus"].queryset = focuses if focuses is not None else Sport.objects.none()
+        self.fields["focus"].empty_label = "— bez zaměření —"
+        self.fields["protocols"].required = False
         for name, field in self.fields.items():
             if name not in ("protocols", "is_active"):
                 field.widget.attrs["class"] = "input mt-1"
@@ -144,8 +155,10 @@ class OfferForm(forms.ModelForm):
 
 @lab_only
 def offer_list(request):
-    offers = (Offer.objects.for_user(request.user).prefetch_related("protocols")
-              .annotate(objednavek=Count("requests")))
+    offers = list(Offer.objects.for_user(request.user).select_related("focus")
+                  .prefetch_related("protocols").annotate(objednavek=Count("requests")))
+    for offer in offers:
+        offer.testy = offer.tests()
     return render(request, "booking/offers.html", {
         "steps": booking_steps(request),"offers": offers})
 
@@ -154,7 +167,8 @@ def offer_list(request):
 def offer_edit(request, pk=None):
     offer = (get_object_or_404(Offer.objects.for_user(request.user), pk=pk) if pk
              else Offer(organization=_org(request)))
-    form = OfferForm(request.POST or None, instance=offer)
+    form = OfferForm(request.POST or None, instance=offer,
+                     focuses=Sport.objects.for_user(request.user).order_by("name"))
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, f"Uloženo: {offer.name}.")

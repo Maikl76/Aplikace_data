@@ -222,7 +222,7 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
 
     url = reverse("colleague_access", args=[laborant.pk])
     assert _client(laborant).get(url).status_code == 403
-    assert "Rozsah dat: sporty, týmy a jména" in client.get(url).content.decode()
+    assert "Rozsah dat: sporty a zaměření, týmy a jména" in client.get(url).content.decode()
     client.post(url, {"role": Role.LAB, "rozsah": "sporty", "sporty": [lab["hokej"].pk],
                       "metodiky": "vse", "names": "on", "measure": "on", "reports_draft": "on",
                       "akce": "ulozit"})

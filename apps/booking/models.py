@@ -39,6 +39,14 @@ class Offer(OrgScopedModel):
     protocols = models.ManyToManyField("catalog.Protocol", verbose_name="testy", blank=True,
                                        related_name="offers",
                                        help_text="Které testy se po schválení založí.")
+    # Vazba vede jen odsud: nabídka ukazuje na zaměření z Metodiky testování,
+    # zaměření ani baterie o objednávkách nic nevědí (related_name="+").
+    # Bez objednávek tak všechno ostatní funguje stejně.
+    focus = models.ForeignKey(
+        "subjects.Sport", verbose_name="zaměření", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="+",
+        help_text="Nepovinné. Klient, který neuvede sport, dostane toto zaměření; když u "
+                  "položky nejsou vybrané testy, měří se podle baterie zaměření.")
     order = models.PositiveSmallIntegerField("pořadí", default=0)
     is_active = models.BooleanField("nabízet", default=True)
 
@@ -49,6 +57,22 @@ class Offer(OrgScopedModel):
 
     def __str__(self):
         return f"{self.name} ({self.price} Kč)"
+
+    def battery(self, category: str = ""):
+        """Baterie zaměření, podle které se položka měří (jen bez ručně vybraných testů)."""
+        if self.focus_id is None or list(self.protocols.all()):
+            return None
+        from apps.catalog.models import TestBattery
+
+        return TestBattery.for_sport(self.focus_id, category)
+
+    def tests(self, category: str = "") -> list:
+        """Testy položky: vybrané ručně, jinak baterie zaměření (pro kategorii)."""
+        chosen = list(self.protocols.all())
+        if chosen:
+            return chosen
+        battery = self.battery(category)
+        return battery.protocols() if battery else []
 
 
 class Slot(OrgScopedModel):
@@ -203,11 +227,25 @@ class BookingRequest(OrgScopedModel):
     def protocols(self) -> list:
         seen, out = set(), []
         for offer in self.offers.prefetch_related("protocols"):
-            for protocol in offer.protocols.all():
+            for protocol in offer.tests(self.category):
                 if protocol.pk not in seen:
                     seen.add(protocol.pk)
                     out.append(protocol)
         return out
+
+    def focus(self):
+        """Zaměření z objednaných položek (balíčky první) – pro klienta, který neuvedl sport."""
+        for offer in self.offers.select_related("focus"):
+            if offer.focus_id:
+                return offer.focus
+        return None
+
+    def battery(self):
+        """Baterie, podle které se měří objednaná položka bez ručně vybraných testů."""
+        for offer in self.offers.all():
+            if battery := offer.battery(self.category):
+                return battery
+        return None
 
 
 class Participant(models.Model):

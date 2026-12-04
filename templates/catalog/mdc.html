@@ -5,7 +5,7 @@
 {% include "catalog/_tabs.html" with tab="mdc" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <div class="eyebrow">Nastavení testování</div>
+    <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">MDC u ukazatelů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">MDC je nejmenší změna, kterou měření odliší od své chyby. Bez ní zpráva u opakovaného měření neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření. Každá hodnota potřebuje zdroj: citaci, nebo vlastní reliability studii (kdy, kolik osob) – tu aplikace spočítá sama z opakovaných měření („spočítat z dat“ u ukazatele). SWC je nejmenší prakticky významná změna, nepovinná.</p>
   </div>
@@ -29,7 +29,7 @@
             <td><input name="zdroj_{{ r.metric.pk }}" value="{{ r.metric.mdc_source }}" maxlength="300" class="input text-sm py-1" placeholder="citace, nebo vlastní reliabilita (kdy, n)" {% if not r.editable %}readonly{% endif %}></td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Sporty a baterie).</td></tr>
+          <tr><td colspan="5" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
         {% endfor %}
       </tbody>
     </table>

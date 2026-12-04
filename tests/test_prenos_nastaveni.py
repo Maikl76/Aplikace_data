@@ -59,7 +59,7 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
     data = _balicek()
     assert data["meta"]["instance"] and data["meta"]["organizace"] == ["ftvs"]
     assert data["sporty"] == [{"organizace": "ftvs", "code": "florbal", "name": "Florbal",
-                               "season_start_month": 9}]
+                               "kind": "sport", "season_start_month": 9}]
     assert data["tymy"] == [{"organizace": "ftvs", "sport": "florbal", "name": "Ženy A"}]
     assert data["baterie"][0]["retest_weeks"] == 12
     assert data["nabidka"][0]["name"] == "Silová diagnostika" and data["nabidka"][0]["testy"] == ["cmj"]

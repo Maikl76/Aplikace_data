@@ -35,7 +35,7 @@ class ProtocolAdmin(admin.ModelAdmin):
     inlines = [ProtocolMetricInline]
 
     def add_view(self, request, form_url="", extra_context=None):
-        """Nový test se pohodlněji zakládá v aplikaci (Sporty a testy → Testy)."""
+        """Nový test se pohodlněji zakládá v aplikaci (Metodika testování → Testy)."""
         return redirect("test_new")
 
 
@@ -117,7 +117,7 @@ class BatteryItemInline(admin.TabularInline):
 
 @admin.register(TestBattery)
 class TestBatteryAdmin(admin.ModelAdmin):
-    """Pohodlněji se baterie upravují v aplikaci (Sporty a testy); tady pro úplnost."""
+    """Pohodlněji se baterie upravují v aplikaci (Metodika testování); tady pro úplnost."""
 
     list_display = ("sport", "category", "name")
     list_filter = ("sport",)

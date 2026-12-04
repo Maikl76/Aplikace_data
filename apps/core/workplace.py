@@ -60,11 +60,12 @@ def workplace_steps(user) -> list[dict]:
              (f"{colleagues} účtů kolegů." if colleagues else
               "Zatím jen vy. Každý kolega má mít vlastní účet s rolí."),
              url=reverse("colleagues"), button="Kolegové", admin_only=True),
-        step(2, "Sporty a baterie", bool(sports) and not sports_without,
-             (f"{len(sports) - len(sports_without)} z {len(sports)} sportů má baterii testů."
-              + (" Bez baterie se testovací den nepředvyplní." if sports_without else "")
-              if sports else "Založte sport a jeho baterii: které testy se měří a v jakém pořadí."),
-             url=reverse("sport_list"), button="Sporty a testy"),
+        step(2, "Zaměření a baterie", bool(sports) and not sports_without,
+             (f"{len(sports) - len(sports_without)} z {len(sports)} sportů a zaměření má baterii "
+              "testů." + (" Bez baterie se testovací den nepředvyplní." if sports_without else "")
+              if sports else "Založte sport nebo jiné zaměření a jeho baterii: které testy se "
+                             "měří a v jakém pořadí."),
+             url=reverse("sport_list"), button="Metodika testování"),
         step(3, "Testy a klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],
              button=keys["button"]),
         step(4, "MDC u klíčových ukazatelů", bool(key_metrics) and not no_mdc,
@@ -132,7 +133,7 @@ def pending_count(user) -> int:
 def settings_sections(user) -> list[dict]:
     """Kategorie nastavení: kam co patří, stav z dat a tlačítko přímo tam."""
     from apps.catalog.models import ImportProfile, Questionnaire
-    from apps.catalog.steps import catalog_status
+    from apps.catalog.steps import catalog_status, sports_count
     from apps.evidence.models import Article
     from apps.genetics.setup_views import setup_steps as genetics_steps
     from apps.subjects.models import Team
@@ -162,10 +163,10 @@ def settings_sections(user) -> list[dict]:
                 "U každého účtu správce nastaví, na co vidí (sporty, jména, genetika) a co smí.",
                 url=reverse("workplace_org"), button="Pracoviště a týmy", admin_only=True,
                 links=[("Kolegové a přístupy", reverse("colleagues"))]),
-        section("Sporty a baterie testů",
-                f"{len(c['sports'])} sportů, {len(c['sports']) - len(c['sports_without'])} "
+        section("Zaměření a baterie testů",
+                f"{sports_count(c['sports'])}; {len(c['sports']) - len(c['sports_without'])} "
                 "s baterií testů.",
-                url=reverse("sport_list"), button="Sporty a baterie"),
+                url=reverse("sport_list"), button="Zaměření a baterie"),
         section("Testy a ukazatele",
                 f"{len(c['protocols'])} testů v bateriích; {len(c['key_metrics']) - len(c['no_mdc'])} "
                 f"z {len(c['key_metrics'])} klíčových ukazatelů má MDC.",

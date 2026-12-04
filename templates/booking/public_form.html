@@ -94,7 +94,7 @@
                 <strong>{{ o.name }}</strong><span class="cena">{{ o.price }} Kč</span>
               </span>
               {% if o.description %}<span class="block text-sm text-2 mt-0.5">{{ o.description }}</span>{% endif %}
-              <span class="block text-xs text-muted mt-1">{% for p in o.protocols.all %}{{ p.name }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if o.duration_min %} · asi {{ o.duration_min }} min{% endif %}</span>
+              <span class="block text-xs text-muted mt-1">{% for p in o.testy %}{{ p.name }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if o.duration_min %} · asi {{ o.duration_min }} min{% endif %}</span>
             </span>
           </label>
         {% endfor %}

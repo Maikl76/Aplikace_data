@@ -110,7 +110,7 @@ def test_stranka_a_csv(tym):
 def test_bez_baterie_poradi(db, client):
     org = Organization.objects.create(name="FTVS", short_name="ftvs")
     client.force_login(User.objects.create(username="x", organization=org, role=Role.LAB))
-    assert "Sporty a testy" in client.get("/tym/").content.decode()
+    assert "Metodika testování" in client.get("/tym/").content.decode()
 
 
 def test_sjednocene_obrazovky_se_vykresli(tym):

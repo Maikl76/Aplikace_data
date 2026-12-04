@@ -76,8 +76,10 @@ def _org(obj) -> str | None:
 def _sport(sport) -> dict | None:
     if sport is None:
         return None
-    return {"code": sport.code, "name": sport.name,
-            "organizace": sport.organization.short_name}
+    out = {"code": sport.code, "name": sport.name, "organizace": sport.organization.short_name}
+    if not sport.is_sport:      # jiné zaměření; u sportu se druh nepíše (starší soubory beze změny)
+        out["druh"] = sport.kind
+    return out
 
 
 def _article_key(article) -> dict:
@@ -195,9 +197,10 @@ def export_catalog() -> dict:
         # Nabídka testování pro objednávky (položky a ceny) – termíny ne, ty jsou provoz.
         "nabidka": [
             {"organizace": _org(o), **_plain(o),
-             "testy": sorted({p.code for p in o.protocols.all()})}
-            for o in Offer.objects.select_related("organization").prefetch_related("protocols")
-            .order_by("order", "name")
+             "testy": sorted({p.code for p in o.protocols.all()}),
+             **({"zamereni": _sport(o.focus)} if o.focus_id else {})}
+            for o in Offer.objects.select_related("organization", "focus__organization")
+            .prefetch_related("protocols").order_by("order", "name")
         ],
         # Pokyny pro jazykový model k variantám zprávy (AI zprávy → Pokyny).
         "styly_zprav": _report_styles(),
@@ -278,8 +281,9 @@ class _Importer:
         if not data:
             return None
         org = self.org(data["organizace"])
-        sport, _ = Sport.objects.get_or_create(organization=org, code=data["code"],
-                                               defaults={"name": data["name"]})
+        sport, _ = Sport.objects.get_or_create(
+            organization=org, code=data["code"],
+            defaults={"name": data["name"], "kind": data.get("druh", Sport.Kind.SPORT)})
         return sport
 
     def count(self, label, key):
@@ -427,8 +431,11 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         org = imp.org(item["organizace"])
         if org is None:
             continue
+        values = _data_fields(item, "name", "testy", "zamereni")
+        if "zamereni" in item:          # starší soubory zaměření nemají – vazbu nechat být
+            values["focus"] = imp.sport(item["zamereni"])
         offer = imp.upsert("nabídka objednávek", Offer, {"organization": org, "name": item["name"]},
-                           _data_fields(item, "name", "testy"))
+                           values)
         if "testy" in item:
             offer.protocols.set(Protocol.objects.filter(code__in=item["testy"]))
 

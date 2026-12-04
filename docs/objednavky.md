@@ -13,6 +13,26 @@ Návod k ovládání je v aplikaci: **O aplikaci → Objednávky od klientů**.
 2. **Volné termíny** – *Objednávky → Volné termíny*: vypsat hromadně.
 3. **Odkaz** na formulář dát na web, do e-mailu, na plakát.
 
+## Zaměření u položky nabídky (rekreanti)
+
+Položka nabídky může nepovinně ukazovat na **zaměření** z Metodiky testování
+(např. balíček „Kondice pro rekreanty“ → zaměření *Kondice a zdraví*):
+
+- klient, který ve formuláři **neuvede sport**, dostane po schválení toto
+  zaměření (nový i dříve založený sportovec bez zaměření); uvedený sport má
+  přednost;
+- položka **bez zaškrtnutých testů** se měří podle **baterie zaměření** (pro
+  kategorii z objednávky, jinak baterie celého zaměření). Testy se tak
+  udržují na jednom místě – změna baterie v Metodice testování se hned
+  projeví i v nabídce, ve formuláři pro klienty a v testovacím dni;
+- zaškrtnuté testy mají přednost před baterií.
+
+**Objednávky jsou nezávislé.** Vazba vede jen z nabídky na zaměření;
+zaměření, baterie ani nic jiného v aplikaci o objednávkách neví. Když se
+objednávky nebudou používat (žádná nabídka, žádné termíny), všechno ostatní
+funguje stejně. Smazání zaměření nabídku nesmaže, jen ji od zaměření odpojí
+(v seznamu nabídky se pak ukáže „bez testů“).
+
 ## Pro IT: co musí být vidět z internetu
 
 Aplikace jinak může běžet jen ve fakultní síti. Z internetu stačí zpřístupnit:

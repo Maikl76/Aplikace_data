@@ -76,6 +76,8 @@ def _initial(post) -> dict:
 def _offers(org):
     offers = list(Offer.objects.filter(organization=org, is_active=True)
                   .prefetch_related("protocols"))
+    for offer in offers:
+        offer.testy = offer.tests()          # vybrané testy, jinak baterie zaměření
     return ([o for o in offers if o.kind == Offer.Kind.PACKAGE],
             [o for o in offers if o.kind == Offer.Kind.TEST])
 

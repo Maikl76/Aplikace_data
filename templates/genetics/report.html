@@ -33,7 +33,7 @@
 
 <table>
   <tr><th style="width:35%">Sportovec</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
-  <tr><th>Sport</th><td>{{ subject.sport|default:"—" }}</td></tr>
+  <tr><th>{{ subject.sport.kind_label|default:"Sport" }}</th><td>{{ subject.sport|default:"—" }}</td></tr>
   <tr><th>Pohlaví / věk</th><td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let{% endif %}</td></tr>
   <tr><th>Panel</th><td>{{ c.panel.nazev }} (v{{ c.panel.verze }}){% if c.panel.laborator %} · {{ c.panel.laborator }}{% endif %}</td></tr>
   <tr><th>Vzorek</th><td>{% if c.vzorek.odber_txt %}odběr {{ c.vzorek.odber_txt }} · {% endif %}{% if c.vzorek.vysledek_txt %}výsledek {{ c.vzorek.vysledek_txt }} · {% endif %}{% if c.vzorek.reference %}ref. {{ c.vzorek.reference }} · {% endif %}příslušnost výsledku ověřena{% if c.vzorek.overil %} ({{ c.vzorek.overil }}){% endif %}</td></tr>

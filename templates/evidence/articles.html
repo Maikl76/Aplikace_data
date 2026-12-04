@@ -28,7 +28,7 @@
   <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
     <label class="block sm:col-span-2"><span class="text-xs text-2">Hledat</span>
       <input name="q" value="{{ f.q }}" class="input mt-1" placeholder="název, autor, časopis, DOI, hlavní zjištění, štítek…"></label>
-    <label class="block"><span class="text-xs text-2">Sport</span>
+    <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
       <select name="sport" class="input mt-1" @change="$el.form.requestSubmit()">
         <option value="">všechny</option>
         {% for s in sports %}<option value="{{ s.pk }}" {% if f.sport == s.pk|stringformat:"d" %}selected{% endif %}>{{ s.name }}{% if s.n_clanku %} ({{ s.n_clanku }}){% endif %}</option>{% endfor %}

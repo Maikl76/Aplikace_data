@@ -37,9 +37,9 @@
         {% endif %}
       </select>
     </label>
-    <p class="text-xs text-muted mt-1">Sada předvyplní testy a jejich pořadí, zaškrtnutí jde pak libovolně upravit. Baterie sportů se nastavují ve <a class="link" href="{% url 'sport_list' %}">Sportech a testech</a>.</p>
+    <p class="text-xs text-muted mt-1">Sada předvyplní testy a jejich pořadí, zaškrtnutí jde pak libovolně upravit. Baterie sportů a zaměření se nastavují v <a class="link" href="{% url 'sport_list' %}">Metodice testování</a>.</p>
     {% if setup.subject and setup.sport_name and not setup.sady_own %}
-      <p class="text-xs mt-1" style="color: var(--warn)">Sport {{ setup.sport_name }} zatím nemá baterii testů – <a class="link" href="{% url 'sport_list' %}">nastavit</a>.</p>
+      <p class="text-xs mt-1" style="color: var(--warn)">„{{ setup.sport_name }}“ zatím nemá baterii testů – <a class="link" href="{% url 'sport_list' %}">nastavit</a>.</p>
     {% endif %}
     {% for note in setup.notes %}<p class="text-xs text-muted mt-1">{{ note }}</p>{% endfor %}
   </div>
@@ -65,7 +65,7 @@
         </div>
       </div>
     {% empty %}
-      <p class="text-sm text-muted">V katalogu pracoviště zatím nejsou žádné aktivní testy – založte je ve <a class="link" href="{% url 'sport_list' %}">Sportech a testech</a>.</p>
+      <p class="text-sm text-muted">V katalogu pracoviště zatím nejsou žádné aktivní testy – založte je v <a class="link" href="{% url 'sport_list' %}">Metodice testování</a>.</p>
     {% endfor %}
   </div>
 </div>

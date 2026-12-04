@@ -54,8 +54,8 @@ GROUPS = [
          "Vydání, upozornění, předání lékaři, nová verze. Vydává správce nebo metodik sportu."),
     ]),
     ("Nastavení", [
-        ("settings_sports", "Sporty a baterie, normy, pravidla, dotazníky, interní reference",
-         "Pro sporty v rozsahu účtu."),
+        ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference",
+         "Pro sporty a zaměření v rozsahu účtu."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
          "Pro metodiky měření (rodiny testů) v rozsahu účtu."),
         ("exports", "Exporty dat", "CSV týmového přehledu, výzkumný export."),
@@ -95,7 +95,7 @@ REASONS = {
     "subjects_edit": "Údaje sportovců upravuje jen účet s tímto oprávněním.",
     "reports_draft": "Koncepty zpráv tvoří jen účet s tímto oprávněním.",
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
-    "settings_sports": "Sporty, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
+    "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
                        "metodik sportu.",
     "settings_tests": "Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik měření.",
     "exports": "Exporty dat smí jen účet s tímto oprávněním.",
@@ -289,7 +289,7 @@ def scope_text(user) -> str:
 
 
 class Responsibility:
-    """Kdo (metodik) odpovídá za který sport a metodiku – pro stránky Sporty a Testy."""
+    """Kdo (metodik) odpovídá za které zaměření a metodiku – pro stránky Zaměření a baterie a Testy."""
 
     def __init__(self, organization):
         from .models import User
@@ -434,9 +434,9 @@ AREAS = [
     ("objednavky", "Objednávky klientů",
      "Žádosti o testování z veřejného formuláře – kontakty a zdravotní údaje klientů.",
      ["bookings"]),
-    ("nastaveni", "Nastavení testování a data",
-     "Sporty, baterie, normy a pravidla pro sporty v rozsahu; testy a MDC pro vybrané metodiky "
-     "měření; knihovna článků; exporty dat.",
+    ("nastaveni", "Metodika testování a data",
+     "Zaměření, baterie, normy a pravidla pro sporty a zaměření v rozsahu; testy a MDC pro "
+     "vybrané metodiky měření; knihovna článků; exporty dat.",
      ["settings_sports", "settings_tests", "articles", "exports"]),
 ]
 

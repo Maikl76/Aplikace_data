@@ -309,9 +309,9 @@ class Norm(CatalogModel):
 
     metric = models.ForeignKey(MetricDef, verbose_name="metrika", on_delete=models.CASCADE,
                                related_name="norms")
-    sport = models.ForeignKey("subjects.Sport", verbose_name="sport", on_delete=models.CASCADE,
-                              null=True, blank=True,
-                              help_text="Prázdné = platí napříč sporty.")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, null=True, blank=True,
+                              help_text="Prázdné = obecná norma pro všechny sporty i zaměření.")
     sex = models.CharField("pohlaví", max_length=1, blank=True,
                            choices=[("F", "Žena"), ("M", "Muž")],
                            help_text="Prázdné = obě pohlaví.")
@@ -509,17 +509,19 @@ class DeviceFormat(CatalogModel):
 
 class TestBattery(OrgScopedModel):
     """
-    Baterie testů: které protokoly se u sportu (případně kategorie) měří
-    a v jakém pořadí. Nový testovací den se podle ní předvyplní.
+    Baterie testů: které protokoly se u sportu nebo jiného zaměření
+    (případně kategorie) měří a v jakém pořadí. Nový testovací den se podle
+    ní předvyplní.
 
     Odebrání testu z baterie nemaže žádná naměřená data – změní jen to,
     co se bude nabízet příště.
     """
 
-    sport = models.ForeignKey("subjects.Sport", verbose_name="sport", on_delete=models.CASCADE,
-                              related_name="batteries")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, related_name="batteries")
     category = models.CharField("kategorie", max_length=60, blank=True,
-                                help_text="Např. „dorost“. Prázdné = platí pro celý sport.")
+                                help_text="Např. „dorost“. Prázdné = platí pro celý sport "
+                                          "nebo zaměření.")
     name = models.CharField("název", max_length=120, blank=True)
     note = models.TextField("poznámka", blank=True)
     retest_weeks = models.PositiveSmallIntegerField(
@@ -544,16 +546,24 @@ class TestBattery(OrgScopedModel):
         return [item.protocol for item in self.items.select_related("protocol")]
 
     @classmethod
-    def for_subject(cls, subject):
-        """Baterie pro sport a kategorii sportovce; když pro kategorii není, tak pro sport."""
-        if not subject.sport_id:
+    def for_sport(cls, sport, category: str = ""):
+        """Baterie zaměření pro kategorii; když pro kategorii není, tak pro celé zaměření."""
+        if sport is None:
             return None
-        qs = cls.objects.filter(sport_id=subject.sport_id)
-        if subject.category:
-            exact = qs.filter(category__iexact=subject.category).first()
+        sport_id = getattr(sport, "pk", sport)
+        qs = cls.objects.filter(sport_id=sport_id)
+        if category:
+            exact = qs.filter(category__iexact=category).first()
             if exact:
                 return exact
         return qs.filter(category="").first()
+
+    @classmethod
+    def for_subject(cls, subject):
+        """Baterie pro zaměření (sport) a kategorii sportovce."""
+        if not subject.sport_id:
+            return None
+        return cls.for_sport(subject.sport_id, subject.category)
 
 
 class BatteryItem(models.Model):

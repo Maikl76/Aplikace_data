@@ -135,6 +135,9 @@ DEMO_BATTERIES = [
 
 
 
+# Jiné zaměření pro rekreanty: (kód, název, testy baterie v pořadí).
+DEMO_FOCUS = ("kondice", "Kondice a zdraví", ["bodycomp", "grip", "cmj", "sls"])
+
 # Ukázková nabídka pro objednávky: (druh, název, cena, minut, testy, popis)
 DEMO_OFFERS = [
     ("balicek", "Silová diagnostika", 1500, 60, ["cmj", "sj", "imtp"],
@@ -206,6 +209,16 @@ class Command(BaseCommand):
             for order, code in enumerate(codes, start=1):
                 BatteryItem.objects.get_or_create(battery=battery, protocol=protocols[code],
                                                   defaults={"order": order})
+
+        # Jiné zaměření bez sportu (rekreanti) s vlastní baterií; sportovce mu ukázka
+        # nepřiděluje – klient ho dostane z ukázkového balíčku v objednávkách.
+        focus, _ = Sport.objects.get_or_create(
+            organization=org, code=DEMO_FOCUS[0],
+            defaults={"name": DEMO_FOCUS[1], "kind": Sport.Kind.OTHER})
+        battery, _ = TestBattery.objects.get_or_create(organization=org, sport=focus, category="")
+        for order, code in enumerate(DEMO_FOCUS[2], start=1):
+            BatteryItem.objects.get_or_create(battery=battery, protocol=protocols[code],
+                                              defaults={"order": order})
 
         today = timezone.localdate()
         created = 0
@@ -301,6 +314,13 @@ class Command(BaseCommand):
                 offer = Offer.objects.create(organization=org, kind=kind, name=name, price=price,
                                              duration_min=minutes, order=order, description=text)
                 offer.protocols.set([protocols[c] for c in codes if c in protocols])
+            # Balíček pro rekreanty bez vybraných testů: měří se podle baterie zaměření.
+            if focus := Sport.objects.filter(organization=org, code=DEMO_FOCUS[0]).first():
+                Offer.objects.create(
+                    organization=org, kind=Offer.Kind.PACKAGE, name=DEMO_FOCUS[1], price=1200,
+                    duration_min=60, order=len(DEMO_OFFERS), focus=focus,
+                    description="Pro rekreanty bez sportu: složení těla, síla stisku, výskok "
+                                "a stabilita – testy podle baterie zaměření.")
 
         if not Slot.objects.filter(organization=org, start__gt=timezone.now()).exists():
             tz = timezone.get_current_timezone()

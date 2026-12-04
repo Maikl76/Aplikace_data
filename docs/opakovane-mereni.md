@@ -7,7 +7,7 @@ plyne z dat.
 
 ## Odkud se bere termín
 
-1. **Interval u baterie testů** (Sporty a testy → baterie → *Opakování po
+1. **Interval u baterie testů** (Metodika testování → baterie → *Opakování po
    N týdnech*). Platí pro všechny sportovce sportu (nebo kategorie), kteří
    nemají vlastní plán. Prázdné = bez plánu.
 2. **Plán u sportovce** (karta sportovce → Testovací dny → *Plán
