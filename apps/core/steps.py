@@ -29,6 +29,16 @@ def next_step(steps):
     return (required or pending or [None])[0]
 
 
+def arrow_class(count: int) -> str:
+    """
+    Od které šířky jsou kroky vedle sebe (šipka doprava) – musí sedět s grid_class.
+    Užší obrazovka má kroky pod sebou a šipku dolů.
+    """
+    if count < 2:
+        return ""
+    return "postup-od-md" if count == 4 else "postup-od-sm"
+
+
 def grid_class(count: int) -> str:
     """Třídy mřížky pro daný počet kroků (celé řetězce, aby je našel Tailwind)."""
     return {

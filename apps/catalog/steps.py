@@ -107,7 +107,7 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
               "ní se testovací den nepředvyplní." if sports else "Které testy se u sportu "
                                                                  "a zaměření měří a v jakém "
                                                                  "pořadí."),
-             url=reverse("sport_list"), button="Sestavit baterie",
+             url=reverse("test_list"), button="Sestavit baterie",
              count=len(without) or None),
         step(3, "Klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],
              button=keys["button"], count=keys["count"]),

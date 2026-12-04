@@ -539,3 +539,42 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
   .ml-tab { transition: none; }
   .ml-tab.ml-aktivni { transform: none; }
 }
+
+/* --- Kroky postupu: šipky mezi kroky ---------------------------------------------------
+   Kroky pod sebou (úzká obrazovka): šipka dolů v mezeře nad kartou. Kroky vedle sebe
+   (od šířky podle počtu kroků, třída postup-od-sm / postup-od-md z apps/core/steps.py): šipka
+   doprava v mezeře před kartou: bílá šipka v plném kolečku, za hotovým krokem zeleném.
+   Jen ozdoba – čtečka
+   ji nečte (prázdný obsah, šipka je maska). */
+.postup-kroky {
+  --sipka: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h13M12.5 6l6 6-6 6'/%3E%3C/svg%3E");
+}
+.postup-krok { position: relative; }
+.postup-kroky > .postup-krok + .postup-krok::before,
+.postup-kroky > .postup-krok + .postup-krok::after {
+  content: ""; position: absolute; left: 50%; top: -.375rem;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+.postup-kroky > .postup-krok + .postup-krok::before {
+  z-index: 1; width: 1.35rem; height: 1.35rem; border-radius: 999px;
+  background: var(--accent); border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .18);
+}
+.postup-kroky > .postup-krok + .postup-krok::after {
+  z-index: 2; width: .74rem; height: .74rem; background: #fff;
+  -webkit-mask: var(--sipka) center / contain no-repeat;
+  mask: var(--sipka) center / contain no-repeat;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.postup-kroky > .postup-krok-hotovo + .postup-krok::before { background: var(--good); }
+@media (min-width: 640px) {
+  .postup-kroky.postup-od-sm > .postup-krok + .postup-krok::before,
+  .postup-kroky.postup-od-sm > .postup-krok + .postup-krok::after { left: -.375rem; top: 50%; }
+  .postup-kroky.postup-od-sm > .postup-krok + .postup-krok::after { transform: translate(-50%, -50%); }
+}
+@media (min-width: 768px) {
+  .postup-kroky.postup-od-md > .postup-krok + .postup-krok::before,
+  .postup-kroky.postup-od-md > .postup-krok + .postup-krok::after { left: -.375rem; top: 50%; }
+  .postup-kroky.postup-od-md > .postup-krok + .postup-krok::after { transform: translate(-50%, -50%); }
+}
+#za-postupem { display: block; scroll-margin-top: 5rem; }

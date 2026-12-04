@@ -185,7 +185,7 @@ def steps(context, steps, heading, may_act=True, compact=False, done_label="vše
     from django.utils.http import urlencode
 
     from apps.core.models import Role
-    from apps.core.steps import grid_class, next_step
+    from apps.core.steps import arrow_class, grid_class, next_step
 
     request = context.get("request")
     user = getattr(request, "user", None)
@@ -194,9 +194,15 @@ def steps(context, steps, heading, may_act=True, compact=False, done_label="vše
     if remark and request is not None:
         remark_url = reverse("remark_new") + "?" + urlencode(
             {"stranka": request.get_full_path(), "oddil": heading})
-    return {"steps": steps, "next_step": next_step(steps), "heading": heading,
+    # Tlačítko na právě otevřenou stránku by ji jen znovu načetlo (a vypadalo, že nic
+    # nedělá) – skočí místo toho na obsah pod postupem.
+    path = request.path if request is not None else None
+    shown = [{**s, "here": bool(s.get("url")) and "#" not in s["url"]
+              and s["url"].split("?")[0] == path} for s in steps]
+    return {"steps": shown, "next_step": next_step(shown), "heading": heading,
             "may_act": may_act, "compact": compact, "done_label": done_label, "intro": intro,
-            "is_admin": is_admin, "grid": grid_class(len(steps)), "remark_url": remark_url}
+            "is_admin": is_admin, "grid": grid_class(len(steps)),
+            "arrows": arrow_class(len(steps)), "remark_url": remark_url}
 
 
 @register.filter

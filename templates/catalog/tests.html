@@ -8,6 +8,9 @@
     <h1 class="text-2xl font-semibold">Testy</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Co se v laboratoři měří: počet pokusů, pauza,
       RPE a metriky. Zadávací formulář vznikne z nastavení sám. Úpravy nemění nic z toho, co už je naměřené.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl"><strong>Baterie:</strong> test do baterie zařadíte
+      v <em>upravit → Do kterých baterií</em> (sloupec <em>V bateriích</em> ukazuje, kde už je); pořadí
+      testů v baterii a přidání dalšího testu jsou v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</p>
   </div>
   {% if can_edit %}<a href="{% url 'test_new' %}" class="btn btn-primary">{% icon "plus" %}Nový test</a>{% endif %}
 </div>

@@ -2,6 +2,8 @@
 
 Aplikace vede uživatele kroky. Každý postup má stejný tvar: číslo nebo
 fajfka, název, jedna věta co chybí, tlačítko, a vpravo nahoře *Další krok*.
+Mezi kroky jsou **šipky** (vedle sebe doprava, na úzké obrazovce pod sebou
+dolů; za hotovým krokem zelená), aby bylo hned vidět, že jde o postup.
 Kdo se naučí jednu část, umí všechny.
 
 ## Zásady
@@ -13,7 +15,11 @@ Kdo se naučí jednu část, umí všechny.
   (`apps/core/templatetags/ui.py`, šablona `templates/core/_steps.html`);
   krok je slovník z `apps/core/steps.py` (`step(...)`, `next_step(...)`).
   Tlačítka se ukážou jen tomu, kdo smí jednat (`may_act`); krok
-  `admin_only` ukáže ostatním „nastavuje správce“.
+  `admin_only` ukáže ostatním „nastavuje správce“. Tlačítko, které vede na
+  právě otevřenou stránku, ji znovu nenačítá, ale skočí na obsah pod
+  postupem (kotva `#za-postupem`). Šipky kreslí CSS (`.postup-kroky`
+  v `static/css/app.css`); od které šířky jsou kroky vedle sebe, říká
+  `arrow_class` a musí sedět s `grid_class`.
 - **Připomínka u každého postupu.** Odkaz *Připomínka* v hlavičce kroků
   (a tlačítko dole v menu) otevře formulář s předvyplněnou stránkou
   a krokem. Správce připomínky vyřizuje v menu *Připomínky* s odpovědí;
