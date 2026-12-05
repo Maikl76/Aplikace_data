@@ -55,7 +55,10 @@ SECTION_RULES = [
     (r"^/genetika/nastaveni/", None, "manage"),
     (r"^/zpravy/ai/", None, "manage"),
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
-    (r"^/nastaveni/(mdc|import|popisy)/", WRITE, "settings_tests"),
+    # MDC a SWC: hodnotu pro sport zapisuje metodik sportu, obecnou metodik druhu testu –
+    # rozhoduje pohled (apps.catalog.thresholds.may_decide), tady jen „nastavení testů
+    # nebo sportů“ (may_propose) ve formulářích
+    (r"^/nastaveni/(import|popisy)/", WRITE, "settings_tests"),
     (r"^/nastaveni/(normy|pravidla|dotazniky|reference)/", WRITE, "settings_sports"),
     (r"^/sporty/testy/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),

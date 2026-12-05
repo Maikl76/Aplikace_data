@@ -50,7 +50,7 @@ def test_spravce_prida_hodnotu_pro_skupinu_a_nahradi_ji_s_oduvodnenim(lab):  # n
     metric, admin = lab["metric"], lab["admin"]
     client = _client(admin)
     page = client.get(_url(metric)).content.decode()
-    assert "obecná – všichni" in page and "vy můžete rozhodovat" in page
+    assert "obecná – všichni" in page and "rozhodujete vy" in page
     assert "Navrhnout z literatury" in page
 
     client.post(_url(metric), _form(lab, platna="1"))
@@ -92,24 +92,73 @@ def test_nahradit_predvyplni_skupinu(lab):  # noqa: F811
     assert 'name="age_min" inputmode="numeric" value="15"' in page
 
 
-def test_kolega_jen_navrhuje_laborant_nic(lab):  # noqa: F811
-    org, metric = lab["org"], lab["metric"]
+def _sport_methodologist(lab, username, sport):  # noqa: F811
+    user = User.objects.create(username=username, first_name="Eva", last_name="Metodická",
+                               organization=lab["org"], role=Role.METHODOLOGIST)
+    access.grant(user, configured=True, all_sports=False)
+    user.access.sports.set([sport])
+    access.forget(user)
+    return user
+
+
+def test_metodik_sportu_pracuje_pro_svuj_sport(lab):  # noqa: F811
+    """Eva odpovídá jen za florbal: v MDC pracuje pro florbal a obecnou hodnotu nemění."""
+    metric, florbal = lab["metric"], lab["florbal"]
+    eva = _sport_methodologist(lab, "eva", florbal)
+    client = _client(eva)
+    page = client.get(_url(metric)).content.decode()
+    assert "Pro sport Florbal teď platí" in page and "tady rozhodujete vy" in page
+    assert "Pro sport Florbal zatím vlastní hodnota není – platí obecná." in page
+    assert "Co tu doplníte, platí pro <strong>sport Florbal</strong>" in page
+    assert "Obecné hodnoty (všichni)" not in page                 # obecnou nevybírá
+    assert "všechny sporty (obecná hodnota)" not in page and "Hokej" not in page
+    assert f'<option value="{florbal.pk}" selected>' in page
+    general_row = page.split('data-platne="mdc"')[1].split("</tr>")[1]
+    assert "jen ke čtení" in general_row
+
+    client.post(_url(metric), _form(lab, platna="1"))             # sport = florbal
+    record = ChangeThreshold.objects.get(metric=metric, sport=florbal)
+    assert record.status == Status.ACTIVE and record.decided_by == eva
+    page = client.get(_url(metric)).content.decode()
+    assert "hodnota pro sport Florbal" in page
+
+    # obecnou hodnotu ani jiný sport nezadá
+    for extra in ({"sport": ""}, {"sport": lab["hokej"].pk}):
+        response = client.post(_url(metric), _form(lab, platna="1", value="1,5", **extra),
+                               follow=True)
+        assert "Vyberte sport ze svého rozsahu" in response.content.decode()
+    assert not ChangeThreshold.objects.filter(metric=metric, value=1.5).exists()
+    general = thresholds.propose(metric, "mdc", value=2.9, source_kind="literatura",
+                                 citation="obecný návrh")
+    response = client.post(_url(metric), {"akce": "prijmout", "zaznam": general.pk},
+                           follow=True)
+    assert "Tady jen navrhujete" in response.content.decode()
+    general.refresh_from_db()
+    assert general.status == Status.PROPOSED
+
+
+def test_obecnou_hodnotu_navrhne_kdo_neodpovida_za_druh_testu(lab):  # noqa: F811
+    org, metric = lab["org"], lab["metric"]                       # cmj_height = force plate
     spiro = User.objects.create(username="spiro", organization=org, role=Role.METHODOLOGIST)
     access.grant(spiro, configured=True, all_families=False, families=["spiro"])
     client = _client(spiro)
     page = client.get(_url(metric)).content.decode()
-    assert "vy můžete přidat návrh" in page and "Uložit a platí" not in page
-    client.post(_url(metric), _form(lab, platna="1"))
-    proposal = ChangeThreshold.objects.get(metric=metric, sport=lab["florbal"])
+    assert "Obecné hodnoty (všichni)" in page and "vy můžete přidat návrh" in page
+    client.post(_url(metric), _form(lab, platna="1", sport=""))
+    proposal = ChangeThreshold.objects.get(metric=metric, sport=None, value=2.1)
     assert proposal.status == Status.PROPOSED and proposal.proposed_by == spiro
     response = client.post(_url(metric), {"akce": "prijmout", "zaznam": proposal.pk}, follow=True)
-    assert "Rozhoduje metodik odpovědný" in response.content.decode()
+    assert "Tady jen navrhujete" in response.content.decode()
     proposal.refresh_from_db()
     assert proposal.status == Status.PROPOSED
+    # pro sport (má všechny sporty) rozhoduje jako metodik sportu
+    client.post(_url(metric), _form(lab, platna="1"))
+    assert ChangeThreshold.objects.get(metric=metric, sport=lab["florbal"]).status == Status.ACTIVE
 
     laborant = User.objects.create(username="lab", organization=org, role=Role.LAB)
     assert _client(laborant).get(_url(metric)).status_code == 200      # číst může
     assert _client(laborant).post(_url(metric), _form(lab)).status_code == 403
+    assert _client(laborant).post(reverse("mdc_settings"), {}).status_code == 403
 
 
 def test_spatne_vyplneny_formular(lab):  # noqa: F811

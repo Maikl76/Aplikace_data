@@ -2,7 +2,7 @@
 <div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3">
   <label class="block sm:col-span-2"><span class="text-xs text-2">Sport nebo zaměření</span>
     <select name="sport" class="input mt-1">
-      <option value="">všechny</option>
+      {% if allow_general %}<option value="">všechny sporty (obecná hodnota)</option>{% endif %}
       {% for s in sports %}<option value="{{ s.pk }}" {% if initial.sport == s.pk %}selected{% endif %}>{{ s.name }}{% if not s.is_sport %} ({{ s.kind_label|lower }}){% endif %}</option>{% endfor %}
     </select></label>
   <label class="block"><span class="text-xs text-2">Pohlaví</span>

@@ -67,6 +67,11 @@ class Sport(OrgScopedModel):
         """Nadpis u sportovce: „Sport“, nebo „Zaměření“."""
         return "Sport" if self.is_sport else "Zaměření"
 
+    @property
+    def phrase(self) -> str:
+        """„sport Atletika“ / „zaměření Kondice a zdraví“ – do vět s předložkou (pro, za)."""
+        return f"{self.kind_label.lower()} {self.name}"
+
 
 class Team(OrgScopedModel):
     name = models.CharField("název", max_length=120)

@@ -1,2 +1,5 @@
-{# Obecná MDC/SWC v přehledu: platná hodnota jen ke čtení (mění se na stránce ukazatele), chybějící jde doplnit. #}
-{% if value is not None %}<span class="tabular-nums font-medium">{{ value }}</span>{% elif r.editable %}<input name="{{ name }}_{{ r.metric.pk }}" value="" inputmode="decimal" class="input w-24 text-sm py-1" placeholder="doplnit">{% else %}<span class="text-muted">—</span>{% endif %}
+{# MDC/SWC v přehledu pro zvolený kontext: platná hodnota jen ke čtení (mění se na stránce ukazatele), chybějící jde doplnit; u sportu bez vlastní hodnoty i obecná pro informaci. #}
+{% if value is not None %}<span class="tabular-nums font-medium">{{ value }}</span>{% if sport %}<span class="block text-xs text-muted">{{ sport.name }}</span>{% endif %}
+{% else %}{% if r.editable %}<input name="{{ name }}_{{ r.metric.pk }}" value="" inputmode="decimal" class="input w-24 text-sm py-1" placeholder="doplnit">{% elif general is None %}<span class="text-muted">—</span>{% endif %}
+  {% if general is not None %}<span class="block text-xs text-muted" title="Pro tento sport zatím vlastní hodnota není – platí obecná">obecná {{ general }}</span>{% endif %}
+{% endif %}

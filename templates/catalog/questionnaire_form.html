@@ -76,7 +76,7 @@
   </section>
   {% endif %}
 
-  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--bg)">
+  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary">{% icon "check" %}{% if questionnaire %}Uložit dotazník{% else %}Založit a přidat otázky{% endif %}</button>
     <a href="{% url 'questionnaires_settings' %}" class="btn">Zpět na dotazníky</a>
   </div>

@@ -225,7 +225,9 @@ def _phenotype(subject, domain, *, until, norms, cache) -> list[dict]:
             if prev is not None:
                 mdc = norms.thresholds.mdc(metric, subject, side=entry["side"],
                                            protocol=entry["protocol"], day=session.date)
-                verdict, kind = results.change_verdict(metric, value - prev["value"], mdc)
+                swc = norms.thresholds.swc(metric, subject, side=entry["side"],
+                                           protocol=entry["protocol"], day=session.date)
+                verdict, kind = results.change_verdict(metric, value - prev["value"], mdc, swc)
                 row["zmena"] = (f"{verdict} (minule {_value(prev['value'], metric)}, "
                                 f"{prev['date'].strftime('%d.%m.%Y')})")
                 row["zmena_kod"] = kind

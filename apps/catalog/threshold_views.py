@@ -10,8 +10,14 @@ Metodika testování → MDC → ukazatel. Na jedné stránce:
 - přidání hodnoty nebo návrhu;
 - historie (nahrazené, vyřazené a odmítnuté hodnoty i s odůvodněním).
 
-Rozhoduje metodik odpovědný za druh testu ukazatele (nebo správce);
-navrhnout smí každý s nastavením testů. Pravidla jsou v apps.catalog.thresholds.
+Stránka ukazuje, pro koho se pracuje („Pro koho“): metodik s výběrem sportů
+pracuje pro své sporty (co doplní, platí pro jeho sport), správce a účet se
+všemi sporty pro obecnou hodnotu nebo pro vybraný sport.
+
+Rozhoduje vždy ten, kdo za oblast odpovídá: o hodnotě pro sport metodik toho
+sportu (jako u norem), o obecné hodnotě správce nebo metodik se všemi sporty
+odpovědný za druh testu. Navrhnout smí každý s nastavením testů nebo sportů.
+Pravidla jsou v apps.catalog.thresholds.
 """
 
 from django.contrib import messages
@@ -24,7 +30,7 @@ from apps.core import access
 from apps.core.audit import record as audit
 from apps.core.models import AuditLog
 from apps.measurements.models import Side
-from apps.subjects.models import Sport, Subject
+from apps.subjects.models import Subject
 
 from . import thresholds
 from .models import ChangeThreshold, MetricDef, Norm, Protocol, TestKind
@@ -56,12 +62,49 @@ def _metric(request, pk):
                                  | Q(organization=request.user.organization)), pk=pk)
 
 
-def _url(metric, anchor="") -> str:
-    return reverse("mdc_metric", args=[metric.pk]) + (f"#{anchor}" if anchor else "")
+def _url(metric, anchor="", sport=None) -> str:
+    query = f"?pro={sport.pk}" if sport is not None else ""
+    return reverse("mdc_metric", args=[metric.pk]) + query + (f"#{anchor}" if anchor else "")
 
 
 def _sports(user):
-    return Sport.objects.filter(organization=user.organization).order_by("kind", "name")
+    """Sporty, pro které účet pracuje a které smí ve formulářích vybrat."""
+    return thresholds.user_sports(user)
+
+
+def context_for(request) -> dict:
+    """
+    Pro koho se v MDC pracuje: sport (metodik s výběrem sportů vždy svůj sport),
+    nebo obecné hodnoty (None) – správce a účet se všemi sporty, dokud sport nevybere.
+    """
+    sports = list(_sports(request.user))
+    restricted = thresholds.restricted_to_sports(request.user)
+    wanted = (request.POST.get("pro") if request.method == "POST" else None) \
+        or request.GET.get("pro") or ""
+    sport = next((s for s in sports if str(s.pk) == wanted), None)
+    if sport is None and restricted and sports:
+        sport = sports[0]
+    return {"sport": sport, "sports": sports, "restricted": restricted}
+
+
+def sport_value(metric, kind, sport):
+    """Hodnota přímo pro sport (bez dalšího upřesnění), nebo None."""
+    if sport is None:
+        return None
+    for record in ChangeThreshold.objects.filter(metric=metric, kind=kind, sport=sport,
+                                                 status=Status.ACTIVE):
+        if record.specificity == 1:
+            return record
+    return None
+
+
+def deciders(user, metric, sport) -> list[str]:
+    """Kdo o hodnotě rozhoduje – jména pro stránku."""
+    responsibility = access.Responsibility(user.organization)
+    if sport is not None:
+        return responsibility.for_sport(sport.pk)
+    test_kind = set(responsibility.for_family(metric.family))
+    return [name for name in responsibility.all_sports if name in test_kind]
 
 
 def _protocols(metric):
@@ -77,12 +120,21 @@ def _articles(metric):
 
 # --- formulář hodnoty ------------------------------------------------------------------------
 
+class ScopeError(ValueError):
+    """Skupina, kterou účet nesmí zvolit – zpráva pro uživatele."""
+
+
 def read_scope(post, user, metric) -> dict:
     """Pro koho hodnota platí – z formuláře, jen povolené volby."""
     scope = {"sport": None, "sex": "", "age_min": None, "age_max": None, "level": "",
              "side": "", "protocol": None}
     if sport := post.get("sport"):
         scope["sport"] = _sports(user).filter(pk=sport).first() if sport.isdigit() else None
+        if scope["sport"] is None:
+            raise ScopeError("Vyberte sport ze svého rozsahu.")
+    elif thresholds.restricted_to_sports(user):
+        raise ScopeError("Vyberte sport ze svého rozsahu – obecnou hodnotu pro všechny sporty "
+                         "nastavuje správce nebo metodik se všemi sporty.")
     if post.get("sex") in ("F", "M"):
         scope["sex"] = post["sex"]
     scope["age_min"] = _whole(post.get("age_min"))
@@ -107,6 +159,8 @@ def _read_value(post, user, metric) -> tuple[str, dict]:
         typical_error = _number(post.get("typical_error")) if kind == Kind.MDC else None
         sample = _whole(post.get("sample_size"), 1, 100000)
         scope = read_scope(post, user, metric)
+    except ScopeError:
+        raise
     except ValueError as exc:
         raise ValueError("Hodnota, typická chyba, věk a velikost vzorku musí být čísla.") from exc
     if value is None or value <= 0:
@@ -195,24 +249,34 @@ def _rows(metric, kind):
 @login_required
 def mdc_metric(request, pk):
     metric = _metric(request, pk)
-    may_decide = thresholds.may_decide(request.user, metric)
-    may_propose = thresholds.may_propose(request.user)
+    user = request.user
+    context = context_for(request)
+    sport = context["sport"]
+    may_propose = thresholds.may_propose(user)
     if request.method == "POST":
         if not may_propose:
             return render(request, "core/odepreno.html",
-                          {"duvod": access.reason("settings_tests")}, status=403)
-        return _post(request, metric, may_decide)
-    responsible = access.Responsibility(request.user.organization).for_family(metric.family)
+                          {"duvod": "MDC a SWC navrhuje metodik (nastavení testů nebo sportů) "
+                                    "nebo správce." + access.HINT}, status=403)
+        return _post(request, metric, sport)
     from . import threshold_ai
 
     mdc, swc = _rows(metric, Kind.MDC), _rows(metric, Kind.SWC)
     suggestions = norm_suggestions(metric)
+    for block in (mdc, swc):        # kdo smí u které hodnoty rozhodovat
+        if block["general_record"] is not None:
+            block["general_record"].may_decide = thresholds.may_decide(user, metric, None)
+        for record in block["groups"] + block["proposals"]:
+            record.may_decide = thresholds.may_decide(user, metric, record.sport_id)
+        block["general_may_decide"] = thresholds.may_decide(user, metric, None)
+    for item in suggestions:
+        item["may_decide"] = thresholds.may_decide(user, metric, item["norm"].sport_id)
     # „nahradit“ u platné hodnoty předvyplní formulář touž skupinou
     replace = ChangeThreshold.objects.filter(pk=request.GET.get("nahradit") or 0,
                                              metric=metric).first()
     kind = request.GET.get("druh") if request.GET.get("druh") in Kind.values else Kind.MDC
     initial = {"kind": replace.kind if replace else kind,
-               "sport": replace.sport_id if replace else None,
+               "sport": replace.sport_id if replace else (sport.pk if sport else None),
                "sex": replace.sex if replace else "",
                "age_min": replace.age_min if replace else None,
                "age_max": replace.age_max if replace else None,
@@ -220,7 +284,16 @@ def mdc_metric(request, pk):
                "protocol": replace.protocol_id if replace else None}
     return render(request, "catalog/mdc_metric.html", {
         "metric": metric, "kind_label": TestKind.labels().get(metric.family, metric.family),
-        "responsible": responsible, "may_decide": may_decide, "may_propose": may_propose,
+        **context, "may_propose": may_propose,
+        "may_decide": thresholds.may_decide(user, metric, sport),
+        "may_decide_any": (thresholds.may_decide(user, metric, None)
+                           or any(thresholds.may_decide(user, metric, s.pk)
+                                  for s in context["sports"])),
+        "initial_context": {"sport": sport.pk if sport else None},
+        "deciders": deciders(user, metric, sport),
+        "general_deciders": deciders(user, metric, None),
+        "now": [{"kind": k, "record": sport_value(metric, k, sport),
+                 "general": thresholds.general(metric, k)} for k in (Kind.MDC, Kind.SWC)],
         "blocks": [
             {"kind": Kind.MDC, "title": "MDC – nejmenší detekovatelná změna", "rows": mdc,
              "help": "Změna menší než MDC může být jen chyba měření – zpráva o ní neřekne "
@@ -235,75 +308,80 @@ def mdc_metric(request, pk):
         "replace": replace if replace and replace.status == Status.ACTIVE else None,
         "initial": initial, "norm_suggestions": suggestions,
         "proposal_count": len(mdc["proposals"]) + len(swc["proposals"]) + len(suggestions),
-        "sports": _sports(request.user), "protocols": _protocols(metric),
+        "form_sports": context["sports"], "allow_general": not context["restricted"],
+        "protocols": _protocols(metric),
         "articles": _articles(metric)[:100], "levels": Subject.Level.choices, "sides": SIDES,
         "source_kinds": [c for c in Source.choices if c[0] != Source.EARLIER],
         "swc_methods": ChangeThreshold.SwcMethod.choices,
-        "tests": [p.name for p in _protocols(metric)],
         "ai": threshold_ai.state(metric),
     })
 
 
-def _post(request, metric, may_decide):
+def _not_yours(request, metric, sport, record_sport=None):
+    who = (f"o hodnotě pro {record_sport.phrase} rozhoduje jeho metodik" if record_sport is not None
+           else "o obecné hodnotě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
+                "druh testu")
+    messages.error(request, f"Tady jen navrhujete – {who}.")
+    return redirect(_url(metric, "navrhy", sport))
+
+
+def _post(request, metric, sport):
+    user = request.user
     action = request.POST.get("akce", "")
     if action == "pridat":
-        return _add(request, metric, may_decide)
+        return _add(request, metric, sport)
     if action == "navrh_ai":
         from . import threshold_ai
 
-        return threshold_ai.start_view(request, metric, may_decide)
-    if not may_decide:
-        messages.error(request, "Rozhoduje metodik odpovědný za druh testu ukazatele, nebo správce. "
-                                "Vy můžete přidat návrh.")
-        return redirect(_url(metric))
+        return threshold_ai.start_view(request, metric, sport)
     reason = request.POST.get("reason", "").strip()[:2000]
-    if action == "prijmout_normu":
+    if action in ("prijmout_normu", "odmitnout_normu"):
         suggestion = next((s for s in norm_suggestions(metric)
                            if str(s["norm"].pk) == request.POST.get("norma")), None)
         if suggestion is None:
             messages.error(request, "Návrh z normy už neplatí – obnovte stránku.")
-            return redirect(_url(metric))
+            return redirect(_url(metric, "navrhy", sport))
         record = suggestion["record"]
+        if not thresholds.may_decide(user, metric, record.sport_id):
+            return _not_yours(request, metric, sport, record.sport)
         record.organization = metric.organization
-        record.proposed_by_name = "z normy"
-        return _activate(request, metric, record, reason)
-    if action == "odmitnout_normu":
-        suggestion = next((s for s in norm_suggestions(metric)
-                           if str(s["norm"].pk) == request.POST.get("norma")), None)
-        if suggestion is not None:
-            record = suggestion["record"]
-            record.organization = metric.organization
-            record.status = Status.PROPOSED
-            record.save()
-            thresholds.reject(record, user=request.user, reason=reason)
-            messages.info(request, "Návrh SWC z normy odmítnut – znovu se nenabídne.")
-        return redirect(_url(metric, "navrhy"))
-    record = get_object_or_404(ChangeThreshold, pk=request.POST.get("zaznam") or 0, metric=metric)
+        if action == "prijmout_normu":
+            record.proposed_by_name = "z normy"
+            return _activate(request, metric, record, reason, sport)
+        record.status = Status.PROPOSED
+        record.save()
+        thresholds.reject(record, user=user, reason=reason)
+        messages.info(request, "Návrh SWC z normy odmítnut – znovu se nenabídne.")
+        return redirect(_url(metric, "navrhy", sport))
+    record = get_object_or_404(ChangeThreshold.objects.select_related("sport"),
+                               pk=request.POST.get("zaznam") or 0, metric=metric)
+    if not thresholds.may_decide(user, metric, record.sport_id):
+        return _not_yours(request, metric, sport, record.sport)
     try:
         if action == "prijmout":
             if record.status != Status.PROPOSED:
                 raise thresholds.ThresholdError("Přijmout jde jen návrh.")
-            return _activate(request, metric, record, reason)
+            return _activate(request, metric, record, reason, sport)
         if action == "odmitnout":
-            thresholds.reject(record, user=request.user, reason=reason)
+            thresholds.reject(record, user=user, reason=reason)
             record_audit(request, metric, record, "odmítnut návrh")
             messages.info(request, f"Návrh {record.get_kind_display()} {_cz(record.value)} pro "
                                    f"„{record.scope_label}“ odmítnut.")
-            return redirect(_url(metric, "navrhy"))
+            return redirect(_url(metric, "navrhy", sport))
         if action == "vyradit":
-            thresholds.retire(record, user=request.user, reason=reason)
+            thresholds.retire(record, user=user, reason=reason)
             record_audit(request, metric, record, "vyřazena")
             messages.success(request, f"{record.get_kind_display()} pro „{record.scope_label}“ "
                                       "vyřazena – pro tuto skupinu teď platí obecnější hodnota.")
-            return redirect(_url(metric))
+            return redirect(_url(metric, sport=sport))
     except thresholds.ThresholdError as exc:
         messages.error(request, str(exc))
-        return redirect(_url(metric))
+        return redirect(_url(metric, sport=sport))
     messages.error(request, "Neznámá akce.")
-    return redirect(_url(metric))
+    return redirect(_url(metric, sport=sport))
 
 
-def _activate(request, metric, record, reason):
+def _activate(request, metric, record, reason, sport=None):
     from . import threshold_ai
 
     try:
@@ -311,36 +389,39 @@ def _activate(request, metric, record, reason):
         threshold_ai.on_accept(record)    # článek z PubMedu do knihovny jako navržený
     except thresholds.ThresholdError as exc:
         messages.error(request, str(exc))
-        return redirect(_url(metric, "navrhy"))
+        return redirect(_url(metric, "navrhy", sport))
     record_audit(request, metric, record, "platí")
     messages.success(request, f"{record.get_kind_display()} {_cz(record.value)} {metric.unit} teď "
                               f"platí pro „{record.scope_label}“.")
-    return redirect(_url(metric))
+    return redirect(_url(metric, sport=sport))
 
 
-def _add(request, metric, may_decide):
+def _add(request, metric, sport):
+    user = request.user
     try:
-        kind, fields = _read_value(request.POST, request.user, metric)
+        kind, fields = _read_value(request.POST, user, metric)
     except ValueError as exc:
         messages.error(request, str(exc))
-        return redirect(_url(metric, "pridat"))
-    record = thresholds.propose(metric, kind, user=request.user, **fields)
-    if request.POST.get("platna") and may_decide:
+        return redirect(_url(metric, "pridat", sport))
+    record = thresholds.propose(metric, kind, user=user, **fields)
+    decides = thresholds.may_decide(user, metric, record.sport_id)
+    if request.POST.get("platna") and decides:
         try:
-            thresholds.activate(record, user=request.user,
+            thresholds.activate(record, user=user,
                                 reason=request.POST.get("reason", "").strip()[:2000])
         except thresholds.ThresholdError as exc:
             messages.warning(request, f"{exc} Hodnota zůstala jako návrh.")
-            return redirect(_url(metric, "navrhy"))
+            return redirect(_url(metric, "navrhy", sport))
         record_audit(request, metric, record, "platí")
         messages.success(request, f"{record.get_kind_display()} {_cz(record.value)} {metric.unit} "
                                   f"platí pro „{record.scope_label}“.")
-        return redirect(_url(metric))
+        return redirect(_url(metric, sport=sport))
     record_audit(request, metric, record, "návrh")
+    who = ("metodik tohoto sportu" if record.sport_id
+           else "správce nebo metodik se všemi sporty odpovědný za druh testu")
     messages.success(request, f"Návrh {record.get_kind_display()} {_cz(record.value)} pro "
-                              f"„{record.scope_label}“ uložen – rozhodne metodik odpovědný za "
-                              "druh testu.")
-    return redirect(_url(metric, "navrhy"))
+                              f"„{record.scope_label}“ uložen – rozhodne {who}.")
+    return redirect(_url(metric, "navrhy", sport))
 
 
 def record_audit(request, metric, item, what: str) -> None:

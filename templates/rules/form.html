@@ -122,7 +122,7 @@
     {% endif %}
   </section>
 
-  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--bg)">
+  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary">{% icon "check" %}Uložit pravidlo</button>
     {% if rule %}<a href="{% url 'rule_test' rule.pk %}" class="btn">{% icon "activity" %}Vyzkoušet na datech</a>{% endif %}
     <a href="{% url 'rules_settings' %}" class="btn">Zpět na pravidla</a>

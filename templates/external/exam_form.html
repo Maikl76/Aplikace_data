@@ -62,7 +62,7 @@
     <input name="note" value="{{ data.note }}" maxlength="255" class="input" placeholder="např. kontrola za 6 týdnů">
   </section>
 
-  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--bg)">
+  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary">{% icon "check" %}Uložit vyšetření</button>
     <a href="{% url 'subject_detail' subject.pk %}#vysetreni" class="btn">Zpět na sportovce</a>
   </div>

@@ -21,16 +21,36 @@ Obě čísla se mezi skupinami sportovců liší:
 
 ## Kde a kdo
 
-**Metodika testování → MDC.** Přehled ukazuje u každého ukazatele **obecnou
-hodnotu** (platí pro všechny). Chybějící obecnou hodnotu jde doplnit rovnou
-v přehledu (se zdrojem). Platnou hodnotu mění stránka ukazatele
-(**skupiny a návrhy**) – s odůvodněním a historií.
+**Metodika testování → MDC.** Nahoře je výběr **Pro koho** – pro koho
+právě pracujete:
 
-**Rozhoduje metodik odpovědný za druh testu ukazatele** (Kolegové → Přístup
-→ Druhy testů), nebo správce – i o hodnotách pro konkrétní sport. MDC a SWC
-patří k metodice testu, ne k jednotlivým sportům. Ostatní kolegové
-s nastavením testů mohou přidat **návrh** (druhý názor s vlastním zdrojem);
-rozhodne odpovědný metodik.
+- **Metodik s výběrem sportů** (Kolegové → Přístup → sporty) pracuje vždy
+  pro svůj sport. Nahoře je „Pro koho: Atletika“ a věta „Co tu doplníte,
+  platí pro sport Atletika“. Sloupce přehledu jsou „MDC – Atletika“
+  a „SWC – Atletika“, tlačítko „Uložit MDC – Atletika“. Stránka ukazatele
+  začíná kartou „Pro sport Atletika teď platí“ – vlastní hodnota, nebo
+  obecná – a jmény těch, kdo o hodnotách pro atletiku rozhodují („tady
+  rozhodujete vy“). Ve formulářích jsou jen jeho sporty.
+- **Správce a metodik se všemi sporty** volí „Obecné hodnoty (všichni)“,
+  nebo konkrétní sport.
+
+Přehled ukazuje u každého ukazatele hodnotu pro zvolený kontext. U sportu bez
+vlastní hodnoty je pro informaci i obecná („obecná 1,8“). Chybějící hodnotu
+jde doplnit rovnou v přehledu (se zdrojem) – uloží se pro zvolený sport,
+nebo jako obecná. Platnou hodnotu mění stránka ukazatele (**skupiny
+a návrhy**) – s odůvodněním a historií.
+
+**Rozhoduje vždy ten, kdo za oblast odpovídá:**
+
+- o **hodnotě pro sport** (i o upřesnění pro jeho část, např. ženy
+  15–19 let) **metodik toho sportu** – stejně jako o normách sportu;
+- o **obecné hodnotě** (pro všechny sporty) **správce, nebo metodik se
+  všemi sporty odpovědný za druh testu ukazatele** – obecná hodnota mění
+  výstupy všech sportů.
+
+Ostatní kolegové s nastavením testů nebo sportů mohou přidat **návrh**
+(druhý názor s vlastním zdrojem). Metodik s výběrem sportů obecnou hodnotu
+jen navrhne.
 
 ## Hodnota pro skupinu
 
@@ -56,6 +76,21 @@ používá:
 - cíle („v dosahu“) a pravidla doporučení („změna nad MDC“);
 - podklady pro AI zprávu (`mdc`, a u skupinové hodnoty i `mdc_plati_pro`).
 
+**SWC ve zprávách:** skutečnou změnu (nad MDC) zpráva doplní praktickou
+významností, když je pro sportovce stanovena SWC:
+
+- „zlepšení, prakticky významné“ – změna je větší než SWC;
+- „zlepšení, ale prakticky malé (pod SWC)“ – změna je skutečná, ale menší
+  než SWC.
+
+Platí v tabulce výsledků, ve srovnání se sezónou, maximem, výchozím měřením
+a za 12 měsíců, na kartě sportovce, v souhrnu za období a v genetické zprávě.
+Podklady pro AI zprávu mají `swc` (a `swc_plati_pro`) a posouzení
+„prakticky významná změna (nad SWC)“ / „menší než nejmenší prakticky
+významná změna (SWC)“. Model má pokyn malou změnu nezveličovat. Změna menší
+než MDC zůstává „v pásmu chyby měření“, i když je větší než SWC – měření ji
+neodliší od chyby.
+
 **Pro jednu skupinu platí vždy jen jedna hodnota.** Ostatní jsou návrhy.
 Přijetí návrhu pro skupinu, která už hodnotu má, ji nahradí – to chce
 odůvodnění. Totéž platí pro vyřazení platné hodnoty. Nahrazené, vyřazené
@@ -76,10 +111,11 @@ Každá hodnota má **zdroj**:
   SWC = 0,2 × SD pro svou skupinu (sport, pohlaví, věk, úroveň, strana)
   i s citací normy. Přijmout, nebo odmítnout (odmítnutá se znovu nenabídne).
 - **Z vlastních dat:** *spočítat z dat* u ukazatele. Odhad ze sportu
-  (u týmu z jeho sportu) se uloží jako hodnota pro tento sport, odhad ze
-  všech sportovců jako obecná hodnota. Výsledek ze strany (L/P) platí pro
-  tuto stranu. Odhad rovnou platí (spouští ho ten, kdo smí rozhodovat);
-  předchozí hodnota zůstane v historii.
+  (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
+  metodik sportu. Odhad ze všech sportovců je obecná hodnota – uloží ho
+  správce nebo metodik se všemi sporty odpovědný za druh testu. Výsledek ze
+  strany (L/P) platí pro tuto stranu. Odhad rovnou platí; předchozí hodnota
+  zůstane v historii.
 - **Z literatury (AI):** *Navrhnout z literatury* pro zvolenou skupinu.
 
 ### Návrh z literatury (AI)
@@ -127,7 +163,7 @@ u ostatních funkcí s AI.
 
 ## Co zatím není
 
-- SWC se ukládá a zobrazuje, ale zprávy zatím nepíšou „prakticky významná
-  změna“ – posuzuje se proti MDC.
 - Kritéria skupiny nemají režim a rychlost (izokinetika). Hodnota pro 60 °/s
   a 180 °/s se zatím zadá u testu, nebo obecně.
+- Týmový přehled, postava a semafor připravenosti posuzují změnu jen proti
+  MDC (praktickou významnost neuvádějí).

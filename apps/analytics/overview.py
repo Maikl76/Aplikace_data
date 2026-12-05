@@ -88,7 +88,8 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
             # srovnání se začátkem sezóny, osobním maximem a za 12 měsíců
             "compare": compare(metric, points, sport=subject.sport,
                                baseline_date=subject.baseline_date,
-                               baseline_label=subject.baseline_label, mdc=s.get("mdc")),
+                               baseline_label=subject.baseline_label, mdc=s.get("mdc"),
+                               swc=s.get("swc")),
             # postup k cíli, je-li u ukazatele nastavený
             "goal": goals.get(metric.pk),
             # interní pásmo laboratoře a kde v něm poslední hodnota leží
@@ -100,7 +101,8 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
         if len(points) >= 2:
             previous = points[-2][1]
             tile["delta_txt"] = signed(round(last, d) - round(previous, d), d)
-            _, kind = change_verdict(metric, last - previous, s.get("mdc") or UNSET)
+            _, kind = change_verdict(metric, last - previous, s.get("mdc") or UNSET,
+                                     s.get("swc"))
             css, icon, text = VERDICTS.get(kind, VERDICTS["noise"])
             tile["verdict"] = {"css": css, "icon": icon, "text": text}
         tiles.append(tile)

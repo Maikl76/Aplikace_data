@@ -58,6 +58,12 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 | exporty | ano | ne | ano | ne |
 | knihovna článků (úpravy) | ano | ne | ano | ne |
 
+**MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
+toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;
+obecnou hodnotu pro všechny sporty správce nebo metodik se všemi sporty
+odpovědný za druh testu ukazatele. Metodik s výběrem sportů pracuje v MDC
+vždy pro svůj sport a obecnou hodnotu jen navrhne. Viz *docs/mdc-a-swc.md*.
+
 Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
 k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
 (přístroj založí z formuláře testu a najde ho u testu), ale jen u testů druhů,

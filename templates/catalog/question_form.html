@@ -93,7 +93,7 @@
     <fieldset disabled class="max-w-2xl">{% with item=preview %}{% include "measurements/_question.html" %}{% endwith %}</fieldset>
   </section>
 
-  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--bg)">
+  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary" name="action" value="ulozit">{% icon "check" %}Uložit otázku</button>
     {% if not question %}<button class="btn" name="action" value="dalsi">{% icon "plus" %}Uložit a přidat další</button>{% endif %}
     <a href="{% url 'questionnaire_edit' questionnaire.pk %}#otazky" class="btn">Zpět na dotazník</a>

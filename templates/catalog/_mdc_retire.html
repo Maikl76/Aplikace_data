@@ -2,7 +2,7 @@
 <details class="inline-block align-top ml-2">
   <summary class="link cursor-pointer" style="color: var(--bad)">vyřadit</summary>
   <form method="post" class="mt-1 flex flex-wrap gap-1">{% csrf_token %}
-    <input type="hidden" name="akce" value="vyradit"><input type="hidden" name="zaznam" value="{{ r.pk }}">
+    <input type="hidden" name="akce" value="vyradit"><input type="hidden" name="zaznam" value="{{ r.pk }}"><input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
     <input name="reason" required maxlength="2000" class="input text-xs py-1" style="width: 14rem" placeholder="proč vyřazujete">
     <button class="btn btn-sm">Vyřadit</button>
   </form>

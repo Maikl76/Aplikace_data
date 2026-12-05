@@ -49,8 +49,12 @@ def _shared(user):
 
 # --- MDC u ukazatelů ------------------------------------------------------------------
 
-def _metric_rows(user):
-    """Ukazatele testů v bateriích (klíčové první) a ostatní ukazatele katalogu."""
+def _metric_rows(user, sport=None):
+    """
+    Ukazatele testů v bateriích (klíčové první) a ostatní ukazatele katalogu.
+    ``sport`` = pro koho se pracuje: u každého ukazatele hodnota přímo pro sport
+    (jinak obecná pro informaci); bez sportu obecné hodnoty.
+    """
     status = catalog_status(user)
     rows = {}
     for protocol in sorted(status["protocols"].values(), key=lambda p: p.name):
@@ -62,13 +66,29 @@ def _metric_rows(user):
     others = [{"metric": m, "tests": [], "key": False}
               for m in MetricDef.objects.filter(_shared(user), is_active=True).order_by("name")
               if m.pk not in rows]
-    # metodik upravuje jen ukazatele druhů testů, za které odpovídá
-    editable = setup.can_edit(user)
+    # rozhoduje ten, kdo za oblast odpovídá: o hodnotě pro sport metodik sportu,
+    # o obecné správce nebo metodik se všemi sporty odpovědný za druh testu
     groups, proposals = _threshold_counts()
+    own = {}
+    if sport is not None:
+        for item in ChangeThreshold.objects.filter(sport=sport,
+                                                   status=ChangeThreshold.Status.ACTIVE):
+            if item.specificity == 1:
+                own[(item.metric_id, item.kind)] = item
     for row in in_batteries + others:
-        row["editable"] = editable and access.family_allowed(user, row["metric"].family)
-        row["groups"] = groups.get(row["metric"].pk, 0)
-        row["proposals"] = proposals.get(row["metric"].pk, 0)
+        metric = row["metric"]
+        row["editable"] = thresholds.may_decide(user, metric, sport)
+        row["groups"] = groups.get(metric.pk, 0)
+        row["proposals"] = proposals.get(metric.pk, 0)
+        if sport is None:
+            row["mdc"], row["swc"], row["source"] = metric.mdc, metric.swc, metric.mdc_source
+            row["mdc_general"] = row["swc_general"] = None
+        else:
+            mdc, swc = own.get((metric.pk, "mdc")), own.get((metric.pk, "swc"))
+            row["mdc"] = mdc.value if mdc else None
+            row["swc"] = swc.value if swc else None
+            row["source"] = mdc.source_label if mdc else ""
+            row["mdc_general"], row["swc_general"] = metric.mdc, metric.swc
     return status, in_batteries, others
 
 
@@ -88,23 +108,32 @@ def _threshold_counts() -> tuple[dict, dict]:
 
 @login_required
 def mdc_settings(request):
-    """MDC a SWC ke každému ukazateli, vždy se zdrojem hodnoty."""
-    can_edit = setup.can_edit(request.user)
-    status, in_batteries, others = _metric_rows(request.user)
+    """MDC a SWC ke každému ukazateli, vždy se zdrojem hodnoty – pro zvolený sport, nebo obecně."""
+    from .threshold_views import context_for
+
+    context = context_for(request)
+    sport = context["sport"]
+    can_edit = thresholds.may_propose(request.user)
+    status, in_batteries, others = _metric_rows(request.user, sport)
     if request.method == "POST":
         if not can_edit:
-            return _denied(request, "MDC u ukazatelů doplňuje správce.")
+            return _denied(request, "MDC a SWC doplňuje správce nebo metodik (nastavení testů "
+                                    "nebo sportů)." + access.HINT)
+        wanted = request.POST.get("pro", "")
+        if wanted and (sport is None or str(sport.pk) != wanted):
+            messages.error(request, "Tento sport není ve vašem rozsahu – nic se neuložilo.")
+            return redirect("mdc_settings")
         problems, changed = [], 0
         with transaction.atomic():
             for row in in_batteries + others:
                 if not row["editable"]:
                     continue
                 m = row["metric"]
-                # Tady se jen doplňuje chybějící obecná hodnota. Platnou hodnotu mění
-                # stránka ukazatele – s odůvodněním a historií (apps.catalog.thresholds).
+                # Tady se jen doplňuje chybějící hodnota (obecná, nebo pro zvolený sport).
+                # Platnou hodnotu mění stránka ukazatele – s odůvodněním a historií.
                 try:
-                    mdc = _number(request.POST.get(f"mdc_{m.pk}")) if m.mdc is None else None
-                    swc = _number(request.POST.get(f"swc_{m.pk}")) if m.swc is None else None
+                    mdc = _number(request.POST.get(f"mdc_{m.pk}")) if row["mdc"] is None else None
+                    swc = _number(request.POST.get(f"swc_{m.pk}")) if row["swc"] is None else None
                 except ValueError:
                     problems.append(f"{m.name}: MDC a SWC musí být číslo – neuloženo.")
                     continue
@@ -113,24 +142,26 @@ def mdc_settings(request):
                     problems.append(f"{m.name}: k hodnotě MDC doplňte zdroj – neuloženo.")
                     continue
                 if mdc is not None:
-                    thresholds.set_value(m, "mdc", mdc, user=request.user,
+                    thresholds.set_value(m, "mdc", mdc, user=request.user, sport=sport,
                                          source_kind=_source_kind(source), citation=source)
                 if swc is not None:
-                    thresholds.set_value(m, "swc", swc, user=request.user,
+                    thresholds.set_value(m, "swc", swc, user=request.user, sport=sport,
                                          source_kind=_source_kind(source) if source
                                          else ChangeThreshold.SourceKind.EXPERT,
                                          citation=source)
                 if mdc is not None or swc is not None:
                     changed += 1
         record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
-               nastaveni="mdc", zmeneno=changed)
+               nastaveni="mdc", zmeneno=changed, pro=sport.name if sport else "obecné")
         for problem in problems:
             messages.warning(request, problem)
-        messages.success(request, f"Uloženo: {changed} ukazatelů změněno." if changed
+        where = f" pro {sport.phrase}" if sport else ""
+        messages.success(request, f"Uloženo{where}: {changed} ukazatelů změněno." if changed
                          else "Uloženo, beze změn.")
-        return redirect("mdc_settings")
+        return redirect(reverse("mdc_settings") + (f"?pro={sport.pk}" if sport else ""))
     return render(request, "catalog/mdc.html", {
-        "rows": in_batteries, "others": others, "can_edit": can_edit,
+        "rows": in_batteries, "others": others, "can_edit": can_edit, **context,
+        "any_editable": any(r["editable"] for r in in_batteries + others),
         "steps": catalog_steps(request.user, status),
         "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
     })
@@ -197,12 +228,15 @@ def mdc_estimate(request, pk):
 
     metric = get_object_or_404(MetricDef.objects.filter(_shared(request.user)), pk=pk)
     params = _estimate_params(request, request.user)
-    editable = setup.can_edit(request.user) and access.family_allowed(request.user, metric.family)
+    # odhad pro sport ukládá metodik sportu, ze všech sportovců (obecný) metodik druhu testu
+    editable = thresholds.may_decide(request.user, metric, _estimate_scope(params)["sport"])
     results = reliability.estimate(metric, params["subjects"], params["date_from"],
                                    params["date_to"], max_gap=params["max_gap"])
     if request.method == "POST":
         if not editable:
-            return _denied(request, "MDC u ukazatelů ukládá správce nebo metodik odpovědný za druh testu.")
+            return _denied(request, "Odhad pro sport ukládá metodik sportu, obecný (ze všech "
+                                    "sportovců) správce nebo metodik se všemi sporty odpovědný "
+                                    "za druh testu." + access.HINT)
         chosen = next((r for r in results if r["ok"] and r["label"] == request.POST.get("kombinace", "")
                        ), None)
         level = 95 if request.POST.get("uroven") == "95" else 90

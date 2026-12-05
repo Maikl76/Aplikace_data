@@ -152,6 +152,13 @@ def value(threshold: Threshold | None) -> float | None:
 UNSET = object()
 
 
+def swc_value(swc) -> float | None:
+    """SWC pro výpočet: Threshold nebo číslo; None = SWC se neposuzuje."""
+    if isinstance(swc, Threshold):
+        return swc.value
+    return swc if isinstance(swc, (int, float)) and swc > 0 else None
+
+
 def resolve(metric, mdc=UNSET) -> float | None:
     """
     MDC pro výpočet: hodnota pro sportovce, když ji volající zná (číslo nebo
@@ -174,20 +181,47 @@ def has_any(metric, kind: str = Kind.MDC) -> bool:
 
 # --- kdo rozhoduje ---------------------------------------------------------------------------
 
-def may_decide(user, metric) -> bool:
-    """Přijmout, nahradit a vyřadit hodnotu smí metodik odpovědný za druh testu, nebo správce."""
+def may_decide(user, metric, sport=None) -> bool:
+    """
+    Kdo přijme, nahradí a vyřadí hodnotu – vždy ten, kdo za danou oblast odpovídá:
+
+    - hodnotu pro sport či zaměření metodik toho sportu (sport v rozsahu účtu
+      a nastavení sportů) – stejně jako normy toho sportu;
+    - obecnou hodnotu (pro všechny sporty) správce, nebo metodik se všemi
+      sporty odpovědný za druh testu ukazatele – mění výstupy všech sportů.
+    """
     from apps.core import access
 
     from . import protocol_setup
 
-    return protocol_setup.can_edit(user) and access.family_allowed(user, metric.family)
+    if access.manage(user):
+        return True
+    sport_id = getattr(sport, "pk", sport)
+    if sport_id is not None:
+        return protocol_setup.can_edit_sports(user) and access.sport_allowed(user, sport_id)
+    return (protocol_setup.can_edit(user) and access.family_allowed(user, metric.family)
+            and access.sport_allowed(user, None))
 
 
 def may_propose(user) -> bool:
-    """Navrhnout hodnotu (druhý názor s vlastním zdrojem) smí každý s nastavením testů."""
+    """Navrhnout hodnotu (druhý názor s vlastním zdrojem) smí každý s nastavením testů nebo sportů."""
     from . import protocol_setup
 
-    return protocol_setup.can_edit(user)
+    return protocol_setup.can_edit(user) or protocol_setup.can_edit_sports(user)
+
+
+def user_sports(user):
+    """Sporty a zaměření, pro které účet pracuje (rozsah účtu; správce a účet bez omezení všechny)."""
+    from apps.subjects.models import Sport
+
+    return Sport.objects.for_user(user).order_by("kind", "name")
+
+
+def restricted_to_sports(user) -> bool:
+    """Účet s výběrem sportů – pracuje jen pro ně, obecnou hodnotu nemění."""
+    from apps.core import access
+
+    return not access.sport_allowed(user, None)
 
 
 def _person(user) -> str:

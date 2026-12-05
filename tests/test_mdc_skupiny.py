@@ -244,3 +244,55 @@ def test_prenos_s_katalogem_i_s_historii_bez_prihlasovacich_jmen(lab):
     assert thresholds.ThresholdIndex().mdc_value(metric, lab["adult"]) == 2.1
     counts = import_catalog(data)                          # podruhé nic nového
     assert counts["MDC a SWC skupin"]["nove"] == 0 and ChangeThreshold.objects.count() == 3
+
+
+# --- SWC ve zprávách -----------------------------------------------------------------------
+
+def test_swc_ve_zprave_podkladech_a_souhrnu(lab):
+    from apps.analytics import queries
+    from apps.catalog.models import Direction
+    from apps.reports import facts, period, results
+
+    metric = lab["metric"]                                    # obecná MDC 3,0, bez SWC
+    _group(metric, 2.0, sport=lab["florbal"])
+    swc = thresholds.activate(thresholds.propose(
+        metric, "swc", value=3.0, sport=lab["florbal"], source_kind="norma", citation="norma"))
+    florbal = _two_days(lab["junior"], 30.0, 32.4)            # +2,4: nad MDC 2,0, pod SWC 3,0
+
+    def verdict(session):
+        rows = [r for b in results.protocol_results(session) for r in b["rows"]
+                if r["metric"].code == "cmj_height"]
+        return rows[0]["verdict"]
+
+    assert verdict(florbal) == "zlepšení, ale prakticky malé (pod SWC)"
+    item = next(i for i in facts._key_metrics(florbal) if i["metrika"] == metric.name)
+    assert item["zmena_posouzeni"] == ("zlepšení přesahující chybu měření, ale menší než nejmenší "
+                                       "prakticky významná změna (SWC)")
+    assert (item["swc"], item["swc_plati_pro"]) == (3.0, "Florbal")
+    series = queries.primary_metric_series(lab["junior"])
+    assert series[0]["swc"].value == 3.0
+    overview = period.overview(lab["junior"], date(2026, 1, 1), date(2026, 12, 31))
+    assert overview[0]["verdict"] == "zlepšení, ale prakticky malé (pod SWC)"
+
+    thresholds.activate(thresholds.propose(metric, "swc", value=1.0, sport=lab["florbal"],
+                                           source_kind="norma", citation="jiná norma"),
+                        reason="novější norma")
+    assert verdict(florbal) == "zlepšení, prakticky významné"
+    item = next(i for i in facts._key_metrics(florbal) if i["metrika"] == metric.name)
+    assert item["zmena_posouzeni"].endswith(", prakticky významná změna (nad SWC)")
+    swc.refresh_from_db()
+    assert swc.status == Status.REPLACED
+
+    # bez SWC pro sportovce se praktická významnost neposuzuje
+    hokej = _two_days(lab["hokejista"], 30.0, 34.0)
+    assert verdict(hokej) == "zlepšení"
+    item = next(i for i in facts._key_metrics(hokej) if i["metrika"] == metric.name)
+    assert "SWC" not in item["zmena_posouzeni"] and "swc" not in item
+
+    # ukazatel bez směru: „skutečný posun, prakticky významný“
+    metric.direction = Direction.NEUTRAL
+    assert results.change_verdict(metric, 4.0, 3.0, 1.0) == ("skutečný posun, prakticky významný",
+                                                             "shift")
+    assert results.change_verdict(metric, 4.0, 3.0, 5.0)[0] == ("skutečný posun, ale prakticky "
+                                                                "malý (pod SWC)")
+    assert results.change_verdict(metric, 1.0, 3.0, 0.5)[0] == "v pásmu chyby měření"

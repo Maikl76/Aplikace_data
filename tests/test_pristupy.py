@@ -291,13 +291,21 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
     client.post(reverse("sport_list"), {"name": "Tenis"})
     assert not Sport.objects.filter(name="Tenis").exists()
 
-    # MDC: uloží se jen ukazatel své metodiky
+    # MDC: metodik florbalu doplňuje hodnoty pro florbal (jako normy); obecnou hodnotu
+    # pro všechny sporty nemění – tu mění správce nebo metodik se všemi sporty
+    from apps.catalog.models import ChangeThreshold
+
     cmj_height = MetricDef.objects.get(code="cmj_height")
-    foreign = MetricDef.objects.exclude(family=TestFamily.FORCE_PLATE).order_by("code").first()
-    client.post(reverse("mdc_settings"), {f"mdc_{cmj_height.pk}": "1,5", f"zdroj_{cmj_height.pk}": "studie",
-                                          f"mdc_{foreign.pk}": "2", f"zdroj_{foreign.pk}": "studie"})
-    assert MetricDef.objects.get(pk=cmj_height.pk).mdc == 1.5
-    assert MetricDef.objects.get(pk=foreign.pk).mdc is None
+    page = client.get(reverse("mdc_settings")).content.decode()
+    assert "MDC – Florbal" in page and "Uložit MDC – Florbal" in page
+    client.post(reverse("mdc_settings"), {f"mdc_{cmj_height.pk}": "1,5",
+                                          f"zdroj_{cmj_height.pk}": "studie"})
+    assert MetricDef.objects.get(pk=cmj_height.pk).mdc is None
+    own = ChangeThreshold.objects.get(metric=cmj_height, sport=florbal)
+    assert (own.value, own.status) == (1.5, ChangeThreshold.Status.ACTIVE)
+    client.post(reverse("mdc_settings") + f"?pro={hokej.pk}",
+                {"pro": hokej.pk, f"mdc_{cmj_height.pk}": "2", f"zdroj_{cmj_height.pk}": "x"})
+    assert not ChangeThreshold.objects.filter(metric=cmj_height, sport=hokej).exists()
 
     # normy a pravidla: cizí sport jen ke čtení, napříč sporty jen správce
     mine = Norm.objects.create(organization=org, metric=cmj_height, sport=florbal, mean=30, sd=3,

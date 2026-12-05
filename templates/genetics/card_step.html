@@ -22,7 +22,7 @@
 
   <form method="post" class="space-y-4">{% csrf_token %}
     {% include step_template %}
-    <div class="flex flex-wrap gap-2 sticky bottom-0 py-3" style="background: var(--bg)">
+    <div class="flex flex-wrap gap-2 sticky bottom-0 py-3" style="background: var(--page)">
       {% if slug == "kontrola" %}
         {% if revisions %}<button name="akce" value="ulozit" class="btn">{% icon "check" %}Uložit rozhodnutí</button>{% endif %}
         {% if card.status == "draft" %}<button name="akce" value="k_revizi" class="btn btn-primary" onclick="return confirm('Poslat kartu garantovi oblasti ke schválení?')">{% icon "check" %}Poslat k revizi garantovi</button>{% endif %}

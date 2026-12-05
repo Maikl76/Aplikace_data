@@ -19,7 +19,7 @@ from apps.analytics.charts import cz, qualifier_label
 from apps.analytics.queries import _combo_order
 from apps.analytics.services import NormIndex, find_norm
 from apps.catalog.models import Direction
-from apps.catalog.thresholds import UNSET, resolve
+from apps.catalog.thresholds import UNSET, resolve, swc_value
 from apps.measurements.models import Measurement, canonical_side
 
 ASYMMETRY_THRESHOLD_PCT = 10.0
@@ -29,13 +29,15 @@ def _key(m) -> tuple:
     return (m.metric.code, canonical_side(m.side), m.mode, m.speed, m.segment)
 
 
-def change_verdict(metric, delta: float, mdc=UNSET) -> tuple[str, str]:
+def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]:
     """
     Slovní posouzení změny a její druh pro barevné označení.
 
     Bez MDC se o zlepšení ani zhoršení nemluví – změna může být jen šum.
     ``mdc`` je hodnota, která platí pro sportovce (skupina podle sportu, věku,
-    strany, testu); bez ní obecná hodnota ukazatele.
+    strany, testu); bez ní obecná hodnota ukazatele. ``swc`` (také pro
+    sportovce) doplní u skutečné změny, zda je prakticky významná, nebo malá;
+    bez něj se praktická významnost neposuzuje.
     """
     if round(delta, metric.decimals) == 0:
         return "beze změny", "noise"
@@ -45,10 +47,22 @@ def change_verdict(metric, delta: float, mdc=UNSET) -> tuple[str, str]:
     if abs(delta) < mdc:
         return "v pásmu chyby měření", "noise"
     if metric.direction == Direction.HIGHER:
-        return ("zlepšení", "better") if delta > 0 else ("zhoršení", "worse")
-    if metric.direction == Direction.LOWER:
-        return ("zlepšení", "better") if delta < 0 else ("zhoršení", "worse")
-    return "skutečný posun", "shift"
+        text, kind = ("zlepšení", "better") if delta > 0 else ("zhoršení", "worse")
+    elif metric.direction == Direction.LOWER:
+        text, kind = ("zlepšení", "better") if delta < 0 else ("zhoršení", "worse")
+    else:
+        text, kind = "skutečný posun", "shift"
+    return text + practical(delta, swc, masculine=kind == "shift"), kind
+
+
+def practical(delta: float, swc, *, masculine: bool = False) -> str:
+    """„, prakticky významné“ / „, ale prakticky malé (pod SWC)“ – jen se SWC pro sportovce."""
+    swc = swc_value(swc)
+    if swc is None:
+        return ""
+    if abs(delta) >= swc:
+        return ", prakticky významný" if masculine else ", prakticky významné"
+    return ", ale prakticky malý (pod SWC)" if masculine else ", ale prakticky malé (pod SWC)"
 
 
 def signed(value: float, decimals: int) -> str:
@@ -191,9 +205,12 @@ def protocol_results(session, *, norms=None) -> list[dict]:
             cv = trial_cv(values)
             mdc = norms.thresholds.mdc(metric, subject, side=side, protocol=run.protocol,
                                        day=session.date)
+            swc = norms.thresholds.swc(metric, subject, side=side, protocol=run.protocol,
+                                       day=session.date)
             row = {
                 "key": key,
                 "mdc": mdc,
+                "swc": swc,
                 "cv": cv,
                 "cv_txt": cz(cv, 1) if cv is not None else "",
                 "cv_warn": (cv is not None and metric.trial_cv_limit is not None
@@ -221,7 +238,7 @@ def protocol_results(session, *, norms=None) -> list[dict]:
                 row["previous_date"] = before["date"]
                 # zobrazený rozdíl = rozdíl zobrazených hodnot, aby seděl při kontrole
                 row["delta_txt"] = signed(round(value, d) - round(before["value"], d), d)
-                row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc)
+                row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc, swc)
 
             norm = find_norm(metric, subject, side=side, mode=mode, speed=speed,
                              day=session.date, norms=norms)
@@ -307,7 +324,7 @@ def _repeat_table(first_run, rows, repeats) -> dict:
             if vals:
                 value = metric.day_value(vals)
                 verdict, kind = change_verdict(metric, value - row["value"],
-                                               row.get("mdc", UNSET))
+                                               row.get("mdc", UNSET), row.get("swc"))
                 cells.append({"value_txt": cz(value, d),
                               "delta_txt": signed(round(value, d) - round(row["value"], d), d),
                               "verdict": verdict, "kind": kind,
@@ -373,7 +390,7 @@ def long_term(session, *, norms=None, limit: int = 12) -> list[dict]:
         subject = session.subject
         cmp = compare(metric, s["points"], sport=subject.sport,
                       baseline_date=subject.baseline_date, baseline_label=subject.baseline_label,
-                      mdc=s.get("mdc", UNSET))
+                      mdc=s.get("mdc", UNSET), swc=s.get("swc"))
         if not (cmp["season"] or cmp["season_first"] or cmp["best"] or cmp["period"]
                 or cmp["baseline"]):
             continue

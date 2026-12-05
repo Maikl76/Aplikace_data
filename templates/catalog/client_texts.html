@@ -76,7 +76,7 @@
   {% endif %}
 
   {% if can_edit %}
-    <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--bg)">
+    <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--page)">
       <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit popisy</button>
       {% if llm_on %}
         <button class="btn" name="akce" value="navrhnout" title="Model navrhne popisy tam, kde chybí; nic se neuloží, dokud návrh nezkontrolujete.">{% icon "edit" %}Navrhnout chybějící modelem</button>

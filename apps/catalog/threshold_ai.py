@@ -176,15 +176,18 @@ def start(metric, *, kind: str, scope: dict, user=None, model: str | None = None
     return search
 
 
-def start_view(request, metric, may_decide):
-    """Formulář „Navrhnout z literatury“ na stránce ukazatele."""
-    from .threshold_views import read_scope
+def start_view(request, metric, sport=None):
+    """Formulář „Navrhnout z literatury“ na stránce ukazatele (``sport`` = kontext stránky)."""
+    from .threshold_views import ScopeError, read_scope
 
-    url = reverse("mdc_metric", args=[metric.pk])
+    url = reverse("mdc_metric", args=[metric.pk]) + (f"?pro={sport.pk}" if sport else "")
     kind = request.POST.get("kind") if request.POST.get("kind") in Kind.values else Kind.MDC
     try:
         scope = read_scope(request.POST, request.user, metric)
         search = start(metric, kind=kind, scope=scope, user=request.user)
+    except ScopeError as exc:
+        messages.error(request, str(exc))
+        return redirect(url + "#literatura")
     except ValueError:
         messages.error(request, "Věk musí být číslo.")
         return redirect(url + "#literatura")

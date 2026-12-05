@@ -81,7 +81,7 @@ def overview(subject, date_from, date_to, *, goals=None) -> list[dict]:
             row["delta"] = last - first
             row["delta_txt"] = signed(round(last, d) - round(first, d), d)
             row["verdict"], row["kind"] = change_verdict(metric, last - first,
-                                                         s.get("mdc", UNSET))
+                                                         s.get("mdc", UNSET), s.get("swc"))
         if metric.direction in (Direction.HIGHER, Direction.LOWER):
             pick = max if metric.direction == Direction.HIGHER else min
             best = pick(v for _, v in points)

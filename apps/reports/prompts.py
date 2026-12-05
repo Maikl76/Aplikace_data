@@ -53,7 +53,11 @@ o cíli piš jen to, co říká jeho pole posouzeni, a nové osobní maximum zmi
 Výchozí měření (začátek studie, před soustředěním) je u sportovce nastavené \
 jen někdy; když je, změna proti němu je to hlavní, co čtenáře zajímá.
 13. Pole doporuceni_z_minula (doporučení z minulé zprávy a jak se plnila) uveď \
-a dej do souvislosti se změnou ukazatelů jen podle faktů; „neposouzeno“ nehodnoť."""
+a dej do souvislosti se změnou ukazatelů jen podle faktů; „neposouzeno“ nehodnoť.
+14. Když posouzení změny říká „menší než nejmenší prakticky významná změna (SWC)“, \
+je změna skutečná, ale prakticky malá – nepiš o ní jako o velkém ani zásadním posunu. \
+„Prakticky významná změna (nad SWC)“ smíš označit za prakticky významnou. Bez \
+zmínky o SWC praktickou významnost nehodnoť."""
 
 PERIOD_NOTE = """Tohle je SOUHRN ZA OBDOBÍ přes víc testovacích dnů (pole obdobi: od, do, \
 dny měření, testy), ne zpráva z jednoho dne. Pole klicove_ukazatele má u každého \
