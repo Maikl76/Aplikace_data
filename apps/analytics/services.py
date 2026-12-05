@@ -67,9 +67,19 @@ class NormIndex:
         self._by_metric: dict[int, list] = defaultdict(list)
         for norm in Norm.objects.all():
             self._by_metric[norm.metric_id].append(norm)
+        self._thresholds = None
 
     def for_metric(self, metric) -> list:
         return self._by_metric.get(metric.pk, [])
+
+    @property
+    def thresholds(self):
+        """MDC a SWC pro skupiny sportovců – načtou se, až je někdo potřebuje."""
+        if self._thresholds is None:
+            from apps.catalog.thresholds import ThresholdIndex
+
+            self._thresholds = ThresholdIndex()
+        return self._thresholds
 
 
 def find_norm(metric, subject, *, side="", mode="", speed=None, day=None, norms=None):

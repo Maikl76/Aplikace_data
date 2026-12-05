@@ -75,6 +75,7 @@ baterie testů, Týmové testování, Přehled na týden a týmový přehled v [
 stopky, RPE, QR karty a tablet v síti v [docs/terenni-testovani.md](docs/terenni-testovani.md),
 plán opakování, Kdo je na řadě a připomínky v [docs/opakovane-mereni.md](docs/opakovane-mereni.md),
 výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vychozi-mereni-a-pripravenost.md](docs/vychozi-mereni-a-pripravenost.md),
+MDC a SWC pro skupiny sportovců (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
 import studie PRODEF (data jen na počítači laboratoře) v [docs/import-prodef.md](docs/import-prodef.md),
 objednávky od klientů v [docs/objednavky.md](docs/objednavky.md),
 aktualizace aplikace na serveru v [docs/aktualizace-serveru.md](docs/aktualizace-serveru.md),

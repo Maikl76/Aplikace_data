@@ -8,6 +8,8 @@ MDC – a vždy je napsaný slovy, ne jen barvou.
 
 from django.utils.safestring import mark_safe
 
+from apps.catalog.thresholds import UNSET
+
 from .charts import both_themes, cz, qualifier_label, trend_chart
 from .compare import compare, season_line
 from .queries import primary_metric_series
@@ -86,7 +88,7 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
             # srovnání se začátkem sezóny, osobním maximem a za 12 měsíců
             "compare": compare(metric, points, sport=subject.sport,
                                baseline_date=subject.baseline_date,
-                               baseline_label=subject.baseline_label),
+                               baseline_label=subject.baseline_label, mdc=s.get("mdc")),
             # postup k cíli, je-li u ukazatele nastavený
             "goal": goals.get(metric.pk),
             # interní pásmo laboratoře a kde v něm poslední hodnota leží
@@ -98,7 +100,7 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
         if len(points) >= 2:
             previous = points[-2][1]
             tile["delta_txt"] = signed(round(last, d) - round(previous, d), d)
-            _, kind = change_verdict(metric, last - previous)
+            _, kind = change_verdict(metric, last - previous, s.get("mdc") or UNSET)
             css, icon, text = VERDICTS.get(kind, VERDICTS["noise"])
             tile["verdict"] = {"css": css, "icon": icon, "text": text}
         tiles.append(tile)
@@ -134,6 +136,6 @@ def trend_specs(subject, *, goals=None, reference=None) -> list:
         specs.append(both_themes(lambda theme, s=s, goal=goal, since=since, band=band,
                                  base=base: trend_chart(
             s["metric"], s["points"], qualifiers=s["qualifiers"], norm=s["norm"], goal=goal,
-            season_from=since, band=band, baseline=base, theme=theme)))
+            season_from=since, band=band, baseline=base, theme=theme, mdc=s.get("mdc"))))
     return specs
 

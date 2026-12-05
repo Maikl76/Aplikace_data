@@ -1,0 +1,2 @@
+{# Obecná MDC/SWC v přehledu: platná hodnota jen ke čtení (mění se na stránce ukazatele), chybějící jde doplnit. #}
+{% if value is not None %}<span class="tabular-nums font-medium">{{ value }}</span>{% elif r.editable %}<input name="{{ name }}_{{ r.metric.pk }}" value="" inputmode="decimal" class="input w-24 text-sm py-1" placeholder="doplnit">{% else %}<span class="text-muted">—</span>{% endif %}

@@ -10,6 +10,9 @@ v administraci.
 Záznamy s ``organization = NULL`` jsou sdílené napříč pracovišti.
 """
 
+import re
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -424,6 +427,234 @@ class Norm(CatalogModel):
         if self.mean is None or not self.sd:
             return None
         return (value - self.mean) / self.sd
+
+
+AGE_TEXT = "{} let"
+
+
+class ChangeThreshold(CatalogModel):
+    """
+    MDC nebo SWC ukazatele pro určitou skupinu sportovců – sport či zaměření,
+    pohlaví, věk, úroveň, strana, test. Prázdné kritérium = bez omezení;
+    záznam bez kritérií je obecná hodnota (ta se zrcadlí do MetricDef.mdc/swc,
+    které čte zbytek aplikace bez kontextu sportovce).
+
+    Pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
+    (stejně jako u norem, viz apps.catalog.thresholds). Pro jednu skupinu je
+    platná vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, z normy,
+    od AI z literatury). Přijímá je metodik odpovědný za druh testu
+    ukazatele (nebo správce). Nahrazená a vyřazená hodnota zůstává
+    v historii i s odůvodněním.
+
+    MDC je vlastnost měření (přístroj, protokol, testující, populace), SWC
+    vlastnost populace (0,2 × SD mezi sportovci) – proto se obojí liší mezi
+    skupinami a každé má vlastní zdroj.
+    """
+
+    class Kind(models.TextChoices):
+        MDC = "mdc", "MDC"
+        SWC = "swc", "SWC"
+
+    class Status(models.TextChoices):
+        PROPOSED = "navrh", "návrh"
+        ACTIVE = "platna", "platná"
+        REPLACED = "nahrazena", "nahrazená"
+        RETIRED = "vyrazena", "vyřazená"
+        REJECTED = "odmitnuta", "odmítnutý návrh"
+
+    class SourceKind(models.TextChoices):
+        OWN_STUDY = "studie", "vlastní reliability studie"
+        OWN_DATA = "data", "odhad z vlastních dat"
+        LITERATURE = "literatura", "literatura"
+        NORM = "norma", "z normy (0,2 × SD)"
+        EXPERT = "odhad", "odborný odhad"
+        EARLIER = "drive", "dřívější hodnota"
+
+    class SwcMethod(models.TextChoices):
+        SD = "sd02", "0,2 × SD mezi sportovci"
+        CV = "cv", "zlomek variability výkonu mezi závody"
+        OTHER = "jine", "jiný způsob (viz zdroj)"
+
+    uid = models.UUIDField("identifikátor", default=uuid.uuid4, unique=True, editable=False,
+                           help_text="Stálý klíč pro přenos katalogu mezi počítači.")
+    metric = models.ForeignKey(MetricDef, verbose_name="ukazatel", on_delete=models.CASCADE,
+                               related_name="thresholds")
+    kind = models.CharField("co", max_length=3, choices=Kind.choices)
+
+    # platnost – prázdné = bez omezení
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="change_thresholds")
+    sex = models.CharField("pohlaví", max_length=1, blank=True,
+                           choices=[("F", "Žena"), ("M", "Muž")])
+    age_min = models.PositiveSmallIntegerField("věk od", null=True, blank=True)
+    age_max = models.PositiveSmallIntegerField("věk do", null=True, blank=True)
+    level = models.CharField("úroveň", max_length=20, blank=True, choices=Subject.Level.choices)
+    side = models.CharField("strana", max_length=10, blank=True, choices=Side.choices)
+    protocol = models.ForeignKey(Protocol, verbose_name="test", on_delete=models.CASCADE,
+                                 null=True, blank=True, related_name="change_thresholds",
+                                 help_text="Prázdné = v kterémkoli testu, kde se ukazatel měří.")
+
+    # hodnota (v jednotkách ukazatele)
+    value = models.FloatField("hodnota")
+    typical_error = models.FloatField("typická chyba měření", null=True, blank=True)
+    mdc_level = models.PositiveSmallIntegerField("hladina MDC", null=True, blank=True,
+                                                 choices=[(90, "MDC90"), (95, "MDC95")])
+    swc_method = models.CharField("výpočet SWC", max_length=4, blank=True,
+                                  choices=SwcMethod.choices)
+
+    # odkud hodnota je
+    source_kind = models.CharField("druh zdroje", max_length=12, choices=SourceKind.choices)
+    article = models.ForeignKey("evidence.Article", verbose_name="článek z knihovny",
+                                on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="change_thresholds")
+    norm = models.ForeignKey(Norm, verbose_name="norma", on_delete=models.SET_NULL,
+                             null=True, blank=True, related_name="+")
+    citation = models.CharField("zdroj", max_length=500, blank=True)
+    doi = models.CharField("DOI", max_length=120, blank=True)
+    sample_size = models.PositiveIntegerField("velikost vzorku", null=True, blank=True)
+    detail = models.TextField("jak hodnota vznikla", blank=True,
+                              help_text="Výpočet, populace studie, věta ze zdroje.")
+    ai = models.JSONField("návrh AI", null=True, blank=True,
+                          help_text="Podklady návrhu z literatury: model, citované věty, "
+                                    "shoda se skupinou, výhrady.")
+
+    # stav a rozhodnutí
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.PROPOSED, db_index=True)
+    reason = models.TextField("odůvodnění", blank=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="navrhl",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    proposed_by_name = models.CharField("navrhl (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodl",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodl (jméno)", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+    replaced_by = models.ForeignKey("self", verbose_name="nahrazena hodnotou",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+
+    class Meta:
+        verbose_name = "MDC/SWC pro skupinu"
+        verbose_name_plural = "MDC/SWC pro skupiny"
+        ordering = ["metric", "kind", "-created_at"]
+        indexes = [models.Index(fields=["metric", "kind", "status"])]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} {self.metric.code} – {self.scope_label}"
+
+    # --- platnost ---------------------------------------------------------------------
+
+    SCOPE_FIELDS = ("sport_id", "sex", "age_min", "age_max", "level", "side", "protocol_id")
+
+    @property
+    def scope_key(self) -> tuple:
+        return tuple(getattr(self, f) or None for f in self.SCOPE_FIELDS)
+
+    @property
+    def is_general(self) -> bool:
+        return not any(self.scope_key)
+
+    @property
+    def specificity(self) -> int:
+        """Čím víc kritérií hodnota určuje, tím konkrétnější je (jako u norem)."""
+        return sum(bool(x) for x in [self.sport_id, self.sex, self.age_min or self.age_max,
+                                     self.level, self.side, self.protocol_id])
+
+    @property
+    def age_label(self) -> str:
+        if self.age_min and self.age_max:
+            return AGE_TEXT.format(f"{self.age_min}–{self.age_max}")
+        if self.age_min:
+            return "od " + AGE_TEXT.format(self.age_min)
+        if self.age_max:
+            return "do " + AGE_TEXT.format(self.age_max)
+        return ""
+
+    @property
+    def scope_label(self) -> str:
+        parts = []
+        if self.sport_id:
+            parts.append(self.sport.name)
+        if self.sex:
+            parts.append("ženy" if self.sex == "F" else "muži")
+        if self.age_label:
+            parts.append(self.age_label)
+        if self.level:
+            parts.append(self.get_level_display().lower())
+        if self.side:
+            parts.append(self.get_side_display().lower() + " strana")
+        if self.protocol_id:
+            parts.append(f"test {self.protocol.name}")
+        return " · ".join(parts) or "obecná – všichni"
+
+    # --- zdroj ------------------------------------------------------------------------
+
+    @property
+    def source_label(self) -> str:
+        """Krátký popis zdroje do zprávy a do MetricDef.mdc_source."""
+        if self.source_kind == self.SourceKind.EARLIER:
+            return self.citation or self.get_source_kind_display()
+        text = self.citation or self.get_source_kind_display()
+        if self.sample_size and not re.search(r"\bn\s*=|osob", text):
+            text += f" (n = {self.sample_size})"
+        if self.doi and self.doi.lower() not in text.lower():
+            text += f", DOI {self.doi}"
+        return text
+
+    @property
+    def doi_url(self) -> str:
+        return f"https://doi.org/{self.doi}" if self.doi else ""
+
+    @property
+    def decider_label(self) -> str:
+        """Kdo rozhodl – k zobrazení (celé jméno, u účtu bez jména přihlašovací)."""
+        if self.decided_by_name:
+            return self.decided_by_name
+        return self.decided_by.get_username() if self.decided_by_id else ""
+
+    @property
+    def proposer_label(self) -> str:
+        if self.proposed_by_name:
+            return self.proposed_by_name
+        return self.proposed_by.get_username() if self.proposed_by_id else ""
+
+
+class ThresholdSearch(TimeStampedModel):
+    """
+    Hledání MDC nebo SWC v literatuře pro ukazatel a skupinu (návrh AI,
+    apps.catalog.threshold_ai): stav běhu, dotazy do PubMedu a kolik se
+    našlo. Nálezy jsou návrhy ChangeThreshold; tohle je jen provozní záznam
+    (nepřenáší se s katalogem).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "bezi", "hledá se"
+        DONE = "hotovo", "hotovo"
+        FAILED = "chyba", "nepodařilo se"
+
+    metric = models.ForeignKey(MetricDef, verbose_name="ukazatel", on_delete=models.CASCADE,
+                               related_name="threshold_searches")
+    kind = models.CharField("co", max_length=3, choices=ChangeThreshold.Kind.choices)
+    scope = models.JSONField("skupina", default=dict, blank=True)
+    scope_label = models.CharField("pro koho", max_length=300, blank=True)
+    status = models.CharField("stav", max_length=8, choices=Status.choices,
+                              default=Status.PENDING)
+    model = models.CharField("model", max_length=120, blank=True)
+    queries = models.JSONField("dotazy do PubMedu", default=list, blank=True)
+    candidates = models.PositiveSmallIntegerField("článků k přečtení", default=0)
+    found = models.PositiveSmallIntegerField("návrhů", default=0)
+    note = models.TextField("poznámka", blank=True)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="spustil",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    class Meta:
+        verbose_name = "hledání MDC/SWC v literatuře"
+        verbose_name_plural = "hledání MDC/SWC v literatuře"
+        ordering = ["-created_at"]
 
 
 class ImportProfile(CatalogModel):

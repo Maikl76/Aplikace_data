@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}MDC a SWC – {{ metric.name }} – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="mdc" %}
+<div class="mb-5">
+  <a href="{% url 'mdc_settings' %}#mdc-{{ metric.pk }}" class="text-sm link">← MDC u ukazatelů</a>
+  <h1 class="text-2xl font-semibold mt-1">{{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví, úrovně, strany i testu.
+    Pro sportovce platí <strong>nejkonkrétnější hodnota, která na něj sedí</strong> (jako u norem); když žádná nesedí, obecná.
+    Pro jednu skupinu platí vždy jen jedna hodnota – ostatní jsou návrhy.</p>
+  <p class="text-sm mt-2">Druh testu <strong>{{ kind_label }}</strong> · rozhoduje
+    {% if responsible %}<strong>{{ responsible|join:", " }}</strong>{% else %}správce (druh testu zatím nemá odpovědného metodika){% endif %}
+    {% if may_decide %}<span class="badge badge-good">vy můžete rozhodovat</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
+</div>
+
+{# --- platné hodnoty ---------------------------------------------------------- #}
+{% for b in blocks %}
+  <section class="card mb-4" id="platne-{{ b.kind }}" data-platne="{{ b.kind }}">
+    <div class="px-4 pt-4 pb-2">
+      <h2 class="card-title">{{ b.title }}</h2>
+      <p class="text-xs text-muted mt-0.5">{{ b.help }}</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table text-sm">
+        <thead><tr><th>Pro koho</th><th>Hodnota</th><th>Zdroj</th><th class="max-md:hidden">Rozhodl</th>{% if may_decide %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          <tr>
+            <td class="font-medium">obecná – všichni <span class="block text-xs text-muted font-normal">když žádná skupina nesedí</span></td>
+            <td class="tabular-nums whitespace-nowrap">{% if b.rows.general %}<strong>{{ b.rows.general.value }}</strong> {{ metric.unit }}{% if b.rows.general_record.mdc_level %} <span class="text-xs text-muted">MDC{{ b.rows.general_record.mdc_level }}</span>{% endif %}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td class="text-2">{% if b.rows.general_record %}{% include "catalog/_mdc_source.html" with r=b.rows.general_record %}{% elif b.rows.general %}{{ b.rows.general.source|default:"zdroj neuveden" }}{% endif %}</td>
+            <td class="text-xs text-muted max-md:hidden">{% if b.rows.general_record.decided_at %}{{ b.rows.general_record.decider_label|default:"—" }}<br>{{ b.rows.general_record.decided_at|date:"j. n. Y" }}{% endif %}</td>
+            {% if may_decide %}<td class="text-xs whitespace-nowrap">
+              <a class="link" href="?nahradit={% if b.rows.general_record %}{{ b.rows.general_record.pk }}{% endif %}&amp;druh={{ b.kind }}#pridat">{% if b.rows.general %}nahradit{% else %}doplnit{% endif %}</a>
+              {% if b.rows.general_record %}{% include "catalog/_mdc_retire.html" with r=b.rows.general_record %}{% endif %}
+            </td>{% endif %}
+          </tr>
+          {% for r in b.rows.groups %}
+            <tr data-skupina="{{ r.pk }}">
+              <td class="font-medium">{{ r.scope_label }}</td>
+              <td class="tabular-nums whitespace-nowrap"><strong>{{ r.value }}</strong> {{ metric.unit }}{% if r.mdc_level %} <span class="text-xs text-muted">MDC{{ r.mdc_level }}</span>{% endif %}</td>
+              <td class="text-2">{% include "catalog/_mdc_source.html" %}</td>
+              <td class="text-xs text-muted max-md:hidden">{{ r.decider_label|default:"—" }}<br>{{ r.decided_at|date:"j. n. Y" }}</td>
+              {% if may_decide %}<td class="text-xs whitespace-nowrap">
+                <a class="link" href="?nahradit={{ r.pk }}#pridat">nahradit</a>
+                {% include "catalog/_mdc_retire.html" %}
+              </td>{% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endfor %}
+
+{# --- návrhy ------------------------------------------------------------------ #}
+<section class="card mb-4 p-4" id="navrhy">
+  <h2 class="card-title">Návrhy k rozhodnutí{% if proposal_count %} <span class="badge badge-warn">{{ proposal_count }}</span>{% endif %}</h2>
+  <p class="text-xs text-muted mt-0.5 mb-3">Od kolegů, z literatury (AI) a SWC z norem (0,2 × SD populace normy). Návrh nic nemění, dokud ho nepřijme {% if responsible %}{{ responsible|join:", " }}{% else %}správce{% endif %}.
+    Když pro skupinu už hodnota platí, přijetí návrhu ji nahradí – napište proč.</p>
+  {% for r in proposals %}
+    <article class="border-t py-3" style="border-color: var(--border)" data-navrh="{{ r.pk }}">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span class="badge">{{ r.get_kind_display }}</span>
+        <strong class="tabular-nums">{{ r.value }} {{ metric.unit }}</strong>{% if r.mdc_level %}<span class="text-xs text-muted">MDC{{ r.mdc_level }}</span>{% endif %}
+        <span>pro <strong>{{ r.scope_label }}</strong></span>
+        {% if r.ai %}<span class="badge badge-accent" title="Navrhl jazykový model z literatury – čísla aplikace ověřila ve větách ze zdroje">AI z literatury</span>{% endif %}
+        {% if r.current_value is not None %}<span class="text-xs text-muted">teď platí {{ r.current_value }} {{ metric.unit }}</span>{% endif %}
+        <span class="text-xs text-muted">{{ r.proposer_label|default:"—" }} · {{ r.created_at|date:"j. n. Y" }}</span>
+      </div>
+      <div class="text-sm text-2 mt-1">{% include "catalog/_mdc_source.html" %}</div>
+      {% if r.ai.shoda %}<p class="text-xs mt-1">Shoda se skupinou: <strong>{{ r.ai.shoda|join:" · " }}</strong>{% if r.ai.shoda_text %} – {{ r.ai.shoda_text }}{% endif %}</p>{% endif %}
+      {% with warnings=r.ai.vyhrady %}{% if warnings %}<ul class="text-xs mt-1" style="color: var(--warn)">{% for w in warnings %}{% if w %}<li>{{ w }}</li>{% endif %}{% endfor %}</ul>{% endif %}{% endwith %}
+      {% if r.detail %}<details class="mt-1"><summary class="text-xs link cursor-pointer">jak hodnota vznikla</summary><p class="text-xs text-2 mt-1 whitespace-pre-line">{{ r.detail }}</p></details>{% endif %}
+      {% if may_decide %}
+        <form method="post" class="flex flex-wrap items-center gap-2 mt-2">{% csrf_token %}
+          <input type="hidden" name="zaznam" value="{{ r.pk }}">
+          <input name="reason" maxlength="2000" class="input text-sm py-1" style="width: min(26rem, 100%)" placeholder="odůvodnění (nutné, když pro skupinu už hodnota platí)">
+          <button name="akce" value="prijmout" class="btn btn-sm btn-primary">{% icon "check" %}Přijmout</button>
+          <button name="akce" value="odmitnout" class="btn btn-sm">Odmítnout</button>
+        </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+  {% for s in norm_suggestions %}
+    <article class="border-t py-3" style="border-color: var(--border)" data-navrh-norma="{{ s.norm.pk }}">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span class="badge">SWC</span>
+        <strong class="tabular-nums">{{ s.record.value }} {{ metric.unit }}</strong>
+        <span>pro <strong>{{ s.record.scope_label }}</strong></span>
+        <span class="badge badge-accent">z normy</span>
+        {% if s.current %}<span class="text-xs text-muted">teď platí {{ s.current.value }} {{ metric.unit }}</span>{% endif %}
+      </div>
+      <p class="text-sm text-2 mt-1">{{ s.record.detail }} · {{ s.norm.source_citation }}{% if s.norm.sample_size %} (n = {{ s.norm.sample_size }}){% endif %}</p>
+      {% if may_decide %}
+        <form method="post" class="flex flex-wrap items-center gap-2 mt-2">{% csrf_token %}
+          <input type="hidden" name="norma" value="{{ s.norm.pk }}">
+          <input name="reason" maxlength="2000" class="input text-sm py-1" style="width: min(26rem, 100%)" placeholder="odůvodnění{% if s.current %} (nahrazuje platnou hodnotu){% endif %}">
+          <button name="akce" value="prijmout_normu" class="btn btn-sm btn-primary">{% icon "check" %}Přijmout</button>
+          <button name="akce" value="odmitnout_normu" class="btn btn-sm">Odmítnout</button>
+        </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+  {% if not proposals and not norm_suggestions %}<p class="text-sm text-muted">Žádné návrhy nečekají.</p>{% endif %}
+</section>
+
+{# --- z literatury (AI) -------------------------------------------------------- #}
+{% if may_propose %}
+<section class="card mb-4 p-4" id="literatura">
+  <h2 class="card-title">Navrhnout z literatury (AI)</h2>
+  <p class="text-xs text-muted mt-0.5 mb-3 max-w-3xl">Aplikace prohledá knihovnu článků a PubMed, jazykový model z abstraktů vypíše čísla reliability (MDC, SEM, ICC, SD) s doslovnou větou ze zdroje.
+    Aplikace ověří, že věta i číslo ve zdroji opravdu jsou, MDC ze SEM nebo ICC dopočítá sama a ohodnotí shodu se skupinou. Výsledek přijde jako návrhy (nejvýš tři).
+    Odchází jen popis ukazatele, testu a skupiny – nic o sportovcích.</p>
+  {% if ai.available %}
+    <form method="post" class="space-y-3">{% csrf_token %}
+      <input type="hidden" name="akce" value="navrh_ai">
+      <div class="flex flex-wrap gap-4 text-sm">
+        <label class="flex items-center gap-1.5"><input type="radio" name="kind" value="mdc" checked> MDC</label>
+        <label class="flex items-center gap-1.5"><input type="radio" name="kind" value="swc"> SWC</label>
+      </div>
+      {% include "catalog/_mdc_scope.html" with initial=None %}
+      <button class="btn btn-primary">{% icon "search" %}Navrhnout z literatury</button>
+    </form>
+  {% else %}
+    <p class="text-sm" style="color: var(--warn)">{{ ai.reason }}</p>
+  {% endif %}
+  {% if ai.searches %}
+    <ul class="text-xs text-muted mt-3 space-y-1" data-hledani>
+      {% for s in ai.searches %}
+        <li>{{ s.created_at|date:"j. n. Y H:i" }} · {{ s.get_kind_display }} pro {{ s.scope_label }} ·
+          {% if s.status == "bezi" and not s.stalled %}<strong>hledá se…</strong>{% elif s.status == "bezi" %}nedokončilo se{% elif s.status == "chyba" %}<span style="color: var(--bad)">nepodařilo se: {{ s.note }}</span>{% else %}{{ s.found }} návrh(ů){% if s.note %} – {{ s.note }}{% endif %}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <p class="text-xs text-muted mt-3">Z vlastních opakovaných měření: <a class="link" href="{% url 'mdc_estimate' metric.pk %}">spočítat MDC a SWC z dat</a> (pro tým, sport nebo všechny).</p>
+</section>
+{% endif %}
+
+{# --- přidat hodnotu --------------------------------------------------------- #}
+{% if may_propose %}
+<section class="card mb-4 p-4" id="pridat">
+  <h2 class="card-title">{% if replace %}Nahradit hodnotu pro „{{ replace.scope_label }}“{% else %}Přidat hodnotu nebo návrh{% endif %}</h2>
+  <p class="text-xs text-muted mt-0.5 mb-3">Každá hodnota potřebuje zdroj. {% if may_decide %}„Uložit a platí“ ji rovnou použije (nahrazení platné hodnoty chce odůvodnění);{% endif %} „Uložit jako návrh“ ji nechá k rozhodnutí.</p>
+  <form method="post" class="space-y-3">{% csrf_token %}
+    <input type="hidden" name="akce" value="pridat">
+    <div class="flex flex-wrap gap-4 text-sm">
+      <label class="flex items-center gap-1.5"><input type="radio" name="kind" value="mdc" {% if initial.kind == "mdc" %}checked{% endif %}> MDC</label>
+      <label class="flex items-center gap-1.5"><input type="radio" name="kind" value="swc" {% if initial.kind == "swc" %}checked{% endif %}> SWC</label>
+    </div>
+    {% include "catalog/_mdc_scope.html" %}
+    <div class="grid sm:grid-cols-4 gap-3">
+      <label class="block"><span class="text-xs text-2">Hodnota [{{ metric.unit|default:"jednotky ukazatele" }}]</span>
+        <input name="value" inputmode="decimal" required class="input mt-1"></label>
+      <label class="block"><span class="text-xs text-2">MDC90 / MDC95</span>
+        <select name="mdc_level" class="input mt-1"><option value="">neuvedeno</option><option value="95">MDC95</option><option value="90">MDC90</option></select></label>
+      <label class="block"><span class="text-xs text-2">Typická chyba (TE/SEM)</span>
+        <input name="typical_error" inputmode="decimal" class="input mt-1" placeholder="u MDC, nepovinné"></label>
+      <label class="block"><span class="text-xs text-2">Výpočet SWC</span>
+        <select name="swc_method" class="input mt-1"><option value="">u SWC</option>{% for value, label in swc_methods %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="grid sm:grid-cols-4 gap-3">
+      <label class="block"><span class="text-xs text-2">Druh zdroje</span>
+        <select name="source_kind" required class="input mt-1"><option value="">— vyberte —</option>{% for value, label in source_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      <label class="block sm:col-span-3"><span class="text-xs text-2">Článek z knihovny</span>
+        <select name="article" class="input mt-1"><option value="">—</option>{% for a in articles %}<option value="{{ a.pk }}">{{ a }}</option>{% endfor %}</select></label>
+      <label class="block sm:col-span-2"><span class="text-xs text-2">Zdroj (citace, nebo kdy a kolik osob)</span>
+        <input name="citation" maxlength="500" class="input mt-1" placeholder="např. Novák et al. (2024), nebo reliabilita FTVS 10/2026"></label>
+      <label class="block"><span class="text-xs text-2">DOI</span><input name="doi" maxlength="120" class="input mt-1"></label>
+      <label class="block"><span class="text-xs text-2">Velikost vzorku (n)</span><input name="sample_size" inputmode="numeric" class="input mt-1"></label>
+      <label class="block sm:col-span-4"><span class="text-xs text-2">Jak hodnota vznikla – nepovinné</span>
+        <textarea name="detail" rows="2" class="input mt-1" placeholder="výpočet, populace studie, odstup měření…"></textarea></label>
+      {% if may_decide %}<label class="block sm:col-span-4"><span class="text-xs text-2">Odůvodnění{% if replace %} – proč nahrazujete platnou hodnotu{% endif %}</span>
+        <input name="reason" maxlength="2000" class="input mt-1" {% if replace %}required{% endif %}></label>{% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if may_decide %}<button name="platna" value="1" class="btn btn-primary">{% icon "check" %}Uložit a platí</button>{% endif %}
+      <button class="btn">Uložit jako návrh</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{# --- historie ------------------------------------------------------------------ #}
+{% if history %}
+<details class="card mb-4" id="historie">
+  <summary class="px-4 py-3 cursor-pointer card-title">Historie ({{ history|length }})</summary>
+  <div class="overflow-x-auto">
+    <table class="table text-sm">
+      <thead><tr><th>Kdy</th><th>Co</th><th>Pro koho</th><th>Hodnota</th><th>Stav</th><th>Odůvodnění</th></tr></thead>
+      <tbody>
+        {% for r in history %}
+          <tr>
+            <td class="text-xs text-muted whitespace-nowrap">{{ r.decided_at|default:r.updated_at|date:"j. n. Y" }}<br>{{ r.decider_label }}</td>
+            <td>{{ r.get_kind_display }}</td>
+            <td>{{ r.scope_label }}</td>
+            <td class="tabular-nums">{{ r.value }} {{ metric.unit }}<span class="block text-xs text-muted">{{ r.source_label|truncatechars:80 }}</span></td>
+            <td>{{ r.get_status_display }}{% if r.replaced_by %} → {{ r.replaced_by.value }}{% endif %}</td>
+            <td class="text-xs text-2">{% if r.status == "nahrazena" and r.replaced_by %}{{ r.replaced_by.reason }}{% else %}{{ r.reason }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

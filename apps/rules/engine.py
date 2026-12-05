@@ -339,13 +339,21 @@ def _answers(session) -> list:
 
 
 def _build_context(session) -> dict:
+    norms = NormIndex()
+    values = queries.session_metric_values(session)
+    # MDC, která pro sportovce platí – skupina podle sportu, věku v den měření,
+    # strany a testu, jinak obecná hodnota ukazatele
+    for entry in values.values():
+        entry["mdc"] = norms.thresholds.mdc_value(
+            entry["metric"], session.subject, side=entry["side"],
+            protocol=entry.get("protocol"), day=session.date)
     return _Context({
         "session": session,
-        "values": queries.session_metric_values(session),
+        "values": values,
         "previous": queries.previous_session_values(session),
         "asymmetries": queries.session_asymmetries(session),
         "subject": session.subject,
-        "norms": NormIndex(),
+        "norms": norms,
     })
 
 
@@ -484,7 +492,8 @@ def _eval_change(condition, context) -> list[dict]:
             continue
         delta = entry["value"] - before["value"]
         metric = entry["metric"]
-        if require_mdc and not metric.change_is_real(delta):
+        mdc = entry.get("mdc", metric.mdc)
+        if require_mdc and (mdc is None or abs(delta) < mdc):
             continue
         if compare(delta, threshold):
             d = metric.decimals
@@ -492,7 +501,7 @@ def _eval_change(condition, context) -> list[dict]:
             shown = round(entry["value"], d) - base
             pct = round(shown / abs(base) * 100) if base else None
             matches.append(_values_for(
-                entry, threshold=threshold, delta=delta, predchozi=base, mdc=metric.mdc,
+                entry, threshold=threshold, delta=delta, predchozi=base, mdc=mdc,
                 proti="výchozímu měření" if against == "vychozi" else "minulému měření",
                 srovnani_datum=f"{before['date']:%d. %m. %Y}" if before.get("date") else "",
                 delta_pct_txt=(f"{'+' if pct > 0 else '−'}{abs(pct)} %" if pct else "0 %")))
@@ -609,7 +618,7 @@ def _values_for(entry, **extra) -> dict:
         "mode": entry["mode"],
         "speed": entry["speed"],
         "segment": entry["segment"],
-        "mdc": metric.mdc,
+        "mdc": entry.get("mdc", metric.mdc),
     }
     values.update(extra)
 

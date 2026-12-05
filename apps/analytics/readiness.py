@@ -93,6 +93,16 @@ def _main_keys(values: dict, primary: dict) -> dict:
     return out
 
 
+def _mdc_for(session, entry):
+    """MDC pro sportovce: z kontextu pravidel (už spočítaná), jinak skupina nebo obecná."""
+    if "mdc" in entry:
+        return entry["mdc"]
+    from apps.catalog.thresholds import mdc_for, value
+
+    return value(mdc_for(entry["metric"], session.subject, side=entry["side"],
+                         protocol=entry.get("protocol"), day=session.date))
+
+
 def _performance(session, values: dict, reference: dict, against: str) -> list[dict]:
     """Klíčové ukazatele: změna proti výchozímu (minulému) měření a je-li to zhoršení nad MDC."""
     from apps.reports.results import change_verdict, signed
@@ -114,17 +124,18 @@ def _performance(session, values: dict, reference: dict, against: str) -> list[d
             item["verdict"] = "není s čím srovnat"
             out.append(item)
             continue
-        if metric.mdc is None:
-            item["verdict"] = "nelze posoudit (chybí MDC)"
-            out.append(item)
-            continue
         # nejhorší z kombinací (u stran ta horší strana)
         sign = 1 if metric.direction == Direction.HIGHER else -1
         key, before = min(comparable, key=lambda kb: sign * (values[kb[0]]["value"]
                                                              - kb[1]["value"]))
+        mdc = _mdc_for(session, values[key])
+        if mdc is None:
+            item["verdict"] = "nelze posoudit (chybí MDC)"
+            out.append(item)
+            continue
         value, base = values[key]["value"], before["value"]
         delta = value - base
-        text, kind = change_verdict(metric, delta)
+        text, kind = change_verdict(metric, delta, mdc)
         d = metric.decimals
         shown = round(value, d) - round(base, d)
         pct = round(shown / abs(round(base, d)) * 100) if round(base, d) else None

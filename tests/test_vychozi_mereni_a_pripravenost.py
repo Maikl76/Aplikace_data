@@ -15,12 +15,14 @@ from apps.analytics.compare import compare
 from apps.analytics.team import columns_for, team_table
 from apps.catalog.models import (
     BatteryItem,
+    ChangeThreshold,
     MetricDef,
     Protocol,
     Question,
     Questionnaire,
     TestBattery,
 )
+from apps.catalog.thresholds import ThresholdIndex
 from apps.core.models import AuditLog, Organization, Role, User
 from apps.measurements import questionnaires
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
@@ -375,17 +377,31 @@ def test_mdc_z_dat_ulozi_s_zdrojem(lab):
               "odstup": "3"}
     html = client.get(url, params).content.decode()
     assert "MDC z vlastních dat" in html and "5 sportovců · 10 párů" in html
-    assert "Uložit jako MDC ukazatele" in html
+    sport = subjects[0].sport
+    assert f"Uložit pro „{sport.name}“" in html                    # tým → jeho sport
     client.post(url, {**params, "kombinace": "", "uroven": "95", "swc": "1"})
-    metric.refresh_from_db()
     te = (17 / 8) ** 0.5 / 2 ** 0.5
-    assert metric.mdc == round(1.96 * 2 ** 0.5 * te, 2) == 2.86
-    assert metric.typical_error == 1.03 and metric.swc is not None
-    assert metric.mdc_source.startswith("Vlastní data: tým Kontrola, 09. 07. 2026–12. 07. 2026, "
-                                        "5 osob, 10 párů; TE 1,03 cm")
-    assert "MDC95 = 1,96·√2·TE" in metric.mdc_source
+    saved = ChangeThreshold.objects.get(metric=metric, kind="mdc", sport=sport,
+                                        status=ChangeThreshold.Status.ACTIVE)
+    assert saved.value == round(1.96 * 2 ** 0.5 * te, 2) == 2.86
+    assert (saved.typical_error, saved.mdc_level, saved.sample_size) == (1.03, 95, 5)
+    assert saved.source_kind == "data"
+    assert saved.citation.startswith("Vlastní data: tým Kontrola, 09. 07. 2026–12. 07. 2026, "
+                                     "5 osob, 10 párů; TE 1,03 cm")
+    assert "MDC95 = 1,96·√2·TE" in saved.citation
+    assert ChangeThreshold.objects.filter(metric=metric, kind="swc", sport=sport).exists()
+    metric.refresh_from_db()
+    assert metric.mdc == 3.0                                     # obecná hodnota zůstala
+    assert ThresholdIndex().mdc_value(metric, subjects[0]) == 2.86
     assert AuditLog.objects.filter(detail__nastaveni="mdc_z_dat").exists()
     assert "spočítat z dat" in client.get(reverse("mdc_settings")).content.decode()
+
+    # odhad ze všech sportovců je obecná hodnota; dosavadní zůstane v historii
+    client.post(url, {**params, "skupina": "", "kombinace": "", "uroven": "95"})
+    metric.refresh_from_db()
+    assert metric.mdc == 2.86 and metric.mdc_source.startswith("Vlastní data: všichni")
+    assert ChangeThreshold.objects.filter(metric=metric, kind="mdc", value=3.0,
+                                          status=ChangeThreshold.Status.REPLACED).exists()
 
 
 def test_mdc_z_dat_bez_opravneni_neulozi(lab):
@@ -399,7 +415,7 @@ def test_mdc_z_dat_bez_opravneni_neulozi(lab):
     client.force_login(host)
     url = reverse("mdc_estimate", args=[metric.pk])
     assert client.get(url).status_code == 200            # číst může
-    assert "Uložit jako MDC" not in client.get(url).content.decode()
+    assert "Uložit pro" not in client.get(url).content.decode()
     response = client.post(url, {"kombinace": "", "uroven": "90"})
     assert response.status_code == 403
     metric.refresh_from_db()

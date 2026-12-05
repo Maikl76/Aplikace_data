@@ -1,0 +1,5 @@
+{# Zdroj hodnoty MDC/SWC: druh, citace, DOI, článek z knihovny. #}
+<span class="text-xs text-muted">{{ r.get_source_kind_display }}</span>
+{% if r.citation %}<span class="block">{{ r.citation }}{% if r.sample_size %} (n = {{ r.sample_size }}){% endif %}</span>{% endif %}
+{% if r.doi %}<a class="link text-xs" href="{{ r.doi_url }}" target="_blank" rel="noopener">DOI {{ r.doi }}</a>{% endif %}
+{% if r.article_id %}<a class="link text-xs" href="{% url 'article_edit' r.article_id %}">v knihovně</a>{% endif %}

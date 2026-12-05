@@ -77,14 +77,19 @@ def percent(delta_shown: float, base: float, decimals: int):
     return round(delta_shown / abs(base) * 100) if base else None
 
 
-def compare(metric, points, *, sport=None, baseline_date=None, baseline_label="") -> dict:
+def compare(metric, points, *, sport=None, baseline_date=None, baseline_label="",
+            mdc=None) -> dict:
     """
     Pro řadu ``points`` [(datum, hodnota)] od nejstaršího vrátí srovnání
     posledního měření se začátkem sezóny, osobním maximem, vývojem za
     období a (s ``baseline_date``) s výchozím měřením. Každý klíč je None,
-    když není s čím srovnávat.
+    když není s čím srovnávat. ``mdc`` = hodnota pro sportovce (řada z
+    primary_metric_series ji nese); bez ní obecná hodnota ukazatele.
     """
+    from apps.catalog.thresholds import UNSET, resolve
     from apps.reports.results import change_verdict, signed
+
+    mdc = resolve(metric, UNSET if mdc is None else mdc)
 
     from .charts import cz
 
@@ -109,7 +114,7 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
         if baseline_date != last_day:
             delta = last - base
             pct = percent(shown_delta(base), base, d)
-            text, kind = change_verdict(metric, delta)
+            text, kind = change_verdict(metric, delta, mdc)
             out["baseline"].update({
                 "delta": delta, "delta_txt": signed(shown_delta(base), d), "pct": pct,
                 "pct_txt": (signed(pct, 0) + " %") if pct is not None else "",
@@ -125,7 +130,7 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
         in_season = [p for p in points if p[0] >= start]
         if len(in_season) >= 2:
             first_day, first = in_season[0]
-            text, kind = change_verdict(metric, last - first)
+            text, kind = change_verdict(metric, last - first, mdc)
             out["season"] = {
                 "from": start, "date": first_day, "value": first, "value_txt": cz(first, d),
                 "delta": last - first, "delta_txt": signed(shown_delta(first), d),
@@ -144,7 +149,7 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
         if best_day == last_day:
             state = ("nový " if metric.direction == Direction.LOWER else "nové ") + best_label(metric)
             kind = "best"
-        elif metric.mdc is not None and abs(delta) < metric.mdc:
+        elif mdc is not None and abs(delta) < mdc:
             state, kind = "na úrovni maxima (rozdíl v pásmu chyby měření)", "noise"
         else:
             state = (f"o {cz(abs(shown_delta(best_value)), d)} "
@@ -163,7 +168,7 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
         first_day, first = window[0]
         delta = last - first
         pct = percent(shown_delta(first), first, d)
-        text, kind = change_verdict(metric, delta)
+        text, kind = change_verdict(metric, delta, mdc)
         out["period"] = {
             "months": PERIOD_MONTHS, "from": first_day, "value": first, "delta": delta,
             "delta_txt": signed(shown_delta(first), d), "pct": pct,

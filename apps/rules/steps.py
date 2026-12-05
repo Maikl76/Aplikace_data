@@ -162,6 +162,13 @@ def check_rule(rule, metrics: dict, metrics_with_norm: set) -> tuple[list[str], 
     return errors, warnings
 
 
+def _has_mdc(metric) -> bool:
+    """Obecná MDC, nebo aspoň pro jednu skupinu sportovců."""
+    from apps.catalog.thresholds import has_any
+
+    return has_any(metric)
+
+
 def _warnings(condition, metrics, metrics_with_norm) -> list[str]:
     out = []
     for group in ("all", "any"):
@@ -175,7 +182,7 @@ def _warnings(condition, metrics, metrics_with_norm) -> list[str]:
     metric = metrics.get(condition[kind])
     if metric is None:
         return out
-    if kind == "change" and condition.get("require_mdc", True) and metric.mdc is None:
+    if kind == "change" and condition.get("require_mdc", True) and not _has_mdc(metric):
         out.append(f"Ukazatel {metric.name} nemá MDC – změna se bez něj nehodnotí a pravidlo "
                    "nikdy nesedne. Doplňte MDC v Nastavení, nebo MDC u podmínky nevyžadujte.")
     if kind == "z" and metric.pk not in metrics_with_norm:

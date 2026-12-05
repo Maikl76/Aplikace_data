@@ -163,16 +163,18 @@ class Command(BaseCommand):
                 f"{metric.name}{label}: TE {r['te_txt']} {metric.unit}"
                 + (f" ({r['te_pct_txt']} %)" if r["te_pct_txt"] else "")
                 + f", MDC90 {r['mdc90_txt']} {metric.unit} – {r['n_subjects']} osob, "
-                  f"{r['n_pairs']} párů; uloženo.")
-        # původní hodnoty do auditu – MDC platí pro všechny sportovce pracoviště a musí jít vrátit
+                  f"{r['n_pairs']} párů; uloženo jako MDC pro skupinu PRODEF.")
+        # MDC platí pro probandy PRODEF (zaměření studie), obecná hodnota pro ostatní
+        # sportovce zůstává; původní hodnoty skupiny i tak do auditu
         AuditLog.objects.create(user=None, action=AuditLog.Action.UPDATE,
                                 object_type="MetricDef", object_id="prodef-mdc",
                                 detail={"nastaveni": "mdc_z_kontroly_prodef",
                                         "ukazatele": [i["metric"].code for i in results],
                                         "puvodne": {i["metric"].code: i["puvodne"]
                                                     for i in results}})
-        self.stdout.write("Původní TE a MDC jsou v auditu (Administrace → Audit), vrátit je jde "
-                          "v Nastavení → MDC u ukazatelů.")
+        self.stdout.write("Původní TE a MDC jsou v auditu (Administrace → Audit) i v historii "
+                          "ukazatele (Metodika testování → MDC → skupiny a návrhy); obecná MDC "
+                          "pro ostatní sportovce se nezměnila.")
 
     def _delete(self, organization, *, confirm):
         count = prodef.imported_subjects(organization).count()

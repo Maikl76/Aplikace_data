@@ -59,8 +59,8 @@
             <label class="inline-flex items-center gap-1"><input type="radio" name="uroven" value="90" checked> MDC90</label>
             <label class="inline-flex items-center gap-1"><input type="radio" name="uroven" value="95"> MDC95</label>
             {% if r.swc is not None %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="swc" value="1"> uložit i SWC</label>{% endif %}
-            <button class="btn btn-sm btn-primary">{% icon "check" %}Uložit jako MDC ukazatele</button>
-            <span class="text-xs text-muted">Zdroj se doplní sám (skupina, období, počet osob a párů, výpočet).</span>
+            <button class="btn btn-sm btn-primary">{% icon "check" %}Uložit pro „{{ save_for }}“</button>
+            <span class="text-xs text-muted">Uloží se jako MDC{% if r.combo.0 == "L" or r.combo.0 == "R" %} pro tuto stranu{% endif %} pro skupinu „{{ save_for }}“{% if save_for == "obecná – všichni" %} (obecná hodnota){% endif %}; zdroj se doplní sám (skupina, období, počet osob a párů, výpočet). Dosavadní hodnota zůstane v historii.</span>
           </form>
         {% endif %}
       </section>

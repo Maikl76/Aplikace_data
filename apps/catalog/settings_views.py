@@ -5,6 +5,8 @@ ukazatele). Obojí bývalo jen v administraci; tady má jeden formulář
 a nápovědu, co a proč.
 """
 
+import re
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -17,7 +19,15 @@ from apps.core.audit import record
 from apps.core.models import AuditLog
 
 from . import protocol_setup as setup
-from .models import DeviceFormat, ImportColumn, ImportProfile, MetricDef, Protocol
+from . import thresholds
+from .models import (
+    ChangeThreshold,
+    DeviceFormat,
+    ImportColumn,
+    ImportProfile,
+    MetricDef,
+    Protocol,
+)
 from .steps import catalog_status, catalog_steps
 
 BLANK_ROWS = 2
@@ -54,9 +64,26 @@ def _metric_rows(user):
               if m.pk not in rows]
     # metodik upravuje jen ukazatele druhů testů, za které odpovídá
     editable = setup.can_edit(user)
+    groups, proposals = _threshold_counts()
     for row in in_batteries + others:
         row["editable"] = editable and access.family_allowed(user, row["metric"].family)
+        row["groups"] = groups.get(row["metric"].pk, 0)
+        row["proposals"] = proposals.get(row["metric"].pk, 0)
     return status, in_batteries, others
+
+
+def _threshold_counts() -> tuple[dict, dict]:
+    """Kolik má ukazatel platných hodnot pro skupiny a kolik návrhů čeká."""
+    from collections import Counter
+
+    groups, proposals = Counter(), Counter()
+    for item in ChangeThreshold.objects.filter(
+            status__in=[ChangeThreshold.Status.ACTIVE, ChangeThreshold.Status.PROPOSED]):
+        if item.status == ChangeThreshold.Status.PROPOSED:
+            proposals[item.metric_id] += 1
+        elif not item.is_general:
+            groups[item.metric_id] += 1
+    return groups, proposals
 
 
 @login_required
@@ -73,9 +100,11 @@ def mdc_settings(request):
                 if not row["editable"]:
                     continue
                 m = row["metric"]
+                # Tady se jen doplňuje chybějící obecná hodnota. Platnou hodnotu mění
+                # stránka ukazatele – s odůvodněním a historií (apps.catalog.thresholds).
                 try:
-                    mdc = _number(request.POST.get(f"mdc_{m.pk}"))
-                    swc = _number(request.POST.get(f"swc_{m.pk}"))
+                    mdc = _number(request.POST.get(f"mdc_{m.pk}")) if m.mdc is None else None
+                    swc = _number(request.POST.get(f"swc_{m.pk}")) if m.swc is None else None
                 except ValueError:
                     problems.append(f"{m.name}: MDC a SWC musí být číslo – neuloženo.")
                     continue
@@ -83,9 +112,15 @@ def mdc_settings(request):
                 if mdc is not None and not source:
                     problems.append(f"{m.name}: k hodnotě MDC doplňte zdroj – neuloženo.")
                     continue
-                if (m.mdc, m.swc, m.mdc_source) != (mdc, swc, source):
-                    m.mdc, m.swc, m.mdc_source = mdc, swc, source
-                    m.save(update_fields=["mdc", "swc", "mdc_source", "updated_at"])
+                if mdc is not None:
+                    thresholds.set_value(m, "mdc", mdc, user=request.user,
+                                         source_kind=_source_kind(source), citation=source)
+                if swc is not None:
+                    thresholds.set_value(m, "swc", swc, user=request.user,
+                                         source_kind=_source_kind(source) if source
+                                         else ChangeThreshold.SourceKind.EXPERT,
+                                         citation=source)
+                if mdc is not None or swc is not None:
                     changed += 1
         record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
                nastaveni="mdc", zmeneno=changed)
@@ -99,6 +134,12 @@ def mdc_settings(request):
         "steps": catalog_steps(request.user, status),
         "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
     })
+
+
+def _source_kind(text: str) -> str:
+    """Zdroj z přehledu MDC: vlastní reliabilita, nebo literatura."""
+    own = re.search(r"vlastn|reliabilit[ay]\s+ftvs|naše|naši", text or "", re.IGNORECASE)
+    return ChangeThreshold.SourceKind.OWN_STUDY if own else ChangeThreshold.SourceKind.LITERATURE
 
 
 # --- MDC z vlastních dat ---------------------------------------------------------------
@@ -169,28 +210,53 @@ def mdc_estimate(request, pk):
             messages.error(request, "Z vybraných dat se MDC spočítat nedá – zkontrolujte "
                                     "skupinu, období a odstup měření.")
             return redirect(request.get_full_path())
-        old = (metric.typical_error, metric.mdc, metric.swc, metric.mdc_source)
         d = metric.decimals + 1
-        metric.typical_error = round(chosen["te"], d)
-        metric.mdc = round(chosen["mdc95" if level == 95 else "mdc90"], d)
-        if request.POST.get("swc") and chosen["swc"] is not None:
-            metric.swc = round(chosen["swc"], d)
-        metric.mdc_source = reliability.source_text(
+        source = reliability.source_text(
             chosen, level=level, group=params["group_label"], date_from=params["date_from"],
             date_to=params["date_to"], metric=metric)
-        metric.save(update_fields=["typical_error", "mdc", "swc", "mdc_source", "updated_at"])
+        side = chosen["combo"][0] if chosen["combo"][0] in ("L", "R") else ""
+        common = {"source_kind": ChangeThreshold.SourceKind.OWN_DATA, "citation": source,
+                  "sample_size": chosen["n_subjects"], "side": side, **_estimate_scope(params),
+                  "detail": (f"Kombinace: {chosen['label']}. " if chosen["label"] else "")
+                  + f"Odstup měření nejvýš {params['max_gap']} dní."}
+        reason = (f"odhad z vlastních dat ({params['group_label']}, "
+                  f"{params['date_from']:%d. %m. %Y}–{params['date_to']:%d. %m. %Y})")
+        saved = thresholds.set_value(metric, "mdc", round(chosen["mdc95" if level == 95
+                                                                else "mdc90"], d),
+                                     user=request.user, reason=reason, mdc_level=level,
+                                     typical_error=round(chosen["te"], d), **common)
+        if request.POST.get("swc") and chosen["swc"] is not None:
+            thresholds.set_value(metric, "swc", round(chosen["swc"], d), user=request.user,
+                                 reason=reason, swc_method=ChangeThreshold.SwcMethod.SD,
+                                 **common)
         record(request, AuditLog.Action.UPDATE, metric, nastaveni="mdc_z_dat",
-               ukazatel=metric.code, puvodne={"te": old[0], "mdc": old[1], "swc": old[2]},
-               nove={"te": metric.typical_error, "mdc": metric.mdc, "swc": metric.swc},
-               zdroj=metric.mdc_source)
+               ukazatel=metric.code, skupina=saved.scope_label,
+               nove={"te": saved.typical_error, "mdc": saved.value}, zdroj=source)
         messages.success(request, f"{metric.name}: uložena MDC{level} "
-                                  f"{str(metric.mdc).replace('.', ',')} {metric.unit} "
-                                  "z vlastních dat. Další srovnání ji použijí hned.")
-        return redirect(reverse("mdc_settings") + f"#mdc-{metric.pk}")
+                                  f"{str(saved.value).replace('.', ',')} {metric.unit} "
+                                  f"z vlastních dat pro „{saved.scope_label}“. Další srovnání "
+                                  "ji použijí hned.")
+        return redirect(reverse("mdc_metric", args=[metric.pk]))
+    scope = _estimate_scope(params)
     return render(request, "catalog/mdc_estimate.html", {
         "metric": metric, "results": results, "editable": editable, **params,
         "query": request.GET.urlencode(),
+        "save_for": ChangeThreshold(metric=metric, kind="mdc", value=0, **scope).scope_label,
     })
+
+
+def _estimate_scope(params) -> dict:
+    """Pro koho se odhad uloží: sport skupiny (u týmu jeho sport), u všech obecně."""
+    from apps.subjects.models import Sport, Team
+
+    group = params["group"]
+    sport = None
+    if group.startswith("sport-") and group[6:].isdigit():
+        sport = Sport.objects.filter(pk=group[6:]).first()
+    elif group.startswith("tym-") and group[4:].isdigit():
+        team = Team.objects.filter(pk=group[4:]).select_related("sport").first()
+        sport = team.sport if team is not None else None
+    return {"sport": sport}
 
 
 # --- popisy pro klienta ----------------------------------------------------------------

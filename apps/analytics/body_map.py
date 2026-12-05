@@ -296,9 +296,12 @@ def sides_layer(series, *, session_date=None, threshold_pct: float = 10.0) -> di
 
 def changes_layer(series, *, subject, session_date=None, basis: str = "minule") -> dict | None:
     """Změna poslední hodnoty proti minulému, nebo výchozímu měření, posouzená proti MDC."""
+    from apps.catalog.thresholds import ThresholdIndex
     from apps.reports.results import change_verdict, signed
 
     baseline = getattr(subject, "baseline_date", None)
+    # MDC pro sportovce (skupina podle sportu, věku, strany), jinak obecná
+    thresholds = ThresholdIndex(metric_ids={s.metric.pk for s in series})
     if basis == "vychozi" and baseline is None:
         return None
     per_place = defaultdict(list)
@@ -321,7 +324,8 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
             continue
         d = s.metric.decimals
         delta = current[1] - before[1]
-        text, kind = change_verdict(s.metric, delta)
+        mdc = thresholds.mdc(s.metric, subject, side=s.side, day=current[0])
+        text, kind = change_verdict(s.metric, delta, mdc)
         shown = signed(round(current[1], d) - round(before[1], d), d) + unit_text(s.metric)
         for place in s.places:
             per_place[place].append((kind, s, text))

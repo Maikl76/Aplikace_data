@@ -50,12 +50,14 @@ def series_for(subject, metric, *, until=None) -> list:
     return fallback
 
 
-def meets(metric, value: float, target: float) -> bool:
+def meets(metric, value: float, target: float, mdc=None) -> bool:
+    """Splněno? U ukazatele bez směru stačí být od cíle blíž než MDC (pro sportovce)."""
     if metric.direction == Direction.HIGHER:
         return value >= target
     if metric.direction == Direction.LOWER:
         return value <= target
-    return abs(value - target) <= (metric.mdc or 0)
+    mdc = metric.mdc if mdc is None else mdc
+    return abs(value - target) <= (mdc or 0)
 
 
 def remaining(metric, value: float, target: float) -> float:
@@ -79,15 +81,20 @@ class Progress:
         self.target = self.goal.target_value
         self.current = self.points[-1][1] if self.points else None
         self.current_date = self.points[-1][0] if self.points else None
+        # MDC, která pro sportovce platí (skupina podle sportu a věku), jinak obecná
+        from apps.catalog.thresholds import mdc_for, value
+
+        self.mdc = value(mdc_for(self.metric, self.goal.subject, day=self.current_date))
         self.reached_on = next(
-            (day for day, value in self.points
+            (day for day, value_ in self.points
              if (self.goal.start_date is None or day >= self.goal.start_date)
-             and meets(self.metric, value, self.target)), None)
+             and meets(self.metric, value_, self.target, self.mdc)), None)
         self.remaining = (remaining(self.metric, self.current, self.target)
                           if self.current is not None else None)
-        self.reached = self.current is not None and meets(self.metric, self.current, self.target)
+        self.reached = (self.current is not None
+                        and meets(self.metric, self.current, self.target, self.mdc))
         self.near = (not self.reached and self.remaining is not None
-                     and self.metric.mdc is not None and self.remaining <= self.metric.mdc)
+                     and self.mdc is not None and self.remaining <= self.mdc)
         self.overdue = (not self.reached and self.goal.due_date is not None
                         and self.goal.due_date < self.today)
         self.percent = None
@@ -138,7 +145,7 @@ class Progress:
             return "splněno"
         if self.status == "near":
             return "zbývá méně než chyba měření – cíl je prakticky splněn"
-        if self.metric.mdc is None:
+        if self.mdc is None:
             return "zbývá; bez MDC nelze říct, zda je rozdíl nad chybou měření"
         return "zbývá více než chyba měření"
 

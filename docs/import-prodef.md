@@ -84,7 +84,8 @@ by prázdný testovací den, který by se tvářil jako naplánovaný.
    skupina *tým PRODEF Kontrola*, odstup **1 den** – typická chyba
    a MDC90/95 z kontrolní skupiny, která se mezi dny neměla měnit. Totéž
    udělá `import_prodef --mdc-z-kontroly` pro výšku výskoku, vrcholovou sílu
-   IMTP a plochu elipsy CoP (uloží MDC90 se zdrojem).
+   IMTP a plochu elipsy CoP (uloží MDC90 se zdrojem jako MDC pro skupinu
+   PRODEF).
 3. **Testovací den** probanda ze stresové skupiny v sobotu nebo neděli:
    karta *Připravenost* se signály (spánek, ospalost, únava, svalová únava
    a pokles výkonu nad MDC proti pátku).
@@ -103,10 +104,10 @@ by prázdný testovací den, který by se tvářil jako naplánovaný.
   u všech sportovců pracoviště, a to hned i zpětně (hodnota dne se z pokusů
   počítá při zobrazení); vrátí se stejnou cestou (*Průměr platných pokusů*).
   Import na to upozorní, jen dokud je nastavený průměr.
-- **MDC** se ukládá ke sdílenému ukazateli – platí pro všechny sportovce
-  pracoviště. Na počítači, kde jsou i běžní sportovci laboratoře, zvažte,
-  jestli MDC z vojenské studie chcete i pro ně; pro ukázku stačí *spočítat
-  z dat* a výsledek neuložit. Původní TE a MDC se při uložení zapíší do
-  auditu (v Nastavení i příkazem `--mdc-z-kontroly`), takže jdou vrátit.
+- **MDC** z kontrolní skupiny se ukládá jako **MDC pro skupinu PRODEF**
+  (zaměření studie) – platí jen pro probandy PRODEF. Obecná MDC ukazatele
+  pro běžné sportovce laboratoře se nemění (viz *docs/mdc-a-swc.md*).
+  Dosavadní hodnota zůstane v historii ukazatele (Metodika testování → MDC
+  → *skupiny a návrhy*) a v auditu.
 - Semafor potřebuje aspoň 4 posouzené ukazatele, takže ho mají dny
   s ranním dotazníkem (dny 2–5).

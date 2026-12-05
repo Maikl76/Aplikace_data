@@ -494,7 +494,9 @@
         <dt>Hodnota dne</dt>
         <dd>Z platných pokusů hlavního měření dne – průměr, nebo nejlepší či poslední pokus podle nastavení metriky (u sprintu nejkratší čas, u stisku nejvyšší síla).</dd>
         <dt>Změna a MDC</dt>
-        <dd>Změna proti poslednímu dřívějšímu měření téže metriky. Je-li menší než MDC (nejmenší detekovatelná změna), je „v pásmu chyby měření“. Větší = <em>zlepšení</em> / <em>zhoršení</em> podle žádoucího směru; u metrik bez směru (hmotnost) „posun“. Bez MDC „nelze posoudit“.</dd>
+        <dd>Změna proti poslednímu dřívějšímu měření téže metriky. Je-li menší než MDC (nejmenší detekovatelná změna), je „v pásmu chyby měření“. Větší = <em>zlepšení</em> / <em>zhoršení</em> podle žádoucího směru; u metrik bez směru (hmotnost) „posun“. Bez MDC „nelze posoudit“. Použije se MDC, která pro sportovce platí – <em>MDC pro skupinu</em> (sport či zaměření, pohlaví, věk v den měření, úroveň, strana, test), jinak obecná.</dd>
+        <dt>MDC a SWC pro skupiny</dt>
+        <dd>MDC je vlastnost měření (přístroj, protokol, testující, populace), SWC vlastnost populace (0,2 × SD mezi sportovci) – obojí se proto může lišit mezi sporty, věkem či úrovní. U ukazatele (Metodika testování → MDC → <em>skupiny a návrhy</em>) může mít každá skupina vlastní hodnotu se zdrojem. Pro sportovce platí nejkonkrétnější hodnota, která na něj sedí (jako u norem). Pro jednu skupinu platí vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, SWC z normy, z literatury od AI) a přijímá je metodik odpovědný za druh testu. Nahrazení a vyřazení chce odůvodnění, staré hodnoty zůstávají v historii.</dd>
         <dt>Stranové rozdíly</dt>
         <dd>Rozdíl levé a pravé strany v % vyšší z obou hodnot; nad 10 % se zvýrazní. Ve zprávě „vyšší hodnota vlevo/vpravo“ – u času nebo výchylky nemusí vyšší znamenat lepší.</dd>
         <dt>Rozptyl pokusů (CV)</dt>
@@ -520,7 +522,9 @@
         <dt>Semafor připravenosti</dt>
         <dd>Počet signálů dne: odpovědi dotazníků za prahem u otázky (ranní dotazník: spánek pod 6 h, ospalost KSS 7 a víc, únava 7 a víc, bolest svalů 4 a víc) a klíčové ukazatele zhoršené proti výchozímu (bez něj minulému) měření víc než o MDC. 0–1 zelená, 2–3 oranžová, 4 a víc červená. Ukazatele bez MDC a otázky bez odpovědi se nepočítají; semafor se ukáže, až když jsou posouzené aspoň 4 ukazatele (typicky den s ranním dotazníkem).</dd>
         <dt>MDC z vlastních dat</dt>
-        <dd>Nastavení → MDC u ukazatelů → <em>spočítat z dat</em>: typická chyba z opakovaných měření skupiny v klidném období (TE = SD rozdílů / √2 po odečtení posunu skupiny), MDC90 = 1,645·√2·TE, MDC95 = 1,96·√2·TE; uloží se i se zdrojem.</dd>
+        <dd>Nastavení → MDC u ukazatelů → <em>spočítat z dat</em>: typická chyba z opakovaných měření skupiny v klidném období (TE = SD rozdílů / √2 po odečtení posunu skupiny), MDC90 = 1,645·√2·TE, MDC95 = 1,96·√2·TE; uloží se i se zdrojem – odhad ze sportu (u týmu z jeho sportu) jako MDC pro tento sport, odhad ze všech sportovců jako obecná hodnota.</dd>
+        <dt>Návrh MDC/SWC z literatury (AI)</dt>
+        <dd>U ukazatele <em>Navrhnout z literatury</em>: aplikace prohledá knihovnu článků a PubMed, jazykový model z abstraktů vypíše čísla reliability s doslovnou větou ze zdroje. Aplikace ověří, že věta i číslo ve zdroji jsou, převede jednotky, MDC ze SEM nebo ICC dopočítá sama (MDC95 = 1,96·√2·SEM; SEM = SD·√(1 − ICC)) a ohodnotí shodu se skupinou. Výsledek jsou návrhy (nejvýš tři) – platit začnou, až je metodik přijme; článek pak přijde do knihovny jako navržený. Odchází jen popis ukazatele, testu a skupiny.</dd>
         <dt>Cíl</dt>
         <dd>Cílová hodnota klíčového ukazatele. Zbývá = rozdíl aktuální hodnoty a cíle; pod MDC je cíl „prakticky splněn“, jinak „zbývá více než chyba měření“. Ukazatel postupu vede od hodnoty při nastavení cíle k cílové.</dd>
       </dl>

@@ -88,8 +88,8 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     _, client = _user(org, Role.ADMIN, "spravce")
     _, lab = _user(org, Role.LAB, "laborant")
     protocol, key, other = _battery(org)
-    MetricDef.objects.create(organization=org, code="jiny", name="Jiný ukazatel",
-                             family=TestFamily.FIELD, unit="s")
+    jiny = MetricDef.objects.create(organization=org, code="jiny", name="Jiný ukazatel",
+                                    family=TestFamily.FIELD, unit="s")
     url = reverse("mdc_settings")
     page = client.get(url)
     assert page.status_code == 200
@@ -120,12 +120,19 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     assert steps["MDC u klíčových ukazatelů"]["url"] == url
     assert "0 bez MDC" in client.get(url).content.decode()
 
-    # nesmysl se nahlásí; laborant jen čte
-    text = client.post(url, {f"mdc_{key.pk}": "hodně", f"zdroj_{key.pk}": "x"}, follow=True).content.decode()
+    # nesmysl se nahlásí; platná hodnota se tady nepřepíše (mění se u ukazatele s odůvodněním)
+    text = client.post(url, {f"mdc_{jiny.pk}": "hodně", f"zdroj_{jiny.pk}": "x",
+                             f"mdc_{key.pk}": "9", f"zdroj_{key.pk}": "jiná studie"},
+                       follow=True).content.decode()
     assert "musí být číslo" in text
     key.refresh_from_db()
-    assert key.mdc == 1.5
-    assert lab.get(url).status_code == 200 and "readonly" in lab.get(url).content.decode()
+    assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
+    page = client.get(url).content.decode()
+    assert f'name="mdc_{key.pk}"' not in page and f'name="mdc_{jiny.pk}"' in page
+    assert reverse("mdc_metric", args=[key.pk]) in page               # skupiny a návrhy
+    # laborant jen čte – žádná pole k vyplnění
+    lab_page = lab.get(url)
+    assert lab_page.status_code == 200 and f'name="mdc_{jiny.pk}"' not in lab_page.content.decode()
     assert lab.post(url, {f"mdc_{key.pk}": "9", f"zdroj_{key.pk}": "x"}).status_code == 403
     # stav pracoviště vede na tuhle stránku
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}

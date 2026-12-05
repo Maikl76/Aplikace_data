@@ -138,7 +138,7 @@ def _element_id(prefix: str, metric, qualifiers: dict | None) -> str:
 
 
 def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season_from=None,
-                band=None, baseline=None, theme: str = "light") -> ChartSpec:
+                band=None, baseline=None, theme: str = "light", mdc=None) -> ChartSpec:
     """
     Vývoj jedné metriky v čase proti normě.
 
@@ -226,8 +226,10 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
     if baseline is not None and points[0][0] <= baseline[0] < points[-1][0]:
         base_day, base = baseline[0].isoformat(), baseline[1]
         span = [base_day, dates[-1]]
-        if metric.mdc:
-            low, high = base - metric.mdc, base + metric.mdc
+        # MDC pro sportovce (řada ji nese), jinak obecná hodnota ukazatele
+        band_mdc = mdc.value if hasattr(mdc, "value") else (mdc if mdc is not None else metric.mdc)
+        if band_mdc:
+            low, high = base - band_mdc, base + band_mdc
             base_extent = [low, high]
             traces.append({
                 "type": "scatter", "x": span + span[::-1], "y": [high, high, low, low],

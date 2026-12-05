@@ -18,6 +18,7 @@ from apps.analytics import compare
 from apps.analytics.charts import cz, qualifier_label
 from apps.analytics.queries import primary_metric_series
 from apps.catalog.models import Direction
+from apps.catalog.thresholds import UNSET
 from apps.measurements.models import TestSession
 
 from . import followup, narrative, svg
@@ -74,12 +75,13 @@ def overview(subject, date_from, date_to, *, goals=None) -> list[dict]:
             "last": last, "last_day": last_day, "last_txt": cz(last, d),
             "count": len(points), "points": points, "delta": None, "delta_txt": "",
             "verdict": "", "kind": "", "best": None, "best_txt": "", "best_day": None,
-            "goal": goals.get(metric.pk),
+            "goal": goals.get(metric.pk), "mdc": s.get("mdc"),
         }
         if len(points) >= 2:
             row["delta"] = last - first
             row["delta_txt"] = signed(round(last, d) - round(first, d), d)
-            row["verdict"], row["kind"] = change_verdict(metric, last - first)
+            row["verdict"], row["kind"] = change_verdict(metric, last - first,
+                                                         s.get("mdc", UNSET))
         if metric.direction in (Direction.HIGHER, Direction.LOWER):
             pick = max if metric.direction == Direction.HIGHER else min
             best = pick(v for _, v in points)
@@ -335,7 +337,8 @@ def context(report) -> dict:
     trends = [{
         "title": r["metric"].name, "label": r["label"], "unit": r["metric"].unit,
         "svg": svg.trend_svg(r["metric"], r["points"], norm=r["norm"],
-                             goal=r["goal"].target if r["goal"] else None, season_from=season_from),
+                             goal=r["goal"].target if r["goal"] else None, season_from=season_from,
+                             mdc=r.get("mdc")),
         "caption": svg.trend_caption(r["metric"], r["points"]), "norm": r["norm"],
     } for r in rows if len(r["points"]) >= 2]
     texts, seen = [], set()

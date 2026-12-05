@@ -193,6 +193,11 @@ def sport_delete_plan(sport) -> dict:
         removed.append(f"týmy: {', '.join(t.name for t in teams)}")
     if norms := Norm.objects.filter(sport=sport).count():
         removed.append(f"normy jen pro tento sport: {norms}")
+    from .models import ChangeThreshold
+
+    if thresholds := ChangeThreshold.objects.filter(sport=sport).count():
+        removed.append(f"MDC a SWC pro tento sport i s historií: {thresholds} (obecné hodnoty "
+                       "ukazatelů zůstanou)")
     if rules := Rule.objects.filter(applies_to_sport=sport).count():
         removed.append(f"pravidla jen pro tento sport: {rules}")
     if articles := Article.objects.filter(sports=sport).count():
@@ -215,6 +220,7 @@ def sport_delete_plan(sport) -> dict:
                        f"vznikly: {sessions} (dny i hodnoty zůstanou)")
     return {"blockers": blockers, "removed": removed, "warnings": warnings, "teams": teams,
             "counts": {"baterie": len(batteries), "tymy": len(teams), "normy": norms,
+                       "mdc_swc": thresholds,
                        "pravidla": rules, "clanky": articles, "ucty": len(accesses)}}
 
 

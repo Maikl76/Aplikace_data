@@ -367,7 +367,8 @@ def report_context(report) -> dict:
             "unit": s["metric"].unit,
             "svg": svg.trend_svg(s["metric"], s["points"], norm=s["norm"], goal=goal_of(s),
                                  season_from=season_from,
-                                 baseline=baseline_point(session.subject, s["points"])),
+                                 baseline=baseline_point(session.subject, s["points"]),
+                                 mdc=s.get("mdc")),
             "caption": svg.trend_caption(s["metric"], s["points"]),
             "norm": s["norm"],
         }

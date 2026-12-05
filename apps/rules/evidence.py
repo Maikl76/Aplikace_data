@@ -133,13 +133,19 @@ def topic_articles(session, *, exclude=(), only=None) -> list[dict]:
 def _notable_metrics(session, current) -> dict[str, str]:
     """Ukazatele, u kterých se něco děje: změna nad chybou měření, stranový rozdíl."""
     from apps.analytics import queries
+    from apps.catalog.thresholds import ThresholdIndex
 
     out = {}
     previous = queries.previous_session_values(session)
+    index = ThresholdIndex()
     for key, entry in current.items():
         metric = entry["metric"]
-        if (before := previous.get(key)) and metric.mdc is not None:
-            if metric.change_is_real(entry["value"] - before["value"]):
+        mdc = entry.get("mdc")
+        if mdc is None:      # MDC pro sportovce (skupina), jinak obecná
+            mdc = index.mdc_value(metric, session.subject, side=entry["side"],
+                                  protocol=entry.get("protocol"), day=session.date)
+        if (before := previous.get(key)) and mdc is not None:
+            if abs(entry["value"] - before["value"]) >= mdc:
                 out[metric.code] = "změna přesahující chybu měření"
     for row in queries.session_asymmetries(session, threshold_pct=ASYMMETRY_THRESHOLD_PCT):
         if row["exceeds_threshold"]:

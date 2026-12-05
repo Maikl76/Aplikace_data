@@ -81,11 +81,14 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
     měřením, „vychozi“ s výchozím měřením sportovce (kdo ho nemá, nebo se ten
     den ukazatel neměřil, je bez posouzení).
     """
+    from apps.catalog.thresholds import ThresholdIndex
     from apps.reports.results import change_verdict, signed
 
     from .overview import VERDICTS
 
     group = reference.dominant_group(subjects) if reference is not None else None
+    # MDC pro každého sportovce zvlášť (skupina podle sportu, věku, strany, testu)
+    thresholds = ThresholdIndex(metric_ids={c["metric"].pk for c in columns})
 
     wanted = {_key(c["protocol"].pk, c["metric"].pk, c["side"], c["mode"], c["speed"],
                    c["segment"]): i
@@ -136,7 +139,9 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
                 before = history[-2] if len(history) >= 2 else None
             if before is not None:
                 delta = round(value, metric.decimals) - round(before[1], metric.decimals)
-                text, kind = change_verdict(metric, value - before[1])
+                mdc = thresholds.mdc(metric, subject, side=col["side"], protocol=col["protocol"],
+                                     day=day)
+                text, kind = change_verdict(metric, value - before[1], mdc)
                 css, icon, _ = VERDICTS.get(kind, VERDICTS["noise"])
                 cell["verdict"] = {"css": css, "icon": icon, "text": text, "kind": kind,
                                    "delta_txt": signed(delta, metric.decimals),

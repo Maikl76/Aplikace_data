@@ -51,14 +51,19 @@ def _text(x, y, content, *, size=11, color=None, anchor="start", weight="normal"
             f'text-anchor="{anchor}" font-weight="{weight}">{escape(content)}</text>')
 
 
-def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baseline=None) -> str:
+def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baseline=None,
+              mdc=None) -> str:
     """
     Vývoj jedné metriky v čase; poslední bod je měření, o kterém je zpráva.
     ``goal`` je čárkovaná čára cíle, ``season_from`` tečkovaná svislá čára
     začátku sezóny (jen když leží uvnitř zobrazeného období). ``baseline``
     (datum, hodnota) je výchozí měření: od jeho dne modré pásmo ± MDC
-    a čárkovaná čára výchozí hodnoty.
+    a čárkovaná čára výchozí hodnoty. ``mdc`` = hodnota pro sportovce
+    (řada ji nese); bez ní obecná hodnota ukazatele.
     """
+    from apps.catalog.thresholds import UNSET, resolve
+
+    mdc = resolve(metric, UNSET if mdc is None else mdc)
     width, height = 340, 180
     left, right, top, bottom = 46, 16, 20, 28
     plot_w, plot_h = width - left - right, height - top - bottom
@@ -67,8 +72,8 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     with_goal = values + ([goal] if goal is not None else [])
     if baseline is not None and not points[0][0] <= baseline[0] < points[-1][0]:
         baseline = None
-    if baseline is not None and metric.mdc:
-        with_goal += [baseline[1] - metric.mdc, baseline[1] + metric.mdc]
+    if baseline is not None and mdc:
+        with_goal += [baseline[1] - mdc, baseline[1] + mdc]
     low, high = _y_range(metric, with_goal, norm) or [min(with_goal) - 1, max(with_goal) + 1]
 
     first, last = points[0][0], points[-1][0]
@@ -105,14 +110,14 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     if baseline is not None:
         base_day, base = baseline
         x0 = x(base_day)
-        if metric.mdc:
-            band_top, band_bottom = y(min(base + metric.mdc, high)), y(max(base - metric.mdc, low))
+        if mdc:
+            band_top, band_bottom = y(min(base + mdc, high)), y(max(base - mdc, low))
             parts.append(f'<rect x="{x0:.1f}" y="{band_top:.1f}" width="{width - right - x0:.1f}" '
                          f'height="{band_bottom - band_top:.1f}" fill="{C["baseline_band"]}"/>')
         parts.append(f'<line x1="{x0:.1f}" x2="{width - right}" y1="{y(base):.1f}" '
                      f'y2="{y(base):.1f}" stroke="{C["series_1"]}" stroke-width="1" '
                      f'stroke-dasharray="4 3"/>')
-        parts.append(_text(x0 + 3, y(base) + 12, "výchozí ± MDC" if metric.mdc else "výchozí",
+        parts.append(_text(x0 + 3, y(base) + 12, "výchozí ± MDC" if mdc else "výchozí",
                            size=9, color=C["series_1"]))
     # cíl: čárkovaná čára s popiskem vpravo
     if goal is not None and low <= goal <= high:

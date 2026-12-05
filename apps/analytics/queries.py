@@ -73,11 +73,19 @@ def primary_metric_series(subject, *, limit_metrics: int = 6, until=None, norms=
             for day, by_protocol in by_date.items())
         if not points:
             continue
+        last_day = points[-1][0]
+        last_protocol = canonical_protocol(by_date[last_day], metric, primary)
         series.append({
             "metric": metric,
             "qualifiers": {"side": side, "mode": mode, "speed": speed, "segment": segment},
             "points": points,
             "norm": find_norm(metric, subject, side=side, mode=mode, speed=speed, norms=norms),
+            # MDC a SWC, které pro sportovce platí (skupina podle sportu, věku v den
+            # posledního měření, strany a testu; jinak obecná hodnota ukazatele)
+            "mdc": norms.thresholds.mdc(metric, subject, side=side, protocol=last_protocol,
+                                        day=last_day),
+            "swc": norms.thresholds.swc(metric, subject, side=side, protocol=last_protocol,
+                                        day=last_day),
         })
 
     return _spread_across_metrics(series, limit=limit_metrics)

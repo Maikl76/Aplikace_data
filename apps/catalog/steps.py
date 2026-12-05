@@ -5,6 +5,14 @@ from django.db.models import Q
 from apps.core.steps import step
 
 
+def _with_group_mdc() -> set:
+    from .models import ChangeThreshold
+
+    return set(ChangeThreshold.objects.filter(kind=ChangeThreshold.Kind.MDC,
+                                              status=ChangeThreshold.Status.ACTIVE)
+               .values_list("metric_id", flat=True))
+
+
 def catalog_status(user) -> dict:
     """Čísla, ze kterých se skládají kroky tady i ve Stavu pracoviště."""
     from apps.rules.models import Rule
@@ -23,10 +31,14 @@ def catalog_status(user) -> dict:
               and not any(pm.is_primary for pm in p.protocol_metrics.all())]
     key_metrics = {pm.metric.pk: pm.metric for p in protocols.values()
                    for pm in p.protocol_metrics.all() if pm.is_primary}
+    group_mdc = _with_group_mdc()
     return {
         "sports": sports, "sports_without": [s for s in sports if s.pk not in with_battery],
         "protocols": protocols, "no_metrics": no_metrics, "no_key": no_key,
-        "key_metrics": key_metrics, "no_mdc": [m for m in key_metrics.values() if m.mdc is None],
+        "key_metrics": key_metrics,
+        # bez MDC = ani obecná, ani pro jednu skupinu sportovců
+        "no_mdc": [m for m in key_metrics.values()
+                   if m.mdc is None and m.pk not in group_mdc],
         "no_text": [m for m in key_metrics.values() if not m.athlete_text],
         "norms": Norm.objects.filter(shared).count(),
         "rules": Rule.objects.filter(shared, is_active=True).count(),

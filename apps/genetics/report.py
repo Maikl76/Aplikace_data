@@ -31,6 +31,7 @@ from django.utils import timezone
 
 from apps.analytics import queries
 from apps.analytics.services import NormIndex, find_norm
+from apps.catalog import thresholds
 from apps.measurements import questionnaires
 from apps.measurements.models import ProtocolRun, TestSession
 from apps.reports import results
@@ -222,7 +223,9 @@ def _phenotype(subject, domain, *, until, norms, cache) -> list[dict]:
                     f", n = {norm.sample_size}" if norm.sample_size else "")
             prev = previous.get(key)
             if prev is not None:
-                verdict, kind = results.change_verdict(metric, value - prev["value"])
+                mdc = norms.thresholds.mdc(metric, subject, side=entry["side"],
+                                           protocol=entry["protocol"], day=session.date)
+                verdict, kind = results.change_verdict(metric, value - prev["value"], mdc)
                 row["zmena"] = (f"{verdict} (minule {_value(prev['value'], metric)}, "
                                 f"{prev['date'].strftime('%d.%m.%Y')})")
                 row["zmena_kod"] = kind
@@ -289,7 +292,9 @@ def _compare_runs(run, control) -> list[dict]:
         if metric.code not in primary or key not in base:
             continue
         value, before = metric.day_value(trials), metric.day_value(base[key])
-        verdict, kind = results.change_verdict(metric, value - before)
+        mdc = thresholds.mdc_for(metric, run.session.subject, side=key[1], protocol=run.protocol,
+                                 day=run.session.date)
+        verdict, kind = results.change_verdict(metric, value - before, mdc)
         unit = metric.unit if metric.unit and metric.unit != "-" else ""
         rows.append({"ukazatel": metric.name, "s_kofeinem": _value(value, metric),
                      "bez": _value(before, metric),

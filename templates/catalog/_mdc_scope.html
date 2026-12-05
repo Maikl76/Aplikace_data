@@ -1,0 +1,37 @@
+{# Pro koho hodnota platí – sport či zaměření, pohlaví, věk, úroveň, strana, test. Prázdné = bez omezení. #}
+<div class="grid sm:grid-cols-3 lg:grid-cols-6 gap-3">
+  <label class="block sm:col-span-2"><span class="text-xs text-2">Sport nebo zaměření</span>
+    <select name="sport" class="input mt-1">
+      <option value="">všechny</option>
+      {% for s in sports %}<option value="{{ s.pk }}" {% if initial.sport == s.pk %}selected{% endif %}>{{ s.name }}{% if not s.is_sport %} ({{ s.kind_label|lower }}){% endif %}</option>{% endfor %}
+    </select></label>
+  <label class="block"><span class="text-xs text-2">Pohlaví</span>
+    <select name="sex" class="input mt-1">
+      <option value="">obě</option>
+      <option value="F" {% if initial.sex == "F" %}selected{% endif %}>ženy</option>
+      <option value="M" {% if initial.sex == "M" %}selected{% endif %}>muži</option>
+    </select></label>
+  <div class="grid grid-cols-2 gap-2">
+    <label class="block"><span class="text-xs text-2">Věk od</span>
+      <input name="age_min" inputmode="numeric" value="{{ initial.age_min|default_if_none:'' }}" class="input mt-1" placeholder="—"></label>
+    <label class="block"><span class="text-xs text-2">do</span>
+      <input name="age_max" inputmode="numeric" value="{{ initial.age_max|default_if_none:'' }}" class="input mt-1" placeholder="—"></label>
+  </div>
+  <label class="block"><span class="text-xs text-2">Úroveň</span>
+    <select name="level" class="input mt-1">
+      <option value="">všechny</option>
+      {% for value, label in levels %}<option value="{{ value }}" {% if initial.level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <label class="block"><span class="text-xs text-2">Strana</span>
+    <select name="side" class="input mt-1">
+      <option value="">bez ohledu</option>
+      {% for value, label in sides %}<option value="{{ value }}" {% if initial.side == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  {% if protocols|length > 1 or initial.protocol %}
+    <label class="block sm:col-span-3 lg:col-span-6"><span class="text-xs text-2">Test (přístroj)</span>
+      <select name="protocol" class="input mt-1" style="max-width: 28rem">
+        <option value="">v kterémkoli testu</option>
+        {% for p in protocols %}<option value="{{ p.pk }}" {% if initial.protocol == p.pk %}selected{% endif %}>{{ p.name }}{% if p.device %} ({{ p.device }}){% endif %}</option>{% endfor %}
+      </select></label>
+  {% endif %}
+</div>

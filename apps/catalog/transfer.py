@@ -35,6 +35,7 @@ from apps.subjects.models import Sport, Team
 
 from .models import (
     BatteryItem,
+    ChangeThreshold,
     DeviceFormat,
     ImportColumn,
     ImportProfile,
@@ -217,6 +218,9 @@ def export_catalog() -> dict:
             for n in Norm.objects.select_related("metric", "sport")
             .order_by("metric__code", "sex", "age_min", "speed", "pk")
         ],
+        # MDC a SWC pro skupiny sportovců i s návrhy a historií. Kdo navrhl a rozhodl,
+        # je jen celé jméno (přihlašovací jména v souboru nejsou).
+        "mdc_skupiny": _thresholds(),
         "clanky": _articles(),
         "genetika": _genetics_export(),
         "pravidla": [
@@ -230,6 +234,19 @@ def export_catalog() -> dict:
             for r in Rule.objects.order_by("code", "version")
         ],
     }
+
+
+def _thresholds() -> list[dict]:
+    return [
+        {"organizace": _org(t), "metrika": t.metric.code, "sport": _sport(t.sport),
+         "test": t.protocol.code if t.protocol_id else None,
+         "clanek": _article_key(t.article) if t.article_id else None,
+         "nahrazena": str(t.replaced_by.uid) if t.replaced_by_id else None,
+         **_plain(t)}
+        for t in ChangeThreshold.objects.select_related(
+            "metric", "sport__organization", "protocol", "article", "replaced_by", "organization")
+        .order_by("metric__code", "kind", "created_at", "pk")
+    ]
 
 
 def _genetics_export() -> dict:
@@ -344,6 +361,26 @@ def _protocol(item: dict, org) -> Protocol:
     if protocol is None:
         raise ImportError_(f"Protokol „{item['protokol']}“ v souboru chybí.")
     return protocol
+
+
+def _import_thresholds(data: dict, imp) -> None:
+    """MDC a SWC skupin podle stálého klíče (uid); obecná hodnota přišla s ukazatelem."""
+    links = []
+    for item in data.get("mdc_skupiny", []):
+        org = imp.org(item["organizace"])
+        protocol = Protocol.objects.filter(code=item["test"]).order_by("-version").first() \
+            if item.get("test") else None
+        article = Article.objects.filter(**item["clanek"]).first() if item.get("clanek") else None
+        imp.upsert("MDC a SWC skupin", ChangeThreshold, {"uid": item["uid"]}, {
+            **_data_fields(item, "uid", "metrika", "sport", "test", "clanek", "nahrazena"),
+            "organization": org, "metric": imp.metric(item["metrika"], org),
+            "sport": imp.sport(item["sport"]), "protocol": protocol, "article": article})
+        if item.get("nahrazena"):
+            links.append((item["uid"], item["nahrazena"]))
+    for uid, replaced_by in links:
+        newer = ChangeThreshold.objects.filter(uid=replaced_by).first()
+        ChangeThreshold.objects.filter(uid=uid).exclude(replaced_by=newer).update(
+            replaced_by=newer)
 
 
 def _data_fields(item: dict, *remove) -> dict:
@@ -508,6 +545,8 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         if changed:
             imp.changed_relations("články")
 
+    _import_thresholds(data, imp)
+
     for item in data.get("pravidla", []):
         org = imp.org(item["organizace"])
         rule = imp.upsert(
@@ -566,7 +605,8 @@ def describe(data: dict) -> dict:
 INVENTORY = [
     ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "druhy testů"),
     ("metriky", "ukazatele"), ("protokoly", "testy"),
-    ("baterie", "baterie testů"), ("normy", "normy"), ("pravidla", "pravidla"),
+    ("baterie", "baterie testů"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
+    ("pravidla", "pravidla"),
     ("clanky", "články"), ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
     ("styly_zprav", "pokyny pro model"),
@@ -581,6 +621,7 @@ FORMS = {
     "testy": ("test", "testy", "testů"),
     "baterie testů": ("baterie testů", "baterie testů", "baterií testů"),
     "normy": ("norma", "normy", "norem"),
+    "MDC a SWC skupin": ("hodnota MDC/SWC", "hodnoty MDC/SWC", "hodnot MDC/SWC"),
     "pravidla": ("pravidlo", "pravidla", "pravidel"),
     "články": ("článek", "články", "článků"),
     "dotazníky": ("dotazník", "dotazníky", "dotazníků"),
@@ -609,7 +650,8 @@ def inventory() -> dict:
     models = [
         ("sporty", Sport), ("týmy", Team), ("druhy testů", TestKind), ("ukazatele", MetricDef),
         ("testy", Protocol),
-        ("baterie testů", TestBattery), ("normy", Norm), ("pravidla", Rule), ("články", Article),
+        ("baterie testů", TestBattery), ("normy", Norm),
+        ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
         ("pokyny pro model", ReportStyle), ("genové karty", GeneCard),

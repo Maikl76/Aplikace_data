@@ -1,0 +1,1 @@
+{% if r.metric.mdc is not None %}<span class="text-2">{{ r.metric.mdc_source|default:"zdroj neuveden" }}</span>{% elif r.editable %}<input name="zdroj_{{ r.metric.pk }}" value="" maxlength="300" class="input text-sm py-1" placeholder="citace, nebo vlastní reliabilita (kdy, n)">{% else %}<span class="text-muted">—</span>{% endif %}

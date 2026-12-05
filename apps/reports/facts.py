@@ -12,6 +12,7 @@ Sportovec vystupuje pod pseudonymním kódem. Jméno model nikdy nedostane.
 from apps.analytics import queries
 from apps.analytics.services import NormIndex, find_norm
 from apps.catalog.models import ProtocolMetric
+from apps.catalog.thresholds import UNSET, resolve
 
 from . import followup, narrative
 from .results import change_verdict
@@ -177,12 +178,16 @@ def _rpe(session) -> list[dict]:
     return out
 
 
-def _assessment(metric, delta: float) -> str:
-    """Slovní posouzení změny proti MDC – stejná slova pro minule, sezónu i období."""
-    if metric.mdc is None:
+def _assessment(metric, delta: float, mdc=UNSET) -> str:
+    """
+    Slovní posouzení změny proti MDC – stejná slova pro minule, sezónu i období.
+    ``mdc`` = hodnota pro sportovce (skupina); bez ní obecná hodnota ukazatele.
+    """
+    mdc = resolve(metric, mdc)
+    if mdc is None:
         return "nelze posoudit, metrika nemá stanovenou MDC"
-    if metric.change_is_real(delta):
-        smer, _ = change_verdict(metric, delta)
+    if abs(delta) >= mdc:
+        smer, _ = change_verdict(metric, delta, mdc)
         smer = "posun" if smer == "skutečný posun" else smer
         return f"{smer} přesahující chybu měření"
     return "v pásmu chyby měření, bez prokazatelného posunu"
@@ -195,20 +200,21 @@ def _series_of_day(session) -> dict:
         if s["points"][-1][0] != session.date:
             continue
         q = s["qualifiers"]
-        out[(s["metric"].code, q["side"], q["mode"], q["speed"], q["segment"])] = s["points"]
+        out[(s["metric"].code, q["side"], q["mode"], q["speed"], q["segment"])] = s
     return out
 
 
-def _long_term(metric, points, value, subject) -> dict:
+def _long_term(metric, points, value, subject, mdc=UNSET) -> dict:
     """
     Proti výchozímu měření, od začátku sezóny, osobní maximum a vývoj za 12 měsíců
-    – do položky klíčové metriky.
+    – do položky klíčové metriky. ``mdc`` = hodnota pro sportovce (skupina).
     """
     from apps.analytics.compare import compare
 
     d = metric.decimals
+    mdc = resolve(metric, mdc)
     cmp = compare(metric, points, sport=subject.sport, baseline_date=subject.baseline_date,
-                  baseline_label=subject.baseline_label)
+                  baseline_label=subject.baseline_label, mdc=UNSET if mdc is None else mdc)
     item = {}
     if (b := cmp["baseline"]) and not b["is_baseline"]:
         item["proti_vychozimu_mereni"] = {
@@ -217,7 +223,7 @@ def _long_term(metric, points, value, subject) -> dict:
             "hodnota": round(b["value"], d),
             "zmena": round(round(value, d) - round(b["value"], d), d),
             "procent": b["pct"],
-            "posouzeni": _assessment(metric, value - b["value"]),
+            "posouzeni": _assessment(metric, value - b["value"], mdc),
         }
     elif b:
         item["proti_vychozimu_mereni"] = "toto je výchozí měření"
@@ -226,7 +232,7 @@ def _long_term(metric, points, value, subject) -> dict:
         item["od_zacatku_sezony"] = {
             "prvni_mereni": c["date"].strftime("%d. %m. %Y"), "hodnota": round(c["value"], d),
             "zmena": round(round(value, d) - round(c["value"], d), d),
-            "posouzeni": _assessment(metric, value - c["value"]),
+            "posouzeni": _assessment(metric, value - c["value"], mdc),
         }
     elif cmp["season_first"]:
         item["od_zacatku_sezony"] = "první měření v sezóně"
@@ -238,7 +244,7 @@ def _long_term(metric, points, value, subject) -> dict:
         pr = cmp["period"]
         item["za_12_mesicu"] = {
             "zmena": round(round(value, d) - round(pr["value"], d), d), "procent": pr["pct"],
-            "pocet_mereni": pr["count"], "posouzeni": _assessment(metric, value - pr["value"]),
+            "pocet_mereni": pr["count"], "posouzeni": _assessment(metric, value - pr["value"], mdc),
         }
     return item
 
@@ -279,6 +285,8 @@ def _key_metrics(session) -> list[dict]:
         if metric.code not in primary:
             continue
         d = metric.decimals
+        mdc = norms.thresholds.mdc(metric, session.subject, side=entry["side"],
+                                   protocol=entry.get("protocol"), day=session.date)
         item = {
             "metrika": metric.name,
             "upresneni": _qualifiers(entry),
@@ -293,11 +301,14 @@ def _key_metrics(session) -> list[dict]:
             # Rozdíl zaokrouhlených hodnot, ne zaokrouhlený rozdíl: čtenář
             # si ho ověří odečtením čísel, která vidí (37,5 − 36,9 = 0,6).
             item["zmena"] = round(item["hodnota"] - item["predchozi_hodnota"], d)
-            item["zmena_posouzeni"] = _assessment(metric, delta)
-            if metric.mdc is not None:
-                item["mdc"] = round(metric.mdc, d)
-        if (points := series.get(key)) and len(points) > 1:
-            item.update(_long_term(metric, points, entry["value"], session.subject))
+            item["zmena_posouzeni"] = _assessment(metric, delta, mdc)
+            if mdc is not None:
+                item["mdc"] = round(mdc.value, d)
+                if not mdc.is_general:          # MDC pro skupinu, do které sportovec patří
+                    item["mdc_plati_pro"] = mdc.scope
+        if (s := series.get(key)) and len(s["points"]) > 1:
+            item.update(_long_term(metric, s["points"], entry["value"], session.subject,
+                                   s.get("mdc", UNSET)))
 
         norm = find_norm(metric, session.subject, side=entry["side"],
                          mode=entry["mode"], speed=entry["speed"], day=session.date,

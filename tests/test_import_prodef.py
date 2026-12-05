@@ -330,14 +330,18 @@ def test_upozorneni_na_nejlepsi_pokus_imtp_jen_kdyz_je_potreba(lab, tmp_path):
 
 
 def test_mdc_z_kontroly_ulozi_a_puvodni_hodnoty_jsou_v_auditu(lab, tmp_path):
-    from apps.catalog.models import MetricDef
+    from apps.catalog.models import ChangeThreshold, MetricDef
 
     MetricDef.objects.filter(code="cmj_height").update(typical_error=0.9, mdc=2.1)
     run(str(workbook(tmp_path / "sesit.xlsx", extra_controls=2)))
     text = run("--mdc-z-kontroly")
     assert "uloženo" in text and "Původní TE a MDC jsou v auditu" in text
     metric = MetricDef.objects.get(code="cmj_height", organization__isnull=True)
-    assert metric.mdc != 2.1 and "PRODEF, kontrolní skupina" in metric.mdc_source
+    assert metric.mdc == 2.1                     # obecná MDC pro ostatní sportovce zůstala
+    group = ChangeThreshold.objects.get(metric=metric, kind="mdc", sport__code=prodef.SPORT_CODE,
+                                        status=ChangeThreshold.Status.ACTIVE)
+    assert "PRODEF, kontrolní skupina" in group.citation and group.mdc_level == 90
+    assert group.value != 2.1 and group.source_kind == "data"
     entry = AuditLog.objects.filter(object_id="prodef-mdc").latest("pk")
     assert "cmj_height" in entry.detail["ukazatele"]
     assert entry.detail["puvodne"]["cmj_height"] == {"te": 0.9, "mdc": 2.1}

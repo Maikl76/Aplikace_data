@@ -8,6 +8,7 @@
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">MDC u ukazatelů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">MDC je nejmenší změna, kterou měření odliší od své chyby. Bez ní zpráva u opakovaného měření neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření. Každá hodnota potřebuje zdroj: citaci, nebo vlastní reliability studii (kdy, kolik osob) – tu aplikace spočítá sama z opakovaných měření („spočítat z dat“ u ukazatele). SWC je nejmenší prakticky významná změna, nepovinná.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Tady je <strong>obecná hodnota</strong> (platí pro všechny). MDC a SWC se ale mohou lišit podle sportu, věku, pohlaví či úrovně – hodnoty pro skupiny, návrhy z literatury (AI) a historii najdete po kliknutí na <strong>skupiny a návrhy</strong> u ukazatele. Tam se mění i platná hodnota (s odůvodněním).</p>
   </div>
 </div>
 
@@ -17,19 +18,20 @@
   <div class="card overflow-x-auto mb-4">
     <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů v bateriích</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} klíčových, {{ key_missing }} bez MDC{% endif %}</span></div>
     <table class="table text-sm">
-      <thead><tr><th>Ukazatel</th><th class="max-md:hidden">Testy</th><th>MDC</th><th class="max-md:hidden">SWC</th><th>Zdroj hodnoty</th></tr></thead>
+      <thead><tr><th>Ukazatel</th><th class="max-md:hidden">Testy</th><th>MDC</th><th class="max-md:hidden">SWC</th><th>Zdroj hodnoty</th><th>Skupiny</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr id="mdc-{{ r.metric.pk }}">
             <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Klíčový ukazatel: jde na kartu sportovce a do týmového přehledu">klíčový</span>{% endif %}
               <a href="{% url 'mdc_estimate' r.metric.pk %}" class="link text-xs font-normal whitespace-nowrap ml-1" title="Typická chyba a MDC z opakovaných měření vašich sportovců">spočítat z dat</a></td>
             <td class="text-2 max-md:hidden">{{ r.tests|join:", " }}</td>
-            <td><input name="mdc_{{ r.metric.pk }}" value="{{ r.metric.mdc|default_if_none:'' }}" inputmode="decimal" class="input w-24 text-sm py-1" {% if not r.editable %}readonly{% endif %}></td>
-            <td class="max-md:hidden"><input name="swc_{{ r.metric.pk }}" value="{{ r.metric.swc|default_if_none:'' }}" inputmode="decimal" class="input w-24 text-sm py-1" {% if not r.editable %}readonly{% endif %}></td>
-            <td><input name="zdroj_{{ r.metric.pk }}" value="{{ r.metric.mdc_source }}" maxlength="300" class="input text-sm py-1" placeholder="citace, nebo vlastní reliabilita (kdy, n)" {% if not r.editable %}readonly{% endif %}></td>
+            <td>{% include "catalog/_mdc_cell.html" with value=r.metric.mdc name="mdc" %}</td>
+            <td class="max-md:hidden">{% include "catalog/_mdc_cell.html" with value=r.metric.swc name="swc" %}</td>
+            <td>{% include "catalog/_mdc_source_cell.html" %}</td>
+            <td class="whitespace-nowrap text-xs"><a class="link" href="{% url 'mdc_metric' r.metric.pk %}" data-skupiny>{% if r.groups %}skupiny: {{ r.groups }}{% else %}skupiny a návrhy{% endif %}</a>{% if r.proposals %} <span class="badge badge-warn">návrhy: {{ r.proposals }}</span>{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="5" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
+          <tr><td colspan="6" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -40,14 +42,15 @@
       <summary class="px-4 py-3 cursor-pointer card-title">Ostatní ukazatele katalogu ({{ others|length }})</summary>
       <div class="overflow-x-auto">
         <table class="table text-sm">
-          <thead><tr><th>Ukazatel</th><th>MDC</th><th class="max-md:hidden">SWC</th><th>Zdroj hodnoty</th></tr></thead>
+          <thead><tr><th>Ukazatel</th><th>MDC</th><th class="max-md:hidden">SWC</th><th>Zdroj hodnoty</th><th>Skupiny</th></tr></thead>
           <tbody>
             {% for r in others %}
               <tr>
                 <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}</td>
-                <td><input name="mdc_{{ r.metric.pk }}" value="{{ r.metric.mdc|default_if_none:'' }}" inputmode="decimal" class="input w-24 text-sm py-1" {% if not r.editable %}readonly{% endif %}></td>
-                <td class="max-md:hidden"><input name="swc_{{ r.metric.pk }}" value="{{ r.metric.swc|default_if_none:'' }}" inputmode="decimal" class="input w-24 text-sm py-1" {% if not r.editable %}readonly{% endif %}></td>
-                <td><input name="zdroj_{{ r.metric.pk }}" value="{{ r.metric.mdc_source }}" maxlength="300" class="input text-sm py-1" {% if not r.editable %}readonly{% endif %}></td>
+                <td>{% include "catalog/_mdc_cell.html" with value=r.metric.mdc name="mdc" %}</td>
+                <td class="max-md:hidden">{% include "catalog/_mdc_cell.html" with value=r.metric.swc name="swc" %}</td>
+                <td>{% include "catalog/_mdc_source_cell.html" %}</td>
+                <td class="whitespace-nowrap text-xs"><a class="link" href="{% url 'mdc_metric' r.metric.pk %}" data-skupiny>{% if r.groups %}skupiny: {{ r.groups }}{% else %}skupiny a návrhy{% endif %}</a>{% if r.proposals %} <span class="badge badge-warn">návrhy: {{ r.proposals }}</span>{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>
@@ -59,7 +62,7 @@
   {% if can_edit %}
     <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--bg)">
       <button class="btn btn-primary">{% icon "check" %}Uložit MDC</button>
-      <span class="text-xs text-muted">Hodnota bez zdroje se neuloží. Typickou chybu měření a věrohodný rozsah upravíte u testu.</span>
+      <span class="text-xs text-muted">Doplní chybějící obecné hodnoty; hodnota bez zdroje se neuloží. Platnou hodnotu změníte ve „skupiny a návrhy“ (s odůvodněním). Věrohodný rozsah upravíte u testu.</span>
     </div>
   {% else %}
     <p class="text-xs text-muted">MDC doplňuje správce.</p>

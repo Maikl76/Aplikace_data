@@ -737,11 +737,13 @@ KEY_METRICS = ("cmj_height", "imtp_peak_force", "sls_cop_area")
 def control_mdc(organization, *, save: bool = False, max_gap: int = 1) -> list[dict]:
     """
     TE a MDC90 klíčových ukazatelů z kontrolního ramene (měření den po dni).
-    S ``save`` je uloží k ukazatelům i se zdrojem – stejně jako „spočítat
-    z dat“ v Nastavení → MDC.
+    S ``save`` je uloží jako MDC pro skupinu PRODEF (zaměření studie) i se
+    zdrojem – obecná hodnota ukazatele pro ostatní sportovce se nemění.
     """
     from apps.analytics import reliability
-    from apps.catalog.models import MetricDef
+    from apps.catalog import thresholds
+    from apps.catalog.models import ChangeThreshold, MetricDef
+    from apps.subjects.models import Sport
 
     control = imported_subjects(organization).filter(category="Kontrola")
     dates = list(control.values_list("sessions__date", flat=True))
@@ -758,16 +760,24 @@ def control_mdc(organization, *, save: bool = False, max_gap: int = 1) -> list[d
         if not results:
             continue
         result = results[0]
+        sport = Sport.objects.filter(organization=organization, code=SPORT_CODE).first()
+        group = (ChangeThreshold.objects.filter(metric=metric, kind="mdc", sport=sport,
+                                                status=ChangeThreshold.Status.ACTIVE).first()
+                 if sport is not None else None)
+        current = group or thresholds.general(metric, "mdc")
         item = {"metric": metric, "result": result, "saved": False,
-                "puvodne": {"te": metric.typical_error, "mdc": metric.mdc}}
+                "puvodne": {"te": getattr(current, "typical_error", None),
+                            "mdc": getattr(current, "value", None)}}
         if save:
             d = metric.decimals + 1
-            metric.typical_error = round(result["te"], d)
-            metric.mdc = round(result["mdc90"], d)
-            metric.mdc_source = reliability.source_text(
+            source = reliability.source_text(
                 result, level=90, group="PRODEF, kontrolní skupina", date_from=min(dates),
                 date_to=max(dates), metric=metric)
-            metric.save(update_fields=["typical_error", "mdc", "mdc_source", "updated_at"])
+            thresholds.set_value(metric, "mdc", round(result["mdc90"], d),
+                                 reason="odhad z kontrolní skupiny studie PRODEF",
+                                 source_kind=ChangeThreshold.SourceKind.OWN_DATA,
+                                 citation=source, typical_error=round(result["te"], d),
+                                 mdc_level=90, sample_size=result["n_subjects"], sport=sport)
             item["saved"] = True
         out.append(item)
     return out
