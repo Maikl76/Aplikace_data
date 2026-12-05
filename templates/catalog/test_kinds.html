@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="testy" %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+  <div>
+    <div class="eyebrow"><a href="{% url 'test_list' %}" class="hover:underline">Metodika testování · Testy</a></div>
+    <h1 class="text-2xl font-semibold">Druhy testů</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Druh testu třídí testy (i v testovacím dni) a určuje,
+      <strong>kdo je nastavuje</strong>: metodik upravuje testy, ukazatele, MDC a popisy jen u druhů, za
+      které odpovídá. Nový druh založí kterýkoli metodik a rovnou za něj odpovídá; další metodiky přidá
+      on nebo správce. Smazat jde jen druh, který žádný test nepoužívá.</p>
+  </div>
+</div>
+{% if may_create %}
+<form method="post" class="flex flex-wrap items-center gap-2 mb-5" id="novy-druh">
+  {% csrf_token %}
+  <input type="hidden" name="akce" value="novy">
+  <input name="name" required maxlength="80" placeholder="Nový druh, např. Izokinetika" class="input" style="width: min(16rem, 100%)" aria-label="Název nového druhu testu">
+  <button type="submit" class="btn btn-primary">{% icon "plus" %}Přidat druh</button>
+</form>
+{% endif %}
+
+{% if everywhere %}<p class="text-xs text-muted mb-3">Za všechny druhy odpovídá: {{ everywhere|join:", " }} (v přístupu mají „všechny druhy testů“).{% if is_admin %} Správce smí vše.{% endif %}</p>{% endif %}
+
+<div class="space-y-3">
+  {% for kind in kinds %}
+    <section class="card p-4" id="druh-{{ kind.code }}" data-druh="{{ kind.code }}">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-start gap-2 min-w-0">
+          {% if kind.muze %}
+          <form method="post" class="flex flex-col">
+            {% csrf_token %}<input type="hidden" name="druh" value="{{ kind.code }}">
+            <button name="akce" value="nahoru" class="px-1 text-muted hover:opacity-70 leading-none" title="Posunout výš" {% if forloop.first %}disabled style="opacity:.3"{% endif %}>↑</button>
+            <button name="akce" value="dolu" class="px-1 text-muted hover:opacity-70 leading-none" title="Posunout níž" {% if forloop.last %}disabled style="opacity:.3"{% endif %}>↓</button>
+          </form>
+          {% endif %}
+          <div class="min-w-0">
+            <h2 class="text-lg font-semibold">{{ kind.name }}</h2>
+            <p class="text-xs text-muted">kód {{ kind.code }} · {{ kind.testu }} {% if kind.testu == 1 %}test{% elif kind.testu >= 2 and kind.testu <= 4 %}testy{% else %}testů{% endif %} · {{ kind.ukazatelu }} {% if kind.ukazatelu == 1 %}ukazatel{% elif kind.ukazatelu >= 2 and kind.ukazatelu <= 4 %}ukazatele{% else %}ukazatelů{% endif %}</p>
+          </div>
+        </div>
+        {% if kind.muze %}
+        <div class="flex flex-wrap items-start gap-2">
+          <details>
+            <summary class="text-sm link cursor-pointer">přejmenovat</summary>
+            <form method="post" class="mt-2 flex gap-2">
+              {% csrf_token %}<input type="hidden" name="druh" value="{{ kind.code }}"><input type="hidden" name="akce" value="prejmenovat">
+              <input name="name" value="{{ kind.name }}" required maxlength="80" class="input text-sm py-1.5" aria-label="Nový název">
+              <button type="submit" class="btn btn-sm">Uložit</button>
+            </form>
+          </details>
+          {% if not kind.testu and not kind.ukazatelu %}
+          <form method="post" onsubmit="return confirm('Smazat druh testu {{ kind.name|escapejs }}?')">
+            {% csrf_token %}<input type="hidden" name="druh" value="{{ kind.code }}">
+            <button name="akce" value="smazat" class="text-sm hover:underline" style="color: var(--bad)">smazat</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      <div class="mt-3 text-sm">
+        <span class="text-muted">Odpovídá:</span>
+        {% for u in kind.odpovidaji %}
+          <span class="inline-flex items-center gap-1 badge mr-1">{{ u.get_full_name|default:u.get_username }}{% if kind.muze %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="druh" value="{{ kind.code }}"><input type="hidden" name="kolega" value="{{ u.pk }}"><button name="akce" value="odebrat" class="hover:opacity-70" title="Už neodpovídá" aria-label="Odebrat {{ u.get_full_name|default:u.get_username }}">✕</button></form>{% endif %}</span>
+        {% empty %}
+          {% if not everywhere %}<span style="color: var(--warn)">nikdo – druh nemá metodika</span>{% else %}<span class="text-muted">jen metodici se všemi druhy</span>{% endif %}
+        {% endfor %}
+      </div>
+      {% if kind.muze and kind.kandidati %}
+      <form method="post" class="mt-2 flex flex-wrap gap-2">
+        {% csrf_token %}<input type="hidden" name="druh" value="{{ kind.code }}"><input type="hidden" name="akce" value="pridat">
+        <select name="kolega" class="input text-sm py-1.5 w-auto" required aria-label="Metodik">
+          <option value="">Přidat metodika…</option>
+          {% for u in kind.kandidati %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.get_username }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm">{% icon "plus" %}Přidat</button>
+      </form>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

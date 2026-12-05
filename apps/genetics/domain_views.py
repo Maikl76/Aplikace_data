@@ -37,9 +37,12 @@ def _metrics(user):
 
 
 def _metric_groups(metrics, chosen: set) -> list[dict]:
+    from apps.catalog.models import TestKind
+
+    labels = TestKind.labels()
     groups: dict = {}
     for m in metrics:
-        groups.setdefault(m.get_family_display(), []).append(
+        groups.setdefault(labels.get(m.family, m.family), []).append(
             {"metric": m, "checked": m.pk in chosen})
     return [{"name": name, "items": items} for name, items in groups.items()]
 

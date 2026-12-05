@@ -13,7 +13,10 @@
       na kartě sportu nebo zaměření. Sloupec <em>V bateriích</em> ukazuje, kde už test je; zařadit ho jde
       i odsud v <em>upravit → Do kterých baterií</em>.</p>
   </div>
-  {% if can_edit %}<a href="{% url 'test_new' %}" class="btn btn-primary">{% icon "plus" %}Nový test</a>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'test_kinds' %}" class="btn">{% icon "list" %}Druhy testů</a>
+    {% if can_edit %}<a href="{% url 'test_new' %}" class="btn btn-primary">{% icon "plus" %}Nový test</a>{% endif %}
+  </div>
 </div>
 
 {% steps steps heading="Postup nastavení testování" may_act=read_only|yesno:"False,True" %}
@@ -29,7 +32,7 @@
             {% if not p.is_active %}<span class="badge">vypnutý</span>{% endif %}
             {% if p.rpe_after %}<span class="badge" title="Po testu se zaznamenává RPE">RPE</span>{% endif %}
             {% if p.bez_klicove %}<span class="badge badge-warn" title="Test je v baterii, ale žádná jeho metrika není klíčová – neukáže se na kartě sportovce ani v týmovém přehledu. Opravíte v Upravit: „klíčová“ u metriky.">{% if p.pocet_metrik %}bez klíčového ukazatele{% else %}bez ukazatelů{% endif %}</span>{% endif %}
-            <span class="block text-xs text-muted font-normal">{{ p.get_family_display }}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
+            <span class="block text-xs text-muted font-normal">{{ p.druh }}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
           <td class="text-2 max-md:hidden">{{ p.device|default:"—" }}</td>
           <td class="text-right tabular-nums">{{ p.pocet_metrik }}</td>
           <td class="text-right tabular-nums max-md:hidden">{{ p.default_trials }}</td>

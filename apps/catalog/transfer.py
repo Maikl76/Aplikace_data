@@ -45,6 +45,7 @@ from .models import (
     Question,
     Questionnaire,
     TestBattery,
+    TestKind,
 )
 from .norms import normalize_fields
 
@@ -153,6 +154,11 @@ def export_catalog() -> dict:
             {"organizace": _org(t), "sport": t.sport.code, "name": t.name}
             for t in Team.objects.select_related("sport", "organization")
             .order_by("sport__code", "name")
+        ],
+        # Druhy testů: kód, název, pořadí – kdo za druh odpovídá, je přístup účtu
+        # a do katalogu nepatří (přihlašovací jména ani lidé v souboru nejsou).
+        "druhy_testu": [
+            {"code": k.code, "name": k.name, "order": k.order} for k in TestKind.objects.all()
         ],
         "metriky": [
             {"organizace": _org(m), **_plain(m)}
@@ -370,6 +376,16 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         imp.upsert("týmy", Team, {"organization": sport.organization, "sport": sport,
                                   "name": item["name"]}, {})
 
+    for item in data.get("druhy_testu", []):
+        imp.upsert("druhy testů", TestKind, {"code": item["code"]},
+                   {"name": item["name"], "order": item.get("order", 0)})
+    # starší soubory druhy nemají: kód druhu u testu nebo ukazatele, který tu chybí, dostane
+    # druh (název = kód; přejmenovat jde v Metodice testování → Testy → Druhy testů)
+    for code in {item.get("family") for key in ("metriky", "protokoly")
+                 for item in data.get(key, [])} - {None, ""}:
+        if not TestKind.objects.filter(code=code).exists():
+            TestKind.objects.create(code=code[:20], name=code, order=TestKind.objects.count() + 1)
+
     for item in data.get("metriky", []):
         org = imp.org(item["organizace"])
         imp.upsert("metriky", MetricDef, {"organization": org, "code": item["code"]},
@@ -548,7 +564,8 @@ def describe(data: dict) -> dict:
 
 
 INVENTORY = [
-    ("sporty", "sporty"), ("tymy", "týmy"), ("metriky", "ukazatele"), ("protokoly", "testy"),
+    ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "druhy testů"),
+    ("metriky", "ukazatele"), ("protokoly", "testy"),
     ("baterie", "baterie testů"), ("normy", "normy"), ("pravidla", "pravidla"),
     ("clanky", "články"), ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
@@ -559,6 +576,7 @@ INVENTORY = [
 FORMS = {
     "sporty": ("sport", "sporty", "sportů"),
     "týmy": ("tým", "týmy", "týmů"),
+    "druhy testů": ("druh testu", "druhy testů", "druhů testů"),
     "ukazatele": ("ukazatel", "ukazatele", "ukazatelů"),
     "testy": ("test", "testy", "testů"),
     "baterie testů": ("baterie testů", "baterie testů", "baterií testů"),
@@ -589,7 +607,8 @@ def inventory() -> dict:
     from apps.reports.models import ReportStyle
 
     models = [
-        ("sporty", Sport), ("týmy", Team), ("ukazatele", MetricDef), ("testy", Protocol),
+        ("sporty", Sport), ("týmy", Team), ("druhy testů", TestKind), ("ukazatele", MetricDef),
+        ("testy", Protocol),
         ("baterie testů", TestBattery), ("normy", Norm), ("pravidla", Rule), ("články", Article),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),

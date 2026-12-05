@@ -30,7 +30,8 @@ class Command(BaseCommand):
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str) + "\n",
                         encoding="utf-8")
         self.stdout.write(self.style.SUCCESS(f"Katalog uložen do {path}"))
-        for key in ("sporty", "tymy", "metriky", "protokoly", "pristroje", "profily_importu",
+        for key in ("sporty", "tymy", "druhy_testu", "metriky", "protokoly", "pristroje",
+                    "profily_importu",
                     "baterie", "normy", "clanky", "pravidla", "dotazniky", "nabidka"):
             self.stdout.write(f"  {key}: {len(data[key])}")
         self.stdout.write("Přeneste ho gitem (commit + push) a na druhém počítači "

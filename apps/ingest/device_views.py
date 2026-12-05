@@ -36,7 +36,7 @@ SEGMENTS = ["paze", "noha", "trup", "hlava"]
 
 
 def can_edit(user) -> bool:
-    """Přístroje nastavuje správce nebo metodik měření (přístup účtu: testy a přístroje)."""
+    """Přístroje nastavuje správce nebo metodik (přístup účtu: testy a přístroje, druhy testů)."""
     from apps.core import access
 
     return access.can(user, "settings_tests")

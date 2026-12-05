@@ -11,7 +11,7 @@ věci:
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
   dotazníky, interní reference); nastavení testů (testy, ukazatele, MDC,
-  popisy, přístroje – jen pro vybrané metodiky, tj. rodiny testů);
+  popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
 Správce má vždy vše a jako jediný spravuje pracoviště: kolegy a jejich
@@ -139,10 +139,13 @@ na metodika, nebo ho udělá garantem oblasti.
 ## Metodik
 
 Odpovídá za **sporty** (baterie, normy, pravidla, dotazníky, interní
-reference, vydávání zpráv pro sportovce svých sportů) a za **metodiky
-měření** = rodiny testů (silová plošina, dynamometrie, spiroergometrie,
-složení těla, terénní testy, jiné): testy, ukazatele, MDC, popisy pro
-klienta, sloupce exportů a přístroje. Jména sportovců nevidí, dokud mu je
+reference, vydávání zpráv pro sportovce svých sportů) a za **druhy testů**
+(force plate, dynamometrie, spiroergometrie, složení těla, terénní testy,
+jiné a další, které metodici založí): testy, ukazatele, MDC, popisy pro
+klienta, sloupce exportů a přístroje. Nový druh testu založí kterýkoli
+metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
+metodiky přidá on nebo správce (*Metodika testování → Testy → Druhy
+testů*, nebo u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
 správce nezapne; měření nezadává.
 
 Co to znamená uvnitř stránek nastavení:
@@ -152,9 +155,9 @@ Co to znamená uvnitř stránek nastavení:
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
 - **Testy, ukazatele, MDC, popisy, přístroje a profily importu**: upravit
-  jde jen test, ukazatel nebo profil z přidělené rodiny testů; ostatní
-  jsou ke čtení („jen čtení“). U testu je napsáno, který metodik za jeho
-  metodiku odpovídá.
+  jde jen test, ukazatel nebo profil z druhu testu, za který účet odpovídá;
+  ostatní jsou ke čtení („jen čtení“). U testu je napsáno, který metodik
+  za jeho druh odpovídá.
 - **Normy a pravidla**: upravit a mazat jde jen normu nebo pravidlo
   přiděleného sportu; normu nebo pravidlo napříč sporty (bez sportu)
   zapisuje jen účet se všemi sporty. Cizí jsou v přehledu „jen čtení“.

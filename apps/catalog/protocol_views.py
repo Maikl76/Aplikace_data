@@ -11,7 +11,7 @@ from apps.core.models import AuditLog
 
 from . import protocol_setup as setup
 from .battery_views import _batteries
-from .models import BodyRegion, Direction, MetricDef, Protocol, TestFamily
+from .models import BodyRegion, Direction, MetricDef, Protocol, TestFamily, TestKind
 
 
 @login_required
@@ -26,7 +26,9 @@ def test_list(request):
     status = catalog_status(request.user)
     # stejné testy, jaké počítá krok „Klíčové ukazatele“ (testy v bateriích)
     problems = {p.pk for p in status["no_key"] + status["no_metrics"]}
+    labels = TestKind.labels()
     for p in protocols:
+        p.druh = labels.get(p.family, p.family)
         p.baterie = sorted({item.battery.label for item in p.battery_items.all()})
         p.editable = can_edit and access.family_allowed(request.user, p.family)
         p.metodici = ", ".join(responsible.for_family(p.family))
@@ -40,15 +42,16 @@ def test_list(request):
 
 def _form(request, protocol, *, data, rows, battery_ids):
     organization = request.user.organization
+    labels = TestKind.labels()
     metrics = [{"id": str(m.pk), "label": f"{m.name} [{m.unit}]" if m.unit else m.name,
-                "family": m.get_family_display(), "region": m.body_region}
+                "family": labels.get(m.family, m.family), "region": m.body_region}
                for m in setup.available_metrics(organization)]
     batteries = list(_batteries(request.user).select_related("sport").order_by("sport__name",
                                                                                "category"))
     return render(request, "catalog/test_form.html", {
         "protocol": protocol, "data": data, "rows": rows, "metrics": metrics,
         "batteries": batteries, "battery_ids": {str(b) for b in battery_ids},
-        "families": TestFamily.choices, "directions": Direction.choices,
+        "families": TestKind.choices(), "directions": Direction.choices,
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
         "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
     })
@@ -62,7 +65,7 @@ def _posted_data(post) -> dict:
             return default
 
     rest = post.get("rest", "").strip()
-    return {"name": post.get("name", ""), "family": post.get("family") or TestFamily.OTHER,
+    return {"name": post.get("name", ""), "family": post.get("family") or "",
             "device": post.get("device", ""), "description": post.get("description", ""),
             "trials": whole("trials", 3, 1, 20),
             "rest": whole("rest", 0, 0, 3600) if rest else None,
@@ -71,19 +74,20 @@ def _posted_data(post) -> dict:
 
 def _edit(request, protocol):
     if not setup.can_edit(request.user):
-        messages.error(request, "Testy v katalogu nastavuje správce nebo metodik měření.")
+        messages.error(request, "Testy v katalogu nastavuje správce nebo metodik odpovědný "
+                                "za druh testu.")
         return redirect("test_list")
     if protocol is not None and not access.family_allowed(request.user, protocol.family):
-        messages.error(request, f"Test „{protocol.name}“ patří do metodiky "
-                                f"{protocol.get_family_display()}, kterou nenastavujete.")
+        messages.error(request, f"Test „{protocol.name}“ patří k druhu testu "
+                                f"{protocol.family_label}, za který neodpovídáte.")
         return redirect("test_list")
     all_batteries = list(_batteries(request.user))
     if request.method == "POST":
         data = _posted_data(request.POST)
-        if data["family"] not in TestFamily.values:
-            data["family"] = TestFamily.OTHER
+        if not TestKind.objects.filter(code=data["family"]).exists():
+            data["family"] = TestKind.default_code(TestFamily.OTHER)
         if not access.family_allowed(request.user, data["family"]):
-            messages.error(request, "Vyberte rodinu testů (metodiku), kterou nastavujete.")
+            messages.error(request, "Vyberte druh testu, za který odpovídáte.")
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
                          battery_ids=set(request.POST.getlist("baterie")))
         chosen = set(request.POST.getlist("baterie"))
@@ -115,7 +119,7 @@ def _edit(request, protocol):
         return redirect("test_list")
 
     if protocol is None:
-        data = {"name": "", "family": TestFamily.FIELD, "device": "", "description": "",
+        data = {"name": "", "family": TestKind.default_code(), "device": "", "description": "",
                 "trials": 3, "rest": None, "rpe": False, "active": True}
         rows = [{**setup._row_dict("0"), "primary": True}]
         battery_ids = set()

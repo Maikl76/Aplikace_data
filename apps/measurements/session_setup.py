@@ -106,14 +106,16 @@ def build(user, subject, *, day, sada: str | None = None, checked=None) -> dict:
         groups.append({"title": set_title, "main": True, "hint": "v pořadí, v jakém se měří",
                        "items": [item(p, i) for i, p in enumerate(set_protocols, start=1)]})
     in_set = {p.pk for p in set_protocols}
-    from apps.catalog.models import TestFamily
+    from apps.catalog.models import TestKind
 
     rest: dict[str, list] = {}
     for p in available:
         if p.pk not in in_set:
             rest.setdefault(p.family, []).append(p)
     first = True
-    for family, label in TestFamily.choices:
+    kinds = TestKind.choices()
+    kinds += [(code, code) for code in sorted(rest) if code not in dict(kinds)]   # neznámý kód
+    for family, label in kinds:
         if family in rest:
             groups.append({"title": label, "main": False,
                            "section": ("Další testy z katalogu" if set_protocols else "Testy")

@@ -72,7 +72,7 @@ class Organization(TimeStampedModel):
 class Role(models.TextChoices):
     ADMIN = "admin", "Správce"
     LAB = "lab", "Laborant / diagnostik"
-    METHODOLOGIST = "metodik", "Metodik (sporty a metodiky měření)"
+    METHODOLOGIST = "metodik", "Metodik (sporty a druhy testů)"
     RESEARCHER = "researcher", "Výzkumník (anonymizovaný pohled)"
     COACH = "coach", "Trenér (vlastní tým)"
     ATHLETE = "athlete", "Sportovec / zákonný zástupce (vlastní výsledky)"
@@ -218,8 +218,8 @@ class Access(TimeStampedModel):
     teams = models.ManyToManyField("subjects.Team", verbose_name="jen týmy", blank=True,
                                    related_name="+",
                                    help_text="Užší než sporty; prázdné = všechny týmy sportů.")
-    all_families = models.BooleanField("všechny metodiky měření", default=True)
-    families = models.JSONField("metodiky měření (rodiny testů)", default=list, blank=True)
+    all_families = models.BooleanField("všechny druhy testů", default=True)
+    families = models.JSONField("druhy testů (kódy)", default=list, blank=True)
     names = models.BooleanField("jména sportovců", default=True)
     genetics = models.BooleanField("genetika", default=False)
     exams = models.BooleanField("externí vyšetření", default=True)

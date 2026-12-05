@@ -52,7 +52,7 @@ def _metric_rows(user):
     others = [{"metric": m, "tests": [], "key": False}
               for m in MetricDef.objects.filter(_shared(user), is_active=True).order_by("name")
               if m.pk not in rows]
-    # metodik měření upravuje jen ukazatele své rodiny testů
+    # metodik upravuje jen ukazatele druhů testů, za které odpovídá
     editable = setup.can_edit(user)
     for row in in_batteries + others:
         row["editable"] = editable and access.family_allowed(user, row["metric"].family)
@@ -161,7 +161,7 @@ def mdc_estimate(request, pk):
                                    params["date_to"], max_gap=params["max_gap"])
     if request.method == "POST":
         if not editable:
-            return _denied(request, "MDC u ukazatelů ukládá správce nebo metodik měření.")
+            return _denied(request, "MDC u ukazatelů ukládá správce nebo metodik odpovědný za druh testu.")
         chosen = next((r for r in results if r["ok"] and r["label"] == request.POST.get("kombinace", "")
                        ), None)
         level = 95 if request.POST.get("uroven") == "95" else 90

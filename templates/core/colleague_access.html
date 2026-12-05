@@ -61,9 +61,9 @@
           {% endif %}
           {% if area.code == "nastaveni" %}
             <div class="mt-3 pt-3 border-t text-sm space-y-2" style="border-color: var(--border)" id="metodiky">
-              <p class="font-medium">Metodiky měření, které nastavuje</p>
-              <p class="text-xs text-muted">Platí pro oprávnění <em>Testy, ukazatele, MDC, popisy, přístroje</em>: upravuje jen testy vybrané rodiny (silová plošina, izokinetika, spiroergometrie, složení těla…).</p>
-              <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="vse" {% if profile.all_families %}checked{% endif %}> všechny metodiky</label>
+              <p class="font-medium">Druhy testů, za které odpovídá</p>
+              <p class="text-xs text-muted">Platí pro oprávnění <em>Testy, ukazatele, MDC, popisy, přístroje</em>: upravuje jen testy vybraných druhů (force plate, dynamometrie, spiroergometrie, složení těla…). Nový druh testu založí metodik sám a rovnou za něj odpovídá; odpovědné metodiky jde přidat i v <a class="link" href="{% url 'test_kinds' %}">Metodika testování → Testy → Druhy testů</a>.</p>
+              <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="vse" {% if profile.all_families %}checked{% endif %}> všechny druhy testů</label>
               <label class="flex items-center gap-2"><input type="radio" name="metodiky" value="rodiny" {% if not profile.all_families %}checked{% endif %}> jen vybrané:</label>
               <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">
                 {% for code, label in families %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="rodiny" value="{{ code }}" {% if code in chosen_families %}checked{% endif %}> {{ label }}</label>{% endfor %}

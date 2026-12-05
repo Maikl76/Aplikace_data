@@ -19,12 +19,62 @@ from apps.subjects.models import Subject
 
 
 class TestFamily(models.TextChoices):
+    """
+    Výchozí druhy testů – kódy, se kterými počítá výchozí katalog. Seznam druhů
+    je v databázi (``TestKind``): metodici zakládají další, přejmenovávají a řadí.
+    """
+
     FORCE_PLATE = "force_plate", "Force plate"
     DYNAMOMETRY = "dynamometry", "Dynamometrie"
     SPIROERGOMETRY = "spiro", "Spiroergometrie"
     BODY_COMPOSITION = "body_comp", "Složení těla"
     FIELD = "field", "Terénní test"
     OTHER = "other", "Jiné"
+
+
+class TestKind(TimeStampedModel):
+    """
+    Druh testu: třídí testy (i v testovacím dni) a je oblastí odpovědnosti –
+    metodik nastavuje testy, ukazatele, MDC a popisy jen u druhů, za které
+    odpovídá (``Access.families`` = kódy druhů). Nový druh založí kterýkoli
+    metodik a rovnou za něj odpovídá. Kód se po založení nemění, takže
+    přejmenování nerozbije přístupy ani katalog.
+    """
+
+    code = models.SlugField("kód", max_length=20, unique=True)
+    name = models.CharField("název", max_length=80)
+    order = models.PositiveSmallIntegerField("pořadí", default=0)
+
+    class Meta:
+        verbose_name = "druh testu"
+        verbose_name_plural = "druhy testů"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def choices(cls) -> list[tuple[str, str]]:
+        return list(cls.objects.values_list("code", "name"))
+
+    @classmethod
+    def labels(cls) -> dict[str, str]:
+        return dict(cls.objects.values_list("code", "name"))
+
+    @classmethod
+    def default_code(cls, preferred: str = TestFamily.FIELD) -> str:
+        """Druh pro nový test (nebo neznámou hodnotu): preferovaný, jinak první v pořadí."""
+        codes = list(cls.objects.values_list("code", flat=True))
+        if preferred in codes:
+            return preferred
+        return codes[0] if codes else preferred
+
+
+def kind_label(code: str, labels: dict | None = None) -> str:
+    """Název druhu testu podle kódu (neznámý kód se ukáže, jak je)."""
+    if labels is None:
+        labels = TestKind.labels()
+    return labels.get(code, code)
 
 
 class CatalogModel(TimeStampedModel):
@@ -53,7 +103,8 @@ class Protocol(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("rodina testů", max_length=20, choices=TestFamily.choices)
+    family = models.CharField("druh testu", max_length=20,
+                              help_text="Kód druhu testu (TestKind).")
     version = models.PositiveSmallIntegerField("verze", default=1)
     description = models.TextField("popis procedury", blank=True)
     device = models.CharField("přístroj", max_length=120, blank=True)
@@ -84,6 +135,10 @@ class Protocol(CatalogModel):
 
     def __str__(self):
         return f"{self.name} (v{self.version})"
+
+    @property
+    def family_label(self) -> str:
+        return kind_label(self.family)
 
 
 class Direction(models.TextChoices):
@@ -127,7 +182,8 @@ class MetricDef(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("rodina testů", max_length=20, choices=TestFamily.choices)
+    family = models.CharField("druh testu", max_length=20,
+                              help_text="Kód druhu testu (TestKind).")
     unit = models.CharField("jednotka", max_length=32, blank=True)
     direction = models.CharField("žádoucí směr", max_length=10, choices=Direction.choices,
                                  default=Direction.HIGHER)
@@ -200,6 +256,10 @@ class MetricDef(CatalogModel):
 
     def __str__(self):
         return f"{self.name} [{self.unit}]" if self.unit else self.name
+
+    @property
+    def family_label(self) -> str:
+        return kind_label(self.family)
 
     def day_value(self, values: list[float]) -> float:
         """Hodnota dne z pokusů (seřazených podle pořadí) podle pravidla metriky."""

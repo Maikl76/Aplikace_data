@@ -245,7 +245,7 @@ def colleague_access(request, pk):
     from django.db.models import Count, Q
     from django.shortcuts import get_object_or_404, redirect
 
-    from apps.catalog.models import TestFamily
+    from apps.catalog.models import TestKind
     from apps.core import access
     from apps.core.audit import record
     from apps.core.models import AuditLog, Role, User, default_organization
@@ -307,7 +307,7 @@ def colleague_access(request, pk):
                         and (profile.all_sports or t.sport_id in sport_ids)]
         profile.all_families = post.get("metodiky", "vse") == "vse"
         wanted = set(post.getlist("rodiny"))
-        profile.families = [code for code, _ in TestFamily.choices if code in wanted]
+        profile.families = [code for code, _ in TestKind.choices() if code in wanted]
         for key in access.FLAGS:
             setattr(profile, key, bool(post.get(key)))
         profile.configured = True
@@ -374,7 +374,7 @@ def colleague_access(request, pk):
     return render(request, "core/colleague_access.html", {
         "target": target, "profile": profile, "sports": sports, "teams": teams,
         "chosen_sports": chosen_sports, "chosen_teams": chosen_teams,
-        "families": TestFamily.choices, "chosen_families": set(profile.families or []),
+        "families": TestKind.choices(), "chosen_families": set(profile.families or []),
         "areas": areas, "names_help": access.HELP["names"], "domains": domains,
         "chosen_garant": set(garant), "chosen_cards": set(cards),
         "roles": lab_roles, "is_self": is_self,

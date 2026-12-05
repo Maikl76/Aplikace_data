@@ -8,6 +8,27 @@ reference, pravidla) a **jak to vysvětlujeme** (popisy pro klienta). Lišta
 záložek nahoře má barvu podle těchto tří skupin. Adresy stránek se
 nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungují.
 
+## Druhy testů
+
+*Metodika testování → Testy → Druhy testů.* Druh testu (force plate,
+dynamometrie, spiroergometrie, složení těla, terénní test, jiné a další)
+třídí testy – i v testovacím dni, když se přidávají testy mimo baterii –
+a určuje, **kdo testy nastavuje**: metodik upravuje testy, ukazatele, MDC
+a popisy jen u druhů, za které odpovídá.
+
+- **Nový druh** založí kterýkoli metodik s nastavením testů (nebo správce)
+  a rovnou za něj odpovídá, takže do něj hned přidá test.
+- **Přejmenovat, seřadit, přidat nebo odebrat odpovědného metodika** smí
+  správce a metodik, který za druh odpovídá. Změna odpovědnosti se zapíše
+  do historie přístupu kolegy (Kolegové → Přístup) – je to tentýž údaj.
+- **Smazat** jde jen druh, který žádný test ani ukazatel nepoužívá.
+- Kód druhu se po založení nemění: přejmenování nerozbije přístupy ani
+  katalog. Druhy se přenášejí s katalogem (bez lidí – kdo za druh odpovídá,
+  je přístup účtu, ne katalog). Starší soubor bez druhů založí chybějící
+  druh pod jeho kódem; přejmenujete ho na této stránce.
+- Nové testy se neschvalují. Test, který ještě není hotový, nechte při
+  zakládání vypnutý (*Aktivní*) – v testovacím dni se pak nenabízí.
+
 ## Zaměření: sport, nebo jiné zaměření
 
 Zaměření sportovce je **sport** (florbal, tenis), nebo **jiné zaměření** bez

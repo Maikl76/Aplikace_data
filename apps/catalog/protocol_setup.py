@@ -53,7 +53,7 @@ class MetricRow:
 
 
 def can_edit(user) -> bool:
-    """Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik měření (přístup účtu)."""
+    """Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik odpovědný za druh testu."""
     from apps.core import access
 
     return access.can(user, "settings_tests")

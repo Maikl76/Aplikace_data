@@ -46,7 +46,7 @@ def _describe_metric(m, tests: list[str]) -> str:
     if m.unit and m.unit != "-":
         bits.append(f"jednotka: {m.unit}")
     bits.append(f"žádoucí směr: {m.get_direction_display().lower()}")
-    bits.append(f"rodina testů: {m.get_family_display().lower()}")
+    bits.append(f"druh testu: {m.family_label.lower()}")
     if m.description:
         bits.append(f"popis: {m.description[:200]}")
     if tests:

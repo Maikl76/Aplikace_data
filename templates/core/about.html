@@ -124,7 +124,7 @@
             <tr>
               <td class="font-medium whitespace-nowrap">Metodik</td>
               <td><span class="badge">jen kódy</span> (správce může zapnout)</td>
-              <td>Odpovídá za přidělené sporty a metodiky měření (rodiny testů): baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Genové karty připravuje a upravuje v oblastech, které mu správce určí (Kolegové → Přístup). Měření nezadává.</td>
+              <td>Odpovídá za přidělené sporty a druhy testů: baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Genové karty připravuje a upravuje v oblastech, které mu správce určí (Kolegové → Přístup). Měření nezadává.</td>
               <td>nastavuje pro své sporty a metodiky</td>
             </tr>
             <tr>
@@ -241,7 +241,7 @@
       <p>Baterie = seznam testů, které se u sportu měří, v pořadí, v jakém se měří.</p>
       <ul>
         <li>V <a class="link" href="{% url 'sport_list' %}">Metodice testování</a> přidáte sport nebo jiné zaměření (např. kondice a zdraví pro rekreanty), u něj testy přidáte, odeberete nebo posunete šipkami. Sport bez sportovců jde i <strong>smazat</strong> (odkaz u sportu) – nejdřív se ukáže, co zmizí s ním (baterie, týmy, normy a pravidla sportu).</li>
-        <li><strong>Nový test</strong> (správce): <a class="link" href="{% url 'test_list' %}">Metodika testování → Testy</a> → <em>Nový test</em>. Na jedné stránce název, počet pokusů, pauza a RPE; metriky z katalogu nebo nové (<em>＋ Nová metrika</em>); strany a části těla zaškrtnutím; metriku, která se běžně neměří (např. výška, kterou přístroj neexportuje), označíte jako <em>volitelnou</em> – do vyplněnosti testu se nepočítá; rovnou i zařazení do baterií. Zadávací formulář vznikne sám. První metrika je předvyplněná jako <em>klíčová</em> (jde na kartu sportovce a do týmového přehledu); test v baterii bez klíčové metriky má v seznamu štítek <span class="badge badge-warn">bez klíčového ukazatele</span> a krok nahoře ho jmenuje. Existující test upravíte tlačítkem <em>upravit</em> – naměřená data zůstávají.</li>
+        <li><strong>Nový test</strong> (správce nebo metodik odpovědný za druh testu): <a class="link" href="{% url 'test_list' %}">Metodika testování → Testy</a> → <em>Nový test</em>. Na jedné stránce název, počet pokusů, pauza a RPE; metriky z katalogu nebo nové (<em>＋ Nová metrika</em>); strany a části těla zaškrtnutím; metriku, která se běžně neměří (např. výška, kterou přístroj neexportuje), označíte jako <em>volitelnou</em> – do vyplněnosti testu se nepočítá; rovnou i zařazení do baterií. Zadávací formulář vznikne sám. První metrika je předvyplněná jako <em>klíčová</em> (jde na kartu sportovce a do týmového přehledu); test v baterii bez klíčové metriky má v seznamu štítek <span class="badge badge-warn">bez klíčového ukazatele</span> a krok nahoře ho jmenuje. Existující test upravíte tlačítkem <em>upravit</em> – naměřená data zůstávají.</li>
         <li><strong>Kategorie:</strong> sport může mít vedle obecné baterie i baterii pro kategorii (např. <em>Lední hokej – dorost</em>). Sportovec s vyplněnou kategorií dostane baterii své kategorie, ostatní obecnou.</li>
         <li><strong>Opakování:</strong> u baterie nastavte <em>Opakování po N týdnech</em>; od posledního měření se počítá termín dalšího a sportovci se objeví v <em>Kdo je na řadě</em>.</li>
         <li>Baterie předvyplní nový testovací den, řídí <em>Týmové testování</em>, pořadí testů při zadávání a sloupce <em>Týmového přehledu</em>.</li>
@@ -580,7 +580,7 @@
       <details><summary>Týmový přehled nebo Týmové testování jsou prázdné.</summary>
         <p>Sport nebo zaměření nemá baterii testů (nastavte v Metodice testování), nebo sportovci nemají vyplněný sport či zaměření nebo kategorii odpovídající baterii.</p></details>
       <details><summary>Jak přidám nový test?</summary>
-        <p><em>Metodika testování → Testy → Nový test</em> (role Správce). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Test se přenáší s katalogem.</p></details>
+        <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Test se přenáší s katalogem.</p></details>
       <details><summary>Kde vyplním jméno a datum narození nového sportovce?</summary>
         <p>V <em>Sportovci → Nový sportovec</em>, ne v administraci – tam je jen pseudonymní záznam bez jména. Jméno, datum narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce. Když už v aplikaci je někdo se stejným jménem a datem narození, formulář upozorní a nabídne ho otevřít. Z data narození se počítá přesný věk v den testování (pro normy podle věku).</p></details>
       <details><summary>Import nepozná soubor z přístroje („Formát se nepodařilo rozpoznat“).</summary>

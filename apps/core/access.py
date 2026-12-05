@@ -57,7 +57,7 @@ GROUPS = [
         ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference",
          "Pro sporty a zaměření v rozsahu účtu."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
-         "Pro metodiky měření (rodiny testů) v rozsahu účtu."),
+         "Pro druhy testů, za které účet odpovídá."),
         ("exports", "Exporty dat", "CSV týmového přehledu, výzkumný export."),
         ("articles", "Úpravy knihovny článků", "Zařazovat a upravovat články; číst může každý."),
     ]),
@@ -97,7 +97,8 @@ REASONS = {
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
     "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
                        "metodik sportu.",
-    "settings_tests": "Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik měření.",
+    "settings_tests": "Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik "
+                      "odpovědný za druh testu.",
     "exports": "Exporty dat smí jen účet s tímto oprávněním.",
     "articles": "Knihovnu článků upravuje správce nebo metodik.",
 }
@@ -235,7 +236,7 @@ def scope(user) -> Scope | None:
 
 
 def families(user) -> set | None:
-    """Metodiky měření (rodiny testů), které účet nastavuje; None = všechny."""
+    """Druhy testů (kódy), za které účet odpovídá; None = všechny."""
     if not is_lab(user) or user.is_superuser or user.role == Role.ADMIN:
         return None
     access = profile(user)
@@ -245,7 +246,7 @@ def families(user) -> set | None:
 
 
 def family_allowed(user, family: str) -> bool:
-    """Smí účet nastavovat test (ukazatel, profil) této rodiny testů?"""
+    """Smí účet nastavovat test (ukazatel, profil) tohoto druhu testu?"""
     allowed = families(user)
     return allowed is None or family in allowed
 
@@ -436,7 +437,7 @@ AREAS = [
      ["bookings"]),
     ("nastaveni", "Metodika testování a data",
      "Zaměření, baterie, normy a pravidla pro sporty a zaměření v rozsahu; testy a MDC pro "
-     "vybrané metodiky měření; knihovna článků; exporty dat.",
+     "vybrané druhy testů; knihovna článků; exporty dat.",
      ["settings_sports", "settings_tests", "articles", "exports"]),
 ]
 
@@ -459,9 +460,10 @@ COLUMNS = [
 ROLE_SHORT = {Role.ADMIN: "správce", Role.LAB: "laborant", Role.METHODOLOGIST: "metodik",
               Role.RESEARCHER: "výzkumník", Role.COACH: "trenér"}
 
-HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny metodiky",
+HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny druhy testů",
                   "role": "Role", "sporty": "Sporty", "tymy": "Týmy", "garant": "Garant oblastí",
-                  "karty": "Genové karty – oblasti", "akce": "Akce"}
+                  "karty": "Genové karty – oblasti", "akce": "Akce",
+                  "druhy_testu": "Druhy testů", "zmena": "Změna"}
 
 
 def overview(user, *, domain_names: dict | None = None) -> dict:
