@@ -324,7 +324,8 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
             continue
         d = s.metric.decimals
         delta = current[1] - before[1]
-        mdc = thresholds.mdc(s.metric, subject, side=s.side, day=current[0])
+        mdc = thresholds.mdc(s.metric, subject, side=s.side, mode=s.mode, speed=s.speed,
+                             day=current[0])
         text, kind = change_verdict(s.metric, delta, mdc)
         shown = signed(round(current[1], d) - round(before[1], d), d) + unit_text(s.metric)
         for place in s.places:

@@ -514,7 +514,8 @@ def why_not(rule, session, metrics: dict) -> str:
         return "bez dřívějšího měření téhož ukazatele se změna nepočítá; naměřeno: " + "; ".join(values)
     if "z" in kinds and not any(
             find_norm(entry["metric"], session.subject, side=entry["side"], mode=entry["mode"],
-                      speed=entry["speed"], day=session.date, norms=context["norms"]) is not None
+                      speed=entry["speed"], protocol=entry.get("protocol"), day=session.date,
+                      norms=context["norms"], need="sd") is not None
             for entries in measured.values() for _, entry in entries):
         return "na sportovce nesedí žádná norma ukazatele; naměřeno: " + "; ".join(values)
     return "hodnoty podmínku nesplnily: " + "; ".join(values)

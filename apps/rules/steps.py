@@ -201,7 +201,8 @@ def rule_status(user) -> dict:
 
     shared = _shared(user)
     metrics = {m.code: m for m in MetricDef.objects.filter(shared)}
-    with_norm = set(Norm.objects.filter(shared).values_list("metric_id", flat=True))
+    with_norm = set(Norm.objects.filter(shared, status=Norm.Status.ACTIVE)
+                    .values_list("metric_id", flat=True))
     rules = list(Rule.objects.filter(shared).select_related("applies_to_sport")
                  .prefetch_related("rule_articles__article")
                  .annotate(nalezu=Count("findings", distinct=True,

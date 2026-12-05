@@ -95,10 +95,11 @@
       <figure>
         <div class="graf-nazev">{{ t.title }}{% if t.label %} <span>· {{ t.label }}</span>{% endif %}{% if t.unit and t.unit != "-" %} <span>({{ t.unit }})</span>{% endif %}</div>
         {{ t.svg }}
-        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD{% endif %}</figcaption>
+        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD<sup>{{ t.norm_ref }}</sup>{% endif %}</figcaption>
       </figure>
     {% endfor %}
   </div>
+  {% include "reports/_norm_sources.html" %}
 {% else %}
   <p class="prazdne">Žádný ukazatel nemá v období víc než jedno měření.</p>
 {% endif %}

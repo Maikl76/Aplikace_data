@@ -40,7 +40,7 @@ def catalog_status(user) -> dict:
         "no_mdc": [m for m in key_metrics.values()
                    if m.mdc is None and m.pk not in group_mdc],
         "no_text": [m for m in key_metrics.values() if not m.athlete_text],
-        "norms": Norm.objects.filter(shared).count(),
+        "norms": Norm.objects.filter(shared, status=Norm.Status.ACTIVE).count(),
         "rules": Rule.objects.filter(shared, is_active=True).count(),
     }
 
@@ -154,10 +154,11 @@ def norm_status(user, status: dict | None = None) -> dict:
 
     c = status or catalog_status(user)
     shared = Q(organization__isnull=True) | Q(organization=user.organization)
-    norms = list(Norm.objects.filter(shared).select_related("metric"))
+    norms = list(Norm.objects.filter(shared, status=Norm.Status.ACTIVE).select_related("metric"))
     key_ids = set(c["key_metrics"])
     return {
         "catalog": c, "norms": norms,
+        "proposals": Norm.objects.filter(shared, status=Norm.Status.PROPOSED).count(),
         "key_with_norm": {n.metric_id for n in norms if n.metric_id in key_ids},
         "no_values": [n for n in norms if (n.mean is None or not n.sd) and not n.percentiles],
         "short_source": [n for n in norms if len(n.source_citation.strip()) < 30],

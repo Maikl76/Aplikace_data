@@ -30,7 +30,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.analytics import queries
-from apps.analytics.services import NormIndex, find_norm
+from apps.analytics.services import NEED_SD, NormIndex, find_norm
 from apps.catalog import thresholds
 from apps.measurements import questionnaires
 from apps.measurements.models import ProtocolRun, TestSession
@@ -212,21 +212,24 @@ def _phenotype(subject, domain, *, until, norms, cache) -> list[dict]:
                                                          "speed": entry["speed"],
                                                          "segment": entry["segment"]}),
                    "hodnota": _value(value, metric), "datum": session.date.strftime("%d.%m.%Y"),
-                   "norma": "", "norma_zdroj": "", "zmena": "", "zmena_kod": "",
+                   "norma": "", "norma_zdroj": "", "norma_plati_pro": "", "zmena": "", "zmena_kod": "",
                    **_run_info(session, entry["protocol"], metric, cache)}
             norm = find_norm(metric, subject, side=entry["side"], mode=entry["mode"],
-                             speed=entry["speed"], day=session.date, norms=norms)
+                             speed=entry["speed"], protocol=entry["protocol"], day=session.date,
+                             norms=norms, need=NEED_SD)
             if (norm is not None and norm.source_citation.strip()
                     and (z := norm.z_score(value)) is not None):
                 row["norma"] = _norm_words(z, metric)
                 row["norma_zdroj"] = norm.source_citation.strip() + (
                     f", n = {norm.sample_size}" if norm.sample_size else "")
+                if not norm.is_general:
+                    row["norma_plati_pro"] = norm.scope_label
             prev = previous.get(key)
             if prev is not None:
-                mdc = norms.thresholds.mdc(metric, subject, side=entry["side"],
-                                           protocol=entry["protocol"], day=session.date)
-                swc = norms.thresholds.swc(metric, subject, side=entry["side"],
-                                           protocol=entry["protocol"], day=session.date)
+                where = {"side": entry["side"], "mode": entry["mode"], "speed": entry["speed"],
+                         "protocol": entry["protocol"], "day": session.date}
+                mdc = norms.thresholds.mdc(metric, subject, **where)
+                swc = norms.thresholds.swc(metric, subject, **where)
                 verdict, kind = results.change_verdict(metric, value - prev["value"], mdc, swc)
                 row["zmena"] = (f"{verdict} (minule {_value(prev['value'], metric)}, "
                                 f"{prev['date'].strftime('%d.%m.%Y')})")
@@ -294,8 +297,8 @@ def _compare_runs(run, control) -> list[dict]:
         if metric.code not in primary or key not in base:
             continue
         value, before = metric.day_value(trials), metric.day_value(base[key])
-        mdc = thresholds.mdc_for(metric, run.session.subject, side=key[1], protocol=run.protocol,
-                                 day=run.session.date)
+        mdc = thresholds.mdc_for(metric, run.session.subject, side=key[1], mode=key[2],
+                                 speed=key[3], protocol=run.protocol, day=run.session.date)
         verdict, kind = results.change_verdict(metric, value - before, mdc)
         unit = metric.unit if metric.unit and metric.unit != "-" else ""
         rows.append({"ukazatel": metric.name, "s_kofeinem": _value(value, metric),

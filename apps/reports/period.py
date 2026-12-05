@@ -340,7 +340,11 @@ def context(report) -> dict:
                              goal=r["goal"].target if r["goal"] else None, season_from=season_from,
                              mdc=r.get("mdc")),
         "caption": svg.trend_caption(r["metric"], r["points"]), "norm": r["norm"],
+        "metric": r["metric"],
     } for r in rows if len(r["points"]) >= 2]
+    from .results import norm_sources
+
+    sources = norm_sources(trends=trends)
     texts, seen = [], set()
     if report.audience != Audience.CLINICIAN:
         for r in rows:
@@ -364,5 +368,5 @@ def context(report) -> dict:
         "period_recommendations": recommendations_in(subject, date_from, date_to,
                                                      audience=report.audience),
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
-        "season_shown": compare.has_season(subject.sport),
+        "season_shown": compare.has_season(subject.sport), "norm_sources": sources,
     }

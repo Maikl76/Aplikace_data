@@ -15,7 +15,7 @@ from collections import defaultdict
 
 from apps.measurements.models import Measurement, Side, canonical_side
 
-from .services import NormIndex, asymmetries_for_run, find_norm
+from .services import NEED_SD, NormIndex, asymmetries_for_run, find_norm
 
 
 def _primary_protocols() -> dict[int, set[int]]:
@@ -79,13 +79,15 @@ def primary_metric_series(subject, *, limit_metrics: int = 6, until=None, norms=
             "metric": metric,
             "qualifiers": {"side": side, "mode": mode, "speed": speed, "segment": segment},
             "points": points,
-            "norm": find_norm(metric, subject, side=side, mode=mode, speed=speed, norms=norms),
+            # norma pro pásmo ± SD v grafu (věk v den posledního měření, jeho test)
+            "norm": find_norm(metric, subject, side=side, mode=mode, speed=speed,
+                              protocol=last_protocol, day=last_day, norms=norms, need=NEED_SD),
             # MDC a SWC, které pro sportovce platí (skupina podle sportu, věku v den
             # posledního měření, strany a testu; jinak obecná hodnota ukazatele)
-            "mdc": norms.thresholds.mdc(metric, subject, side=side, protocol=last_protocol,
-                                        day=last_day),
-            "swc": norms.thresholds.swc(metric, subject, side=side, protocol=last_protocol,
-                                        day=last_day),
+            "mdc": norms.thresholds.mdc(metric, subject, side=side, mode=mode, speed=speed,
+                                        protocol=last_protocol, day=last_day),
+            "swc": norms.thresholds.swc(metric, subject, side=side, mode=mode, speed=speed,
+                                        protocol=last_protocol, day=last_day),
         })
 
     return _spread_across_metrics(series, limit=limit_metrics)

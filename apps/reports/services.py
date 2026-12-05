@@ -370,10 +370,12 @@ def report_context(report) -> dict:
                                  baseline=baseline_point(session.subject, s["points"]),
                                  mdc=s.get("mdc")),
             "caption": svg.trend_caption(s["metric"], s["points"]),
-            "norm": s["norm"],
+            "norm": s["norm"], "metric": s["metric"],
         }
         for s in results.trend_series(session, norms=norms)
     ]
+    # normy použité v tabulkách a grafech – zdroje a pro koho platí pod tabulkou
+    context["norm_sources"] = results.norm_sources(context["results"], context["trends"])
     # postava k datu měření: změny, strany, složení těla (omezení zátěže do zprávy nejde)
     from . import body_svg
 

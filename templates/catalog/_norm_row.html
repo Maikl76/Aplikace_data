@@ -1,0 +1,13 @@
+{# Řádek platné normy na stránce ukazatele: pro koho, hodnoty, zdroj, kolika sedí, kdo rozhodl, akce. #}
+<tr data-skupina="{{ n.pk }}"{% if sport and n.sport_id == sport.pk %} style="background: var(--accent-soft)"{% endif %}>
+  <td class="font-medium">{{ n.scope_label }}{% if not n.sport_id %} <span class="block text-xs text-muted font-normal">obecná – když norma sportu nesedí</span>{% endif %}</td>
+  <td class="tabular-nums">{{ n.values_text }}{% if n.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
+  <td class="text-2">{% include "catalog/_norm_source.html" %}</td>
+  <td class="tabular-nums max-md:hidden">{{ n.fits }}</td>
+  <td class="text-xs text-muted max-md:hidden">{{ n.decider_label|default:"—" }}{% if n.decided_at %}<br>{{ n.decided_at|date:"j. n. Y" }}{% endif %}</td>
+  {% if may_propose %}<td class="text-xs whitespace-nowrap">{% if n.may_decide %}
+    <a class="link" href="{% url 'norm_new' %}?nahradit={{ n.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}">nová verze</a>
+    · <a class="link" href="{% url 'norm_edit' n.pk %}">opravit citaci</a>
+    {% include "catalog/_mdc_retire.html" with r=n %}
+  {% else %}<span class="text-muted" title="{% if n.sport_id %}Rozhoduje metodik tohoto sportu{% else %}Obecnou normu mění správce nebo metodik se všemi sporty odpovědný za druh testu{% endif %}">jen ke čtení</span>{% endif %}</td>{% endif %}
+</tr>

@@ -10,7 +10,7 @@ Sportovec vystupuje pod pseudonymním kódem. Jméno model nikdy nedostane.
 """
 
 from apps.analytics import queries
-from apps.analytics.services import NormIndex, find_norm
+from apps.analytics.services import NEED_PERCENTILES, NEED_SD, NormIndex, find_norm
 from apps.catalog.models import ProtocolMetric
 from apps.catalog.thresholds import UNSET, resolve, swc_value
 
@@ -124,6 +124,28 @@ def _norm_words(z: float, metric) -> str:
     if metric.direction == Direction.LOWER:
         return "nad normou (nepříznivě)" if above else "pod normou (příznivě)"
     return "nad normou" if above else "pod normou"
+
+
+def _percentile_words(norm, value: float, metric) -> str:
+    """Postavení v percentilech normy slovně – jen podle percentilů, které zdroj uvádí."""
+    from apps.catalog.models import Direction
+
+    points = dict(norm.percentile_points())
+    position = norm.percentile_position(value)["text"]
+    if 25 in points and value < points[25]:
+        above = False
+    elif 75 in points and value > points[75]:
+        above = True
+    elif 25 in points and 75 in points:
+        return f"mezi 25. a 75. percentilem, v pásmu běžném pro srovnatelnou populaci ({position})"
+    else:
+        return f"v percentilech normy {position}"
+    where = "nad 75. percentilem" if above else "pod 25. percentilem"
+    if metric.direction == Direction.HIGHER:
+        return f"{where} (příznivě, {position})" if above else f"{where} (nepříznivě, {position})"
+    if metric.direction == Direction.LOWER:
+        return f"{where} (nepříznivě, {position})" if above else f"{where} (příznivě, {position})"
+    return f"{where} ({position})"
 
 
 MAX_TREND_POINTS = 5
@@ -291,10 +313,11 @@ def _key_metrics(session) -> list[dict]:
         if metric.code not in primary:
             continue
         d = metric.decimals
-        mdc = norms.thresholds.mdc(metric, session.subject, side=entry["side"],
-                                   protocol=entry.get("protocol"), day=session.date)
-        swc = norms.thresholds.swc(metric, session.subject, side=entry["side"],
-                                   protocol=entry.get("protocol"), day=session.date)
+        where = {"side": entry["side"], "mode": entry.get("mode", ""),
+                 "speed": entry.get("speed"), "protocol": entry.get("protocol"),
+                 "day": session.date}
+        mdc = norms.thresholds.mdc(metric, session.subject, **where)
+        swc = norms.thresholds.swc(metric, session.subject, **where)
         item = {
             "metrika": metric.name,
             "upresneni": _qualifiers(entry),
@@ -322,13 +345,26 @@ def _key_metrics(session) -> list[dict]:
             item.update(_long_term(metric, s["points"], entry["value"], session.subject,
                                    s.get("mdc", UNSET), s.get("swc")))
 
-        norm = find_norm(metric, session.subject, side=entry["side"],
-                         mode=entry["mode"], speed=entry["speed"], day=session.date,
-                         norms=norms)
+        # z-skóre z nejkonkrétnější normy s průměrem ± SD, postavení v percentilech
+        # z nejkonkrétnější normy s percentily; u obou pro koho platí a zdroj
+        where_norm = {"side": entry["side"], "mode": entry["mode"], "speed": entry["speed"],
+                      "protocol": entry.get("protocol"), "day": session.date, "norms": norms}
+        norm = find_norm(metric, session.subject, need=NEED_SD, **where_norm)
         if norm is not None and (z := norm.z_score(entry["value"])) is not None:
             item["z_skore_vuci_norme"] = round(z, 1)
             item["norma_prumer"] = round(norm.mean, d)
             item["vuci_norme"] = _norm_words(z, metric)
+            item["norma_zdroj"] = norm.short_source
+            if not norm.is_general:
+                item["norma_plati_pro"] = norm.scope_label
+        pct = find_norm(metric, session.subject, need=NEED_PERCENTILES, **where_norm)
+        if pct is not None and (position := pct.percentile_position(entry["value"])):
+            item["percentil_vuci_norme"] = position["text"]
+            item["postaveni_v_percentilech"] = _percentile_words(pct, entry["value"], metric)
+            if norm is None or pct.pk != norm.pk:
+                item["percentily_zdroj"] = pct.short_source
+                if not pct.is_general:
+                    item["percentily_plati_pro"] = pct.scope_label
 
         out.append(item)
         if len(out) >= MAX_METRICS:

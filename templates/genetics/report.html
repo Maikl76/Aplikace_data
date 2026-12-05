@@ -73,7 +73,7 @@
       <table class="vysledky">
         <thead><tr><th style="width:30%">Měření</th><th class="cislo" style="text-align:right">Hodnota</th><th>Test a kvalita</th><th>Proti normě</th><th>Změna proti minulému měření</th></tr></thead>
         <tbody>
-          {% for r in area.mereni %}<tr><td>{{ r.ukazatel }}{% if r.upresneni %} <span class="upresneni">{{ r.upresneni }}</span>{% endif %}<br><span class="pokusy">{{ r.datum }}</span></td><td class="cislo" style="white-space:nowrap">{{ r.hodnota }}</td><td>{{ r.test|default:"—" }}{% if r.kvalita %}<br><span class="pokusy">{{ r.kvalita }}</span>{% endif %}</td><td>{{ r.norma|default:"bez normy" }}{% if r.norma_zdroj %}<br><span class="pokusy">referenční soubor: {{ r.norma_zdroj }}</span>{% endif %}</td><td class="{{ r.zmena_kod }}">{{ r.zmena|default:"první měření" }}</td></tr>{% endfor %}
+          {% for r in area.mereni %}<tr><td>{{ r.ukazatel }}{% if r.upresneni %} <span class="upresneni">{{ r.upresneni }}</span>{% endif %}<br><span class="pokusy">{{ r.datum }}</span></td><td class="cislo" style="white-space:nowrap">{{ r.hodnota }}</td><td>{{ r.test|default:"—" }}{% if r.kvalita %}<br><span class="pokusy">{{ r.kvalita }}</span>{% endif %}</td><td>{{ r.norma|default:"bez normy" }}{% if r.norma_zdroj %}<br><span class="pokusy">referenční soubor{% if r.norma_plati_pro %} ({{ r.norma_plati_pro }}){% endif %}: {{ r.norma_zdroj }}</span>{% endif %}</td><td class="{{ r.zmena_kod }}">{{ r.zmena|default:"první měření" }}</td></tr>{% endfor %}
         </tbody>
       </table>
     {% elif area.dostupna_mereni %}

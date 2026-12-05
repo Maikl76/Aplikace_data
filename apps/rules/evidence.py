@@ -143,6 +143,7 @@ def _notable_metrics(session, current) -> dict[str, str]:
         mdc = entry.get("mdc")
         if mdc is None:      # MDC pro sportovce (skupina), jinak obecná
             mdc = index.mdc_value(metric, session.subject, side=entry["side"],
+                                  mode=entry.get("mode", ""), speed=entry.get("speed"),
                                   protocol=entry.get("protocol"), day=session.date)
         if (before := previous.get(key)) and mdc is not None:
             if abs(entry["value"] - before["value"]) >= mdc:

@@ -100,6 +100,7 @@ def _mdc_for(session, entry):
     from apps.catalog.thresholds import mdc_for, value
 
     return value(mdc_for(entry["metric"], session.subject, side=entry["side"],
+                         mode=entry.get("mode", ""), speed=entry.get("speed"),
                          protocol=entry.get("protocol"), day=session.date))
 
 

@@ -34,7 +34,7 @@ import operator
 import string
 
 from apps.analytics import queries
-from apps.analytics.services import NormIndex, find_norm
+from apps.analytics.services import NEED_SD, NormIndex, find_norm
 from apps.external.models import ExternalExam
 from apps.measurements.models import canonical_side
 
@@ -345,8 +345,8 @@ def _build_context(session) -> dict:
     # strany a testu, jinak obecná hodnota ukazatele
     for entry in values.values():
         entry["mdc"] = norms.thresholds.mdc_value(
-            entry["metric"], session.subject, side=entry["side"],
-            protocol=entry.get("protocol"), day=session.date)
+            entry["metric"], session.subject, side=entry["side"], mode=entry.get("mode", ""),
+            speed=entry.get("speed"), protocol=entry.get("protocol"), day=session.date)
     return _Context({
         "session": session,
         "values": values,
@@ -563,7 +563,8 @@ def _eval_z(condition, context) -> list[dict]:
             continue
         norm = find_norm(metric, context["subject"], side=entry["side"],
                          mode=entry["mode"], speed=entry["speed"],
-                         day=context["session"].date, norms=context.get("norms"))
+                         protocol=entry.get("protocol"), day=context["session"].date,
+                         norms=context.get("norms"), need=NEED_SD)
         if norm is None:
             continue
         z = norm.z_score(entry["value"])

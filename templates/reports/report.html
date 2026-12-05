@@ -90,7 +90,7 @@
         <td class="posouzeni {{ r.verdict_kind }}">
           {% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict|default:"první měření" }}
         </td>
-        <td class="cislo">{% if r.norm_txt %}{{ r.norm_txt }}{% if r.z_txt %}<br><span class="pokusy">z = {{ r.z_txt }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="cislo">{% if r.norm_txt %}<span style="white-space: nowrap">{{ r.norm_txt }}<sup>{{ r.norm_ref }}</sup></span>{% if r.z_txt %}<br><span class="pokusy">z = {{ r.z_txt }}</span>{% endif %}{% endif %}{% if r.pct_txt %}{% if r.norm_txt %}<br>{% endif %}<span class="pokusy">{{ r.pct_txt }}<sup>{{ r.pct_ref }}</sup></span>{% endif %}{% if not r.norm_txt and not r.pct_txt %}—{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -156,8 +156,11 @@
     „prakticky významná“ (nad SWC), nebo „prakticky malá“ (pod SWC).
     MDC i SWC platí pro skupinu sportovce (sport, věk, pohlaví), jinak obecné.
     Norma = průměr ± směrodatná odchylka referenční skupiny, z = odchylka od průměru
-    v násobcích směrodatné odchylky.
+    v násobcích směrodatné odchylky; P50–P75 = postavení mezi percentily normy.
+    Norma platí pro skupinu sportovce (sport, věk, pohlaví…), jinak obecná; číslo u ní
+    odkazuje na zdroj níže.
   </p>
+  {% include "reports/_norm_sources.html" %}
   {% if metric_texts %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
       {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}
@@ -225,7 +228,7 @@
       <figure>
         <div class="graf-nazev">{{ t.title }}{% if t.label %} <span>· {{ t.label }}</span>{% endif %}{% if t.unit and t.unit != "-" %} <span>({{ t.unit }})</span>{% endif %}</div>
         {{ t.svg }}
-        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD{% endif %}</figcaption>
+        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD<sup>{{ t.norm_ref }}</sup>{% endif %}</figcaption>
       </figure>
     {% endfor %}
   </div>

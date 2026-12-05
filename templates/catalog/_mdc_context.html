@@ -1,11 +1,12 @@
-{# Pro koho se v MDC pracuje: sport (metodik s výběrem sportů jen své sporty), nebo obecné hodnoty pro všechny. #}
+{# Pro koho se pracuje (MDC, SWC, normy): sport (metodik s výběrem sportů jen své sporty), nebo obecné hodnoty pro všechny. „normy“ = texty pro normy. #}
 <nav class="card p-3 mb-4" aria-label="Pro koho" data-kontext>
   <div class="flex flex-wrap items-center gap-2">
     <span class="text-sm font-medium">Pro koho:</span>
-    {% if not restricted %}<a class="btn btn-sm{% if not sport %} btn-primary{% endif %}" href="{{ url_base }}"{% if not sport %} aria-current="true"{% endif %}>Obecné hodnoty (všichni)</a>{% endif %}
+    {% if not restricted %}<a class="btn btn-sm{% if not sport %} btn-primary{% endif %}" href="{{ url_base }}"{% if not sport %} aria-current="true"{% endif %}>{% if normy %}Obecné normy (všichni){% else %}Obecné hodnoty (všichni){% endif %}</a>{% endif %}
     {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{{ url_base }}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}
   </div>
-  <p class="text-xs text-muted mt-2">{% if restricted %}Odpovídáte za: {% for s in sports %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Co tu doplníte, platí pro <strong>{{ sport.phrase }}</strong>; obecnou hodnotu pro všechny sporty měníte jen návrhem.
-    {% elif sport %}Co tu doplníte, platí jen pro <strong>{{ sport.phrase }}</strong> (pro ostatní dál obecná hodnota).
+  <p class="text-xs text-muted mt-2">{% if restricted %}Odpovídáte za: {% for s in sports %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Co tu doplníte, platí pro <strong>{{ sport.phrase }}</strong>; {% if normy %}obecnou normu pro všechny sporty měníte jen návrhem{% else %}obecnou hodnotu pro všechny sporty měníte jen návrhem{% endif %}.
+    {% elif sport %}Co tu doplníte, platí jen pro <strong>{{ sport.phrase }}</strong> ({% if normy %}pro ostatní dál obecné normy{% else %}pro ostatní dál obecná hodnota{% endif %}).
+    {% elif normy %}Obecné normy platí pro všechny sportovce, pro jejichž sport nebo skupinu není vlastní norma. Normy konkrétního sportu najdete po výběru sportu.
     {% else %}Obecné hodnoty platí pro všechny sportovce, pro jejichž sport nebo skupinu není vlastní hodnota. Hodnoty pro konkrétní sport najdete po výběru sportu.{% endif %}</p>
 </nav>

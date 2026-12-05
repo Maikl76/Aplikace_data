@@ -64,3 +64,161 @@ def normalize_fields(data: dict) -> list[str]:
             code = ""
         data[field] = code
     return lost
+
+
+# --- rozhodování: pro jednu skupinu platí jen jedna norma ------------------------------------
+#
+# Stejně jako u MDC a SWC (apps.catalog.thresholds): návrh (od kolegy, od AI z literatury)
+# začne platit, až ho přijme ten, kdo za skupinu odpovídá – o normě sportu metodik toho
+# sportu, o obecné normě správce nebo metodik se všemi sporty odpovědný za druh testu.
+# Nahrazení a vyřazení platné normy chce odůvodnění; nahrazená, vyřazená a odmítnutá
+# norma zůstává v historii. Změna čísel nebo skupiny = nová verze; citaci, DOI a poznámku
+# jde opravit přímo (correct_text).
+
+class NormError(Exception):
+    """Rozhodnutí o normě nejde provést – uživatel se má dozvědět proč."""
+
+
+def _norm_model():
+    from .models import Norm
+
+    return Norm
+
+
+def _person(user) -> str:
+    """Celé jméno do záznamu (přenáší se s katalogem – přihlašovací jméno ne)."""
+    return user.get_full_name() if user is not None else ""
+
+
+def may_decide(user, metric, sport=None) -> bool:
+    """Kdo přijme, nahradí a vyřadí normu – stejné pravidlo jako u MDC a SWC."""
+    from . import thresholds
+
+    return thresholds.may_decide(user, metric, sport)
+
+
+def may_propose(user) -> bool:
+    """Navrhnout normu smí každý s nastavením testů nebo sportů."""
+    from . import thresholds
+
+    return thresholds.may_propose(user)
+
+
+def active_for_scope(norm, *, exclude=None):
+    """
+    Platná norma téže skupiny (nebo None). Jako u MDC a jako při výběru normy
+    pro sportovce se pracoviště nerozlišuje – sdílená norma je tatáž skupina.
+    """
+    Norm = _norm_model()
+    exclude_pk = getattr(exclude, "pk", exclude)
+    for other in (Norm.objects.filter(metric_id=norm.metric_id, status=Norm.Status.ACTIVE)
+                  .select_related("sport", "protocol")):
+        if other.scope_key == norm.scope_key and other.pk != exclude_pk:
+            return other
+    return None
+
+
+def activate(norm, *, user=None, reason: str = ""):
+    """
+    Norma začne platit pro svou skupinu. Dosavadní platná norma téže skupiny
+    se nahradí – to chce odůvodnění.
+    """
+    from django.db import transaction
+    from django.utils import timezone
+
+    Norm = _norm_model()
+    reason = (reason or "").strip()
+    with transaction.atomic():
+        current = active_for_scope(norm, exclude=norm)
+        if current is not None and not reason:
+            raise NormError(f"Pro skupinu „{norm.scope_label}“ už platí norma "
+                            f"{current.values_text} ({current.short_source}) – napište, proč "
+                            "ji nahrazujete.")
+        norm.status = Norm.Status.ACTIVE
+        norm.reason = reason
+        norm.decided_by = user
+        norm.decided_by_name = _person(user)
+        norm.decided_at = timezone.now()
+        norm.save()
+        if current is not None:
+            current.status = Norm.Status.REPLACED
+            current.replaced_by = norm
+            current.save(update_fields=["status", "replaced_by", "updated_at"])
+    return norm
+
+
+def replace(old, new, *, reason: str = ""):
+    """
+    Nová verze normy nahradí tu, ze které vznikla – i když se změnila skupina
+    (např. z „ženy · národní úroveň“ na všechny). Stará zůstane v historii.
+    """
+    Norm = _norm_model()
+    old.refresh_from_db()
+    if old.status != Norm.Status.ACTIVE or old.pk == new.pk:
+        return old
+    old.status = Norm.Status.REPLACED
+    old.replaced_by = new
+    old.save(update_fields=["status", "replaced_by", "updated_at"])
+    return old
+
+
+def retire(norm, *, user=None, reason: str = ""):
+    """Platná norma přestane platit (bez náhrady) – vždy s odůvodněním."""
+    from django.utils import timezone
+
+    Norm = _norm_model()
+    reason = (reason or "").strip()
+    if norm.status != Norm.Status.ACTIVE:
+        raise NormError("Vyřadit jde jen platnou normu.")
+    if not reason:
+        raise NormError("Napište, proč normu vyřazujete.")
+    norm.status = Norm.Status.RETIRED
+    norm.reason = reason
+    norm.decided_by = user
+    norm.decided_by_name = _person(user)
+    norm.decided_at = timezone.now()
+    norm.save()
+    return norm
+
+
+def reject(norm, *, user=None, reason: str = ""):
+    """Návrh se nepoužije; zůstane v historii (i s důvodem, je-li uveden)."""
+    from django.utils import timezone
+
+    Norm = _norm_model()
+    if norm.status != Norm.Status.PROPOSED:
+        raise NormError("Odmítnout jde jen návrh.")
+    norm.status = Norm.Status.REJECTED
+    norm.reason = (reason or "").strip()
+    norm.decided_by = user
+    norm.decided_by_name = _person(user)
+    norm.decided_at = timezone.now()
+    norm.save()
+    return norm
+
+
+def propose(metric, *, user=None, organization=None, **fields):
+    """Nový návrh normy (nepoužívá se, dokud ho odpovědný metodik nepřijme)."""
+    Norm = _norm_model()
+    return Norm.objects.create(metric=metric, organization=organization,
+                               status=Norm.Status.PROPOSED, proposed_by=user,
+                               proposed_by_name=_person(user), **fields)
+
+
+TEXT_FIELDS = ("source_citation", "source_doi", "note", "article")
+
+
+def correct_text(norm, **values) -> list[str]:
+    """
+    Oprava citace, DOI, poznámky nebo článku bez nové verze (překlep, doplněné
+    DOI). Čísla a skupina se tak měnit nedají – to je nová verze s odůvodněním.
+    Vrací názvy změněných polí.
+    """
+    changed = []
+    for name in TEXT_FIELDS:
+        if name in values and getattr(norm, name) != values[name]:
+            setattr(norm, name, values[name])
+            changed.append(name)
+    if changed:
+        norm.save(update_fields=[*changed, "updated_at"])
+    return changed

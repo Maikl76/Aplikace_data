@@ -122,12 +122,18 @@ def test_metodik_sportu_pracuje_pro_svuj_sport(lab):  # noqa: F811
     page = client.get(_url(metric)).content.decode()
     assert "hodnota pro sport Florbal" in page
 
-    # obecnou hodnotu ani jiný sport nezadá
-    for extra in ({"sport": ""}, {"sport": lab["hokej"].pk}):
-        response = client.post(_url(metric), _form(lab, platna="1", value="1,5", **extra),
-                               follow=True)
-        assert "Vyberte sport ze svého rozsahu" in response.content.decode()
+    # jiný sport nezadá; obecnou hodnotu jen navrhne (rozhodne správce nebo metodik
+    # se všemi sporty odpovědný za druh testu)
+    response = client.post(_url(metric), _form(lab, platna="1", value="1,5",
+                                               sport=lab["hokej"].pk), follow=True)
+    assert "Vyberte sport ze svého rozsahu" in response.content.decode()
     assert not ChangeThreshold.objects.filter(metric=metric, value=1.5).exists()
+    assert "všechny sporty (obecná – jen jako návrh)" in page
+    response = client.post(_url(metric), _form(lab, platna="1", value="1,6", sport=""),
+                           follow=True)
+    assert "rozhodne správce nebo metodik se všemi sporty" in response.content.decode()
+    proposal = ChangeThreshold.objects.get(metric=metric, value=1.6)
+    assert proposal.status == Status.PROPOSED and proposal.sport is None
     general = thresholds.propose(metric, "mdc", value=2.9, source_kind="literatura",
                                  citation="obecný návrh")
     response = client.post(_url(metric), {"akce": "prijmout", "zaznam": general.pk},

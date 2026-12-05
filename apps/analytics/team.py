@@ -139,8 +139,8 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
                 before = history[-2] if len(history) >= 2 else None
             if before is not None:
                 delta = round(value, metric.decimals) - round(before[1], metric.decimals)
-                mdc = thresholds.mdc(metric, subject, side=col["side"], protocol=col["protocol"],
-                                     day=day)
+                mdc = thresholds.mdc(metric, subject, side=col["side"], mode=col["mode"],
+                                     speed=col["speed"], protocol=col["protocol"], day=day)
                 text, kind = change_verdict(metric, value - before[1], mdc)
                 css, icon, _ = VERDICTS.get(kind, VERDICTS["noise"])
                 cell["verdict"] = {"css": css, "icon": icon, "text": text, "kind": kind,

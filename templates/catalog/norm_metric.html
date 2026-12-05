@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Normy – {{ metric.name }} – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="normy" %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+  <div>
+    <a href="{% url 'norms_settings' %}{% if sport %}?pro={{ sport.pk }}{% endif %}#ukazatel-{{ metric.pk }}" class="text-sm link">← Normy</a>
+    <h1 class="text-2xl font-semibold mt-1">{{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Normy se liší podle sportu, věku, pohlaví, úrovně, strany, režimu, rychlosti i testu.
+      Pro sportovce platí <strong>nejkonkrétnější platná norma, která na něj sedí</strong> – pro z-skóre ta s průměrem ± SD, pro postavení ta s percentily.
+      Pro jednu skupinu platí vždy jen jedna norma – ostatní jsou návrhy.</p>
+  </div>
+  {% if may_propose %}<a href="{% url 'norm_new' %}?ukazatel={{ metric.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}" class="btn btn-primary" data-pridat-normu>{% icon "plus" %}Přidat normu nebo návrh</a>{% endif %}
+</div>
+
+{# --- pro koho se pracuje ------------------------------------------------------- #}
+{% include "catalog/_mdc_context.html" with url_base=request.path normy=True %}
+<section class="card mb-4 p-4" data-pro-koho>
+  {% if sport %}
+    <h2 class="card-title">Pro {{ sport.phrase }} teď platí</h2>
+    {% if own %}
+      <ul class="text-sm mt-2 space-y-1">{% for n in own %}<li><span class="text-2">{{ n.scope_label }}:</span> <strong class="tabular-nums">{{ n.values_text }}</strong> <span class="badge badge-good">norma pro {{ sport.phrase }}</span> <span class="text-xs text-muted">{{ n.short_source }}</span></li>{% endfor %}</ul>
+      {% if general %}<p class="text-xs text-muted mt-2">Kde žádná z nich nesedí (jiný věk, pohlaví…), platí obecné normy níže.</p>{% endif %}
+    {% elif general %}
+      <p class="text-sm mt-2">Pro {{ sport.phrase }} zatím vlastní norma není – platí obecné:</p>
+      <ul class="text-sm mt-1 space-y-1">{% for n in general %}<li><span class="text-2">{{ n.scope_label }}:</span> <strong class="tabular-nums">{{ n.values_text }}</strong> <span class="badge">obecná</span> <span class="text-xs text-muted">{{ n.short_source }}</span></li>{% endfor %}</ul>
+    {% else %}
+      <p class="text-sm text-muted mt-2">Pro {{ sport.phrase }} zatím norma není – ani obecná. Zpráva u ukazatele neukáže postavení vůči referenci.</p>
+    {% endif %}
+  {% else %}
+    <h2 class="card-title">Obecné normy – platí pro všechny, pro koho není norma sportu</h2>
+    {% if general %}<ul class="text-sm mt-2 space-y-1">{% for n in general %}<li><span class="text-2">{{ n.scope_label }}:</span> <strong class="tabular-nums">{{ n.values_text }}</strong> <span class="text-xs text-muted">{{ n.short_source }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="text-sm text-muted mt-2">Obecná norma zatím není.</p>{% endif %}
+  {% endif %}
+  <p class="text-sm mt-3">{% if sport %}O normách pro {{ sport.phrase }} rozhoduje jeho metodik{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.
+    {% else %}O obecné normě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za druh testu {{ kind_label }}{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
+    {% if may_decide %}<span class="badge badge-good">{% if sport %}tady rozhodujete vy{% else %}rozhodujete vy{% endif %}</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
+  {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou normu pro všechny sporty nastavuje správce nebo metodik se všemi sporty{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
+</section>
+
+{# --- platné normy -------------------------------------------------------------- #}
+<section class="card mb-4" id="platne" data-platne>
+  <div class="px-4 pt-4 pb-2">
+    <h2 class="card-title">Platné normy</h2>
+    <p class="text-xs text-muted mt-0.5">Každá skupina má jednu platnou normu. Změna čísel nebo skupiny je nová verze s odůvodněním (stará zůstane v historii); překlep v citaci opravíte přímo. „Sedí na“ = kolika aktivním sportovcům pracoviště dnes norma sedí (sport, pohlaví, úroveň, věk).</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="table text-sm">
+      <thead><tr><th>Pro koho</th><th>Hodnoty</th><th>Zdroj</th><th class="max-md:hidden">Sedí na</th><th class="max-md:hidden">Rozhodnutí</th>{% if may_propose %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+        {% for n in general %}{% include "catalog/_norm_row.html" %}{% endfor %}
+        {% for n in groups %}{% include "catalog/_norm_row.html" %}{% endfor %}
+        {% if not general and not groups %}<tr><td colspan="6" class="text-muted py-4">Žádná platná norma.{% if may_propose %} <a class="link" href="{% url 'norm_new' %}?ukazatel={{ metric.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}">Přidat normu nebo návrh</a>{% endif %}</td></tr>{% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# --- návrhy ------------------------------------------------------------------ #}
+<section class="card mb-4 p-4" id="navrhy">
+  <h2 class="card-title">Návrhy k rozhodnutí{% if proposals %} <span class="badge badge-warn">{{ proposals|length }}</span>{% endif %}</h2>
+  <p class="text-xs text-muted mt-0.5 mb-3">Od kolegů a z literatury (AI). Návrh nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá: normu sportu metodik sportu, obecnou správce nebo metodik se všemi sporty odpovědný za druh testu. Když pro skupinu už norma platí, přijetí návrhu ji nahradí – napište proč.</p>
+  {% for n in proposals %}
+    <article class="border-t py-3" style="border-color: var(--border)" data-navrh="{{ n.pk }}">
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <strong class="tabular-nums">{{ n.values_text }}</strong>
+        <span>pro <strong>{{ n.scope_label }}</strong></span>
+        {% if n.ai %}<span class="badge badge-accent" title="Navrhl jazykový model z literatury – čísla aplikace ověřila ve větách ze zdroje">AI z literatury</span>{% endif %}
+        {% if n.current %}<span class="text-xs text-muted">teď platí {{ n.current.values_text }} ({{ n.current.short_source }})</span>{% endif %}
+        <span class="text-xs text-muted">{{ n.proposer_label|default:"—" }} · {{ n.created_at|date:"j. n. Y" }}</span>
+      </div>
+      <div class="text-sm text-2 mt-1">{% include "catalog/_norm_source.html" %}</div>
+      {% if n.ai.shoda %}<p class="text-xs mt-1">Shoda se skupinou: <strong>{{ n.ai.shoda|join:" · " }}</strong>{% if n.ai.shoda_text %} – {{ n.ai.shoda_text }}{% endif %}</p>{% endif %}
+      {% with warnings=n.ai.vyhrady %}{% if warnings %}<ul class="text-xs mt-1" style="color: var(--warn)">{% for w in warnings %}{% if w %}<li>{{ w }}</li>{% endif %}{% endfor %}</ul>{% endif %}{% endwith %}
+      {% if n.detail %}<details class="mt-1"><summary class="text-xs link cursor-pointer">jak norma vznikla</summary><p class="text-xs text-2 mt-1 whitespace-pre-line">{{ n.detail }}</p></details>{% endif %}
+      {% if n.may_decide %}
+        <form method="post" class="flex flex-wrap items-center gap-2 mt-2">{% csrf_token %}
+          <input type="hidden" name="zaznam" value="{{ n.pk }}"><input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
+          <input name="reason" maxlength="2000" class="input text-sm py-1" style="width: min(26rem, 100%)" placeholder="odůvodnění{% if n.current %} (nahrazuje platnou normu – nutné){% endif %}">
+          <button name="akce" value="prijmout" class="btn btn-sm btn-primary">{% icon "check" %}Přijmout</button>
+          <button name="akce" value="odmitnout" class="btn btn-sm">Odmítnout</button>
+        </form>
+      {% else %}<p class="text-xs text-muted mt-1">Rozhodne {{ n.who }}.</p>{% endif %}
+    </article>
+  {% empty %}
+    <p class="text-sm text-muted">Žádné návrhy nečekají.</p>
+  {% endfor %}
+</section>
+
+{# --- z literatury (AI) -------------------------------------------------------- #}
+{% if may_propose %}
+<section class="card mb-4 p-4" id="literatura">
+  <h2 class="card-title">Navrhnout z literatury (AI)</h2>
+  <p class="text-xs text-muted mt-0.5 mb-3 max-w-3xl">Aplikace prohledá knihovnu článků a PubMed, jazykový model z abstraktů vypíše průměr ± SD nebo percentily ukazatele s doslovnou větou ze zdroje a popíše populaci a metodu.
+    Aplikace ověří, že věta i čísla ve zdroji opravdu jsou, převede jednotky a ohodnotí shodu se skupinou (sport, pohlaví, věk, velikost vzorku, metoda). Výsledek přijde jako návrhy (nejvýš tři).
+    Pozor: průměr ± SD ve studii popisuje jen její vzorek – normou je, když vzorek odpovídá skupině, je dost velký a měřil se stejnou metodou. Odchází jen popis ukazatele, testu a skupiny – nic o sportovcích.</p>
+  {% if ai.available %}
+    <form method="post" class="space-y-3">{% csrf_token %}
+      <input type="hidden" name="akce" value="navrh_ai"><input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
+      {% include "catalog/_mdc_scope.html" with initial=initial_context sports=form_sports %}
+      <button class="btn btn-primary">{% icon "search" %}Navrhnout normu z literatury</button>
+    </form>
+  {% else %}
+    <p class="text-sm" style="color: var(--warn)">{{ ai.reason }}</p>
+  {% endif %}
+  {% if ai.searches %}
+    <ul class="text-xs text-muted mt-3 space-y-1" data-hledani>
+      {% for s in ai.searches %}
+        <li>{{ s.created_at|date:"j. n. Y H:i" }} · norma pro {{ s.scope_label }} ·
+          {% if s.status == "bezi" and not s.stalled %}<strong>hledá se…</strong>{% elif s.status == "bezi" %}nedokončilo se{% elif s.status == "chyba" %}<span style="color: var(--bad)">nepodařilo se: {{ s.note }}</span>{% else %}{{ s.found }} návrh(ů){% if s.note %} – {{ s.note }}{% endif %}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+{% endif %}
+
+{# --- historie ------------------------------------------------------------------ #}
+{% if history %}
+<details class="card mb-4" id="historie">
+  <summary class="px-4 py-3 cursor-pointer card-title">Historie ({{ history|length }})</summary>
+  <div class="overflow-x-auto">
+    <table class="table text-sm">
+      <thead><tr><th>Kdy</th><th>Pro koho</th><th>Hodnoty</th><th>Stav</th><th>Odůvodnění</th></tr></thead>
+      <tbody>
+        {% for n in history %}
+          <tr>
+            <td class="text-xs text-muted whitespace-nowrap">{{ n.decided_at|default:n.updated_at|date:"j. n. Y" }}<br>{{ n.decider_label }}</td>
+            <td>{{ n.scope_label }}</td>
+            <td class="tabular-nums">{{ n.values_text }}<span class="block text-xs text-muted">{{ n.source_label|truncatechars:90 }}</span></td>
+            <td>{{ n.get_status_display }}{% if n.replaced_by %} → {{ n.replaced_by.values_text }}{% endif %}</td>
+            <td class="text-xs text-2">{% if n.status == "nahrazena" and n.replaced_by %}{{ n.replaced_by.reason }}{% else %}{{ n.reason }}{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

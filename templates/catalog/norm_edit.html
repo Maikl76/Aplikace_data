@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Oprava citace normy {{ metric.name }} – FTVS{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <a href="{% url 'norm_metric' metric.pk %}#platne" class="text-sm link">← Normy – {{ metric.name }}</a>
+  <h1 class="text-2xl font-semibold mt-1">Oprava citace normy</h1>
+  <p class="text-sm text-muted mt-1 max-w-2xl">Překlep v citaci, doplněné DOI, poznámka nebo článek z knihovny se opraví přímo (oprava je v auditu).
+    Změna čísel nebo skupiny je <a class="link" href="{% url 'norm_new' %}?nahradit={{ norm.pk }}">nová verze</a> s odůvodněním – dosavadní norma zůstane v historii.</p>
+</div>
+
+<section class="card p-5 max-w-4xl mb-4">
+  <h2 class="card-title">{{ norm.scope_label }}</h2>
+  <p class="text-sm mt-1"><strong class="tabular-nums">{{ norm.values_text }}</strong>{% if norm.sample_size %} · n = {{ norm.sample_size }}{% endif %} · z aktivních sportovců pracoviště dnes sedí na {{ fits }}</p>
+  <p class="text-xs text-muted mt-1">Platí od {{ norm.decided_at|default:norm.created_at|date:"j. n. Y" }}{% if norm.decider_label %} · rozhodnutí: {{ norm.decider_label }}{% endif %}</p>
+</section>
+
+<form method="post" class="space-y-4 max-w-4xl pb-6">{% csrf_token %}
+  <section class="card p-5 space-y-3">
+    {% if articles %}
+      <label class="block max-w-xl"><span class="text-sm font-medium">Článek z knihovny</span> <span class="text-xs text-muted">– nepovinné</span>
+        <select id="clanek" name="article" class="input mt-1"><option value="">—</option>{% for a in articles %}<option value="{{ a.pk }}" data-citace="{{ a.citation }}" data-doi="{{ a.doi }}" {% if norm.article_id == a.pk %}selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <div class="grid sm:grid-cols-3 gap-4">
+      <label class="block sm:col-span-2"><span class="text-sm font-medium">Citace</span>
+        <textarea name="source_citation" rows="2" required minlength="10" maxlength="500" class="input mt-1">{{ norm.source_citation }}</textarea></label>
+      <label class="block"><span class="text-sm font-medium">DOI</span>
+        <input name="source_doi" value="{{ norm.source_doi }}" maxlength="120" class="input mt-1" placeholder="10.1234/abcd"></label>
+    </div>
+    <label class="block"><span class="text-sm font-medium">Poznámka</span>
+      <textarea name="note" rows="2" maxlength="2000" class="input mt-1">{{ norm.note }}</textarea></label>
+  </section>
+  <div class="flex flex-wrap items-center gap-2">
+    <button class="btn btn-primary">{% icon "check" %}Uložit opravu</button>
+    <a href="{% url 'norm_metric' metric.pk %}#platne" class="btn">Zpět</a>
+  </div>
+</form>
+<script>
+  (function () {
+    const select = document.getElementById('clanek');
+    if (!select) return;
+    select.addEventListener('change', function () {
+      const option = this.selectedOptions[0];
+      if (!option || !option.dataset.citace) return;
+      document.querySelector('[name=source_citation]').value = option.dataset.citace;
+      document.querySelector('[name=source_doi]').value = option.dataset.doi || '';
+    });
+  })();
+</script>
+{% endblock %}

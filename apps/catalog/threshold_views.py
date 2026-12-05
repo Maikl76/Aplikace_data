@@ -29,7 +29,7 @@ from django.urls import reverse
 from apps.core import access
 from apps.core.audit import record as audit
 from apps.core.models import AuditLog
-from apps.measurements.models import Side
+from apps.measurements.models import Measurement, Mode, Side
 from apps.subjects.models import Subject
 
 from . import thresholds
@@ -39,6 +39,19 @@ Kind = ChangeThreshold.Kind
 Status = ChangeThreshold.Status
 Source = ChangeThreshold.SourceKind
 SIDES = [(Side.LEFT, "levá"), (Side.RIGHT, "pravá"), (Side.BILATERAL, "oboustranně")]
+MODES = [(value, label.lower()) for value, label in Mode.choices if value]
+
+
+def qualifier_options(metric) -> dict:
+    """
+    Režim a rychlost ve formuláři skupiny – jen u ukazatelů, které se v nich měří
+    (izokinetika); nabídnou se naměřené rychlosti.
+    """
+    measured = Measurement.objects.filter(metric=metric)
+    speeds = sorted({s for s in measured.exclude(speed=None)
+                     .values_list("speed", flat=True).distinct()[:30]})
+    has_mode = measured.exclude(mode="").exists()
+    return {"modes": MODES, "speeds": speeds, "show_mode_speed": bool(speeds or has_mode)}
 
 
 def _number(text):
@@ -127,14 +140,12 @@ class ScopeError(ValueError):
 def read_scope(post, user, metric) -> dict:
     """Pro koho hodnota platí – z formuláře, jen povolené volby."""
     scope = {"sport": None, "sex": "", "age_min": None, "age_max": None, "level": "",
-             "side": "", "protocol": None}
+             "side": "", "mode": "", "speed": None, "protocol": None}
     if sport := post.get("sport"):
         scope["sport"] = _sports(user).filter(pk=sport).first() if sport.isdigit() else None
         if scope["sport"] is None:
             raise ScopeError("Vyberte sport ze svého rozsahu.")
-    elif thresholds.restricted_to_sports(user):
-        raise ScopeError("Vyberte sport ze svého rozsahu – obecnou hodnotu pro všechny sporty "
-                         "nastavuje správce nebo metodik se všemi sporty.")
+    # bez sportu = obecná hodnota; metodik s výběrem sportů ji jen navrhne (may_decide)
     if post.get("sex") in ("F", "M"):
         scope["sex"] = post["sex"]
     scope["age_min"] = _whole(post.get("age_min"))
@@ -145,6 +156,11 @@ def read_scope(post, user, metric) -> dict:
         scope["level"] = post["level"]
     if post.get("side") in dict(SIDES):
         scope["side"] = post["side"]
+    if post.get("mode") in dict(MODES):
+        scope["mode"] = post["mode"]
+    speed = _number(post.get("speed"))
+    if speed is not None and speed > 0:
+        scope["speed"] = speed
     if protocol := post.get("protocol"):
         scope["protocol"] = (_protocols(metric).filter(pk=protocol).first()
                              if protocol.isdigit() else None)
@@ -162,7 +178,7 @@ def _read_value(post, user, metric) -> tuple[str, dict]:
     except ScopeError:
         raise
     except ValueError as exc:
-        raise ValueError("Hodnota, typická chyba, věk a velikost vzorku musí být čísla.") from exc
+        raise ValueError("Hodnota, typická chyba, věk, rychlost a velikost vzorku musí být čísla.") from exc
     if value is None or value <= 0:
         raise ValueError(f"Napište {Kind(kind).label} jako kladné číslo v jednotkách ukazatele.")
     source_kind = post.get("source_kind") if post.get("source_kind") in Source.values else ""
@@ -200,14 +216,15 @@ def norm_suggestions(metric) -> list[dict]:
                                                   status=Status.REJECTED)
                    .exclude(norm=None).values_list("norm_id", flat=True))
     out = []
-    for norm in (Norm.objects.filter(metric=metric, sd__gt=0).select_related("sport")
-                 .order_by("sport__name", "sex", "age_min")):
+    for norm in (Norm.objects.filter(metric=metric, sd__gt=0, status=Norm.Status.ACTIVE)
+                 .select_related("sport", "protocol").order_by("sport__name", "sex", "age_min")):
         if norm.pk in rejected or any(r.norm_id == norm.pk for r in active):
             continue
         value = round(0.2 * norm.sd, metric.decimals + 1)
         record = ChangeThreshold(metric=metric, kind=Kind.SWC, value=value, sport=norm.sport,
                                  sex=norm.sex, age_min=norm.age_min, age_max=norm.age_max,
                                  level=norm.level, side=norm.side if norm.side in dict(SIDES) else "",
+                                 mode=norm.mode, speed=norm.speed, protocol=norm.protocol,
                                  source_kind=Source.NORM, norm=norm,
                                  swc_method=ChangeThreshold.SwcMethod.SD,
                                  citation=norm.source_citation[:500], doi=norm.source_doi,
@@ -281,6 +298,8 @@ def mdc_metric(request, pk):
                "age_min": replace.age_min if replace else None,
                "age_max": replace.age_max if replace else None,
                "level": replace.level if replace else "", "side": replace.side if replace else "",
+               "mode": replace.mode if replace else "",
+               "speed": replace.speed if replace else None,
                "protocol": replace.protocol_id if replace else None}
     return render(request, "catalog/mdc_metric.html", {
         "metric": metric, "kind_label": TestKind.labels().get(metric.family, metric.family),
@@ -311,6 +330,7 @@ def mdc_metric(request, pk):
         "form_sports": context["sports"], "allow_general": not context["restricted"],
         "protocols": _protocols(metric),
         "articles": _articles(metric)[:100], "levels": Subject.Level.choices, "sides": SIDES,
+        "qualifiers": qualifier_options(metric),
         "source_kinds": [c for c in Source.choices if c[0] != Source.EARLIER],
         "swc_methods": ChangeThreshold.SwcMethod.choices,
         "ai": threshold_ai.state(metric),

@@ -6,35 +6,38 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
     <div class="eyebrow">Metodika testování</div>
-    <h1 class="text-2xl font-semibold">Normy</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (zpráva ukáže, o kolik SD se sportovec liší), případně percentily. Norma platí jen tam, kde sedí její kritéria – sport nebo zaměření, pohlaví, věk, úroveň, strana, režim; nejspecifičtější vyhrává. Každá norma má zdroj, bez něj ji nejde uložit.</p>
+    <h1 class="text-2xl font-semibold">Normy{% if sport %} – {{ sport.name }}{% endif %}</h1>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (z-skóre – o kolik SD se sportovec liší) a percentily (postavení, např. P50–P75).
+      Norma platí jen tam, kde sedí její kritéria – sport nebo zaměření, pohlaví, věk, úroveň, strana, režim, rychlost, test; pro sportovce platí nejkonkrétnější platná norma.
+      Pro jednu skupinu platí vždy jen jedna norma, další jsou návrhy. Každá norma má zdroj.</p>
   </div>
-  {% if can_edit %}<a href="{% url 'norm_new' %}" class="btn btn-primary">{% icon "plus" %}Nová norma</a>{% endif %}
+  {% if can_edit %}<a href="{% url 'norm_new' %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="btn btn-primary">{% icon "plus" %}Nová norma</a>{% endif %}
 </div>
+
+{% include "catalog/_mdc_context.html" with url_base=request.path normy=True %}
 
 {% steps steps heading="Postup u norem" may_act=can_edit %}
 
 <div class="card overflow-x-auto" id="normy">
-  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Normy podle ukazatele</h2><span class="text-xs text-muted">{{ count }} norem</span></div>
+  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Normy podle ukazatele</h2><span class="text-xs text-muted">{{ count }} platných norem{% if proposal_total %} · {{ proposal_total }} návrhů k rozhodnutí{% endif %}</span></div>
+  {% if not count %}<p class="px-4 pb-3 text-sm text-muted">Zatím žádná norma{% if sport %} pro {{ sport.phrase }} ani obecná{% endif %}. Bez normy zpráva u ukazatele neukáže postavení vůči referenci – jen hodnotu a změnu proti minulému měření.{% if can_edit %} Začněte klíčovými ukazateli: u ukazatele <em>normy a návrhy</em>, nebo <a class="link" href="{% url 'norm_new' %}{% if sport %}?pro={{ sport.pk }}{% endif %}">Nová norma</a>.{% endif %}</p>{% endif %}
   <table class="table text-sm">
-    <thead><tr><th>Ukazatel</th><th>Platí pro</th><th>Hodnoty</th><th class="max-md:hidden">n</th><th>Zdroj</th><th></th></tr></thead>
+    <thead><tr><th>Ukazatel</th>{% if sport %}<th>Normy – {{ sport.name }}</th>{% endif %}<th>Obecné normy (všichni)</th>{% if not sport %}<th>Normy sportů</th>{% endif %}<th>Návrhy</th><th></th></tr></thead>
     <tbody>
-      {% for g in groups %}
-        {% for n in g.norms %}
-          <tr{% if forloop.first %} id="ukazatel-{{ g.metric.pk }}"{% endif %}>
-            <td class="font-medium">{% if forloop.first %}{{ g.metric.name }}{% if g.metric.unit %} <span class="text-muted font-normal">[{{ g.metric.unit }}]</span>{% endif %}{% if g.key %} <span class="badge badge-accent">klíčový</span>{% endif %}{% endif %}</td>
-            <td class="text-2">{{ n.applies }}</td>
-            <td class="tabular-nums">{{ n.values_txt }}{% if n.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
-            <td class="tabular-nums max-md:hidden">{{ n.sample_size|default:"—" }}</td>
-            <td class="text-xs text-2 max-w-xs">{{ n.source_citation|truncatechars:90 }}{% if n.source_doi %} <a class="link" href="https://doi.org/{{ n.source_doi }}" target="_blank" rel="noopener">DOI</a>{% endif %}</td>
-            <td class="text-right whitespace-nowrap">{% if n.editable %}<a class="btn btn-sm" href="{% url 'norm_edit' n.pk %}">{% icon "edit" %}Upravit</a>{% elif can_edit %}<span class="text-xs text-muted" title="Sport mimo váš rozsah, nebo norma napříč sporty">jen čtení</span>{% endif %}</td>
-          </tr>
-        {% endfor %}
-      {% empty %}
-        <tr><td colspan="6" class="text-muted py-6">Zatím žádná norma. Bez normy zpráva u ukazatele neukáže postavení vůči referenci – jen hodnotu a změnu proti minulému měření.{% if can_edit %} Začněte klíčovými ukazateli: <a class="link" href="{% url 'norm_new' %}">Nová norma</a>.{% endif %}</td></tr>
+      {% for r in rows %}
+        <tr id="ukazatel-{{ r.metric.pk }}">
+          <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent">klíčový</span>{% endif %}
+            {% if r.tests %}<span class="block text-xs text-muted font-normal">{{ r.tests|join:", " }}</span>{% endif %}</td>
+          {% if sport %}<td>{% for n in r.own %}{% include "catalog/_norm_line.html" %}{% empty %}<span class="text-muted">—</span>{% if r.general %} <span class="text-xs text-muted">platí obecné</span>{% endif %}{% endfor %}</td>{% endif %}
+          <td>{% for n in r.general %}{% include "catalog/_norm_line.html" %}{% empty %}<span class="text-muted">—</span>{% endfor %}</td>
+          {% if not sport %}<td class="text-xs text-2">{% for name, c in r.by_sport %}{{ name }} {{ c }}{% if not forloop.last %} · {% endif %}{% empty %}<span class="text-muted">—</span>{% endfor %}</td>{% endif %}
+          <td class="whitespace-nowrap">{% if r.proposals %}<span class="badge badge-warn" title="Návrhy k rozhodnutí">{{ r.proposals }}</span>{% else %}<span class="text-muted">—</span>{% endif %}{% if r.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
+          <td class="text-right whitespace-nowrap"><a class="link text-xs" href="{% url 'norm_metric' r.metric.pk %}{% if sport %}?pro={{ sport.pk }}{% endif %}" data-normy-ukazatele>normy a návrhy</a></td>
+        </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Jak se norma použije: zpráva k výsledku připíše průměr ± SD a z-skóre; genetická zpráva a souhrn od modelu dostanou slovní postavení vůči normě. Normy se přenášejí s katalogem (ulozit-katalog / nacist-katalog).</p>
+<p class="text-xs text-muted mt-3">Jak se norma použije: zpráva k výsledku připíše průměr ± SD a z-skóre (z normy s průměrem a SD) a postavení v percentilech (z normy s percentily); zdroje použitých norem jsou pod tabulkou výsledků.
+  Pravidla, genetická zpráva a souhrn od modelu dostanou postavení vůči normě. Normy se přenášejí s katalogem i s návrhy a historií (ulozit-katalog / nacist-katalog).</p>
 {% endblock %}

@@ -1,0 +1,6 @@
+{# Normy použité ve zprávě: číslo (odkaz z tabulky a grafů), ukazatel, pro koho platí, zdroj. #}
+{% if norm_sources %}
+  <p class="vysvetlivka" data-zdroje-norem><strong>Normy použité ve zprávě:</strong>
+    {% for s in norm_sources %}<br><sup>{{ s.n }}</sup> {{ s.metric.name }} – {% if s.norm.is_general %}obecná norma{% else %}pro {{ s.scope }}{% endif %}: {{ s.source }}{% endfor %}
+  </p>
+{% endif %}

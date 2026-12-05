@@ -15,7 +15,11 @@ Jak to běží (na pozadí, jako návrhy AI v revizi genových karet):
    SEM = SD · √(1 − ICC); Weir 2005), SWC = 0,2 × SD.
 5. Shodu se skupinou ohodnotí kód (sport podle posudku modelu, pohlaví,
    věk, velikost vzorku) a uloží nejvýš tři nejlepší nálezy jako návrhy.
-   Platit začnou, až je přijme metodik odpovědný za druh testu.
+   Platit začnou, až je přijme ten, kdo za skupinu odpovídá (metodik sportu,
+   u obecné hodnoty správce nebo metodik se všemi sporty a druhem testu).
+
+Stejnou cestou hledá návrhy norem apps.catalog.norm_ai (sdílí kandidáty,
+kontrolu vět a čísel, převod jednotek a hodnocení shody se skupinou).
 
 Odchází jen popis ukazatele, testu a skupiny a abstrakty článků – nic
 o sportovcích. Bez internetu (PubMed) se použije jen knihovna článků.
@@ -108,8 +112,9 @@ def _stalled(search) -> bool:
             and search.updated_at < timezone.now() - timedelta(minutes=STALLED_MINUTES))
 
 
-def state(metric) -> dict:
-    searches = list(metric.threshold_searches.select_related("started_by")[:5])
+def state(metric, kinds=(Kind.MDC, Kind.SWC)) -> dict:
+    searches = list(metric.threshold_searches.filter(kind__in=kinds)
+                    .select_related("started_by")[:5])
     for search in searches:
         search.stalled = _stalled(search)
     return {"available": available(), "reason": "" if available() else unavailable_reason(),
@@ -124,7 +129,8 @@ def _scope_dict(scope: dict) -> dict:
     return {"sport": scope["sport"].pk if scope.get("sport") else None,
             "sex": scope.get("sex") or "", "age_min": scope.get("age_min"),
             "age_max": scope.get("age_max"), "level": scope.get("level") or "",
-            "side": scope.get("side") or "",
+            "side": scope.get("side") or "", "mode": scope.get("mode") or "",
+            "speed": scope.get("speed"),
             "protocol": scope["protocol"].pk if scope.get("protocol") else None}
 
 
@@ -135,7 +141,8 @@ def _scope_objects(metric, data: dict) -> dict:
             else None,
             "sex": data.get("sex") or "", "age_min": data.get("age_min"),
             "age_max": data.get("age_max"), "level": data.get("level") or "",
-            "side": data.get("side") or "",
+            "side": data.get("side") or "", "mode": data.get("mode") or "",
+            "speed": data.get("speed"),
             "protocol": Protocol.objects.filter(pk=data.get("protocol")).first()
             if data.get("protocol") else None}
 
@@ -189,7 +196,7 @@ def start_view(request, metric, sport=None):
         messages.error(request, str(exc))
         return redirect(url + "#literatura")
     except ValueError:
-        messages.error(request, "Věk musí být číslo.")
+        messages.error(request, "Věk a rychlost musí být čísla.")
         return redirect(url + "#literatura")
     except SearchError as exc:
         messages.error(request, str(exc))
@@ -214,10 +221,8 @@ def _summary(search) -> str:
 
 # --- podklady ---------------------------------------------------------------------------------
 
-def _facts(metric, kind: str, scope: dict) -> dict:
-    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o sportovcích."""
-    protocols = list(Protocol.objects.filter(protocol_metrics__metric=metric).distinct())
-    record = ChangeThreshold(metric=metric, kind=kind, value=0, **scope)
+def group_facts(record, scope: dict) -> dict:
+    """Skupina pro model: popis a jednotlivá kritéria (sport, pohlaví, věk, …)."""
     group = {"popis": record.scope_label}
     if scope.get("sport"):
         group["sport_nebo_zamereni"] = scope["sport"].name
@@ -229,12 +234,29 @@ def _facts(metric, kind: str, scope: dict) -> dict:
         group["uroven"] = record.get_level_display()
     if scope.get("side"):
         group["strana"] = record.get_side_display()
+    if scope.get("mode"):
+        group["rezim"] = record.get_mode_display()
+    if scope.get("speed") is not None:
+        group["rychlost_stupne_za_s"] = scope["speed"]
+    return group
+
+
+def metric_facts(metric, scope: dict) -> dict:
+    """Ukazatel a testy pro model (u skupiny s testem jen ten test)."""
+    protocols = list(Protocol.objects.filter(protocol_metrics__metric=metric).distinct())
     tests = [scope["protocol"]] if scope.get("protocol") else protocols
+    return {"nazev": metric.name, "kod": metric.code, "jednotka": metric.unit,
+            "popis": metric.description,
+            "testy": [{"nazev": p.name, "kod": p.code, "pristroj": p.device,
+                       "postup": p.description[:400]} for p in tests]}
+
+
+def _facts(metric, kind: str, scope: dict) -> dict:
+    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o sportovcích."""
+    record = ChangeThreshold(metric=metric, kind=kind, value=0, **scope)
+    group = group_facts(record, scope)
     return {
-        "ukazatel": {"nazev": metric.name, "kod": metric.code, "jednotka": metric.unit,
-                     "popis": metric.description,
-                     "testy": [{"nazev": p.name, "kod": p.code, "pristroj": p.device,
-                                "postup": p.description[:400]} for p in tests]},
+        "ukazatel": metric_facts(metric, scope),
         "skupina": group,
         "hledame": ("MDC – nejmenší detekovatelnou změnu (z test–retest reliability)"
                     if kind == Kind.MDC else
@@ -254,21 +276,22 @@ def _clean_query(text) -> str:
     return text if text and QUERY_CHARS.match(text) else ""
 
 
-def _queries(metric, facts, model) -> tuple[list[str], str]:
+def _queries(metric, facts, model, *, prompt=QUERY_PROMPT,
+             fallback=None) -> tuple[list[str], str]:
     """Dotazy do PubMedu od modelu; když model nepomůže, dotaz z kódu testu."""
     from apps.evidence.ai_draft import DraftError, _json_value
     from apps.reports import llm
 
     note = ""
     try:
-        reply = llm.chat([{"role": "system", "content": QUERY_PROMPT},
+        reply = llm.chat([{"role": "system", "content": prompt},
                           {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}],
                          model=model, temperature=0.2)
         data = _json_value(reply.text)
         queries = [q for q in (_clean_query(x) for x in data.get("dotazy") or []) if q][:2]
     except (llm.LLMError, DraftError, AttributeError) as exc:
         queries, note = [], f"Dotaz do PubMedu napsala aplikace ({exc})."
-    return queries or [_fallback_query(metric, facts)], note
+    return queries or [(fallback or _fallback_query)(metric, facts)], note
 
 
 def _library(metric, protocol=None) -> list[dict]:
@@ -567,8 +590,11 @@ def _save(search, scope, finding, article, computed, issues, words, score, model
     return True
 
 
-def on_accept(record) -> None:
-    """Přijatý návrh z literatury: článek do knihovny (navržený, k ověření) a vazba na ukazatel."""
+def on_accept(record, note: str = "Navrženo AI jako zdroj MDC/SWC ukazatele – k ověření.") -> None:
+    """
+    Přijatý návrh z literatury (MDC, SWC i norma): článek do knihovny (navržený,
+    k ověření) a vazba na ukazatel.
+    """
     from apps.evidence.models import Article
 
     data = (record.ai or {}).get("clanek") or {}
@@ -583,11 +609,12 @@ def on_accept(record) -> None:
         article = Article.objects.filter(doi__iexact=data["doi"]).first()
     if article is None:
         article = Article.objects.create(
-            title=data.get("title") or record.citation, authors=data.get("authors") or "",
+            title=data.get("title") or getattr(record, "citation", "")
+            or getattr(record, "source_citation", ""), authors=data.get("authors") or "",
             journal=(data.get("journal") or "")[:300], year=data.get("year"),
             doi=(data.get("doi") or "")[:120], pmid=(data.get("pmid") or "")[:20],
             url=(data.get("url") or "")[:500], status=Article.Status.SUGGESTED,
-            curator_note="Navrženo AI jako zdroj MDC/SWC ukazatele – k ověření.")
+            curator_note=note)
     article.metrics.add(record.metric)
     record.article = article
     record.save(update_fields=["article", "updated_at"])

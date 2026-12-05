@@ -212,11 +212,17 @@ def export_catalog() -> dict:
         # Pokyny pro jazykový model k variantám zprávy (AI zprávy → Pokyny).
         "styly_zprav": _report_styles(),
         "dotazniky": _questionnaires(Questionnaire.objects.all()),
+        # Normy i s návrhy a historií (stálý klíč uid). Kdo navrhl a rozhodl, je jen
+        # celé jméno (přihlašovací jména v souboru nejsou).
         "normy": [
             {"organizace": _org(n), "metrika": n.metric.code, "sport": _sport(n.sport),
+             "test": n.protocol.code if n.protocol_id else None,
+             "clanek": _article_key(n.article) if n.article_id else None,
+             "nahrazena": str(n.replaced_by.uid) if n.replaced_by_id else None,
              **_plain(n)}
-            for n in Norm.objects.select_related("metric", "sport")
-            .order_by("metric__code", "sex", "age_min", "speed", "pk")
+            for n in Norm.objects.select_related("metric", "sport__organization", "protocol",
+                                                 "article", "replaced_by", "organization")
+            .order_by("metric__code", "sex", "age_min", "speed", "created_at", "pk")
         ],
         # MDC a SWC pro skupiny sportovců i s návrhy a historií. Kdo navrhl a rozhodl,
         # je jen celé jméno (přihlašovací jména v souboru nejsou).
@@ -363,6 +369,71 @@ def _protocol(item: dict, org) -> Protocol:
     return protocol
 
 
+def _one_active(model, imported_uids: set) -> None:
+    """
+    Pro jednu skupinu platí jen jeden záznam: platný záznam ze souboru nahradí
+    dosavadní platný záznam téže skupiny, který v souboru není (zůstane v historii).
+    """
+    from django.utils import timezone
+
+    active = list(model.objects.filter(status=model.Status.ACTIVE)
+                  .select_related("sport", "protocol"))
+    incoming = [r for r in active if str(r.uid) in imported_uids]
+    for record in incoming:
+        kind = getattr(record, "kind", None)
+        for other in active:
+            if (other.pk != record.pk and str(other.uid) not in imported_uids
+                    and other.metric_id == record.metric_id
+                    and getattr(other, "kind", None) == kind
+                    and other.scope_key == record.scope_key
+                    and other.status == model.Status.ACTIVE):
+                other.status = model.Status.REPLACED
+                other.replaced_by = record
+                other.reason = other.reason or "Nahrazeno při načtení katalogu."
+                other.decided_at = other.decided_at or timezone.now()
+                other.save(update_fields=["status", "replaced_by", "reason", "decided_at",
+                                          "updated_at"])
+
+
+def _import_norms(data: dict, imp) -> None:
+    """
+    Normy: novější soubory podle stálého klíče (uid) i s návrhy a historií;
+    starší soubory (bez uid) podle toho, pro koho norma platí – jako platné.
+    """
+    links, uids = [], set()
+    for item in data.get("normy", []):
+        org = imp.org(item["organizace"])
+        # Starší soubory mají úroveň, stranu a režim jako volný text.
+        for lost in normalize_fields(item):
+            item["note"] = f"{item.get('note', '')}\nPři převodu nešlo poznat: {lost}.".strip()
+        metric = imp.metric(item["metrika"], org)
+        protocol = Protocol.objects.filter(code=item["test"]).order_by("-version").first() \
+            if item.get("test") else None
+        article = Article.objects.filter(**item["clanek"]).first() if item.get("clanek") else None
+        if item.get("uid"):
+            uids.add(str(item["uid"]))
+            imp.upsert("normy", Norm, {"uid": item["uid"]}, {
+                **_data_fields(item, "uid", "metrika", "sport", "test", "clanek", "nahrazena"),
+                "organization": org, "metric": metric, "sport": imp.sport(item["sport"]),
+                "protocol": protocol, "article": article})
+            if item.get("nahrazena"):
+                links.append((item["uid"], item["nahrazena"]))
+            continue
+        lookup = {
+            "organization": org, "metric": metric, "sport": imp.sport(item["sport"]),
+            "status": Norm.Status.ACTIVE,
+            **{k: item.get(k) for k in ("sex", "age_min", "age_max", "level",
+                                        "side", "mode", "speed")},
+        }
+        imp.upsert("normy", Norm, lookup, {
+            **_data_fields(item, "metrika", "sport", "test", "clanek", "nahrazena", *lookup),
+            "protocol": protocol, "article": article})
+    for uid, replaced_by in links:
+        newer = Norm.objects.filter(uid=replaced_by).first()
+        Norm.objects.filter(uid=uid).exclude(replaced_by=newer).update(replaced_by=newer)
+    _one_active(Norm, uids)
+
+
 def _import_thresholds(data: dict, imp) -> None:
     """MDC a SWC skupin podle stálého klíče (uid); obecná hodnota přišla s ukazatelem."""
     links = []
@@ -381,6 +452,8 @@ def _import_thresholds(data: dict, imp) -> None:
         newer = ChangeThreshold.objects.filter(uid=replaced_by).first()
         ChangeThreshold.objects.filter(uid=uid).exclude(replaced_by=newer).update(
             replaced_by=newer)
+    _one_active(ChangeThreshold, {str(item["uid"]) for item in data.get("mdc_skupiny", [])
+                                  if item.get("uid")})
 
 
 def _data_fields(item: dict, *remove) -> dict:
@@ -512,21 +585,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
                        {"questionnaire": questionnaire, "code": q["code"]},
                        _data_fields(q, "code"))
 
-    # Normy nemají přirozený klíč; párují se podle toho, pro koho platí.
-    for item in data.get("normy", []):
-        org = imp.org(item["organizace"])
-        # Starší soubory mají úroveň, stranu a režim jako volný text.
-        for lost in normalize_fields(item):
-            item["note"] = f"{item.get('note', '')}\nPři převodu nešlo poznat: {lost}.".strip()
-        lookup = {
-            "organization": org,
-            "metric": imp.metric(item["metrika"], org),
-            "sport": imp.sport(item["sport"]),
-            **{k: item[k] for k in ("sex", "age_min", "age_max", "level",
-                                    "side", "mode", "speed")},
-        }
-        imp.upsert("normy", Norm, lookup,
-                   _data_fields(item, "metrika", "sport", *lookup))
+    _import_norms(data, imp)
 
     for item in data.get("clanky", []):
         key = _article_key(Article(**{k: item.get(k) for k in ("doi", "pmid", "title",

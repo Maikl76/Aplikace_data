@@ -17,7 +17,7 @@ from django.utils import timezone
 from apps.analytics import queries
 from apps.analytics.charts import cz, qualifier_label
 from apps.analytics.queries import _combo_order
-from apps.analytics.services import NormIndex, find_norm
+from apps.analytics.services import NEED_PERCENTILES, NEED_SD, NormIndex, find_norm
 from apps.catalog.models import Direction
 from apps.catalog.thresholds import UNSET, resolve, swc_value
 from apps.measurements.models import Measurement, canonical_side
@@ -203,10 +203,10 @@ def protocol_results(session, *, norms=None) -> list[dict]:
             qualifiers = {"side": side, "mode": mode, "speed": speed, "segment": segment}
             value = metric.day_value(values)
             cv = trial_cv(values)
-            mdc = norms.thresholds.mdc(metric, subject, side=side, protocol=run.protocol,
-                                       day=session.date)
-            swc = norms.thresholds.swc(metric, subject, side=side, protocol=run.protocol,
-                                       day=session.date)
+            where = {"side": side, "mode": mode, "speed": speed, "protocol": run.protocol,
+                     "day": session.date}
+            mdc = norms.thresholds.mdc(metric, subject, **where)
+            swc = norms.thresholds.swc(metric, subject, **where)
             row = {
                 "key": key,
                 "mdc": mdc,
@@ -228,8 +228,11 @@ def protocol_results(session, *, norms=None) -> list[dict]:
                 "delta_txt": "",
                 "verdict": "",
                 "verdict_kind": "",
+                "norm": None,          # norma s průměrem ± SD (z-skóre)
                 "norm_txt": "",
                 "z_txt": "",
+                "norm_pct": None,      # norma s percentily (postavení)
+                "pct_txt": "",
             }
 
             if (before := previous.get(key)) is not None:
@@ -240,12 +243,19 @@ def protocol_results(session, *, norms=None) -> list[dict]:
                 row["delta_txt"] = signed(round(value, d) - round(before["value"], d), d)
                 row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc, swc)
 
-            norm = find_norm(metric, subject, side=side, mode=mode, speed=speed,
-                             day=session.date, norms=norms)
-            if norm is not None and norm.mean is not None:
-                row["norm_txt"] = cz(norm.mean, d) + (f" ± {cz(norm.sd, d)}" if norm.sd else "")
-                if (z := norm.z_score(value)) is not None:
-                    row["z_txt"] = signed(z, 1)
+            # Každé srovnání bere nejkonkrétnější normu, která pro ně má hodnoty:
+            # z-skóre z normy s průměrem ± SD, postavení z normy s percentily.
+            where_norm = {"side": side, "mode": mode, "speed": speed, "protocol": run.protocol,
+                          "day": session.date, "norms": norms}
+            norm = find_norm(metric, subject, need=NEED_SD, **where_norm)
+            if norm is not None:
+                row["norm"] = norm
+                row["norm_txt"] = f"{cz(norm.mean, d)} ± {cz(norm.sd, d)}"
+                row["z_txt"] = signed(norm.z_score(value), 1)
+            pct_norm = find_norm(metric, subject, need=NEED_PERCENTILES, **where_norm)
+            if pct_norm is not None and (position := pct_norm.percentile_position(value)):
+                row["norm_pct"] = pct_norm
+                row["pct_txt"] = position["text"]
 
             rows.append(row)
 
@@ -274,6 +284,32 @@ def protocol_results(session, *, norms=None) -> list[dict]:
             "repeats": _repeat_table(run, rows, repeats) if repeats else None,
         })
     return blocks
+
+
+def norm_sources(blocks=(), trends=()) -> list[dict]:
+    """
+    Normy použité ve zprávě – pod tabulkou se zdrojem a s tím, pro koho platí.
+    Čísla (¹ ²) v pořadí, jak se normy v tabulkách a grafech objeví; řádky
+    dostanou norm_ref (průměr ± SD) a pct_ref (percentily), grafy norm_ref.
+    """
+    numbers, out = {}, []
+
+    def ref(norm, metric):
+        if norm is None:
+            return None
+        if norm.pk not in numbers:
+            numbers[norm.pk] = len(out) + 1
+            out.append({"n": numbers[norm.pk], "norm": norm, "metric": metric or norm.metric,
+                        "scope": norm.scope_label, "source": norm.source_label})
+        return numbers[norm.pk]
+
+    for block in blocks:
+        for row in block["rows"]:
+            row["norm_ref"] = ref(row.get("norm"), row["metric"])
+            row["pct_ref"] = ref(row.get("norm_pct"), row["metric"])
+    for trend in trends:
+        trend["norm_ref"] = ref(trend.get("norm"), trend.get("metric"))
+    return out
 
 
 def rpe_for_run(run):

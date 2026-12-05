@@ -2,16 +2,18 @@
 MDC a SWC pro skupiny sportovců (ChangeThreshold).
 
 Výběr: pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
-(sport či zaměření, pohlaví, věk v den měření, úroveň, strana, test) – stejně
-jako u norem (apps.analytics.services.find_norm). Když žádná nesedí, platí
-obecná hodnota ukazatele (MetricDef.mdc/swc).
+(sport či zaměření, pohlaví, věk v den měření, úroveň, strana, režim,
+rychlost, test) – stejně jako u norem (models.GroupScope, apps.catalog.norms).
+Když žádná nesedí, platí obecná hodnota ukazatele (MetricDef.mdc/swc).
 
 Rozhodování: pro jednu skupinu je platná vždy jen jedna hodnota. Návrh
-(od kolegy, z normy, od AI z literatury) začne platit, až ho přijme metodik
-odpovědný za druh testu ukazatele, nebo správce. Nahrazená hodnota zůstane
-v historii; nahrazení a vyřazení platné hodnoty chce odůvodnění. Obecná
-hodnota se zrcadlí do MetricDef, kterou čte zbytek aplikace bez kontextu
-sportovce (přehledy, kontrola nastavení, starší soubory katalogu).
+(od kolegy, z normy, od AI z literatury) začne platit, až ho přijme ten, kdo
+za oblast odpovídá (may_decide): o hodnotě pro sport metodik toho sportu,
+o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za druh
+testu. Nahrazená hodnota zůstane v historii; nahrazení a vyřazení platné
+hodnoty chce odůvodnění. Obecná hodnota se zrcadlí do MetricDef, kterou čte
+zbytek aplikace bez kontextu sportovce (přehledy, kontrola nastavení,
+starší soubory katalogu).
 """
 
 from collections import defaultdict
@@ -19,8 +21,6 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
-
-from apps.measurements.models import Side
 
 from .models import ChangeThreshold, MetricDef
 
@@ -76,29 +76,9 @@ def _as_threshold(record) -> Threshold:
                      level=record.mdc_level)
 
 
-def matches(record, subject, *, age=None, side: str = "", protocol=None) -> bool:
-    """Sedí hodnota skupiny na sportovce a měření? Prázdné kritérium sedí vždy."""
-    if record.sport_id and record.sport_id != subject.sport_id:
-        return False
-    if record.sex and record.sex != subject.sex:
-        return False
-    if record.level and record.level != subject.level:
-        return False
-    if record.age_min or record.age_max:
-        if age is None:
-            return False
-        if record.age_min and age < record.age_min:
-            return False
-        if record.age_max and age > record.age_max:
-            return False
-    if record.side and record.side != (side or Side.BILATERAL):
-        return False
-    if record.protocol_id:
-        if isinstance(protocol, str):
-            return record.protocol.code == protocol
-        protocol_id = getattr(protocol, "pk", protocol)
-        return protocol_id is not None and record.protocol_id == protocol_id
-    return True
+def matches(record, subject, **kwargs) -> bool:
+    """Sedí hodnota skupiny na sportovce a měření? (models.GroupScope.matches)"""
+    return record.matches(subject, **kwargs)
 
 
 class ThresholdIndex:
@@ -117,13 +97,14 @@ class ThresholdIndex:
             if not record.is_general:
                 self._by[(record.metric_id, record.kind)].append(record)
 
-    def pick(self, metric, kind: str, subject=None, *, side: str = "", protocol=None,
-             day=None) -> Threshold | None:
+    def pick(self, metric, kind: str, subject=None, *, side: str = "", mode: str = "",
+             speed=None, protocol=None, day=None) -> Threshold | None:
         records = self._by.get((metric.pk, kind), [])
         if subject is not None and records:
             age = subject.age_on(day)
             fitting = [r for r in records
-                       if matches(r, subject, age=age, side=side, protocol=protocol)]
+                       if r.matches(subject, age=age, side=side, mode=mode, speed=speed,
+                                    protocol=protocol)]
             if fitting:
                 return _as_threshold(max(fitting, key=lambda r: (r.specificity, r.pk)))
         return general(metric, kind)

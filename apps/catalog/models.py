@@ -364,12 +364,148 @@ class ProtocolMetric(models.Model):
         ]
 
 
-class Norm(CatalogModel):
+AGE_TEXT = "{} let"
+
+
+class ReviewStatus(models.TextChoices):
+    """Stav hodnoty pro skupinu (normy, MDC a SWC): platí jen jedna pro skupinu."""
+
+    PROPOSED = "navrh", "návrh"
+    ACTIVE = "platna", "platná"
+    REPLACED = "nahrazena", "nahrazená"
+    RETIRED = "vyrazena", "vyřazená"
+    REJECTED = "odmitnuta", "odmítnutý návrh"
+
+
+class GroupScope:
+    """
+    Pro koho záznam platí – společná kritéria norem a MDC/SWC skupin: sport či
+    zaměření, pohlaví, věk, úroveň, strana, režim, rychlost a test (přístroj).
+    Prázdné kritérium = bez omezení; vyplněné platí jen tam, kde sedí. Pro
+    sportovce platí nejkonkrétnější platný záznam, který na něj sedí.
+    """
+
+    SCOPE_FIELDS = ("sport_id", "sex", "age_min", "age_max", "level", "side", "mode", "speed",
+                    "protocol_id")
+    GENERAL_LABEL = "obecná – všichni"
+
+    @property
+    def scope_key(self) -> tuple:
+        return tuple(None if getattr(self, f) in (None, "") else getattr(self, f)
+                     for f in self.SCOPE_FIELDS)
+
+    @property
+    def is_general(self) -> bool:
+        return all(value is None for value in self.scope_key)
+
+    @property
+    def specificity(self) -> int:
+        """Čím víc kritérií záznam určuje, tím konkrétnější je."""
+        return sum(bool(x) for x in [self.sport_id, self.sex, self.age_min or self.age_max,
+                                     self.level, self.side, self.mode,
+                                     self.speed is not None, self.protocol_id])
+
+    @property
+    def age_label(self) -> str:
+        if self.age_min and self.age_max:
+            return AGE_TEXT.format(f"{self.age_min}–{self.age_max}")
+        if self.age_min:
+            return "od " + AGE_TEXT.format(self.age_min)
+        if self.age_max:
+            return "do " + AGE_TEXT.format(self.age_max)
+        return ""
+
+    @property
+    def scope_label(self) -> str:
+        """„florbal · ženy · 15–19 let · levá strana · test CMJ“ – nebo „obecná – všichni“."""
+        parts = []
+        if self.sport_id:
+            parts.append(self.sport.name)
+        if self.sex:
+            parts.append("ženy" if self.sex == "F" else "muži")
+        if self.age_label:
+            parts.append(self.age_label)
+        if self.level:
+            parts.append(self.get_level_display().lower())
+        if self.side:
+            parts.append(self.get_side_display().lower() + " strana")
+        if self.mode:
+            parts.append(self.get_mode_display().lower())
+        if self.speed is not None:
+            parts.append(f"{self.speed:g} °/s".replace(".", ","))
+        if self.protocol_id:
+            parts.append(f"test {self.protocol.name}")
+        return " · ".join(parts) or self.GENERAL_LABEL
+
+    def matches(self, subject, *, age=None, side: str = "", mode: str = "", speed=None,
+                protocol=None) -> bool:
+        """
+        Sedí záznam na sportovce a měření? Prázdné kritérium sedí vždy;
+        vyplněné jen tam, kde sedí – věk, režim, rychlost a test, které
+        neznáme, nesedí (norma pro juniory se nepoužije na neznámý věk).
+        """
+        if self.sport_id and self.sport_id != subject.sport_id:
+            return False
+        if self.sex and self.sex != subject.sex:
+            return False
+        if self.level and self.level != subject.level:
+            return False
+        if self.age_min or self.age_max:
+            if age is None:
+                return False
+            if self.age_min and age < self.age_min:
+                return False
+            if self.age_max and age > self.age_max:
+                return False
+        if self.side and self.side != (side or Side.BILATERAL):
+            return False
+        if self.mode and self.mode != (mode or ""):
+            return False
+        if self.speed is not None and (speed is None or abs(self.speed - float(speed)) > 1e-6):
+            return False
+        if self.protocol_id:
+            if isinstance(protocol, str):
+                return self.protocol.code == protocol
+            protocol_id = getattr(protocol, "pk", protocol)
+            return protocol_id is not None and self.protocol_id == protocol_id
+        return True
+
+
+class ReviewedMixin:
+    """Kdo navrhl a rozhodl – k zobrazení (celé jméno, u účtu bez jména přihlašovací)."""
+
+    @property
+    def decider_label(self) -> str:
+        if self.decided_by_name:
+            return self.decided_by_name
+        return self.decided_by.get_username() if self.decided_by_id else ""
+
+    @property
+    def proposer_label(self) -> str:
+        if self.proposed_by_name:
+            return self.proposed_by_name
+        return self.proposed_by.get_username() if self.proposed_by_id else ""
+
+
+PERCENTILE_KEYS = ("5", "10", "25", "50", "75", "90", "95")
+
+
+class Norm(GroupScope, ReviewedMixin, CatalogModel):
     """
     Normativní hodnota pro srovnání. Vždy s citací zdroje – bez ní není
     jasné, proti čemu se sportovec porovnává, a zpráva to neobhájí.
+
+    Pro jednu skupinu (sport, pohlaví, věk, úroveň, strana, režim, rychlost,
+    test) platí vždy jen jedna norma; ostatní jsou návrhy (od kolegy, od AI
+    z literatury). O normě sportu rozhoduje metodik toho sportu, o obecné
+    normě správce nebo metodik se všemi sporty odpovědný za druh testu
+    (apps.catalog.norms). Nahrazená a vyřazená norma zůstává v historii.
     """
 
+    Status = ReviewStatus
+
+    uid = models.UUIDField("identifikátor", default=uuid.uuid4, unique=True, editable=False,
+                           help_text="Stálý klíč pro přenos katalogu mezi počítači.")
     metric = models.ForeignKey(MetricDef, verbose_name="metrika", on_delete=models.CASCADE,
                                related_name="norms")
     sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
@@ -394,6 +530,11 @@ class Norm(CatalogModel):
                             choices=[c for c in Mode.choices if c[0]],
                             help_text="Prázdné = všechny režimy.")
     speed = models.FloatField("rychlost", null=True, blank=True)
+    protocol = models.ForeignKey(Protocol, verbose_name="test", on_delete=models.CASCADE,
+                                 null=True, blank=True, related_name="norms",
+                                 help_text="Prázdné = v kterémkoli testu, kde se ukazatel měří. "
+                                           "Norma z jiného přístroje nebo výpočtu nemusí být "
+                                           "srovnatelná.")
 
     mean = models.FloatField("průměr", null=True, blank=True)
     sd = models.FloatField("směrodatná odchylka", null=True, blank=True)
@@ -403,13 +544,39 @@ class Norm(CatalogModel):
     source_citation = models.CharField("citace zdroje", max_length=500)
     source_doi = models.CharField("DOI", max_length=120, blank=True)
     sample_size = models.PositiveIntegerField("velikost vzorku", null=True, blank=True)
+    article = models.ForeignKey("evidence.Article", verbose_name="článek z knihovny",
+                                on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="norms")
     note = models.TextField("poznámka", blank=True)
+    detail = models.TextField("jak norma vznikla", blank=True,
+                              help_text="Populace studie, věta ze zdroje, výhrady.")
+    ai = models.JSONField("návrh AI", null=True, blank=True,
+                          help_text="Podklady návrhu z literatury: model, citované věty, "
+                                    "shoda se skupinou, výhrady.")
+
+    # stav a rozhodnutí
+    status = models.CharField("stav", max_length=10, choices=ReviewStatus.choices,
+                              default=ReviewStatus.ACTIVE, db_index=True)
+    reason = models.TextField("odůvodnění", blank=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="navrhl",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    proposed_by_name = models.CharField("navrhl (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodl",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodl (jméno)", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+    replaced_by = models.ForeignKey("self", verbose_name="nahrazena normou",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
 
     class Meta:
         verbose_name = "norma"
         verbose_name_plural = "normy"
         ordering = ["metric", "sport", "sex"]
-        indexes = [models.Index(fields=["metric", "sport", "sex"])]
+        indexes = [models.Index(fields=["metric", "sport", "sex"]),
+                   models.Index(fields=["metric", "status"])]
 
     def __str__(self):
         parts = [self.metric.code]
@@ -423,19 +590,106 @@ class Norm(CatalogModel):
             parts.append(self.get_side_display().lower())
         return " / ".join(parts)
 
+    # --- hodnoty ----------------------------------------------------------------------
+
+    @property
+    def has_sd(self) -> bool:
+        """Jde počítat z-skóre (průměr i kladná SD)?"""
+        return self.mean is not None and bool(self.sd) and self.sd > 0
+
+    def percentile_points(self) -> list[tuple[int, float]]:
+        """Percentily seřazené podle pořadí: [(5, 21.4), (50, 28.9), …]."""
+        points = []
+        for key, value in (self.percentiles or {}).items():
+            try:
+                points.append((int(float(key)), float(value)))
+            except (TypeError, ValueError):
+                continue
+        return sorted(points)
+
+    @property
+    def has_percentiles(self) -> bool:
+        return bool(self.percentile_points())
+
+    @property
+    def is_usable(self) -> bool:
+        """Má norma hodnoty, se kterými zpráva umí pracovat?"""
+        return self.has_sd or self.has_percentiles
+
     def z_score(self, value: float):
-        if self.mean is None or not self.sd:
+        if not self.has_sd:
             return None
         return (value - self.mean) / self.sd
 
+    def percentile_position(self, value: float) -> dict | None:
+        """
+        Kde v percentilech normy hodnota leží: {"low": 50, "high": 75,
+        "text": "P50–P75"}; pod nejnižším „pod P5“, nad nejvyšším „nad P95“.
+        Percentily se neodhadují – jen mezi těmi, které zdroj uvádí.
+        """
+        points = self.percentile_points()
+        if not points or value is None:
+            return None
+        if value < points[0][1]:
+            return {"low": None, "high": points[0][0], "text": f"pod P{points[0][0]}"}
+        if value > points[-1][1]:
+            return {"low": points[-1][0], "high": None, "text": f"nad P{points[-1][0]}"}
+        for (p, v) in points:
+            if abs(value - v) < 1e-9:
+                return {"low": p, "high": p, "text": f"P{p}"}
+        for (p1, v1), (p2, v2) in zip(points, points[1:], strict=False):
+            if v1 <= value <= v2:
+                return {"low": p1, "high": p2, "text": f"P{p1}–P{p2}"}
+        return None
 
-AGE_TEXT = "{} let"
+    @property
+    def values_text(self) -> str:
+        """„31,5 ± 4,2; percentily P25 28, P50 31, P75 35“ – nebo „bez hodnot“."""
+        def cz(x):
+            return f"{x:g}".replace(".", ",")
+        out = []
+        if self.mean is not None:
+            out.append(cz(self.mean) + (f" ± {cz(self.sd)}" if self.sd else " (bez SD)"))
+        if points := self.percentile_points():
+            out.append("percentily " + ", ".join(f"P{p} {cz(v)}" for p, v in points))
+        return "; ".join(out) or "bez hodnot"
+
+    # --- zdroj ------------------------------------------------------------------------
+
+    @property
+    def doi_url(self) -> str:
+        return f"https://doi.org/{self.source_doi}" if self.source_doi else ""
+
+    @property
+    def source_label(self) -> str:
+        """Zdroj do zprávy: citace, velikost vzorku, DOI."""
+        text = self.source_citation.strip()
+        if self.sample_size and not re.search(r"\bn\s*=|osob", text):
+            text += f" (n = {self.sample_size})"
+        if self.source_doi and self.source_doi.lower() not in text.lower():
+            text += f", DOI {self.source_doi}"
+        return text
+
+    @property
+    def short_source(self) -> str:
+        """Krátce do podkladů a popisků: „Novák et al. (2020)“ – jinak začátek citace."""
+        citation = self.source_citation.strip()
+        year = re.search(r"\((\d{4})\)|\b(19|20)\d{2}\b", citation)
+        first = re.split(r"[,.(]", citation, maxsplit=1)[0].strip()
+        if year and first:
+            y = year.group(1) or year.group(0)
+            many = citation.count(",") > 1 or " et al" in citation
+            return f"{first}{' et al.' if many and 'et al' not in first else ''} ({y})"
+        return citation[:80]
 
 
-class ChangeThreshold(CatalogModel):
+
+
+class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
     """
     MDC nebo SWC ukazatele pro určitou skupinu sportovců – sport či zaměření,
-    pohlaví, věk, úroveň, strana, test. Prázdné kritérium = bez omezení;
+    pohlaví, věk, úroveň, strana, režim, rychlost, test (GroupScope, stejná
+    kritéria jako u norem). Prázdné kritérium = bez omezení;
     záznam bez kritérií je obecná hodnota (ta se zrcadlí do MetricDef.mdc/swc,
     které čte zbytek aplikace bez kontextu sportovce).
 
@@ -456,12 +710,7 @@ class ChangeThreshold(CatalogModel):
         MDC = "mdc", "MDC"
         SWC = "swc", "SWC"
 
-    class Status(models.TextChoices):
-        PROPOSED = "navrh", "návrh"
-        ACTIVE = "platna", "platná"
-        REPLACED = "nahrazena", "nahrazená"
-        RETIRED = "vyrazena", "vyřazená"
-        REJECTED = "odmitnuta", "odmítnutý návrh"
+    Status = ReviewStatus
 
     class SourceKind(models.TextChoices):
         OWN_STUDY = "studie", "vlastní reliability studie"
@@ -492,6 +741,11 @@ class ChangeThreshold(CatalogModel):
     age_max = models.PositiveSmallIntegerField("věk do", null=True, blank=True)
     level = models.CharField("úroveň", max_length=20, blank=True, choices=Subject.Level.choices)
     side = models.CharField("strana", max_length=10, blank=True, choices=Side.choices)
+    mode = models.CharField("režim", max_length=20, blank=True,
+                            choices=[c for c in Mode.choices if c[0]],
+                            help_text="Prázdné = všechny režimy (izokinetika).")
+    speed = models.FloatField("rychlost (°/s)", null=True, blank=True,
+                              help_text="Prázdné = všechny rychlosti (izokinetika).")
     protocol = models.ForeignKey(Protocol, verbose_name="test", on_delete=models.CASCADE,
                                  null=True, blank=True, related_name="change_thresholds",
                                  help_text="Prázdné = v kterémkoli testu, kde se ukazatel měří.")
@@ -521,8 +775,8 @@ class ChangeThreshold(CatalogModel):
                                     "shoda se skupinou, výhrady.")
 
     # stav a rozhodnutí
-    status = models.CharField("stav", max_length=10, choices=Status.choices,
-                              default=Status.PROPOSED, db_index=True)
+    status = models.CharField("stav", max_length=10, choices=ReviewStatus.choices,
+                              default=ReviewStatus.PROPOSED, db_index=True)
     reason = models.TextField("odůvodnění", blank=True)
     proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="navrhl",
                                     on_delete=models.SET_NULL, null=True, blank=True,
@@ -546,51 +800,6 @@ class ChangeThreshold(CatalogModel):
     def __str__(self):
         return f"{self.get_kind_display()} {self.metric.code} – {self.scope_label}"
 
-    # --- platnost ---------------------------------------------------------------------
-
-    SCOPE_FIELDS = ("sport_id", "sex", "age_min", "age_max", "level", "side", "protocol_id")
-
-    @property
-    def scope_key(self) -> tuple:
-        return tuple(getattr(self, f) or None for f in self.SCOPE_FIELDS)
-
-    @property
-    def is_general(self) -> bool:
-        return not any(self.scope_key)
-
-    @property
-    def specificity(self) -> int:
-        """Čím víc kritérií hodnota určuje, tím konkrétnější je (jako u norem)."""
-        return sum(bool(x) for x in [self.sport_id, self.sex, self.age_min or self.age_max,
-                                     self.level, self.side, self.protocol_id])
-
-    @property
-    def age_label(self) -> str:
-        if self.age_min and self.age_max:
-            return AGE_TEXT.format(f"{self.age_min}–{self.age_max}")
-        if self.age_min:
-            return "od " + AGE_TEXT.format(self.age_min)
-        if self.age_max:
-            return "do " + AGE_TEXT.format(self.age_max)
-        return ""
-
-    @property
-    def scope_label(self) -> str:
-        parts = []
-        if self.sport_id:
-            parts.append(self.sport.name)
-        if self.sex:
-            parts.append("ženy" if self.sex == "F" else "muži")
-        if self.age_label:
-            parts.append(self.age_label)
-        if self.level:
-            parts.append(self.get_level_display().lower())
-        if self.side:
-            parts.append(self.get_side_display().lower() + " strana")
-        if self.protocol_id:
-            parts.append(f"test {self.protocol.name}")
-        return " · ".join(parts) or "obecná – všichni"
-
     # --- zdroj ------------------------------------------------------------------------
 
     @property
@@ -609,27 +818,19 @@ class ChangeThreshold(CatalogModel):
     def doi_url(self) -> str:
         return f"https://doi.org/{self.doi}" if self.doi else ""
 
-    @property
-    def decider_label(self) -> str:
-        """Kdo rozhodl – k zobrazení (celé jméno, u účtu bez jména přihlašovací)."""
-        if self.decided_by_name:
-            return self.decided_by_name
-        return self.decided_by.get_username() if self.decided_by_id else ""
-
-    @property
-    def proposer_label(self) -> str:
-        if self.proposed_by_name:
-            return self.proposed_by_name
-        return self.proposed_by.get_username() if self.proposed_by_id else ""
-
 
 class ThresholdSearch(TimeStampedModel):
     """
-    Hledání MDC nebo SWC v literatuře pro ukazatel a skupinu (návrh AI,
-    apps.catalog.threshold_ai): stav běhu, dotazy do PubMedu a kolik se
-    našlo. Nálezy jsou návrhy ChangeThreshold; tohle je jen provozní záznam
-    (nepřenáší se s katalogem).
+    Hledání MDC, SWC nebo normy v literatuře pro ukazatel a skupinu (návrh AI,
+    apps.catalog.threshold_ai a norm_ai): stav běhu, dotazy do PubMedu a kolik
+    se našlo. Nálezy jsou návrhy ChangeThreshold nebo Norm; tohle je jen
+    provozní záznam (nepřenáší se s katalogem).
     """
+
+    class SearchKind(models.TextChoices):
+        MDC = "mdc", "MDC"
+        SWC = "swc", "SWC"
+        NORM = "nor", "norma"
 
     class Status(models.TextChoices):
         PENDING = "bezi", "hledá se"
@@ -638,7 +839,7 @@ class ThresholdSearch(TimeStampedModel):
 
     metric = models.ForeignKey(MetricDef, verbose_name="ukazatel", on_delete=models.CASCADE,
                                related_name="threshold_searches")
-    kind = models.CharField("co", max_length=3, choices=ChangeThreshold.Kind.choices)
+    kind = models.CharField("co", max_length=3, choices=SearchKind.choices)
     scope = models.JSONField("skupina", default=dict, blank=True)
     scope_label = models.CharField("pro koho", max_length=300, blank=True)
     status = models.CharField("stav", max_length=8, choices=Status.choices,

@@ -1,34 +1,50 @@
 """
 Normy v aplikaci: referenční hodnoty, proti kterým zpráva staví výsledek
-(průměr ± SD → z-skóre, nebo percentily), vždy se zdrojem. Přehled podle
-ukazatele s kroky (co chybí), formulář normy v pěti částech (ukazatel,
-pro koho platí, hodnoty, zdroj, poznámka) a náhled, kolika sportovcům
-pracoviště norma dnes sedí – aby kritéria nebyla zbytečně úzká. Norma
-s vyplněným kritériem platí jen tam, kde kritérium sedí; nejspecifičtější
-vyhrává (apps/analytics/services.find_norm).
+(průměr ± SD → z-skóre, percentily → postavení „P50–P75“), vždy se zdrojem.
+Fungují stejně jako MDC a SWC:
+
+- **Pro koho**: metodik s výběrem sportů pracuje vždy pro svůj sport (co
+  doplní, platí pro jeho sport); správce a účet se všemi sporty pro obecné
+  normy, nebo pro vybraný sport (threshold_views.context_for).
+- **Jedna platná norma pro skupinu** (sport, pohlaví, věk, úroveň, strana,
+  režim, rychlost, test); ostatní jsou návrhy. Nahrazení a vyřazení chce
+  odůvodnění, historie zůstává (apps.catalog.norms).
+- **Rozhoduje ten, kdo za oblast odpovídá**: o normě sportu metodik sportu,
+  o obecné normě správce nebo metodik se všemi sporty odpovědný za druh
+  testu. Navrhnout smí každý s nastavením testů nebo sportů.
+
+Stránky: přehled (co pro zvolený kontext u ukazatelů platí), stránka
+ukazatele (co platí, skupiny, návrhy, návrh z literatury, historie),
+formulář normy v pěti částech (nová norma, návrh, nová verze) a oprava
+citace. Pro sportovce platí nejkonkrétnější platná norma, která na něj sedí
+(apps.analytics.services.find_norm).
 """
+
+from collections import Counter, defaultdict
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
 
 from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.evidence.models import Article
 from apps.measurements.models import Mode, Side
-from apps.subjects.models import Sport, Subject
+from apps.subjects.models import Subject
 
+from . import norms as rules
 from . import protocol_setup as setup
-from .models import Norm
+from .models import PERCENTILE_KEYS, MetricDef, Norm, Protocol, TestKind
 from .steps import catalog_status, norm_steps
+from .threshold_views import context_for, deciders, qualifier_options
 
-PERCENTILES = ("5", "10", "25", "50", "75", "90", "95")
+PERCENTILES = PERCENTILE_KEYS
 SEX = [("", "obě pohlaví"), ("F", "ženy"), ("M", "muži")]
 MODES = [c for c in Mode.choices if c[0]]
+Status = Norm.Status
 
 
 def _shared(user):
@@ -47,39 +63,18 @@ def _num(text, *, integer=False):
     return int(float(text)) if integer else float(text)
 
 
-def applies_to(norm) -> str:
-    """„florbal, ženy, 15–18 let, národní úroveň, levá“ – nebo „všichni sportovci“."""
-    parts = []
-    if norm.sport_id:
-        parts.append(norm.sport.name)
-    if norm.sex:
-        parts.append(dict(SEX)[norm.sex])
-    if norm.age_min or norm.age_max:
-        parts.append(f"{norm.age_min or '…'}–{norm.age_max or '…'} let")
-    if norm.level:
-        parts.append(norm.get_level_display().lower())
-    if norm.side:
-        parts.append(norm.get_side_display().lower())
-    if norm.mode:
-        parts.append(norm.get_mode_display().lower())
-    if norm.speed is not None:
-        parts.append(f"{_cz(norm.speed)} °/s")
-    return ", ".join(parts) or "všichni sportovci"
-
-
 def _cz(value) -> str:
     """Číslo s desetinnou čárkou, jak se píše ve zprávách."""
     return f"{value:g}".replace(".", ",")
 
 
+def applies_to(norm) -> str:
+    """„Florbal · ženy · 15–18 let · národní úroveň“ – nebo „obecná – všichni“."""
+    return norm.scope_label
+
+
 def values_text(norm) -> str:
-    out = []
-    if norm.mean is not None:
-        out.append(_cz(norm.mean) + (f" ± {_cz(norm.sd)}" if norm.sd else " (bez SD)"))
-    if norm.percentiles:
-        keys = sorted(norm.percentiles, key=lambda k: float(k))
-        out.append("percentily " + ", ".join(f"P{k} {_cz(norm.percentiles[k])}" for k in keys))
-    return "; ".join(out) or "bez hodnot"
+    return norm.values_text
 
 
 def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_max=None) -> int:
@@ -105,36 +100,206 @@ def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_m
     return count
 
 
+def _fits(user, norm) -> int:
+    return matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
+                             age_min=norm.age_min, age_max=norm.age_max)
+
+
+def _norms(user, metric=None):
+    qs = Norm.objects.filter(_shared(user)).select_related("metric", "sport", "protocol",
+                                                           "replaced_by", "article")
+    return qs.filter(metric=metric) if metric is not None else qs
+
+
+def _metric(request, pk):
+    return get_object_or_404(MetricDef.objects.filter(_shared(request.user)), pk=pk)
+
+
+def _protocols(metric):
+    return (Protocol.objects.filter(protocol_metrics__metric=metric)
+            .distinct().order_by("name"))
+
+
+def _url(metric, anchor="", sport=None) -> str:
+    query = f"?pro={sport.pk}" if sport is not None else ""
+    return reverse("norm_metric", args=[metric.pk]) + query + (f"#{anchor}" if anchor else "")
+
+
+def _who_decides(norm) -> str:
+    if norm.sport_id:
+        return f"metodik – {norm.sport.phrase}"
+    return "správce nebo metodik se všemi sporty odpovědný za druh testu"
+
+
+def _incomplete(norm) -> bool:
+    return not norm.is_usable or len(norm.source_citation.strip()) < 30
+
+
 # --- přehled ---------------------------------------------------------------------------------
 
 @login_required
 def norm_list(request):
+    """
+    U každého ukazatele, co pro zvolený kontext platí: normy sportu (i upřesnění
+    pro jeho část) a obecné normy pro všechny; návrhy k rozhodnutí.
+    """
     user = request.user
+    context = context_for(request)
+    sport = context["sport"]
     status = catalog_status(user)
-    key_ids = set(status["key_metrics"])
-    norms = (Norm.objects.filter(_shared(user)).select_related("metric", "sport")
-             .order_by("metric__name", "sport__name", "sex", "level", "side", "pk"))
-    groups = []
-    can_edit = setup.can_edit_sports(user)
-    for norm in norms:
-        norm.applies = applies_to(norm)
-        norm.values_txt = values_text(norm)
-        norm.editable = can_edit and access.sport_allowed(user, norm.sport_id)
-        norm.incomplete = ((norm.mean is None or not norm.sd) and not norm.percentiles
-                           or len(norm.source_citation.strip()) < 30)
-        if not groups or groups[-1]["metric"].pk != norm.metric_id:
-            groups.append({"metric": norm.metric, "key": norm.metric_id in key_ids, "norms": []})
-        groups[-1]["norms"].append(norm)
+
+    rows = {}
+
+    def row_for(metric, in_battery=False):
+        return rows.setdefault(metric.pk, {"metric": metric, "tests": [], "key": False,
+                                           "in_battery": in_battery})
+
+    for protocol in sorted(status["protocols"].values(), key=lambda p: p.name):
+        for pm in protocol.protocol_metrics.all():
+            row = row_for(pm.metric, in_battery=True)
+            row["tests"].append(protocol.name)
+            row["key"] = row["key"] or pm.is_primary
+    active, proposals = defaultdict(list), Counter()
+    for norm in _norms(user).filter(status__in=[Status.ACTIVE, Status.PROPOSED]):
+        row_for(norm.metric)                       # ukazatel mimo baterie, ale s normou
+        if norm.status == Status.PROPOSED:
+            proposals[norm.metric_id] += 1
+        else:
+            active[norm.metric_id].append(norm)
+    count = 0
+    for row in rows.values():
+        norms = sorted(active.get(row["metric"].pk, []),
+                       key=lambda n: (n.sport.name if n.sport_id else "", -n.specificity,
+                                      n.scope_label))
+        row["general"] = [n for n in norms if not n.sport_id]
+        if sport is not None:
+            row["own"] = [n for n in norms if n.sport_id == sport.pk]
+            shown = row["own"] + row["general"]
+        else:
+            row["by_sport"] = sorted(Counter(n.sport.name for n in norms if n.sport_id).items())
+            shown = norms
+        row["proposals"] = proposals.get(row["metric"].pk, 0)
+        row["incomplete"] = sum(1 for n in shown if _incomplete(n))
+        count += len(shown)
+    ordered = sorted(rows.values(), key=lambda r: (not r["in_battery"], not r["key"],
+                                                   r["metric"].name))
     return render(request, "catalog/norms.html", {
-        "groups": groups, "steps": norm_steps(user, status), "can_edit": can_edit,
-        "count": len(norms),
+        **context, "rows": ordered, "steps": norm_steps(user, status),
+        "can_edit": rules.may_propose(user), "count": count,
+        "proposal_total": sum(proposals.values()),
     })
 
 
-# --- formulář ---------------------------------------------------------------------------------
+# --- stránka ukazatele ------------------------------------------------------------------------
+
+@login_required
+def norm_metric(request, pk):
+    metric = _metric(request, pk)
+    user = request.user
+    context = context_for(request)
+    sport = context["sport"]
+    may_propose = rules.may_propose(user)
+    if request.method == "POST":
+        if not may_propose:
+            return _denied(request, "Normy navrhuje metodik (nastavení testů nebo sportů) nebo "
+                                    "správce." + access.HINT)
+        return _post(request, metric, sport)
+    from . import norm_ai
+
+    norms = list(_norms(user, metric))
+    active = [n for n in norms if n.status == Status.ACTIVE]
+    for norm in active:
+        norm.may_decide = rules.may_decide(user, metric, norm.sport_id)
+        norm.fits = _fits(user, norm)
+        norm.incomplete = _incomplete(norm)
+    general = sorted((n for n in active if not n.sport_id),
+                     key=lambda n: (-n.specificity, n.scope_label))
+    groups = sorted((n for n in active if n.sport_id),
+                    key=lambda n: (n.sport.name, -n.specificity, n.scope_label))
+    proposals = sorted((n for n in norms if n.status == Status.PROPOSED),
+                       key=lambda n: n.created_at, reverse=True)
+    for norm in proposals:
+        norm.may_decide = rules.may_decide(user, metric, norm.sport_id)
+        norm.current = rules.active_for_scope(norm)
+        norm.who = _who_decides(norm)
+    history = sorted((n for n in norms if n.status in (Status.REPLACED, Status.RETIRED,
+                                                       Status.REJECTED)),
+                     key=lambda n: n.decided_at or n.updated_at, reverse=True)
+    own = [n for n in groups if sport is not None and n.sport_id == sport.pk]
+    return render(request, "catalog/norm_metric.html", {
+        "metric": metric, "kind_label": TestKind.labels().get(metric.family, metric.family),
+        **context, "may_propose": may_propose,
+        "may_decide": rules.may_decide(user, metric, sport),
+        "deciders": deciders(user, metric, sport),
+        "general_deciders": deciders(user, metric, None),
+        "own": own, "general": general, "groups": groups, "proposals": proposals,
+        "history": history, "ai": norm_ai.state(metric),
+        "initial_context": {"sport": sport.pk if sport else None},
+        "form_sports": context["sports"], "allow_general": not context["restricted"],
+        "protocols": _protocols(metric), "levels": Subject.Level.choices,
+        "sides": [(Side.LEFT, "levá"), (Side.RIGHT, "pravá"), (Side.BILATERAL, "oboustranně")],
+        "qualifiers": qualifier_options(metric),
+    })
+
+
+def _not_yours(request, metric, sport, norm_sport=None):
+    who = (f"o normě pro {norm_sport.phrase} rozhoduje jeho metodik" if norm_sport is not None
+           else "o obecné normě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
+                "druh testu")
+    messages.error(request, f"Tady jen navrhujete – {who}.")
+    return redirect(_url(metric, "navrhy", sport))
+
+
+def _post(request, metric, sport):
+    user = request.user
+    action = request.POST.get("akce", "")
+    if action == "navrh_ai":
+        from . import norm_ai
+
+        return norm_ai.start_view(request, metric, sport)
+    norm = get_object_or_404(_norms(user, metric), pk=request.POST.get("zaznam") or 0)
+    if not rules.may_decide(user, metric, norm.sport_id):
+        return _not_yours(request, metric, sport, norm.sport)
+    reason = request.POST.get("reason", "").strip()[:2000]
+    try:
+        if action == "prijmout":
+            if norm.status != Status.PROPOSED:
+                raise rules.NormError("Přijmout jde jen návrh.")
+            rules.activate(norm, user=user, reason=reason)
+            if norm.ai:
+                from . import threshold_ai
+
+                threshold_ai.on_accept(norm, note="Navrženo AI jako zdroj normy ukazatele – "
+                                                  "k ověření.")
+            record(request, AuditLog.Action.UPDATE, norm, norma=str(norm), stav="platí",
+                   odůvodnění=reason[:200])
+            messages.success(request, f"Norma {norm.values_text} teď platí pro "
+                                      f"„{norm.scope_label}“.")
+            return redirect(_url(metric, "platne", sport))
+        if action == "odmitnout":
+            rules.reject(norm, user=user, reason=reason)
+            record(request, AuditLog.Action.UPDATE, norm, norma=str(norm), stav="odmítnut návrh")
+            messages.info(request, f"Návrh normy pro „{norm.scope_label}“ odmítnut.")
+            return redirect(_url(metric, "navrhy", sport))
+        if action == "vyradit":
+            rules.retire(norm, user=user, reason=reason)
+            record(request, AuditLog.Action.UPDATE, norm, norma=str(norm), stav="vyřazena",
+                   odůvodnění=reason[:200])
+            messages.success(request, f"Norma pro „{norm.scope_label}“ vyřazena – pro tuto "
+                                      "skupinu teď platí obecnější norma (je-li).")
+            return redirect(_url(metric, "platne", sport))
+    except rules.NormError as exc:
+        messages.error(request, str(exc))
+        return redirect(_url(metric, "navrhy" if action != "vyradit" else "platne", sport))
+    messages.error(request, "Neznámá akce.")
+    return redirect(_url(metric, sport=sport))
+
+
+# --- formulář: nová norma, návrh, nová verze ----------------------------------------------------
 
 FIELDS = ("metric", "sport", "sex", "age_min", "age_max", "level", "side", "mode", "speed",
-          "mean", "sd", "sample_size", "source_citation", "source_doi", "note")
+          "protocol", "mean", "sd", "sample_size", "source_citation", "source_doi", "note",
+          "article", "reason")
 
 
 def _form_data(norm, post=None) -> dict:
@@ -149,10 +314,12 @@ def _form_data(norm, post=None) -> dict:
         "age_min": norm.age_min or "", "age_max": norm.age_max or "", "level": norm.level,
         "side": norm.side, "mode": norm.mode,
         "speed": "" if norm.speed is None else f"{norm.speed:g}",
+        "protocol": str(norm.protocol_id or ""),
         "mean": "" if norm.mean is None else f"{norm.mean:g}",
         "sd": "" if norm.sd is None else f"{norm.sd:g}",
         "sample_size": norm.sample_size or "", "source_citation": norm.source_citation,
-        "source_doi": norm.source_doi, "note": norm.note,
+        "source_doi": norm.source_doi, "note": norm.note, "article": str(norm.article_id or ""),
+        "reason": "",
     }
     for p in PERCENTILES:
         value = norm.percentiles.get(p)
@@ -166,17 +333,27 @@ def _parse(data: dict, metrics, sports) -> tuple[dict, list[str]]:
     if metric is None:
         errors.append("Vyberte ukazatel.")
     sport = next((s for s in sports if str(s.pk) == data["sport"]), None)
+    if data["sport"] and sport is None:
+        errors.append("Vyberte sport ze svého rozsahu.")
+    # bez sportu = obecná norma; metodik s výběrem sportů ji jen navrhne (rules.may_decide)
     sex = data["sex"] if data["sex"] in ("F", "M") else ""
     level = data["level"] if data["level"] in Subject.Level.values else ""
     side = data["side"] if data["side"] in Side.values else ""
     mode = data["mode"] if data["mode"] in {m for m, _ in MODES} else ""
+    protocol = None
+    if data["protocol"] and metric is not None:
+        protocol = _protocols(metric).filter(pk=data["protocol"]).first() \
+            if data["protocol"].isdigit() else None
+        if protocol is None:
+            errors.append("Vyberte test, ve kterém se ukazatel měří.")
     numbers = {}
-    for name, integer in (("age_min", True), ("age_max", True), ("speed", False), ("mean", False),
-                          ("sd", False), ("sample_size", True)):
+    for name, label, integer in (("age_min", "věk od", True), ("age_max", "věk do", True),
+                                 ("speed", "rychlost", False), ("mean", "průměr", False),
+                                 ("sd", "SD", False), ("sample_size", "velikost vzorku", True)):
         try:
             numbers[name] = _num(data[name], integer=integer)
         except ValueError:
-            errors.append(f"Pole „{name}“ musí být číslo.")
+            errors.append(f"Pole „{label}“ musí být číslo.")
             numbers[name] = None
     percentiles = {}
     for p in PERCENTILES:
@@ -194,6 +371,8 @@ def _parse(data: dict, metrics, sports) -> tuple[dict, list[str]]:
         errors.append("Věk od je větší než věk do.")
     if numbers["sd"] is not None and numbers["sd"] <= 0:
         errors.append("SD musí být kladné číslo.")
+    if numbers["speed"] is not None and numbers["speed"] <= 0:
+        errors.append("Rychlost musí být kladné číslo.")
     if (numbers["mean"] is None) != (numbers["sd"] is None):
         errors.append("Průměr a SD patří k sobě – vyplňte obě, nebo nechte obě prázdné.")
     if numbers["mean"] is None and not percentiles:
@@ -201,11 +380,17 @@ def _parse(data: dict, metrics, sports) -> tuple[dict, list[str]]:
     citation = data["source_citation"][:500]
     if len(citation) < 10:
         errors.append("Doplňte zdroj: citaci s autory, názvem, časopisem a rokem.")
-    doi = data["source_doi"][:120].removeprefix("https://doi.org/").removeprefix("doi:").strip()
+    article = (Article.objects.filter(pk=data["article"]).first()
+               if data["article"].isdigit() else None)
     values = {"metric": metric, "sport": sport, "sex": sex, "level": level, "side": side,
-              "mode": mode, **numbers, "percentiles": percentiles,
-              "source_citation": citation, "source_doi": doi, "note": data["note"]}
+              "mode": mode, "protocol": protocol, **numbers, "percentiles": percentiles,
+              "source_citation": citation, "source_doi": _doi(data["source_doi"]),
+              "note": data["note"], "article": article}
     return values, errors
+
+
+def _doi(text: str) -> str:
+    return (text or "")[:120].removeprefix("https://doi.org/").removeprefix("doi:").strip()
 
 
 def citation_of(a) -> str:
@@ -226,73 +411,130 @@ def article_choices():
 
 
 @login_required
-def norm_edit(request, pk=None):
+def norm_new(request):
+    """
+    Formulář normy v pěti částech: nová norma nebo návrh (z přehledu či stránky
+    ukazatele), nebo nová verze platné normy (?nahradit=…, skupina a čísla
+    předvyplněné; uložení starou nahradí s odůvodněním).
+    """
     user = request.user
-    if not setup.can_edit_sports(user):
-        return _denied(request, "Normy zapisuje správce nebo metodik sportu.")
-    norm = get_object_or_404(Norm.objects.filter(_shared(user)), pk=pk) if pk else None
-    if norm is not None and not access.sport_allowed(user, norm.sport_id):
-        return _denied(request, "Tuhle normu upravuje správce nebo metodik jejího sportu – "
-                                "váš rozsah ji nezahrnuje.")
+    if not rules.may_propose(user):
+        return _denied(request, "Normy navrhuje správce nebo metodik (nastavení testů nebo "
+                                "sportů)." + access.HINT)
+    context = context_for(request)
+    sport_ctx = context["sport"]
     status = catalog_status(user)
     key_ids = set(status["key_metrics"])
     metrics = list(setup.available_metrics(user.organization))
-    sports = list(Sport.objects.for_user(user).order_by("name"))
-    restricted = access.scope(user) is not None
+    sports = context["sports"]
+    replace_pk = request.POST.get("nahradit") or request.GET.get("nahradit") or ""
+    replace = (_norms(user).filter(pk=replace_pk, status=Status.ACTIVE).first()
+               if replace_pk.isdigit() else None)
+    if replace is not None and not rules.may_decide(user, replace.metric, replace.sport_id):
+        return _denied(request, f"Novou verzi této normy zakládá {_who_decides(replace)} – "
+                                "váš rozsah ji nezahrnuje. Můžete přidat vlastní návrh.")
+    if replace is not None and replace.metric not in metrics:
+        metrics.append(replace.metric)
     if request.method == "POST":
         data = _form_data(None, request.POST)
-        if norm is not None:
-            data["metric"] = str(norm.metric_id)  # ukazatel se u uložené normy nemění
+        if replace is not None:
+            data["metric"] = str(replace.metric_id)   # nová verze patří k témuž ukazateli
         values, errors = _parse(data, metrics, sports)
-        if not errors and not access.sport_allowed(
-                user, values["sport"].pk if values.get("sport") else None):
-            errors.append("Vyberte sport ze svého rozsahu – normu napříč sporty zapisuje správce.")
         if not errors:
-            if norm is None:
-                norm = Norm(organization=user.organization)
-            for name, value in values.items():
-                setattr(norm, name, value)
-            norm.save()
-            record(request, AuditLog.Action.CREATE if pk is None else AuditLog.Action.UPDATE,
-                   norm, norma=str(norm))
-            fits = matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
-                                     age_min=norm.age_min, age_max=norm.age_max)
-            messages.success(request, f"Norma {norm.metric.name} ({applies_to(norm)}) je uložená; "
-                                      f"z aktivních sportovců pracoviště dnes sedí na {fits}.")
-            return redirect(reverse("norms_settings") + f"#ukazatel-{norm.metric_id}")
+            return _save(request, values, data, sport_ctx, replace)
         for error in errors:
             messages.error(request, error)
     else:
-        data = _form_data(norm)
-        if norm is None and (metric := request.GET.get("ukazatel")):
-            data["metric"] = metric
-    fits = None
-    if norm is not None:
-        fits = matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
-                                 age_min=norm.age_min, age_max=norm.age_max)
+        data = _form_data(replace)
+        if replace is None:
+            if metric := request.GET.get("ukazatel"):
+                data["metric"] = metric
+            if sport_ctx is not None:
+                data["sport"] = str(sport_ctx.pk)
+    metric = next((m for m in metrics if str(m.pk) == data["metric"]), None)
+    # „Uložit a platí“ jen tomu, kdo může u ukazatele o něčem rozhodnout (o které
+    # skupině smí, ověří uložení; jinak se norma uloží jako návrh)
+    if metric is not None:
+        decides_any = rules.may_decide(user, metric, None) or any(
+            rules.may_decide(user, metric, s.pk) for s in sports)
+    else:
+        decides_any = rules.may_propose(user)
     return render(request, "catalog/norm_form.html", {
-        "norm": norm, "data": data, "fits": fits,
+        **context, "data": data, "replace": replace, "metric": metric,
         "key_metrics": [m for m in metrics if m.pk in key_ids],
         "other_metrics": [m for m in metrics if m.pk not in key_ids],
-        "sports": sports, "restricted": restricted,
+        "sports": sports, "allow_general": not context["restricted"],
+        "protocols": list(_protocols(metric)) if metric else [],
         "sexes": SEX, "levels": Subject.Level.choices, "sides": Side.choices,
         "modes": MODES, "percentile_rows": [(p, data[f"p{p}"]) for p in PERCENTILES],
         "has_percentiles": any(data[f"p{p}"] for p in PERCENTILES),
-        "articles": article_choices(),
+        "articles": article_choices(), "may_decide_any": decides_any,
     })
 
 
+def _save(request, values, data, sport_ctx, replace):
+    user = request.user
+    metric = values.pop("metric")
+    reason = data.get("reason", "")[:2000]
+    norm = rules.propose(metric, user=user, organization=user.organization, **values)
+    fits = _fits(user, norm)
+    if request.POST.get("platna") and rules.may_decide(user, metric, norm.sport_id):
+        try:
+            if replace is not None and not reason.strip():
+                raise rules.NormError(f"Napište, proč normu pro „{replace.scope_label}“ "
+                                      "nahrazujete novou verzí.")
+            rules.activate(norm, user=user, reason=reason)
+            if replace is not None:
+                rules.replace(replace, norm, reason=reason)
+        except rules.NormError as exc:
+            messages.warning(request, f"{exc} Norma zůstala jako návrh.")
+            record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="návrh")
+            return redirect(_url(metric, "navrhy", sport_ctx))
+        record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="platí",
+               nahrazuje=replace.pk if replace else "", odůvodnění=reason[:200])
+        messages.success(request, f"Norma {metric.name} ({norm.scope_label}) platí; z aktivních "
+                                  f"sportovců pracoviště dnes sedí na {fits}.")
+        return redirect(_url(metric, "platne", sport_ctx))
+    record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="návrh")
+    messages.success(request, f"Návrh normy {metric.name} pro „{norm.scope_label}“ uložen – "
+                              f"rozhodne {_who_decides(norm)}. Z aktivních sportovců pracoviště "
+                              f"dnes sedí na {fits}.")
+    return redirect(_url(metric, "navrhy", sport_ctx))
+
+
+# --- oprava citace, DOI a poznámky (bez nové verze) ------------------------------------------
+
 @login_required
-@require_POST
-def norm_delete(request, pk):
-    if not setup.can_edit_sports(request.user):
-        return _denied(request, "Normy maže správce nebo metodik sportu.")
-    norm = get_object_or_404(Norm.objects.filter(_shared(request.user)), pk=pk)
-    if not access.sport_allowed(request.user, norm.sport_id):
-        return _denied(request, "Tuhle normu maže správce nebo metodik jejího sportu.")
-    label = f"{norm.metric.name} ({applies_to(norm)})"
-    record(request, AuditLog.Action.DELETE, norm, norma=label)
-    norm.delete()
-    messages.info(request, f"Norma {label} je smazaná; zprávy u tohoto ukazatele už postavení "
-                           "vůči ní neukážou.")
-    return redirect("norms_settings")
+def norm_edit(request, pk):
+    user = request.user
+    norm = get_object_or_404(_norms(user), pk=pk)
+    metric = norm.metric
+    if norm.status != Status.ACTIVE:
+        return redirect(_url(metric, "historie" if norm.status != Status.PROPOSED else "navrhy"))
+    if not rules.may_decide(user, metric, norm.sport_id):
+        return _denied(request, f"Tuhle normu opravuje {_who_decides(norm)} – váš rozsah ji "
+                                "nezahrnuje.")
+    if request.method == "POST":
+        citation = request.POST.get("source_citation", "").strip()[:500]
+        if len(citation) < 10:
+            messages.error(request, "Doplňte zdroj: citaci s autory, názvem, časopisem a rokem.")
+            return redirect(reverse("norm_edit", args=[norm.pk]))
+        article_pk = request.POST.get("article", "")
+        changed = rules.correct_text(
+            norm, source_citation=citation, source_doi=_doi(request.POST.get("source_doi", "")),
+            note=request.POST.get("note", "").strip()[:2000],
+            article=Article.objects.filter(pk=article_pk).first() if article_pk.isdigit()
+            else None)
+        labels = {"source_citation": "citace", "source_doi": "DOI", "note": "poznámka",
+                  "article": "článek"}
+        if changed:
+            record(request, AuditLog.Action.UPDATE, norm, norma=str(norm),
+                   oprava=", ".join(labels[c] for c in changed))
+            messages.success(request, "Opraveno: " + ", ".join(labels[c] for c in changed) + ".")
+        else:
+            messages.info(request, "Beze změny.")
+        return redirect(_url(metric, "platne"))
+    return render(request, "catalog/norm_edit.html", {
+        "norm": norm, "metric": metric, "fits": _fits(user, norm),
+        "articles": article_choices(),
+    })

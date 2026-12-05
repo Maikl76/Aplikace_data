@@ -55,17 +55,23 @@ def compare_to_previous(metric, current: float, previous: float) -> ChangeResult
     return ChangeResult(delta, is_real, is_worthwhile, improvement, text)
 
 
+NEED_SD = "sd"                  # průměr ± SD: z-skóre, pásmo v grafu, pravidla, genetika
+NEED_PERCENTILES = "percentily"  # percentily: postavení „mezi P50 a P75“
+
+
 class NormIndex:
     """
-    Normy načtené jedním dotazem pro celou zprávu nebo kartu sportovce.
+    Platné normy načtené jedním dotazem pro celou zprávu nebo kartu sportovce.
 
     Hledání normy běželo pro každý řádek tabulky zvlášť – u zprávy přes
     sto dotazů. Tady se načtou jednou a dál se jen vybírá v paměti.
+    Návrhy, nahrazené a vyřazené normy se nepoužívají.
     """
 
     def __init__(self):
         self._by_metric: dict[int, list] = defaultdict(list)
-        for norm in Norm.objects.all():
+        for norm in (Norm.objects.filter(status=Norm.Status.ACTIVE)
+                     .select_related("sport", "protocol")):
             self._by_metric[norm.metric_id].append(norm)
         self._thresholds = None
 
@@ -82,45 +88,47 @@ class NormIndex:
         return self._thresholds
 
 
-def find_norm(metric, subject, *, side="", mode="", speed=None, day=None, norms=None):
+def _usable(norm, need) -> bool:
+    if need == NEED_SD:
+        return norm.has_sd
+    if need == NEED_PERCENTILES:
+        return norm.has_percentiles
+    return norm.is_usable
+
+
+def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, day=None,
+              norms=None, need=None):
     """
-    Nejspecifičtější norma, která na sportovce a měření sedí (věk v den
-    ``day``, jinak dnes).
+    Nejkonkrétnější platná norma, která na sportovce a měření sedí (věk v den
+    ``day``, jinak dnes) a má hodnoty pro daný účel: ``need="sd"`` průměr ± SD
+    (z-skóre, pásmo v grafu, pravidla), ``need="percentily"`` percentily
+    (postavení), bez ``need`` jakékoli použitelné hodnoty. Norma bez hodnot
+    pro daný účel tak nezastíní obecnější normu, která je má.
 
     Norma s vyplněným kritériem platí jen tam, kde kritérium sedí: norma
     pro mezinárodní úroveň se nepoužije na rekreačního sportovce (ani na
-    sportovce bez vyplněné úrovně) a norma pro levou stranu ne na pravou.
-    Prázdné kritérium = norma platí obecně.
+    sportovce bez vyplněné úrovně), norma pro levou stranu ne na pravou
+    a norma pro juniory ne na sportovce, jehož věk neznáme. Prázdné
+    kritérium = norma platí obecně. Ze stejně konkrétních platí novější
+    (models.GroupScope – stejně jako u MDC a SWC).
     """
-    qs = norms.for_metric(metric) if norms is not None else Norm.objects.filter(metric=metric)
-    candidates = []
+    if norms is not None:
+        candidates = norms.for_metric(metric)
+    else:
+        candidates = (Norm.objects.filter(metric=metric, status=Norm.Status.ACTIVE)
+                      .select_related("sport", "protocol"))
     age = subject.age_on(day)
-    side = side or Side.BILATERAL   # oboustranná hodnota bývá uložená i bez strany
-    for norm in qs:
-        if norm.sport_id and norm.sport_id != subject.sport_id:
+    best = None
+    for norm in candidates:
+        if not _usable(norm, need):
             continue
-        if norm.sex and norm.sex != subject.sex:
+        if not norm.matches(subject, age=age, side=side, mode=mode, speed=speed,
+                            protocol=protocol):
             continue
-        if norm.level and norm.level != subject.level:
-            continue
-        if age is not None:
-            if norm.age_min and age < norm.age_min:
-                continue
-            if norm.age_max and age > norm.age_max:
-                continue
-        if norm.side and norm.side != side:
-            continue
-        if norm.mode and mode and norm.mode != mode:
-            continue
-        if norm.speed is not None and speed is not None and norm.speed != speed:
-            continue
-        # skóre specifičnosti – čím víc kritérií norma určuje, tím lépe sedí
-        score = sum(bool(x) for x in [norm.sport_id, norm.sex, norm.age_min or norm.age_max,
-                                      norm.level, norm.side, norm.mode, norm.speed])
-        candidates.append((score, norm))
-    if not candidates:
-        return None
-    return max(candidates, key=lambda pair: pair[0])[1]
+        rank = (norm.specificity, norm.pk)
+        if best is None or rank > best[0]:
+            best = (rank, norm)
+    return best[1] if best else None
 
 
 def asymmetry_index(left: float, right: float) -> float:

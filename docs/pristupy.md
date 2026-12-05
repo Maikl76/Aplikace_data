@@ -174,9 +174,14 @@ Co to znamená uvnitř stránek nastavení:
 - **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
   hodnotu správce nebo metodik se všemi sporty odpovědný za druh testu;
   ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).
-- **Normy a pravidla**: upravit a mazat jde jen normu nebo pravidlo
-  přiděleného sportu; normu nebo pravidlo napříč sporty (bez sportu)
-  zapisuje jen účet se všemi sporty. Cizí jsou v přehledu „jen čtení“.
+- **Normy**: stejně jako MDC a SWC – o normě sportu rozhoduje metodik toho
+  sportu, o obecné normě (bez sportu) správce nebo metodik se všemi sporty
+  odpovědný za druh testu ukazatele; ostatní s nastavením testů nebo sportů
+  přidají návrh. Metodik s výběrem sportů pracuje pro svůj sport a obecnou
+  normu jen navrhne (viz *docs/normy.md*).
+- **Pravidla**: upravit a mazat jde jen pravidlo přiděleného sportu;
+  pravidlo napříč sporty (bez sportu) zapisuje jen účet se všemi sporty.
+  Cizí jsou v přehledu „jen čtení“.
 - **Přehled** ukazuje rozsah účtu („Váš rozsah: Florbal · jen Ženy A“)
   a u účtu bez jmen připomene, že vidí kódy.
 

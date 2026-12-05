@@ -1,0 +1,5 @@
+{# Zdroj normy: citace, velikost vzorku, DOI, článek z knihovny, poznámka. #}
+<span class="block">{{ n.source_citation }}{% if n.sample_size %} (n = {{ n.sample_size }}){% endif %}</span>
+{% if n.source_doi %}<a class="link text-xs" href="{{ n.doi_url }}" target="_blank" rel="noopener">DOI {{ n.source_doi }}</a>{% endif %}
+{% if n.article_id %}<a class="link text-xs" href="{% url 'article_edit' n.article_id %}">v knihovně</a>{% endif %}
+{% if n.note %}<span class="block text-xs text-muted">{{ n.note|truncatechars:160 }}</span>{% endif %}

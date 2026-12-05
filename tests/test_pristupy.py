@@ -314,15 +314,26 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
                                  source_citation="Citace dostatečně dlouhá pro normu hokej")
     assert client.get(reverse("norm_edit", args=[mine.pk])).status_code == 200
     assert client.get(reverse("norm_edit", args=[theirs.pk])).status_code == 403
-    assert client.post(reverse("norm_delete", args=[theirs.pk])).status_code == 403
-    assert Norm.objects.filter(pk=theirs.pk).exists()
-    assert "jen čtení" in client.get(reverse("norms_settings")).content.decode()
+    metric_url = reverse("norm_metric", args=[cmj_height.pk])
+    text = client.post(metric_url, {"akce": "vyradit", "zaznam": theirs.pk, "reason": "x"},
+                       follow=True).content.decode()
+    assert "Tady jen navrhujete" in text
+    assert Norm.objects.get(pk=theirs.pk).status == Norm.Status.ACTIVE
+    assert "jen ke čtení" in client.get(metric_url).content.decode()
+    overview = client.get(reverse("norms_settings")).content.decode()
+    assert "Normy – Florbal" in overview and "Obecné normy (všichni)" in overview
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": "", "mean": "31", "sd": "2",
+                                      "platna": "1",
                                       "source_citation": "Citace dostatečně dlouhá pro normu napříč"})
-    assert Norm.objects.count() == 2                       # napříč sporty metodik nezapíše
+    general = Norm.objects.get(sport=None)                 # napříč sporty metodik jen navrhne
+    assert general.status == Norm.Status.PROPOSED
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": florbal.pk, "mean": "31",
-                                      "sd": "2", "source_citation": "Citace dostatečně dlouhá pro normu"})
+                                      "sd": "2", "platna": "1", "reason": "novější studie",
+                                      "source_citation": "Citace dostatečně dlouhá pro normu"})
     assert Norm.objects.filter(sport=florbal).count() == 2
+    mine.refresh_from_db()                                 # metodik florbalu svou normu nahradí
+    assert mine.status == Norm.Status.REPLACED
+    assert Norm.objects.get(sport=florbal, status=Norm.Status.ACTIVE).reason == "novější studie"
     rule = Rule.objects.create(organization=org, code="hokej_r", name="Hokej", applies_to_sport=hokej,
                                condition={"metric": "cmj_height", "op": "<", "value": 20},
                                finding_template="nález")

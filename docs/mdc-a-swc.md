@@ -50,7 +50,8 @@ a návrhy**) – s odůvodněním a historií.
 
 Ostatní kolegové s nastavením testů nebo sportů mohou přidat **návrh**
 (druhý názor s vlastním zdrojem). Metodik s výběrem sportů obecnou hodnotu
-jen navrhne.
+jen navrhne – ve formuláři zvolí „všechny sporty (obecná – jen jako návrh)“.
+Stejná pravidla platí pro normy (*docs/normy.md*).
 
 ## Hodnota pro skupinu
 
@@ -62,6 +63,8 @@ kritéria jako u norem; prázdné kritérium znamená bez omezení:
 - věk od–do (bere se věk v den měření),
 - úroveň,
 - strana,
+- režim a rychlost (izokinetika; ve formuláři jen u ukazatelů, které se v nich
+  měří),
 - test (přístroj) – když se ukazatel měří ve víc testech.
 
 **Pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí.**
@@ -153,7 +156,8 @@ u ostatních funkcí s AI.
 - Hodnoty skupin se přenášejí s katalogem i s návrhy a historií
   (`ulozit-katalog.bat` / `nacist-katalog.bat`, Nastavení → Přenos). Kdo
   navrhl a rozhodl, se přenáší jen jako celé jméno, přihlašovací jména
-  v souboru nejsou.
+  v souboru nejsou. Platná hodnota ze souboru nahradí dosavadní platnou
+  hodnotu téže skupiny (ta zůstane v historii).
 - Dosavadní MDC a SWC u ukazatelů se při aktualizaci převedly na obecné
   hodnoty (zdroj „dřívější hodnota“), takže se ve výstupech nic nezměnilo,
   dokud někdo nepřidá hodnotu pro skupinu.
@@ -163,7 +167,5 @@ u ostatních funkcí s AI.
 
 ## Co zatím není
 
-- Kritéria skupiny nemají režim a rychlost (izokinetika). Hodnota pro 60 °/s
-  a 180 °/s se zatím zadá u testu, nebo obecně.
 - Týmový přehled, postava a semafor připravenosti posuzují změnu jen proti
   MDC (praktickou významnost neuvádějí).

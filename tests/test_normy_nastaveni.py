@@ -88,7 +88,7 @@ def test_prehled_norem_s_kroky(org):
     assert not steps["Zdroje"]["done"] and "neúplnou citací" in steps["Zdroje"]["text"]
 
 
-def test_norma_se_zalozi_se_zdrojem_upravi_a_smaze(org):
+def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     _, client = _user(org, Role.ADMIN, "spravce")
     _, lab = _user(org, Role.LAB, "laborant")
     sport, key, other = _catalog(org)
@@ -107,6 +107,8 @@ def test_norma_se_zalozi_se_zdrojem_upravi_a_smaze(org):
     assert "Klíčové ukazatele" in text and f'value="{key.pk}" selected' in text
     assert 'data-citace="Novák J., Svoboda P. (2021). Jump height norms in floorball. J Sports Sci."' in text
     assert 'data-doi="10.1234/abcd"' in text
+    assert "Uložit a platí" in text and "Uložit jako návrh" in text
+    assert "Test (přístroj)" in text                  # test ukazatele jde vybrat
 
     # bez zdroje, s průměrem bez SD a s věkem naopak neprojde
     text = client.post(url, _norm_data(key, source_citation="x", sd="", age_min="18", age_max="15"),
@@ -117,35 +119,71 @@ def test_norma_se_zalozi_se_zdrojem_upravi_a_smaze(org):
                        follow=True).content.decode()
     assert "Percentily musí růst" in text and not Norm.objects.exists()
 
-    # založení: ženy, národní úroveň; sedí na jednu sportovkyni
+    # založení: ženy, národní úroveň; „Uložit a platí“; sedí na jednu sportovkyni
     resp = client.post(url, _norm_data(key, sex="F", level="national", p10="24", p50="30", p90="36",
-                                       mean="30,5", sd="4,2"))
+                                       mean="30,5", sd="4,2", platna="1"))
     norm = Norm.objects.get()
-    assert resp.status_code == 302 and resp.url.endswith(f"#ukazatel-{key.pk}")
+    assert resp.status_code == 302
+    assert resp.url == reverse("norm_metric", args=[key.pk]) + "#platne"
     assert (norm.metric, norm.sex, norm.level, norm.mean, norm.sd, norm.sample_size) == (
         key, "F", "national", 30.5, 4.2, 120)
+    assert norm.status == Norm.Status.ACTIVE and norm.decided_by_name == ""
     assert norm.percentiles == {"10": 24.0, "50": 30.0, "90": 36.0}
     assert norm.source_doi == "10.1234/abcd" and norm.organization == org
-    text = client.get(reverse("norms_settings")).content.decode()
-    assert "sedí na 1" in text and "ženy, národní úroveň" in text and "30,5 ± 4,2" in text
+    text = client.get(resp.url).content.decode()
+    assert "sedí na 1" in text and "ženy · národní úroveň" in text and "30,5 ± 4,2" in text
     assert "percentily P10 24, P50 30, P90 36" in text
+    overview = client.get(reverse("norms_settings")).content.decode()
+    assert "ženy · národní úroveň" in overview and "30,5 ± 4,2" in overview
     # výběr normy ve zprávě: sedí na sportovkyni národní úrovně, ne na trénovaného muže
     woman, man = Subject.objects.order_by("code")
     assert find_norm(key, woman) == norm and find_norm(key, man) is None
 
-    # úprava: rozšířit na všechny; ukazatel se nemění; náhled sedí na 2
-    edit = reverse("norm_edit", args=[norm.pk])
-    page = client.get(edit)
-    assert page.status_code == 200 and page.context["fits"] == 1
-    client.post(edit, _norm_data(other, sex="", level="", mean="31", sd="4"))
+    # nová verze: rozšířit na všechny – stará zůstane v historii, nahrazení chce odůvodnění
+    new_version = url + f"?nahradit={norm.pk}"
+    page = client.get(new_version)
+    assert page.status_code == 200 and "Nová verze normy" in page.content.decode()
+    assert page.context["data"]["mean"] == "30.5" and page.context["data"]["sex"] == "F"
+    client.post(new_version, _norm_data(other, sex="", level="", mean="31", sd="4", platna="1",
+                                        nahradit=str(norm.pk), reason="větší studie"))
     norm.refresh_from_db()
-    assert norm.metric == key and norm.sex == "" and norm.mean == 31.0 and norm.percentiles == {}
-    assert client.get(edit).context["fits"] == 2
+    newer = Norm.objects.get(status=Norm.Status.ACTIVE)
+    assert newer.metric == key and newer.sex == "" and newer.mean == 31.0      # týž ukazatel
+    # nová verze nahradí normu, ze které vznikla, i se změněnou skupinou
+    assert norm.status == Norm.Status.REPLACED and norm.replaced_by == newer
+    assert newer.reason == "větší studie"
+    assert find_norm(key, woman) == newer and find_norm(key, man) == newer
+    # stejná skupina: nová verze starou nahradí
+    client.post(url + f"?nahradit={newer.pk}",
+                _norm_data(key, mean="32", sd="4", platna="1", nahradit=str(newer.pk),
+                           reason="oprava průměru podle zdroje"))
+    newer.refresh_from_db()
+    latest = Norm.objects.get(status=Norm.Status.ACTIVE, sex="")
+    assert newer.status == Norm.Status.REPLACED and newer.replaced_by == latest
+    assert latest.mean == 32.0 and latest.reason == "oprava průměru podle zdroje"
+    history = client.get(reverse("norm_metric", args=[key.pk])).content.decode()
+    assert "Historie" in history and "oprava průměru podle zdroje" in history
+
+    # oprava citace bez nové verze
+    edit = reverse("norm_edit", args=[latest.pk])
     assert lab.get(edit).status_code == 403
+    page = client.get(edit)
+    assert page.status_code == 200 and page.context["fits"] == 2
+    client.post(edit, {"source_citation": "Novák J. et al. (2021). Opravená citace výskoku.",
+                       "source_doi": "10.1234/abcd", "note": "doplněno"})
+    latest.refresh_from_db()
+    assert latest.source_citation.startswith("Novák J. et al. (2021). Opravená") and \
+        latest.note == "doplněno" and latest.mean == 32.0 and latest.status == Norm.Status.ACTIVE
     steps = {s["title"]: s for s in client.get(reverse("norms_settings")).context["steps"]}
     assert steps["Normy u klíčových ukazatelů"]["done"]
 
-    # smazání
-    assert lab.post(reverse("norm_delete", args=[norm.pk])).status_code == 403
-    resp = client.post(reverse("norm_delete", args=[norm.pk]), follow=True)
-    assert not Norm.objects.exists() and "je smazaná" in resp.content.decode()
+    # vyřazení: laborant nic, bez důvodu nejde, s důvodem zůstane v historii
+    metric_url = reverse("norm_metric", args=[key.pk])
+    assert lab.post(metric_url, {"akce": "vyradit", "zaznam": latest.pk,
+                                 "reason": "x"}).status_code == 403
+    text = client.post(metric_url, {"akce": "vyradit", "zaznam": latest.pk}, follow=True)
+    assert "Napište, proč normu vyřazujete" in text.content.decode()
+    client.post(metric_url, {"akce": "vyradit", "zaznam": latest.pk, "reason": "chybný protokol"})
+    latest.refresh_from_db()
+    assert latest.status == Norm.Status.RETIRED and latest.reason == "chybný protokol"
+    assert find_norm(key, man) is None and find_norm(key, woman) is None
