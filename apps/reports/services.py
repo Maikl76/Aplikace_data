@@ -346,13 +346,14 @@ def report_context(report) -> dict:
     # dlouhodobě: od začátku sezóny, osobní maximum, za 12 měsíců; cíle k datu měření
     context["long_term"] = results.long_term(session, norms=norms)
     context["season_phrase"] = compare.season_phrase(session.subject.sport)
+    context["season_shown"] = compare.has_season(session.subject.sport)
     # výchozí měření (začátek studie, před soustředěním) – sloupec v Vývoji v čase
     context["baseline_text"] = baseline.describe(session.subject, case="3")
     context["baseline_shown"] = any(r["compare"]["baseline"] for r in context["long_term"])
     goal_progress = goals_module.goals_for(session.subject, until=session.date, today=session.date)
     context["goals"] = [p for p in goal_progress if p.current is not None]
     goals_by = goals_module.by_metric(goal_progress)
-    season_from = compare.season_start(session.date, session.subject.sport)
+    season_from = compare.season_line(session.date, session.subject.sport)
 
     def goal_of(s):
         progress = goals_by.get(s["metric"].pk)

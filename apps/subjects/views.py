@@ -132,9 +132,10 @@ def subject_detail(request, pk):
         "sharings": sharings_list,
         "coaches": [_with_coach_label(c) for c in accounts.coaches(subject.organization)],
         "reports": subject.reports.order_by("-created_at")[:10],
-        # souhrn za období: výchozí od začátku sezóny (nebo rok zpět) do dneška
-        "period_from": (min(compare.season_start(timezone.localdate(), subject.sport),
-                            compare.months_before(timezone.localdate()))
+        # souhrn za období: výchozí od začátku sezóny (nebo rok zpět) do dneška;
+        # jiné zaměření sezónu nemá – rok zpět
+        "period_from": (min(compare.season_line(timezone.localdate(), subject.sport)
+                            or timezone.localdate(), compare.months_before(timezone.localdate()))
                         if measured else timezone.localdate()),
         "period_to": timezone.localdate(),
         "genetika": genetics.summary_for(subject, request.user),

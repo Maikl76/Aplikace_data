@@ -9,7 +9,7 @@ MDC – a vždy je napsaný slovy, ne jen barvou.
 from django.utils.safestring import mark_safe
 
 from .charts import both_themes, cz, qualifier_label, trend_chart
-from .compare import compare, season_start
+from .compare import compare, season_line
 from .queries import primary_metric_series
 
 VERDICTS = {
@@ -127,7 +127,7 @@ def trend_specs(subject, *, goals=None, reference=None) -> list:
         progress = goals.get(s["metric"].pk)
         goal = (progress.target if progress is not None
                 and s["qualifiers"]["side"] in ("B", "") else None)
-        since = season_start(s["points"][-1][0], subject.sport) if len(s["points"]) > 1 else None
+        since = season_line(s["points"][-1][0], subject.sport) if len(s["points"]) > 1 else None
         band = (reference.band_for(subject, s["metric"], s["qualifiers"])
                 if reference is not None else None)
         base = baseline_point(subject, s["points"])

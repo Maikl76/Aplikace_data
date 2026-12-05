@@ -10,7 +10,8 @@ dopočítá (`apps/analytics/compare.py`):
 
 - **od začátku sezóny** – změna proti prvnímu měření v této sezóně. Sezóna
   začíná měsícem nastaveným u sportu (Metodika testování → Zaměření a baterie →
-  *Sezóna začíná*); bez nastavení lednem. Je-li poslední měření v sezóně
+  *Sezóna začíná*); bez nastavení lednem. U jiného zaměření (rekreanti, skupiny
+  bez sportu) sezóna není a tohle srovnání se neukazuje. Je-li poslední měření v sezóně
   jediné, píše se „první měření v sezóně“;
 - **osobní maximum** (u ukazatelů, kde je lepší nižší hodnota, *rekord*) –
   nejlepší hodnota řady; poslední měření je „nové maximum“, „na úrovni

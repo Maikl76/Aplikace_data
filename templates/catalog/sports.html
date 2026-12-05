@@ -42,10 +42,11 @@
       <p class="text-xs text-muted mb-2">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika – odpovědnost přidělí správce v Kolegové → Přístup.{% endif %}</p>
       <form method="post" action="{% url 'sport_season' sport.pk %}" class="flex flex-wrap items-center gap-2 text-xs mb-3">
         {% csrf_token %}
-        <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění jen popisky (u sportovce „Sport“, nebo „Zaměření“).">
+        <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění popisky (u sportovce „Sport“, nebo „Zaměření“); jiné zaměření nemá sezónu.">
           <span class="text-muted">Druh</span>
           <select name="druh" class="input text-xs py-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}" {% if sport.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </label>
+        {% if sport.is_sport %}
         <label class="inline-flex items-center gap-1" title="Od tohoto měsíce se na kartě sportovce, v portálu i ve zprávě srovnává „od začátku sezóny“.">
           <span class="text-muted">Sezóna začíná</span>
           <select name="mesic" class="input text-xs py-1 w-auto">
@@ -53,6 +54,7 @@
             {% for n, name in months %}<option value="{{ n }}" {% if sport.season_start_month == n %}selected{% endif %}>v {{ name }}</option>{% endfor %}
           </select>
         </label>
+        {% else %}<span class="text-muted" data-bez-sezony title="Rekreanti a skupiny bez sportu sezónu nemají – na kartě, v portálu ani ve zprávě se srovnání od začátku sezóny neukazuje.">bez sezóny</span>{% endif %}
         <button type="submit" class="btn btn-sm">Uložit</button>
       </form>
       <div class="space-y-3">

@@ -116,14 +116,16 @@ def sport_season(request, sport_pk):
     from apps.analytics.compare import season_phrase
 
     sport = get_object_or_404(Sport.objects.for_user(request.user), pk=sport_pk)
-    raw = request.POST.get("mesic", "").strip()
-    try:
-        month = int(raw) if raw else None
-        if month is not None and not 1 <= month <= 12:
-            raise ValueError
-    except ValueError:
-        messages.error(request, "Měsíc začátku sezóny vyberte ze seznamu.")
-        return redirect("sport_list")
+    month = sport.season_start_month
+    if "mesic" in request.POST:      # jiné zaměření sezónu nemá – měsíc se u něj neposílá
+        raw = request.POST.get("mesic", "").strip()
+        try:
+            month = int(raw) if raw else None
+            if month is not None and not 1 <= month <= 12:
+                raise ValueError
+        except ValueError:
+            messages.error(request, "Měsíc začátku sezóny vyberte ze seznamu.")
+            return redirect("sport_list")
     kind = request.POST.get("druh") or sport.kind      # starší formulář druh neposílá
     if kind not in Sport.Kind.values:
         messages.error(request, "Druh vyberte ze seznamu.")
@@ -132,10 +134,13 @@ def sport_season(request, sport_pk):
     sport.season_start_month, sport.kind = month, kind
     sport.save(update_fields=["season_start_month", "kind", "updated_at"])
     record(request, AuditLog.Action.UPDATE, sport, sezona_od=month, druh=kind)
-    text = f"{sport.name}: sezóna začíná {season_phrase(sport, case='v')}."
-    if changed_kind:
-        text = (f"{sport.name} je teď {'sport' if sport.is_sport else 'jiné zaměření'}; "
-                f"sezóna začíná {season_phrase(sport, case='v')}.")
+    season = f"sezóna začíná {season_phrase(sport, case='v')}"
+    if sport.is_sport:
+        text = (f"{sport.name} je teď sport; {season}." if changed_kind
+                else f"{sport.name}: {season}.")
+    else:
+        text = (f"{sport.name} je teď jiné zaměření – srovnání od začátku sezóny se u něj "
+                "neukazuje." if changed_kind else f"{sport.name}: uloženo.")
     messages.success(request, text)
     return redirect(reverse("sport_list") + ("#sporty" if sport.is_sport else "#jina-zamereni"))
 

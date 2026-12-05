@@ -21,7 +21,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from apps.analytics import overview, queries
-from apps.analytics.compare import season_phrase
+from apps.analytics.compare import has_season, season_phrase
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role
 from apps.measurements import questionnaires
@@ -128,6 +128,7 @@ def subject(request, pk):
         "goals": goal_progress, "tests": _tests_text(sessions),
         "doporuceni": followup.latest_for_portal(subject, Audience.ATHLETE),
         "season_month": season_phrase(subject.sport, case="v") if subject.sport_id else "",
+        "season_shown": has_season(subject.sport),
         "trends": trends,
         "sessions": sessions,
         "reports": reports,
@@ -418,6 +419,7 @@ def coach_subject(request, pk):
         "goals": goal_progress, "tests": _tests_text(sessions),
         "doporuceni": followup.latest_for_portal(subject, Audience.COACH),
         "season_month": season_phrase(subject.sport, case="v") if subject.sport_id else "",
+        "season_shown": has_season(subject.sport),
         "trends": trends,
         "sessions": sessions, "reports": reports, "asymetrie": asymetrie,
         "asymetrie_session": posledni, "sharing": sharing,

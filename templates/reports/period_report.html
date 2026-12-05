@@ -58,7 +58,7 @@
   </table>
   <p class="vysvetlivka">Změna = poslední měření v období proti prvnímu; posuzuje se proti nejmenší
     detekovatelné změně (MDC) stejně jako ve zprávě z měření – změna menší než MDC je „v pásmu chyby
-    měření“. Nejlepší v období = nejlepší hodnota dne podle žádoucího směru ukazatele. Sezóna {{ season_phrase }}.</p>
+    měření“. Nejlepší v období = nejlepší hodnota dne podle žádoucího směru ukazatele.{% if season_shown %} Sezóna {{ season_phrase }}.{% endif %}</p>
   {% if metric_texts %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
       {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}

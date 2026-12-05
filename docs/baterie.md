@@ -17,10 +17,15 @@ zakládání (*Zaměření a baterie* → název + druh → *Přidat*) a jde zm�
 u zaměření (*Druh* → *Uložit*).
 
 Jiné zaměření funguje stejně jako sport: má baterii (i po kategoriích),
-normy, pravidla, týmy, metodika i rozsah účtu. Druh mění jen popisky – na
+normy, pravidla, týmy, metodika i rozsah účtu. Druh mění popisky – na
 kartě, ve zprávě a v genetické zprávě je u sportovce „Sport: florbal“, nebo
 „Zaměření: Kondice a zdraví“; ve formuláři sportovce jsou sporty a jiná
-zaměření ve dvou skupinách. Rekreační sportovec konkrétního sportu (např.
+zaměření ve dvou skupinách. **Jiné zaměření nemá sezónu**: u zaměření se
+nenastavuje začátek sezóny a srovnání *od začátku sezóny* se u jeho
+sportovců nepočítá ani neukazuje (dlaždice na kartě, portál, zpráva, text
+od AI, čára v grafu); zůstává srovnání proti minulému a výchozímu měření,
+osobní maximum a vývoj za 12 měsíců. Měsíc nastavený dřív u sportu se při
+přepnutí na jiné zaměření neztratí – vrátí se, když z něj bude zase sport. Rekreační sportovec konkrétního sportu (např.
 běžec) zaměření nepotřebuje: sport běh a úroveň *Rekreační*.
 
 Druh zaměření se přenáší s katalogem i s přenosem nastavení.

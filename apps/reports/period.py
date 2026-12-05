@@ -331,7 +331,7 @@ def context(report) -> dict:
     sessions = sessions_in(subject, date_from, date_to)
     progress = goals_module.goals_for(subject, until=date_to, today=date_to)
     rows = overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
-    season_from = compare.season_start(date_to, subject.sport)
+    season_from = compare.season_line(date_to, subject.sport)
     trends = [{
         "title": r["metric"].name, "label": r["label"], "unit": r["metric"].unit,
         "svg": svg.trend_svg(r["metric"], r["points"], norm=r["norm"],
@@ -361,4 +361,5 @@ def context(report) -> dict:
         "period_recommendations": recommendations_in(subject, date_from, date_to,
                                                      audience=report.audience),
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
+        "season_shown": compare.has_season(subject.sport),
     }

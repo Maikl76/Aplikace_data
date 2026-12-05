@@ -27,7 +27,8 @@ class Sport(OrgScopedModel):
     Zaměření sportovce: sport (florbal, tenis), nebo jiné zaměření bez sportu
     (kondice a zdraví, armádní testování) – pro rekreanty a skupiny, které
     nesportují závodně. Na zaměření se váže baterie testů, normy, pravidla,
-    týmy i rozsah účtu; druh mění jen to, jak se zaměření popíše.
+    týmy i rozsah účtu; druh mění popisky („Sport“ / „Zaměření“) a jiné
+    zaměření nemá sezónu (srovnání od začátku sezóny se u něj neukazuje).
     (Kódem se model jmenuje Sport – vznikl dřív než jiná zaměření.)
     """
 

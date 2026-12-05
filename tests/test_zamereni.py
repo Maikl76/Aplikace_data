@@ -6,6 +6,8 @@ Metodika testování a zaměření sportovce.
   popisky („Sport“ / „Zaměření“);
 - stránka Zaměření a baterie: zakládání s druhem, sporty a jiná zaměření zvlášť,
   změna druhu;
+- jiné zaměření nemá sezónu: srovnání od začátku sezóny se u něj nepočítá ani
+  neukazuje (karta, portál, zpráva, graf) a začátek sezóny se u něj nenastavuje;
 - sekce se jmenuje Metodika testování: položka menu je aktivní na všech jejích
   záložkách (i těch pod /nastaveni/), lišta záložek označí aktuální stránku;
 - přenos katalogu nese druh zaměření.
@@ -15,11 +17,14 @@ from datetime import date
 
 from django.urls import reverse
 
+from apps.analytics import compare
 from apps.catalog import transfer
-from apps.catalog.models import BatteryItem, Protocol, TestBattery
+from apps.catalog.models import BatteryItem, MetricDef, Protocol, TestBattery
+from apps.core.models import Role, User
 from apps.measurements.models import TestSession
 from apps.reports import services as report_services
 from apps.reports.models import Audience
+from apps.subjects import accounts
 from apps.subjects.models import Sport, Subject
 from tests.test_pristupy import _client, lab  # noqa: F401  (fixtura)
 from tests.test_tym import zmer
@@ -142,3 +147,71 @@ def test_prenos_katalogu_nese_druh_zamereni(lab):  # noqa: F811
     Sport.objects.filter(pk=focus.pk).delete()
     transfer.import_catalog(data)
     assert Sport.objects.get(code="kondice").kind == Sport.Kind.OTHER
+
+
+def test_jine_zamereni_nema_sezonu(lab):  # noqa: F811
+    focus, _ = _kondice(lab["org"])
+    florbal = lab["florbal"]
+    assert compare.has_season(florbal) and compare.has_season(None)        # bez zaměření = rok
+    assert not compare.has_season(focus)
+    assert compare.season_line(date(2026, 9, 1), focus) is None
+    assert compare.season_line(date(2026, 9, 1), florbal) == date(2026, 1, 1)
+    metric = MetricDef.objects.get(code="cmj_height")
+    points = [(date(2026, 3, 1), 30.0), (date(2026, 9, 1), 33.0)]
+    assert compare.compare(metric, points, sport=florbal)["season"]["delta"] == 3.0
+    cmp = compare.compare(metric, points, sport=focus)
+    assert cmp["season"] is None and not cmp["season_first"] and cmp["period"]
+    assert not compare.compare(metric, points[:1] + points[:1], sport=focus)["season_first"]
+
+    # zpráva: sloupec a vysvětlivka jen u sportu
+    flora, hana = lab["FTVS-0001"], lab["FTVS-0002"]
+    hana.sport = focus
+    hana.save(update_fields=["sport"])
+    for subject in (flora, hana):
+        zmer(subject, date(2026, 9, 1), "cmj_height", [33.0, 34.0])
+    html = {}
+    for subject in (flora, hana):
+        session = TestSession.objects.get(subject=subject, date=date(2026, 9, 1))
+        html[subject.code] = report_services.render_html(
+            report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH))
+    assert "<th>Od začátku sezóny</th>" in html["FTVS-0001"]
+    assert "Od začátku sezóny" not in html["FTVS-0002"]
+    assert "první měření v sezóně" not in html["FTVS-0002"]
+    assert "začátek sezóny" not in html["FTVS-0002"]                    # čára v grafu
+
+    # karta a portál trenéra
+    admin = _client(lab["admin"])
+    assert "od začátku sezóny <span" in admin.get(
+        reverse("subject_detail", args=[flora.pk])).content.decode()
+    assert "od začátku sezóny <span" not in admin.get(
+        reverse("subject_detail", args=[hana.pk])).content.decode()
+    coach = User.objects.create(username="trener", organization=lab["org"], role=Role.COACH)
+    for subject in (flora, hana):
+        accounts.start_sharing(subject, coach, by=lab["admin"])
+    trener = _client(coach)
+    assert "Od začátku sezóny" in trener.get(
+        reverse("coach_subject", args=[flora.pk])).content.decode()
+    assert "Od začátku sezóny" not in trener.get(
+        reverse("coach_subject", args=[hana.pk])).content.decode()
+
+
+def test_zacatek_sezony_jen_u_sportu(lab):  # noqa: F811
+    focus, _ = _kondice(lab["org"])
+    admin = _client(lab["admin"])
+    page = admin.get(reverse("sport_list")).content.decode()
+    card = page.split('data-zamereni="kondice"')[1].split("</section>")[0]
+    assert "data-bez-sezony" in card and 'name="mesic"' not in card
+    card = page.split('data-zamereni="florbal"')[1].split("</section>")[0]
+    assert 'name="mesic"' in card and "data-bez-sezony" not in card
+
+    # přepnutí na jiné zaměření měsíc nesmaže – vrátí se, když z něj bude zase sport
+    florbal = lab["florbal"]
+    admin.post(reverse("sport_season", args=[florbal.pk]), {"druh": "sport", "mesic": "9"})
+    admin.post(reverse("sport_season", args=[florbal.pk]), {"druh": "jine"})
+    florbal.refresh_from_db()
+    assert (florbal.kind, florbal.season_start_month) == ("jine", 9)
+    response = admin.post(reverse("sport_season", args=[florbal.pk]), {"druh": "sport"},
+                          follow=True)
+    florbal.refresh_from_db()
+    assert (florbal.kind, florbal.season_start_month) == ("sport", 9)
+    assert "Florbal je teď sport; sezóna začíná v září." in response.content.decode()

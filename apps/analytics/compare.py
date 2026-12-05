@@ -5,7 +5,8 @@ Dlaždice, zpráva i portál dosud srovnávaly jen s předchozím měřením (p�
 MDC) a s normou. Tady se k řadě hodnot jedné metriky dopočítá:
 
 * **od začátku sezóny** – změna proti prvnímu měření v sezóně (sezóna začíná
-  měsícem u sportu, bez něj lednem),
+  měsícem u sportu, bez něj lednem); jiné zaměření (rekreanti) sezónu nemá,
+  takže se u něj nepočítá ani neukazuje,
 * **osobní maximum** – nejlepší hodnota řady podle žádoucího směru a jak
   daleko od ní je poslední měření,
 * **vývoj za období** – změna za posledních 12 měsíců a počet měření,
@@ -34,6 +35,20 @@ def season_phrase(sport, *, case: str = "od") -> str:
     month = getattr(sport, "season_start_month", None) or 1
     return (f"v {MONTHS_LOCATIVE[month - 1]}" if case == "v"
             else f"od {MONTHS_GENITIVE[month - 1]}")
+
+
+def has_season(sport) -> bool:
+    """
+    Má zaměření sezónu? Sport ano (měsíc začátku u sportu, jinak leden); jiné
+    zaměření ne – srovnání od začátku sezóny se u něj nepočítá ani neukazuje.
+    Sportovec bez zaměření počítá jako dřív s kalendářním rokem.
+    """
+    return getattr(sport, "is_sport", True)
+
+
+def season_line(day: date, sport=None) -> date | None:
+    """Kde v grafu nakreslit začátek sezóny; jiné zaměření sezónu nemá (None)."""
+    return season_start(day, sport) if has_season(sport) else None
 
 
 def season_start(day: date, sport=None) -> date:
@@ -104,19 +119,20 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
     if len(points) < 2:
         return out
 
-    # od začátku sezóny
-    start = season_start(last_day, sport)
-    in_season = [p for p in points if p[0] >= start]
-    if len(in_season) >= 2:
-        first_day, first = in_season[0]
-        text, kind = change_verdict(metric, last - first)
-        out["season"] = {
-            "from": start, "date": first_day, "value": first, "value_txt": cz(first, d),
-            "delta": last - first, "delta_txt": signed(shown_delta(first), d),
-            "verdict": text, "kind": kind, "count": len(in_season),
-        }
-    else:
-        out["season_first"] = True
+    # od začátku sezóny (jen u zaměření se sezónou)
+    if has_season(sport):
+        start = season_start(last_day, sport)
+        in_season = [p for p in points if p[0] >= start]
+        if len(in_season) >= 2:
+            first_day, first = in_season[0]
+            text, kind = change_verdict(metric, last - first)
+            out["season"] = {
+                "from": start, "date": first_day, "value": first, "value_txt": cz(first, d),
+                "delta": last - first, "delta_txt": signed(shown_delta(first), d),
+                "verdict": text, "kind": kind, "count": len(in_season),
+            }
+        else:
+            out["season_first"] = True
 
     # osobní maximum (jen tam, kde má ukazatel směr)
     if metric.direction in (Direction.HIGHER, Direction.LOWER):
