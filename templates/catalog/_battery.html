@@ -30,7 +30,7 @@
                 hx-target="#baterie-{{ battery.pk }}" hx-swap="outerHTML">✕</button>
       </li>
     {% empty %}
-      <li class="text-sm text-muted px-2 py-1.5">Zatím žádné testy.</li>
+      <li class="text-sm px-2 py-1.5" style="color: var(--warn)" data-bez-testu>Zatím žádné testy – vyberte první v „Přidat test…“ níže; tím vznikne baterie.</li>
     {% endfor %}
   </ol>
   <form class="mt-2 flex gap-2" hx-post="{% url 'battery_item_add' battery.pk %}"

@@ -578,3 +578,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
   .postup-kroky.postup-od-md > .postup-krok + .postup-krok::after { transform: translate(-50%, -50%); }
 }
 #za-postupem { display: block; scroll-margin-top: 5rem; }
+
+/* Krok „Přidat testy“ skočí na kartu sportu nebo zaměření bez testů – karta se zvýrazní. */
+[data-zamereni] { scroll-margin-top: 5rem; }
+[data-zamereni]:target { box-shadow: 0 0 0 3px var(--accent); }

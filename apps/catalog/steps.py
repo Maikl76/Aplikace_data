@@ -102,12 +102,16 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
              "testujete.",
              url=reverse("sport_list") + ("#pridat-sport" if may_add else ""),
              button="Přidat" if may_add else "Zaměření"),
+        # Baterie vzniká na stejné stránce jako zaměření: přidáním testů na jeho kartě.
+        # Tlačítko proto skočí rovnou na první kartu bez testů (a ta se zvýrazní).
         step(2, "Baterie testů", bool(sports) and not without,
-             (f"{len(sports) - len(without)} z {len(sports)} sportů a zaměření má baterii; bez "
-              "ní se testovací den nepředvyplní." if sports else "Které testy se u sportu "
-                                                                 "a zaměření měří a v jakém "
-                                                                 "pořadí."),
-             url=reverse("test_list"), button="Sestavit baterie",
+             (f"Bez testů: {_names(without)}. Testy přidáte na kartě sportu nebo zaměření "
+              "(Přidat test…) – bez nich se testovací den nepředvyplní." if without else
+              "Každý sport i zaměření má v baterii testy." if sports else
+              "Ke každému sportu a zaměření přidáte testy – tím vznikne jeho baterie."),
+             url=(reverse("sport_list") + (f"#zamereni-{without[0].code}" if without
+                                           else "#sporty")) if sports else "",
+             button="Přidat testy" if without else "Upravit baterie",
              count=len(without) or None),
         step(3, "Klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],
              button=keys["button"], count=keys["count"]),

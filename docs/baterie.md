@@ -37,7 +37,9 @@ Baterie může být i pro **kategorii** (např. hokej – dorost); sportovec
 s touto kategorií dostane ji, ostatní baterii celého sportu nebo zaměření.
 Kategorie se nastavuje u sportovce (úprava údajů).
 
-- **Přidat test:** výběr pod baterií → Přidat.
+- **Přidat test:** výběr pod baterií → Přidat. Krok *Baterie testů* v postupu
+  nastavení (*Přidat testy*) skočí rovnou na první sport nebo zaměření, kterému
+  testy chybí; karta se zvýrazní.
 - **Pořadí:** šipky ↑ ↓.
 - **Odebrat:** ✕. Naměřená data zůstanou, změní se jen to, co se nabízí příště.
 - Nový sport nebo zaměření dostane rovnou prázdnou baterii.
