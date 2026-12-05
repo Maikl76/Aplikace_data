@@ -141,6 +141,27 @@ a připojí ke zdrojům karet. V seznamu je najdete hledáním podle štítku
 podle značky *karta GEN*. Vazba na kartu se počítá jako téma, takže knihovna
 takový článek nehlásí jako nepoužitý. Podrobně v `docs/genetika.md`.
 
+## Články k tenisu (a dalším sportům)
+
+Stejnou cestou přicházejí balíky literatury ke sportům, např.
+`katalog/clanky/tenis-1.json` (sborník TS1, první část – 20 prací:
+izokinetika ramene, biomechanika a rychlost podání, percepce, notační
+analýza). Metadata a abstrakty jsou z PubMedu; u prací, které v PubMedu
+nejsou (starší časopisy, disertace), z PDF – bez dohadovaných DOI.
+
+- `nacist_clanky` založí jen články, které v knihovně ještě nejsou, jako
+  **navržené** se štítkem `tenis`. Zařadit je musí správce – teprve zařazený
+  článek jde vybrat u normy nebo pravidla a dostane ho model.
+- Nový článek připojí ke sportu („sporty“ – Tenis), k ukazatelům a testům
+  katalogu („metriky“, „testy“ – např. izokinetika rotátorů ramene, rychlost
+  podání, CMJ, IMTP), pokud v aplikaci jsou. Sport, který v aplikaci chybí,
+  zůstane v textu populace. Existujícímu článku vazby nemění.
+- Vazba na ukazatel nebo test z článku dělá kandidáta pro *Navrhnout
+  z literatury* u norem a MDC daného ukazatele.
+- Hlavní zjištění a omezení balík nevyplňuje – doplní je kurátor, nebo
+  návrh AI v kroku 3 knihovny. PDF článků v repozitáři nejsou (licence); pro
+  interní potřebu je jde nahrát u článku ručně.
+
 ## Do budoucna
 
 Až bude článků stovky, dá se výběr k tématu doplnit sémantickým

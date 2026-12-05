@@ -43,10 +43,16 @@ def test_soubor_je_uplny_a_bez_duplicit():
                         "rs4988235", "rs8192678", "rs1049434", "rs7903146"}
 
 
+def _all_articles() -> int:
+    """Články ze všech souborů složky (genetika, tenis, …)."""
+    return sum(len(json.loads(path.read_text(encoding="utf-8"))["clanky"])
+               for path in SOUBOR.parent.glob("*.json"))
+
+
 def test_nacteni_je_navrzene_a_jednorazove(db):
     call_command("nacist_clanky", verbosity=0)
     n = Article.objects.count()
-    assert n == len(_data()["clanky"])
+    assert n == _all_articles()
     assert set(Article.objects.values_list("status", flat=True)) == {Article.Status.SUGGESTED}
     guest = Article.objects.get(pmid="29509641")
     assert guest.doi == "10.1249/MSS.0000000000001596" and guest.year == 2018

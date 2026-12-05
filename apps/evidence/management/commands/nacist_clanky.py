@@ -1,15 +1,17 @@
 """
-Články ke genovým kartám ze souborů katalog/clanky/*.json.
+Články z repozitáře – soubory katalog/clanky/*.json (genetika, tenis, …).
 
-Studie citované v genových kartách (a několik doplňkových, které karty
-výslovně postrádají) připravené mimo aplikaci: DOI, PMID, název, autoři,
-abstrakt, navržené hlavní zjištění pro praxi, omezení, populace a úroveň
+Studie připravené mimo aplikaci: DOI, PMID, název, autoři, abstrakt,
+případně navržené hlavní zjištění pro praxi, omezení, populace a úroveň
 evidence. Příkaz běží při každé aktualizaci (spustit.bat,
 deploy/pa-update.sh): založí jen články, které v knihovně ještě nejsou
-(podle DOI, PMID, nebo názvu a roku), nic nepřepisuje, a připojí je ke
-zdrojům a důkazům karet, které na ně odkazují a článek zatím nemají.
-Články vznikají jako „navržené“ – zařazuje je správce v knihovně, až texty
-zkontroluje; model dostane jen zařazené.
+(podle DOI, PMID, nebo názvu a roku), nic nepřepisuje. Nový článek připojí
+ke sportům („sporty“: názvy nebo kódy), ukazatelům („metriky“) a testům
+(„testy“: kódy katalogu), které v aplikaci jsou – u existujícího článku
+vazby nemění (mohl je upravit kurátor). Genetické články připojí ke zdrojům
+a důkazům karet, které na ně odkazují a článek zatím nemají. Články vznikají
+jako „navržené“ – zařazuje je správce v knihovně, až texty zkontroluje;
+model dostane jen zařazené.
 """
 
 import json
@@ -64,11 +66,45 @@ def link_cards(article, refs: list[dict]) -> int:
     return linked
 
 
+def link_topics(article, item: dict) -> int:
+    """
+    Nový článek připojí ke sportům, ukazatelům a testům, které v aplikaci jsou.
+    Sport, který tu není, zůstane v textu populace („jiný sport“).
+    """
+    from django.db.models import Q
+
+    from apps.catalog.models import MetricDef, Protocol
+    from apps.subjects.models import Sport
+
+    linked = 0
+    names = [str(s).strip() for s in item.get("sporty") or [] if str(s).strip()]
+    if names:
+        query = Q()
+        for name in names:
+            query |= Q(name__iexact=name) | Q(code__iexact=name)
+        sports = list(Sport.objects.filter(query))
+        if sports:
+            article.sports.add(*sports)
+            linked += len(sports)
+        elif not article.population_sport:
+            article.population_sport = ", ".join(names)[:120]
+            article.save(update_fields=["population_sport", "updated_at"])
+    if codes := [c for c in item.get("metriky") or [] if c]:
+        metrics = list(MetricDef.objects.filter(code__in=codes))
+        article.metrics.add(*metrics)
+        linked += len(metrics)
+    if codes := [c for c in item.get("testy") or [] if c]:
+        protocols = list(Protocol.objects.filter(code__in=codes))
+        article.protocols.add(*protocols)
+        linked += len(protocols)
+    return linked
+
+
 @transaction.atomic
 def load_file(data: dict) -> dict:
     if data.get("format") != FORMAT:
         raise ValueError(f"Neznámý formát souboru ({data.get('format')!r}).")
-    counts = {"nove": 0, "existujici": 0, "vazby": 0}
+    counts = {"nove": 0, "existujici": 0, "vazby": 0, "temata": 0}
     levels = set(EvidenceLevel.values)
     for item in data.get("clanky", []):
         if not item.get("title"):
@@ -81,6 +117,7 @@ def load_file(data: dict) -> dict:
             values["pmid"] = str(values.get("pmid") or "")
             article = Article.objects.create(status=Article.Status.SUGGESTED, **values)
             counts["nove"] += 1
+            counts["temata"] += link_topics(article, item)
         else:
             counts["existujici"] += 1
         counts["vazby"] += link_cards(article, item.get("karty", []))
@@ -88,8 +125,8 @@ def load_file(data: dict) -> dict:
 
 
 class Command(BaseCommand):
-    help = ("Načte články ke genovým kartám z katalog/clanky/*.json – jen chybějící, nic "
-            "nepřepisuje – a připojí je ke zdrojům karet.")
+    help = ("Načte články z katalog/clanky/*.json – jen chybějící, nic nepřepisuje – a připojí "
+            "je ke sportům, ukazatelům, testům a zdrojům genových karet.")
 
     def add_arguments(self, parser):
         parser.add_argument("--slozka", default=str(FOLDER))
@@ -106,4 +143,5 @@ class Command(BaseCommand):
             except (ValueError, KeyError) as exc:
                 raise CommandError(f"{path.name}: {exc}") from exc
             self.stdout.write(f"{path.name}: nových článků {counts['nove']}, už v knihovně "
-                              f"{counts['existujici']}, nových vazeb na karty {counts['vazby']}")
+                              f"{counts['existujici']}, nových vazeb na karty {counts['vazby']}, "
+                              f"na sporty, ukazatele a testy {counts['temata']}")

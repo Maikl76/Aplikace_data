@@ -1,0 +1,721 @@
+{
+ "format": "clanky/1",
+ "popis": "Tenis – sborník TS1 (první část): 20 prací k testování tenistů – izokinetika ramene, biomechanika a rychlost podání, percepce, notační analýza. Metadata a abstrakty z PubMedu, u prací mimo PubMed z PDF. Sport Tenis a vazby na ukazatele a testy katalogu (izokinetika ramene, rychlost podání, CMJ, IMTP). Hlavní zjištění a omezení doplní kurátor (nebo návrh AI v knihovně) – články vznikají jako navržené, zařazuje je správce po kontrole. Načítá příkaz nacist_clanky.",
+ "clanky": [
+  {
+   "doi": "",
+   "pmid": "",
+   "title": "A total arm strength isokinetic profile of highly skilled tennis players",
+   "authors": "Ellenbecker TS",
+   "journal": "Isokinetics and Exercise Science",
+   "year": 1991,
+   "abstract": "The purpose of this study was to determine whether significant strength differences exist between the dominant and nondominant arms of highly skilled tennis players. The relationship of this strength to the speed of a maximal effort tennis serve was also studied. Isokinetic testing of 22 highly skilled male tennis players was done using a Cybex II dynamometer and a Discipline RTD computerized data reduction system. Tests were conducted bilaterally for shoulder internal/external rotation, flexion/extension, forearm pronation/supination, and wrist flexion/extension. Speeds of 90, 210, and 300 deg/sec were used. Initial postimpact ball velocity of 15 maximal tennis serves was measured by a CMI radar gun and RCA video camera. Significantly greater (p < .005) isokinetic strength was found in the dominant arm for shoulder internal rotation and flexion, as well as wrist flexion and forearm pronation. Shoulder extension and wrist extension were also stronger (p < .001) on the dominant arm. No differences were found between extremities for shoulder external rotation and forearm supination. Mean postimpact ball velocity measured by a radar gun was 107.8 ± 6.3 miles per hour and did not significantly correlate with any pattern of isokinetically measured strength. Postimpact ball velocity measured by video digitizing was 117.3 ± 10.4 miles per hour. Results from this investigation show greater dominant arm isokinetic muscular strength, as well as specific ratios of muscle strength surrounding joints of the upper extremity. These strength data did not correlate with the speed of a maximal effort tennis serve. These data are important for design of muscle conditioning and rehabilitation programs for athletes in unilaterally dominant upper extremity sports.",
+   "url": "",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "izokinetika",
+    "rameno",
+    "předloktí",
+    "zápěstí",
+    "dominance",
+    "podání"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "shoulder_ir_torque",
+    "shoulder_er_torque",
+    "ir_er_ratio",
+    "serve_speed"
+   ],
+   "testy": [
+    "iso_shoulder",
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "vysoce výkonnostní hráči",
+   "sample_size": 22,
+   "curator_note": "Sborník TS1 (tenis), s. 1–13 PDF. Údaje a abstrakt z PDF (Isokinetics and Exercise Science 1991, 1(1):9–21); v PubMedu není."
+  },
+  {
+   "doi": "10.1177/036354659402200604",
+   "pmid": "7856797",
+   "title": "Upper extremity physical factors affecting tennis serve velocity",
+   "authors": "Cohen DB, Mont MA, Campbell KR, Vogelstein BN, Loewy JW",
+   "journal": "Am J Sports Med",
+   "year": 1994,
+   "abstract": "Forty tournament-level tennis players with expert serve technique volunteered to have their serve evaluated to determine relationships between anthropometric data, extremity strength, and functional serve velocity. All players underwent a complete physical examination, a video taped serve analysis, a radar measurement of serve velocity, and a series of upper extremity strength measurements. Statistical analysis was performed to determine which factors were related to serve velocity. Statistically significant relationships were found between serve velocity and several flexibility measurements including increased dominant wrist flexion (P < 0.05), increased dominant shoulder flexion (P < 0.05), and increased dominant shoulder internal rotation at 0 degrees of abduction (P < 0.05). Several strength measurements were also related to serve velocity including elbow extension torque production (P < 0.01) and the ratios of internal to external rotational torque production for both low- and high-speed measurements (P < 0.01 concentrically and P < 0.05 eccentrically). These findings relate strength and flexibility to serve velocity, suggesting that it may be possible to increase a tennis player's serve velocity through specifically directed muscular strengthening or stretching regimens. However, prospective studies must be undertaken to demonstrate these possibilities.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/7856797/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "rychlost podání",
+    "flexibilita",
+    "izokinetika",
+    "rameno"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "shoulder_ir_torque",
+    "shoulder_er_torque",
+    "ir_er_ratio",
+    "serve_speed"
+   ],
+   "testy": [
+    "iso_shoulder",
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "turnajová úroveň",
+   "sample_size": 40,
+   "curator_note": "Sborník TS1 (tenis), s. 14–18 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1177/036354658801600112",
+   "pmid": "3344883",
+   "title": "Concentric versus eccentric isokinetic strengthening of the rotator cuff. Objective data versus functional test",
+   "authors": "Ellenbecker TS, Davies GJ, Rowinski MJ",
+   "journal": "Am J Sports Med",
+   "year": 1988,
+   "abstract": "Twenty-two male and female college varsity tennis players trained for 6 weeks, one group using eccentric isokinetic internal and external shoulder rotation, and the second group using concentric isokinetic internal and external shoulder rotation. Subjects pretested and posttested both concentrically and eccentrically, so that training overflow and specificity could be examined. Three maximally hit tennis serves made before and after training, which were analyzed by high speed cinematography to obtain ball velocity, served as a functional performance measurement. Statistical analysis of peak torque (newton meters) and peak torque to body weight ratio have revealed significant concentric strength gains (P less than 0.005) in the concentric as well as the eccentric training groups. Eccentric strength gains were demonstrated by the concentric training group at selected speeds (P less than 0.05 and P less than 0.005) but were not generated in the eccentric group at the P less than 0.05 significance level. Functional test analysis shows an increase in maximal serve velocity at a significance level of P less than 0.005 in the concentric training group, with no significant (P greater than 0.01) increases in the eccentric group.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/3344883/",
+   "evidence_level": "",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "izokinetika",
+    "trénink",
+    "excentrická",
+    "koncentrická",
+    "rotátorová manžeta",
+    "rychlost podání"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "shoulder_ir_torque",
+    "shoulder_er_torque",
+    "serve_speed"
+   ],
+   "testy": [
+    "iso_shoulder",
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "univerzitní hráči",
+   "sample_size": 22,
+   "curator_note": "Sborník TS1 (tenis), s. 19–24 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.2519/jospt.1999.29.5.275",
+   "pmid": "10342564",
+   "title": "Testing isokinetic muscular fatigue of shoulder internal and external rotation in elite junior tennis players",
+   "authors": "Ellenbecker TS, Roetert EP",
+   "journal": "J Orthop Sports Phys Ther",
+   "year": 1999,
+   "abstract": "Study design: Single group, post-test only descriptive analysis of isokinetically measured shoulder internal and external rotation muscular fatigue.\n\nObjectives: To determine whether differences in isokinetically measured muscular fatigue exist between shoulder external (ER) and internal rotation (IR) and between the dominant (DOM) and nondominant (NDOM) extremity in elite junior tennis players.\n\nBackground: The importance of the rotator cuff in stabilizing the humeral head during repetitive athletic overhead motions has been identified in biomechanical investigations. The application of exercise to improve muscular function of the shoulder and prevent injury is a common practice in physical therapy, but shoulder fatigue in tennis players has received little attention in the literature.\n\nMethods and measures: Seventy-two elite junior tennis players (ages 12 to 18) underwent bilateral isokinetic testing with 90 degrees of glenohumeral joint abduction. A muscular fatigue protocol consisting of 20 maximal-effort concentric contractions of ER and IR was used to measure muscular fatigue at 300 degrees/s. A relative fatigue ratio was calculated by dividing the work in the last 10 repetitions by the work in the first 10 repetitions. Higher fatigue ratios indicate improved muscular fatigue resistance. A 2x2 ANOVA was used to assess differences in fatigue in DOM versus NDOM arm, and in IR versus ER.\n\nResults: Relative muscular fatigue ratios for ER and IR were 69.1+/-15.3% and 82.93+/-14.81% for the DOM extremity, respectively. In the NDOM extremity, ER and IR fatigue ratios were 71.13+/-15.07% and 83.9+/-16.5%, respectively. These results indicate significant differences between the fatigue ratios for ER and IR. No significant difference between extremities in either ER or IR relative fatigue ratios was found.\n\nConclusions: These data have implications for rehabilitation and conditioning of the rotator cuff musculature.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/10342564/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "izokinetika",
+    "únava",
+    "rameno",
+    "junioři"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "shoulder_ir_torque",
+    "shoulder_er_torque"
+   ],
+   "testy": [
+    "iso_shoulder"
+   ],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": 12,
+   "population_age_max": 18,
+   "population_level": "elitní junioři",
+   "sample_size": 72,
+   "curator_note": "Sborník TS1 (tenis), s. 25–31 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1016/s1440-2440(03)80009-9",
+   "pmid": "12801211",
+   "title": "Age specific isokinetic glenohumeral internal and external rotation strength in elite junior tennis players",
+   "authors": "Ellenbecker T, Roetert EP",
+   "journal": "J Sci Med Sport",
+   "year": 2003,
+   "abstract": "The high incidence of overuse shoulder injuries in elite junior tennis players is often attributed to both the high repetitive stresses inherent in the game, as well as muscular imbalances in the humeral rotators. The purpose of this study was to isokinetically measure concentric glenohumeral joint internal and external rotation strength, to develop a bilateral descriptive profile in elite junior tennis players across two age ranges. One hundred forty seven elite junior players between the ages of 12 and 21 were bilaterally tested on a Cybex isokinetic dynamometer with 90 degrees of abduction. Players were analysed in two groups (12-17 and 18-21 years of age), using isokinetic variables of peak torque and work relative to body weight. Data analysis consisted of ANOVAs, with dependent t-tests used for post-hoc testing where main effect differences were identified. Results indicated no significant main effect difference in the isokinetic relative parameters between the two age groups (p > .01). Significantly greater (p < .001) dominant arm internal rotation was measured in both groups for both males and females, with no significant difference in external rotation strength measured between extremities in either age group. These data show specific adaptations in shoulder strength and identify a relative muscular imbalance between the internal and external rotators on the dominant arm of elite junior tennis players. Normative data presented in this study can assist clinicians and researchers in interpreting isokinetic test results in elite junior tennis players.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/12801211/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "izokinetika",
+    "rameno",
+    "junioři",
+    "referenční hodnoty"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "shoulder_ir_torque",
+    "shoulder_er_torque",
+    "ir_er_ratio"
+   ],
+   "testy": [
+    "iso_shoulder"
+   ],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": 12,
+   "population_age_max": 21,
+   "population_level": "elitní junioři",
+   "sample_size": 147,
+   "curator_note": "Sborník TS1 (tenis), s. 32–40 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1136/bjsm.2005.023150",
+   "pmid": "16632567",
+   "title": "Biomechanics and tennis",
+   "authors": "Elliott B",
+   "journal": "Br J Sports Med",
+   "year": 2006,
+   "abstract": "Success in tennis requires a mix of player talent, good coaching, appropriate equipment, and an understanding of those aspects of sport science pertinent to the game. This paper outlines the role that biomechanics plays in player development from sport science and sport medicine perspectives. Biomechanics is a key area in player development because all strokes have a fundamental mechanical structure and sports injuries primarily have a mechanical cause.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/16632567/",
+   "evidence_level": "expert",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "biomechanika",
+    "přehled",
+    "údery",
+    "prevence zranění"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "",
+   "sample_size": null,
+   "curator_note": "Sborník TS1 (tenis), s. 41–45 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1249/mss.0b013e31815c6d61",
+   "pmid": "18202570",
+   "title": "Lower-limb coordination and shoulder joint mechanics in the tennis serve",
+   "authors": "Reid M, Elliott B, Alderson J",
+   "journal": "Med Sci Sports Exerc",
+   "year": 2008,
+   "abstract": "Purpose: To examine the relationship between variable lower-limb coordination and shoulder joint kinetics and kinematics in the high-performance flat first serve in tennis.\n\nMethods: Three-dimensional data describing three flat serve (FS) techniques, each executed with varying lower-limb involvement: foot-up (FU), foot-back (FB), and minimal leg drive (ARM), as performed by 12 high-performance male players were recorded using a 12-camera Vicon MX motion analysis system operating at 250 Hz. A discriminant analysis determined the lower-limb kinematics that distinguished serve technique, and by extension, leg drive. A total of 18 one-way ANOVA ascertained statistically significant differences in the kinematic and kinetic variables considered to relate to or represent shoulder joint loading in FU, FB, and ARM serves.\n\nResults: The lower-limb kinematics shown to best discriminate between service techniques were range of rear and front knee joint extension, and peak angular velocity of rear knee joint extension. The forward swings of the FU (43.6 +/- 3.0 m.s(-1), P < 0.05) and FB (42.6 +/- 3.1 m.s(-1), P < 0.05) techniques were characterized by higher peak racket speeds than those generated in the ARM (39.4 +/- 3.4 m.s(-1)) serve. Regardless of stance and leg drive, similar pre- and post-impact shoulder joint kinetics were developed.\n\nConclusion: Knowledge of a server's range of front and rear knee joint extension as well as his/her peak angular velocity of rear knee joint extension is sufficient to ascertain the stance and quality of leg drive used. When facilitated by a leg drive, high-performance players generate similar resultant pre-impact racket velocities independent of stance. With no leg drive, players develop lower resultant racket velocities. Comparable shoulder joint kinetics, however, evolved from the differential lower-limb mechanics that characterized the FU, FB, and ARM techniques.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/18202570/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "biomechanika",
+    "dolní končetiny",
+    "zatížení ramene"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "vysoce výkonnostní hráči",
+   "sample_size": 12,
+   "curator_note": "Sborník TS1 (tenis), s. 46–54 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "",
+   "pmid": "",
+   "title": "A three-dimensional cinematographic analysis of the tennis serve",
+   "authors": "Elliott B, Marsh T, Blanksby B",
+   "journal": "International Journal of Sport Biomechanics",
+   "year": 1986,
+   "abstract": "Three-dimensional (3-D) high-speed photography was used to record the tennis service actions of eight elite tennis players. The direct linear transformation (DLT) method was used for 3-D space reconstruction from 2-D images recorded from laterally placed cameras operating at 200 fps. Seven of the eight subjects initially positioned their center of gravity toward the front foot during the stance phase. When the elbow reached 90° in the backswing, the knees of the eight subjects were at or near their maximum attained flexion, and the upper arm was an extension of a line joining both shoulder joints. A mean maximum vertical shoulder velocity of 1.7 m·s⁻¹ during the leg drive produced a force at the shoulder that was eccentric to the racket-limb, thus causing a downward rotation of this limb as measured by a mean velocity of the racket of −5.8 m·s⁻¹ down the back. This leg drive increased the angular displacement of the loop and therefore provided a greater distance over which the racket could be accelerated for impact. All subjects swung the racket up to the ball, and all but one hit the ball with the racket angled slightly backward (M = 93.9°). An effective summation of body segments was apparent because resultant linear velocities showed an increase as the more distal segment endpoint approached impact, although all subjects decelerated the racket immediately prior to impact. Mean resultant ball velocities of 34.4 m·s⁻¹ for the female subjects and 42.4 m·s⁻¹ for the male subjects were achieved.",
+   "url": "",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "biomechanika",
+    "kinematika 3D"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "elitní hráči",
+   "sample_size": 8,
+   "curator_note": "Sborník TS1 (tenis), s. 55–66 PDF. Údaje a abstrakt z PDF (International Journal of Sport Biomechanics 1986, 2:260–271); v PubMedu není."
+  },
+  {
+   "doi": "",
+   "pmid": "",
+   "title": "Contributions of upper limb segment rotations during the power serve in tennis",
+   "authors": "Elliott BC, Marshall RN, Noffal GJ",
+   "journal": "Journal of Applied Biomechanics",
+   "year": 1995,
+   "abstract": "In the high-velocity tennis serve, the contributions that the upper limb segments' anatomical rotations make to racket head speed at impact depend on both their angular velocity and the instantaneous position of the racket with respect to the segments' axes of rotation. Eleven high-performance tennis players were filmed at a nominal rate of 200 Hz by three Photosonics cameras while hitting a high-velocity serve. The three-dimensional (3-D) displacement histories of 11 selected landmarks were then calculated using the direct linear transformation approach, and 3-D individual segment rotations for the upper limb were calculated using vector equations (Sprigings, Marshall, Elliott, & Jennings, 1994). The major contributors to the mean linear velocity of the center of the racket head of 31.0 m·s⁻¹ at impact were internal rotation of the upper arm (54.2%), flexion of the hand (31.0%), horizontal flexion and abduction of the upper arm (12.9%), and racket shoulder linear velocity (9.7%). Forearm extension at the elbow joint played a negative role (−14.4%) and reduced the forward velocity of the center of the racket at impact.",
+   "url": "",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "biomechanika",
+    "horní končetina",
+    "rychlost rakety"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "vysoce výkonnostní hráči",
+   "sample_size": 11,
+   "curator_note": "Sborník TS1 (tenis), s. 68–77 PDF. Údaje a abstrakt z PDF (Journal of Applied Biomechanics 1995, 11:433–442); v PubMedu není."
+  },
+  {
+   "doi": "10.1371/journal.pone.0252650",
+   "pmid": "34292954",
+   "title": "Kinematic characteristics of the tennis serve from the ad and deuce court service positions in elite junior players",
+   "authors": "Fett J, Oberschelp N, Vuong JL, Wiewelhove T, Ferrauti A",
+   "journal": "PLoS One",
+   "year": 2021,
+   "abstract": "Purpose: According to the official rules of the International Tennis Federation, players have to serve alternately from two different positions: the deuce (right, D) and the ad court (left, AD) side. This study aimed to compare body and ball kinematics of flat serves from both service sides.\n\nMethods: In a controlled, semi-court laboratory setting, 14 elite male junior players served eight flat first serves to a target field directed to the receiver's body from both service positions in a matched and counterbalanced order. An 8-camera-Vicon-System was used to capture the 3D-landmark trajectories.\n\nResults: The mean service velocity was found to be similar on both sides (D: 151.4 ± 19.8 vs. AD: 150.5 ± 19.4 km/h), while multiple characteristics of the serve and ball kinematics differed significantly (p < .05). At starting, the front-foot angle relative to the baseline (D: 39.7±17.6° vs. AD: 31.1±17.4°) and lateral distance between the feet (D: 16.3 ± 12.9 cm vs. AD: 26.2 ± 11.9 cm) were significantly different. During the service, upper torso range of motion from maximum clockwise rotation until impact was significantly greater on the deuce court (D: 130.5 ± 19.8° vs. AD: 126.7 ± 21.1°). This was especially pronounced in foot-back technique players. Further, differences in the lateral ball impact location (D: 30.0 ± 24.1 cm vs. AD: 10.3 ± 23.3 cm) were observed.\n\nConclusions: Changing the service side affects the serve and ball kinematics in elite junior tennis players. Our results underline biomechanical differences regarding the starting position (feet and upper torso) as well as the movement and ball kinematics which could be relevant for skill acquisition, injury prevention and performance enhancement.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/34292954/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "kinematika",
+    "junioři",
+    "rychlost podání"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "elitní junioři",
+   "sample_size": 14,
+   "curator_note": "Sborník TS1 (tenis), s. 78–91 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1080/14763141.2018.1461915",
+   "pmid": "29768090",
+   "title": "Kinematic differences in upper limb joints between flat and topspin forehand drives in competitive male tennis players",
+   "authors": "Genevois C, Reid M, Creveaux T, Rogowski I",
+   "journal": "Sports Biomech",
+   "year": 2020,
+   "abstract": "The topspin tennis forehand drive has become a feature of modern game; yet, as compared to the serve, there has been little research analysing its kinematics. This is surprising given that there is considerably more variation in the execution of the topspin forehand. Our study is the first to examine the amplitude of upper limb joint rotations that produce topspin in the forehand drives of 14 male competitive tennis players using video-based motion analysis. Humerothoracic abduction (-)/adduction (+), extension (-) /flexion (+), and external (-)/internal (+) rotation, elbow extension (-) /flexion (+) and forearm supination (-)/pronation (+), wrist extension (-)/flexion (+) and ulnar (-)/radial (-) deviation were computed. Our findings revealed that the generation of topspin demanded more humeral extension and forearm pronation but less humeral internal rotation angular displacement during the forwardswing. The follow-through phase of the topspin shot was characterised by greater humeral internal rotation and forearm pronation, and reduced humeral horizontal adduction when compared to the flat shot. This study provides practitioners with a better understanding of the upper limb kinematics associated with the topspin tennis forehand drive production to help guide skill acquisition interventions and physical training.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/29768090/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "forhend",
+    "topspin",
+    "kinematika",
+    "horní končetina"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "závodní hráči",
+   "sample_size": 14,
+   "curator_note": "Sborník TS1 (tenis), s. 92–107 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1080/14763141.2016.1179337",
+   "pmid": "27240200",
+   "title": "Now you see, now you don't … the influence of visual occlusion on racket and ball kinematics in the tennis serve",
+   "authors": "Giblin G, Whiteside D, Reid M",
+   "journal": "Sports Biomech",
+   "year": 2017,
+   "abstract": "The serve is considered amongst the most important strokes in tennis. Not surprisingly, the development of a mechanically consistent and proficient serve is paramount. Correspondingly, drills that involve players serving with their eyes closed are thought to promote mechanical consistency. The purpose of this study was therefore to contrast the effect of the removal of visual feedback on ball and racket kinematics in the serve. A 10-camera 500-Hz VICON MX motion analysis system recorded the service actions of eight elite young players as they performed three serves with eyes open and three serves with eyes closed. Removal of vision resulted in considerable differences in both racket and ball kinematics, with players failing to make contact on 16 of 24 serves. Temporally, the preparation phase was significantly shorter with eyes closed. Spatially, the ball was located 6.5 cm further to the right at zenith, and 13 cm higher at impact with eyes closed. These results highlight that the serve is not entirely pre-programmable, and that visual feedback is critical to the spatiotemporal regulation of the serve. In turn, coaches need to be aware of the implications of modifying visual feedback in serve, and ensure that the consequence is congruent with their intent.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/27240200/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "zrak",
+    "kinematika",
+    "nadhoz"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "elitní mladí hráči",
+   "sample_size": 8,
+   "curator_note": "Sborník TS1 (tenis), s. 108–118 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1080/02640410400022045",
+   "pmid": "16368612",
+   "title": "Contributions of joint rotations to racquet speed in the tennis serve",
+   "authors": "Gordon BJ, Dapena J",
+   "journal": "J Sports Sci",
+   "year": 2006,
+   "abstract": "The purpose of this study was to measure the contributions of the motions of body segments and joints to racquet head speed during the tennis serve. Nine experienced male players were studied using three-dimensional film analysis. Upper arm twist orientations were calculated with two alternative methods using joint centres and skin-attached markers. The results showed that skin-attached markers could not be used to calculate accurate upper arm twist orientations due to skin movement, and that the use of joint centres produced errors of more than 20 degrees in the upper arm twist orientation when the computed elbow flexion/extension angle exceeded 135 degrees in the final 0.03 s before impact. When there were large errors in the upper arm twist orientation, it was impossible to obtain accurate data for shoulder or elbow joint rotations about any axis. Considering only the contributors that could be measured within our standards of acceptable error, the approximate sequential order of main contributors to racquet speed between maximum knee flexion and impact was: shoulder external rotation, wrist extension, twist rotation of the lower trunk, twist rotation of the upper trunk relative to the lower trunk, shoulder abduction, elbow extension, ulnar deviation rotation, a second twist rotation of the upper trunk relative to the lower trunk, and wrist flexion. The elbow extension and wrist flexion contributions were especially large. Forearm pronation made a brief negative contribution. Computed contributions of shoulder internal rotation, elbow extension and forearm pronation within the final 0.03 s before impact were questionable due to the large degree of elbow extension. Near impact, the combined contribution of shoulder flexion/extension and abduction/adduction rotations to racquet speed was negligible.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/16368612/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "biomechanika",
+    "rychlost rakety"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "zkušení hráči",
+   "sample_size": 9,
+   "curator_note": "Sborník TS1 (tenis), s. 119–138 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "",
+   "pmid": "",
+   "title": "Expertise differences in preparing to return a tennis serve: a visual information processing approach",
+   "authors": "Goulet C, Bard C, Fleury M",
+   "journal": "Journal of Sport & Exercise Psychology",
+   "year": 1989,
+   "abstract": "Two experiments were conducted to analyze the performance of expert and novice tennis players. For testing purposes, 16-mm films were used. Subjects in both studies had to identify the type of serve presented (flat, top-spin, sliced). In Experiment 1, visual search patterns were investigated. During the ritual phase, experts focus on the shoulder/trunk areas whereas novices concentrate their search around the head of the server. During the execution phase, experts concentrate on the racquet whereas novices use more cues. Using the technique of temporal visual occlusion, the speed and accuracy of decisional processes were investigated in a second study. Results showed that expert players select valuable information during the preparatory phase and during the first part of the execution phase. Novices must see the ritual phase until ball/racquet impact to be as accurate. Results emphasize the importance of combining sampling of eye movement and behavior parameters to sharpen our understanding of the perceptual processes underlying motor sport performance.",
+   "url": "",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "percepce",
+    "return",
+    "zrakové vyhledávání",
+    "anticipace"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "experti a začátečníci",
+   "sample_size": null,
+   "curator_note": "Sborník TS1 (tenis), s. 139–155 PDF. Údaje a abstrakt z PDF (Journal of Sport & Exercise Psychology 1989, 11:382–398); v PubMedu není."
+  },
+  {
+   "doi": "",
+   "pmid": "",
+   "title": "Humeral retroversion, range of motion, and strength adaptations in tennis players",
+   "authors": "Hannah DC",
+   "journal": "Doctoral dissertation, Duquesne University",
+   "year": 2019,
+   "abstract": "Purpose: This study aimed to develop an understanding of humeral retroversion (HRV) asymmetries in tennis players and its impact on physical and performance characteristics of the shoulder. Participants: Healthy tennis players were categorized into 3 groups: younger juniors (n=11, age=14.5±0.5 years), older juniors (n=12, age=17.1±0.9 years), and collegiate (n=16, age=19.6±1.2 years). Methods: HRV, internal rotation (IR), and external rotation (ER), total arc of motion (TAM), HRV-corrected IR (HRVcIR), and HRV-corrected ER (HRVcER) were measured and calculated bilaterally using a digital inclinometer and ultrasonography. Bilateral differences (Δ) were calculated (dominant minus nondominant) for HRV and ROM variables. Isometric ER:IR strength ratios were measured and calculated for the dominant limb using hand-held dynamometry. Paired-sample t-tests and one-way ANOVAs were used to analyze limb-to-limb and group comparisons. Pearson correlation coefficients were used to analyze relationships between HRV and both ROM and strength measures. Results: HRV was significantly greater in the dominant limb in the younger juniors (dominant 62.8°±9.1° vs nondominant 56.3°±6.8°, p=.039), older juniors (dominant 75.5°±11.2° vs nondominant 68.6°±14.2°, p=.043), and collegiate players (dominant 71.7°±8.5° vs nondominant 61.2°±6.9°, p=.001). Significantly less IR was observed in the dominant arms only in older juniors (dominant 36.9°±9.9° vs nondominant 46.3°±11.2°, p<.001) and collegiate players (dominant 32.4°±7.5° vs nondominant 40.6°±5.4°, p<.001); however, no differences were observed in IR when corrected for HRV. No significant age-group differences were observed for HRV and ROM variables. HRVΔ was significantly correlated with IRΔ (r=-0.531, p=.001), ERΔ (r=0.654, p<.001), TAMΔ (r=0.332, p=.039), HRVcIRΔ (r=0.735, p<.001), and HRVcERΔ (r=-0.330, p=.040). No relationships were observed between HRV adaptations and strength ratios. Conclusion: Tennis players demonstrate increased HRV in the dominant limb, and it appears that this adaptation may occur mostly before the age of 14. ROM asymmetries appear to be significantly influenced by HRV adaptations. Once HRV was accounted for, ROM asymmetries appeared to neutralize. These findings suggest that correcting ROM measures for HRV may provide a more accurate assessment of shoulder motion adaptations. Clinical Relevance: Considering that tennis players demonstrate asymmetries in HRV, clinicians should be cautious when screening for and implementing interventions for soft tissue motion deficits based on clinical ROM measures.",
+   "url": "https://dsc.duq.edu/etd/1818",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "rameno",
+    "retroverze humeru",
+    "rozsah pohybu",
+    "síla",
+    "ruční dynamometr",
+    "junioři"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "junioři a univerzitní hráči",
+   "sample_size": 39,
+   "curator_note": "Sborník TS1 (tenis), s. 157–329 PDF. Údaje a abstrakt z PDF (Doctoral dissertation, Duquesne University 2019, disertační práce); v PubMedu není."
+  },
+  {
+   "doi": "10.1519/JSC.0000000000002440",
+   "pmid": "29324575",
+   "title": "Relationship Between Tennis Serve Velocity and Select Performance Measures",
+   "authors": "Hayes MJ, Spits DR, Watts DG, Kelly VG",
+   "journal": "J Strength Cond Res",
+   "year": 2021,
+   "abstract": "Hayes, MJ, Spits, DR, Watts, DG, and Kelly, VG. Relationship between tennis serve velocity and select performance measures. J Strength Cond Res 35(1): 190-197, 2021-The purpose of this study was to determine whether there was a relationship between tennis serve speed and isometric midthigh pull (IMTP) kinetic variables: countermovement jump (CMJ) height, shoulder internal and external rotation strength, and anthropometric measures in elite adolescent tennis players. Twenty-one elite junior tennis players from the Tennis Australia National Academy were recruited for this study (male, n = 12 and female, n = 9). Correlations between the performance variables and peak tennis serve speed were calculated using a Pearson's product-moment correlation coefficient. A significant positive correlation was found between peak serve speed and body height (r = 0.80, p < 0.01), IMTP peak force (r = 0.87, p < 0.01), CMJ height (r = 0.77, p ≤ 0.01), and impulse at 300 ms (r = 0.71, p ≤ 0.01). A significant, strong correlation was found between peak serve speed and impulse at 100 ms (r = 0.58, p ≤ 0.01), impulse at 200 ms (r = 0.64, p ≤ 0.01), internal rotation <90° (r = 0.63, p ≤ 0.01), and external rotation <90° (r = 0.63, p ≤ 0.01). Because of the significant positive correlations between IMTP variables, CMJ height and peak serve speed, strength and conditioning coaches with access to a force plate should consider using the IMTP to athletically profile athletes in regards to their strength, power, and injury risk.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/29324575/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "rychlost podání",
+    "IMTP",
+    "CMJ",
+    "síla",
+    "junioři"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed",
+    "imtp_peak_force",
+    "cmj_height"
+   ],
+   "testy": [
+    "serve",
+    "imtp",
+    "cmj"
+   ],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "elitní junioři",
+   "sample_size": 21,
+   "curator_note": "Sborník TS1 (tenis), s. 330–337 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.1080/24748668.2011.11868556",
+   "pmid": "",
+   "title": "Comparison of serve and serve return statistics of high performance male and female tennis players from different age-groups",
+   "authors": "Hizan H, Whipp P, Reid M",
+   "journal": "International Journal of Performance Analysis in Sport",
+   "year": 2011,
+   "abstract": "The serve and the serve return performance of professional, high performance Under-16 and high performance Under-12 male and female players was examined. Collectively, the players served approximately 60% of their first serves in. A significant gender by player group interaction was found for serving aces. Male professionals served significantly more aces than the Under-16 and Under-12 male players (p < .001) and female professional players (p < .004). Female professional players served more aces than the Under-12 female players (p < .003). Independent of gender, player group differences were noted with professionals serving significantly fewer double faults, winning a significantly greater percentage of points on first serve, and winning significantly more points on second serve return than the Under-16 and Under-12 groups (p < .001). The professionals also won a significantly higher percentage of points on second serve return than first serve return (p < .004). However, the male professionals won significantly fewer points on first serve return compared to all other groups (p < .001). The findings point to both age-group and gender differences in the way that the serve and serve return are used in matchplay. Coaches should be aware of these differences and structure their players training accordingly.",
+   "url": "https://doi.org/10.1080/24748668.2011.11868556",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "notační analýza",
+    "podání",
+    "return",
+    "statistiky utkání"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "profesionálové a junioři do 16 a 12 let",
+   "sample_size": null,
+   "curator_note": "Sborník TS1 (tenis), s. 338–349 PDF. Údaje a abstrakt z PDF (International Journal of Performance Analysis in Sport 2011, 11(2):365–375); v PubMedu není."
+  },
+  {
+   "doi": "10.3390/s21165254",
+   "pmid": "34450697",
+   "title": "The Effects of Knee Flexion on Tennis Serve Performance of Intermediate Level Tennis Players",
+   "authors": "Hornestam JF, Souza TR, Magalhães FA, Begon M, Santos TRT, Fonseca ST",
+   "journal": "Sensors (Basel)",
+   "year": 2021,
+   "abstract": "This study aimed to investigate the effects of knee flexion during the preparation phase of a serve on the tennis serve performance, using inertial sensors. Thirty-two junior tennis players were divided into two groups based on their maximum knee flexion during the preparation phase of serve: Smaller (SKF) and Greater (GKF) Knee Flexion. Their racket velocity, racket height, and knee extension velocity were compared during the tennis serve. Inertial sensors tracked participants' shank, thigh, and racket motions while performing five first, flat, and valid serves. Knee flexion was analysed during the preparation phase of serve, knee extension velocity after this phase, racket velocity just before ball impact, and racket height at impact. Pre-impact racket velocity (mean difference [MD] = 3.33 km/h, p = 0.004) and the knee extension velocity (MD = 130.30 °/s, p = 0.012) were higher in the GKF than SKF; however, racket impact height was not different between groups (p = 0.236). This study's findings support the importance of larger knee flexion during the preparation phase of serve-to-serve performance. This motion should be seen as a contributor to racket velocity.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/34450697/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "flexe kolene",
+    "inerciální senzory",
+    "rychlost rakety"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "junioři",
+   "sample_size": 32,
+   "curator_note": "Sborník TS1 (tenis), s. 350–359 PDF. Údaje a abstrakt z PubMedu."
+  },
+  {
+   "doi": "10.3390/app12168222",
+   "pmid": "",
+   "title": "Constructing a gaming model for professional tennis players using the C5.0 algorithm",
+   "authors": "Chang CW, Qiu YR",
+   "journal": "Applied Sciences",
+   "year": 2022,
+   "abstract": "Professional tennis players have their own habits of tactics and play. However, players' shortcomings can be corrected by constantly practicing professional techniques and by tactical analysis. Therefore, this study aimed to develop a two-stage, expert decision-making system for tennis matches. The first stage consisted in dividing the court area and defining the technical classification of the net. Tennis coaches were invited to assess tennis players' skills on the competition court, dividing it into 48 areas on both sides of the court centerline and identifying the skills used by the players. In the second stage, a classification model was developed, and the score, hitting habits, and tennis skills of the players, Roger Federer and Rafael Nadal, over 10 matches, played from 2007 to 2019, were analyzed and classified using notational analysis and the C5.0 decision tree algorithm. The results show that the two players' highest scored techniques were the forehand stroke in the backcourt and the backhand stroke in the half court. Thus, using this expert decision-making system, our data can provide other players with imaginary training objects from two of the top players in the world to be used during training and can allow the accumulation of experience for players through continuous simulation and training analysis.",
+   "url": "https://doi.org/10.3390/app12168222",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "notační analýza",
+    "taktika",
+    "rozhodovací strom"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [],
+   "testy": [],
+   "population_sport": "",
+   "population_sex": "M",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "profesionálové",
+   "sample_size": null,
+   "curator_note": "Sborník TS1 (tenis), s. 360–372 PDF. Údaje a abstrakt z PDF (Applied Sciences 2022, 12(16):8222); v PubMedu není."
+  },
+  {
+   "doi": "10.1080/0264041031000101908",
+   "pmid": "12848387",
+   "title": "Comparing the pre- and post-impact ball and racquet kinematics of elite tennis players' first and second serves: a preliminary study",
+   "authors": "Chow JW, Carlton LG, Lim YT, Chae WS, Shim JH, Kuenster AF, Kokubun K",
+   "journal": "J Sports Sci",
+   "year": 2003,
+   "abstract": "The aim of this study was to compare the pre- and post-impact three-dimensional kinematics of the ball and racquet during first and second serves performed by elite tennis players. Data were collected from four male and four female right-handed professional players during competition using two high-speed cameras (200 Hz). For each player, one first serve and one second serve from the 'deuce' or right service court that landed within the specified target area were analysed. To test for significant differences between the first and second serves, Wilcoxon tests (P < or = 0.05) were performed on selected parameters. The results indicate that the ball travelled forward and to the left during the flight phase of the toss in all but one trial. The average pre-impact ball forward location for the first serve was significantly more in front and had a higher associated forward ball velocity than the corresponding values for the second serve. On average, the decrease in post-impact ball speed from the first to the second serve was 24.1%. No significant differences between the first and second serves were found in the pre-impact racquet head speed and orientation, which was represented as a unit vector perpendicular to the racquet face. The major adjustments made by the players when going from the first to second serve were a decrease in pre-impact ball forward location (P < or = 0.01) and an increase in the pre-impact racquet vertical and lateral velocities (both P < or = 0.05). This implies that the players tossed the ball closer to the body and imparted topspin and sidespin on the ball by changing the racquet vertical and lateral velocities when going from the first to the second serve.",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/12848387/",
+   "evidence_level": "cross",
+   "key_finding": "",
+   "limitations": "",
+   "tags": [
+    "tenis",
+    "podání",
+    "první a druhé podání",
+    "kinematika"
+   ],
+   "sporty": [
+    "Tenis"
+   ],
+   "metriky": [
+    "serve_speed"
+   ],
+   "testy": [
+    "serve"
+   ],
+   "population_sport": "",
+   "population_sex": "B",
+   "population_age_min": null,
+   "population_age_max": null,
+   "population_level": "profesionálové",
+   "sample_size": 8,
+   "curator_note": "Sborník TS1 (tenis), s. 373–381 PDF. Údaje a abstrakt z PubMedu."
+  }
+ ]
+}
