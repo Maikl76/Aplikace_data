@@ -442,9 +442,10 @@ class ChangeThreshold(CatalogModel):
     Pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
     (stejně jako u norem, viz apps.catalog.thresholds). Pro jednu skupinu je
     platná vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, z normy,
-    od AI z literatury). Přijímá je metodik odpovědný za druh testu
-    ukazatele (nebo správce). Nahrazená a vyřazená hodnota zůstává
-    v historii i s odůvodněním.
+    od AI z literatury). O hodnotě pro sport rozhoduje metodik toho sportu,
+    o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za druh
+    testu (apps.catalog.thresholds.may_decide). Nahrazená a vyřazená hodnota
+    zůstává v historii i s odůvodněním.
 
     MDC je vlastnost měření (přístroj, protokol, testující, populace), SWC
     vlastnost populace (0,2 × SD mezi sportovci) – proto se obojí liší mezi

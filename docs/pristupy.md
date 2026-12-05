@@ -150,11 +150,12 @@ na metodika, nebo ho udělá garantem oblasti.
 
 ## Metodik
 
-Odpovídá za **sporty** (baterie, normy, pravidla, dotazníky, interní
-reference, vydávání zpráv pro sportovce svých sportů) a za **druhy testů**
-(force plate, dynamometrie, spiroergometrie, složení těla, terénní testy,
-jiné a další, které metodici založí): testy, ukazatele, MDC, popisy pro
-klienta, sloupce exportů a přístroje. Nový druh testu založí kterýkoli
+Odpovídá za **sporty** (baterie, normy, MDC a SWC pro svůj sport, pravidla,
+dotazníky, interní reference, vydávání zpráv pro sportovce svých sportů)
+a za **druhy testů** (force plate, dynamometrie, spiroergometrie, složení
+těla, terénní testy, jiné a další, které metodici založí): testy, ukazatele,
+obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce
+exportů a přístroje. Nový druh testu založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
 metodiky přidá on nebo správce (*Metodika testování → Testy → Druhy
 testů*, nebo u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
@@ -166,10 +167,13 @@ Co to znamená uvnitř stránek nastavení:
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
-- **Testy, ukazatele, MDC, popisy, přístroje a profily importu**: upravit
+- **Testy, ukazatele, popisy, přístroje a profily importu**: upravit
   jde jen test, ukazatel nebo profil z druhu testu, za který účet odpovídá;
   ostatní jsou ke čtení („jen čtení“). U testu je napsáno, který metodik
   za jeho druh odpovídá.
+- **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
+  hodnotu správce nebo metodik se všemi sporty odpovědný za druh testu;
+  ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).
 - **Normy a pravidla**: upravit a mazat jde jen normu nebo pravidlo
   přiděleného sportu; normu nebo pravidlo napříč sporty (bez sportu)
   zapisuje jen účet se všemi sporty. Cizí jsou v přehledu „jen čtení“.
