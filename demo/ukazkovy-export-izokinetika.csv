@@ -1,0 +1,5 @@
+Isokinetic dynamometer export – knee 60 deg/s (UKÁZKA – vymyšlené osoby);;;;;;;;;;;;;
+Patient ID;Name;Test Date;Birth Date;Sex;Peak Torque Left Ext (Nm);Peak Torque Right Ext (Nm);Peak Torque Left Flex (Nm);Peak Torque Right Flex (Nm);H/Q Ratio Left (%);H/Q Ratio Right (%);Total Work Left Ext (J);Total Work Right Ext (J);Comment
+U101;Testovací Adam;14.10.2026;12.03.2001;M;212,4;224,8;128,6;131,2;60,5;58,4;1180;1235;
+U102;Ukázková Bára;14.10.2026;05.11.1999;F;158,3;151,7;92,8;90,4;58,6;59,6;860;832;po rekonstrukci LZK
+U103;Vzorový Cyril;15.10.2026;21.07.2003;M;245,1;239,6;140,2;133,9;57,2;55,9;1342;1301;

@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  <a href="{% url 'import_list' %}" class="text-sm link">← Import</a>
+  {% if pristup.measure %}<a href="{% url 'import_list' %}" class="text-sm link">← Import</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">Nový přístroj</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Přidejte přístroj, který umí uložit výsledky
     jako tabulku (CSV nebo Excel). Nic se neprogramuje – stačí ukázkový soubor a pár kliknutí.</p>
@@ -34,7 +34,8 @@
       {% endfor %}
     </select>
     <span class="text-xs text-muted">Naměřené hodnoty se uloží k tomuto testu. Test chybí?
-      Založte ho nejdřív v <a class="link" href="/admin/catalog/protocol/add/">Katalogu → Protokoly</a>.</span>
+      Založte ho nejdřív v <a class="link" href="{% url 'test_new' %}">Metodika testování → Testy → Nový test</a>
+      – tam umí metriky načíst rovnou z exportu přístroje a přístroj pak nastaví sám.</span>
   </label>
 
   <div>

@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  <a href="{% url 'import_list' %}" class="text-sm link">← Import</a>
+  {% if pristup.measure %}<a href="{% url 'import_list' %}" class="text-sm link">← Import</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{{ device.name }}</h1>
   <p class="text-sm text-muted mt-1">Test: <strong class="text-2">{{ device.protocol.name }}</strong>
     · {{ header|length }} sloupců v souboru
@@ -110,7 +110,7 @@
                   {% for value, label in directions %}<option value="{{ value }}" {% if value == c.new_dir or not c.new_dir and value == "neutral" %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select></label>
               <p class="text-xs text-muted sm:col-span-3">Metrika se založí v katalogu a přidá k testu {{ device.protocol.name }}.
-                Věrohodný rozsah a MDC jde doplnit později v Katalogu → Metriky.</p>
+                Věrohodný rozsah jde doplnit později u testu (Metodika testování → Testy), MDC v záložce MDC.</p>
             </div>
           </template>
 

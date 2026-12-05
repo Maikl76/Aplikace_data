@@ -241,7 +241,7 @@
       <p>Baterie = seznam testů, které se u sportu měří, v pořadí, v jakém se měří.</p>
       <ul>
         <li>V <a class="link" href="{% url 'sport_list' %}">Metodice testování</a> přidáte sport nebo jiné zaměření (např. kondice a zdraví pro rekreanty), u něj testy přidáte, odeberete nebo posunete šipkami. Sport bez sportovců jde i <strong>smazat</strong> (odkaz u sportu) – nejdřív se ukáže, co zmizí s ním (baterie, týmy, normy a pravidla sportu).</li>
-        <li><strong>Nový test</strong> (správce nebo metodik odpovědný za druh testu): <a class="link" href="{% url 'test_list' %}">Metodika testování → Testy</a> → <em>Nový test</em>. Na jedné stránce název, počet pokusů, pauza a RPE; metriky z katalogu nebo nové (<em>＋ Nová metrika</em>); strany a části těla zaškrtnutím; metriku, která se běžně neměří (např. výška, kterou přístroj neexportuje), označíte jako <em>volitelnou</em> – do vyplněnosti testu se nepočítá; rovnou i zařazení do baterií. Zadávací formulář vznikne sám. První metrika je předvyplněná jako <em>klíčová</em> (jde na kartu sportovce a do týmového přehledu); test v baterii bez klíčové metriky má v seznamu štítek <span class="badge badge-warn">bez klíčového ukazatele</span> a krok nahoře ho jmenuje. Existující test upravíte tlačítkem <em>upravit</em> – naměřená data zůstávají.</li>
+        <li><strong>Nový test</strong> (správce nebo metodik odpovědný za druh testu): <a class="link" href="{% url 'test_list' %}">Metodika testování → Testy</a> → <em>Nový test</em>. Na jedné stránce název, počet pokusů, pauza a RPE; metriky z katalogu nebo nové (<em>＋ Nová metrika</em>); strany a části těla zaškrtnutím; metriku, která se běžně neměří (např. výška, kterou přístroj neexportuje), označíte jako <em>volitelnou</em> – do vyplněnosti testu se nepočítá; rovnou i zařazení do baterií. Měří-li test přístroj s exportem do tabulky, <em>Načíst z exportu přístroje</em> navrhne metriky ze sloupců souboru (viz <a class="link" href="#import">Import z přístrojů</a> → <em>Nový přístroj</em>). Zadávací formulář vznikne sám. První metrika je předvyplněná jako <em>klíčová</em> (jde na kartu sportovce a do týmového přehledu); test v baterii bez klíčové metriky má v seznamu štítek <span class="badge badge-warn">bez klíčového ukazatele</span> a krok nahoře ho jmenuje. Existující test upravíte tlačítkem <em>upravit</em> – naměřená data zůstávají.</li>
         <li><strong>Kategorie:</strong> sport může mít vedle obecné baterie i baterii pro kategorii (např. <em>Lední hokej – dorost</em>). Sportovec s vyplněnou kategorií dostane baterii své kategorie, ostatní obecnou.</li>
         <li><strong>Opakování:</strong> u baterie nastavte <em>Opakování po N týdnech</em>; od posledního měření se počítá termín dalšího a sportovci se objeví v <em>Kdo je na řadě</em>.</li>
         <li>Baterie předvyplní nový testovací den, řídí <em>Týmové testování</em>, pořadí testů při zadávání a sloupce <em>Týmového přehledu</em>.</li>
@@ -318,7 +318,7 @@
     {# ================================================================== #}
     <section id="import" class="card p-5" data-kapitola>
       <h2>Import z přístrojů</h2>
-      <p>Umí exporty z <strong>VALD ForceDecks</strong> (CMJ, IMTP, SJ, stoj na jedné noze), <strong>VALD HumanTrak</strong> (box lift), původní Excel laboratoře a z přístrojů, které správce přidal průvodcem <em>Nový přístroj</em> (.xlsx, .csv).</p>
+      <p>Umí exporty z <strong>VALD ForceDecks</strong> (CMJ, IMTP, SJ, stoj na jedné noze), <strong>VALD HumanTrak</strong> (box lift), původní Excel laboratoře a z přístrojů, které správce nebo metodik přidal průvodcem <em>Nový přístroj</em> (.xlsx, .csv).</p>
       <ol>
         <li><a class="link" href="{% url 'import_list' %}">Import</a> → přetáhněte soubory (i víc najednou). Formát nechte <em>Rozpoznat automaticky</em>.</li>
         <li><strong>Kontrola před uložením</strong> – nic se ještě nezapsalo. Uvidíte počty testů a hodnot, rozsah dat, sportovce v souboru a jak je aplikace poznala, nestabilní pokusy a hodnoty mimo rozsah.</li>
@@ -336,15 +336,22 @@
         <li><strong>Co se importuje</strong> určují <a class="link" href="/admin/catalog/importprofile/">profily importu</a> (sloupec exportu → metrika). Po doplnění profilu tlačítko <em>načíst znovu</em> u starého importu doplní nové metriky.</li>
       </ul>
       <h3 id="novy-pristroj">Nový přístroj (DEXA, InBody, Biodex…)</h3>
-      <p>Přístroj, který umí uložit výsledky jako tabulku (CSV, Excel), přidá správce bez programování:
-        <a class="link" href="{% url 'import_list' %}">Import</a> → <em>Přístroje</em> → <strong>Přidat přístroj</strong>.</p>
+      <p>Přístroj, který umí uložit výsledky jako tabulku (CSV, Excel), přidá bez programování správce nebo metodik
+        s nastavením testů. Nejkratší cesta je už při zakládání testu: <a class="link" href="{% url 'test_list' %}">Metodika testování → Testy</a> → <em>Nový test</em>
+        → krok <em>Co se měří</em> → <strong>Načíst z exportu přístroje</strong>. Ze sloupců s čísly aplikace navrhne metriky – z katalogu,
+        nebo nové; levá a pravá strana téže hodnoty a části těla se spojí do jedné metriky, sloupce se jménem, datem a dalšími údaji
+        o člověku vynechá. Vybrané přidáte do testu jedním tlačítkem. Po uložení testu může rovnou nastavit i import: v průvodci přístrojem
+        jsou sloupce přiřazené a zbývá zkontrolovat sloupec se jménem a datem a uložit. Na vyzkoušení jsou smyšlené exporty
+        (DEXA, izokinetický dynamometr).</p>
+      <p>K hotovému testu přidáte přístroj v <a class="link" href="{% url 'import_list' %}">Importu</a> → <em>Přístroje</em> → <strong>Přidat přístroj</strong>,
+        nebo u testu (<em>upravit</em> → krok 2 → <em>přidat přístroj</em>):</p>
       <ol>
         <li><strong>Ukázkový soubor</strong> – název přístroje, který test měří a jeden export. Uloží se jen názvy sloupců.</li>
         <li><strong>Kdo a kdy</strong> – sloupec se jménem (nebo ID v přístroji) a s datem měření. Aplikace je předvyplní.</li>
         <li><strong>Naměřené hodnoty</strong> – u sloupců vyberte metriku; návrhy podle názvu zkontrolujte. Chybějící metriku založíte volbou <em>＋ Nová metrika</em>. V <em>upřesnit</em> je strana, část těla a převod (g → kg se nastaví sám).</li>
         <li><strong>Uložit</strong> – od té chvíle Import soubory z přístroje pozná sám.</li>
       </ol>
-      <p>Když výrobce změní export: u přístroje <em>upravit</em> → <em>Nový ukázkový soubor</em>. Přístroje se přenášejí s katalogem.</p>
+      <p>Když výrobce změní export: u přístroje <em>upravit</em> (v Importu, nebo u testu odkazem <em>sloupce</em> u přístroje) → <em>Nový ukázkový soubor</em>. Přístroje se přenášejí s katalogem.</p>
     </section>
 
     {# ================================================================== #}
@@ -580,11 +587,11 @@
       <details><summary>Týmový přehled nebo Týmové testování jsou prázdné.</summary>
         <p>Sport nebo zaměření nemá baterii testů (nastavte v Metodice testování), nebo sportovci nemají vyplněný sport či zaměření nebo kategorii odpovídající baterii.</p></details>
       <details><summary>Jak přidám nový test?</summary>
-        <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Test se přenáší s katalogem.</p></details>
+        <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Měří-li test přístroj, který ukládá tabulku, nechte metriky navrhnout z jeho exportu (<em>Načíst z exportu přístroje</em>) – po uložení testu se rovnou nastaví i import. Test se přenáší s katalogem.</p></details>
       <details><summary>Kde vyplním jméno a datum narození nového sportovce?</summary>
         <p>V <em>Sportovci → Nový sportovec</em>, ne v administraci – tam je jen pseudonymní záznam bez jména. Jméno, datum narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce. Když už v aplikaci je někdo se stejným jménem a datem narození, formulář upozorní a nabídne ho otevřít. Z data narození se počítá přesný věk v den testování (pro normy podle věku).</p></details>
       <details><summary>Import nepozná soubor z přístroje („Formát se nepodařilo rozpoznat“).</summary>
-        <p>Přístroj ještě není přidaný – přidejte ho v Importu → Přístroje → <em>Přidat přístroj</em>. Pokud přidaný je, výrobce mohl změnit export: u přístroje <em>upravit</em> → <em>Nový ukázkový soubor</em>.</p></details>
+        <p>Přístroj ještě není přidaný – přidejte ho v Importu → Přístroje → <em>Přidat přístroj</em> (nebo metodik u testu: <em>upravit</em> → <em>přidat přístroj</em>). Přístroj založený z formuláře testu musí být <em>dokončený</em> (sloupec se jménem a datem uložený) – do té doby ho import nepoužije. Pokud přidaný je, výrobce mohl změnit export: u přístroje <em>upravit</em> → <em>Nový ukázkový soubor</em>.</p></details>
       <details><summary>Import nepoznal sportovce a chce založit nového.</summary>
         <p>Jméno v exportu je zapsané jinak (překlep, jiné pořadí) a sportovec ještě nemá uložené ID z VALD. V náhledu importu je vidět, koho aplikace založí jako nového – takový import zrušte, jméno opraví superuživatel v <em>Katalog a nastavení → Identity sportovců</em> a soubor nahrajte znovu. Jakmile aplikace ID z VALD jednou uloží, příště sportovce pozná podle něj.</p></details>
       <details><summary>Zprávu nejde vydat.</summary>

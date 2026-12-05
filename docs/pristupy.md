@@ -58,6 +58,12 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 | exporty | ano | ne | ano | ne |
 | knihovna článků (úpravy) | ano | ne | ano | ne |
 
+Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
+k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
+(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů druhů,
+za které odpovídá; laborant bez nastavení testů ne. Nahrávat soubory
+v Importu smí jen účet s oprávněním k měření.
+
 **Nový účet kolegy nesmí nic, dokud mu správce přístup nepotvrdí:** nemá
 žádný sport ani žádné oprávnění – nevidí sportovce, objednávky (s kontakty
 a zdravotními údaji klientů), vyšetření ani genetiku a nic neupraví. Na

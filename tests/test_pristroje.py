@@ -158,7 +158,8 @@ def test_laborant_pristroj_nenastavuje(lab):
     org, _, _ = lab
     client = Client()
     client.force_login(User.objects.create(username="lab", organization=org, role=Role.LAB))
-    assert client.get("/import/pristroje/novy/").url == "/import/"
+    response = client.get("/import/pristroje/novy/")          # nastavení testů, ne import
+    assert response.status_code == 403 and "přístroje nastavuje" in response.content.decode()
     assert "Přidat přístroj" not in client.get("/import/").content.decode()
 
 

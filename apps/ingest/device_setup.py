@@ -190,7 +190,8 @@ def suggest_columns(header: list[str], protocol, metrics: list[MetricDef],
     (stejný název sloupce u jiného přístroje), pak shoda slov a jednotek.
     """
     known = {c.column: c for c in ImportColumn.objects.select_related("metric")}
-    in_protocol = set(protocol.protocol_metrics.values_list("metric_id", flat=True))
+    in_protocol = (set(protocol.protocol_metrics.values_list("metric_id", flat=True))
+                   if protocol is not None else set())
     names = {m.pk: normalize(m.name).split() for m in metrics}
     qualifier_words = {w for hints in (*SIDES.values(), *SEGMENTS.values()) for w in hints}
     out = {}
@@ -238,6 +239,115 @@ def suggest_columns(header: list[str], protocol, metrics: list[MetricDef],
             suggestion.factor = FACTORS.get((unit.lower(), best.unit.lower()), 1.0)
         out[column] = suggestion
     return out
+
+
+# --- návrh metrik pro nový test (formulář testu → Načíst z exportu přístroje) -------------
+
+def proposed_name(column: str) -> str:
+    """Název nové metriky ze sloupce: bez jednotky, strany a části těla (ty jsou zvlášť)."""
+    qualifiers = {w for hints in (*SIDES.values(), *SEGMENTS.values()) for w in hints}
+    words = [w for w in re.split(r"\s+", UNIT_RE.sub("", column or "").strip())
+             if w and normalize(w) not in qualifiers]
+    return " ".join(words).strip(" -–_:/") or (column or "").strip()
+
+
+def guess_decimals(values: list[str]) -> int:
+    """Kolik desetinných míst mají ukázkové hodnoty (nejvýš 3)."""
+    best = 0
+    for value in values:
+        text = str(value).strip().replace(",", ".")
+        if is_number(text) and "." in text:
+            best = max(best, len(text.split(".", 1)[1].rstrip("0")))
+    return min(best, 3)
+
+
+def _metric_label(metric) -> str:
+    return f"{metric.name} [{metric.unit}]" if metric.unit else metric.name
+
+
+def propose_groups(sample: Sample, organization, protocol=None) -> dict:
+    """
+    Návrhy metrik z ukázkového exportu pro formulář testu. Sloupce se jménem,
+    datem a dalšími údaji o člověku vynechá; ze sloupců s čísly navrhne
+    metriku z katalogu (stejná pravidla jako průvodce přístrojem), nebo novou.
+    Sloupce téže metriky (levá a pravá strana, části těla) spojí do jedné
+    skupiny – v testu je to jeden řádek se stranami a částmi těla.
+    """
+    identity = suggest_identity(sample)
+    skip = {column for column in identity.values() if column}
+    metrics = list(MetricDef.objects.filter(is_active=True).filter(
+        Q(organization=organization) | Q(organization__isnull=True)).order_by("name"))
+    suggestions = suggest_columns(sample.header, protocol, metrics, skip=skip)
+    groups: dict[tuple, dict] = {}
+    for column in sample.header:
+        if not column or column in skip:
+            continue
+        values = sample.values(column)
+        if sample.rows and not any(is_number(v) for v in values):
+            continue                                    # text (poznámka, kód přístroje…)
+        suggestion = suggestions.get(column) or ColumnSuggestion()
+        unit = column_unit(column)
+        if suggestion.metric is not None:
+            key = ("metrika", suggestion.metric.pk)
+            group = groups.setdefault(key, {
+                "metric": str(suggestion.metric.pk), "label": _metric_label(suggestion.metric),
+                "new_name": "", "new_unit": "", "decimals": suggestion.metric.decimals,
+                "why": suggestion.why or "v katalogu", "columns": []})
+        else:
+            name = proposed_name(column)
+            key = ("nova", normalize(name), unit.lower())
+            group = groups.setdefault(key, {
+                "metric": "nova", "label": f"{name} [{unit}]" if unit else name,
+                "new_name": name, "new_unit": unit, "decimals": 0,
+                "why": "nová metrika", "columns": []})
+            group["decimals"] = max(group["decimals"], guess_decimals(values))
+        group["columns"].append({"column": column, "side": suggestion.side,
+                                 "segment": suggestion.segment, "factor": suggestion.factor,
+                                 "sample": values[0] if values else ""})
+    out = []
+    for i, group in enumerate(groups.values()):
+        sides = sorted({c["side"] or "B" for c in group["columns"]}, key="BLR".index)
+        segments = list(dict.fromkeys(c["segment"] for c in group["columns"] if c["segment"]))
+        out.append({**group, "key": f"s{i}", "sides": sides, "segments": segments})
+    return {"identity": {k: v for k, v in identity.items() if v}, "groups": out,
+            "header_row": sample.header_row}
+
+
+def unit_factor(column: str, metric, fallback: float = 1.0) -> float:
+    """
+    Převod hodnoty sloupce na jednotku metriky podle jednotek (g → kg = 0,001).
+    Rozhoduje konečná jednotka metriky – i když ji metodik ve formuláři testu
+    přepsal. Neznámá dvojice jednotek nechá převod z návrhu.
+    """
+    a, b = column_unit(column).lower(), (getattr(metric, "unit", "") or "").lower()
+    if a and b:
+        if a == b:
+            return 1.0
+        if (a, b) in FACTORS:
+            return FACTORS[(a, b)]
+    return fallback or 1.0
+
+
+def prepare_device(*, name: str, protocol, organization, sample: Sample,
+                   columns: list[tuple]) -> DeviceFormat:
+    """
+    Přístroj z formuláře testu: sloupce s hodnotami už přiřazené (sloupec,
+    metrika, strana, část těla, převod). Neaktivní – v průvodci přístrojem
+    zbývá určit sloupec se jménem a datem a uložit; do té doby ho import
+    nepoužije.
+    """
+    device = create_device(name=name, protocol=protocol, organization=organization,
+                           sample=sample)
+    profile = ImportProfile.objects.create(
+        organization=device.organization, device=device.adapter_code, test_type="",
+        protocol=protocol, is_active=False)
+    for column, metric, side, segment, factor in columns:
+        if column in sample.header:
+            ImportColumn.objects.update_or_create(
+                profile=profile, column=column,
+                defaults={"metric": metric, "factor": unit_factor(column, metric, factor),
+                          "side": side, "segment": segment, "with_sides": False})
+    return device
 
 
 def metric_choices(protocol, organization) -> tuple[list[MetricDef], list[MetricDef]]:
@@ -360,6 +470,11 @@ def parse_factor(text) -> float:
 # --- ukázka ------------------------------------------------------------------------------
 
 DEMO_EXPORT = "demo/ukazkovy-export-dexa.csv"
+# Smyšlené exporty k vyzkoušení „Načíst z exportu přístroje“ ve formuláři testu.
+DEMO_EXPORTS = {
+    "dexa": ("DEXA – složení těla", DEMO_EXPORT),
+    "izokinetika": ("izokinetický dynamometr – koleno", "demo/ukazkovy-export-izokinetika.csv"),
+}
 
 
 def create_demo_device(organization):

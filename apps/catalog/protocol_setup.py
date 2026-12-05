@@ -174,6 +174,7 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
 
     new_metrics = 0
     keep = []
+    by_key = {}
     for order, row in enumerate(rows, start=1):
         metric = row.metric
         if metric is None:
@@ -194,6 +195,7 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
                       "sides": row.sides, "modes": row.modes, "speeds": row.speeds,
                       "segments": row.segments})
         keep.append(metric.pk)
+        by_key[row.key] = metric
     removed = protocol.protocol_metrics.exclude(metric_id__in=keep).delete()[0]
 
     wanted = {b.pk for b in batteries}
@@ -206,7 +208,7 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
             BatteryItem.objects.filter(battery=battery, protocol=protocol).delete()
 
     return {"protocol": protocol, "created": created, "metrik": len(rows),
-            "novych_metrik": new_metrics, "odebrano": removed}
+            "novych_metrik": new_metrics, "odebrano": removed, "metrics_by_key": by_key}
 
 
 def rows_for(protocol: Protocol) -> list[dict]:

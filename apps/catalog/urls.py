@@ -13,6 +13,7 @@ urlpatterns = [
     path("testy/", protocol_views.test_list, name="test_list"),
     path("testy/novy/", protocol_views.test_new, name="test_new"),
     path("testy/druhy/", kind_views.test_kinds, name="test_kinds"),
+    path("testy/z-exportu/", protocol_views.test_from_export, name="test_from_export"),
     path("testy/<int:pk>/", protocol_views.test_edit, name="test_edit"),
     path("<int:sport_pk>/baterie/", views.battery_add, name="battery_add"),
     path("<int:sport_pk>/sezona/", views.sport_season, name="sport_season"),

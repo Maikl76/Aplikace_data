@@ -35,6 +35,13 @@ IDENTITY_LABELS = [
 SEGMENTS = ["paze", "noha", "trup", "hlava"]
 
 
+def _back(user) -> str:
+    """Kam po uložení: do Importu, kdo smí importovat; metodik bez importu zpět na Testy."""
+    from apps.core import access
+
+    return "import_list" if access.can(user, "measure") else "test_list"
+
+
 def can_edit(user) -> bool:
     """Přístroje nastavuje správce nebo metodik (přístup účtu: testy a přístroje, druhy testů)."""
     from apps.core import access
@@ -47,22 +54,48 @@ def _devices(user):
         Q(organization=user.organization) | Q(organization__isnull=True))
 
 
+def _protocols(user):
+    """Testy, ke kterým smí účet přidat přístroj – jen druhy testů, za které odpovídá."""
+    from apps.core import access
+
+    protocols = Protocol.objects.filter(is_active=True).order_by("name")
+    allowed = access.families(user)
+    return protocols if allowed is None else protocols.filter(family__in=allowed)
+
+
+def _device(request, pk):
+    """
+    Přístroj k úpravě, nebo None. Uložení přístroje mění test (přidá k němu
+    nové metriky) – smí ho jen ten, kdo za druh testu odpovídá.
+    """
+    from apps.core import access
+
+    device = get_object_or_404(_devices(request.user).select_related("protocol"), pk=pk)
+    if not access.family_allowed(request.user, device.protocol.family):
+        messages.error(request, f"Přístroj „{device.name}“ importuje do testu "
+                                f"{device.protocol.name} (druh testu "
+                                f"{device.protocol.family_label}), za který neodpovídáte.")
+        return None
+    return device
+
+
 def _session_key(device) -> str:
     return f"pristroj_vzorek_{device.pk}"
 
 
 def _denied(request):
-    messages.error(request, "Přístroje nastavuje správce (role Správce).")
-    return redirect("import_list")
+    messages.error(request, "Přístroje nastavuje správce nebo metodik s nastavením testů "
+                            "(Kolegové → Přístup).")
+    return redirect(_back(request.user))
 
 
 @login_required
 def device_new(request):
     if not can_edit(request.user):
         return _denied(request)
-    protocols = Protocol.objects.filter(is_active=True).order_by("name")
+    protocols = _protocols(request.user)
     form = {"name": request.POST.get("name", "").strip(),
-            "protocol": request.POST.get("protocol", "")}
+            "protocol": request.POST.get("protocol", request.GET.get("test", ""))}
     if request.method == "POST":
         upload = request.FILES.get("file")
         protocol = protocols.filter(pk=form["protocol"]).first()
@@ -97,7 +130,8 @@ def _metric_label(metric) -> str:
 def device_edit(request, pk):
     if not can_edit(request.user):
         return _denied(request)
-    device = get_object_or_404(_devices(request.user), pk=pk)
+    if (device := _device(request, pk)) is None:
+        return redirect(_back(request.user))
     header = list(device.columns_seen)
     rows = request.session.get(_session_key(device)) or []
     protocol_metrics, other_metrics = setup.metric_choices(device.protocol,
@@ -119,9 +153,9 @@ def device_edit(request, pk):
             text = f"Přístroj „{device.name}“ je připravený – importuje {result['sloupcu']} sloupců"
             if result["novych_metrik"]:
                 text += f", nových metrik v katalogu: {result['novych_metrik']}"
-            messages.success(request, text + ". Soubory z něj teď stačí nahrát tady v Importu, "
+            messages.success(request, text + ". Soubory z něj teď stačí nahrát v Importu, "
                                              "aplikace je pozná sama.")
-            return redirect("import_list")
+            return redirect(_back(request.user))
         for error in errors:
             messages.error(request, error)
         current_identity = identity
@@ -211,10 +245,13 @@ def _posted_columns(post, header) -> dict:
 
 
 def _saved_columns(device, header, metrics) -> dict:
-    """Uložené přiřazení; u nedokončeného přístroje návrhy z názvů sloupců."""
+    """
+    Uložené přiřazení; u nedokončeného přístroje návrhy z názvů sloupců – nebo
+    přiřazení, které přineslo založení testu z exportu (Načíst z exportu přístroje).
+    """
     profile = device.profile()
     out = {}
-    if profile and device.is_active:
+    if profile and (device.is_active or profile.columns.exists()):
         saved = {c.column: c for c in profile.columns.all()}
         for i, column in enumerate(header):
             if c := saved.get(column):
@@ -242,7 +279,8 @@ def device_sample(request, pk):
     """Nový ukázkový soubor – výrobce přidal nebo přejmenoval sloupce."""
     if not can_edit(request.user):
         return _denied(request)
-    device = get_object_or_404(_devices(request.user), pk=pk)
+    if (device := _device(request, pk)) is None:
+        return redirect(_back(request.user))
     upload = request.FILES.get("file")
     if upload is None:
         messages.error(request, "Vyberte soubor.")
@@ -268,17 +306,24 @@ def device_sample(request, pk):
 def device_delete(request, pk):
     if not can_edit(request.user):
         return _denied(request)
-    device = get_object_or_404(_devices(request.user), pk=pk)
+    if (device := _device(request, pk)) is None:
+        return redirect(_back(request.user))
     ImportProfile.objects.filter(device=device.adapter_code).delete()
     request.session.pop(_session_key(device), None)
     record(request, AuditLog.Action.DELETE, device)
     name = device.name
     device.delete()
     messages.info(request, f"Přístroj „{name}“ smazán. Data, která se z něj už importovala, zůstala.")
-    return redirect("import_list")
+    return redirect(_back(request.user))
 
 
 def device_cards(user) -> list:
-    """Přístroje pro stránku Import: vestavěné i přidané průvodcem."""
-    return list(_devices(user).select_related("protocol"))
+    """Přístroje přidané průvodcem (stránka Import, formulář testu); ``editable`` = smí upravit."""
+    from apps.core import access
+
+    devices = list(_devices(user).select_related("protocol"))
+    editable = can_edit(user)
+    for device in devices:
+        device.editable = editable and access.family_allowed(user, device.protocol.family)
+    return devices
 

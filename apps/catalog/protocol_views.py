@@ -1,9 +1,23 @@
-"""Testy (protokoly) – přehled, založení a úprava přímo v aplikaci."""
+"""
+Testy (protokoly) – přehled, založení a úprava přímo v aplikaci.
 
+Krok „Co se měří“ umí metriky načíst z ukázkového exportu přístroje
+(``test_from_export``): aplikace navrhne metriky ze sloupců s čísly a po
+uložení testu může rovnou založit přístroj s přiřazenými sloupci – v průvodci
+přístrojem pak zbývá zkontrolovat sloupec se jménem a datem a uložit.
+"""
+
+import json
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
 from apps.core import access
 from apps.core.audit import record
@@ -11,7 +25,15 @@ from apps.core.models import AuditLog
 
 from . import protocol_setup as setup
 from .battery_views import _batteries
-from .models import BodyRegion, Direction, MetricDef, Protocol, TestFamily, TestKind
+from .models import (
+    BodyRegion,
+    Direction,
+    ImportProfile,
+    MetricDef,
+    Protocol,
+    TestFamily,
+    TestKind,
+)
 
 
 @login_required
@@ -54,7 +76,32 @@ def _form(request, protocol, *, data, rows, battery_ids):
         "families": TestKind.choices(), "directions": Direction.choices,
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
         "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
+        "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
     })
+
+
+def _imports(user, protocol) -> list[dict]:
+    """
+    Odkud se do testu importuje: vestavěné přístroje (VALD) a přístroje
+    z průvodce – s odkazem na sloupce, i pro metodika bez přístupu k Importu.
+    """
+    from apps.ingest.device_views import device_cards
+
+    if protocol is None:
+        return []
+    builtin = set(protocol.import_profiles.filter(is_active=True).values_list("device", flat=True))
+    out = [{"name": label, "url": reverse("import_profiles") + f"#{code}", "odkaz": "sloupce",
+            "hotovy": True} for code, label in ImportProfile.Device.choices if code in builtin]
+    out += [{"name": d.name, "url": reverse("device_edit", args=[d.pk]) if d.editable else "",
+             "odkaz": "sloupce" if d.is_active else "dokončit", "hotovy": d.is_active}
+            for d in device_cards(user) if d.protocol_id == protocol.pk]
+    return out
+
+
+def _demo_exports() -> list[tuple[str, str]]:
+    from apps.ingest.device_setup import DEMO_EXPORTS
+
+    return [(code, label) for code, (label, _) in DEMO_EXPORTS.items()]
 
 
 def _posted_data(post) -> dict:
@@ -116,6 +163,11 @@ def _edit(request, protocol):
             messages.warning(request, f"Test „{saved.name}“ nemá klíčový ukazatel – na kartě "
                                       "sportovce ani v týmovém přehledu se neukáže. Zaškrtněte "
                                       "„klíčová“ u metriky, která ho má zastupovat.")
+        if device := _prepare_import(request, result):
+            messages.info(request, f"Ještě import z přístroje „{device.name}“: sloupce s "
+                                   "hodnotami jsou přiřazené a sloupec se jménem a datem měření "
+                                   "aplikace navrhla – zkontrolujte je a uložte přístroj.")
+            return redirect("device_edit", pk=device.pk)
         return redirect("test_list")
 
     if protocol is None:
@@ -143,3 +195,95 @@ def test_new(request):
 @login_required
 def test_edit(request, pk):
     return _edit(request, get_object_or_404(Protocol, pk=pk))
+
+
+# --- metriky z exportu přístroje ---------------------------------------------------------
+
+SESSION_EXPORT = "test_vzor_exportu"
+MAX_EXPORT_BYTES = 5 * 1024 * 1024
+
+
+@login_required
+@require_POST
+def test_from_export(request):
+    """
+    Návrhy metrik z ukázkového exportu přístroje pro krok „Co se měří“ (JSON).
+    Ze souboru se pamatují jen názvy sloupců a pár řádků ukázky – v relaci,
+    pro případné nastavení importu po uložení testu.
+    """
+    from apps.ingest import device_setup
+    from apps.ingest.device_views import IDENTITY_LABELS
+
+    if not setup.can_edit(request.user):
+        return JsonResponse({"chyba": "Testy nastavuje správce nebo metodik odpovědný za druh "
+                                      "testu."}, status=403)
+    demo = request.POST.get("ukazka", "")
+    try:
+        if demo:
+            if demo not in device_setup.DEMO_EXPORTS:
+                raise ValueError("neznámý ukázkový export")
+            path = Path(settings.BASE_DIR) / device_setup.DEMO_EXPORTS[demo][1]
+            with path.open("rb") as fileobj:
+                sample = device_setup.read_sample(fileobj)
+            filename = path.name
+        else:
+            upload = request.FILES.get("soubor")
+            if upload is None:
+                return JsonResponse({"chyba": "Vyberte soubor z přístroje (CSV nebo Excel)."},
+                                    status=400)
+            if upload.size > MAX_EXPORT_BYTES:
+                return JsonResponse({"chyba": "Soubor je moc velký – stačí běžný export s pár "
+                                              "řádky (do 5 MB)."}, status=400)
+            sample = device_setup.read_sample(upload)
+            filename = upload.name
+    except Exception as exc:  # poškozený soubor, jiný formát…
+        return JsonResponse({"chyba": f"Soubor se nepodařilo přečíst: {exc}"}, status=400)
+    data = device_setup.propose_groups(sample, request.user.organization)
+    if not data["groups"]:
+        return JsonResponse({"chyba": "V souboru jsem nenašel sloupce s naměřenými čísly."},
+                            status=400)
+    request.session[SESSION_EXPORT] = {"header_row": sample.header_row, "header": sample.header,
+                                       "rows": sample.rows, "soubor": filename}
+    labels = {f: label for f, label, _ in IDENTITY_LABELS}
+    identity = [f"{labels.get(f, f)}: {column}" for f, column in data["identity"].items()]
+    return JsonResponse({"soubor": filename, "skupiny": data["groups"], "identita": identity,
+                         "datum": bool(data["identity"].get("date_column"))})
+
+
+def _prepare_import(request, result):
+    """Po uložení testu z exportu založí přístroj s přiřazenými sloupci (nebo None)."""
+    from apps.ingest import device_setup
+    from apps.ingest.device_views import _session_key, can_edit
+
+    stored = request.session.pop(SESSION_EXPORT, None)   # ukázka (i se jmény) v relaci nezůstane
+    if not request.POST.get("nastavit_import") or not stored or not can_edit(request.user):
+        return None
+    columns = []
+    for key, metric in result["metrics_by_key"].items():
+        try:
+            items = json.loads(request.POST.get(f"m{key}_sloupce") or "[]")
+        except ValueError:
+            continue
+        for item in items[:200] if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
+            side = item.get("side") if item.get("side") in ("L", "R") else ""
+            try:
+                factor = float(item.get("factor") or 1) or 1.0
+            except (TypeError, ValueError):
+                factor = 1.0
+            columns.append((str(item.get("column", "")), metric, side,
+                            str(item.get("segment") or "")[:40], factor))
+    if not columns:
+        return None
+    sample = device_setup.Sample(header_row=stored["header_row"], header=stored["header"],
+                                 rows=stored["rows"])
+    saved = result["protocol"]
+    name = (request.POST.get("nazev_pristroje", "").strip()[:120] or saved.device
+            or saved.name)
+    device = device_setup.prepare_device(name=name, protocol=saved,
+                                         organization=request.user.organization,
+                                         sample=sample, columns=columns)
+    request.session[_session_key(device)] = sample.rows
+    record(request, AuditLog.Action.CREATE, device, z_testu=saved.name)
+    return device

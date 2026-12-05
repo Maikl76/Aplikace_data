@@ -100,7 +100,7 @@
         <span class="font-medium">{{ d.name }}</span>
         <span class="text-muted">{{ d.protocol.name }}</span>
         {% if not d.is_active %}<span class="badge badge-warn">nedokončený</span>{% endif %}
-        {% if can_edit_devices %}<a class="link" href="{% url 'device_edit' d.pk %}">{% if d.is_active %}upravit{% else %}dokončit{% endif %}</a>{% endif %}
+        {% if d.editable %}<a class="link" href="{% url 'device_edit' d.pk %}">{% if d.is_active %}upravit{% else %}dokončit{% endif %}</a>{% endif %}
       </li>
     {% endfor %}
   </ul>
