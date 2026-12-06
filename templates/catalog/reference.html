@@ -6,7 +6,7 @@
 <div class="mb-5">
   <div class="eyebrow">Metodika testování</div>
   <h1 class="text-2xl font-semibold">Interní referenční hodnoty</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý klíčový ukazatel a skupinu sportovců stejného sportu, pohlaví a věkového pásma, z poslední hodnoty dne každého sportovce. Ukazuje se jen v laboratoři – v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde ukazatel nemá normu) a v týmovém přehledu. Není to norma: nemá zdroj, nejde citovat a <strong>nikdy nejde do zprávy ani do portálu</strong>. Skupina se použije až od nastaveného počtu sportovců; menší skupina padne na tentýž sport a pohlaví bez rozlišení věku.</p>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý klíčový ukazatel a skupinu sportovců stejného sportu, pohlaví a věkového pásma, z poslední hodnoty dne každého sportovce. Ukazuje se jen v laboratoři – v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD – ta má přednost) a v týmovém přehledu. Není to norma: nemá zdroj, nejde citovat a <strong>nikdy nejde do zprávy ani do portálu</strong>. Skupina se použije až od nastaveného počtu sportovců; menší skupina padne na tentýž sport a pohlaví bez rozlišení věku.</p>
 </div>
 
 {% steps steps heading="Postup u interních referencí" may_act=is_admin %}
@@ -72,5 +72,5 @@
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Interní reference se nepřenášejí s katalogem a nejsou v žádném exportu – jsou to jen výpočty nad daty pracoviště. Citovatelné srovnání dává jen <a class="link" href="{% url 'norms_settings' %}">norma se zdrojem</a>.</p>
+<p class="text-xs text-muted mt-3">Spočítaná pásma se nepřenášejí s katalogem (přenesou se jen tyto tři volby) a nejsou v žádném exportu – jsou to jen výpočty nad daty pracoviště. Citovatelné srovnání dává jen <a class="link" href="{% url 'norms_settings' %}">norma se zdrojem</a>.</p>
 {% endblock %}

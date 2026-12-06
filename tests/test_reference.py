@@ -151,3 +151,45 @@ def test_nastaveni_referenci_a_kroky(lab):
     steps = {s["title"]: s for s in admin.get(reverse("reference_settings")).context["steps"]}
     assert not steps["Použití"]["done"] and "vypnuté" in steps["Použití"]["text"]
     assert "Interní reference" in admin.get(reverse("workplace")).content.decode()
+
+
+def test_volby_meni_jen_spravce_i_proti_metodikovi_sportu(lab):
+    """Volby platí pro celé pracoviště (souhlasy) – ani metodik s nastavením sportů je nemění."""
+    from apps.core import access
+
+    org, _, _, _ = lab
+    metodik, client = _user(org, Role.METHODOLOGIST, "metodik")
+    access.grant(metodik, settings_sports=True)
+    assert access.can(metodik, "settings_sports")
+    page = client.get(reverse("reference_settings"))
+    assert page.status_code == 200 and "Nastavuje správce." in page.content.decode()
+    assert client.post(reverse("reference_settings"),
+                       {"zapnuto": "on", "zdroj": "vsichni", "minimum": "3"}).status_code == 403
+    org.refresh_from_db()
+    assert (org.reference_source, org.reference_min_subjects) == ("vyzkum", 8)
+    # panel přístupů to říká stejně: nastavení sportů je bez referencí, ty jsou „Jen správce“
+    assert "reference" not in access.LABELS["settings_sports"].lower()
+    assert any(item.startswith("Interní reference") for item in access.ADMIN_ONLY)
+
+
+def test_graf_dostane_interni_pasmo_jen_bez_normy_s_prumerem_a_sd(lab):
+    """Norma jen s percentily se v grafu nekreslí – interní pásmo zůstane; průměr ± SD má přednost."""
+    from apps.catalog.models import Norm
+
+    org, sport, _, women = lab
+    _, client = _user(org, Role.LAB, "laborant")
+    metric = MetricDef.objects.get(code="cmj_height")
+    url = reverse("subject_detail", args=[women[8].pk])
+    cite = "Novák J (2021). Výška výskoku u florbalistek. Čes. kinantropologie."
+    norm = Norm.objects.create(metric=metric, sport=sport, sex=Sex.FEMALE, source_citation=cite,
+                               percentiles={"25": 22.0, "50": 25.0, "75": 28.0})
+    page = client.get(url).content.decode()
+    assert "Šedé pásmo = interní reference laboratoře" in page
+    assert "Pásmo = průměr ± SD normy" not in page
+
+    norm.mean, norm.sd = 25.0, 3.0
+    norm.save()
+    page = client.get(url).content.decode()
+    assert "Pásmo = průměr ± SD normy" in page
+    assert "Šedé pásmo = interní reference laboratoře" not in page
+    assert "Interní reference laboratoře" in page            # dlaždice pásmo ukazuje dál

@@ -148,8 +148,8 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
     ``goal`` (cílová hodnota) je čárkovaná vodorovná čára s popiskem,
     ``season_from`` (datum) tečkovaná svislá čára „začátek sezóny“.
     ``band`` je interní reference laboratoře (apps/analytics/reference.Band):
-    kreslí se stejně šedě jako norma, ale jen když ukazatel normu nemá –
-    dvě pásma přes sebe by nešla číst. Patří jen do laboratoře, ne do zprávy.
+    kreslí se stejně šedě jako norma, ale jen když není norma s průměrem ± SD
+    (ta se kreslí jako pásmo) – dvě pásma přes sebe by nešla číst. Patří jen do laboratoře, ne do zprávy.
     ``baseline`` (datum, hodnota) je výchozí měření: od jeho dne čárkovaná
     čára a modré pásmo ± MDC – bod uvnitř pásma se od výchozího neliší víc
     než chyba měření.

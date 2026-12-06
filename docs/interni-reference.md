@@ -31,7 +31,8 @@ kartě sportovce a v týmovém přehledu.
 
 ## Souhlasy – z koho se počítá
 
-Nastavení → Interní reference, jen správce:
+Nastavení → Interní reference, jen správce (volby platí pro celé
+pracoviště, metodik je nemění ani s nastavením sportů):
 
 - **jen sportovci s platným souhlasem s výzkumem** (výchozí, bezpečnější
   volba) – rozsah souhlasu *Sekundární použití pro výzkum (anonymizovaně)*,
@@ -49,14 +50,17 @@ dost sportovců; stejné kroky jsou ve Stavu pracoviště přes odkaz u norem.
   s odznakem *interní* – pásmo, medián, skupina, počet sportovců a kde
   v pásmu poslední hodnota leží (*nad P75* zeleně u ukazatele, kde je
   vyšší lepší; *pod P25* oranžově; u ukazatelů bez „lepší–horší“ modře).
-  V grafu vývoje šedé pásmo s tečkovaným mediánem – jen když ukazatel
-  **nemá normu**; dvě pásma přes sebe by nešla číst, norma má přednost.
+  V grafu vývoje šedé pásmo s tečkovaným mediánem – jen když pro sportovce
+  **není norma s průměrem ± SD**: ta se v grafu kreslí jako pásmo a má
+  přednost (dvě pásma přes sebe by nešla číst). Norma jen s percentily
+  se v grafu nekreslí, interní pásmo tam proto zůstane.
 - **Týmový přehled**: řádek *interní* v patičce s pásmem nejčastější
   skupiny týmu a v popisku každé buňky, kde v pásmu sportovec leží.
   Barvy buněk dál patří srovnání s týmem (z-skóre).
 - **Nikde jinde**: portál sportovce a trenéra, zprávy (text šablony,
   model i PDF), souhrny za období ani exporty interní reference
-  nedostanou. Interní reference se ani nepřenášejí s katalogem.
+  nedostanou. Spočítaná pásma se ani nepřenášejí s katalogem – s ním
+  jdou jen tři volby pracoviště (zapnuto, z koho, minimum).
 
 ## Pro programátora
 

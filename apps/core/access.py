@@ -54,7 +54,7 @@ GROUPS = [
          "Vydání, upozornění, předání lékaři, nová verze. Vydává správce nebo metodik sportu."),
     ]),
     ("Nastavení", [
-        ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference",
+        ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky",
          "Pro sporty a zaměření v rozsahu účtu."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
          "Pro druhy testů, za které účet odpovídá."),
@@ -445,6 +445,7 @@ AREAS = [
 ADMIN_ONLY = [
     "Kolegové a jejich přístupy", "Pracoviště a týmy", "Provoz a zálohy",
     "Přenos nastavení a kopie aplikace", "Klíče a jazykový model",
+    "Interní reference: zapnutí, z koho se počítají (souhlasy), minimum skupiny",
     "Genetika: oblasti a garanti, panel laboratoře, karty z Wordu, měření ve zprávě",
     "Vyřazení genové karty", "Připomínky kolegů",
 ]

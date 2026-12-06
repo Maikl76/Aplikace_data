@@ -294,7 +294,7 @@ def reference_steps(index: ReferenceIndex) -> list[dict]:
              url="#skupiny", button="Ke skupinám", count=(s["groups"] - s["usable"]) or None),
         step(3, "Použití", index.enabled,
              ("Pásmo P25–P75 je v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde "
-              "ukazatel nemá normu) a v týmovém přehledu. Nikdy do zprávy ani do portálu – je "
+              "pro sportovce není norma s průměrem ± SD) a v týmovém přehledu. Nikdy do zprávy ani do portálu – je "
               "interní a necitovatelné." if index.enabled else
               "Interní reference jsou vypnuté – v grafech ani v týmovém přehledu se neukazují."),
              url="#nastaveni", button="Nastavit", optional=True, admin_only=True),
