@@ -15,6 +15,7 @@ from .steps import step
 
 def workplace_steps(user) -> list[dict]:
     from apps.booking.models import Offer, Slot
+    from apps.catalog import thresholds
     from apps.catalog.models import DeviceFormat
     from apps.catalog.steps import catalog_status, key_metric_step
     from apps.genetics import crypto as genetics_crypto
@@ -73,7 +74,8 @@ def workplace_steps(user) -> list[dict]:
               "neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření."
               if no_mdc else (f"Všech {len(key_metrics)} klíčových ukazatelů má MDC."
                               if key_metrics else "Nejdřív klíčové ukazatele.")),
-             url=reverse("mdc_settings"), button="Doplnit MDC", admin_only=True),
+             url=reverse("mdc_settings"), button="Doplnit MDC",
+             admin_only=not thresholds.may_propose(user)) | {"who": "doplní správce nebo metodik"},
         step(5, "Přístroje a import", devices > 0 or imported,
              (f"{devices} přístrojů s profilem" + (", import už proběhl." if imported else ".")
               if devices or imported else

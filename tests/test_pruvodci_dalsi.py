@@ -132,11 +132,18 @@ def test_sporty_a_testy_vedou_kroky(org):
     battery.items.create(protocol=protocol)
     steps, nxt = _steps(client.get(reverse("test_list")))
     assert steps["Baterie testů"]["done"] and steps["Klíčové ukazatele"]["done"]
-    assert nxt["title"] == "MDC u klíčových ukazatelů" and nxt["admin_only"]
-    # laborant vidí totéž, ale MDC „nastavuje správce“
+    assert nxt["title"] == "MDC u klíčových ukazatelů" and not nxt["admin_only"]
+    # laborant vidí totéž, ale MDC „doplní správce nebo metodik“ (tlačítko nemá)
     _, lab_client = _user(org, Role.LAB, "laborant")
     html = lab_client.get(reverse("sport_list")).content.decode()
-    assert "nastavuje správce" in html and 'id="pridat-sport"' in html
+    assert "Další krok: MDC u klíčových ukazatelů – doplní správce nebo metodik" in html
+    assert 'id="pridat-sport"' in html
+    # metodik sportu MDC pro svůj sport přijme – krok mu nabídne tlačítko
+    _, methodologist = _user(org, Role.METHODOLOGIST, "metodik")
+    steps, nxt = _steps(methodologist.get(reverse("sport_list")))
+    assert nxt["title"] == "MDC u klíčových ukazatelů" and not nxt["admin_only"]
+    assert "Další krok: MDC u klíčových ukazatelů</a>" in methodologist.get(
+        reverse("sport_list")).content.decode().replace("\n", "")
 
 
 # --- objednávky -----------------------------------------------------------------------------------

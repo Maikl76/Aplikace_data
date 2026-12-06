@@ -102,6 +102,8 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
 
     from apps.core import access
 
+    from . import thresholds
+
     c = status or catalog_status(user)
     sports, without = c["sports"], c["sports_without"]
     key_metrics, no_mdc = c["key_metrics"], c["no_mdc"]
@@ -132,8 +134,11 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
               "neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření."
               if no_mdc else (f"Všech {len(key_metrics)} klíčových ukazatelů má MDC."
                               if key_metrics else "Nejdřív klíčové ukazatele.")),
-             url=reverse("mdc_settings"), button="Doplnit MDC", admin_only=True,
-             count=len(no_mdc) or None),
+             # MDC navrhne každý s nastavením testů nebo sportů, metodik sportu ho pro
+             # svůj sport přijme (thresholds.may_decide) – „nastavuje správce“ jen ostatním
+             url=reverse("mdc_settings"), button="Doplnit MDC",
+             admin_only=not thresholds.may_propose(user), count=len(no_mdc) or None)
+        | {"who": "doplní správce nebo metodik"},
         step(5, "Normy a pravidla", c["norms"] > 0 or c["rules"] > 0,
              (f"{c['norms']} norem, {c['rules']} aktivních pravidel." if c["norms"] or c["rules"]
               else "Bez norem zpráva neukáže postavení vůči referenci; pravidla dávají nálezy "
