@@ -55,7 +55,7 @@ GROUPS = [
     ]),
     ("Nastavení", [
         ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference sportu",
-         "Pro sporty a zaměření v rozsahu účtu."),
+         "Pro sporty a zaměření v rozsahu účtu; u testů v jejich bateriích i popisy pro klienta."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
          "Pro druhy testů, za které účet odpovídá."),
         ("exports", "Exporty dat", "CSV týmového přehledu, výzkumný export."),

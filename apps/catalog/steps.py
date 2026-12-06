@@ -139,13 +139,17 @@ def catalog_steps(user, status: dict | None = None) -> list[dict]:
               else "Bez norem zpráva neukáže postavení vůči referenci; pravidla dávají nálezy "
                    "a doporučení. Zapíná je ten, kdo za práh ručí."),
              url=reverse("norms_settings"), button="Normy a pravidla", optional=True),
-        step(6, "Popisy pro klienta", bool(key_metrics) and not c["no_text"],
-             (f"{len(c['no_text'])} z {len(key_metrics)} klíčových ukazatelů nemá popis pro "
-              "sportovce – portál ukáže jen číslo." if c["no_text"] else
-              (f"Všech {len(key_metrics)} klíčových ukazatelů má popis pro sportovce."
-               if key_metrics else "Nejdřív klíčové ukazatele.")),
-             url=reverse("client_texts"), button="Doplnit popisy", admin_only=True,
-             optional=True, count=len(c["no_text"]) or None),
+        # popisy doplní každý metodik, kterého se týkají (settings_views.client_texts)
+        {**step(6, "Popisy pro klienta", bool(key_metrics) and not c["no_text"],
+                (f"{len(c['no_text'])} z {len(key_metrics)} klíčových ukazatelů nemá popis pro "
+                 "sportovce – portál ukáže jen číslo." if c["no_text"] else
+                 (f"Všech {len(key_metrics)} klíčových ukazatelů má popis pro sportovce."
+                  if key_metrics else "Nejdřív klíčové ukazatele.")),
+                url=reverse("client_texts"), button="Doplnit popisy",
+                admin_only=not (access.can(user, "settings_tests")
+                                or access.can(user, "settings_sports")),
+                optional=True, count=len(c["no_text"]) or None),
+         "who": "doplní správce nebo metodik"},
     ]
 
 

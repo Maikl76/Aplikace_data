@@ -50,12 +50,26 @@ pole `posouzeni`). Vydaná zpráva drží stav k datu měření.
 
 ## Popisy pro klienta
 
-Ukazatele mají odborný název a jednotku, ale ne větu pro laika. V Nastavení
-→ *Popisy pro klienta* správce doplní ke každému ukazateli větu pro
-sportovce a větu pro trenéra a u testu, jak probíhá. Tlačítko *Navrhnout
+Ukazatele mají odborný název a jednotku, ale ne větu pro laika. V Metodice
+testování → *Popisy pro klienta* se ke každému ukazateli doplní věta pro
+sportovce a věta pro trenéra a u testu, jak probíhá. Tlačítko *Navrhnout
 chybějící modelem* nechá jazykový model navrhnout texty tam, kde chybí;
 model dostane jen katalog (názvy, jednotky, směr, popis testu), žádná data
 sportovců. Návrh je předvyplněný a uloží se až tlačítkem *Uložit*.
+
+**Řádky se nezakládají ručně** – vznikají samy z katalogu. Ukazatel přidaný
+k testu v *Testy* je na stránce hned: v první tabulce, když je test
+v baterii některého sportu, jinak v *Ostatních ukazatelích katalogu*. Test
+se v části *Jak testy probíhají* objeví, až je v baterii.
+
+**Kdo popis doplní:** každý metodik, kterého se týká – s nastavením testů
+u ukazatelů a testů svých druhů testů, s nastavením sportů u testů
+v bateriích svých sportů; správce vše. Ostatní řádky jsou „jen čtení“.
+Text je jeden pro všechny sporty, takže změna se projeví všude, kde se
+ukazatel měří. Uloží se jen pole, která uživatel změnil – popis, který
+mezitím uložil kolega, starší stránka nepřepíše (při změně téhož pole se
+nic nepřepíše a uživatel dostane svou verzi zpátky ve zprávě). V auditu je,
+které ukazatele a testy kdo změnil.
 
 Texty se ukazují v portálu u klíčových ukazatelů (sportovec svou větu,
 trenér svou), v seznamu měření (*Jak testy probíhají*) a ve vysvětlivkách

@@ -10,7 +10,8 @@ věci:
 - **Co smí (oprávnění):** zadávat a importovat měření; sportovci (zakládat
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
-  dotazníky, pravidla interních referencí sportu); nastavení testů (testy, ukazatele, MDC,
+  dotazníky, pravidla interních referencí sportu, popisy pro klienta u testů
+  v bateriích sportu); nastavení testů (testy, ukazatele, MDC,
   popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
@@ -153,8 +154,8 @@ na metodika, nebo ho udělá garantem oblasti.
 ## Metodik
 
 Odpovídá za **sporty** (baterie, normy, MDC a SWC pro svůj sport, pravidla,
-dotazníky, pravidla interních referencí svého sportu, vydávání zpráv pro
-sportovce svých sportů)
+dotazníky, pravidla interních referencí svého sportu, popisy pro klienta
+u testů v bateriích svých sportů, vydávání zpráv pro sportovce svých sportů)
 a za **druhy testů** (force plate, dynamometrie, spiroergometrie, složení
 těla, terénní testy, jiné a další, které metodici založí): testy, ukazatele,
 obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce
@@ -170,10 +171,18 @@ Co to znamená uvnitř stránek nastavení:
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
-- **Testy, ukazatele, popisy, přístroje a profily importu**: upravit
+- **Testy, ukazatele, přístroje a profily importu**: upravit
   jde jen test, ukazatel nebo profil z druhu testu, za který účet odpovídá;
   ostatní jsou ke čtení („jen čtení“). U testu je napsáno, který metodik
   za jeho druh odpovídá.
+- **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
+  s nastavením testů u ukazatelů a testů svých druhů testů, s nastavením
+  sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
+  a trenéři); ostatní řádky jsou „jen čtení“, laborant a výzkumník jen čtou.
+  Popis je jeden pro všechny sporty. Uloží se jen to, co uživatel na stránce
+  změnil: stránka otevřená déle nepřepíše popis, který mezitím uložil
+  kolega (když změnili totéž pole oba, uživatel dostane svou verzi zpátky ve
+  zprávě). Návrh modelem doplní jen řádky, které účet smí upravit.
 - **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
   hodnotu správce nebo metodik se všemi sporty odpovědný za druh testu;
   ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).

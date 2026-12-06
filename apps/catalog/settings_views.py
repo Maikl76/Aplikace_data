@@ -5,6 +5,7 @@ ukazatele). Obojí bývalo jen v administraci; tady má jeden formulář
 a nápovědu, co a proč.
 """
 
+import hashlib
 import re
 
 from django.contrib import messages
@@ -295,85 +296,193 @@ def _estimate_scope(params) -> dict:
 
 # --- popisy pro klienta ----------------------------------------------------------------
 
+def _norm(text: str) -> str:
+    return " ".join((text or "").split())[:300]
+
+
 def _text(post, name: str) -> str:
-    return " ".join(post.get(name, "").split())[:300]
+    return _norm(post.get(name, ""))
+
+
+TEXTS_DENIED = ("Popisy pro klienta doplňuje správce nebo metodik – s nastavením testů u druhů "
+                "testů, za které odpovídá, s nastavením sportů u testů v bateriích svých sportů."
+                + access.HINT)
+
+
+def _fingerprint(text: str) -> str:
+    """Otisk popisu při otevření stránky – pozná, že ho mezitím uložil někdo jiný."""
+    return hashlib.sha256(_norm(text).encode("utf-8")).hexdigest()[:16]
+
+
+def _changed_text(post, name: str, current: str) -> tuple[str | None, bool]:
+    """
+    Co uložit do pole popisu: (nový text, nebo None = nechat; konflikt?).
+
+    Ukládá se jen pole, které uživatel na stránce změnil. Kdo má stránku otevřenou
+    déle, tak starším textem nepřepíše popis, který mezitím uložil kolega; když
+    totéž pole změnili oba, jeho verze se neuloží a vrátí se konflikt. Formulář bez
+    otisku (stránka otevřená před aktualizací aplikace) se uloží jako dřív.
+    """
+    text = _text(post, name)
+    if text == _norm(current):
+        return None, False
+    base = post.get(f"{name}_otisk")
+    if base is None:
+        return text, False
+    if _fingerprint(text) == base:            # pole neměnil – platí text kolegy
+        return None, False
+    if _fingerprint(current) != base:         # změnil ho mezitím i kolega
+        return None, True
+    return text, False
 
 
 @login_required
 def client_texts(request):
-    """Co ukazatel znamená (pro sportovce, pro trenéra) a jak test probíhá; návrh modelem."""
+    """
+    Co ukazatel znamená (pro sportovce, pro trenéra) a jak test probíhá; návrh modelem.
+
+    Řádky se nezakládají tady – vznikají samy z katalogu: ukazatel nebo test přidaný
+    v Testy je tu hned (v první tabulce, je-li test v baterii). Popis doplní každý
+    metodik, kterého se týká: s nastavením testů u druhů testů, za které odpovídá,
+    s nastavením sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
+    a trenéři). Správce vše. Text je jeden pro všechny sporty.
+    """
     from apps.reports import llm
+    from apps.reports.narrative import plural
 
     from . import client_texts as texts
 
-    can_edit = setup.can_edit(request.user)
-    status, in_batteries, others = _metric_rows(request.user)
+    user = request.user
+    tests_ok, sports_ok = setup.can_edit(user), setup.can_edit_sports(user)
+    can_edit = tests_ok or sports_ok
+
+    def editable(family, in_battery: bool) -> bool:
+        return bool((tests_ok and access.family_allowed(user, family)) or (sports_ok and in_battery))
+
+    status, in_batteries, others = _metric_rows(user)
     protocols = sorted(status["protocols"].values(), key=lambda p: p.name)
-    for p in protocols:
-        p.text_p, p.draft = p.athlete_text, False
-        p.editable = can_edit and access.family_allowed(request.user, p.family)
-    for row in in_batteries + others:
-        row["text_s"], row["text_t"], row["draft"] = row["metric"].athlete_text, row["metric"].coach_text, False
+    for p in protocols:                      # jen testy z baterií sportů účtu
+        p.text_p, p.draft, p.editable = p.athlete_text, False, editable(p.family, True)
+        p.base_p = _fingerprint(p.athlete_text)
+    for rows, in_battery in ((in_batteries, True), (others, False)):
+        for row in rows:
+            m = row["metric"]
+            row.update(text_s=m.athlete_text, text_t=m.coach_text, draft=False,
+                       editable=editable(m.family, in_battery),
+                       base_s=_fingerprint(m.athlete_text), base_t=_fingerprint(m.coach_text))
     drafts = None
 
     if request.method == "POST":
         if not can_edit:
-            return _denied(request, "Popisy pro klienta doplňuje správce.")
+            return _denied(request, TEXTS_DENIED)
         if request.POST.get("akce") == "navrhnout":
+            # jen tam, kde popis chybí a kde ho účet smí doplnit
             wanted = [(r["metric"], r["tests"]) for r in in_batteries + others
-                      if not (r["metric"].athlete_text and r["metric"].coach_text)]
-            wanted_tests = [p for p in protocols if not p.athlete_text]
+                      if r["editable"] and not (r["metric"].athlete_text and r["metric"].coach_text)]
+            wanted_tests = [p for p in protocols if p.editable and not p.athlete_text]
             if not wanted and not wanted_tests:
-                messages.info(request, "Všechny ukazatele i testy už popis mají.")
+                messages.info(request, "Všechny ukazatele a testy, které upravujete, už popis mají.")
                 return redirect("client_texts")
             try:
                 drafts = texts.suggest(wanted, wanted_tests)
             except texts.SuggestError as exc:
                 messages.error(request, f"Model popisy nenavrhl: {exc}")
                 return redirect("client_texts")
+            asked = {m.pk for m, _ in wanted}
+            asked_tests = {p.pk for p in wanted_tests}
             for row in in_batteries + others:
-                if d := drafts["ukazatele"].get(row["metric"].code):
+                d = drafts["ukazatele"].get(row["metric"].code)
+                if d and row["metric"].pk in asked:
                     row["text_s"] = row["text_s"] or d["sportovec"]
                     row["text_t"] = row["text_t"] or d["trener"]
                     row["draft"] = True
             for p in protocols:
-                if d := drafts["testy"].get(p.code):
+                d = drafts["testy"].get(p.code)
+                if d and p.pk in asked_tests:
                     p.text_p, p.draft = d["sportovec"], True
-            record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
+            record(request, AuditLog.Action.UPDATE, user.organization or user,
                    nastaveni="popisy", navrh=len(drafts["ukazatele"]) + len(drafts["testy"]))
         else:
-            changed = 0
+            changed, metric_codes, test_codes, conflicts = 0, [], [], []
             with transaction.atomic():
                 for row in in_batteries + others:
                     if not row["editable"]:
                         continue
-                    m = row["metric"]
-                    athlete, coach = _text(request.POST, f"s_{m.pk}"), _text(request.POST, f"t_{m.pk}")
-                    if (m.athlete_text, m.coach_text) != (athlete, coach):
-                        changed += (m.athlete_text != athlete) + (m.coach_text != coach)
-                        m.athlete_text, m.coach_text = athlete, coach
-                        m.save(update_fields=["athlete_text", "coach_text", "updated_at"])
+                    m, fields = row["metric"], []
+                    for prefix, field, label in (("s", "athlete_text", "pro sportovce"),
+                                                 ("t", "coach_text", "pro trenéra")):
+                        name = f"{prefix}_{m.pk}"
+                        new, conflict = _changed_text(request.POST, name, getattr(m, field))
+                        if conflict:
+                            conflicts.append(f"{m.name} ({label}): „{_text(request.POST, name)}“")
+                        elif new is not None:
+                            setattr(m, field, new)
+                            fields.append(field)
+                    if fields:
+                        m.save(update_fields=[*fields, "updated_at"])
+                        changed += len(fields)
+                        metric_codes.append(m.code)
                 for p in protocols:
                     if not p.editable:
                         continue
-                    text = _text(request.POST, f"p_{p.pk}")
-                    if p.athlete_text != text:
-                        p.athlete_text = text
+                    name = f"p_{p.pk}"
+                    new, conflict = _changed_text(request.POST, name, p.athlete_text)
+                    if conflict:
+                        conflicts.append(f"{p.name} (jak test probíhá): „{_text(request.POST, name)}“")
+                    elif new is not None:
+                        p.athlete_text = new
                         p.save(update_fields=["athlete_text", "updated_at"])
                         changed += 1
-            record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
-                   nastaveni="popisy", zmeneno=changed)
-            messages.success(request, f"Uloženo: {changed} popisů změněno." if changed
-                             else "Uloženo, beze změn.")
+                        test_codes.append(p.code)
+            record(request, AuditLog.Action.UPDATE, user.organization or user,
+                   nastaveni="popisy", zmeneno=changed, ukazatele=metric_codes, testy=test_codes,
+                   konflikty=len(conflicts))
+            if changed:
+                messages.success(request, f"Uloženo: {changed} "
+                                 f"{plural(changed, 'popis změněn', 'popisy změněny', 'popisů změněno')}.")
+            elif not conflicts:
+                messages.success(request, "Uloženo, beze změn.")
+            if conflicts:
+                messages.warning(request, (
+                    "Tento popis mezitím uložil někdo jiný, vaše verze se proto neuložila – "
+                    "zkontrolujte aktuální text a případně ji vložte znovu: " if len(conflicts) == 1
+                    else "Tyto popisy mezitím uložil někdo jiný, vaše verze se proto neuložily – "
+                         "zkontrolujte aktuální texty a případně je vložte znovu: ")
+                    + "; ".join(conflicts))
             return redirect("client_texts")
 
     key = list(status["key_metrics"].values())
+    metric_rows = in_batteries + others
+    n_metrics = sum(1 for r in metric_rows if r["editable"])
+    n_tests = sum(1 for p in protocols if p.editable)
+    edits_all = n_metrics == len(metric_rows) and n_tests == len(protocols)
     return render(request, "catalog/client_texts.html", {
         "rows": in_batteries, "others": others, "protocols": protocols, "can_edit": can_edit,
         "drafts": drafts, "llm_on": llm.is_enabled(),
-        "steps": catalog_steps(request.user, status),
+        "steps": catalog_steps(user, status),
         "key_total": len(key), "key_missing": sum(1 for m in key if not m.athlete_text),
+        "edits_any": bool(n_metrics or n_tests), "edits_all": edits_all,
+        "edit_scope": _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all),
     })
+
+
+def _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all) -> str:
+    """Jedna věta pod formulářem: co účet upravuje (správce a účet, který smí vše, nic)."""
+    from apps.reports.narrative import plural
+
+    if not (tests_ok or sports_ok):
+        return ("Popisy doplňuje správce nebo metodik – s nastavením testů u druhů testů, za které "
+                "odpovídá, s nastavením sportů u testů v bateriích svých sportů.")
+    if edits_all:
+        return ""
+    parts = " a ".join(text for ok, text in ((sports_ok, "z baterií svých sportů"),
+                                             (tests_ok, "z druhů testů, za které odpovídáte"))
+                       if ok)
+    if not (n_metrics or n_tests):
+        return f"Upravit můžete ukazatele a testy {parts} – zatím tu žádné nejsou."
+    return (f"Upravit můžete {n_metrics} {plural(n_metrics, 'ukazatel', 'ukazatele', 'ukazatelů')}"
+            f" a {n_tests} {plural(n_tests, 'test', 'testy', 'testů')} – ty {parts}. "
+            "Ostatní jen čtete.")
 
 
 # --- profily importu vestavěných přístrojů ---------------------------------------------

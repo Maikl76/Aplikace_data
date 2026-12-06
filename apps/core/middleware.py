@@ -57,8 +57,10 @@ SECTION_RULES = [
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
     # MDC, SWC a normy: hodnotu pro sport zapisuje metodik sportu, obecnou správce nebo
     # metodik se všemi sporty a druhem testu – rozhoduje pohled (apps.catalog.thresholds
-    # a apps.catalog.norms: may_decide), navrhnout smí „nastavení testů nebo sportů“
-    (r"^/nastaveni/(import|popisy)/", WRITE, "settings_tests"),
+    # a apps.catalog.norms: may_decide), navrhnout smí „nastavení testů nebo sportů“.
+    # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své druhy
+    # testů, metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
+    (r"^/nastaveni/import/", WRITE, "settings_tests"),
     (r"^/nastaveni/(pravidla|dotazniky|reference)/", WRITE, "settings_sports"),
     (r"^/sporty/testy/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),

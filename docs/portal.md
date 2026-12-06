@@ -73,7 +73,7 @@ na ni odejde znovu.
 
 - klíčové ukazatele s posouzením proti pásmu chyby měření, srovnáním od
   začátku sezóny, s osobním maximem a za 12 měsíců, s větou „co to znamená“
-  (když ji laboratoř doplnila v Nastavení → Popisy pro klienta), trendy
+  (když ji laboratoř doplnila v Metodice testování → Popisy pro klienta), trendy
   s čarou cíle, seznam měření a „Jak testy probíhají“,
 - cíle domluvené s laboratoří a trenérem: cílová hodnota, dokdy, postup
   a kolik zbývá (viz `docs/srovnani-a-cile.md`),

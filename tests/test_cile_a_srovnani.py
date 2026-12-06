@@ -284,7 +284,7 @@ def test_nastaveni_popisu_navrh_modelem_a_sezona(org, monkeypatch):
     metric.refresh_from_db()
     protocol.refresh_from_db()
     assert metric.athlete_text == "Jak vysoko vyskočíte." and metric.coach_text == "Výkon nohou."
-    assert protocol.athlete_text == "Vyskočíte třikrát." and "3 popisů změněno" in text
+    assert protocol.athlete_text == "Vyskočíte třikrát." and "3 popisy změněny" in text
     steps = {s["title"]: s for s in client.get(url).context["steps"]}
     assert steps["Popisy pro klienta"]["done"]
 
