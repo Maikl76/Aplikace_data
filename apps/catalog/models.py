@@ -1247,3 +1247,163 @@ class SettingsTransfer(OrgScopedModel):
     @property
     def pending(self) -> bool:
         return self.direction == self.Direction.IN and self.applied_at is None and not self.error
+
+
+# --- interní referenční hodnoty -----------------------------------------------------------------
+
+REFERENCE_MIN_FLOOR = 5      # pod tolik sportovců jdou z P25, mediánu a P75 dopočítat jednotlivci
+REFERENCE_MIN_CEILING = 100
+ADULT_AGE = 18               # mládež (do 18 let) se ve výchozím nastavení s dospělými nemíchá
+DEFAULT_AGE_BOUNDS = (15, 18, 24, 35)    # do 14, 15–17, 18–23, 24–34, 35 a více let
+AGE_BOUND_MIN, AGE_BOUND_MAX, AGE_BOUNDS_MAX = 6, 80, 12
+
+
+def default_age_bounds() -> list[int]:
+    return list(DEFAULT_AGE_BOUNDS)
+
+
+class ReferenceRule(TimeStampedModel):
+    """
+    Pravidla interních referenčních hodnot (apps/analytics/reference.py): jak se
+    tvoří skupiny sportovců, ze kterých se počítá pásmo P25–P75.
+
+    Obecná pravidla pracoviště (sport prázdný) nastavuje správce; vlastní pravidla
+    sportu či zaměření metodik toho sportu. Sport s vlastními pravidly se obecnými
+    neřídí vůbec (nedědí se po položkách) – pásmo sportu se počítá jen ze
+    sportovců toho sportu, takže změna pravidel jednoho sportu jiný nezmění.
+
+    Zapnutí pro celé pracoviště, z koho se počítá (souhlasy) a minimum pracoviště
+    jsou na Organization a mění je jen správce; minimum sportu smí být jen vyšší.
+    """
+
+    class AgeMode(models.TextChoices):
+        AGE = "vek", "přesný věk v den měření"
+        BIRTH_YEAR = "rocnik", "podle ročníku – rok měření minus rok narození (jako kategorie ve sportu)"
+
+    class SmallGroup(models.TextChoices):
+        ADULTS = "dospeli", "dospělé sloučit do skupiny „dospělí“, mládeži do 18 let pásmo neukázat"
+        SEPARATE = "zvlast", "dospělé sloučit do skupiny „dospělí“, mládež do „mládež do 18 let“"
+        ALL = "vsechny", "sloučit všechny věky dohromady (mládež i dospělé)"
+        NONE = "nic", "pásmo neukázat"
+
+    organization = models.ForeignKey(Organization, verbose_name="pracoviště",
+                                     on_delete=models.CASCADE, related_name="reference_rules")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření", null=True,
+                              blank=True, on_delete=models.CASCADE,
+                              related_name="reference_rules",
+                              help_text="Prázdné = obecná pravidla pracoviště.")
+    enabled = models.BooleanField("ukazovat u sportovců sportu", default=True)
+    age_bounds = models.JSONField(
+        "hranice věkových pásem", default=default_age_bounds, blank=True,
+        help_text="Věk, kterým začíná další pásmo: 15, 18, 24, 35 = do 14, 15–17, 18–23, "
+                  "24–34, 35 a více let. Prázdné = věk se nerozlišuje.")
+    age_mode = models.CharField("věk", max_length=10, choices=AgeMode.choices,
+                                default=AgeMode.AGE)
+    small_group = models.CharField("když má věková skupina málo sportovců", max_length=10,
+                                   choices=SmallGroup.choices, default=SmallGroup.ADULTS)
+    by_level = models.BooleanField("rozlišovat úroveň sportovce", default=False)
+    max_years = models.PositiveSmallIntegerField(
+        "nejstarší započítaná hodnota (roky)", null=True, blank=True,
+        help_text="Sportovec, jehož poslední měření je starší, do výpočtu nevstupuje. "
+                  "Prázdné = bez omezení.")
+    min_subjects = models.PositiveSmallIntegerField(
+        "nejméně sportovců ve skupině", null=True, blank=True,
+        help_text="Prázdné = minimum pracoviště; jinak jen vyšší.")
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="naposledy upraveno – účet",
+                                   null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    changed_by_name = models.CharField("naposledy upraveno – kdo", max_length=150, blank=True)
+
+    class Meta:
+        verbose_name = "pravidla interních referencí"
+        verbose_name_plural = "pravidla interních referencí"
+        constraints = [
+            models.UniqueConstraint(fields=["organization"], condition=models.Q(sport__isnull=True),
+                                    name="uniq_reference_rule_general"),
+            models.UniqueConstraint(fields=["organization", "sport"],
+                                    condition=models.Q(sport__isnull=False),
+                                    name="uniq_reference_rule_sport"),
+        ]
+
+    def __str__(self):
+        return f"Interní reference – {self.sport.name if self.sport_id else 'obecná pravidla'}"
+
+    @property
+    def is_general(self) -> bool:
+        return self.sport_id is None
+
+    @property
+    def bounds(self) -> list[int]:
+        """Hranice seřazené, bez opakování a nesmyslů (z databáze i z přeneseného souboru)."""
+        out = set()
+        for value in self.age_bounds or []:
+            try:
+                number = int(value)
+            except (TypeError, ValueError):
+                continue
+            if AGE_BOUND_MIN <= number <= AGE_BOUND_MAX:
+                out.add(number)
+        return sorted(out)[:AGE_BOUNDS_MAX]
+
+    def bands(self) -> list[tuple]:
+        """Věková pásma: [(od, do, popisek)]; od/do None = bez dolní/horní meze."""
+        bounds = self.bounds
+        if not bounds:
+            return [(None, None, "bez rozlišení věku")]
+        out = [(None, bounds[0] - 1, f"do {bounds[0] - 1} let")]
+        for low, high in zip(bounds, bounds[1:], strict=False):
+            out.append((low, high - 1, f"{low} let" if low == high - 1 else f"{low}–{high - 1} let"))
+        out.append((bounds[-1], None, f"{bounds[-1]} a více let"))
+        return out
+
+    def band_of(self, age) -> tuple | None:
+        """(od, do, popisek) pásma, do kterého věk patří; None, když věk není známý."""
+        if age is None:
+            return None
+        for band in self.bands():
+            low, high, _ = band
+            if (low is None or age >= low) and (high is None or age <= high):
+                return band
+        return None
+
+    def band_label(self, age) -> str:
+        """Popisek věkového pásma; prázdný, když věk není známý."""
+        band = self.band_of(age)
+        return band[2] if band else ""
+
+    @property
+    def small_group_short(self) -> str:
+        return {
+            self.SmallGroup.ADULTS: "dospělí se sloučí, mládež bez pásma",
+            self.SmallGroup.SEPARATE: "dospělí a mládež se sloučí zvlášť",
+            self.SmallGroup.ALL: "sloučí se všechny věky",
+            self.SmallGroup.NONE: "pásmo se neukáže",
+        }.get(self.small_group, "")
+
+    @property
+    def bands_text(self) -> str:
+        return " · ".join(label for _, _, label in self.bands())
+
+    @property
+    def mixes_youth(self) -> bool:
+        """Některé pásmo obsahuje 17 i 18 let – mládež s dospělými v jednom pásmu."""
+        return ADULT_AGE not in self.bounds
+
+    def age_of(self, subject, day):
+        """Věk sportovce v den měření – přesně, nebo podle ročníku (rok měření − rok narození)."""
+        if self.age_mode == self.AgeMode.BIRTH_YEAR:
+            birth = subject.birth_date
+            year = birth.year if birth else subject.birth_year
+            return day.year - year if year else None
+        return subject.age_on(day)
+
+    def effective_min(self, organization) -> int:
+        """Minimum skupiny: nejméně REFERENCE_MIN_FLOOR, minimum pracoviště, pravidlo jen výš."""
+        org_min = organization.reference_min_subjects if organization is not None else 8
+        return max(REFERENCE_MIN_FLOOR, org_min or 0, self.min_subjects or 0)
+
+    @property
+    def changed_label(self) -> str:
+        if self.changed_by_name:
+            return self.changed_by_name
+        return self.changed_by.get_username() if self.changed_by_id else ""

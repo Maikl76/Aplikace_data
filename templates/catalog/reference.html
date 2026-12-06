@@ -5,17 +5,30 @@
 {% include "catalog/_tabs.html" with tab="reference" %}
 <div class="mb-5">
   <div class="eyebrow">Metodika testování</div>
-  <h1 class="text-2xl font-semibold">Interní referenční hodnoty</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý klíčový ukazatel a skupinu sportovců stejného sportu, pohlaví a věkového pásma, z poslední hodnoty dne každého sportovce. Ukazuje se jen v laboratoři – v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD – ta má přednost) a v týmovém přehledu. Není to norma: nemá zdroj, nejde citovat a <strong>nikdy nejde do zprávy ani do portálu</strong>. Skupina se použije až od nastaveného počtu sportovců; menší skupina padne na tentýž sport a pohlaví bez rozlišení věku.</p>
+  <h1 class="text-2xl font-semibold">Interní referenční hodnoty{% if sport %} – {{ sport.name }}{% endif %}</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý klíčový ukazatel a skupinu sportovců stejného sportu, pohlaví a věku v den měření (podle pravidel sportu i úrovně), z poslední hodnoty dne každého sportovce. Ukazuje se jen v laboratoři – v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD – ta má přednost) a v týmovém přehledu. Není to norma: nemá zdroj, nejde citovat a <strong>nikdy nejde do zprávy ani do portálu</strong>.</p>
 </div>
+
+<nav class="card p-3 mb-4" aria-label="Pro koho" data-kontext>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm font-medium">Pro koho:</span>
+    {% if not restricted %}<a class="btn btn-sm{% if not sport %} btn-primary{% endif %}" href="{{ url_base }}"{% if not sport %} aria-current="true"{% endif %}>Obecná pravidla (všichni)</a>{% endif %}
+    {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{{ url_base }}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}
+  </div>
+  <p class="text-xs text-muted mt-2">{% if restricted %}Odpovídáte za: {% for s in sports %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Co tu nastavíte, platí jen pro <strong>{{ sport.phrase }}</strong>; obecná pravidla, souhlasy a minimum pracoviště nastavuje správce.
+    {% elif sport %}Pravidla tu platí jen pro <strong>{{ sport.phrase }}</strong> – ostatní sporty se dál řídí svými, nebo obecnými pravidly.
+    {% else %}Obecná pravidla platí pro každý sport, který nemá vlastní. Vlastní pravidla sportu nastavuje jeho metodik po výběru sportu.{% endif %}</p>
+</nav>
 
 {% steps steps heading="Postup u interních referencí" may_act=is_admin %}
 
 <div class="grid lg:grid-cols-3 gap-4 mb-5">
-  <section class="card p-4 lg:col-span-1" id="nastaveni">
-    <h2 class="card-title mb-2">Nastavení</h2>
+  <section class="card p-4" id="pracoviste">
+    <h2 class="card-title mb-1">Pracoviště</h2>
+    <p class="text-xs text-muted mb-3">Platí pro celé pracoviště a všechny sporty.</p>
     {% if is_admin %}
       <form method="post" class="space-y-3 text-sm">{% csrf_token %}
+        <input type="hidden" name="akce" value="pracoviste">{% if sport %}<input type="hidden" name="pro" value="{{ sport.pk }}">{% endif %}
         <label class="flex items-start gap-2"><input type="checkbox" name="zapnuto" class="mt-1" {% if org.reference_enabled %}checked{% endif %}> <span><strong>Ukazovat interní reference</strong> v laboratoři (karta sportovce, týmový přehled).</span></label>
         <fieldset>
           <legend class="text-xs text-2 mb-1">Z koho se počítají</legend>
@@ -24,53 +37,107 @@
           {% endfor %}
           <p class="text-xs text-muted mt-1">Výchozí je bezpečnější volba: jen sportovci s platným souhlasem se sekundárním použitím pro výzkum. Všechny aktivní sportovce zapněte jen tehdy, když souhlas s testováním vašeho pracoviště interní srovnání výslovně pokrývá – za to ručí správce.</p>
         </fieldset>
-        <label class="block"><span class="text-xs text-2">Nejméně sportovců ve skupině ({{ floor }}–{{ ceiling }})</span>
-          <input type="number" name="minimum" min="{{ floor }}" max="{{ ceiling }}" value="{{ org.reference_min_subjects }}" class="input text-sm py-1 mt-0.5" style="width: 7rem"></label>
+        <label class="block"><span class="text-xs text-2">Minimum skupiny pracoviště ({{ floor }}–{{ ceiling }})</span>
+          <input type="number" name="minimum" min="{{ floor }}" max="{{ ceiling }}" value="{{ org.reference_min_subjects }}" class="input text-sm py-1 mt-0.5" style="width: 7rem">
+          <span class="text-xs text-muted block mt-1">Méně než {{ floor }} nejde: z P25, mediánu a P75 menší skupiny by šly dopočítat hodnoty jednotlivých sportovců. Metodik sportu smí minimum svého sportu jen zvýšit.</span></label>
         <button class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
       </form>
     {% else %}
       <dl class="text-sm space-y-1">
         <div><dt class="text-xs text-2">Stav</dt><dd>{% if org.reference_enabled %}zapnuto{% else %}vypnuto{% endif %}</dd></div>
         <div><dt class="text-xs text-2">Z koho</dt><dd>{{ org.get_reference_source_display }}</dd></div>
-        <div><dt class="text-xs text-2">Nejméně sportovců ve skupině</dt><dd>{{ org.reference_min_subjects }}</dd></div>
+        <div><dt class="text-xs text-2">Minimum skupiny pracoviště</dt><dd>{{ org_min }} sportovců</dd></div>
       </dl>
       <p class="text-xs text-muted mt-2">Nastavuje správce.</p>
     {% endif %}
   </section>
-  <section class="card p-4 lg:col-span-2">
-    <h2 class="card-title mb-2">Co se počítá</h2>
-    <ul class="text-sm text-2 space-y-1 list-disc pl-5">
-      <li><strong>Hodnota sportovce</strong> = hodnota dne z jeho posledního měření ukazatele (průměr nebo nejlepší pokus podle ukazatele, platné pokusy, hlavní provedení). Každý sportovec vstupuje jednou, bez ohledu na to, kolikrát byl měřen.</li>
-      <li><strong>Skupina</strong> = sport × pohlaví × věkové pásmo v den měření (do 14, 15–17, 18–23, 24–34, 35 a více let). Sportovci bez sportu nebo s pohlavím „jiné / neuvedeno“ do skupin nevstupují a pásmo u nich nevidíte.</li>
-      <li><strong>Pásmo</strong> = 25. a 75. percentil, medián jako čára. Žádný průměr ± SD – u malých skupin jsou percentily odolnější vůči jedné odlehlé hodnotě.</li>
-      <li><strong>Čtení:</strong> „nad P75“ u ukazatele, kde je vyšší lepší, je zelené; „pod P25“ oranžové. U ukazatelů bez „lepší–horší“ (hmotnost) jen modrá odchylka.</li>
-      <li>{{ summary.included }} z {{ summary.candidates }} aktivních sportovců vstupuje do výpočtu; {{ summary.usable }} z {{ summary.groups }} skupin má aspoň {{ summary.min }} sportovců.</li>
-    </ul>
+
+  <section class="card p-4 lg:col-span-2" id="pravidla">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
+      <h2 class="card-title">{% if sport %}Pravidla skupin – {{ sport.name }}{% else %}Obecná pravidla skupin{% endif %}</h2>
+      {% if sport %}<span class="badge{% if own %} badge-accent{% endif %}">{% if own %}vlastní pravidla sportu{% else %}obecná pravidla pracoviště{% endif %}</span>{% endif %}
+    </div>
+    <p class="text-xs text-muted mb-3">{% if sport %}{% if own %}Naposledy upraveno {{ stored.updated_at|date:"j. n. Y" }}{% if stored.changed_label %} · {{ stored.changed_label }}{% endif %}.{% else %}{{ sport.name }} zatím nemá vlastní pravidla – platí obecná pravidla pracoviště. Uložením formuláře vzniknou vlastní.{% endif %}
+      Rozhoduje metodik sportu{% if deciders %} ({{ deciders|join:", " }}){% endif %} nebo správce.
+      {% else %}Platí pro každý sport bez vlastních pravidel. Nastavuje správce.{% if index.general.pk %} Naposledy upraveno {{ index.general.updated_at|date:"j. n. Y" }}{% if index.general.changed_label %} · {{ index.general.changed_label }}{% endif %}.{% endif %}{% endif %}</p>
+
+    {% if preview %}<p class="text-sm rounded-lg p-3 mb-3 flex gap-2" style="background: var(--warn-soft)" data-nahled>{% icon "info" "w-4 h-4 shrink-0 mt-0.5" %}<span><strong>Náhled – zatím neuloženo.</strong> Kroky a skupiny níže jsou spočítané s pravidly z formuláře. Uložte, nebo pravidla upravte.</span></p>{% endif %}
+    {% if errors %}<div class="text-sm rounded-lg p-3 mb-3" style="background: var(--bad-soft)" role="alert"><strong>Pravidla nejsou uložená:</strong><ul class="list-disc pl-5 mt-1">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+
+    {% if may_rules %}
+      <form method="post" class="space-y-4 text-sm">{% csrf_token %}
+        {% if sport %}<input type="hidden" name="pro" value="{{ sport.pk }}">
+          <label class="flex items-start gap-2"><input type="checkbox" name="zapnuto_sport" class="mt-1" {% if rule.enabled %}checked{% endif %}> <span><strong>Ukazovat u sportovců – {{ sport.name }}</strong> (vypnuto = pásmo se u sportu neukáže, i když je pro pracoviště zapnuté)</span></label>
+        {% endif %}
+        <div class="grid md:grid-cols-2 gap-4">
+          <label class="block"><span class="font-medium">Věková pásma – hranice</span>
+            <input type="text" name="hranice" value="{{ rule.bounds|join:', ' }}" class="input text-sm py-1 mt-1 w-full" inputmode="numeric" placeholder="např. 15, 18, 24, 35">
+            <span class="text-xs text-muted block mt-1">Věk, kterým začíná další pásmo ({{ bound_min }}–{{ bound_max }} let): 15, 18, 24, 35 = do 14, 15–17, 18–23, 24–34, 35 a více. Pro mládež třeba 10, 12, 14, 16, 18. Prázdné = věk se nerozlišuje.</span>
+            <span class="text-xs block mt-1">Teď: {{ rule.bands_text }}</span>
+            {% if rule.mixes_youth %}<span class="text-xs block mt-1" style="color: var(--warn)">Mezi hranicemi není 18 – některé pásmo bude míchat mládež s dospělými.</span>{% endif %}
+          </label>
+          <fieldset><legend class="font-medium mb-1">Věk</legend>
+            {% for value, label in age_modes %}<label class="flex items-start gap-2 mb-1"><input type="radio" name="vek" value="{{ value }}" class="mt-1" {% if rule.age_mode == value %}checked{% endif %}> <span>{{ label }}</span></label>{% endfor %}
+          </fieldset>
+        </div>
+        <fieldset><legend class="font-medium mb-1">Když má věková skupina málo sportovců</legend>
+          {% for value, label in small_groups %}<label class="flex items-start gap-2 mb-1"><input type="radio" name="mala" value="{{ value }}" class="mt-1" {% if rule.small_group == value %}checked{% endif %}> <span>{{ label }}{% if forloop.first %} <span class="text-muted">(výchozí)</span>{% endif %}</span></label>{% endfor %}
+          <p class="text-xs text-muted mt-1">Mládež do 18 let se s dospělými ve výchozím nastavení nemíchá: šestnáctiletý sportovec by vedle dospělých vyšel skoro vždy „pod P25“.</p>
+        </fieldset>
+        <div class="grid md:grid-cols-2 gap-4">
+          <label class="flex items-start gap-2"><input type="checkbox" name="uroven" class="mt-1" {% if rule.by_level %}checked{% endif %}> <span><strong>Rozlišovat úroveň sportovce</strong> (rekreační, trénovaný, národní, mezinárodní). Skupiny budou menší – náhledem zkontrolujte, kolik jich má dost sportovců.</span></label>
+          <label class="block"><span class="font-medium">Nejstarší započítaná hodnota</span>
+            <span class="flex items-center gap-2 mt-1"><input type="number" name="stari" min="1" max="{{ max_years_limit }}" value="{{ rule.max_years|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem"> let</span>
+            <span class="text-xs text-muted block mt-1">Sportovec, jehož poslední měření je starší, do výpočtu nevstupuje a tak starou hodnotu pásmo nesrovnává (třeba po výměně přístroje). Prázdné = bez omezení.</span></label>
+        </div>
+        {% if sport %}
+          <label class="block"><span class="font-medium">Nejméně sportovců ve skupině</span>
+            <input type="number" name="minimum_sportu" min="{{ org_min }}" max="{{ ceiling }}" value="{% if rule.min_subjects and rule.min_subjects > org_min %}{{ rule.min_subjects }}{% endif %}" class="input text-sm py-1 mt-1" style="width: 7rem" placeholder="{{ org_min }}">
+            <span class="text-xs text-muted block mt-1">Prázdné = minimum pracoviště ({{ org_min }}); pro sport jen vyšší.</span></label>
+        {% endif %}
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-sm" name="akce" value="nahled">{% icon "search" %}Náhled skupin</button>
+          <button class="btn btn-primary btn-sm" name="akce" value="ulozit">{% icon "check" %}Uložit{% if sport %} pravidla sportu{% else %} obecná pravidla{% endif %}</button>
+          {% if own %}<button class="btn btn-sm" name="akce" value="obecna" formnovalidate>{% icon "undo" %}Vrátit na obecná pravidla</button>{% endif %}
+        </div>
+      </form>
+    {% else %}
+      <p class="text-sm">{{ rules_text }}</p>
+      <p class="text-xs text-muted mt-2">{% if sport %}Pravidla sportu nastavuje jeho metodik{% if deciders %} ({{ deciders|join:", " }}){% endif %} nebo správce.{% else %}Obecná pravidla nastavuje správce.{% endif %}</p>
+    {% endif %}
   </section>
 </div>
 
 <div class="card overflow-x-auto" id="skupiny">
-  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Skupiny a jejich pásma</h2><span class="text-xs text-muted">{{ summary.usable }} použitelných z {{ summary.groups }}</span></div>
+  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="card-title">Skupiny a jejich pásma{% if preview %} <span class="badge badge-warn">náhled</span>{% endif %}</h2>
+    <span class="text-xs text-muted">{{ summary.usable }} použitelných z {{ summary.groups }}{% if not sport %} · sporty z vašeho rozsahu{% endif %}</span>
+  </div>
   <table class="table text-sm">
-    <thead><tr><th>Ukazatel</th><th>Sport / zaměření</th><th>Pohlaví</th><th>Věk</th><th class="text-right">n</th><th class="text-right">P25</th><th class="text-right">medián</th><th class="text-right">P75</th><th></th></tr></thead>
+    <thead><tr><th>Ukazatel</th><th>Sport / zaměření</th><th>Pohlaví</th>{% if show_level %}<th>Úroveň</th>{% endif %}<th>Věk</th><th class="text-right">n</th><th class="text-right">P25</th><th class="text-right">medián</th><th class="text-right">P75</th><th></th></tr></thead>
     <tbody>
       {% for r in rows %}
         <tr class="{% if not r.ok %}text-muted{% endif %}">
           <td class="font-medium">{{ r.metric.name }}{% if r.label %} <span class="text-muted font-normal">· {{ r.label }}</span>{% endif %}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}</td>
-          <td>{{ r.sport }}</td>
+          <td>{{ r.sport }}{% if r.own_rules and not sport %} <span class="badge" title="Sport má vlastní pravidla skupin">vlastní pravidla</span>{% endif %}</td>
           <td>{{ r.sex }}</td>
-          <td>{{ r.age_band }}</td>
+          {% if show_level %}<td>{{ r.level|default:"—" }}</td>{% endif %}
+          <td class="whitespace-nowrap">{% if r.pool %}<em title="Sloučená skupina – použije se, jen když věková skupina sportovce nemá dost sportovců">{{ r.age_band }}</em>{% else %}{{ r.age_band }}{% endif %}</td>
           <td class="text-right tabular-nums">{{ r.n }}</td>
-          <td class="text-right tabular-nums">{{ r.p25|default:"—" }}</td>
-          <td class="text-right tabular-nums">{{ r.p50|default:"—" }}</td>
-          <td class="text-right tabular-nums">{{ r.p75|default:"—" }}</td>
-          <td>{% if r.ok %}<span class="badge badge-good">používá se</span>{% else %}<span class="badge" title="Skupina má méně než {{ summary.min }} sportovců">málo sportovců</span>{% endif %}</td>
+          {% if r.ok %}
+            <td class="text-right tabular-nums">{{ r.p25 }}</td>
+            <td class="text-right tabular-nums">{{ r.p50 }}</td>
+            <td class="text-right tabular-nums">{{ r.p75 }}</td>
+          {% else %}
+            <td colspan="3" class="text-right text-xs">čísla až od {{ r.min }} sportovců</td>
+          {% endif %}
+          <td>{% if r.ok %}<span class="badge badge-good">používá se</span>{% else %}<span class="badge" title="Skupina má méně než {{ r.min }} sportovců">málo sportovců</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="text-muted py-6">Zatím žádná skupina: buď do výpočtu nevstupuje žádný sportovec (souhlasy), nebo chybí měření klíčových ukazatelů.</td></tr>
+        <tr><td colspan="{% if show_level %}10{% else %}9{% endif %}" class="text-muted py-6">Zatím žádná skupina: buď do výpočtu nevstupuje žádný sportovec (souhlasy), interní reference jsou vypnuté, nebo chybí měření klíčových ukazatelů.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Spočítaná pásma se nepřenášejí s katalogem (přenesou se jen tyto tři volby) a nejsou v žádném exportu – jsou to jen výpočty nad daty pracoviště. Citovatelné srovnání dává jen <a class="link" href="{% url 'norms_settings' %}">norma se zdrojem</a>.</p>
+<p class="text-xs text-muted mt-3">Kurzívou jsou sloučené skupiny (dospělí, mládež, všechny věky) – ukážou se a použijí, jen když věková skupina některého sportovce nemá dost sportovců. U skupin pod minimem jsou jen počty: z čísel malé skupiny by šly dopočítat hodnoty jednotlivých sportovců. Spočítaná pásma se nepřenášejí s katalogem (přenesou se jen volby pracoviště a pravidla skupin) a nejsou v žádném exportu. Citovatelné srovnání dává jen <a class="link" href="{% url 'norms_settings' %}">norma se zdrojem</a>.</p>
 {% endblock %}

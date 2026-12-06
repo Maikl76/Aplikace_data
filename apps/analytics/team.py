@@ -14,9 +14,10 @@ naměřila, a při malém počtu sportovců nic neříká – proto se počítá
 od MIN_GROUP hodnot.
 
 Třetí, volitelná informace je **interní reference laboratoře** (pásmo
-P25–P75 ze všech sportovců pracoviště téhož sportu, pohlaví a věku, viz
-reference.py): v popisku buňky, kde v pásmu hodnota leží, a v patičce
-pásmo nejčastější skupiny. Jen pro orientaci, nikdy do zprávy.
+P25–P75 ze sportovců pracoviště téhož sportu, pohlaví a věku v den měření;
+skupiny podle pravidel sportu, viz reference.py): v popisku buňky, kde
+v pásmu hodnota leží, a v patičce pásmo nejčastější skupiny. Jen pro
+orientaci, nikdy do zprávy.
 """
 
 import statistics
@@ -86,7 +87,8 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
 
     from .overview import VERDICTS
 
-    group = reference.dominant_group(subjects) if reference is not None else None
+    # patička: pásmo nejčastější skupiny týmu – přes jejího sportovce, stejně jako u buňky
+    representative = reference.representative(subjects) if reference is not None else None
     # MDC pro každého sportovce zvlášť (skupina podle sportu, věku, strany, testu)
     thresholds = ThresholdIndex(metric_ids={c["metric"].pk for c in columns})
 
@@ -126,7 +128,7 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
                     "stale": (today - day).days > STALE_DAYS, "verdict": None, "z": None,
                     "reference": None}
             if reference is not None:
-                band = reference.band_for(subject, metric, _qualifiers(col))
+                band = reference.band_for(subject, metric, _qualifiers(col), day=day)
                 if band is not None:
                     cell["reference"] = {"band": band, "position": band.position(value)}
             if against == "vychozi":
@@ -156,8 +158,8 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
     for index, col in enumerate(columns):
         values = [r["cells"][index]["value"] for r in rows if r["cells"][index]]
         info = {"n": len(values), "mean_txt": "", "sd_txt": "", "ref": None}
-        if group is not None:
-            info["ref"] = reference.band(col["metric"], _qualifiers(col), *group)
+        if representative is not None:
+            info["ref"] = reference.band_for(representative, col["metric"], _qualifiers(col))
         if len(values) >= 2:
             mean, sd = statistics.fmean(values), statistics.stdev(values)
             d = col["metric"].decimals

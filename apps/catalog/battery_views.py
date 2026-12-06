@@ -200,6 +200,11 @@ def sport_delete_plan(sport) -> dict:
                        "ukazatelů zůstanou)")
     if rules := Rule.objects.filter(applies_to_sport=sport).count():
         removed.append(f"pravidla jen pro tento sport: {rules}")
+    from .models import ReferenceRule
+
+    if reference := ReferenceRule.objects.filter(sport=sport).count():
+        removed.append("vlastní pravidla interních referencí sportu (ostatní sporty se řídí dál "
+                       "svými nebo obecnými)")
     if articles := Article.objects.filter(sports=sport).count():
         removed.append(f"sport z populace studie u článků: {articles} (články zůstanou)")
     accesses = list(Access.objects.filter(sports=sport).select_related("user")
@@ -221,7 +226,8 @@ def sport_delete_plan(sport) -> dict:
     return {"blockers": blockers, "removed": removed, "warnings": warnings, "teams": teams,
             "counts": {"baterie": len(batteries), "tymy": len(teams), "normy": norms,
                        "mdc_swc": thresholds,
-                       "pravidla": rules, "clanky": articles, "ucty": len(accesses)}}
+                       "pravidla": rules, "interni_reference": reference, "clanky": articles,
+                       "ucty": len(accesses)}}
 
 
 def _user_name(user) -> str:

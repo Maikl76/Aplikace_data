@@ -10,14 +10,15 @@ věci:
 - **Co smí (oprávnění):** zadávat a importovat měření; sportovci (zakládat
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
-  dotazníky); nastavení testů (testy, ukazatele, MDC,
+  dotazníky, pravidla interních referencí sportu); nastavení testů (testy, ukazatele, MDC,
   popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
 Správce má vždy vše a jako jediný spravuje pracoviště: kolegy a jejich
 přístupy, pracoviště a týmy, **provoz a zálohy** (ostatní stránku ani
 neotevřou), přenos nastavení a kopii aplikace, klíče a pokyny pro model,
-**interní reference** (zapnutí, z koho se počítají – souhlasy, minimum skupiny),
+**interní reference** (zapnutí, z koho se počítají – souhlasy, minimum pracoviště,
+obecná pravidla skupin),
 v genetice **oblasti a garanty, panel laboratoře, karty z Wordu a měření
 ve zprávě**, vyřazení genové karty a připomínky kolegů; jen on se dostane
 do administrace Djanga. Tohle se jinému účtu nezapíná – kdo to má dělat,
@@ -152,7 +153,8 @@ na metodika, nebo ho udělá garantem oblasti.
 ## Metodik
 
 Odpovídá za **sporty** (baterie, normy, MDC a SWC pro svůj sport, pravidla,
-dotazníky, vydávání zpráv pro sportovce svých sportů)
+dotazníky, pravidla interních referencí svého sportu, vydávání zpráv pro
+sportovce svých sportů)
 a za **druhy testů** (force plate, dynamometrie, spiroergometrie, složení
 těla, terénní testy, jiné a další, které metodici založí): testy, ukazatele,
 obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce

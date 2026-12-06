@@ -34,6 +34,7 @@ from apps.rules.models import Rule, RuleArticle
 from apps.subjects.models import Sport, Team
 
 from .models import (
+    REFERENCE_MIN_FLOOR,
     BatteryItem,
     ChangeThreshold,
     DeviceFormat,
@@ -45,6 +46,7 @@ from .models import (
     ProtocolMetric,
     Question,
     Questionnaire,
+    ReferenceRule,
     TestBattery,
     TestKind,
 )
@@ -227,6 +229,13 @@ def export_catalog() -> dict:
         # MDC a SWC pro skupiny sportovců i s návrhy a historií. Kdo navrhl a rozhodl,
         # je jen celé jméno (přihlašovací jména v souboru nejsou).
         "mdc_skupiny": _thresholds(),
+        # Pravidla interních referencí (obecná i pro sporty): jak se tvoří skupiny. Spočítaná
+        # pásma ne – každá instance je počítá ze svých dat. Kdo upravil = jen celé jméno.
+        "interni_reference": [
+            {"organizace": r.organization.short_name, "sport": _sport(r.sport), **_plain(r)}
+            for r in ReferenceRule.objects.select_related("organization", "sport__organization")
+            .order_by("organization__short_name", "sport__code")
+        ],
         "clanky": _articles(),
         "genetika": _genetics_export(),
         "pravidla": [
@@ -456,6 +465,28 @@ def _import_thresholds(data: dict, imp) -> None:
                                   if item.get("uid")})
 
 
+REFERENCE_RULE_FIELDS = ("enabled", "age_bounds", "age_mode", "small_group", "by_level",
+                         "max_years", "min_subjects", "changed_by_name")
+
+
+def _import_reference_rules(data: dict, imp) -> None:
+    """Pravidla interních referencí podle pracoviště a sportu (bez sportu = obecná)."""
+    for item in data.get("interni_reference", []):
+        org = imp.org(item["organizace"])
+        if org is None:
+            continue
+        values = {k: item[k] for k in REFERENCE_RULE_FIELDS if k in item}
+        if values.get("age_mode") not in ReferenceRule.AgeMode.values:
+            values["age_mode"] = ReferenceRule.AgeMode.AGE
+        if values.get("small_group") not in ReferenceRule.SmallGroup.values:
+            values["small_group"] = ReferenceRule.SmallGroup.ADULTS
+        if values.get("min_subjects"):
+            values["min_subjects"] = max(REFERENCE_MIN_FLOOR, int(values["min_subjects"]))
+        sport = imp.sport(item["sport"]) if item.get("sport") else None
+        imp.upsert("pravidla interních referencí", ReferenceRule,
+                   {"organization": org, "sport": sport}, values)
+
+
 def _data_fields(item: dict, *remove) -> dict:
     return {k: v for k, v in item.items() if k not in {"organizace", *remove}}
 
@@ -472,6 +503,9 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
     for item in data.get("pracoviste", []):
         org = imp.org(item["organizace"])
         values = {k: item[k] for k in ORGANIZATION_SETTINGS if k in item}
+        if "reference_min_subjects" in values:      # starší balíček mohl mít minimum pod 5
+            values["reference_min_subjects"] = max(REFERENCE_MIN_FLOOR,
+                                                   int(values["reference_min_subjects"] or 0))
         if org is not None and values:
             imp.upsert("nastavení pracoviště", Organization, {"pk": org.pk}, values)
 
@@ -605,6 +639,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
             imp.changed_relations("články")
 
     _import_thresholds(data, imp)
+    _import_reference_rules(data, imp)
 
     for item in data.get("pravidla", []):
         org = imp.org(item["organizace"])
@@ -665,7 +700,7 @@ INVENTORY = [
     ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "druhy testů"),
     ("metriky", "ukazatele"), ("protokoly", "testy"),
     ("baterie", "baterie testů"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
-    ("pravidla", "pravidla"),
+    ("interni_reference", "pravidla interních referencí"), ("pravidla", "pravidla"),
     ("clanky", "články"), ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
     ("styly_zprav", "pokyny pro model"),
@@ -681,6 +716,9 @@ FORMS = {
     "baterie testů": ("baterie testů", "baterie testů", "baterií testů"),
     "normy": ("norma", "normy", "norem"),
     "MDC a SWC skupin": ("hodnota MDC/SWC", "hodnoty MDC/SWC", "hodnot MDC/SWC"),
+    "pravidla interních referencí": ("sada pravidel interních referencí",
+                                     "sady pravidel interních referencí",
+                                     "sad pravidel interních referencí"),
     "pravidla": ("pravidlo", "pravidla", "pravidel"),
     "články": ("článek", "články", "článků"),
     "dotazníky": ("dotazník", "dotazníky", "dotazníků"),

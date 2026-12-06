@@ -95,7 +95,9 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
             # interní pásmo laboratoře a kde v něm poslední hodnota leží
             "reference": None,
         }
-        band = reference.band_for(subject, metric, s["qualifiers"]) if reference is not None else None
+        # pásmo podle věku v den poslední hodnoty, ne podle dnešního
+        band = (reference.band_for(subject, metric, s["qualifiers"], day=last_day)
+                if reference is not None else None)
         if band is not None:
             tile["reference"] = {"band": band, "position": band.position(last)}
         if len(points) >= 2:
@@ -132,7 +134,8 @@ def trend_specs(subject, *, goals=None, reference=None) -> list:
         goal = (progress.target if progress is not None
                 and s["qualifiers"]["side"] in ("B", "") else None)
         since = season_line(s["points"][-1][0], subject.sport) if len(s["points"]) > 1 else None
-        band = (reference.band_for(subject, s["metric"], s["qualifiers"])
+        band = (reference.band_for(subject, s["metric"], s["qualifiers"],
+                                   day=s["points"][-1][0])
                 if reference is not None else None)
         base = baseline_point(subject, s["points"])
         specs.append(both_themes(lambda theme, s=s, goal=goal, since=since, band=band,

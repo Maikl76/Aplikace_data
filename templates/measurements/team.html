@@ -129,7 +129,7 @@
     {% if with_readiness %}Připravenost je semafor posledního testovacího dne (dotazník dne a klíčové ukazatele proti výchozímu, bez něj proti minulému měření); klepnutím se otevře den.{% endif %}
     Srovnání s týmem je orientační a počítá se až od {{ min_group }} změřených sportovců.
     Klepnutím na záhlaví sloupce se řadí.
-    {% if reference %}Řádek <em>interní</em> je referenční pásmo laboratoře (P25–P75 z vlastních měření všech sportovců pracoviště stejného sportu, pohlaví a věku); kde v něm sportovec leží, říká popisek buňky. Jen pro orientaci, necitovatelné – nikdy do zprávy. Nastavení: <a class="link" href="{% url 'reference_settings' %}">Interní reference</a>.{% endif %}
+    {% if reference %}Řádek <em>interní</em> je referenční pásmo laboratoře (P25–P75 z vlastních měření sportovců pracoviště stejného sportu, pohlaví a věku v den měření – skupiny podle pravidel sportu); kde v něm sportovec leží, říká popisek buňky. Jen pro orientaci, necitovatelné – nikdy do zprávy. Nastavení: <a class="link" href="{% url 'reference_settings' %}">Interní reference</a>.{% endif %}
   </p>
 
   {% if may_set_baseline %}

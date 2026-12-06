@@ -1,11 +1,21 @@
 """
 Interní referenční hodnoty laboratoře.
 
-Z vlastních měření pracoviště: pro klíčový ukazatel a skupinu (sport,
-pohlaví, věkové pásmo) medián a pásmo P25–P75 z poslední hodnoty dne
-každého sportovce. Skupina se použije až od minimálního počtu sportovců
-(nastavení pracoviště); když ho nedosáhne, zkusí se táž skupina bez
-rozlišení věku, jinak nic.
+Z vlastních měření pracoviště: pro klíčový ukazatel a skupinu sportovců
+(sport, pohlaví, věkové pásmo, případně úroveň) medián a pásmo P25–P75
+z poslední hodnoty dne každého sportovce.
+
+Jak se skupiny tvoří, určují pravidla (catalog.ReferenceRule): obecná pravidla
+pracoviště (nastavuje správce), nebo vlastní pravidla sportu (nastavuje metodik
+toho sportu) – věková pásma, věk přesně nebo podle ročníku, co s malou
+skupinou, rozlišení úrovně, stáří hodnot a minimum skupiny (jen vyšší než
+minimum pracoviště, nejméně REFERENCE_MIN_FLOOR).
+
+Věk se bere v den měření – u sportovců ve skupině i u sportovce, jehož hodnotu
+srovnáváme: výsledek naměřený v 17 letech se srovnává se sedmnáctiletými, i když
+je sportovci dnes 18. Mládež do 18 let se ve výchozím nastavení s dospělými
+nemíchá: malá věková skupina dospělých se sloučí do skupiny „dospělí“, mládež
+pásmo nedostane.
 
 Je to orientace laboratoře, ne norma: nemá zdroj, nejde citovat a nikdy
 nejde do zprávy ani do portálu – ukazuje se jen v laboratoři (dlaždice
@@ -21,7 +31,16 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
-from apps.catalog.models import Direction, MetricDef, Protocol, ProtocolMetric
+from apps.catalog.models import (
+    ADULT_AGE,
+    REFERENCE_MIN_CEILING,
+    REFERENCE_MIN_FLOOR,
+    Direction,
+    MetricDef,
+    Protocol,
+    ProtocolMetric,
+    ReferenceRule,
+)
 from apps.core.models import Organization
 from apps.core.steps import step
 from apps.measurements.models import Measurement, canonical_side
@@ -29,32 +48,18 @@ from apps.subjects.models import Consent, Sex, Sport, Subject
 
 from .charts import cz, qualifier_label
 
-AGE_BANDS = (
-    (None, 14, "do 14 let"),
-    (15, 17, "15–17 let"),
-    (18, 23, "18–23 let"),
-    (24, 34, "24–34 let"),
-    (35, None, "35 a více let"),
-)
-MIN_SUBJECTS_FLOOR = 3      # pod tolik sportovců nemá ani medián smysl
-MIN_SUBJECTS_CEILING = 100
+MIN_SUBJECTS_FLOOR = REFERENCE_MIN_FLOOR
+MIN_SUBJECTS_CEILING = REFERENCE_MIN_CEILING
 SEX_LABEL = {Sex.FEMALE: "ženy", Sex.MALE: "muži"}
+LEVEL_LABEL = {value: label.lower() for value, label in Subject.Level.choices}
+LEVEL_ORDER = {value: i for i, value in enumerate(Subject.Level.values)}
+SmallGroup = ReferenceRule.SmallGroup
+
+# Sloučené skupiny pro malý počet sportovců (v přehledu za věkovými pásmy).
+ADULTS = f"dospělí ({ADULT_AGE}+)"
+YOUTH = f"mládež do {ADULT_AGE} let"
 ALL_AGES = "všechny věky"
-
-
-def age_band(age) -> str:
-    """Popisek věkového pásma; prázdný, když věk není známý."""
-    if age is None:
-        return ""
-    for low, high, label in AGE_BANDS:
-        if (low is None or age >= low) and (high is None or age <= high):
-            return label
-    return ""
-
-
-def _band_order(label: str) -> int:
-    labels = [b[2] for b in AGE_BANDS]
-    return labels.index(label) if label in labels else len(labels)
+POOLS = (ADULTS, YOUTH, ALL_AGES)
 
 
 @dataclass
@@ -65,7 +70,8 @@ class Band:
     qualifiers: dict
     sport_name: str
     sex: str
-    age_band: str           # "" = všechny věky
+    level: str              # "" = úroveň se nerozlišuje
+    age_band: str           # věkové pásmo, nebo sloučená skupina (dospělí, mládež, všechny věky)
     n: int
     p25: float
     p50: float
@@ -73,8 +79,11 @@ class Band:
 
     @property
     def group_text(self) -> str:
-        return " · ".join([self.sport_name, SEX_LABEL.get(self.sex, self.sex),
-                           self.age_band or ALL_AGES])
+        parts = [self.sport_name, SEX_LABEL.get(self.sex, self.sex)]
+        if self.level:
+            parts.append(LEVEL_LABEL.get(self.level, self.level))
+        parts.append(self.age_band or ALL_AGES)
+        return " · ".join(parts)
 
     @property
     def range_txt(self) -> str:
@@ -113,32 +122,103 @@ def _quartiles(values: list[float]) -> tuple[float, float, float]:
     return p25, p50, p75
 
 
+def pool_keys(rule: ReferenceRule, age) -> list[tuple[int, str]]:
+    """
+    Skupiny, do kterých hodnota patří, v pořadí, v jakém se zkouší: věkové pásmo,
+    pak sloučená skupina pro malý počet podle pravidla. (pořadí v přehledu, klíč)
+
+    Sloučená skupina, která by měla stejné sportovce jako pásmo samo (pásmo
+    „18 a více let“ a skupina „dospělí“), se vynechá.
+    """
+    bands = rule.bands()
+    if not rule.bounds:                       # věk se nerozlišuje – jedna skupina pro všechny
+        return [(0, bands[0][2])]
+    out = []
+    band = rule.band_of(age)
+    if band is not None:
+        out.append((bands.index(band), band[2]))
+    small = rule.small_group
+    pool = None
+    if small == SmallGroup.ALL:
+        pool = ALL_AGES
+    elif age is not None and small in (SmallGroup.ADULTS, SmallGroup.SEPARATE):
+        if age >= ADULT_AGE:
+            pool = None if band and band[:2] == (ADULT_AGE, None) else ADULTS
+        elif small == SmallGroup.SEPARATE:
+            pool = None if band and band[:2] == (None, ADULT_AGE - 1) else YOUTH
+    if pool is not None:
+        out.append((100 + POOLS.index(pool), pool))
+    return out
+
+
 class ReferenceIndex:
     """
     Interní reference pracoviště spočítané najednou: jeden dotaz na měření
     klíčových ukazatelů, pak slovníky. Skupina = (ukazatel, kvalifikátory,
-    sport, pohlaví, věkové pásmo); každá hodnota je zároveň i ve skupině
-    bez rozlišení věku, na kterou se padá při malém počtu.
+    sport, pohlaví, úroveň, věkové pásmo nebo sloučená skupina); každá hodnota
+    je ve svém pásmu a podle pravidel sportu i ve sloučené skupině, na kterou se
+    padá při malém počtu.
+
+    ``override`` = {pk sportu nebo None: ReferenceRule} – náhled neuložených
+    pravidel (None = obecná pravidla).
     """
 
-    def __init__(self, organization, *, today=None):
+    def __init__(self, organization, *, today=None, override=None):
         self.organization = organization
         self.today = today or timezone.localdate()
         self.enabled = bool(organization is not None and organization.reference_enabled)
-        self.min_subjects = (max(MIN_SUBJECTS_FLOOR, organization.reference_min_subjects)
-                             if organization is not None else 8)
         self.source = (organization.reference_source if organization is not None
                        else Organization.ReferenceSource.RESEARCH)
+        self.general, self.rules = self._stored_rules(organization)
+        for sport_id, rule in (override or {}).items():
+            if sport_id is None:
+                self.general = rule
+            else:
+                self.rules[sport_id] = rule
+        self.min_subjects = self.general.effective_min(organization)
         self.candidates = 0     # aktivních sportovců pracoviště
         self.included = 0       # kolik z nich do výpočtu vstupuje (souhlasy)
+        self.candidates_by_sport: Counter = Counter()
+        self.included_by_sport: Counter = Counter()
         self.metrics: dict[int, MetricDef] = {}
         self._groups = None
+        self._order: dict = {}
+        self._pool_of: dict = defaultdict(set)    # sloučená skupina -> věkové skupiny jejích členů
+        self._pool_always: set = set()            # sloučená skupina sportovců bez známého věku
         self._bands: dict = {}
         self._sports: dict[int, str] = {}
+
+    @staticmethod
+    def _stored_rules(organization):
+        general, rules = None, {}
+        if organization is not None:
+            for rule in ReferenceRule.objects.filter(organization=organization):
+                if rule.sport_id is None:
+                    general = rule
+                else:
+                    rules[rule.sport_id] = rule
+        return general or ReferenceRule(organization=organization), rules
 
     @property
     def source_label(self) -> str:
         return Organization.ReferenceSource(self.source).label
+
+    def rule_for(self, sport_id) -> ReferenceRule:
+        """Pravidla sportu: vlastní, jinak obecná pravidla pracoviště."""
+        return self.rules.get(sport_id) or self.general
+
+    def min_for(self, sport_id) -> int:
+        return self.rule_for(sport_id).effective_min(self.organization)
+
+    def _cutoff(self, rule):
+        """Nejstarší den, jehož hodnota se ještě počítá (pravidlo „stáří hodnot“), nebo None."""
+        if not rule.max_years:
+            return None
+        year = self.today.year - rule.max_years
+        try:
+            return self.today.replace(year=year)
+        except ValueError:                    # 29. února
+            return self.today.replace(year=year, day=28)
 
     # --- data ---------------------------------------------------------------------
 
@@ -146,11 +226,13 @@ class ReferenceIndex:
         rows = list(Subject.objects.filter(organization=self.organization, is_active=True)
                     .select_related("sport"))
         self.candidates = len(rows)
+        self.candidates_by_sport = Counter(s.sport_id for s in rows)
         if self.source == Organization.ReferenceSource.RESEARCH:
             consented = {c.subject_id for c in Consent.objects.filter(
                 subject__in=rows, scope=Consent.Scope.RESEARCH) if c.is_valid}
             rows = [s for s in rows if s.pk in consented]
         self.included = len(rows)
+        self.included_by_sport = Counter(s.sport_id for s in rows)
         return {s.pk: s for s in rows}
 
     def _load(self):
@@ -189,113 +271,221 @@ class ReferenceIndex:
             subject = subjects[subject_id]
             if subject.sport_id is None or subject.sex not in SEX_LABEL:
                 continue
+            rule = self.rule_for(subject.sport_id)
+            if not rule.enabled:
+                continue
             day = max(by_day)                     # poslední hodnota dne sportovce
+            cutoff = self._cutoff(rule)
+            if cutoff is not None and day < cutoff:
+                continue                          # starší, než pravidla sportu připouštějí
             by_protocol = by_day[day]
             protocol_id = min(by_protocol, key=lambda p: (
                 p not in primary.get(metric_id, ()), codes.get(p, ""), p))
             value = self.metrics[metric_id].day_value(by_protocol[protocol_id])
-            if (subject_id, day) not in ages:
-                ages[(subject_id, day)] = subject.age_on(day)   # věk v den měření
-            group = (metric_id, side, mode, speed, segment, subject.sport_id, subject.sex)
-            band = age_band(ages[(subject_id, day)])
-            if band:
-                self._groups[group + (band,)].append(value)
-            self._groups[group + ("",)].append(value)
+            age_key = (subject_id, day, rule.age_mode)
+            if age_key not in ages:
+                ages[age_key] = rule.age_of(subject, day)     # věk v den měření
+            level = subject.level if rule.by_level else ""
+            base = (metric_id, side, mode, speed, segment, subject.sport_id, subject.sex, level)
+            keys = pool_keys(rule, ages[age_key])
+            for order, label in keys:
+                self._groups[base + (label,)].append(value)
+                self._order[base + (label,)] = order
+            if keys and keys[-1][1] in POOLS:
+                pool = base + (keys[-1][1],)
+                if len(keys) == 2:
+                    self._pool_of[pool].add(base + (keys[0][1],))
+                else:
+                    self._pool_always.add(pool)
+
+    def _needed(self, key) -> bool:
+        """
+        Má skupina smysl ukazovat? Věková ano; sloučená jen tehdy, když se na ni
+        opravdu padá – některá věková skupina jejích členů nemá dost sportovců.
+        """
+        if key[-1] not in POOLS or key in self._pool_always:
+            return True
+        minimum = self.min_for(key[5])
+        return any(len(self._groups.get(group, ())) < minimum for group in self._pool_of[key])
 
     @staticmethod
-    def _key(metric, qualifiers, sport_id, sex, age_band_label):
+    def _key(metric, qualifiers, sport_id, sex, level, label):
         q = qualifiers or {}
         return (metric.pk, canonical_side(q.get("side") or ""), q.get("mode") or "",
-                q.get("speed"), q.get("segment") or "", sport_id, sex, age_band_label)
+                q.get("speed"), q.get("segment") or "", sport_id, sex, level, label)
 
     # --- použití -------------------------------------------------------------------
 
-    def band(self, metric, qualifiers, sport_id, sex, age_band_label="") -> Band | None:
-        """Pásmo skupiny, má-li dost sportovců; jinak None."""
+    def band(self, metric, qualifiers, sport_id, sex, level, label) -> Band | None:
+        """Pásmo skupiny, má-li dost sportovců (minimum podle pravidel sportu); jinak None."""
         self._load()
-        key = self._key(metric, qualifiers, sport_id, sex, age_band_label)
+        key = self._key(metric, qualifiers, sport_id, sex, level, label)
         if key not in self._bands:
             values = self._groups.get(key, [])
             band = None
-            if len(values) >= self.min_subjects:
+            if len(values) >= self.min_for(sport_id):
                 p25, p50, p75 = _quartiles(values)
                 band = Band(metric, dict(qualifiers or {}), self._sports.get(sport_id, "?"),
-                            sex, age_band_label, len(values), p25, p50, p75)
+                            sex, level, label, len(values), p25, p50, p75)
             self._bands[key] = band
         return self._bands[key]
 
-    def band_for(self, subject, metric, qualifiers=None) -> Band | None:
-        """Pásmo pro sportovce: jeho sport, pohlaví a věkové pásmo; při malém počtu bez věku."""
+    def band_for(self, subject, metric, qualifiers=None, *, day=None) -> Band | None:
+        """
+        Pásmo pro hodnotu sportovce naměřenou v den ``day`` (bez něj dnes): skupina
+        podle jeho sportu, pohlaví, úrovně a věku v ten den; při malém počtu sloučená
+        skupina podle pravidel sportu (mládež ve výchozím nastavení žádnou).
+        """
         if not self.enabled or subject.sport_id is None or subject.sex not in SEX_LABEL:
             return None
-        label = age_band(subject.age_on(self.today))
-        exact = self.band(metric, qualifiers, subject.sport_id, subject.sex, label) if label else None
-        return exact or self.band(metric, qualifiers, subject.sport_id, subject.sex, "")
+        rule = self.rule_for(subject.sport_id)
+        if not rule.enabled:
+            return None
+        day = day or self.today
+        cutoff = self._cutoff(rule)
+        if cutoff is not None and day < cutoff:
+            return None                           # tak starou hodnotu pravidla nesrovnávají
+        level = subject.level if rule.by_level else ""
+        for _, label in pool_keys(rule, rule.age_of(subject, day)):
+            band = self.band(metric, qualifiers, subject.sport_id, subject.sex, level, label)
+            if band is not None:
+                return band
+        return None
 
-    def dominant_group(self, subjects) -> tuple | None:
-        """Nejčastější (sport, pohlaví, věkové pásmo) ve skupině – pro patičku týmového přehledu."""
-        counter = Counter((s.sport_id, s.sex, age_band(s.age_on(self.today))) for s in subjects
-                          if s.sport_id is not None and s.sex in SEX_LABEL)
-        return counter.most_common(1)[0][0] if counter else None
+    def representative(self, subjects):
+        """
+        Sportovec nejčastější skupiny (sport, pohlaví, úroveň, věkové pásmo dnes) – pro
+        patičku týmového přehledu; pásmo pro něj jde stejnou cestou jako u buňky.
+        """
+        groups: dict = defaultdict(list)
+        for subject in subjects:
+            if subject.sport_id is None or subject.sex not in SEX_LABEL:
+                continue
+            rule = self.rule_for(subject.sport_id)
+            if not rule.enabled:
+                continue
+            level = subject.level if rule.by_level else ""
+            label = rule.band_label(rule.age_of(subject, self.today))
+            groups[(subject.sport_id, subject.sex, level, label)].append(subject)
+        if not groups:
+            return None
+        return max(groups.values(), key=len)[0]
 
     # --- přehled pro nastavení -----------------------------------------------------
 
-    def overview(self) -> list[dict]:
-        """Všechny skupiny s počtem sportovců a pásmem; i ty, které na minimum nedosáhnou."""
+    def overview(self, sport_ids=None) -> list[dict]:
+        """
+        Skupiny sportů ``sport_ids`` (None = všech) s počtem sportovců. P25, medián
+        a P75 jen u skupin, které se používají: z čísel malé skupiny by šly dopočítat
+        hodnoty jednotlivých sportovců.
+        """
         self._load()
         rows = []
         for key, values in self._groups.items():
-            metric_id, side, mode, speed, segment, sport_id, sex, band_label = key
+            metric_id, side, mode, speed, segment, sport_id, sex, level, label = key
+            if sport_ids is not None and sport_id not in sport_ids or not self._needed(key):
+                continue
             metric = self.metrics[metric_id]
             qualifiers = {"side": "" if side == "B" else side, "mode": mode, "speed": speed,
                           "segment": segment}
             n = len(values)
-            quartiles = _quartiles(values) if n >= 2 else None
+            minimum = self.min_for(sport_id)
+            ok = n >= minimum
+            quartiles = _quartiles(values) if ok else None
             d = metric.decimals
+            sport_name = self._sports.get(sport_id, "?")
             rows.append({
                 "metric": metric, "label": qualifier_label(qualifiers),
-                "sport": self._sports.get(sport_id, "?"), "sex": SEX_LABEL.get(sex, sex),
-                "age_band": band_label or ALL_AGES, "n": n, "ok": n >= self.min_subjects,
+                "sport": sport_name, "sport_id": sport_id, "own_rules": sport_id in self.rules,
+                "sex": SEX_LABEL.get(sex, sex), "level": LEVEL_LABEL.get(level, ""),
+                "age_band": label, "pool": label in POOLS, "n": n, "ok": ok, "min": minimum,
                 "p25": cz(quartiles[0], d) if quartiles else "",
                 "p50": cz(quartiles[1], d) if quartiles else "",
                 "p75": cz(quartiles[2], d) if quartiles else "",
-                "_order": (metric.name, qualifier_label(qualifiers), self._sports.get(sport_id, ""),
-                           sex, _band_order(band_label)),
+                "_order": (metric.name, qualifier_label(qualifiers), sport_name, sex,
+                           LEVEL_ORDER.get(level, -1), self._order.get(key, 999)),
             })
         rows.sort(key=lambda r: r["_order"])
         return rows
 
-    def summary(self) -> dict:
+    def summary(self, sport_ids=None) -> dict:
+        """Počty pro kroky: skupiny (použitelné), sportovci ve výpočtu – za sporty ``sport_ids``."""
         self._load()
-        groups = len(self._groups)
-        usable = sum(1 for values in self._groups.values() if len(values) >= self.min_subjects)
-        return {"groups": groups, "usable": usable, "included": self.included,
-                "candidates": self.candidates, "min": self.min_subjects}
+        groups = usable = 0
+        for key, values in self._groups.items():
+            sport_id = key[5]
+            if sport_ids is not None and sport_id not in sport_ids or not self._needed(key):
+                continue
+            groups += 1
+            usable += len(values) >= self.min_for(sport_id)
+        if sport_ids is None:
+            included, candidates = self.included, self.candidates
+        else:
+            included = sum(self.included_by_sport[s] for s in sport_ids)
+            candidates = sum(self.candidates_by_sport[s] for s in sport_ids)
+        ids = list(sport_ids or [])
+        minimum = self.min_for(ids[0]) if len(ids) == 1 else self.min_subjects
+        return {"groups": groups, "usable": usable, "included": included,
+                "candidates": candidates, "min": minimum}
 
 
-def reference_steps(index: ReferenceIndex) -> list[dict]:
-    """Kroky interních referencí: zdroj dat (souhlasy), skupiny s dostatkem sportovců, použití."""
-    s = index.summary()
+def rules_text(index: ReferenceIndex, sport=None) -> str:
+    """Pravidla sportu (nebo obecná) jednou větou – pro kroky a přehled."""
+    rule = index.rule_for(sport.pk) if sport is not None else index.general
+    if sport is None:
+        who = "Obecná pravidla pracoviště"
+    elif sport.pk in index.rules:
+        who = f"Vlastní pravidla – {sport.name}"
+    else:
+        who = f"{sport.name}: obecná pravidla pracoviště"
+    parts = [f"věk {rule.bands_text}"
+             + (" (podle ročníku)" if rule.age_mode == ReferenceRule.AgeMode.BIRTH_YEAR else ""),
+             f"malá skupina: {rule.small_group_short}"]
+    if rule.by_level:
+        parts.append("rozlišuje se úroveň")
+    if rule.max_years:
+        parts.append(f"hodnoty nejvýš {rule.max_years} let staré")
+    parts.append(f"skupina od {rule.effective_min(index.organization)} sportovců")
+    if not rule.enabled:
+        parts.append("u sportovců sportu se neukazuje")
+    return f"{who}: " + "; ".join(parts) + "."
+
+
+def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> list[dict]:
+    """Kroky interních referencí: zdroj dat (souhlasy), pravidla skupin, skupiny, použití."""
+    s = index.summary(sport_ids)
+    rule = index.rule_for(sport.pk) if sport is not None else index.general
     research = index.source == Organization.ReferenceSource.RESEARCH
     enough = s["included"] >= s["min"]
-    source_text = (f"{s['included']} z {s['candidates']} aktivních sportovců vstupuje do výpočtu "
-                   f"({index.source_label}).")
+    whose = f" ({sport.phrase})" if sport is not None else ""
+    source_text = (f"{s['included']} z {s['candidates']} aktivních sportovců{whose} vstupuje do "
+                   f"výpočtu ({index.source_label}).")
     if research and not enough:
         source_text += (" Platný souhlas s výzkumem má málo sportovců: buď souhlasy doplňte, "
-                        "nebo přepněte na všechny aktivní sportovce, pokud to souhlasy "
+                        "nebo správce přepne na všechny aktivní sportovce, pokud to souhlasy "
                         "pracoviště pokrývají.")
+    if not index.enabled:
+        use = step(4, "Použití", False, "Interní reference jsou pro celé pracoviště vypnuté – "
+                   "v grafech ani v týmovém přehledu se neukazují.",
+                   url="#pracoviste", button="Nastavit", optional=True, admin_only=True)
+    elif not rule.enabled:
+        use = step(4, "Použití", False, f"Pro {sport.phrase} jsou interní reference vypnuté "
+                   "(pravidla sportu).", url="#pravidla", button="Pravidla", optional=True)
+    else:
+        use = step(4, "Použití", True,
+                   "Pásmo P25–P75 je v dlaždicích a grafech na kartě sportovce (v grafu jen tam, "
+                   "kde pro sportovce není norma s průměrem ± SD) a v týmovém přehledu. Nikdy do "
+                   "zprávy ani do portálu – je interní a necitovatelné.",
+                   url="#pracoviste", button="Nastavit", optional=True, admin_only=True)
     return [
-        step(1, "Zdroj dat", enough, source_text, url="#nastaveni", button="Nastavit",
+        step(1, "Zdroj dat", enough, source_text, url="#pracoviste", button="Nastavit",
              admin_only=True),
-        step(2, "Skupiny", s["usable"] > 0,
-             (f"{s['usable']} z {s['groups']} skupin (ukazatel × sport × pohlaví × věk) má aspoň "
-              f"{s['min']} sportovců – jen ty se použijí." if s["groups"] else
+        step(2, "Pravidla skupin", True, rules_text(index, sport), url="#pravidla",
+             button="Pravidla", optional=True),
+        step(3, "Skupiny", s["usable"] > 0,
+             (f"{s['usable']} z {s['groups']} skupin má aspoň {s['min']} sportovců – jen ty se "
+              "použijí." if s["groups"] else
               "Zatím žádné měření klíčových ukazatelů u sportovců, kteří do výpočtu vstupují."),
              url="#skupiny", button="Ke skupinám", count=(s["groups"] - s["usable"]) or None),
-        step(3, "Použití", index.enabled,
-             ("Pásmo P25–P75 je v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde "
-              "pro sportovce není norma s průměrem ± SD) a v týmovém přehledu. Nikdy do zprávy ani do portálu – je "
-              "interní a necitovatelné." if index.enabled else
-              "Interní reference jsou vypnuté – v grafech ani v týmovém přehledu se neukazují."),
-             url="#nastaveni", button="Nastavit", optional=True, admin_only=True),
+        use,
     ]

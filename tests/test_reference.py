@@ -65,14 +65,16 @@ def test_pasmo_podle_skupiny_souhlasu_a_minima(lab):
     assert band.position(20.0)["tier"] == "low" and band.position(24.0)["tier"] == ""
     assert index.summary()["included"] == 9 and index.summary()["candidates"] == 10
 
-    # muž bez skupiny; sportovkyně jiného věku padne na tentýž sport a pohlaví bez věku
+    # muž bez skupiny; dospělá sportovkyně jiného věku padne na skupinu „dospělí“ téhož
+    # sportu a pohlaví (mládež by pásmo nedostala – viz test_reference_pravidla)
     man = Subject.objects.create(organization=org, code="M-1", sport=sport, sex=Sex.MALE,
                                  birth_year=2006)
     assert index.band_for(man, metric, Q) is None
     older = Subject.objects.create(organization=org, code="S-30", sport=sport, sex=Sex.FEMALE,
                                    birth_year=1996)
     fallback = index.band_for(older, metric, Q)
-    assert fallback.n == 9 and fallback.age_band == "" and "všechny věky" in fallback.group_text
+    assert fallback.n == 9 and fallback.age_band == reference.ADULTS
+    assert fallback.group_text == "Florbal · ženy · dospělí (18+)"
 
     # minimum nad počet se souhlasem → nic; všichni aktivní → 10 sportovkyň
     org.reference_min_subjects = 10
@@ -90,8 +92,8 @@ def test_pasmo_podle_skupiny_souhlasu_a_minima(lab):
     Consent.objects.filter(subject=women[0]).update(revoked_on=date(2026, 2, 1))
     assert reference.ReferenceIndex(org).band_for(women[1], metric, Q).n == 8
     rows = reference.ReferenceIndex(org).overview()
-    assert [(r["age_band"], r["n"], r["ok"]) for r in rows] == [("18–23 let", 8, True),
-                                                               ("všechny věky", 8, True)]
+    # sloučená skupina „dospělí“ se neukazuje – věková skupina všech má dost sportovců
+    assert [(r["age_band"], r["n"], r["ok"]) for r in rows] == [("18–23 let", 8, True)]
     org.reference_enabled = False
     org.save()
     assert reference.ReferenceIndex(org).band_for(women[1], metric, Q) is None
@@ -137,7 +139,7 @@ def test_nastaveni_referenci_a_kroky(lab):
 
     assert laborant.post(reverse("reference_settings"), {"zapnuto": "on"}).status_code == 403
     admin.post(reverse("reference_settings"),
-               {"zapnuto": "on", "zdroj": "vsichni", "minimum": "12"})
+               {"akce": "pracoviste", "zapnuto": "on", "zdroj": "vsichni", "minimum": "12"})
     org.refresh_from_db()
     assert org.reference_source == "vsichni" and org.reference_min_subjects == 12
     assert org.reference_enabled
@@ -145,7 +147,8 @@ def test_nastaveni_referenci_a_kroky(lab):
     assert not steps["Zdroj dat"]["done"] and not steps["Skupiny"]["done"]
     assert "0 z 2 skupin" in steps["Skupiny"]["text"]
 
-    admin.post(reverse("reference_settings"), {"zdroj": "vyzkum", "minimum": "1"})
+    admin.post(reverse("reference_settings"),
+               {"akce": "pracoviste", "zdroj": "vyzkum", "minimum": "1"})
     org.refresh_from_db()
     assert not org.reference_enabled and org.reference_min_subjects == reference.MIN_SUBJECTS_FLOOR
     steps = {s["title"]: s for s in admin.get(reverse("reference_settings")).context["steps"]}
@@ -153,8 +156,8 @@ def test_nastaveni_referenci_a_kroky(lab):
     assert "Interní reference" in admin.get(reverse("workplace")).content.decode()
 
 
-def test_volby_meni_jen_spravce_i_proti_metodikovi_sportu(lab):
-    """Volby platí pro celé pracoviště (souhlasy) – ani metodik s nastavením sportů je nemění."""
+def test_volby_pracoviste_meni_jen_spravce_i_proti_metodikovi_sportu(lab):
+    """Zapnutí, souhlasy a minimum pracoviště – ani metodik s nastavením sportů je nemění."""
     from apps.core import access
 
     org, _, _, _ = lab
@@ -164,12 +167,14 @@ def test_volby_meni_jen_spravce_i_proti_metodikovi_sportu(lab):
     page = client.get(reverse("reference_settings"))
     assert page.status_code == 200 and "Nastavuje správce." in page.content.decode()
     assert client.post(reverse("reference_settings"),
-                       {"zapnuto": "on", "zdroj": "vsichni", "minimum": "3"}).status_code == 403
+                       {"akce": "pracoviste", "zapnuto": "on", "zdroj": "vsichni",
+                        "minimum": "3"}).status_code == 403
     org.refresh_from_db()
     assert (org.reference_source, org.reference_min_subjects) == ("vyzkum", 8)
-    # panel přístupů to říká stejně: nastavení sportů je bez referencí, ty jsou „Jen správce“
-    assert "reference" not in access.LABELS["settings_sports"].lower()
-    assert any(item.startswith("Interní reference") for item in access.ADMIN_ONLY)
+    # panel přístupů to říká stejně: nastavení sportů = pravidla sportu, pracoviště „Jen správce“
+    assert "interní reference sportu" in access.LABELS["settings_sports"]
+    assert any(item.startswith("Interní reference") and "souhlasy" in item
+               for item in access.ADMIN_ONLY)
 
 
 def test_graf_dostane_interni_pasmo_jen_bez_normy_s_prumerem_a_sd(lab):
