@@ -256,7 +256,7 @@ def test_semafor_v_tymovem_prehledu(lab):
 
 def _rule(org, code, condition, template):
     return Rule.objects.create(organization=org, code=code, name=code, condition=condition,
-                               finding_template=template, is_active=True, severity="medium")
+                               finding_template=template, status="platna", severity="medium")
 
 
 def test_pravidla_odpoved_semafor_a_zmena_proti_vychozimu(lab):

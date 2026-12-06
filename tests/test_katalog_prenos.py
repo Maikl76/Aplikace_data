@@ -28,7 +28,7 @@ def katalog(db):
     article = Article.objects.create(title="Rotátory ramene", doi="10.1/abc", year=2020)
     rule = Rule.objects.create(organization=org, code="ir_er", name="Poměr IR/ER",
                                condition={"metric": "ir_er_ratio", "op": "<", "value": 1.0},
-                               finding_template="x", is_active=False)
+                               finding_template="x", status="navrh")
     RuleArticle.objects.create(rule=rule, article=article, relevance_note="kohorta")
     return org
 

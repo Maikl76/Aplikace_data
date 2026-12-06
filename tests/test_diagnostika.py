@@ -124,7 +124,7 @@ def test_import_ukaze_nestabilni_pokusy(lab):
 
 def test_doplneni_katalogu_neprepise_upravy(lab):
     """spustit.bat volá seed_catalog --jen-chybejici při každém startu."""
-    Rule.objects.filter(code="asymetrie").update(is_active=True)
+    Rule.objects.filter(code="asymetrie").update(status="platna")
     MetricDef.objects.filter(code="cmj_height").update(name="Můj název", plausible_max=99)
     from apps.catalog.models import ProtocolMetric
 

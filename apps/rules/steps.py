@@ -4,6 +4,8 @@ neodškrtává ručně. Pravidlo se špatným zápisem se při vyhodnocení
 přeskočí – proto se tu hlásí dřív, než ho někdo bude ve zprávě hledat.
 """
 
+from collections import Counter
+
 from django.db.models import Q
 
 from apps.core.steps import step
@@ -203,15 +205,20 @@ def rule_status(user) -> dict:
     metrics = {m.code: m for m in MetricDef.objects.filter(shared)}
     with_norm = set(Norm.objects.filter(shared, status=Norm.Status.ACTIVE)
                     .values_list("metric_id", flat=True))
-    rules = list(Rule.objects.filter(shared).select_related("applies_to_sport")
+    # jen aktuální verze; starší (nahrazené) jsou v historii pravidla
+    rules = list(Rule.objects.filter(shared).exclude(status=Rule.Status.REPLACED)
+                 .select_related("applies_to_sport")
                  .prefetch_related("rule_articles__article")
                  .annotate(nalezu=Count("findings", distinct=True,
-                                        filter=Q(findings__session__organization=user.organization)))
-                 .order_by("-is_active", "name"))
+                                        filter=Q(findings__session__organization=user.organization))))
+    rules.sort(key=lambda r: (not r.is_active, r.status != Rule.Status.PROPOSED, r.name))
+    older = Counter(Rule.objects.filter(shared, status=Rule.Status.REPLACED)
+                    .values_list("organization_id", "code"))
     for rule in rules:
         rule.errors, rule.warnings = check_rule(rule, metrics, with_norm)
         rule.condition_text = describe(rule.condition, metrics)
         rule.article_count = len(rule.rule_articles.all())
+        rule.older_versions = older.get((rule.organization_id, rule.code), 0)
     active = [r for r in rules if r.is_active]
     return {
         "rules": rules, "active": active,
@@ -223,17 +230,18 @@ def rule_status(user) -> dict:
 
 
 def rule_steps(user, status: dict | None = None) -> list[dict]:
-    """Kroky pravidel: aktivní pravidla, správný zápis, zdroje, zkouška na datech."""
+    """Kroky pravidel: platná pravidla, správný zápis, zdroje, zkouška na datech."""
     from django.urls import reverse
 
     s = status or rule_status(user)
     rules, active, invalid, no_source = s["rules"], s["active"], s["invalid"], s["no_source"]
     return [
-        step(1, "Aktivní pravidla", bool(active),
-             (f"{len(active)} z {len(rules)} pravidel je aktivních; nálezy a doporučení dávají "
-              "jen aktivní." if active else
-              f"{len(rules)} pravidel, žádné aktivní. Vzorová pravidla zůstávají vypnutá, "
-              "dokud práh neověří ten, kdo za něj ručí – otevřete je, doplňte zdroj a zapněte."
+        step(1, "Platná pravidla", bool(active),
+             (f"{len(active)} z {len(rules)} pravidel je platných (zapnutých); nálezy "
+              "a doporučení dávají jen platná. Každá změna je v historii verzí pravidla."
+              if active else
+              f"{len(rules)} pravidel, žádné platné. Vzorová pravidla jsou návrhy – vypnutá, "
+              "dokud práh neověří ten, kdo za něj ručí: otevřete je, doplňte zdroj a zapněte."
               if rules else "Zatím žádné pravidlo. Pravidlo dává zprávě nález a doporučení."),
              url="#pravidla" if rules else reverse("rule_new"),
              button="K pravidlům" if rules else "Nové pravidlo"),
@@ -244,15 +252,15 @@ def rule_steps(user, status: dict | None = None) -> list[dict]:
               else "Zatím žádné pravidlo."),
              url="#pravidla", button="K pravidlům", count=len(invalid) or None),
         step(3, "Zdroje", not no_source,
-             (f"{len(no_source)} aktivních pravidel bez připojeného článku – zpráva nález vydá, "
+             (f"{len(no_source)} platných pravidel bez připojeného článku – zpráva nález vydá, "
               "ale necituje k němu zdroj." if no_source
-              else "Každé aktivní pravidlo má připojený článek." if active
+              else "Každé platné pravidlo má připojený článek." if active
               else "Článek z knihovny se připojuje u pravidla; zpráva ho pak cituje u nálezu."),
              url="#pravidla", button="K pravidlům", count=len(no_source) or None),
         step(4, "Zkouška na datech", s["findings"] > 0,
-             (f"{s['findings']} nálezů aktivních pravidel v testovacích dnech pracoviště."
+             (f"{s['findings']} nálezů platných pravidel v testovacích dnech pracoviště."
               if s["findings"] else
-              "Aktivní pravidla zatím nedala žádný nález – vyzkoušejte je na posledních "
+              "Platná pravidla zatím nedala žádný nález – vyzkoušejte je na posledních "
               "testovacích dnech, uvidíte, kde sedí a proč ne."),
              url=reverse("rules_test"), button="Vyzkoušet", optional=True, admin_only=True),
     ]

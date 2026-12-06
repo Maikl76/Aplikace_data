@@ -90,7 +90,7 @@ def test_vydana_zprava_ukazuje_snimek(prostredi):  # noqa: F811
 
     # Svět se změní: nálezy zmizí, pravidlo se vypne. Vydaná zpráva říká dál totéž.
     Finding.objects.filter(session=session).delete()
-    Rule.objects.update(is_active=False, recommendation_template="")
+    Rule.objects.update(status="navrh", recommendation_template="")
     context = services.report_context(report)
     assert [f.text for f in context["findings"]] == [report.snapshot["findings"][0]["text"]]
     assert context["recommendations"] == report.snapshot["recommendations"]

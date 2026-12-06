@@ -434,7 +434,8 @@ def topics_catalog(organization) -> dict:
     metrics = sorted(MetricDef.objects.filter(mine, is_active=True)
                      .prefetch_related("protocol_metrics__protocol"), key=own_last)
     protocols = sorted(Protocol.objects.filter(mine, is_active=True), key=own_last)
-    rules = list(Rule.objects.filter(mine).order_by("code", "version"))
+    rules = list(Rule.objects.filter(mine).exclude(status=Rule.Status.REPLACED)
+                 .order_by("code", "version"))
     catalog = {"metrics": {m.code.lower(): m for m in metrics},
                "protocols": {p.code.lower(): p for p in protocols},
                "rules": {r.code.lower(): r for r in rules}}   # nejvyšší verze pravidla

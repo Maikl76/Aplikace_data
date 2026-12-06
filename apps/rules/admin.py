@@ -11,13 +11,19 @@ class RuleArticleInline(admin.TabularInline):
 
 @admin.register(Rule)
 class RuleAdmin(admin.ModelAdmin):
-    list_display = ("name", "code", "version", "severity", "applies_to_sport", "is_active")
-    list_filter = ("severity", "is_active", "applies_to_sport")
+    list_display = ("name", "code", "version", "severity", "applies_to_sport", "status")
+    list_filter = ("severity", "status", "applies_to_sport")
     search_fields = ("code", "name")
     inlines = [RuleArticleInline]
     fieldsets = (
         (None, {"fields": ("organization", "code", "name", "version", "applies_to_sport",
-                           "severity", "is_active")}),
+                           "severity", "status")}),
+        ("Verze a rozhodnutí", {
+            "fields": ("reason", "proposed_by_name", "decided_by_name", "decided_at",
+                       "decision_reason", "replaced_by"),
+            "description": "Verze a stavy se mění v aplikaci (Metodika testování → Pravidla), "
+                           "kde se zapíše i kdo a proč.",
+        }),
         ("Podmínka", {
             "fields": ("condition", "contraindication"),
             "description": (

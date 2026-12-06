@@ -76,6 +76,7 @@ stopky, RPE, QR karty a tablet v síti v [docs/terenni-testovani.md](docs/terenn
 plán opakování, Kdo je na řadě a připomínky v [docs/opakovane-mereni.md](docs/opakovane-mereni.md),
 výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vychozi-mereni-a-pripravenost.md](docs/vychozi-mereni-a-pripravenost.md),
 MDC a SWC pro skupiny sportovců (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
+pravidla (nálezy a doporučení do zpráv), jejich stavy a historie verzí v [docs/pravidla.md](docs/pravidla.md),
 import studie PRODEF (data jen na počítači laboratoře) v [docs/import-prodef.md](docs/import-prodef.md),
 objednávky od klientů v [docs/objednavky.md](docs/objednavky.md),
 aktualizace aplikace na serveru v [docs/aktualizace-serveru.md](docs/aktualizace-serveru.md),
@@ -343,8 +344,10 @@ Vedle PDF vzniká **strojově čitelná příloha** (JSON) s nálezy, hodnotami
 a citacemi. Když ji přijímající systém neumí, nic se neděje; až umět bude,
 načte si hodnoty rovnou.
 
-Ukázková pravidla se zakládají **neaktivní**. Prahy v nich jsou ilustrativní
-a nemají citace — zapnout je smí až člověk, který za ně ručí.
+Ukázková pravidla se zakládají jako **návrhy** (vypnutá). Prahy v nich jsou ilustrativní
+a nemají citace — zapnout je smí až člověk, který za ně ručí. Každá změna pravidla
+je nová verze; starší verze zůstává i s nálezy a s tím, kdo, kdy a proč ji změnil
+([docs/pravidla.md](docs/pravidla.md)).
 
 ## Stav
 

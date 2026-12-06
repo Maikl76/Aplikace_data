@@ -29,7 +29,7 @@ from apps.evidence.models import Article
 from apps.measurements.models import Mode, Side, TestSession
 from apps.subjects.models import Sport
 
-from . import engine
+from . import engine, versions
 from .engine import KINDS, OPERATORS, RuleError, validate_condition, validate_template
 from .models import Rule, RuleArticle, Severity
 from .steps import (
@@ -226,7 +226,8 @@ def _form_data(rule, post=None) -> dict:
     if post is not None:
         data = {f: post.get(f, "").strip() for f in FIELDS}
         data.update({
-            "is_active": bool(post.get("is_active")),
+            "activate": bool(post.get("zapnout_hned")),
+            "reason": post.get("duvod_zmeny", "").strip()[:2000],
             "load_restriction": bool(post.get("load_restriction")),
             "group": post.get("group", "all"), "json_mode": bool(post.get("json_mode")),
             "condition_json": post.get("condition_json", "").strip(),
@@ -252,14 +253,15 @@ def _form_data(rule, post=None) -> dict:
                                              "note": post.get(f"nra{i}_note", "").strip()[:500]})
         return data
     if rule is None:
-        return {**dict.fromkeys(FIELDS, ""), "severity": Severity.MEDIUM, "is_active": False,
-                "load_restriction": True, "group": "all", "json_mode": False,
+        return {**dict.fromkeys(FIELDS, ""), "severity": Severity.MEDIUM, "activate": False,
+                "reason": "", "load_restriction": True, "group": "all", "json_mode": False,
                 "condition_json": "", "rows": [], "new_articles": []}
     parsed = rows_from_condition(rule.condition)
     data = {
         "name": rule.name, "code": rule.code, "sport": str(rule.applies_to_sport_id or ""),
         "severity": rule.severity, "finding_template": rule.finding_template,
-        "recommendation_template": rule.recommendation_template, "is_active": rule.is_active,
+        "recommendation_template": rule.recommendation_template, "activate": False,
+        "reason": "",
         "load_restriction": bool((rule.contraindication or {}).get("load_restriction")),
         "group": parsed[1] if parsed else "all", "json_mode": parsed is None,
         "condition_json": json.dumps(rule.condition, ensure_ascii=False, indent=1),
@@ -313,17 +315,21 @@ def _parse(data: dict, rule, metrics: dict, sports, user) -> tuple[dict, list[st
         "condition": condition,
         "contraindication": {"load_restriction": True} if data["load_restriction"] else {},
         "finding_template": finding, "recommendation_template": recommendation,
-        "is_active": data["is_active"],
     }
     return values, errors
 
 
-def _save_articles(rule, post, new_articles) -> None:
-    for link in rule.rule_articles.all():
-        if post.get(f"ra{link.pk}_delete"):
+def _save_articles(rule, post, new_articles, links=None) -> None:
+    """
+    Zdroje aktuální verze. ``links`` = {pk vazby ve formuláři: vazba u aktuální
+    verze} – po vzniku nové verze se vazby zkopírovaly a formulář zná staré pk.
+    """
+    links = links if links is not None else {link.pk: link for link in rule.rule_articles.all()}
+    for form_pk, link in links.items():
+        if post.get(f"ra{form_pk}_delete"):
             link.delete()
             continue
-        note = post.get(f"ra{link.pk}_note", "").strip()[:500]
+        note = post.get(f"ra{form_pk}_note", "").strip()[:500]
         if note != link.relevance_note:
             link.relevance_note = note
             link.save(update_fields=["relevance_note"])
@@ -334,19 +340,23 @@ def _save_articles(rule, post, new_articles) -> None:
                                               defaults={"relevance_note": item["note"]})
 
 
-def _bump_version(rule, values) -> bool:
-    """Změna podmínky, textů, závažnosti nebo kontraindikace = nová verze pravidla."""
-    changed = any(getattr(rule, f) != values[f] for f in
-                  ("condition", "finding_template", "recommendation_template", "severity",
-                   "contraindication"))
-    if not changed:
-        return False
-    version = rule.version + 1
-    while Rule.objects.filter(organization=rule.organization, code=rule.code,
-                              version=version).exclude(pk=rule.pk).exists():
-        version += 1
-    rule.version = version
-    return True
+def _decide(request, rule):
+    """Zapnout / vyřadit aktuální verzi – rozhodnutí s odůvodněním do historie."""
+    action, reason = request.POST.get("akce"), request.POST.get("duvod", "")
+    try:
+        if action == "zapnout":
+            versions.activate(rule, user=request.user, reason=reason)
+            text = f"Pravidlo {rule.name} je platné – dává nálezy do zpráv."
+        else:
+            versions.retire(rule, user=request.user, reason=reason)
+            text = f"Pravidlo {rule.name} je vyřazené – nálezy už nedává; historie zůstává."
+    except versions.VersionError as exc:
+        messages.error(request, str(exc))
+        return redirect("rule_edit", pk=rule.pk)
+    record(request, AuditLog.Action.UPDATE, rule, pravidlo=rule.code, verze=rule.version,
+           stav=rule.status, duvod=rule.decision_reason)
+    messages.success(request, text)
+    return redirect(reverse("rule_edit", args=[rule.pk]) + "#stav")
 
 
 @login_required
@@ -355,9 +365,17 @@ def rule_edit(request, pk=None):
     if not setup.can_edit_sports(user):
         return _denied(request, "Pravidla zapisuje správce nebo metodik sportu.")
     rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk) if pk else None
+    if rule is not None and not rule.is_current:
+        latest = versions.current(rule)
+        messages.info(request, f"Verze {rule.version} je starší a nahrazená – otevírá se aktuální "
+                               f"verze {latest.version}; starší najdete v historii.")
+        return redirect(reverse("rule_edit", args=[latest.pk]) + "#historie")
     if rule is not None and not access.sport_allowed(user, rule.applies_to_sport_id):
         return _denied(request, "Tohle pravidlo upravuje správce nebo metodik jeho sportu – "
                                 "váš rozsah ho nezahrnuje.")
+    if rule is not None and request.method == "POST" and \
+            request.POST.get("akce") in ("zapnout", "vyradit"):
+        return _decide(request, rule)
     metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user)).order_by("family", "name")}
     sports = list(Sport.objects.for_user(user).order_by("name"))
     if request.method == "POST":
@@ -367,22 +385,24 @@ def rule_edit(request, pk=None):
                 user, values["applies_to_sport"].pk if values.get("applies_to_sport") else None):
             errors.append("Vyberte sport ze svého rozsahu – pravidlo napříč sporty zapisuje správce.")
         if not errors:
-            created = rule is None
-            if created:
-                rule = Rule(organization=user.organization)
-                bumped = False
-            else:
-                bumped = _bump_version(rule, values)
-            for name, value in values.items():
-                setattr(rule, name, value)
-            rule.save()
-            _save_articles(rule, request.POST, data["new_articles"])
+            created, bumped, links = rule is None, False, None
+            try:
+                if created:
+                    rule = versions.create(user.organization, values, user=user,
+                                           activate=data["activate"], reason=data["reason"])
+                else:
+                    rule, bumped, links = versions.change(rule, values, user=user,
+                                                          reason=data["reason"])
+            except versions.VersionError as exc:
+                errors.append(str(exc))
+        if not errors:
+            _save_articles(rule, request.POST, data["new_articles"], links)
             record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, rule,
-                   pravidlo=rule.code, verze=rule.version)
+                   pravidlo=rule.code, verze=rule.version, stav=rule.status, duvod=rule.reason)
             messages.success(request, f"Pravidlo {rule.name} je uložené"
-                             + (f" jako verze {rule.version}; starší nálezy ve zprávách si "
-                                "pamatují svou verzi." if bumped else ".")
-                             + ("" if rule.is_active else " Je vypnuté – nálezy dává až aktivní."))
+                             + (f" jako verze {rule.version}; dosavadní verze zůstává v historii "
+                                "i s nálezy, které vytvořila." if bumped else ".")
+                             + ("" if rule.is_active else " Je vypnuté – nálezy dává až platné."))
             status = rule_status(user)
             saved = next((r for r in status["rules"] if r.pk == rule.pk), None)
             for warning in (saved.warnings if saved else []):
@@ -395,6 +415,9 @@ def rule_edit(request, pk=None):
     if not data["rows"] and not data["json_mode"]:
         data["rows"] = [dict(EMPTY_ROW)]
     links = list(rule.rule_articles.select_related("article")) if rule else []
+    history = list(versions.versions(rule)) if rule else []
+    for version in history:
+        version.condition_text = describe(version.condition, metrics)
     return render(request, "rules/form.html", {
         "rule": rule, "data": data, "links": links, "restricted": access.scope(user) is not None,
         "metrics": [m for m in metrics.values() if m.is_active], "sports": sports,
@@ -402,7 +425,8 @@ def rule_edit(request, pk=None):
         "sides": Side.choices, "modes": MODES, "palette": palette(),
         "articles": article_choices(), "max_rows": MAX_ROWS,
         "questions": _question_choices(user),
-        "findings": rule.findings.count() if rule else 0,
+        "findings": versions.has_findings(rule) if rule else False,
+        "history": history,
         "condition_text": describe(rule.condition, metrics) if rule else "",
         "empty_row": dict(EMPTY_ROW),
     })
@@ -416,15 +440,16 @@ def rule_delete(request, pk):
     rule = get_object_or_404(Rule.objects.filter(_shared(request.user)), pk=pk)
     if not access.sport_allowed(request.user, rule.applies_to_sport_id):
         return _denied(request, "Tohle pravidlo maže správce nebo metodik jeho sportu.")
-    findings = rule.findings.count()
-    if findings:
-        messages.error(request, f"Pravidlo {rule.name} má {findings} nálezů ve zprávách, proto "
-                                "nejde smazat. Vypněte ho – nálezy zůstanou dohledatelné.")
-        return redirect("rule_edit", pk=pk)
-    record(request, AuditLog.Action.DELETE, rule, pravidlo=rule.code)
     label = rule.name
-    rule.delete()
-    messages.info(request, f"Pravidlo {label} je smazané.")
+    if versions.has_findings(rule):
+        messages.error(request, "Pravidlo má nálezy ve zprávách, proto nejde smazat. Vyřaďte "
+                                "ho – nálezy i historie zůstanou dohledatelné.")
+        return redirect("rule_edit", pk=pk)
+    record(request, AuditLog.Action.DELETE, rule, pravidlo=rule.code,
+           verzi=versions.versions(rule).count())
+    count = versions.delete(rule)
+    messages.info(request, f"Pravidlo {label} je smazané" + (f" se všemi {count} verzemi."
+                                                            if count > 1 else "."))
     return redirect("rules_settings")
 
 

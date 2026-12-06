@@ -41,7 +41,7 @@ def catalog_status(user) -> dict:
                    if m.mdc is None and m.pk not in group_mdc],
         "no_text": [m for m in key_metrics.values() if not m.athlete_text],
         "norms": Norm.objects.filter(shared, status=Norm.Status.ACTIVE).count(),
-        "rules": Rule.objects.filter(shared, is_active=True).count(),
+        "rules": Rule.objects.filter(shared, status=Rule.Status.ACTIVE).count(),
     }
 
 

@@ -251,11 +251,20 @@ def evaluate_session(session, *, rules=None, persist: bool = True) -> list[Findi
     Vrací nálezy. Potlačené kontraindikací se NEZAHAZUJÍ – uloží se
     s příznakem a důvodem, aby bylo doložitelné, že pravidlo sedělo,
     ale doporučení se kvůli zdravotnímu omezení nevydalo.
+
+    Bez ``rules`` se berou platná pravidla pracoviště testovacího dne a sdílená
+    (bez pracoviště) – pravidla jiného pracoviště na téže instanci ne, starší
+    (nahrazené) verze ani vypnutá pravidla také ne.
     """
+    from django.db.models import Q
+
     from .models import Rule
 
     if rules is None:
-        rules = Rule.objects.filter(is_active=True).prefetch_related("rule_articles")
+        rules = (Rule.objects.filter(Q(organization__isnull=True)
+                                     | Q(organization_id=session.organization_id),
+                                     status=Rule.Status.ACTIVE)
+                 .prefetch_related("rule_articles"))
 
     context = _build_context(session)
     restriction = ExternalExam.active_restriction_for(session.subject)

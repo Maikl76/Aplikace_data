@@ -5,9 +5,39 @@
 <div class="mb-5">
   <a href="{% url 'rules_settings' %}" class="text-sm link">← Pravidla</a>
   <h1 class="text-2xl font-semibold mt-1">{% if rule %}Pravidlo: {{ rule.name }} <span class="text-muted font-normal text-base">v{{ rule.version }}</span>{% else %}Nové pravidlo{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: název a kdy platí, podmínka, texty nálezu a doporučení, kontraindikace, zdroje. Pravidlo dává nálezy až jako aktivní; zapněte ho, až práh ověříte a připojíte článek.{% if rule %} Při změně podmínky, textů nebo závažnosti se zvýší verze; starší nálezy ve zprávách si pamatují svou.{% endif %}</p>
+  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: název a kdy platí, podmínka, texty nálezu a doporučení, kontraindikace, zdroje. Nálezy dává jen platné pravidlo; zapněte ho, až práh ověříte a připojíte článek.{% if rule %} Změna podmínky, textů, závažnosti, kontraindikace nebo sportu založí novou verzi – dosavadní zůstane v historii i s nálezy, které vytvořila.{% endif %}</p>
   {% if condition_text %}<p class="text-sm mt-2"><span class="text-muted">Teď zapsáno:</span> {{ condition_text }}</p>{% endif %}
 </div>
+
+{% if rule %}
+<section class="card p-4 mb-5 max-w-4xl" id="stav">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="card-title">Stav: <span class="badge{% if rule.is_active %} badge-good{% elif rule.status == 'vyrazena' %} badge-warn{% endif %}">{{ rule.status_label }}</span> <span class="text-sm text-muted font-normal">verze {{ rule.version }}</span></h2>
+      <p class="text-sm text-muted mt-1">{% if rule.is_active %}Pravidlo dává nálezy a doporučení do zpráv.{% elif rule.status == 'navrh' %}Návrh – vypnuté, nálezy nedává. Zapíná ho ten, kdo za práh ručí.{% else %}Vyřazené – nálezy nedává; nálezy ve vydaných zprávách i historie zůstávají.{% endif %}
+        {% if rule.decided_at %}Rozhodnuto {{ rule.decided_at|date:"j. n. Y" }}{% if rule.decider_label %} · {{ rule.decider_label }}{% endif %}{% if rule.decision_reason %}: „{{ rule.decision_reason }}“{% endif %}.{% endif %}</p>
+    </div>
+    {% if rule.is_active %}
+      <details class="text-sm">
+        <summary class="btn btn-sm cursor-pointer">Vyřadit…</summary>
+        <form method="post" class="mt-2 space-y-2" style="min-width: 18rem">{% csrf_token %}
+          <input type="hidden" name="akce" value="vyradit">
+          <label class="block"><span class="text-xs text-2">Proč pravidlo vyřazujete (povinné, uloží se do historie)</span>
+            <textarea name="duvod" rows="2" required class="input mt-1 w-full" placeholder="např. práh se v praxi neosvědčil"></textarea></label>
+          <button class="btn btn-sm">Vyřadit pravidlo</button>
+        </form>
+      </details>
+    {% else %}
+      <form method="post" class="text-sm space-y-2" style="min-width: 18rem">{% csrf_token %}
+        <input type="hidden" name="akce" value="zapnout">
+        <label class="block"><span class="text-xs text-2">Proč pravidlo zapínáte (doporučeno – např. ověřený práh a zdroj)</span>
+          <textarea name="duvod" rows="2" class="input mt-1 w-full"></textarea></label>
+        <button class="btn btn-primary btn-sm">{% icon "check" %}Zapnout – bude platné</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 
 <form method="post" class="space-y-5 max-w-4xl pb-6" id="pravidlo">
   {% csrf_token %}
@@ -28,7 +58,7 @@
       <label class="block"><span class="text-sm font-medium">Závažnost</span>
         <select name="severity" class="input mt-1">{% for value, label in severities %}<option value="{{ value }}" {% if data.severity == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     </div>
-    <label class="flex items-start gap-2 mt-4 text-sm"><input type="checkbox" name="is_active" class="mt-1" {% if data.is_active %}checked{% endif %}> <span><strong>Aktivní</strong> – pravidlo dává nálezy a doporučení do zpráv. Zapíná ho ten, kdo za práh ručí.</span></label>
+    {% if not rule %}<label class="flex items-start gap-2 mt-4 text-sm"><input type="checkbox" name="zapnout_hned" class="mt-1" {% if data.activate %}checked{% endif %}> <span><strong>Zapnout hned</strong> – pravidlo bude platné a začne dávat nálezy do zpráv. Zapíná ho ten, kdo za práh ručí; jinak zůstane jako návrh (vypnuté).</span></label>{% endif %}
   </section>
 
   <section class="card p-5">
@@ -122,6 +152,12 @@
     {% endif %}
   </section>
 
+  <section class="card p-5">
+    <label class="block"><span class="text-sm font-medium">{% if rule %}Proč pravidlo měníte{% else %}Proč pravidlo vzniká{% endif %}</span>
+      <textarea name="duvod_zmeny" rows="2" class="input mt-1 w-full" placeholder="{% if rule %}např. práh 1,0 → 0,9 podle Ellenbecker &amp; Roetert 2003{% else %}např. odkud práh je a pro koho platí{% endif %}">{{ data.reason }}</textarea>
+      <span class="text-xs text-muted">{% if rule %}{% if rule.is_active %}<strong>Povinné</strong>, když měníte podmínku, texty, závažnost, kontraindikaci nebo sport – pravidlo platí a vznikne nová verze. {% endif %}Uloží se do historie verzí; změna jen názvu nebo zdrojů novou verzi nezakládá.{% else %}Uloží se do historie verzí.{% endif %}</span></label>
+  </section>
+
   <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary">{% icon "check" %}Uložit pravidlo</button>
     {% if rule %}<a href="{% url 'rule_test' rule.pk %}" class="btn">{% icon "activity" %}Vyzkoušet na datech</a>{% endif %}
@@ -130,12 +166,35 @@
 </form>
 {% if rule %}
   {% if findings %}
-    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Pravidlo má {{ findings }} nálezů ve zprávách, proto nejde smazat – vypněte ho (nálezy zůstanou dohledatelné).</p>
+    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Pravidlo má nálezy ve zprávách, proto nejde smazat – vyřaďte ho (nálezy i historie zůstanou dohledatelné).</p>
   {% else %}
     <form method="post" action="{% url 'rule_delete' rule.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat pravidlo?')">{% csrf_token %}
       <button class="text-xs text-muted link">Smazat pravidlo</button>
     </form>
   {% endif %}
+{% endif %}
+
+{% if history %}
+<details class="card mb-6 max-w-4xl" id="historie"{% if history|length > 1 %} open{% endif %}>
+  <summary class="px-4 py-3 cursor-pointer card-title">Historie verzí ({{ history|length }})</summary>
+  <div class="overflow-x-auto">
+    <table class="table text-sm">
+      <thead><tr><th>Verze</th><th>Vznik</th><th>Stav</th><th>Podmínka a text nálezu</th></tr></thead>
+      <tbody>
+        {% for v in history %}
+          <tr{% if v.pk == rule.pk %} style="background: var(--surface-2)"{% endif %}>
+            <td class="whitespace-nowrap font-medium">v{{ v.version }}{% if v.pk == rule.pk %}<span class="block text-xs text-muted font-normal">aktuální</span>{% endif %}</td>
+            <td class="text-xs"><span class="text-muted whitespace-nowrap">{{ v.created_at|date:"j. n. Y" }}{% if v.proposer_label %} · {{ v.proposer_label }}{% endif %}</span>{% if v.reason %}<span class="block text-2">{{ v.reason }}</span>{% endif %}</td>
+            <td class="text-xs"><span class="badge{% if v.is_active %} badge-good{% elif v.status == 'vyrazena' %} badge-warn{% endif %}">{{ v.status_label }}</span>{% if v.replaced_by %} <span class="text-muted">→ v{{ v.replaced_by.version }}</span>{% endif %}
+              {% if v.decided_at %}<span class="block text-muted mt-1">{% if v.is_active %}zapnuto{% elif v.status == 'vyrazena' %}vyřazeno{% elif v.status == 'nahrazena' %}poslední rozhodnutí{% else %}rozhodnuto{% endif %} {{ v.decided_at|date:"j. n. Y" }}{% if v.decider_label %} · {{ v.decider_label }}{% endif %}</span>{% if v.decision_reason %}<span class="block text-2">{{ v.decision_reason }}</span>{% endif %}{% endif %}</td>
+            <td class="text-xs text-2">{{ v.condition_text }} · <span class="text-muted">{{ v.get_severity_display|lower }}{% if v.applies_to_sport %} · {{ v.applies_to_sport.name }}{% endif %}</span><span class="block mt-1">{{ v.finding_template|truncatechars:160 }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-muted px-4 pb-3">Nález ve zprávě nese verzi pravidla, kterou vznikl („pravidlo {{ rule.code }} v2“); vydaná zpráva se pozdější změnou nemění.</p>
+</details>
 {% endif %}
 
 <template id="radek-sablona">{% include "rules/_row.html" with i="__i__" row=empty_row %}</template>

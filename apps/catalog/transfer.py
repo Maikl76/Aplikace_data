@@ -30,6 +30,7 @@ from django.utils import timezone
 
 from apps.core.models import Organization
 from apps.evidence.models import Article
+from apps.rules import versions as rule_versions
 from apps.rules.models import Rule, RuleArticle
 from apps.subjects.models import Sport, Team
 
@@ -238,9 +239,12 @@ def export_catalog() -> dict:
         ],
         "clanky": _articles(),
         "genetika": _genetics_export(),
+        # Pravidla se všemi verzemi (nahrazené zůstávají kvůli vydaným zprávám) a stavem;
+        # kdo verzi založil a kdo rozhodl, je jen celé jméno.
         "pravidla": [
             {
                 "organizace": _org(r), "sport": _sport(r.applies_to_sport), **_plain(r),
+                "nahrazena": r.replaced_by.version if r.replaced_by_id else None,
                 "clanky": [
                     {"clanek": _article_key(ra.article), "relevance_note": ra.relevance_note}
                     for ra in r.rule_articles.select_related("article")
@@ -641,13 +645,20 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
     _import_thresholds(data, imp)
     _import_reference_rules(data, imp)
 
+    replaced, codes = [], set()
     for item in data.get("pravidla", []):
         org = imp.org(item["organizace"])
+        values = _data_fields(item, "code", "version", "sport", "clanky", "nahrazena", "is_active")
+        if "status" not in item:        # starší soubor: zapnuté / vypnuté (vzory = návrh)
+            values["status"] = (Rule.Status.ACTIVE if item.get("is_active", True)
+                                else Rule.Status.PROPOSED)
         rule = imp.upsert(
             "pravidla", Rule,
             {"organization": org, "code": item["code"], "version": item["version"]},
-            {**_data_fields(item, "code", "version", "sport", "clanky"),
-             "applies_to_sport": imp.sport(item["sport"])})
+            {**values, "applies_to_sport": imp.sport(item["sport"])})
+        codes.add((rule.organization_id, rule.code))
+        if item.get("nahrazena"):
+            replaced.append((rule, item["nahrazena"]))
         for link in item["clanky"]:
             article = Article.objects.filter(**link["clanek"]).first()
             if article is None:
@@ -656,6 +667,13 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
             imp.upsert("vazby pravidel na články", RuleArticle,
                        {"rule": rule, "article": article},
                        {"relevance_note": link["relevance_note"]})
+
+    for rule, newer_version in replaced:
+        newer = Rule.objects.filter(organization_id=rule.organization_id, code=rule.code,
+                                    version=newer_version).first()
+        Rule.objects.filter(pk=rule.pk).exclude(replaced_by=newer).update(replaced_by=newer)
+    for organization_id, code in codes:      # aktuální je jen nejnovější verze kódu
+        rule_versions.one_current(organization_id, code)
 
     if data.get("genetika"):
         from apps.genetics.transfer import import_genetics

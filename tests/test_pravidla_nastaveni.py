@@ -61,7 +61,7 @@ def _measure(org, subject, protocol, day, metric, value, **kv):
 
 def _form(**extra):
     data = {"name": "Poměr IR/ER pod doporučenou hodnotou", "code": "", "sport": "",
-            "severity": "medium", "is_active": "", "load_restriction": "on", "group": "all",
+            "severity": "medium", "zapnout_hned": "", "load_restriction": "on", "group": "all",
             "row_count": "1", "r0_kind": "metric", "r0_metric": "ir_er_pomer", "r0_op": "<",
             "r0_value": "1,0", "r0_side": "", "r0_mode": "", "r0_speed": "210", "r0_segment": "",
             "finding_template": "Poměr IR/ER {value_txt} při {speed_txt} °/s je pod {threshold_txt}.",
@@ -121,7 +121,7 @@ def test_prehled_pravidel_s_kroky(org):
     text = page.content.decode()
     assert "Nové pravidlo" in text and "Zatím žádné pravidlo" in text
     steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Aktivní pravidla"]["done"] and steps["Aktivní pravidla"]["url"] == reverse("rule_new")
+    assert not steps["Platná pravidla"]["done"] and steps["Platná pravidla"]["url"] == reverse("rule_new")
     assert steps["Zápis"]["done"] and steps["Zdroje"]["done"]
     assert steps["Zkouška na datech"]["optional"] and steps["Zkouška na datech"]["url"] == reverse("rules_test")
     text = lab.get(url).content.decode()
@@ -135,17 +135,17 @@ def test_prehled_pravidel_s_kroky(org):
     assert "/admin/catalog/questionnaire/" not in client.get(reverse("workplace")).content.decode()
 
     # špatně zapsané pravidlo, aktivní bez zdroje a změna bez MDC se v přehledu označí
-    Rule.objects.create(organization=org, code="spatne", name="Špatné", is_active=True,
+    Rule.objects.create(organization=org, code="spatne", name="Špatné", status="platna",
                         condition={"metric": "neexistuje", "op": "<", "value": 1},
                         finding_template="x")
-    Rule.objects.create(organization=org, code="zmena", name="Pokles výšky", is_active=True,
+    Rule.objects.create(organization=org, code="zmena", name="Pokles výšky", status="platna",
                         condition={"change": "cmj_vyska", "op": "<", "value": 0},
                         finding_template="Pokles {delta_txt} {unit}.")
     page = client.get(url)
     text = page.content.decode()
     assert "špatný zápis" in text and "nikdy nesedne" in text and "nemá MDC" in text
     steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Aktivní pravidla"]["done"] and steps["Aktivní pravidla"]["url"] == "#pravidla"
+    assert steps["Platná pravidla"]["done"] and steps["Platná pravidla"]["url"] == "#pravidla"
     assert not steps["Zápis"]["done"] and steps["Zápis"]["count"] == 1
     assert not steps["Zdroje"]["done"] and steps["Zdroje"]["count"] == 2
 
@@ -191,18 +191,33 @@ def test_pravidlo_se_zalozi_upravi_vyzkousi_a_smaze(org):
                        follow=True).content.decode()
     assert "už existuje" in text and Rule.objects.count() == 1
 
-    # úprava: zapnutí nemění verzi, změna prahu ano; formulář ukazuje uloženou podmínku
+    # úprava: poznámka ke zdroji ani zapnutí nemění verzi; formulář ukazuje uloženou podmínku
     edit = reverse("rule_edit", args=[rule.pk])
     page = client.get(edit)
     assert page.status_code == 200 and page.context["data"]["rows"][0]["speed"] == "210"
     assert 'name="code"' not in page.content.decode()
-    client.post(edit, _form(is_active="on", code="jiny", **{f"ra{rule.rule_articles.get().pk}_note": "stejný test a sport"}))
+    client.post(edit, _form(code="jiny", **{f"ra{rule.rule_articles.get().pk}_note": "stejný test a sport"}))
     rule.refresh_from_db()
-    assert rule.is_active and rule.version == 1 and rule.code != "jiny"
+    assert rule.version == 1 and rule.code != "jiny" and Rule.objects.count() == 1
     assert rule.rule_articles.get().relevance_note == "stejný test a sport"
-    text = client.post(edit, _form(is_active="on", r0_value="1,1"), follow=True).content.decode()
+    client.post(edit, {"akce": "zapnout", "duvod": "práh ověřen podle článku"})
     rule.refresh_from_db()
-    assert rule.version == 2 and rule.condition["value"] == 1.1 and "jako verze 2" in text
+    assert rule.is_active and rule.version == 1 and rule.decision_reason == "práh ověřen podle článku"
+    # změna prahu platného pravidla: bez důvodu neprojde, s důvodem vznikne verze 2
+    # (formulář posílá i poznámky ke zdrojům – v nové verzi zůstanou)
+    note = {f"ra{rule.rule_articles.get().pk}_note": "stejný test a sport"}
+    text = client.post(edit, _form(r0_value="1,1", **note), follow=True).content.decode()
+    assert "napište, proč ho měníte" in text and Rule.objects.count() == 1
+    text = client.post(edit, _form(r0_value="1,1", duvod_zmeny="přísnější práh", **note),
+                       follow=True).content.decode()
+    new = Rule.objects.get(status="platna")
+    assert new.version == 2 and new.condition["value"] == 1.1 and "jako verze 2" in text
+    assert new.reason == "přísnější práh"
+    rule.refresh_from_db()
+    assert rule.status == "nahrazena" and rule.replaced_by == new and rule.condition["value"] == 1
+    assert list(new.rule_articles.values_list("article", "relevance_note")) == [
+        (article.pk, "stejný test a sport")]
+    rule, edit = new, reverse("rule_edit", args=[new.pk])
     assert lab.post(edit, _form()).status_code == 403
 
     # zkouška na datech: nález, nesplněná podmínka s hodnotami, neměřený ukazatel
@@ -244,7 +259,7 @@ def test_zkouska_vysvetli_chybejici_minule_mereni_a_normu(org):
     height.save()
     subject = Subject.objects.create(organization=org, code="FTVS-0001", sport=sport, sex="M")
     _measure(org, subject, protocol, date(2026, 3, 1), height, 30)
-    change = Rule.objects.create(organization=org, code="pokles", name="Pokles", is_active=True,
+    change = Rule.objects.create(organization=org, code="pokles", name="Pokles", status="platna",
                                  condition={"change": "cmj_vyska", "op": "<", "value": 0},
                                  finding_template="Pokles o {delta_txt} {unit}.")
     z = Rule.objects.create(organization=org, code="pod_normou", name="Pod normou",

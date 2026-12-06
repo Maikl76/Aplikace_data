@@ -9,10 +9,23 @@ Třívrstvý model doporučení:
 Díky tomu je každé tvrzení ve zprávě dohledatelné a obhajitelné.
 """
 
+from django.conf import settings
 from django.db import models
 
-from apps.catalog.models import CatalogModel
+from apps.catalog.models import CatalogModel, ReviewedMixin, ReviewStatus
 from apps.core.models import TimeStampedModel
+
+# Stav pravidla (to pravidlo) – v databázi stejné kódy jako u norem a MDC.
+STATUS_LABELS = {
+    ReviewStatus.PROPOSED: "návrh – vypnuté",
+    ReviewStatus.ACTIVE: "platné",
+    ReviewStatus.REPLACED: "nahrazené",
+    ReviewStatus.RETIRED: "vyřazené – vypnuté",
+    ReviewStatus.REJECTED: "odmítnuté",
+}
+# Změna těchto polí mění nálezy ve zprávách – vzniká nová verze (nový záznam).
+SUBSTANTIVE_FIELDS = ("condition", "contraindication", "severity", "finding_template",
+                      "recommendation_template", "applies_to_sport")
 
 
 class Severity(models.TextChoices):
@@ -22,11 +35,17 @@ class Severity(models.TextChoices):
     HIGH = "high", "Vysoká"
 
 
-class Rule(CatalogModel):
+class Rule(ReviewedMixin, CatalogModel):
     """
     Podmínka se vyhodnocuje nad metrikami měření. Formát podmínky je
     záměrně omezený (ne volný Python) – pravidlo musí být čitelné,
     auditovatelné a musí ho umět zkontrolovat i nekodér.
+
+    Verze a stavy jako u MDC a norem (apps.rules.versions): každá verze je
+    vlastní záznam se stejným kódem. Změna podmínky, textů, závažnosti,
+    kontraindikace nebo sportu založí novou verzi a dosavadní zůstane jako
+    „nahrazené“ – i s nálezy, které vytvořila, a s tím, kdo, kdy a proč ji
+    změnil. Nálezy dává jen „platné“ pravidlo; „návrh“ a „vyřazené“ jsou vypnuté.
 
     Příklad condition (strana, režim, rychlost a segment patří do "where"):
         {"metric": "ir_er_ratio", "op": "<", "value": 1.0, "where": {"speed": 210}}
@@ -61,7 +80,28 @@ class Rule(CatalogModel):
                                         help_text="Šablona, např. 'Poměr IR/ER {value:.2f} "
                                                   "je pod doporučenou hodnotou {threshold:.2f}.'")
     recommendation_template = models.TextField("text doporučení", blank=True)
-    is_active = models.BooleanField("aktivní", default=True)
+
+    # stav, verze a rozhodnutí (jako u MDC)
+    Status = ReviewStatus
+    status = models.CharField(
+        "stav", max_length=10, choices=ReviewStatus.choices, default=ReviewStatus.ACTIVE,
+        db_index=True, help_text="Nálezy dává jen platné pravidlo. Nahrazené = starší verze "
+                                 "(zůstává kvůli vydaným zprávám); návrh a vyřazené = vypnuté.")
+    reason = models.TextField("proč tato verze", blank=True,
+                              help_text="Proč pravidlo vzniklo, nebo proč se změnilo.")
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="verzi založil účet",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    proposed_by_name = models.CharField("verzi založil (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodnutí – účet",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodnutí – jméno", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+    decision_reason = models.TextField("proč zapnuto / vyřazeno", blank=True)
+    replaced_by = models.ForeignKey("self", verbose_name="nahrazeno verzí",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
 
     class Meta:
         verbose_name = "pravidlo"
@@ -74,6 +114,20 @@ class Rule(CatalogModel):
 
     def __str__(self):
         return f"{self.name} (v{self.version})"
+
+    @property
+    def is_active(self) -> bool:
+        """Dává nálezy do zpráv (platné pravidlo)."""
+        return self.status == ReviewStatus.ACTIVE
+
+    @property
+    def is_current(self) -> bool:
+        """Aktuální verze (ne nahrazená starší)."""
+        return self.status != ReviewStatus.REPLACED
+
+    @property
+    def status_label(self) -> str:
+        return STATUS_LABELS.get(self.status, self.status)
 
     def clean(self):
         """Špatně zapsané pravidlo se neuloží – chyba se ukáže u pole s nápovědou."""

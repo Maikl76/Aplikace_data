@@ -198,7 +198,8 @@ def sport_delete_plan(sport) -> dict:
     if thresholds := ChangeThreshold.objects.filter(sport=sport).count():
         removed.append(f"MDC a SWC pro tento sport i s historií: {thresholds} (obecné hodnoty "
                        "ukazatelů zůstanou)")
-    if rules := Rule.objects.filter(applies_to_sport=sport).count():
+    if rules := (Rule.objects.filter(applies_to_sport=sport)
+                 .exclude(status=Rule.Status.REPLACED).count()):
         removed.append(f"pravidla jen pro tento sport: {rules}")
     from .models import ReferenceRule
 

@@ -160,13 +160,15 @@ class Command(BaseCommand):
                     "severity": spec["severity"],
                     "finding_template": spec["finding_template"],
                     "recommendation_template": spec.get("recommendation_template", ""),
-                    "is_active": False,
+                    "status": Rule.Status.PROPOSED,
                 },
             )
             for doi in spec.get("articles", []):
                 RuleArticle.objects.get_or_create(rule=rule, article=articles[doi])
 
         for spec in EXAMPLE_RULES:
+            if Rule.objects.filter(organization=None, code=spec["code"], version__gt=1).exists():
+                continue        # pravidlo už má novější verzi – vzor ho nepřepíše
             getattr(Rule.objects, save)(
                 organization=None, code=spec["code"], version=1,
                 defaults={
@@ -178,8 +180,8 @@ class Command(BaseCommand):
                     "recommendation_template": spec.get("recommendation_template", ""),
                     # Příklady se zakládají NEAKTIVNÍ. Prahy v nich nejsou
                     # ověřené a nemají citace – zapnout je smí až člověk,
-                    # který za ně ručí.
-                    "is_active": False,
+                    # který za ně ručí (návrh = vypnuté, čeká na ověření).
+                    "status": Rule.Status.PROPOSED,
                 },
             )
 
