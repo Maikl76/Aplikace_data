@@ -75,7 +75,8 @@ SECTION_PATHS = {
     # Metodika testování: zaměření a baterie a testy pod /sporty/, ostatní
     # záložky (MDC, normy, …) historicky pod /nastaveni/.
     "metodika": ("/sporty/", "/nastaveni/mdc/", "/nastaveni/normy/", "/nastaveni/pravidla/",
-                 "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/popisy/"),
+                 "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/popisy/",
+                 "/nastaveni/sablony-zprav/"),
 }
 
 

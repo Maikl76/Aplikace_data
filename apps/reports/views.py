@@ -176,6 +176,9 @@ def report_detail(request, pk):
     return render(request, "reports/report_detail.html", context)
 
 
+EDITED = "(upraveno u zprávy)"
+
+
 def _compose_rows(composition, context, *, missing=()):
     """Řádky skladatele: blok, zapnutí, volby s hodnotami, jestli chce důvod a jestli má obsah."""
     from . import blocks
@@ -217,8 +220,10 @@ def report_compose(request, pk):
             messages.error(request, "Model právě píše souhrn – skladbu upravte, až dopíše.")
             return redirect("report_compose", pk=pk)
         action = request.POST.get("akce", "ulozit")
+        source = report.composition_source
         if action == "vychozi":
-            new = blocks.default_composition(kind, report.audience)
+            new, source = blocks.composition_for(report.organization, kind, report.audience,
+                                                 report.subject.sport)
         else:
             new = blocks.from_post(request.POST, kind)
             if action == "pridat":
@@ -231,13 +236,15 @@ def report_compose(request, pk):
             messages.error(request, blocks.reasons_error(missing))
             composition = new
         else:
-            report.composition = new
-            report.save(update_fields=["composition", "updated_at"])
+            if action != "vychozi" and new != composition and source and EDITED not in source:
+                source = f"{source} {EDITED}"
+            report.composition, report.composition_source = new, source
+            report.save(update_fields=["composition", "composition_source", "updated_at"])
             hidden = [f"{h['nazev']}: {h['duvod']}" for h in blocks.hidden_with_reason(report)]
             record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
                    skladba=blocks.summary_text(new), skryto=hidden)
             messages.success(request, "Skladba uložena – náhled vpravo ukazuje novou podobu."
-                             if action != "vychozi" else "Vrácena výchozí skladba.")
+                             if action != "vychozi" else f"Vrácena skladba: {source}.")
             for warning in blocks.mentions_hidden(report, context):
                 messages.warning(request, warning)
             return redirect(reverse("report_compose", args=[pk]))

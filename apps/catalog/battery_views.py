@@ -206,6 +206,11 @@ def sport_delete_plan(sport) -> dict:
     if reference := ReferenceRule.objects.filter(sport=sport).count():
         removed.append("vlastní pravidla interních referencí sportu (ostatní sporty se řídí dál "
                        "svými nebo obecnými)")
+    from apps.reports.models import ReportTemplate
+
+    if templates := ReportTemplate.objects.filter(sport=sport).count():
+        removed.append(f"šablony zpráv sportu: {templates} (zprávy, které podle nich vznikly, "
+                       "zůstanou, jak jsou)")
     if articles := Article.objects.filter(sports=sport).count():
         removed.append(f"sport z populace studie u článků: {articles} (články zůstanou)")
     accesses = list(Access.objects.filter(sports=sport).select_related("user")

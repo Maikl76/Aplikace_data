@@ -106,6 +106,9 @@ class Report(OrgScopedModel):
     # Skladba zprávy: bloky v pořadí, zapnutí, volby, u povinných částí důvod skrytí
     # (apps.reports.blocks). Prázdná = výchozí skladba (dosavadní pevná podoba).
     composition = models.JSONField("skladba zprávy", null=True, blank=True)
+    composition_source = models.CharField(
+        "skladba podle", max_length=150, blank=True,
+        help_text="Šablona, podle které skladba vznikla (a zda ji metodik u zprávy upravil).")
     # Články, které model u zprávy dostal, v pořadí jejich čísel [1], [2]…
     # Zafixují se při vzniku konceptu, aby čísla v souhrnu i v návrhu
     # doporučení ukazovala na tytéž články, i když se knihovna mezitím změní.
@@ -425,3 +428,50 @@ class AiModel(TimeStampedModel):
     @property
     def display(self) -> str:
         return self.label or self.name
+
+
+class ReportTemplate(TimeStampedModel):
+    """
+    Šablona skladby zprávy pro sport nebo zaměření (bez sportu = obecná) a pro
+    čtenáře. Koncept zprávy vznikne podle nejkonkrétnější šablony (sport →
+    obecná → výchozí skladba); metodik pak skladbu u zprávy upraví. Změna
+    šablony už vzniklé ani vydané zprávy nemění. Šablona nálezy ani doporučení
+    z pravidel skrýt nesmí – to jde jen u konkrétní zprávy s důvodem.
+    """
+
+    organization = models.ForeignKey("core.Organization", verbose_name="organizace",
+                                     on_delete=models.CASCADE, related_name="report_templates")
+    kind = models.CharField("druh zprávy", max_length=10, choices=Report.Kind.choices,
+                            default=Report.Kind.TESTING)
+    audience = models.CharField("pro koho", max_length=10, choices=Audience.choices)
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="report_templates",
+                              help_text="Prázdné = obecná šablona pro všechny sporty.")
+    composition = models.JSONField("skladba", default=list)
+    note = models.CharField("poznámka", max_length=300, blank=True)
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="upravil",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    changed_by_name = models.CharField("upravil (jméno)", max_length=150, blank=True)
+
+    class Meta:
+        verbose_name = "šablona zprávy"
+        verbose_name_plural = "šablony zpráv"
+        ordering = ["kind", "sport__name", "audience"]
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "kind", "audience", "sport"],
+                                    condition=models.Q(sport__isnull=False),
+                                    name="uniq_report_template_sport"),
+            models.UniqueConstraint(fields=["organization", "kind", "audience"],
+                                    condition=models.Q(sport__isnull=True),
+                                    name="uniq_report_template_general"),
+        ]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self) -> str:
+        return f"{self.sport.name if self.sport_id else 'všechny sporty'} – {AUDIENCE_FOR[self.audience]}"
+

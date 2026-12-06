@@ -1,0 +1,193 @@
+"""
+Šablony zpráv (Metodika testování → Šablony zpráv): výchozí skladba zprávy
+pro sport nebo zaměření (či obecně) a pro čtenáře.
+
+- Šablonu sportu upravuje metodik toho sportu (nastavení sportů a sport
+  v rozsahu účtu), obecnou správce nebo účet se všemi sporty – stejně jako
+  pravidla a normy. Ostatní šablony jen čtou.
+- Koncept zprávy vznikne podle nejkonkrétnější šablony (sport → obecná →
+  výchozí skladba); metodik pak skladbu u zprávy upraví. Změna šablony už
+  vzniklé ani vydané zprávy nemění.
+- Šablona nálezy ani doporučení z pravidel skrýt nesmí – skrýt je jde jen
+  u konkrétní zprávy s důvodem.
+"""
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+from apps.core import access
+from apps.core.audit import record
+from apps.core.models import AuditLog
+from apps.subjects.models import Sport
+
+from . import blocks
+from .models import AUDIENCE_FOR, Audience, Report, ReportTemplate
+
+
+def may_edit(user, sport_id) -> bool:
+    """Šablonu sportu metodik sportu, obecnou (sport_id None) jen účet se všemi sporty."""
+    return access.can(user, "settings_sports") and access.sport_allowed(user, sport_id)
+
+
+def _sport(request, sport_key):
+    if sport_key in ("vse", "", None):
+        return None
+    try:
+        return Sport.objects.for_user(request.user).get(pk=int(sport_key))
+    except (ValueError, Sport.DoesNotExist):
+        raise Http404("Sport není v rozsahu účtu.") from None
+
+
+def _kind(kind):
+    if kind not in blocks.TEMPLATE_KINDS:
+        raise Http404("Takový druh zprávy šablonu nemá.")
+    return kind
+
+
+def _audience(audience):
+    if audience not in Audience.values:
+        raise Http404("Neznámý čtenář.")
+    return audience
+
+
+@login_required
+def template_list(request):
+    """Přehled: druh zprávy × (obecná + sporty účtu) × čtenář; šablona, nebo výchozí skladba."""
+    sports = list(Sport.objects.for_user(request.user).order_by("name"))
+    templates = {(t.kind, t.sport_id, t.audience): t
+                 for t in ReportTemplate.objects.filter(organization=request.user.organization)
+                 .select_related("sport")}
+    sections = []
+    for kind in blocks.TEMPLATE_KINDS:
+        rows = []
+        for sport in [None, *sports]:
+            sport_id = getattr(sport, "pk", None)
+            rows.append({
+                "sport": sport, "key": sport_id or "vse",
+                "editable": may_edit(request.user, sport_id),
+                "cells": [{"audience": a, "label": label,
+                           "template": templates.get((kind, sport_id, a))}
+                          for a, label in Audience.choices],
+            })
+        sections.append({"kind": kind, "label": blocks.KIND_LABELS[kind], "rows": rows})
+    return render(request, "reports/template_list.html", {
+        "sections": sections, "audiences": Audience.choices,
+        "may_any": access.can(request.user, "settings_sports"),
+    })
+
+
+def _composer_rows(composition):
+    rows = []
+    for entry in composition:
+        block = blocks.BLOCKS[entry["blok"]]
+        rows.append({**entry, "typ": block,
+                     "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
+                     # v šabloně se povinné části neskrývají – jen u zprávy s důvodem
+                     "needs_reason": False, "locked": bool(block.mandatory),
+                     "has_content": True, "missing": False})
+    return rows
+
+
+@login_required
+def template_edit(request, kind, audience, sport_key):
+    kind, audience = _kind(kind), _audience(audience)
+    sport = _sport(request, sport_key)
+    sport_id = getattr(sport, "pk", None)
+    org = request.user.organization
+    template = ReportTemplate.objects.filter(organization=org, kind=kind, audience=audience,
+                                             sport=sport).first()
+    editable = may_edit(request.user, sport_id)
+    inherited, source = blocks.composition_for(org, kind, audience, sport, skip_own=True)
+    composition = (blocks.normalize_template(template.composition, kind) if template
+                   else inherited)
+    url = reverse("report_template_edit", args=[kind, audience, sport_id or "vse"])
+
+    if request.method == "POST":
+        if not editable:
+            return render(request, "core/odepreno.html", {
+                "duvod": ("Šablonu sportu upravuje metodik toho sportu, obecnou správce nebo "
+                          "účet se všemi sporty." + access.HINT)}, status=403)
+        action = request.POST.get("akce", "ulozit")
+        if action == "smazat":
+            if template is not None:
+                record(request, AuditLog.Action.DELETE, template, sablona=template.label)
+                template.delete()
+                messages.success(request, f"Šablona smazána – zprávy vzniknou podle: {source}.")
+            return redirect(url)
+        if action.startswith("predvolba:"):
+            new = blocks.preset(kind, action.split(":", 1)[1])
+        else:
+            new = blocks.from_post(request.POST, kind)
+            if action == "pridat":
+                new = blocks.add(new, request.POST.get("novy", ""), kind)
+            elif action.startswith("odebrat:"):
+                new = blocks.remove(new, action.split(":", 1)[1], kind)
+        new = blocks.normalize_template(new, kind)
+        name = request.user.get_full_name() or request.user.get_username()
+        created = template is None
+        template, _ = ReportTemplate.objects.update_or_create(
+            organization=org, kind=kind, audience=audience, sport=sport,
+            defaults={"composition": new, "changed_by": request.user, "changed_by_name": name,
+                      "note": " ".join(request.POST.get("poznamka", "").split())[:300]})
+        record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, template,
+               sablona=template.label, skladba=blocks.summary_text(new))
+        messages.success(request, "Šablona uložena – nové koncepty zpráv vzniknou podle ní."
+                         if created else "Šablona uložena.")
+        return redirect(url)
+
+    present = {e["blok"] for e in composition}
+    library = [(group, [b for b in items if b.multiple or b.key not in present])
+               for group, items in blocks.library(kind)]
+    return render(request, "reports/template_edit.html", {
+        "kind": kind, "kind_label": blocks.KIND_LABELS[kind], "audience": audience,
+        "audience_for": AUDIENCE_FOR[audience], "sport": sport, "template": template,
+        "source": source, "editable": editable,
+        "rows": _composer_rows(composition),
+        "library": [(g, items) for g, items in library if items],
+        "presets": blocks.presets(kind),
+        "preview_url": reverse("report_template_preview", args=[kind, audience, sport_id or "vse"]),
+        "sample": _sample_session(request.user, sport) is not None,
+    })
+
+
+def _sample_session(user, sport):
+    """Poslední testovací den sportu (u obecné šablony jakýkoli) – na náhled šablony."""
+    from apps.measurements.models import TestSession
+
+    sessions = TestSession.objects.for_user(user).select_related("subject__sport")
+    if sport is not None:
+        sessions = sessions.filter(subject__sport=sport)
+    return sessions.order_by("-date", "-pk").first()
+
+
+@login_required
+@xframe_options_sameorigin
+def template_preview(request, kind, audience, sport_key):
+    """Náhled šablony na posledním testovacím dni sportu – nic se neukládá."""
+    from . import services
+
+    kind, audience = _kind(kind), _audience(audience)
+    sport = _sport(request, sport_key)
+    if kind != blocks.TESTING:
+        raise Http404("Náhled je zatím jen u zprávy z testovacího dne.")
+    session = _sample_session(request.user, sport)
+    if session is None:
+        raise Http404("Pro náhled chybí testovací den.")
+    org = request.user.organization
+    template = ReportTemplate.objects.filter(organization=org, kind=kind, audience=audience,
+                                             sport=sport).first()
+    composition = (blocks.normalize_template(template.composition, kind) if template
+                   else blocks.composition_for(org, kind, audience, sport)[0])
+    report = Report(organization=session.organization, subject=session.subject, session=session,
+                    audience=audience, title=services.TITLES[audience], composition=composition,
+                    report_number="NÁHLED ŠABLONY",
+                    summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
+    record(request, AuditLog.Action.VIEW, session, subject_code=session.subject.code,
+           nahled_sablony=f"{kind}/{audience}/{sport_key}")
+    context = services.report_context(report)
+    return HttpResponse(render_to_string(services.template_for(report), context))

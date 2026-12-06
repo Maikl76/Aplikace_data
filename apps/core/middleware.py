@@ -62,6 +62,8 @@ SECTION_RULES = [
     # testů, metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     (r"^/nastaveni/(pravidla|dotazniky|reference)/", WRITE, "settings_sports"),
+    # šablony zpráv: sport metodik sportu, obecnou účet se všemi sporty (rozhoduje pohled)
+    (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
     (r"^/sporty/testy/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),
     (r"^/sportovci/\d+/vysetreni/", None, "exams"),

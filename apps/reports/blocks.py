@@ -80,10 +80,15 @@ class BlockType:
     fixed: str = ""                 # "" | "prvni" | "posledni"
     multiple: bool = False          # smí být ve zprávě víckrát (vlastní graf, text)
     options: tuple = field(default_factory=tuple)
+    new: bool = False               # nový blok (v knihovně označený)
 
     @property
     def is_always(self) -> bool:
         return self.mandatory == ALWAYS
+
+    @property
+    def is_new(self) -> bool:
+        return self.new
 
     def defaults(self) -> dict:
         return {o.key: o.default for o in self.options}
@@ -165,6 +170,83 @@ DEFAULTS = {
     TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
               "genetika", "citace", "dolozka"),
 }
+
+
+# Druhy zpráv, které mají šablony skladby (genetická zpráva má vlastní pevnou podobu).
+TEMPLATE_KINDS = (TESTING,)
+KIND_LABELS = {TESTING: "Zpráva z testovacího dne"}
+
+
+def _preset(*entries) -> list[dict]:
+    """Předvolba: klíče bloků, nebo (klíč, {volby}) – ostatní volby výchozí."""
+    out = []
+    for entry in entries:
+        key, volby = (entry, {}) if isinstance(entry, str) else entry
+        out.append(item(key, **volby))
+    return out
+
+
+def _presets_testing() -> list[tuple[str, str, list[dict]]]:
+    return [
+        ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
+        ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
+            "hlavicka", "souhrn",
+            ("vyvoj", {"tabulka": False, "max_grafu": 4}),
+            ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
+            ("postava", {"asymetrie_tabulka": False}),
+            "nalezy", "doporuceni", "citace", "dolozka")),
+        ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
+            "hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
+            "citace", "dolozka")),
+        ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
+            "hlavicka", "souhrn", "nalezy", "doporuceni",
+            ("vysledky", {"co_znamenaji": False}),
+            "vyvoj", "postava", "genetika", "citace", "dolozka")),
+    ]
+
+
+def presets(kind: str) -> list[tuple[str, str]]:
+    """Předvolby skladby pro editor šablony: [(klíč, popisek)]."""
+    return [(key, label) for key, label, _ in _presets_testing()] if kind == TESTING else []
+
+
+def preset(kind: str, key: str) -> list[dict]:
+    for k, _, composition in (_presets_testing() if kind == TESTING else []):
+        if k == key:
+            return normalize_template(composition, kind)
+    return default_composition(kind)
+
+
+def normalize_template(items, kind: str = TESTING) -> list[dict]:
+    """Skladba šablony: jako u zprávy, ale povinné části jsou vždy zapnuté (bez důvodu)."""
+    composition = normalize(items, kind)
+    for entry in composition:
+        if BLOCKS[entry["blok"]].mandatory:
+            entry["zap"], entry["duvod"] = True, ""
+    return composition
+
+
+def composition_for(organization, kind: str, audience: str, sport=None, *,
+                    skip_own: bool = False) -> tuple[list[dict], str]:
+    """
+    Skladba pro nový koncept: šablona sportu → obecná šablona → výchozí skladba.
+    Vrací (skladba, odkud je). ``skip_own`` = bez šablony téhož sportu (editor
+    šablony ukazuje, co by platilo bez ní).
+    """
+    from .models import AUDIENCE_FOR, ReportTemplate
+
+    templates = ReportTemplate.objects.filter(organization=organization, kind=kind,
+                                              audience=audience).select_related("sport")
+    if sport is not None and not skip_own:
+        own = templates.filter(sport=sport).first()
+        if own is not None:
+            return normalize_template(own.composition, kind), f"šablona {own.label}"
+    if sport is not None or not skip_own:
+        general = templates.filter(sport__isnull=True).first()
+        if general is not None:
+            return (normalize_template(general.composition, kind),
+                    f"obecná šablona {AUDIENCE_FOR.get(audience, '')}".strip())
+    return default_composition(kind, audience), "výchozí skladba"
 
 
 def available(kind: str) -> list[BlockType]:

@@ -9,6 +9,7 @@ from apps.catalog import (
     threshold_views,
     transfer_views,
 )
+from apps.reports import template_views as report_template_views
 from apps.rules import setup_views as rule_views
 
 from . import views
@@ -28,6 +29,11 @@ urlpatterns = [
     path("nastaveni/mdc/<int:pk>/", threshold_views.mdc_metric, name="mdc_metric"),
     path("nastaveni/mdc/<int:pk>/z-dat/", settings_views.mdc_estimate, name="mdc_estimate"),
     path("nastaveni/popisy/", settings_views.client_texts, name="client_texts"),
+    path("nastaveni/sablony-zprav/", report_template_views.template_list, name="report_templates"),
+    path("nastaveni/sablony-zprav/<str:kind>/<str:audience>/<str:sport_key>/",
+         report_template_views.template_edit, name="report_template_edit"),
+    path("nastaveni/sablony-zprav/<str:kind>/<str:audience>/<str:sport_key>/nahled/",
+         report_template_views.template_preview, name="report_template_preview"),
     path("nastaveni/import/", settings_views.import_profiles, name="import_profiles"),
     path("nastaveni/normy/", norm_views.norm_list, name="norms_settings"),
     path("nastaveni/reference/", reference_views.reference_settings, name="reference_settings"),

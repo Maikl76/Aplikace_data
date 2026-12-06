@@ -85,7 +85,8 @@ def test_stranka_zamereni_a_baterii(lab):  # noqa: F811
 def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
     admin = _client(lab["admin"])
     for url, tab in ((reverse("sport_list"), "sporty"), (reverse("mdc_settings"), "mdc"),
-                     (reverse("norms_settings"), "normy"), (reverse("client_texts"), "popisy")):
+                     (reverse("norms_settings"), "normy"), (reverse("client_texts"), "popisy"),
+                     (reverse("report_templates"), "sablony")):
         page = admin.get(url).content.decode()
         assert 'class="nav-link active"><svg' in page
         active = page.split('class="nav-link active">')[1].split("</a>")[0]

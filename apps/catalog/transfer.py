@@ -214,6 +214,8 @@ def export_catalog() -> dict:
         ],
         # Pokyny pro jazykový model k variantám zprávy (AI zprávy → Pokyny).
         "styly_zprav": _report_styles(),
+        # Šablony skladby zpráv (sport nebo obecná × čtenář); kdo upravil = jen celé jméno.
+        "sablony_zprav": _report_templates(),
         "dotazniky": _questionnaires(Questionnaire.objects.all()),
         # Normy i s návrhy a historií (stálý klíč uid). Kdo navrhl a rozhodl, je jen
         # celé jméno (přihlašovací jména v souboru nejsou).
@@ -272,6 +274,16 @@ def _genetics_export() -> dict:
     from apps.genetics.transfer import export_genetics
 
     return export_genetics()
+
+
+def _report_templates() -> list[dict]:
+    from apps.reports.models import ReportTemplate
+
+    return [{"organizace": _org(t), "sport": _sport(t.sport), "kind": t.kind,
+             "audience": t.audience, "composition": t.composition, "note": t.note,
+             "changed_by_name": t.changed_by_name}
+            for t in ReportTemplate.objects.select_related("organization", "sport__organization")
+            .order_by("organization__short_name", "kind", "sport__code", "audience")]
 
 
 def _report_styles() -> list[dict]:
@@ -613,6 +625,22 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
                         "kind": item.get("kind") or ReportStyle.Kind.SUMMARY},
                        {"instructions": item["instructions"]})
 
+    from apps.reports import blocks as report_blocks
+    from apps.reports.models import Audience, ReportTemplate
+
+    for item in data.get("sablony_zprav", []):
+        org = imp.org(item["organizace"])
+        kind = item.get("kind") or report_blocks.TESTING
+        if (org is None or kind not in report_blocks.TEMPLATE_KINDS
+                or item.get("audience") not in Audience.values):
+            continue
+        sport = imp.sport(item["sport"]) if item.get("sport") else None
+        imp.upsert("šablony zpráv", ReportTemplate,
+                   {"organization": org, "kind": kind, "audience": item["audience"],
+                    "sport": sport},
+                   {"composition": report_blocks.normalize_template(item.get("composition"), kind),
+                    "note": item.get("note", ""), "changed_by_name": item.get("changed_by_name", "")})
+
     for item in data.get("dotazniky", []):
         questionnaire = imp.upsert(
             "dotazníky", Questionnaire,
@@ -721,7 +749,7 @@ INVENTORY = [
     ("interni_reference", "pravidla interních referencí"), ("pravidla", "pravidla"),
     ("clanky", "články"), ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
-    ("styly_zprav", "pokyny pro model"),
+    ("styly_zprav", "pokyny pro model"), ("sablony_zprav", "šablony zpráv"),
 ]
 
 # Tvary pro „1 sport, 3 sporty, 5 sportů“ u částí balíčku.
@@ -744,6 +772,7 @@ FORMS = {
     "profily importu": ("profil importu", "profily importu", "profilů importu"),
     "nabídka objednávek": ("položka nabídky", "položky nabídky", "položek nabídky"),
     "pokyny pro model": ("pokyn pro model", "pokyny pro model", "pokynů pro model"),
+    "šablony zpráv": ("šablona zprávy", "šablony zpráv", "šablon zpráv"),
     "genové karty": ("genová karta", "genové karty", "genových karet"),
     "sportovci": ("sportovec", "sportovci", "sportovců"),
     "účty": ("účet", "účty", "účtů"),
@@ -760,7 +789,7 @@ def inventory() -> dict:
     """Kolik čeho by balíček z této instance obsahoval (bez sestavování celého balíčku)."""
     from apps.booking.models import Offer
     from apps.genetics.models import GeneCard
-    from apps.reports.models import ReportStyle
+    from apps.reports.models import ReportStyle, ReportTemplate
 
     models = [
         ("sporty", Sport), ("týmy", Team), ("druhy testů", TestKind), ("ukazatele", MetricDef),
@@ -769,6 +798,7 @@ def inventory() -> dict:
         ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
-        ("pokyny pro model", ReportStyle), ("genové karty", GeneCard),
+        ("pokyny pro model", ReportStyle), ("šablony zpráv", ReportTemplate),
+        ("genové karty", GeneCard),
     ]
     return {label: n for label, model in models if (n := model.objects.count())}

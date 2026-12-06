@@ -10,8 +10,8 @@ věci:
 - **Co smí (oprávnění):** zadávat a importovat měření; sportovci (zakládat
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
-  dotazníky, pravidla interních referencí sportu, popisy pro klienta u testů
-  v bateriích sportu); nastavení testů (testy, ukazatele, MDC,
+  dotazníky, pravidla interních referencí sportu, šablony zpráv, popisy pro
+  klienta u testů v bateriích sportu); nastavení testů (testy, ukazatele, MDC,
   popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
@@ -194,6 +194,10 @@ Co to znamená uvnitř stránek nastavení:
 - **Pravidla**: upravit a mazat jde jen pravidlo přiděleného sportu;
   pravidlo napříč sporty (bez sportu) zapisuje jen účet se všemi sporty.
   Cizí jsou v přehledu „jen čtení“.
+- **Šablony zpráv**: šablonu sportu upravuje metodik toho sportu, obecnou
+  (pro všechny sporty) správce nebo účet se všemi sporty; ostatní čtou.
+  Skladbu konkrétní zprávy upraví, kdo smí tvořit koncepty zpráv (viz
+  *docs/zpravy.md*).
 - **Přehled** ukazuje rozsah účtu („Váš rozsah: Florbal · jen Ženy A“)
   a u účtu bez jmen připomene, že vidí kódy.
 

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Šablony zpráv – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="sablony" %}
+<div class="mb-5">
+  <div class="eyebrow">Metodika testování</div>
+  <h1 class="text-2xl font-semibold">Šablony zpráv</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Šablona určuje, z jakých bloků a v jakém pořadí vznikne koncept zprávy – pro sport nebo zaměření a pro čtenáře. Platí ta nejkonkrétnější: šablona sportu, jinak obecná, jinak výchozí skladba (dosavadní podoba zprávy). U konkrétní zprávy metodik skladbu ještě upraví. Změna šablony už vzniklé ani vydané zprávy nemění.</p>
+</div>
+
+{% for section in sections %}
+  <div class="card overflow-x-auto mb-4">
+    <div class="px-4 pt-4 pb-2"><h2 class="card-title">{{ section.label }}</h2></div>
+    <table class="table text-sm">
+      <thead><tr><th style="width: 26%">Sport nebo zaměření</th>{% for a, label in audiences %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in section.rows %}
+          <tr>
+            <td class="font-medium">{% if row.sport %}{{ row.sport.name }}{% else %}Všechny sporty<span class="block text-xs text-muted font-normal">obecná šablona</span>{% endif %}</td>
+            {% for c in row.cells %}
+              <td>
+                {% if c.template %}
+                  <a class="link" href="{% url 'report_template_edit' section.kind c.audience row.key %}">vlastní šablona</a>
+                  <span class="block text-xs text-muted">{% if c.template.changed_by_name %}{{ c.template.changed_by_name }} · {% endif %}{{ c.template.updated_at|date:"j. n. Y" }}</span>
+                {% else %}
+                  <a class="{% if row.editable %}link{% else %}text-muted{% endif %}" href="{% url 'report_template_edit' section.kind c.audience row.key %}">{% if row.sport %}podle obecné{% else %}výchozí skladba{% endif %}</a>
+                {% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endfor %}
+<p class="text-xs text-muted">Šablonu sportu upravuje metodik toho sportu (nastavení sportů), obecnou správce nebo účet se všemi sporty; ostatní šablony jen čtou. Nálezy a doporučení z pravidel šablona skrýt nesmí – to jde jen u konkrétní zprávy s důvodem.</p>
+{% endblock %}

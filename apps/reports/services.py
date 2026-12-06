@@ -119,8 +119,6 @@ def build_draft(session, *, user, supersedes: Report | None = None,
         audience=audience,
         show_name=supersedes.show_name if supersedes else False,
         title=TITLES[audience],
-        composition=(blocks.normalize(supersedes.composition) if supersedes and supersedes.composition
-                     else blocks.default_composition(blocks.TESTING, audience)),
         summary=text,
         summary_generated=text,
         rules_version=_rules_fingerprint(findings),
@@ -128,6 +126,13 @@ def build_draft(session, *, user, supersedes: Report | None = None,
         generation_note=composition.note,
         literature=[c["article"].pk for c in citations],
     )
+    # skladba: nová verze převezme skladbu opravované zprávy, jinak podle šablony
+    if supersedes is not None and supersedes.composition:
+        report.composition = blocks.normalize(supersedes.composition)
+        report.composition_source = supersedes.composition_source
+    else:
+        report.composition, report.composition_source = blocks.composition_for(
+            session.organization, blocks.TESTING, audience, session.subject.sport)
     report.input_fingerprint = report.compute_fingerprint(_inputs(session, findings))
     if background:
         _mark_writing(report, model)

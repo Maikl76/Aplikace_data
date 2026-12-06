@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Šablona zprávy – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="sablony" %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <div class="eyebrow">Šablona zprávy · {{ kind_label }}</div>
+    <h1 class="text-2xl font-semibold">{% if sport %}{{ sport.name }}{% else %}Všechny sporty{% endif %} – {{ audience_for }}</h1>
+    <p class="text-sm mt-1">{% if template %}Vlastní šablona{% if template.changed_by_name %} · upravil {{ template.changed_by_name }}{% endif %} · {{ template.updated_at|date:"j. n. Y H:i" }}{% else %}Zatím bez vlastní šablony – nové zprávy vznikají podle: <strong>{{ source }}</strong>.{% endif %}</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Koncepty zpráv {{ audience_for }}{% if sport %} (sport nebo zaměření {{ sport.name }}){% endif %} vzniknou s touto skladbou; u konkrétní zprávy ji metodik ještě upraví. Nálezy a doporučení z pravidel jsou v šabloně vždy – skrýt je jde jen u konkrétní zprávy s důvodem.</p>
+  </div>
+  <a href="{% url 'report_templates' %}" class="btn">Všechny šablony</a>
+</div>
+
+{% if not editable %}
+  <div class="card px-4 py-3 mb-4 text-sm">Šablonu {% if sport %}sportu upravuje metodik toho sportu{% else %}pro všechny sporty upravuje správce nebo účet se všemi sporty{% endif %}. Vy ji jen čtete.</div>
+{% endif %}
+
+<div class="skladba-mrizka">
+  <form method="post" data-skladba data-jednou="Ukládám…">{% csrf_token %}
+    {% if editable and presets %}
+      <div class="card p-3 mb-3 text-sm">
+        <div class="font-medium mb-2">Začít z předvolby</div>
+        <div class="flex flex-wrap gap-2">
+          {% for key, label in presets %}<button class="btn btn-sm" name="akce" value="predvolba:{{ key }}" data-potvrdit="Nahradit skladbu šablony předvolbou „{{ label }}“?">{{ label }}</button>{% endfor %}
+        </div>
+      </div>
+    {% endif %}
+    {% include "reports/_skladba_radky.html" %}
+    {% if editable %}
+      <label class="block text-sm mt-3">Poznámka k šabloně (pro kolegy, nepřechází do zprávy)
+        <input name="poznamka" value="{{ template.note|default:'' }}" maxlength="300" class="input text-sm py-1"></label>
+      <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--page)">
+        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit šablonu</button>
+        {% if template %}<button class="btn" name="akce" value="smazat" data-potvrdit="Smazat šablonu? Nové zprávy pak vzniknou podle: {{ source }}.">Smazat šablonu</button>{% endif %}
+        {% if sample %}<a href="{{ preview_url }}" target="_blank" class="link text-sm">Otevřít náhled zvlášť</a>{% endif %}
+      </div>
+    {% elif template.note %}
+      <p class="text-sm mt-3">Poznámka: {{ template.note }}</p>
+    {% endif %}
+  </form>
+
+  {% if sample %}
+    <div class="skladba-nahled">
+      <iframe src="{{ preview_url }}" title="Náhled šablony na posledním testovacím dni" class="card" loading="lazy"></iframe>
+      <p class="text-xs text-muted mt-1">Náhled na posledním testovacím dni{% if sport %} sportu{% endif %}; souhrn napíše model až u skutečné zprávy. Náhled ukazuje uloženou šablonu.</p>
+    </div>
+  {% else %}
+    <p class="text-sm text-muted">Náhled se ukáže, až bude {% if sport %}u sportu{% endif %} první testovací den.</p>
+  {% endif %}
+</div>
+<script src="{% static_v 'js/skladba.js' %}" defer></script>
+{% endblock %}
