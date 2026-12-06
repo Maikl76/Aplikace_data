@@ -102,6 +102,9 @@ class Rule(ReviewedMixin, CatalogModel):
     replaced_by = models.ForeignKey("self", verbose_name="nahrazeno verzí",
                                     on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="+")
+    ai = models.JSONField("návrh AI", null=True, blank=True,
+                          help_text="Podklady návrhu z článku (apps.rules.ai): model, citovaná "
+                                    "věta, populace, varování, zkouška na datech.")
 
     class Meta:
         verbose_name = "pravidlo"
@@ -207,3 +210,66 @@ class Finding(TimeStampedModel):
 
     def __str__(self):
         return f"{self.session.subject.code}: {self.rule.code}"
+
+
+class RuleSuggestionRun(TimeStampedModel):
+    """
+    Běh návrhů pravidel pomocí AI (apps.rules.ai): z jednoho článku, nebo pro
+    ukazatel či sport z více zařazených článků. Provozní záznam – co se prošlo,
+    kolik návrhů vzniklo a které se zahodily a proč. S katalogem se nepřenáší.
+    """
+
+    class Status(models.TextChoices):
+        RUNNING = "bezi", "běží"
+        DONE = "hotovo", "hotovo"
+        FAILED = "chyba", "chyba"
+
+    organization = models.ForeignKey("core.Organization", verbose_name="pracoviště",
+                                     on_delete=models.CASCADE, related_name="+")
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="spustil účet",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    article = models.ForeignKey("evidence.Article", verbose_name="článek",
+                                on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="+")
+    metric = models.ForeignKey("catalog.MetricDef", verbose_name="ukazatel",
+                               on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    model = models.CharField("model", max_length=200, blank=True)
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.RUNNING, db_index=True)
+    articles = models.PositiveSmallIntegerField("prošlých článků", default=0)
+    proposed = models.PositiveSmallIntegerField("návrhů", default=0)
+    discarded = models.JSONField("zahozené návrhy", default=list, blank=True,
+                                 help_text="[{\"clanek\", \"nazev\", \"duvod\"}] – co neprošlo kontrolou.")
+    notes = models.JSONField("poznámky", default=list, blank=True,
+                             help_text="Po článcích: bez prahu, už odmítnuto, chyba modelu…")
+    error = models.TextField("chyba", blank=True)
+    finished_at = models.DateTimeField("dokončeno", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "běh návrhů pravidel"
+        verbose_name_plural = "běhy návrhů pravidel"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Návrhy pravidel {self.created_at:%d.%m.%Y %H:%M} – {self.target_label}"
+
+    @property
+    def result_text(self) -> str:
+        """„1 návrh · prošlé články: 3 · zahozené kontrolou: 2“."""
+        n = self.proposed
+        text = f"{n} {'návrh' if n == 1 else 'návrhy' if 2 <= n <= 4 else 'návrhů'}"
+        text += f" · prošlé články: {self.articles}"
+        if self.discarded:
+            text += f" · zahozené kontrolou: {len(self.discarded)}"
+        return text
+
+    @property
+    def target_label(self) -> str:
+        if self.article_id:
+            return f"z článku {self.article}"
+        parts = [self.metric.name if self.metric_id else "",
+                 self.sport.name if self.sport_id else ""]
+        return "pro " + " · ".join(p for p in parts if p) if any(parts) else "pro celý katalog"

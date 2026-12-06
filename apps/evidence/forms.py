@@ -48,7 +48,8 @@ class ArticleForm(forms.ModelForm):
         self.fields["sports"].queryset = Sport.objects.filter(mine).order_by("name")
         # jen aktuální verze; vazby starších (nahrazených) verzí zůstávají kvůli zprávám
         self.fields["rules"].queryset = (Rule.objects.filter(mine)
-                                         .exclude(status=Rule.Status.REPLACED)
+                                         .exclude(status__in=[Rule.Status.REPLACED,
+                                                              Rule.Status.REJECTED])
                                          .order_by("name", "-version"))
         if self.instance.pk:
             self.fields["rules"].initial = list(
@@ -98,6 +99,6 @@ class ArticleForm(forms.ModelForm):
         chosen = set(self.cleaned_data.get("rules") or [])
         # starší verze pravidel formulář nenabízí – jejich vazby (historie zpráv) nemaže
         (article.rule_articles.exclude(rule__in=chosen)
-         .exclude(rule__status=Rule.Status.REPLACED).delete())
+         .exclude(rule__status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED]).delete())
         for rule in chosen:
             RuleArticle.objects.get_or_create(rule=rule, article=article)

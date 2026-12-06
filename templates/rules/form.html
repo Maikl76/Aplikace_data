@@ -30,12 +30,33 @@
     {% else %}
       <form method="post" class="text-sm space-y-2" style="min-width: 18rem">{% csrf_token %}
         <input type="hidden" name="akce" value="zapnout">
-        <label class="block"><span class="text-xs text-2">Proč pravidlo zapínáte (doporučeno – např. ověřený práh a zdroj)</span>
-          <textarea name="duvod" rows="2" class="input mt-1 w-full"></textarea></label>
+        <label class="block"><span class="text-xs text-2">Proč pravidlo zapínáte {% if rule.ai and rule.status == 'navrh' %}(povinné u návrhu AI){% else %}(doporučeno – např. ověřený práh a zdroj){% endif %}</span>
+          <textarea name="duvod" rows="2" class="input mt-1 w-full"{% if rule.ai and rule.status == 'navrh' %} required{% endif %}></textarea></label>
         <button class="btn btn-primary btn-sm">{% icon "check" %}Zapnout – bude platné</button>
       </form>
+      {% if rule.status == 'navrh' %}
+        <details class="text-sm">
+          <summary class="btn btn-sm cursor-pointer">Odmítnout návrh…</summary>
+          <form method="post" class="mt-2 space-y-2" style="min-width: 16rem">{% csrf_token %}
+            <input type="hidden" name="akce" value="odmitnout">
+            <input name="duvod" class="input text-sm py-1 w-full" placeholder="proč (zůstane v historii)">
+            <button class="btn btn-sm">Odmítnout</button>
+          </form>
+        </details>
+      {% endif %}
     {% endif %}
   </div>
+</section>
+{% endif %}
+
+{% if rule and rule.ai %}
+<section class="card p-4 mb-5 max-w-4xl" id="podklady-ai">
+  <h2 class="card-title">Podklady návrhu AI{% if rule.ai.upraveno %} <span class="badge">upraveno</span>{% endif %}</h2>
+  <blockquote class="text-sm mt-2 pl-3" style="border-left: 3px solid var(--border)">„{{ rule.ai.citace }}“</blockquote>
+  <p class="text-xs text-muted mt-1">{{ rule.proposer_label }} · zdroj textu: {{ rule.ai.zdroj_textu }}{% if rule.ai.populace %} · populace: {{ rule.ai.populace }}{% endif %} · zkouška při návrhu: {% if rule.ai.zkouska.dnu %}sedělo u {{ rule.ai.zkouska.sedi }} z {{ rule.ai.zkouska.dnu }} dnů{% else %}bez testovacích dnů{% endif %}</p>
+  {% if rule.ai.proc %}<p class="text-sm text-2 mt-1">{{ rule.ai.proc }}</p>{% endif %}
+  {% for w in rule.ai.varovani %}<p class="text-xs flex gap-1.5 mt-1" style="color: var(--warn)">{% icon "alert" "w-3.5 h-3.5 shrink-0 mt-0.5" %}{{ w }}</p>{% endfor %}
+  <p class="text-xs text-muted mt-2">Úprava podmínky nebo textů založí novou verzi – v historii zůstane, co navrhla AI a co jste změnili.</p>
 </section>
 {% endif %}
 

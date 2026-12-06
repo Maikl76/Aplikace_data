@@ -154,12 +154,15 @@ def article_list(request):
 
 def _form_page(request, form, article=None, found=None, filled=None, topics=None):
     """``topics`` = návrh ukazatelů, testů a pravidel od AI: (návrh, navržené po polích, popis)."""
+    from apps.catalog import protocol_setup
     from apps.reports import ai_models, llm
 
     from .steps import article_steps
 
     draft_topics, suggested, filled_topics = topics or (None, {}, [])
     return render(request, "evidence/article_form.html", {
+        # návrhy nových pravidel z článku (apps.rules.ai) – správce a metodik sportu
+        "can_rules": protocol_setup.can_edit_sports(request.user),
         "steps": article_steps(article) if article is not None and article.pk else None,
         "form": form, "article": article, "found": found, "filled": filled or [],
         "topics": draft_topics, "suggested": suggested, "filled_topics": filled_topics,

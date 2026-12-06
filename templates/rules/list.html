@@ -19,6 +19,90 @@
 
 {% steps steps heading="Postup u pravidel" may_act=can_edit %}
 
+<section class="card p-4 mb-5" id="navrhy-ai">
+  <h2 class="card-title">Návrhy AI{% if proposals %} <span class="badge badge-warn">{{ proposals|length }} k rozhodnutí</span>{% endif %}</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Model projde zařazené články knihovny a navrhne pravidla s doslovnou větou, ve které stojí práh. Aplikace návrh zkontroluje (zápis, práh ve větě, čísla v textech) a vyzkouší na posledních testovacích dnech; co neprojde, zahodí. Návrh platí až po schválení – schvaluje metodik sportu nebo správce. Model nedostane nic o sportovcích.</p>
+  {% if can_edit %}
+    {% if ai_available %}
+      <form method="post" action="{% url 'rules_ai_start' %}" class="flex flex-wrap items-end gap-2 text-sm mt-3">{% csrf_token %}
+        <label class="block"><span class="text-xs text-2">Ukazatel (se zařazenými články)</span>
+          <select name="ukazatel" class="input mt-1 w-auto"><option value="">– libovolný –</option>{% for m in ai_metrics %}<option value="{{ m.pk }}">{{ m.name }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-xs text-2">Sport</span>
+          <select name="sport" class="input mt-1 w-auto">{% if general_allowed %}<option value="">všechny sporty</option>{% endif %}{% for s in ai_sports %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></label>
+        {% if model_choices|length > 1 %}<label class="block"><span class="text-xs text-2">Model</span>
+          <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
+        <button class="btn btn-primary btn-sm"{% if running %} disabled{% endif %}>{% icon "search" %}Navrhnout pravidla</button>
+      </form>
+      <p class="text-xs text-muted mt-1">Z jednoho článku jde návrh spustit i u článku v knihovně (Články → článek → Nová pravidla z článku). Na jeden běh nejvýš 5 článků – nejsilnější důkaz a nejnovější první.</p>
+    {% else %}
+      <p class="text-xs mt-2" style="color: var(--warn)">{{ ai_reason }}</p>
+    {% endif %}
+  {% endif %}
+
+  {% for run in running %}
+    <p class="text-sm mt-3 flex gap-2" style="color: var(--warn)">{% icon "timer" "w-4 h-4 shrink-0 mt-0.5" %}<span>AI navrhuje pravidla {{ run.target_label }} – běží <span hx-get="{% url 'rules_ai_state' run.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">chvíli</span>. Stránka se po dokončení obnoví sama; mezitím můžete odejít.</span></p>
+  {% endfor %}
+  {% if runs %}
+    <div class="mt-3 text-sm">
+      {% for run in runs %}{% if run.status != "bezi" or run.stalled %}
+        <details class="mb-1"{% if forloop.first and run.discarded %} open{% endif %}>
+          <summary class="cursor-pointer"><span class="text-muted">{{ run.created_at|date:"j. n. Y H:i" }}</span> · {{ run.target_label }} · {% if run.status == "chyba" or run.stalled %}<span style="color: var(--bad)">nepodařilo se</span>{% else %}{{ run.result_text }}{% endif %}</summary>
+          <ul class="text-xs text-2 list-disc pl-5 mt-1 space-y-1">
+            {% for d in run.discarded %}<li>Zahozeno{% if d.nazev %} „{{ d.nazev }}“{% endif %} ({{ d.clanek }}): {{ d.duvod }}</li>{% endfor %}
+            {% for n in run.notes %}<li>{{ n.clanek }}: {{ n.text }}</li>{% endfor %}
+            {% if run.error %}<li>{{ run.error }}</li>{% elif run.stalled %}<li>Běh se nedokončil (asi se restartoval server) – spusťte ho znovu.</li>{% endif %}
+          </ul>
+        </details>
+      {% endif %}{% endfor %}
+    </div>
+  {% endif %}
+
+  {% for r in proposals %}
+    <article class="border rounded-lg p-3 mt-3" style="border-color: var(--border)" id="navrh-{{ r.pk }}">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 class="font-medium">{{ r.name }}{% if r.ai.upraveno %} <span class="badge">upraveno</span>{% endif %}</h3>
+        <span class="text-xs text-muted">{% if r.applies_to_sport %}{{ r.applies_to_sport.name }}{% else %}všechny sporty{% endif %} · {{ r.get_severity_display|lower }} · {{ r.code }} v{{ r.version }}</span>
+      </div>
+      <p class="text-sm mt-1"><span class="text-muted">Podmínka:</span> {{ r.condition_text }}</p>
+      <p class="text-sm text-2 mt-1" title="Šablona: {{ r.finding_template }}"><span class="text-muted">Nález (náhled):</span> {{ r.finding_preview }}</p>
+      {% if r.recommendation_template %}<p class="text-sm text-2" title="Šablona: {{ r.recommendation_template }}"><span class="text-muted">Doporučení:</span> {{ r.recommendation_preview }}</p>{% endif %}
+      <blockquote class="text-sm mt-2 pl-3" style="border-left: 3px solid var(--border)">„{{ r.ai.citace }}“
+        <span class="block text-xs text-muted mt-1">{% if r.article %}<a class="link" href="{% url 'article_edit' r.article.pk %}">{{ r.article }}</a>{% endif %}{% if r.ai.populace %} · populace: {{ r.ai.populace }}{% endif %}</span></blockquote>
+      <p class="text-xs text-muted mt-2">Zkouška: {% if r.ai.zkouska.dnu %}sedí u {{ r.ai.zkouska.sedi }} z {{ r.ai.zkouska.dnu }} posledních testovacích dnů{% else %}zatím žádné testovací dny{% endif %} · {{ r.proposer_label }}{% if r.ai.proc %} · {{ r.ai.proc }}{% endif %}</p>
+      {% for w in r.ai.varovani %}<p class="text-xs flex gap-1.5 mt-1" style="color: var(--warn)">{% icon "alert" "w-3.5 h-3.5 shrink-0 mt-0.5" %}{{ w }}</p>{% endfor %}
+      {% if r.editable %}
+        <div class="flex flex-wrap items-end gap-2 mt-3">
+          <form method="post" action="{% url 'rule_ai_decide' r.pk %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+            <input type="hidden" name="akce" value="schvalit">
+            <label class="block"><span class="text-xs text-2">Proč schvalujete (povinné, uloží se do historie)</span>
+              <input name="duvod" required class="input text-sm py-1 mt-0.5" style="width: 20rem" placeholder="např. práh ověřen v článku, sedí na náš sport"></label>
+            <button class="btn btn-primary btn-sm">{% icon "check" %}Schválit – bude platné</button>
+          </form>
+          <a class="btn btn-sm" href="{% url 'rule_edit' r.pk %}">{% icon "edit" %}Upravit</a>
+          <details class="text-sm"><summary class="btn btn-sm cursor-pointer">Odmítnout…</summary>
+            <form method="post" action="{% url 'rule_ai_decide' r.pk %}" class="mt-2 flex flex-wrap items-end gap-2">{% csrf_token %}
+              <input type="hidden" name="akce" value="odmitnout">
+              <input name="duvod" class="input text-sm py-1" style="width: 18rem" placeholder="proč (zůstane v historii)">
+              <button class="btn btn-sm">Odmítnout návrh</button>
+            </form>
+          </details>
+        </div>
+      {% else %}
+        <p class="text-xs text-muted mt-2">Schvaluje metodik sportu nebo správce.</p>
+      {% endif %}
+    </article>
+  {% empty %}
+    {% if not runs %}<p class="text-sm text-muted mt-3">Zatím žádné návrhy.</p>{% endif %}
+  {% endfor %}
+
+  {% if rejected %}
+    <details class="mt-3 text-sm"><summary class="cursor-pointer text-muted">Odmítnuté návrhy ({{ rejected|length }})</summary>
+      <ul class="text-xs text-2 mt-1 space-y-1 list-disc pl-5">{% for r in rejected %}<li><strong>{{ r.name }}</strong> – {{ r.condition_text }}{% if r.applies_to_sport %} ({{ r.applies_to_sport.name }}){% endif %} · odmítnuto {{ r.decided_at|date:"j. n. Y" }}{% if r.decider_label %} · {{ r.decider_label }}{% endif %}{% if r.decision_reason %}: „{{ r.decision_reason }}“{% endif %}</li>{% endfor %}</ul>
+      <p class="text-xs text-muted mt-1">Stejný návrh se znovu nenavrhne.</p>
+    </details>
+  {% endif %}
+</section>
+
 <div class="card overflow-x-auto" id="pravidla">
   <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Pravidla pracoviště</h2><span class="text-xs text-muted">{{ rules|length }} pravidel, {{ active }} platných</span></div>
   <table class="table text-sm">

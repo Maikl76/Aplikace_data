@@ -121,16 +121,149 @@ def _num_txt(value) -> str:
 
 @login_required
 def rule_list(request):
+    from . import ai
+
     user = request.user
     status = rule_status(user)
     can_edit = setup.can_edit_sports(user)
     for r in status["rules"]:
         r.editable = can_edit and access.sport_allowed(user, r.applies_to_sport_id)
+    # návrhy AI čekají ve vlastní frontě; v tabulce jsou pravidla, o kterých už se rozhodlo
+    proposals = [r for r in status["rules"] if r.status == Rule.Status.PROPOSED and r.ai]
+    metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user))}
+    for r in proposals:
+        r.article = next((link.article for link in r.rule_articles.all()), None)
+        r.finding_preview = ai.preview(r.finding_template, r.condition, metrics)
+        r.recommendation_preview = ai.preview(r.recommendation_template, r.condition, metrics)
+    rejected = list(Rule.objects.filter(_shared(user), status=Rule.Status.REJECTED)
+                    .select_related("applies_to_sport").order_by("-decided_at", "-pk")[:20])
+    for r in rejected:
+        r.condition_text = describe(r.condition, metrics)
+    runs = ai.recent_runs(user.organization) if user.organization_id else []
     return render(request, "rules/list.html", {
-        "rules": status["rules"], "steps": rule_steps(user, status),
+        "rules": [r for r in status["rules"] if r not in proposals],
+        "steps": rule_steps(user, status), "proposals": proposals, "rejected": rejected,
         "can_edit": can_edit, "active": len(status["active"]),
         "restricted": access.scope(user) is not None,
+        "ai_available": ai.available(), "ai_reason": "" if ai.available() else ai.unavailable_reason(),
+        "runs": runs, "running": [r for r in runs if r.status == "bezi" and not r.stalled],
+        "ai_metrics": _ai_metrics(user) if can_edit else [],
+        "ai_sports": list(Sport.objects.for_user(user).order_by("name")) if can_edit else [],
+        "general_allowed": access.sport_allowed(user, None),
+        "model_choices": _model_choices() if can_edit and ai.available() else [],
     })
+
+
+def _ai_metrics(user):
+    """Ukazatele, ke kterým je v knihovně aspoň jeden zařazený článek (přímo nebo přes test)."""
+    approved = Article.objects.filter(status=Article.Status.APPROVED)
+    ids = set(approved.values_list("metrics", flat=True))
+    ids |= set(approved.values_list("protocols__protocol_metrics__metric", flat=True))
+    return list(MetricDef.objects.filter(_shared(user), pk__in=ids - {None}, is_active=True)
+                .order_by("name"))
+
+
+def _model_choices():
+    from apps.reports import ai_models
+
+    return ai_models.choices()
+
+
+# --- návrhy pravidel pomocí AI ----------------------------------------------------------------
+
+@login_required
+@require_POST
+def rule_ai_start(request):
+    """Spustí návrhy AI: z článku (clanek), nebo pro ukazatel a/nebo sport."""
+    from apps.reports import ai_models
+
+    from . import ai
+
+    user = request.user
+    if not setup.can_edit_sports(user):
+        return _denied(request, "Návrhy pravidel spouští správce nebo metodik sportu.")
+    post = request.POST
+    back = reverse("rules_settings") + "#navrhy-ai"
+    article = (Article.objects.filter(pk=post.get("clanek")).first()
+               if post.get("clanek", "").isdigit() else None)
+    metric = (MetricDef.objects.filter(_shared(user), pk=post.get("ukazatel")).first()
+              if post.get("ukazatel", "").isdigit() else None)
+    sport = None
+    if post.get("sport"):
+        sport = Sport.objects.for_user(user).filter(pk=post.get("sport")).first() \
+            if post.get("sport", "").isdigit() else None
+        if sport is None:
+            messages.error(request, "Vyberte sport ze svého rozsahu.")
+            return redirect(back)
+    if article is None and sport is None and not access.sport_allowed(user, None):
+        messages.error(request, "Vyberte sport ze svého rozsahu – pravidla pro všechny sporty "
+                                "navrhuje správce nebo účet se všemi sporty.")
+        return redirect(back)
+    model = post.get("model") if ai_models.is_offered(post.get("model") or "") else None
+    try:
+        run = ai.start(user=user, article=article, metric=metric, sport=sport, model=model)
+    except ai.SuggestError as exc:
+        messages.error(request, str(exc))
+        return redirect(reverse("article_edit", args=[article.pk]) if article else back)
+    record(request, AuditLog.Action.CREATE, run, navrhy_pravidel=run.target_label,
+           model=run.model)
+    if run.status == run.Status.RUNNING:
+        messages.info(request, f"AI navrhuje pravidla {run.target_label} – návrhy se objeví "
+                               "v části Návrhy AI, stránka se po dokončení obnoví sama.")
+    else:
+        messages.info(request, ai.summary(run))
+    return redirect(back)
+
+
+@login_required
+def rule_ai_state(request, pk):
+    """Stav běhu návrhů (HTMX dotaz každých pár sekund); hotovo → obnovit stránku."""
+    from django.http import HttpResponse
+    from django.utils import timezone
+
+    from . import ai
+    from .models import RuleSuggestionRun
+
+    run = get_object_or_404(RuleSuggestionRun, pk=pk, organization=request.user.organization)
+    if run.status != run.Status.RUNNING or ai.stalled(run):
+        response = HttpResponse("")
+        response["HX-Refresh"] = "true"
+        return response
+    seconds = int((timezone.now() - run.created_at).total_seconds())
+    return HttpResponse(f"{seconds // 60} min {seconds % 60:02d} s")
+
+
+@login_required
+@require_POST
+def rule_ai_decide(request, pk):
+    """Návrh AI: schválit (zapne s důvodem), nebo odmítnout (zůstane v historii)."""
+    user = request.user
+    if not setup.can_edit_sports(user):
+        return _denied(request, "Návrhy schvaluje správce nebo metodik sportu.")
+    rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk)
+    if not access.sport_allowed(user, rule.applies_to_sport_id):
+        return _denied(request, "Tenhle návrh schvaluje metodik jeho sportu nebo správce.")
+    action, reason = request.POST.get("akce"), request.POST.get("duvod", "").strip()
+    back = reverse("rules_settings") + "#navrhy-ai"
+    try:
+        if action == "schvalit":
+            if not reason:
+                raise versions.VersionError("Napište, proč návrh schvalujete – uloží se do "
+                                            "historie pravidla.")
+            versions.activate(rule, user=user, reason=reason)
+            text = f"Pravidlo {rule.name} je schválené a platné – dává nálezy do zpráv."
+        elif action == "odmitnout":
+            versions.reject(rule, user=user, reason=reason)
+            text = f"Návrh {rule.name} je odmítnutý – zůstává v historii a znovu se nenavrhne."
+        else:
+            raise versions.VersionError("Neznámá akce.")
+    except versions.VersionError as exc:
+        messages.error(request, str(exc))
+        return redirect(back)
+    record(request, AuditLog.Action.UPDATE, rule, pravidlo=rule.code, verze=rule.version,
+           stav=rule.status, duvod=rule.decision_reason, navrh_ai=True)
+    messages.success(request, text)
+    return redirect(back)
 
 
 # --- formulář ---------------------------------------------------------------------------------
@@ -345,8 +478,14 @@ def _decide(request, rule):
     action, reason = request.POST.get("akce"), request.POST.get("duvod", "")
     try:
         if action == "zapnout":
+            if rule.ai and rule.status == Rule.Status.PROPOSED and not reason.strip():
+                raise versions.VersionError("Napište, proč návrh AI schvalujete – uloží se do "
+                                            "historie pravidla.")
             versions.activate(rule, user=request.user, reason=reason)
             text = f"Pravidlo {rule.name} je platné – dává nálezy do zpráv."
+        elif action == "odmitnout":
+            versions.reject(rule, user=request.user, reason=reason)
+            text = f"Návrh {rule.name} je odmítnutý – zůstává v historii."
         else:
             versions.retire(rule, user=request.user, reason=reason)
             text = f"Pravidlo {rule.name} je vyřazené – nálezy už nedává; historie zůstává."
@@ -374,7 +513,7 @@ def rule_edit(request, pk=None):
         return _denied(request, "Tohle pravidlo upravuje správce nebo metodik jeho sportu – "
                                 "váš rozsah ho nezahrnuje.")
     if rule is not None and request.method == "POST" and \
-            request.POST.get("akce") in ("zapnout", "vyradit"):
+            request.POST.get("akce") in ("zapnout", "vyradit", "odmitnout"):
         return _decide(request, rule)
     metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user)).order_by("family", "name")}
     sports = list(Sport.objects.for_user(user).order_by("name"))

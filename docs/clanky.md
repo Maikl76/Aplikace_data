@@ -126,6 +126,14 @@ a pravidla** (`apps/evidence/ai_draft.py`, `write_topics`).
   zkontrolovaný. Text návrhu z kroku 3 se tím nepřepíše – návrh témat mění
   jen zaškrtnutí v kroku 5.
 
+### Nová pravidla z článku (AI)
+
+U zařazeného článku je pod formulářem **Nová pravidla z článku**: model
+z celého textu (uložené PDF, jinak abstrakt) navrhne pravidla s doslovnou
+větou, ve které stojí práh. Návrhy čekají na stránce Pravidla v části
+*Návrhy AI*, dokud je metodik sportu nebo správce neschválí, neupraví nebo
+neodmítne. Podrobně v `docs/pravidla.md`.
+
 Dohledání potřebuje internet. Na offline serveru se údaje vyplní ručně,
 nebo články přijdou s katalogem: na počítači s internetem `ulozit-katalog.bat`,
 na druhém počítači `nacist-katalog.bat` (na serveru `python manage.py

@@ -214,4 +214,21 @@
     <a href="{% url 'article_list' %}" class="btn">Zrušit</a>
   </div>
 </form>
+
+{% if article and article.status == "approved" and can_rules %}
+<section class="card p-5 mt-5" id="pravidla-ai">
+  <h2 class="card-title">Nová pravidla z článku (AI)</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Model z článku (celý text z uloženého PDF, jinak abstrakt, a hlavní zjištění) navrhne pravidla s doslovnou větou, ve které stojí práh. Aplikace návrhy zkontroluje a vyzkouší na posledních testovacích dnech; čekají na stránce Pravidla v části Návrhy AI, dokud je metodik sportu nebo správce neschválí. Neuložené úpravy článku se tím neuloží.</p>
+  {% if llm_enabled %}
+    <form method="post" action="{% url 'rules_ai_start' %}" class="flex flex-wrap items-end gap-2 mt-3">{% csrf_token %}
+      <input type="hidden" name="clanek" value="{{ article.pk }}">
+      {% if model_choices|length > 1 %}<label class="block"><span class="text-xs text-2">Model</span>
+        <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
+      <button class="btn">{% icon "search" %}Navrhnout pravidla z článku</button>
+    </form>
+  {% else %}
+    <p class="text-xs mt-2" style="color: var(--warn)">Jazykový model není zapnutý (LLM_ENABLED) – návrh teď nejde.</p>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

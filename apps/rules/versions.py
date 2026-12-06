@@ -9,8 +9,12 @@ Verze a stavy pravidel – stejně jako u MDC a norem.
 - Název, zdroje (články) a poznámky ke zdrojům se mění u aktuální verze bez
   nové verze – nemění, co pravidlo ve zprávě tvrdí.
 - Stav aktuální verze: „návrh“ (vypnuté, čeká na ověření prahu), „platné“
-  (dává nálezy), „vyřazené“ (vypnuté po provozu). Zapnutí a vyřazení je
+  (dává nálezy), „vyřazené“ (vypnuté po provozu), „odmítnuté“ (návrh, který
+  se nepoužije – zůstává v historii). Zapnutí, vyřazení a odmítnutí je
   rozhodnutí s datem, jménem a odůvodněním (u vyřazení povinné).
+- Návrh od AI (apps.rules.ai) nese podklady v ``Rule.ai``; když ho metodik
+  upraví, podklady přejdou do nové verze (s příznakem „upraveno“), aby návrh
+  zůstal ve frontě Návrhy AI, dokud ho někdo neschválí nebo neodmítne.
 - Smazat jde jen pravidlo, jehož žádná verze nedala nález – jinak vyřadit.
 """
 
@@ -98,6 +102,8 @@ def change(rule, values: dict, *, user=None, reason: str = "") -> tuple[Rule, bo
     for field in ("condition", "contraindication", "severity", "finding_template",
                   "recommendation_template", "applies_to_sport", "name"):
         setattr(new, field, values.get(field, getattr(rule, field)))
+    if rule.ai and rule.status == Status.PROPOSED:   # upravený návrh AI zůstává ve frontě
+        new.ai = {**rule.ai, "upraveno": True}
     if rule.status == Status.ACTIVE:          # platí dál – rozhodl ten, kdo změnu udělal
         new.decided_by, new.decided_by_name, new.decided_at = user, person(user), now
     elif rule.status == Status.RETIRED:       # vypnuté zůstává vypnuté, se stejným důvodem
@@ -136,6 +142,15 @@ def retire(rule, *, user=None, reason: str = "") -> Rule:
     if not (reason or "").strip():
         raise VersionError("Napište, proč pravidlo vyřazujete – uloží se do historie.")
     rule.status = Status.RETIRED
+    _decide(rule, user, reason)
+    return rule
+
+
+def reject(rule, *, user=None, reason: str = "") -> Rule:
+    """Návrh se nepoužije; zůstane v historii (i s důvodem, je-li uveden)."""
+    if rule.status != Status.PROPOSED:
+        raise VersionError("Odmítnout jde jen návrh.")
+    rule.status = Status.REJECTED
     _decide(rule, user, reason)
     return rule
 
