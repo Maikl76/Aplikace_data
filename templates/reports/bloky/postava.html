@@ -1,0 +1,41 @@
+{# Postava a stranové rozdíly – volby: postava, graf a tabulka asymetrií. #}
+<h2>{{ b.cislo }}. Postava a stranové rozdíly</h2>
+{% if postava.layers and b.volby.postava %}
+  <p class="vysvetlivka" style="margin-top:0; break-after:avoid">Na postavě jsou jen ukazatele s místem na těle (končetiny po stranách, ramena, záda, segmenty složení těla) – celkové ukazatele jsou v tabulkách a grafech výše. Pohled zezadu: levá strana je vlevo. Postava je jen ilustrace a podle čísel se nemění; posouzení nese barva i popisek.</p>
+  <div class="grafy postava">
+    {% for l in postava.layers %}
+      <figure class="postava-zprava">
+        <div class="graf-nazev">{{ l.title }}</div>
+        {{ l.svg }}
+        <figcaption>{% if l.summary %}<strong>{{ l.summary|capfirst }}.</strong> {% endif %}{{ l.intro }}{% if l.legenda %}<br>{% for item in l.legenda %}<span style="white-space:nowrap"><svg width="9" height="9" aria-hidden="true" style="vertical-align:-1px"><rect x="0.5" y="0.5" width="8" height="8" rx="2" class="pm pm-{{ item.kind }}" fill="{{ item.fill }}" stroke="{{ item.stroke }}"/></svg> {{ item.text }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% endif %}</figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+{% endif %}
+{% if asymmetries %}
+  {% if b.volby.asymetrie_graf %}<figure>{{ asymmetry_svg }}
+    <figcaption>
+      Rozdíl mezi levou a pravou stranou v procentech vyšší z obou hodnot.
+      Šedé pásmo = tolerance ±{{ asymmetry_threshold|floatformat:0 }} %;
+      ▲ a oranžová barva = rozdíl nad tolerancí
+      ({{ asymmetries_over }} z {{ asymmetries|length }}).
+    </figcaption>
+  </figure>{% endif %}
+  {% if b.volby.asymetrie_tabulka %}<table class="vysledky">
+    <thead><tr><th style="width:40%">Ukazatel</th><th class="cislo" style="text-align:right">Levá</th>
+      <th class="cislo" style="text-align:right">Pravá</th><th class="cislo" style="text-align:right">Rozdíl</th><th>Vyšší hodnota</th></tr></thead>
+    <tbody>
+    {% for a in asymmetries %}
+      <tr>
+        <td>{{ a.metric.name }}{% if a.label %}<br><span class="upresneni">{{ a.label }}</span>{% endif %}</td>
+        <td class="cislo">{{ a.left_txt }}</td>
+        <td class="cislo">{{ a.right_txt }}</td>
+        <td class="cislo">{% if a.exceeds_threshold %}<strong>{{ a.index_txt }} % ▲</strong>{% else %}{{ a.index_txt }} %{% endif %}</td>
+        <td>{{ a.stronger }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>{% endif %}
+{% else %}
+  <p class="prazdne">V tomto měření nejsou ukazatele měřené zvlášť pro levou a pravou stranu.</p>
+{% endif %}

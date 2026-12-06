@@ -1,0 +1,137 @@
+{# Výsledky testů dne – volby: jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky. #}
+<h2>{{ b.cislo }}. Výsledky testů</h2>
+{% load bloky %}
+{% for block in results|klicove:b.volby.jen_klicove %}
+  <div class="protokol">{{ block.protocol.name }}
+    <span class="protokol-meta">
+      {% if block.repeats and block.time %} · 1. měření {{ block.time }}{% endif %}
+      {% if block.protocol.device %} · {{ block.protocol.device }}{% endif %}
+      {% if block.conditions %} · {{ block.conditions }}{% endif %}
+      {% if block.rpe_txt %} · {{ block.rpe_txt }}{% endif %}
+      · pokusů {{ block.trials }}{% if block.invalid %}, z toho neplatných {{ block.invalid|length }}{% endif %}
+    </span>
+  </div>
+  {% if block.ods %}
+    <div class="ods">
+      {% for g in block.ods.groups %}
+        <div class="ods-sloupec">
+          <div class="ods-nadpis">{{ g.title }} <span>· {{ g.hint }}</span></div>
+          {% for r in g.rows %}
+            <div class="ods-radek">
+              <span>{{ r.metric.name }}</span>
+              <span class="cislo">{{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}{% if r.delta_txt %} <span class="pokusy">({{ r.delta_txt }})</span>{% endif %}</span>
+            </div>
+            {% if r.verdict %}<div class="pokusy">{% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict }}</div>{% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <p class="ods-text">{{ block.ods.text }}</p>
+  {% endif %}
+  {% if block.rows %}
+  <table class="vysledky">
+    <thead>
+      <tr>
+        <th style="width:34%">Ukazatel</th>
+        <th class="cislo" style="text-align:right">Hodnota</th>
+        <th class="cislo" style="text-align:right">Minule</th>
+        <th class="cislo" style="text-align:right">Změna</th>
+        <th>Posouzení změny</th>
+        <th class="cislo" style="text-align:right">Norma</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in block.rows %}
+      <tr>
+        <td{% if not r.first_of_metric %} class="pokracovani"{% endif %}>
+          {% if r.first_of_metric %}<span {% if r.is_primary %}class="klicova"{% endif %}>{{ r.metric.name }}</span>{% if r.label %}<br>{% endif %}{% endif %}
+          {% if r.label %}<span class="upresneni">{{ r.label }}</span>{% endif %}
+        </td>
+        <td class="cislo">
+          {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}
+          {% if r.trials_txt %}<br><span class="pokusy">{{ r.trials_txt }}{% if r.metric.trial_rule_note %} · {{ r.metric.trial_rule_note }}{% endif %}</span>{% endif %}
+          {% if r.cv_warn %}<br><span class="rozptyl">rozptyl pokusů {{ r.cv_txt }} % ▲</span>{% endif %}
+        </td>
+        <td class="cislo">{{ r.previous_txt|default:"—" }}{% if r.previous_date %}<br><span class="pokusy">{{ r.previous_date|date:"d.m.y" }}</span>{% endif %}</td>
+        <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
+        <td class="posouzeni {{ r.verdict_kind }}">
+          {% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict|default:"první měření" }}
+        </td>
+        <td class="cislo">{% if r.norm_txt %}<span style="white-space: nowrap">{{ r.norm_txt }}<sup>{{ r.norm_ref }}</sup></span>{% if r.z_txt %}<br><span class="pokusy">z = {{ r.z_txt }}</span>{% endif %}{% endif %}{% if r.pct_txt %}{% if r.norm_txt %}<br>{% endif %}<span class="pokusy">{{ r.pct_txt }}<sup>{{ r.pct_ref }}</sup></span>{% endif %}{% if not r.norm_txt and not r.pct_txt %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p class="prazdne">Bez platných hodnot.</p>
+  {% endif %}
+  {% if block.protocol.code == "dsi" %}
+    <p class="vysvetlivka">DSI = koncentrická vrcholová síla v CMJ ÷ vrcholová síla v IMTP
+      téhož dne. Orientačně: pod 0,60 sportovec v dynamickém pohybu využije jen malou část
+      své maximální síly (prostor pro balistický trénink), nad 0,80 velkou část (prostor pro
+      rozvoj maximální síly). DSI samo neříká, jak byl skok proveden – čtěte ho spolu
+      s ukazateli strategie CMJ.</p>
+  {% endif %}
+  {% if block.unstable %}
+    <p class="vysvetlivka rozptyl">▲ Pokusy se liší víc, než je u
+      {% for r in block.unstable %}{{ r.metric.name|lower }}{% if r.label %} ({{ r.label }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+      obvyklé – hodnotu dne berte s rezervou.</p>
+  {% endif %}
+  {% if block.repeats %}
+    <p class="protokol-meta" style="margin:2mm 0 0">Opakovaná měření téhož dne
+      (hodnota dne z pokusů; v závorce rozdíl proti 1. měření{% if block.repeats.any_real %}, tučně změna větší než MDC{% endif %})</p>
+    <table class="vysledky">
+      <thead><tr>
+        <th style="width:34%">Ukazatel</th>
+        <th class="cislo" style="text-align:right">1. měření{% if block.repeats.first_time %}<br>{{ block.repeats.first_time }}{% endif %}{% if block.repeats.first_conditions %}<br><span class="pokusy">{{ block.repeats.first_conditions }}</span>{% endif %}</th>
+        {% for h in block.repeats.headers %}<th class="cislo" style="text-align:right">{{ h.time }}{% if h.conditions %}<br><span class="pokusy">{{ h.conditions }}</span>{% endif %}</th>{% endfor %}
+      </tr></thead>
+      <tbody>
+      {% for r in block.repeats.rows %}
+        <tr>
+          <td{% if not r.first_of_metric %} class="pokracovani"{% endif %}>
+            {% if r.first_of_metric %}{{ r.metric.name }}{% if r.label %}<br>{% endif %}{% endif %}
+            {% if r.label %}<span class="upresneni">{{ r.label }}</span>{% endif %}
+          </td>
+          <td class="cislo">{{ r.first_txt }}</td>
+          {% for c in r.cells %}
+            <td class="cislo">{% if c %}{{ c.value_txt }}<br><span class="pokusy">{% if c.real %}<strong>({{ c.delta_txt }}) {{ c.verdict }}</strong>{% else %}({{ c.delta_txt }}){% endif %}</span>{% else %}—{% endif %}</td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if block.invalid %}
+    <p class="vysvetlivka">Neplatné pokusy:
+      {% for t in block.invalid %}č. {{ t.number }}{% if t.invalid_reason %} ({{ t.invalid_reason }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+    </p>
+  {% endif %}
+{% empty %}
+  <p class="prazdne">K tomuto měření nejsou zapsané žádné výsledky.</p>
+{% endfor %}
+{% if results %}
+  {% if b.volby.vysvetlivky %}<p class="vysvetlivka">
+    Hodnota = průměr platných pokusů, u ukazatelů s poznámkou „nejlepší pokus“ nejlepší z nich (jednotlivé pokusy pod ní). Tučně klíčové ukazatele.
+    Když se test ten den opakoval, do grafů, pravidel a srovnání vstupuje první
+    měření; opakovaná jsou uvedena zvlášť. „Minule“ je minulé měření téhož testu.
+    Měří-li stejný ukazatel víc testů (hmotnost na plošině i ve složení těla), do souhrnu,
+    grafů a pravidel vstupuje hodnota z testu, kde je ukazatel klíčový.
+    Změna se posuzuje proti nejmenší detekovatelné změně (MDC): změna menší než MDC
+    je „v pásmu chyby měření“ a nelze ji vykládat jako zlepšení ani zhoršení.
+    Je-li stanovena nejmenší prakticky významná změna (SWC), skutečná změna je
+    „prakticky významná“ (nad SWC), nebo „prakticky malá“ (pod SWC).
+    MDC i SWC platí pro skupinu sportovce (sport, věk, pohlaví), jinak obecné.
+    Norma = průměr ± směrodatná odchylka referenční skupiny, z = odchylka od průměru
+    v násobcích směrodatné odchylky; P50–P75 = postavení mezi percentily normy.
+    Norma platí pro skupinu sportovce (sport, věk, pohlaví…), jinak obecná; číslo u ní
+    odkazuje na zdroj níže.
+  </p>
+  {% endif %}
+  {% include "reports/_norm_sources.html" %}
+  {% if metric_texts and b.volby.co_znamenaji %}
+    <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
+      {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}
+    </p>
+  {% endif %}
+{% endif %}

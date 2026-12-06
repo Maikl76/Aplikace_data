@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Skladba zprávy {{ report.report_number }} – FTVS{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% endif %}</div>
+    <h1 class="text-2xl font-semibold">Skladba zprávy</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Zpráva je složená z bloků. Zapněte, co do ní patří, seřaďte je šipkami a u bloku nastavte, co ukázat. Vpravo je náhled; obnoví se po uložení. Hlavička a doložka jsou vždy, citované zdroje vždy, když zpráva cituje. Nálezy a doporučení z pravidel jde skrýt jen s důvodem – zůstane v historii zprávy.</p>
+  </div>
+  <a href="{% url 'report_detail' report.pk %}" class="btn">Zpět na zprávu</a>
+</div>
+
+{% if not editable %}
+  <div class="card px-4 py-3 mb-4 text-sm">{% if report.is_writing %}Model právě píše souhrn – skladbu upravíte, až dopíše.{% else %}Zpráva je vydaná – skladba je, jak byla při vydání. Změnu udělá nová verze zprávy.{% endif %}</div>
+{% endif %}
+
+<div class="skladba-mrizka">
+  <form method="post" data-skladba data-jednou="Ukládám…">{% csrf_token %}
+    <ol class="space-y-2" id="skladba">
+      {% for r in rows %}
+        <li class="card p-3{% if r.missing %} skladba-chyba{% endif %}" data-radek{% if r.typ.fixed %} data-pevny{% endif %} id="blok-{{ r.id }}">
+          <input type="hidden" name="radek" value="{{ r.id }}">
+          <input type="hidden" name="{{ r.id }}-blok" value="{{ r.blok }}">
+          <div class="flex flex-wrap items-center gap-2">
+            {% if editable and not r.typ.fixed %}
+              <button type="button" class="btn btn-sm" data-posun="-1" title="Posunout výš" aria-label="Posunout {{ r.typ.label }} výš">↑</button>
+              <button type="button" class="btn btn-sm" data-posun="1" title="Posunout níž" aria-label="Posunout {{ r.typ.label }} níž">↓</button>
+            {% endif %}
+            <label class="flex items-center gap-2 font-medium">
+              {% if r.typ.is_always %}<input type="checkbox" checked disabled>{% else %}<input type="checkbox" name="{{ r.id }}-zap" value="1"{% if r.zap %} checked{% endif %}{% if not editable %} disabled{% endif %}>{% endif %}
+              {{ r.typ.label }}
+            </label>
+            <span class="badge">{{ r.typ.group }}</span>
+            {% if r.typ.is_always %}<span class="badge" title="Tahle část je ve zprávě vždy">vždy</span>{% elif r.needs_reason %}<span class="badge badge-warn" title="Povinná část: skrýt jde jen s důvodem">skrýt jen s důvodem</span>{% endif %}
+            {% if not r.has_content %}<span class="text-xs text-muted">v této zprávě bez obsahu</span>{% endif %}
+            {% if editable and not r.typ.mandatory %}<button class="link text-xs ml-auto" name="akce" value="odebrat:{{ r.id }}">Odebrat</button>{% endif %}
+          </div>
+          <p class="text-xs text-muted mt-1">{{ r.typ.text }}</p>
+          {% if r.options %}
+            <details class="mt-2">
+              <summary class="text-sm cursor-pointer">Nastavení bloku</summary>
+              <div class="mt-2 grid gap-2">
+                {% for o, value in r.options %}
+                  {% if o.kind == "bool" %}
+                    <label class="text-sm flex items-center gap-2"><input type="checkbox" name="{{ r.id }}-{{ o.key }}" value="1"{% if value %} checked{% endif %}{% if not editable %} disabled{% endif %}>{{ o.label }}</label>
+                  {% elif o.kind == "int" %}
+                    <label class="text-sm flex items-center gap-2">{{ o.label }} <input type="number" name="{{ r.id }}-{{ o.key }}" value="{{ value }}" min="{{ o.min }}"{% if o.max %} max="{{ o.max }}"{% endif %} class="input text-sm py-1 w-24"{% if not editable %} disabled{% endif %}></label>
+                  {% elif o.kind == "choice" %}
+                    <label class="text-sm flex flex-wrap items-center gap-2">{{ o.label }}
+                      <select name="{{ r.id }}-{{ o.key }}" class="input text-sm py-1 w-auto"{% if not editable %} disabled{% endif %}>
+                        {% for v, label in o.choices %}<option value="{{ v }}"{% if v == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                      </select></label>
+                  {% elif o.kind == "text" %}
+                    <label class="text-sm block">{{ o.label }}<input name="{{ r.id }}-{{ o.key }}" value="{{ value }}" maxlength="200" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>
+                  {% endif %}
+                  {% if o.help %}<p class="text-xs text-muted">{{ o.help }}</p>{% endif %}
+                {% endfor %}
+              </div>
+            </details>
+          {% endif %}
+          {% if r.needs_reason %}
+            <label class="block text-sm mt-2" data-duvod>Proč tuhle část skrýváte (povinné; zůstane v historii zprávy)
+              <input name="{{ r.id }}-duvod" value="{{ r.duvod }}" maxlength="300" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+
+    {% if editable %}
+      {% if library %}
+        <div class="card p-3 mt-3 flex flex-wrap items-center gap-2">
+          <label for="novy-blok" class="text-sm font-medium">Přidat blok</label>
+          <select name="novy" id="novy-blok" class="input text-sm py-1 w-auto">
+            {% for group, items in library %}<optgroup label="{{ group }}">{% for b in items %}<option value="{{ b.key }}">{{ b.label }}</option>{% endfor %}</optgroup>{% endfor %}
+          </select>
+          <button class="btn btn-sm" name="akce" value="pridat">{% icon "plus" %}Přidat</button>
+          <span class="text-xs text-muted">Přidá se před citované zdroje; posunete ho šipkami.</span>
+        </div>
+      {% endif %}
+      <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--page)">
+        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit skladbu</button>
+        <button class="btn" name="akce" value="vychozi" data-potvrdit="Vrátit výchozí skladbu? Vaše úpravy skladby se zahodí.">Vrátit výchozí skladbu</button>
+        {% if may_open %}<a href="{% url 'report_preview' report.pk %}" target="_blank" class="link text-sm">Otevřít náhled zvlášť</a>{% endif %}
+      </div>
+    {% endif %}
+  </form>
+
+  {% if may_open %}
+    <div class="skladba-nahled">
+      <iframe src="{% url 'report_preview' report.pk %}" title="Náhled zprávy" class="card" loading="lazy"></iframe>
+    </div>
+  {% endif %}
+</div>
+<script src="{% static_v 'js/skladba.js' %}" defer></script>
+{% endblock %}

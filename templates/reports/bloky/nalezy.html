@@ -1,0 +1,23 @@
+{# Nálezy z pravidel (povinná část – skrýt jen s důvodem). #}
+<h2>{{ b.cislo }}. Nálezy</h2>
+{% if findings %}
+  {% for f in findings %}
+    <p class="nalez {{ f.severity }}">
+      {{ f.text }}
+      <span class="zavaznost">({{ f.severity_label|lower }}, pravidlo
+        {{ f.rule_code }} v{{ f.rule_version }})</span>
+    </p>
+  {% endfor %}
+{% else %}
+  <p class="prazdne">Žádný výsledek nepřekročil hranice stanovené pravidly laboratoře.</p>
+{% endif %}
+
+{% if suppressed %}
+  <div class="potlaceno">
+    <strong>Nálezy bez doporučení</strong>
+    {% for f in suppressed %}
+      <p style="margin:1mm 0 2mm">{{ f.text }}<br>
+        <span class="zavaznost">Doporučení nevydáno: {{ f.suppressed_reason }}</span></p>
+    {% endfor %}
+  </div>
+{% endif %}

@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from apps.core.audit import record
 from apps.core.models import AuditLog
@@ -167,8 +168,89 @@ def report_detail(request, pk):
         "ma_souhlas": Consent.has(report.subject, Consent.Scope.REPORT_HANDOVER),
         "channels": ReportDelivery.Channel.choices,
         "notice": notify.notice(report),
+        # co ve zprávě opravdu bude (zapnuté bloky s obsahem, bez hlavičky a doložky)
+        "composition_text": ("" if report.is_genetic or report.is_period
+                             else ", ".join(b["typ"].label for b in context.get("blocks", [])
+                                            if b["blok"] not in ("hlavicka", "dolozka"))),
     })
     return render(request, "reports/report_detail.html", context)
+
+
+def _compose_rows(composition, context, *, missing=()):
+    """Řádky skladatele: blok, zapnutí, volby s hodnotami, jestli chce důvod a jestli má obsah."""
+    from . import blocks
+
+    missing_ids = {e["id"] for e in missing}
+    rows = []
+    for entry in composition:
+        block = blocks.BLOCKS[entry["blok"]]
+        rows.append({**entry, "typ": block,
+                     "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
+                     "needs_reason": block.mandatory == blocks.WITH_REASON,
+                     "has_content": blocks.has_content(block.key, context),
+                     "missing": entry["id"] in missing_ids})
+    return rows
+
+
+@login_required
+def report_compose(request, pk):
+    """
+    Skladba zprávy: které bloky, v jakém pořadí a s jakými volbami. Vlevo bloky,
+    vpravo náhled. Hlavička a doložka jsou vždy; nálezy a doporučení z pravidel
+    jde skrýt jen s důvodem, který zůstane ve skladbě a v auditu.
+    """
+    from . import blocks
+
+    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
+    if report.is_genetic or report.is_period:
+        messages.info(request, "Skladbu jde upravit u zprávy z testovacího dne.")
+        return redirect("report_detail", pk=pk)
+    kind = blocks.report_kind(report)
+    context = services.report_context(report)
+    composition = blocks.composition_of(report)
+    missing = []
+    if request.method == "POST":
+        if not report.is_editable:
+            messages.error(request, "Vydanou zprávu nelze upravit – vytvořte novou verzi.")
+            return redirect("report_compose", pk=pk)
+        if report.is_writing:
+            messages.error(request, "Model právě píše souhrn – skladbu upravte, až dopíše.")
+            return redirect("report_compose", pk=pk)
+        action = request.POST.get("akce", "ulozit")
+        if action == "vychozi":
+            new = blocks.default_composition(kind, report.audience)
+        else:
+            new = blocks.from_post(request.POST, kind)
+            if action == "pridat":
+                new = blocks.add(new, request.POST.get("novy", ""), kind)
+            elif action.startswith("odebrat:"):
+                new = blocks.remove(new, action.split(":", 1)[1], kind)
+        missing = blocks.missing_reasons(new, context)
+        if missing:
+            # neuložit, ale ukázat rozpracovanou skladbu s chybějícím důvodem
+            messages.error(request, blocks.reasons_error(missing))
+            composition = new
+        else:
+            report.composition = new
+            report.save(update_fields=["composition", "updated_at"])
+            hidden = [f"{h['nazev']}: {h['duvod']}" for h in blocks.hidden_with_reason(report)]
+            record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+                   skladba=blocks.summary_text(new), skryto=hidden)
+            messages.success(request, "Skladba uložena – náhled vpravo ukazuje novou podobu."
+                             if action != "vychozi" else "Vrácena výchozí skladba.")
+            for warning in blocks.mentions_hidden(report, context):
+                messages.warning(request, warning)
+            return redirect(reverse("report_compose", args=[pk]))
+    present = {e["blok"] for e in composition}
+    library = [(group, [b for b in items if b.multiple or b.key not in present])
+               for group, items in blocks.library(kind)]
+    return render(request, "reports/compose.html", {
+        "report": report, "subject": report.subject, "session": report.session,
+        "rows": _compose_rows(composition, context, missing=missing),
+        "library": [(g, items) for g, items in library if items],
+        "editable": report.is_editable and not report.is_writing,
+        "may_open": services.may_open(report, request.user),
+    })
 
 
 @login_required
@@ -217,6 +299,7 @@ def _name_blocked(request, report):
 
 
 @login_required
+@xframe_options_sameorigin          # náhled ve skladateli (iframe na téže adrese)
 def report_preview(request, pk):
     """Náhled přesně toho, co půjde do PDF."""
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)

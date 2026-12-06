@@ -582,3 +582,14 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 /* Krok „Přidat testy“ skočí na kartu sportu nebo zaměření bez testů – karta se zvýrazní. */
 [data-zamereni] { scroll-margin-top: 5rem; }
 [data-zamereni]:target { box-shadow: 0 0 0 3px var(--accent); }
+
+/* Skladba zprávy: bloky vlevo, náhled vpravo (na úzké obrazovce jen bloky). */
+.skladba-mrizka { display: grid; gap: 1.5rem; }
+.skladba-nahled { display: none; }
+@media (min-width: 1024px) {
+  .skladba-mrizka { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .skladba-nahled { display: block; position: sticky; top: 1rem; }
+  .skladba-nahled iframe { width: 100%; height: calc(100vh - 2rem); background: #fff; }
+}
+.skladba-vypnuto { opacity: .6; }
+.skladba-chyba { box-shadow: 0 0 0 2px var(--warn); }

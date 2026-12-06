@@ -103,6 +103,9 @@ class Report(OrgScopedModel):
                                        help_text="Proč se model nepoužil, pokud se "
                                                  "nepoužil – např. odmítnutý text.")
     input_fingerprint = models.CharField("otisk vstupů", max_length=64, blank=True)
+    # Skladba zprávy: bloky v pořadí, zapnutí, volby, u povinných částí důvod skrytí
+    # (apps.reports.blocks). Prázdná = výchozí skladba (dosavadní pevná podoba).
+    composition = models.JSONField("skladba zprávy", null=True, blank=True)
     # Články, které model u zprávy dostal, v pořadí jejich čísel [1], [2]…
     # Zafixují se při vzniku konceptu, aby čísla v souhrnu i v návrhu
     # doporučení ukazovala na tytéž články, i když se knihovna mezitím změní.

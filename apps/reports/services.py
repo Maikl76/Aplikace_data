@@ -28,7 +28,7 @@ from apps.analytics.services import NormIndex
 from apps.rules import engine, evidence
 from apps.subjects.models import Consent
 
-from . import narrative, results, svg
+from . import blocks, narrative, results, svg
 from .models import Audience, ModelTrial, Report, ReportDelivery, ReportSeries
 
 logger = logging.getLogger(__name__)
@@ -119,6 +119,8 @@ def build_draft(session, *, user, supersedes: Report | None = None,
         audience=audience,
         show_name=supersedes.show_name if supersedes else False,
         title=TITLES[audience],
+        composition=(blocks.normalize(supersedes.composition) if supersedes and supersedes.composition
+                     else blocks.default_composition(blocks.TESTING, audience)),
         summary=text,
         summary_generated=text,
         rules_version=_rules_fingerprint(findings),
@@ -329,6 +331,9 @@ def report_context(report) -> dict:
         "asymmetries": [],
         "asymmetry_threshold": results.ASYMMETRY_THRESHOLD_PCT,
     }
+    # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – podle nich se zpráva vykreslí
+    context["blocks"] = blocks.instances(report, context)
+    context["hidden_parts"] = blocks.hidden_with_reason(report)
     if session is None:
         return context
 
@@ -647,6 +652,11 @@ def _machine_readable(report, context: dict | None = None) -> dict:
             for c in context["citations"]
         ],
         "doporuceni": context["recommendations"],
+        # skladba zprávy: bloky v pořadí a povinné části skryté s důvodem
+        "skladba": ([{"blok": e["blok"], "zapnuto": e["zap"], "volby": e["volby"],
+                      **({"duvod_skryti": e["duvod"]} if not e["zap"] and e["duvod"] else {})}
+                     for e in blocks.composition_of(report)]
+                    if not report.is_genetic and not report.is_period else None),
         "dolozka": report.disclaimer,
     }
 
