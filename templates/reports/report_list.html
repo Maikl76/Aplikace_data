@@ -55,5 +55,27 @@
     </tbody>
   </table>
 </div>
+{% if team_reports %}
+  <h2 class="eyebrow mt-6 mb-2" id="tymove-zpravy">Týmové zprávy pro trenéry</h2>
+  <div class="card overflow-x-auto">
+    <table class="table">
+      <thead><tr><th>Skupina</th><th>Číslo</th><th>Trenér</th><th>Období</th><th>Stav</th><th class="max-md:hidden">Vydáno</th><th class="max-md:hidden">Otevřeno</th></tr></thead>
+      <tbody>
+        {% for r in team_reports %}
+          <tr class="cursor-pointer" onclick="location.href='{% url 'team_report_detail' r.pk %}'">
+            <td class="font-medium"><a href="{% url 'team_report_detail' r.pk %}">{{ r.group_label }}</a></td>
+            <td class="tabular-nums whitespace-nowrap">{{ r.report_number }}</td>
+            <td class="text-2 text-sm">{{ r.coach.get_full_name|default:r.coach.get_username }}</td>
+            <td class="tabular-nums">{{ r.period_text }}</td>
+            <td><span class="badge{% if r.is_released %} badge-good{% elif r.is_withdrawn %} badge-warn{% endif %}">{{ r.get_status_display }}</span></td>
+            <td class="tabular-nums text-2 max-md:hidden">{{ r.released_at|date:"d.m.Y H:i"|default:"—" }}</td>
+            <td class="tabular-nums text-2 max-md:hidden">{% if r.is_released %}{{ r.opened_at|date:"d.m.Y"|default:"ne" }}{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-muted mt-2">Týmovou zprávu založíte v <a class="link" href="{% url 'team' %}#tymova-zprava">Týmovém přehledu</a> (skupina, trenér, období).</p>
+{% endif %}
 <p class="text-xs text-muted mt-3">Smazat jde jen koncept – zprávu, která nikdy nebyla vydaná. Vydaná zpráva zůstává v archivu; vydanou omylem lze na její stránce stáhnout z oběhu (zmizí z portálu sportovce i trenéra).</p>
 {% endblock %}

@@ -25,10 +25,17 @@ def report_list(request):
     reports = label(reports.order_by("-created_at")[:150], request.user)
     from apps.core import access
 
+    from .team_views import reports_for
+
+    team_reports = reports_for(request.user)
+    if stav in ("draft", "released", "withdrawn"):
+        team_reports = team_reports.filter(status=stav)
     return render(request, "reports/report_list.html", {
         "can_manage_ai": can_manage_ai(request.user),
         "may_delete": access.can(request.user, "reports_draft"),
         "reports": reports, "stav": stav,
+        "team_reports": ([] if stav == Report.Status.SUPERSEDED
+                         else list(team_reports.order_by("-created_at")[:30])),
         "stavy": [(Report.Status.DRAFT, "Koncepty"), (Report.Status.RELEASED, "Vydané"),
                   (Report.Status.SUPERSEDED, "Nahrazené"),
                   (Report.Status.WITHDRAWN, "Stažené z oběhu")]})
@@ -214,30 +221,43 @@ def report_compose(request, pk):
     vpravo náhled. Hlavička a doložka jsou vždy; nálezy a doporučení z pravidel
     jde skrýt jen s důvodem, který zůstane ve skladbě a v auditu.
     """
-    from . import blocks
-
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
     if report.is_genetic:
         messages.info(request, "Genetická zpráva má pevnou podobu ze schválených karet.")
         return redirect("report_detail", pk=pk)
+    return compose_page(request, report, services.report_context(report), urls={
+        "compose": reverse("report_compose", args=[pk]),
+        "detail": reverse("report_detail", args=[pk]),
+        "preview": reverse("report_preview", args=[pk]),
+    }, audit={"subject_code": report.subject.code})
+
+
+def compose_page(request, report, context, *, urls: dict, audit: dict):
+    """
+    Skladatel pro zprávu sportovce i týmovou zprávu: řádky bloků vlevo, náhled
+    vpravo; uložit, přidat, odebrat, vrátit ze šablony, návrh od modelu.
+    """
+    from . import blocks, proposal
+
     kind = blocks.report_kind(report)
-    context = services.report_context(report)
     composition = blocks.composition_of(report)
     missing = []
     if request.method == "POST":
         if not report.is_editable:
             messages.error(request, "Vydanou zprávu nelze upravit – vytvořte novou verzi.")
-            return redirect("report_compose", pk=pk)
+            return redirect(urls["compose"])
         if report.is_writing:
             messages.error(request, "Model právě píše souhrn – skladbu upravte, až dopíše.")
-            return redirect("report_compose", pk=pk)
+            return redirect(urls["compose"])
         action = request.POST.get("akce", "ulozit")
-        if action.startswith("navrh"):
+        if action.startswith("navrh") and not getattr(report, "is_team", False):
             return _proposal_action(request, report, action)
         source = report.composition_source
         if action == "vychozi":
+            sport = (report.battery.sport if getattr(report, "is_team", False) and report.battery
+                     else getattr(getattr(report, "subject", None), "sport", None))
             new, source = blocks.composition_for(report.organization, kind, report.audience,
-                                                 report.subject.sport)
+                                                 sport)
         else:
             new = blocks.from_post(request.POST, kind)
             if action == "pridat":
@@ -255,33 +275,34 @@ def report_compose(request, pk):
             report.composition, report.composition_source = new, source
             report.save(update_fields=["composition", "composition_source", "updated_at"])
             hidden = [f"{h['nazev']}: {h['duvod']}" for h in blocks.hidden_with_reason(report)]
-            record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+            record(request, AuditLog.Action.UPDATE, report, **audit,
                    skladba=blocks.summary_text(new), skryto=hidden)
             messages.success(request, "Skladba uložena – náhled vpravo ukazuje novou podobu."
                              if action != "vychozi" else f"Vrácena skladba: {source}.")
-            for warning in blocks.mentions_hidden(report, context):
-                messages.warning(request, warning)
-            from . import proposal
-
-            for label, numbers in proposal.caption_problems(new, report, context):
-                messages.warning(request, f"{label}: věta pod grafem obsahuje čísla, která nejsou "
-                                          f"ve výsledcích ({', '.join(numbers)}) – zkontrolujte ji.")
-            return redirect(reverse("report_compose", args=[pk]))
+            if not getattr(report, "is_team", False):
+                for warning in blocks.mentions_hidden(report, context):
+                    messages.warning(request, warning)
+                for label, numbers in proposal.caption_problems(new, report, context):
+                    messages.warning(request, f"{label}: věta pod grafem obsahuje čísla, která "
+                                              f"nejsou ve výsledcích ({', '.join(numbers)}) – "
+                                              f"zkontrolujte ji.")
+            return redirect(urls["compose"])
     present = {e["blok"] for e in composition}
     library = [(group, [b for b in items if b.multiple or b.key not in present])
                for group, items in blocks.library(kind)]
-    from . import proposal
-
+    team_report = getattr(report, "is_team", False)
     return render(request, "reports/compose.html", {
-        "report": report, "subject": report.subject, "session": report.session,
+        "report": report, "subject": getattr(report, "subject", None),
+        "session": report.session, "urls": urls,
         "rows": _compose_rows(composition, context, report=report, missing=missing),
         "library": [(g, items) for g, items in library if items],
         "editable": report.is_editable and not report.is_writing,
-        "may_open": services.may_open(report, request.user),
-        "proposal": proposal.for_page(report, context),
-        "proposal_allowed": (report.is_editable and not report.is_writing and llm.is_enabled()
+        "may_open": True if team_report else services.may_open(report, request.user),
+        "proposal": None if team_report else proposal.for_page(report, context),
+        "proposal_allowed": (not team_report and report.is_editable and not report.is_writing
+                             and llm.is_enabled()
                              and (report.session_id is not None or report.is_period)),
-        "summary_outdated": services.summary_outdated(report),
+        "summary_outdated": False if team_report else services.summary_outdated(report),
     })
 
 

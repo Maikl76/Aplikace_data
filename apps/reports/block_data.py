@@ -42,6 +42,10 @@ def highlights(report, context, volby) -> dict | None:
     nález z pravidel, splněný cíl, osobní maximum, stranový rozdíl nad tolerancí.
     Text skládá kód z týchž čísel jako tabulky – nic se nedomýšlí.
     """
+    if getattr(report, "is_team", False):
+        from . import team
+
+        return team.highlights(context, volby.get("pocet", 3))
     if context.get("period") is not None:
         return _period_highlights(context, volby.get("pocet", 3))
     if context.get("session") is None:
@@ -570,3 +574,12 @@ def qr(report, context, volby) -> dict | None:
 def free_text(report, context, volby) -> dict | None:
     text = (volby.get("text") or "").strip()
     return {"nadpis": volby.get("nadpis") or "", "text": text} if text else None
+
+
+# --- týmová zpráva ------------------------------------------------------------------
+
+def team_distribution(report, context, volby) -> dict | None:
+    """Rozložení týmu (graf z dat zprávy – u vydané ze zmrazených)."""
+    from . import team
+
+    return team.distribution(context, volby)

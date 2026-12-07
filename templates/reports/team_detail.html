@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load ui bloky %}
+{% block title %}{{ report.report_number }} – týmová zpráva – FTVS{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <div class="eyebrow">Týmová zpráva pro trenéra · {{ report.get_status_display }}</div>
+    <h1 class="text-2xl font-semibold">{{ report.report_number }} – {{ report.group_label }}</h1>
+    <p class="text-sm text-2 mt-1">Trenér {{ coach_name }} · období {{ report.period_text }} · výsledky sdílí {{ data.sportovcu }} sportovců, měření v období má {{ data.mereno }}</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'team' %}{% if report.battery %}?baterie={{ report.battery.pk }}{% endif %}" class="btn">Týmový přehled</a>
+    <a href="{% url 'team_report_preview' report.pk %}?zive=1" target="_blank" class="btn" title="Jak zprávu uvidí trenér v portálu – na telefonu">{% icon "chart" %}Živá verze</a>
+    <a href="{% url 'team_report_preview' report.pk %}" target="_blank" class="btn btn-primary">{% icon "file" %}Tisková podoba</a>
+  </div>
+</div>
+
+{% if report.is_withdrawn %}
+  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Stažena z oběhu {{ report.withdrawn_at|date:"j. n. Y" }}: {{ report.withdrawn_reason }}. Trenér ji v portálu nevidí.</div>
+{% endif %}
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-4">
+    {% if report.is_editable %}
+      <form method="post" class="card p-4 space-y-3" data-jednou="Ukládám…">{% csrf_token %}
+        <h2 class="card-title">Souhrn</h2>
+        <textarea name="summary" rows="10" class="input text-sm leading-relaxed">{{ report.summary }}</textarea>
+        {% if unsupported %}<p class="text-xs" style="color: var(--warn)">Čísla, která nejsou v datech zprávy: {{ unsupported|join:", " }} – zkontrolujte je.</p>{% endif %}
+        <p class="text-xs text-muted">Souhrn sestavila šablona z počtů (bez jmen). Upravte ho podle potřeby; číslo, které v datech zprávy není, aplikace ohlásí.</p>
+        <label class="block text-sm">Komentář pro trenéra
+          <textarea name="custom_note" rows="4" class="input text-sm mt-1">{{ report.custom_note }}</textarea></label>
+        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit</button>
+      </form>
+    {% else %}
+      <section class="card p-4">
+        <h2 class="card-title mb-2">Souhrn</h2>
+        <div class="text-sm whitespace-pre-line">{{ report.summary }}</div>
+        {% if report.custom_note %}<h3 class="font-medium text-sm mt-3">Komentář pro trenéra</h3><div class="text-sm whitespace-pre-line">{{ report.custom_note }}</div>{% endif %}
+      </section>
+    {% endif %}
+    <section class="card p-4">
+      <h2 class="card-title mb-2">Sportovci ve zprávě</h2>
+      <ul class="text-sm grid sm:grid-cols-2 gap-x-4 gap-y-1">
+        {% for r in data.radky %}<li>{{ r|jmeno:jmena }}{% if not r.v_obdobi %} <span class="text-muted">– v období neměřeno</span>{% endif %}</li>{% endfor %}
+      </ul>
+      <p class="text-xs text-muted mt-2">Jen sportovci skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, do vydání z konceptu vypadne; vydanou zprávu pak trenér už neotevře. Jména vidí trenér u svých sdílených sportovců, v laboratoři podle oprávnění – zpráva ukládá jen kódy.</p>
+    </section>
+  </div>
+
+  <div class="space-y-4">
+    <section class="card p-4" id="skladba-zpravy">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <h2 class="card-title">Skladba zprávy</h2>
+        <a href="{% url 'team_report_compose' report.pk %}" class="btn btn-sm{% if report.is_editable %} btn-primary{% endif %}">{% if report.is_editable %}Upravit skladbu{% else %}Zobrazit skladbu{% endif %}</a>
+      </div>
+      <p class="text-sm text-2">{{ composition_text }}</p>
+      {% if report.composition_source %}<p class="text-xs text-muted mt-1">Skladba podle: {{ report.composition_source }}</p>{% endif %}
+    </section>
+    {% if report.is_editable %}
+      <form method="post" action="{% url 'team_report_release' report.pk %}" class="card p-4" data-jednou="Vydávám…">{% csrf_token %}
+        <h2 class="card-title mb-2">Vydat zprávu</h2>
+        <p class="text-sm text-2 mb-3">Data se zmrazí a trenér zprávu uvidí v portálu (e-mail jen s odkazem – bez jmen a výsledků).</p>
+        <button class="btn btn-primary" onclick="return confirm('Vydat týmovou zprávu trenérovi?')">{% icon "check" %}Vydat</button>
+      </form>
+      <form method="post" class="card p-4">{% csrf_token %}
+        <button class="btn btn-sm" name="akce" value="smazat" onclick="return confirm('Smazat koncept? Číslo zprávy se už nepoužije.')">{% icon "trash" %}Smazat koncept</button>
+      </form>
+    {% elif report.is_released %}
+      <section class="card p-4 text-sm">Vydáno {{ report.released_at|date:"j. n. Y H:i" }}{% if report.released_by %} · {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %} · {% if report.opened_at %}trenér otevřel {{ report.opened_at|date:"j. n. Y" }}{% else %}trenér zatím neotevřel{% endif %}</section>
+      <form method="post" action="{% url 'team_report_withdraw' report.pk %}" class="card p-4">{% csrf_token %}
+        <h2 class="card-title mb-2">Stáhnout z oběhu</h2>
+        <input name="duvod" class="input text-sm" maxlength="300" placeholder="Proč (zůstane v archivu)">
+        <button class="btn btn-sm mt-2" onclick="return confirm('Stáhnout zprávu z portálu trenéra?')">Stáhnout z oběhu</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

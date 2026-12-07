@@ -1,0 +1,10 @@
+{# Další testování: termín dalšího měření každého sportovce (blok bez termínů se neukáže). #}
+{% load bloky %}
+<h2>{{ b.cislo }}. Další testování</h2>
+<table class="vysledky">
+  <thead><tr><th style="width:40%">Sportovec</th><th>Termín</th><th>Stav</th></tr></thead>
+  <tbody>
+  {% for p in data.plan %}<tr><td>{{ p|jmeno:jmena }}</td><td>{{ p.termin|default:"—" }}</td><td class="posouzeni{% if p.druh == 'overdue' %} worse{% endif %}">{{ p.stav }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if data.bez_terminu %}<p class="vysvetlivka">Bez termínu dalšího měření: {{ data.bez_terminu }} {% if data.bez_terminu == 1 %}sportovec{% elif data.bez_terminu < 5 %}sportovci{% else %}sportovců{% endif %} (termín se nastaví u baterie testů nebo na kartě sportovce).</p>{% endif %}

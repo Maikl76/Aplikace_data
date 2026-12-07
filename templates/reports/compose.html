@@ -4,12 +4,12 @@
 {% block content %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
-    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% elif report.is_period %} · souhrn za období {{ report.period_text }}{% endif %}</div>
+    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% elif report.is_team %} · {{ report.group_label }} · {{ report.period_text }}{% elif report.is_period %} · souhrn za období {{ report.period_text }}{% endif %}</div>
     <h1 class="text-2xl font-semibold">Skladba zprávy</h1>
     {% if report.composition_source %}<p class="text-sm mt-1">Skladba podle: <strong>{{ report.composition_source }}</strong> · <a class="link" href="{% url 'report_templates' %}">šablony zpráv</a></p>{% endif %}
     <p class="text-sm text-muted mt-1 max-w-2xl">Zpráva je složená z bloků. Zapněte, co do ní patří, seřaďte je šipkami a u bloku nastavte, co ukázat. Vpravo je náhled; obnoví se po uložení. Hlavička a doložka jsou vždy, citované zdroje vždy, když zpráva cituje. Nálezy a doporučení z pravidel jde skrýt jen s důvodem – zůstane v historii zprávy.</p>
   </div>
-  <a href="{% url 'report_detail' report.pk %}" class="btn">Zpět na zprávu</a>
+  <a href="{{ urls.detail }}" class="btn">Zpět na zprávu</a>
 </div>
 
 {% if not editable %}
@@ -17,7 +17,7 @@
 {% endif %}
 
 {% if summary_outdated %}
-  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn vznikl ze starší skladby – model tehdy dostal jiná fakta (třeba bez skrytých částí nebo s jiným akčním plánem). <a class="link" href="{% url 'report_detail' report.pk %}#souhrn">Na stránce zprávy</a> ho nechte napsat znovu, nebo upravte.</div>
+  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn vznikl ze starší skladby – model tehdy dostal jiná fakta (třeba bez skrytých částí nebo s jiným akčním plánem). <a class="link" href="{{ urls.detail }}#souhrn">Na stránce zprávy</a> ho nechte napsat znovu, nebo upravte.</div>
 {% endif %}
 
 {% include "reports/_navrh_skladby.html" %}
@@ -30,14 +30,14 @@
       <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--page)">
         <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit skladbu</button>
         <button class="btn" name="akce" value="vychozi" data-potvrdit="Vrátit skladbu ze šablony? Úpravy skladby u této zprávy se zahodí.">Vrátit skladbu ze šablony</button>
-        {% if may_open %}<a href="{% url 'report_preview' report.pk %}" target="_blank" class="link text-sm">Otevřít náhled zvlášť</a>{% endif %}
+        {% if may_open %}<a href="{{ urls.preview }}" target="_blank" class="link text-sm">Otevřít náhled zvlášť</a>{% endif %}
       </div>
     {% endif %}
   </form>
 
   {% if may_open %}
     <div class="skladba-nahled">
-      <iframe src="{% url 'report_preview' report.pk %}" title="Náhled zprávy" class="card" loading="lazy"></iframe>
+      <iframe src="{{ urls.preview }}" title="Náhled zprávy" class="card" loading="lazy"></iframe>
     </div>
   {% endif %}
 </div>

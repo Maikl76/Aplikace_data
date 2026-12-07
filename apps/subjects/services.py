@@ -163,7 +163,8 @@ class SubjectError(Exception):
 
 def has_data(subject) -> bool:
     """Má sportovec naměřená data nebo zprávy? Pak ho smazat nejde."""
-    return subject.sessions.exists() or subject.reports.exists()
+    return (subject.sessions.exists() or subject.reports.exists()
+            or subject.team_reports.exists())
 
 
 def set_active(subject, active: bool) -> None:

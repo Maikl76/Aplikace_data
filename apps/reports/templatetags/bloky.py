@@ -25,3 +25,12 @@ def prvnich(items, count):
         return list(items or [])[:max(0, int(count))]
     except (TypeError, ValueError):
         return items
+
+
+@register.filter
+def jmeno(row, names):
+    """Týmová zpráva: jméno sportovce podle toho, kdo zprávu čte – jinak kód."""
+    try:
+        return (names or {}).get(row["pk"]) or row["kod"]
+    except (TypeError, KeyError):
+        return ""

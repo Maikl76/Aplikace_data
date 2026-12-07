@@ -143,6 +143,18 @@ def _released_report(subject, report_pk):
                              status=Report.Status.RELEASED, audience=Audience.ATHLETE)
 
 
+def _live_or_print_html(request, report, *, live, printed, back_url, pdf_url=""):
+    """Týmová zpráva: živá verze, nebo (?tisk=1) tisková podoba – obě vykreslené až teď
+    ze zmrazených dat, se jmény podle toho, kdo čte."""
+    from django.utils.safestring import mark_safe
+
+    if request.GET.get("tisk"):
+        return HttpResponse(printed())
+    return render(request, "portal/report_live.html", {
+        "report": report, "obsah": mark_safe(live()),  # noqa: S308 – naše šablona
+        "back_url": back_url, "pdf_url": pdf_url})
+
+
 def _live_or_print(request, report, *, back_url, pdf_url):
     """
     Živá verze (telefon, interaktivní grafy) zmrazená při vydání; ``?tisk=1``
@@ -386,9 +398,16 @@ def coach_home(request):
     from .steps import coach_steps
 
     steps = coach_steps(rows, pending, tables)
+    from apps.reports import team as team_reports
+    from apps.reports.models import TeamReport
+
+    team_list = [r for r in TeamReport.objects.filter(coach=request.user,
+                                                      status=TeamReport.Status.RELEASED)
+                 .order_by("-released_at")[:12]
+                 if team_reports.coach_may_open(r, request.user)]
     return render(request, "portal/coach_home.html", {
         "subjects": rows, "pending": pending, "tables": tables,
-        "steps": steps, "next_step": next_step(steps),
+        "steps": steps, "next_step": next_step(steps), "team_reports": team_list,
     })
 
 
@@ -458,6 +477,14 @@ def coach_report(request, pk, report_pk):
     return _live_or_print(request, report,
                           back_url=reverse("coach_subject", args=[subject.pk]),
                           pdf_url=reverse("coach_report_pdf", args=[subject.pk, report.pk]))
+
+
+@coach_required
+def coach_team_report(request, pk):
+    """Týmová zpráva pro trenéra – jen adresát, jen vydaná, jen dokud všichni sdílejí."""
+    from apps.reports import team_views
+
+    return team_views.coach_view(request, pk)
 
 
 @coach_required

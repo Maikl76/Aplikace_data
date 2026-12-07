@@ -106,6 +106,9 @@ a příjmení; trenér si heslo nastaví z jednorázového odkazu). Trenér v po
   nad pásmem chyby měření, průměr skupiny),
 - vydané zprávy **pro trenéra** (zpráva z testování jako živá verze, jako
   u sportovce); zprávy pro sportovce a lékaře ne.
+- **týmové zprávy** pro něj (skupina za období: přehled týmu, rozložení, na koho
+  se zaměřit, další testování) – jen se sportovci, kteří mu výsledky sdílejí;
+  když některý z nich sdílení ukončí, zpráva se zavře (viz `docs/zpravy.md`).
 
 O sdílení žádá **kódem sportovce** (sportovec ho má na QR kartě a ve svém
 účtu). Dokud sportovec žádost nepotvrdí, trenér nevidí nic, ani jméno.

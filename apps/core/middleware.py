@@ -76,6 +76,7 @@ SECTION_RULES = [
     (r"^/testovani/", WRITE, "measure"),
     (r"^/zpravy/\d+/(vydat|predat|upozornit|nova-verze|stahnout-z-obehu)/", WRITE,
      "reports_release"),
+    (r"^/zpravy/tymove/\d+/(vydat|stahnout-z-obehu)/", WRITE, "reports_release"),
     (r"^/zpravy/", WRITE, "reports_draft"),
     (r"^/clanky/", WRITE, "articles"),
 ]

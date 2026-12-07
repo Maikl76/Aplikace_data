@@ -49,8 +49,9 @@ def _kind(kind):
     return kind
 
 
-def _audience(audience):
-    if audience not in Audience.values:
+def _audience(audience, kind=None):
+    allowed = blocks.KIND_AUDIENCES.get(kind, Audience.values)
+    if audience not in Audience.values or audience not in allowed:
         raise Http404("Neznámý čtenář.")
     return audience
 
@@ -72,9 +73,12 @@ def template_list(request):
                 "editable": may_edit(request.user, sport_id),
                 "cells": [{"audience": a, "label": label,
                            "template": templates.get((kind, sport_id, a))}
-                          for a, label in Audience.choices],
+                          for a, label in Audience.choices
+                          if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)],
             })
-        sections.append({"kind": kind, "label": blocks.KIND_LABELS[kind], "rows": rows})
+        sections.append({"kind": kind, "label": blocks.KIND_LABELS[kind], "rows": rows,
+                         "audiences": [(a, label) for a, label in Audience.choices
+                                       if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)]})
     return render(request, "reports/template_list.html", {
         "sections": sections, "audiences": Audience.choices,
         "may_any": access.can(request.user, "settings_sports"),
@@ -95,7 +99,8 @@ def _composer_rows(composition):
 
 @login_required
 def template_edit(request, kind, audience, sport_key):
-    kind, audience = _kind(kind), _audience(audience)
+    kind = _kind(kind)
+    audience = _audience(audience, kind)
     sport = _sport(request, sport_key)
     sport_id = getattr(sport, "pk", None)
     org = request.user.organization
@@ -155,6 +160,40 @@ def template_edit(request, kind, audience, sport_key):
     })
 
 
+def _team_preview(request, audience, sport):
+    """Náhled šablony týmové zprávy: první skupina sportu za posledních 90 dnů (bez trenéra)."""
+    from apps.catalog.models import TestBattery
+    from apps.subjects.models import Sport as SportModel
+
+    from . import team
+    from .models import TeamReport
+    from .team_views import default_period
+
+    batteries = TestBattery.objects.filter(sport__in=SportModel.objects.for_user(request.user))
+    if sport is not None:
+        batteries = batteries.filter(sport=sport)
+    battery = batteries.select_related("sport").first()
+    if battery is None:
+        raise Http404("Pro náhled chybí skupina (baterie testů).")
+    org = request.user.organization
+    template = ReportTemplate.objects.filter(organization=org, kind=blocks.TEAM,
+                                             audience=audience, sport=sport).first()
+    composition = (blocks.normalize_template(template.composition, blocks.TEAM) if template
+                   else blocks.composition_for(org, blocks.TEAM, audience, sport)[0])
+    date_from, date_to = default_period()
+    report = TeamReport(organization=org, report_number="NÁHLED ŠABLONY", coach=request.user,
+                        battery=battery, group_label=battery.label, period_from=date_from,
+                        period_to=date_to, composition=composition,
+                        summary="Souhrn sestaví šablona při vzniku zprávy.")
+    data = team.compute(team.group_subjects(request.user, battery), battery, date_from, date_to)
+    context = {"report": report, "data": data, "jmena": team.names(report, data, request.user),
+               "session": None, "subject": None, "coach_name": "(trenér)",
+               "generated_at": None, "hidden_parts": []}
+    context["blocks"] = blocks.instances(report, context)
+    record(request, AuditLog.Action.VIEW, battery, nahled_sablony=f"tym/{audience}")
+    return HttpResponse(render_to_string("reports/report.html", context))
+
+
 def _sample_session(user, sport):
     """Poslední testovací den sportu (u obecné šablony jakýkoli) – na náhled šablony."""
     from apps.measurements.models import TestSession
@@ -171,8 +210,11 @@ def template_preview(request, kind, audience, sport_key):
     """Náhled šablony na posledním testovacím dni sportu – nic se neukládá."""
     from . import services
 
-    kind, audience = _kind(kind), _audience(audience)
+    kind = _kind(kind)
+    audience = _audience(audience, kind)
     sport = _sport(request, sport_key)
+    if kind == blocks.TEAM:
+        return _team_preview(request, audience, sport)
     session = _sample_session(request.user, sport)
     if session is None:
         raise Http404("Pro náhled chybí testovací den.")

@@ -323,6 +323,16 @@ def team(request):
                        reference=bands[0] if bands else None,
                        with_baseline=sum(1 for s in subjects if s.baseline_date),
                        with_readiness=any(lights.values()))
+        # týmová zpráva pro trenéra: trenéři, se kterými skupina sdílí, a poslední zprávy
+        from apps.reports import team as team_reports
+        from apps.reports.team_views import default_period, reports_for
+
+        period_from, period_to = default_period()
+        context["team_report"] = {
+            "coaches": team_reports.coaches_for(request.user, battery),
+            "may_draft": access.can(request.user, "reports_draft"),
+            "od": period_from, "do": period_to,
+            "recent": list(reports_for(request.user).filter(battery=battery)[:6])}
         if request.GET.get("format") == "csv":
             from apps.core import access
 

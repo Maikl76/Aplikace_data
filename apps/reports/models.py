@@ -443,6 +443,14 @@ class AiModel(TimeStampedModel):
         return self.label or self.name
 
 
+# druhy zpráv se šablonou skladby (genetická zpráva má pevnou podobu ze schválených karet)
+TEMPLATE_KIND_CHOICES = [
+    (Report.Kind.TESTING, Report.Kind.TESTING.label),
+    (Report.Kind.PERIOD, Report.Kind.PERIOD.label),
+    ("tym", "Týmová zpráva pro trenéra"),
+]
+
+
 class ReportTemplate(TimeStampedModel):
     """
     Šablona skladby zprávy pro sport nebo zaměření (bez sportu = obecná) a pro
@@ -454,7 +462,7 @@ class ReportTemplate(TimeStampedModel):
 
     organization = models.ForeignKey("core.Organization", verbose_name="organizace",
                                      on_delete=models.CASCADE, related_name="report_templates")
-    kind = models.CharField("druh zprávy", max_length=10, choices=Report.Kind.choices,
+    kind = models.CharField("druh zprávy", max_length=10, choices=TEMPLATE_KIND_CHOICES,
                             default=Report.Kind.TESTING)
     audience = models.CharField("pro koho", max_length=10, choices=Audience.choices)
     sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
@@ -488,3 +496,104 @@ class ReportTemplate(TimeStampedModel):
     def label(self) -> str:
         return f"{self.sport.name if self.sport_id else 'všechny sporty'} – {AUDIENCE_FOR[self.audience]}"
 
+
+
+class TeamReport(OrgScopedModel):
+    """
+    Týmová zpráva pro trenéra: skupina (baterie testů sportu) za období – jen
+    sportovci, kteří s tímto trenérem výsledky sdílejí. Skládá se z bloků jako
+    ostatní zprávy (blocks.TEAM).
+
+    Při vydání se zmrazí data (``snapshot``) s kódy sportovců – pozdější oprava
+    hodnot zprávu nezmění. Jména se doplní až při zobrazení podle toho, kdo
+    zprávu čte: trenér vidí jména sportovců, kteří s ním sdílejí, laboratoř
+    podle svého oprávnění, jinak kódy. Když některý sportovec sdílení ukončí,
+    trenér zprávu už neotevře.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Koncept"
+        RELEASED = "released", "Vydáno"
+        WITHDRAWN = "withdrawn", "Stažena z oběhu"
+
+    report_number = models.CharField("číslo zprávy", max_length=32, db_index=True)
+    title = models.CharField("název", max_length=200, default="Týmová zpráva pro trenéra")
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.DRAFT)
+    coach = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="trenér",
+                              on_delete=models.PROTECT, related_name="team_reports")
+    battery = models.ForeignKey("catalog.TestBattery", verbose_name="skupina (baterie testů)",
+                                on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="team_reports")
+    group_label = models.CharField("skupina", max_length=200, blank=True)
+    period_from = models.DateField("období od")
+    period_to = models.DateField("období do")
+    subjects = models.ManyToManyField("subjects.Subject", verbose_name="sportovci",
+                                      related_name="team_reports", blank=True)
+    composition = models.JSONField("skladba", null=True, blank=True)
+    composition_source = models.CharField("skladba podle", max_length=200, blank=True)
+    summary = models.TextField("souhrn", blank=True)
+    summary_generated = models.TextField("souhrn, jak vznikl", blank=True)
+    summary_edited = models.BooleanField("souhrn upraven", default=False)
+    summary_skladba = models.CharField("skladba při psaní souhrnu", max_length=32, blank=True)
+    llm_model = models.CharField("text sestavil", max_length=120, blank=True, default="šablona")
+    generation_note = models.CharField("poznámka k textu", max_length=1000, blank=True)
+    custom_note = models.TextField("komentář pro trenéra", blank=True)
+    disclaimer = models.TextField("doložka", default=DISCLAIMER)
+    snapshot = models.JSONField("data při vydání", null=True, blank=True)
+    released_at = models.DateTimeField("vydáno", null=True, blank=True)
+    released_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="vydal",
+                                    on_delete=models.PROTECT, null=True, blank=True,
+                                    related_name="released_team_reports")
+    withdrawn_at = models.DateTimeField("staženo", null=True, blank=True)
+    withdrawn_reason = models.CharField("důvod stažení", max_length=300, blank=True)
+    opened_at = models.DateTimeField("poprvé otevřeno trenérem", null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="založil",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    # společné rozhraní se zprávou sportovce (bloky, šablony bloků, skladatel)
+    is_team = True
+    is_period = False
+    is_genetic = False
+    session = None
+    session_id = None
+    supersedes = None
+    version = 1
+    rules_version = ""
+    note_ai_model = ""
+    input_fingerprint = ""
+    show_name = False
+    audience = "trener"
+
+    class Meta:
+        verbose_name = "týmová zpráva"
+        verbose_name_plural = "týmové zprávy"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.report_number} – {self.group_label}"
+
+    @property
+    def is_editable(self) -> bool:
+        return self.status == self.Status.DRAFT
+
+    @property
+    def is_released(self) -> bool:
+        return self.status == self.Status.RELEASED
+
+    @property
+    def is_withdrawn(self) -> bool:
+        return self.status == self.Status.WITHDRAWN
+
+    @property
+    def is_writing(self) -> bool:
+        return False
+
+    @property
+    def audience_for(self) -> str:
+        return AUDIENCE_FOR.get(self.audience, "")
+
+    @property
+    def period_text(self) -> str:
+        return f"{self.period_from:%d.%m.%Y} – {self.period_to:%d.%m.%Y}"

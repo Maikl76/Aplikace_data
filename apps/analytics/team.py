@@ -72,7 +72,8 @@ def _key(protocol_id, metric_id, side, mode, speed, segment):
 AGAINST = {"minule": "minulému měření", "vychozi": "výchozímu měření"}
 
 
-def team_table(subjects, columns, *, today, reference=None, against: str = "minule") -> dict:
+def team_table(subjects, columns, *, today, reference=None, against: str = "minule",
+               until=None) -> dict:
     """
     Řádky (sportovec a buňky) a souhrn sloupců (průměr, SD, počet).
     S ``reference`` (ReferenceIndex) navíc postavení vůči internímu pásmu
@@ -80,7 +81,8 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
 
     ``against`` říká, s čím se změna v buňce srovnává: „minule“ s předchozím
     měřením, „vychozi“ s výchozím měřením sportovce (kdo ho nemá, nebo se ten
-    den ukazatel neměřil, je bez posouzení).
+    den ukazatel neměřil, je bez posouzení). ``until`` = jen měření do toho dne
+    (týmová zpráva za období).
     """
     from apps.catalog.thresholds import ThresholdIndex
     from apps.reports.results import change_verdict, signed
@@ -103,6 +105,8 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
                             trial__protocol_run__protocol__in={c["protocol"].pk
                                                                for c in columns},
                             metric__in={c["metric"].pk for c in columns})
+                    .filter(**({"trial__protocol_run__session__date__lte": until}
+                               if until is not None else {}))
                     .order_by("trial__number")
                     .values_list("trial__protocol_run__session__subject_id",
                                  "trial__protocol_run__session__date",

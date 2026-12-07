@@ -1,0 +1,13 @@
+{# Hlavička týmové zprávy: číslo, skupina, trenér, období, počet sportovců a testy. #}
+<div class="hlavicka">
+  <h1>{{ report.title }}</h1>
+  <div class="meta">{{ report.report_number }} · Fakulta tělesné výchovy a sportu UK</div>
+</div>
+
+<table>
+  <tr><th style="width:35%">Skupina</th><td>{{ data.skupina|default:report.group_label }}</td></tr>
+  <tr><th>Trenér</th><td>{{ coach_name }}</td></tr>
+  <tr><th>Období</th><td>{{ data.od }} – {{ data.do }}</td></tr>
+  <tr><th>Sportovci</th><td>{{ data.sportovcu }} sdílí výsledky s trenérem, měření v období má {{ data.mereno }}</td></tr>
+  <tr><th>Testy</th><td>{{ data.testy|join:", "|default:"—" }}</td></tr>
+</table>

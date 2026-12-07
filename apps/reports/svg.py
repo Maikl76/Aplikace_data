@@ -386,6 +386,50 @@ def band_rows_svg(items) -> str:
     return _svg(width, height, parts, label="Postavení ve skupině")
 
 
+def team_strip_svg(items) -> str:
+    """
+    Rozložení týmu: u každého ukazatele tečka = jeden sportovec (hodnota v období),
+    šedý pruh = prostřední polovina týmu (P25–P75), svislá čárka = medián. Bez jmen –
+    kdo je kde, ukazuje tabulka týmu. Každý ukazatel má vlastní měřítko.
+    """
+    label_w, width, row_h, top = 220, 680, 46, 8
+    height = top + row_h * len(items) + 6
+    left, right = label_w + 14, width - 30
+    parts = [f'<rect x="0" y="0" width="{width}" height="{height}" fill="{C["surface"]}"/>']
+    for i, item in enumerate(items):
+        values = item["values"]
+        low, high = min(values), max(values)
+        pad = (high - low) * 0.15 or abs(high) * 0.1 or 1
+        low, high = low - pad, high + pad
+
+        def x(v, low=low, high=high):
+            return left + (right - left) * (v - low) / (high - low)
+
+        mid = top + row_h * i + row_h / 2 - 7
+        name = item["nazev"] + (f" ({item['upresneni']})" if item.get("upresneni") else "")
+        parts.append(_text(label_w, mid + 4, name, size=11, color=C["text_primary"],
+                           anchor="end"))
+        parts.append(f'<line x1="{left}" x2="{right}" y1="{mid:.1f}" y2="{mid:.1f}" '
+                     f'stroke="{C["grid"]}" stroke-width="2"/>')
+        if item.get("p25") is not None:
+            parts.append(f'<rect x="{x(item["p25"]):.1f}" y="{mid - 8:.1f}" '
+                         f'width="{max(2.0, x(item["p75"]) - x(item["p25"])):.1f}" height="16" '
+                         f'rx="3" fill="{C["band"]}" stroke="{C["axis"]}"/>')
+        parts.append(f'<line x1="{x(item["median"]):.1f}" x2="{x(item["median"]):.1f}" '
+                     f'y1="{mid - 10:.1f}" y2="{mid + 10:.1f}" stroke="{C["text_secondary"]}" '
+                     f'stroke-width="2"/>')
+        for j, value in enumerate(sorted(values)):
+            dy = ((j % 3) - 1) * 3            # tečky se stejnou hodnotou se nepřekryjí úplně
+            parts.append(f'<circle cx="{x(value):.1f}" cy="{mid + dy:.1f}" r="5" '
+                         f'fill="{C["series_1"]}" fill-opacity="0.75" stroke="#fff" '
+                         f'stroke-width="1"/>')
+        unit = f" {item['jednotka']}" if item.get("jednotka") else ""
+        parts.append(_text(left, mid + 22, f"medián {item['median_txt']}{unit}"
+                           + (f" · prostřední polovina {item['range_txt']}{unit}"
+                              if item.get("range_txt") else "") + f" · n = {item['n']}", size=9))
+    return _svg(width, height, parts, label="Rozložení týmu")
+
+
 def compare_bars_svg(groups) -> str:
     """Sloupce u každého ukazatele: dnes, minule, výchozí, maximum (vlastní měřítko)."""
     label_w, width, bar_h, gap = 220, 680, 16, 6

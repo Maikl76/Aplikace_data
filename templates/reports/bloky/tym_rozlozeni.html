@@ -1,0 +1,6 @@
+{# Rozložení týmu: hodnoty sportovců v období, medián a prostřední polovina (bez jmen). #}
+<h2>{{ b.cislo }}. Rozložení týmu</h2>
+<figure>{{ b.data.svg }}
+  <figcaption>Tečka = jeden sportovec (poslední hodnota v období), svislá čárka = medián týmu, šedý pruh = prostřední polovina týmu (P25–P75, jen od 4 hodnot). Kdo je kde, ukazuje přehled týmu.</figcaption>
+</figure>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}

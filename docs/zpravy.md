@@ -1,4 +1,4 @@
-# Zprávy: bloky, skladba, šablony a živá verze
+# Zprávy: bloky, skladba, šablony, živá verze a týmová zpráva
 
 Zpráva pro klienta je hlavní výstup aplikace. Neskládá se pevně – je to
 **stavebnice z bloků**. Metodik vybere, co do zprávy patří, v jakém pořadí
@@ -215,6 +215,38 @@ zmrazenou podobu. Souhrn za období má živou verzi také (hlavička s obdobím
 interaktivní grafy vývoje v období, ostatní bloky v tiskové podobě v kartě).
 Zpráva pro lékaře živou verzi nemá (do portálu nejde), genetická zpráva také ne.
 
+## Týmová zpráva pro trenéra
+
+Zpráva o **skupině za období pro jednoho trenéra**. Zakládá se v **Týmovém
+přehledu** (karta *Týmová zpráva pro trenéra*: trenér, od, do – nabídnou se
+trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů sportu
+(sport a kategorie), zpráva má vlastní řadu čísel (TZ-rok-číslo).
+
+- **Jen sportovci, kteří s trenérem výsledky sdílejí** (stejně jako jeho
+  portál). Kdo sdílení ukončí, z konceptu do vydání vypadne; vydanou zprávu
+  pak trenér už neotevře (zmizí mu ze seznamu) – laboratoř může vydat novou.
+- **Bloky:** hlavička (skupina, trenér, období, počty, testy), 3 hlavní zprávy
+  týmu (u kolika sportovců je u ukazatele skutečné zlepšení / zhoršení nad
+  MDC, kolik v období chybělo), souhrn, **přehled týmu** (sportovci × klíčové
+  ukazatele: poslední hodnota do konce období, změna proti minulému měření
+  s posouzením proti MDC, podbarvení podle postavení v týmu), **rozložení
+  týmu** (tečka = sportovec, medián, prostřední polovina – bez jmen), **na koho
+  se zaměřit** (skutečné zhoršení, kdo v období chyběl), **další testování**
+  (termíny), vlastní text a doložka. Ukazatel, který ve skupině nikdo nemá
+  změřený, v tabulce není. Skladatel a šablony (*Týmová zpráva pro trenéra*,
+  jen čtenář trenér, předvolby Úplná a Stručně) jako u ostatních zpráv.
+- **Souhrn** sestaví šablona jen z počtů (žádná jména ani kódy) s kontrolou
+  čísel; metodik ho upraví a připíše komentář pro trenéra.
+- **Jména:** zpráva ukládá jen kódy. Jména se doplní až při zobrazení podle
+  toho, kdo čte – trenér vidí jména svých sdílených sportovců, v laboratoři
+  podle oprávnění *jména*, jinak kódy. Do zmrazených dat se jméno nedostane.
+- **Vydání** (oprávnění *vydávat zprávy*) zmrazí data – pozdější oprava hodnot
+  zprávu nezmění; trenérovi odejde e‑mail jen s odkazem (bez jmen a výsledků).
+  V portálu trenéra jsou *Týmové zprávy* nad přehledy skupin; otevře se živá
+  verze pro telefon, tisková podoba na odkaz. Vydanou omylem jde **stáhnout
+  z oběhu** s důvodem, koncept smazat (číslo se už nepoužije).
+- Seznam týmových zpráv je na stránce **Zprávy** pod zprávami sportovců.
+
 ## Pro programátora
 
 - Registr bloků `apps/reports/blocks.py` – `BlockType` (klíč, název, skupina,
@@ -257,6 +289,15 @@ Zpráva pro lékaře živou verzi nemá (do portálu nejde), genetická zpráva 
   skladby (`filter_facts(..., kind=PERIOD)`), `period.context` přidá bloky.
   Obal `reports/report.html` je společný; hlavní zprávy za období
   `block_data._period_highlights`, živá verze `web.period_trend_charts`.
+- Týmová zpráva: model `TeamReport` (migrace `0019_tymova_zprava`; trenér,
+  baterie, období, sportovci M2M, skladba, souhrn, `snapshot`), výpočet
+  a životní cyklus `apps/reports/team.py` (`compute`, `build_draft`, `release`,
+  `withdraw`, `delete_draft`, `names`, `coach_may_open`), pohledy
+  `apps/reports/team_views.py` (laboratoř) a `portal.views.coach_team_report`,
+  druh `blocks.TEAM` s bloky `tym_*`, graf `svg.team_strip_svg`, týmová
+  tabulka `analytics.team.team_table(..., until=)`. Skladatel je společný
+  (`views.compose_page`).
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
   `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
-  `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`.
+  `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`,
+  `tests/test_zpravy_tymove.py`.

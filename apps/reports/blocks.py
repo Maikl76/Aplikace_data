@@ -27,7 +27,9 @@ from dataclasses import dataclass, field
 
 TESTING = "testovani"
 PERIOD = "obdobi"          # souhrn za období (víc testovacích dnů)
+TEAM = "tym"               # týmová zpráva pro trenéra (skupina za období)
 BOTH = (TESTING, PERIOD)
+ALL = (TESTING, PERIOD, TEAM)
 
 # skupiny knihovny bloků v pořadí, jak je ukazuje skladatel
 GROUPS = ("Přehled", "Výsledky", "Vývoj", "Tělo", "Hodnocení", "Kontext", "Volné")
@@ -150,7 +152,7 @@ register(BlockType(
 register(BlockType(
     "souhrn", "Souhrn", "Přehled",
     "Souvislý text o výsledcích – napíše ho model nebo šablona a upravíte ho v konceptu.",
-    _t("souhrn"), kinds=BOTH))
+    _t("souhrn"), kinds=ALL))
 register(BlockType(
     "vysledky", "Výsledky testů", "Výsledky",
     "Tabulky všech testů dne: hodnota, minule, změna proti MDC, norma.",
@@ -196,7 +198,7 @@ register(BlockType(
 register(BlockType(
     "dolozka", "Doložka", "Kontext",
     "Věta o posouzení kontraindikací lékařem a kdo zprávu vydal.",
-    _t("dolozka"), kinds=BOTH, numbered=False, mandatory=ALWAYS, fixed="posledni"))
+    _t("dolozka"), kinds=ALL, numbered=False, mandatory=ALWAYS, fixed="posledni"))
 
 
 # --- nové bloky -------------------------------------------------------------------
@@ -205,7 +207,7 @@ register(BlockType(
     "hlavni_zpravy", "3 hlavní zprávy", "Přehled",
     "Nejdůležitější věci na začátek: skutečné zlepšení a zhoršení (nad MDC), nález z pravidel, "
     "splněný cíl, osobní maximum, stranový rozdíl (u souhrnu za období změny za období a cíle).",
-    _t("hlavni_zpravy"), kinds=BOTH, numbered=False, new=True,
+    _t("hlavni_zpravy"), kinds=ALL, numbered=False, new=True,
     options=(Option("pocet", "Kolik zpráv", kind="int", default=3, min=1, max=5),)))
 register(BlockType(
     "profil", "Profil sportovce", "Přehled",
@@ -271,7 +273,7 @@ register(BlockType(
 register(BlockType(
     "text", "Vlastní text", "Volné",
     "Odstavec s vlastním nadpisem – poznámka metodika, kontext sezóny, vysvětlení.",
-    _t("text"), kinds=BOTH, multiple=True, new=True,
+    _t("text"), kinds=ALL, multiple=True, new=True,
     options=(Option("nadpis", "Nadpis", kind="text", default="Poznámka"),
              Option("text", "Text", kind="longtext", default=""))))
 
@@ -308,9 +310,37 @@ register(BlockType(
     _t("obdobi_doporuceni"), kinds=(PERIOD,), mandatory=WITH_REASON))
 
 
+# --- týmová zpráva pro trenéra -----------------------------------------------------
+
+register(BlockType(
+    "tym_hlavicka", "Hlavička", "Přehled",
+    "Číslo zprávy, skupina, trenér, období, počet sportovců a testy.",
+    _t("tym_hlavicka"), kinds=(TEAM,), numbered=False, mandatory=ALWAYS, fixed="prvni"))
+register(BlockType(
+    "tym_tabulka", "Přehled týmu", "Výsledky",
+    "Sportovci × klíčové ukazatele: poslední hodnota v období a změna proti minulému "
+    "měření posouzená proti MDC.",
+    _t("tym_tabulka"), kinds=(TEAM,),
+    options=(Option("postaveni", "Barva podle postavení v týmu (od 4 hodnot)"),
+             Option("vysvetlivky", "Vysvětlivky k tabulce"))))
+register(BlockType(
+    "tym_rozlozeni", "Rozložení týmu", "Výsledky",
+    "U každého klíčového ukazatele hodnoty sportovců v období, medián a prostřední "
+    "polovina týmu.",
+    _t("tym_rozlozeni"), kinds=(TEAM,), options=(_caption(),)))
+register(BlockType(
+    "tym_pozor", "Na koho se zaměřit", "Hodnocení",
+    "Sportovci se skutečným zhoršením (nad MDC) a kdo v období chyběl.",
+    _t("tym_pozor"), kinds=(TEAM,)))
+register(BlockType(
+    "tym_plan", "Další testování", "Hodnocení",
+    "Kdy má který sportovec další měření: termín, po termínu, naplánováno.",
+    _t("tym_plan"), kinds=(TEAM,)))
+
+
 # Bloky s grafem a volba, do které patří věta pod graf (návrh modelu nebo metodik).
 CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skupina": "popisek",
-            "vlastni_graf": "popis", "obdobi_vyvoj": "popisek"}
+            "vlastni_graf": "popis", "obdobi_vyvoj": "popisek", "tym_rozlozeni": "popisek"}
 
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
@@ -320,12 +350,17 @@ DEFAULTS = {
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
              "obdobi_cile", "obdobi_doporuceni", "dolozka"),
+    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_tabulka", "tym_rozlozeni",
+           "tym_pozor", "tym_plan", "dolozka"),
 }
 
 
 # Druhy zpráv, které mají šablony skladby (genetická zpráva má vlastní pevnou podobu).
-TEMPLATE_KINDS = (TESTING, PERIOD)
-KIND_LABELS = {TESTING: "Zpráva z testovacího dne", PERIOD: "Souhrn za období"}
+TEMPLATE_KINDS = (TESTING, PERIOD, TEAM)
+KIND_LABELS = {TESTING: "Zpráva z testovacího dne", PERIOD: "Souhrn za období",
+               TEAM: "Týmová zpráva pro trenéra"}
+# čtenáři, pro které má druh zprávy šablony (týmová zpráva je jen pro trenéra)
+KIND_AUDIENCES = {TEAM: ("trener",)}
 
 
 def _preset(*entries) -> list[dict]:
@@ -374,7 +409,16 @@ def _presets_period() -> list[tuple[str, str, list[dict]]]:
     ]
 
 
-PRESETS = {TESTING: _presets_testing, PERIOD: _presets_period}
+def _presets_team() -> list[tuple[str, str, list[dict]]]:
+    return [
+        ("vychozi", "Úplná týmová zpráva", _preset(*DEFAULTS[TEAM])),
+        ("strucne", "Stručně – hlavní zprávy, tabulka, na koho se zaměřit", _preset(
+            "tym_hlavicka", "hlavni_zpravy", "souhrn", ("tym_tabulka", {"vysvetlivky": False}),
+            "tym_pozor", "dolozka")),
+    ]
+
+
+PRESETS = {TESTING: _presets_testing, PERIOD: _presets_period, TEAM: _presets_team}
 
 
 def presets(kind: str) -> list[tuple[str, str]]:
@@ -516,6 +560,8 @@ def composition_of(report) -> list[dict]:
 
 
 def report_kind(report) -> str:
+    if getattr(report, "is_team", False):
+        return TEAM
     return PERIOD if getattr(report, "is_period", False) else TESTING
 
 
@@ -535,6 +581,8 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("goals"))
     if key == "obdobi_doporuceni":
         return bool(context.get("period_recommendations"))
+    if key == "tym_plan":
+        return bool((context.get("data") or {}).get("plan"))
     return True
 
 
@@ -545,7 +593,7 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
-SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile"}
+SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan"}
 
 
 def _data_functions() -> dict:
@@ -555,7 +603,8 @@ def _data_functions() -> dict:
             "vlastni_graf": block_data.custom_chart, "pripravenost": block_data.readiness,
             "skupina": block_data.group_position, "kvalita": block_data.quality,
             "akcni_plan": block_data.action_plan, "jak_test_probiha": block_data.test_descriptions,
-            "qr": block_data.qr, "text": block_data.free_text}
+            "qr": block_data.qr, "text": block_data.free_text,
+            "tym_rozlozeni": block_data.team_distribution}
 
 
 # proč nový blok v této zprávě nemá obsah – do skladatele
@@ -571,6 +620,7 @@ EMPTY_NOTES = {
     "qr": "Jen zpráva pro sportovce nebo trenéra a jen s veřejnou adresou aplikace "
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
+    "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
 }
 
 
@@ -802,7 +852,7 @@ def facts_signature(composition, kind: str = TESTING) -> str:
     import json
 
     composition = normalize(composition, kind) if composition else default_composition(kind)
-    keys = PERIOD_FILTERED_FACTS if kind == PERIOD else FILTERED_FACTS
+    keys = {PERIOD: PERIOD_FILTERED_FACTS, TEAM: ()}.get(kind, FILTERED_FACTS)
     kept = sorted(filter_facts(dict.fromkeys(keys, True), composition, kind=kind))
     on = {e["blok"]: e for e in composition if e["zap"]}
     extra = []

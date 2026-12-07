@@ -44,7 +44,7 @@
   {% if sample %}
     <div class="skladba-nahled">
       <iframe src="{{ preview_url }}" title="Náhled šablony na posledním testovacím dni" class="card" loading="lazy"></iframe>
-      <p class="text-xs text-muted mt-1">{% if kind == "obdobi" %}Náhled na souhrnu za posledních 12 měsíců do posledního testovacího dne{% else %}Náhled na posledním testovacím dni{% endif %}{% if sport %} sportu{% endif %}; souhrn napíše model až u skutečné zprávy. Náhled ukazuje uloženou šablonu.</p>
+      <p class="text-xs text-muted mt-1">{% if kind == "obdobi" %}Náhled na souhrnu za posledních 12 měsíců do posledního testovacího dne{% elif kind == "tym" %}Náhled na první skupině za posledních 90 dnů (všichni sportovci skupiny, ne jen sdílející){% else %}Náhled na posledním testovacím dni{% endif %}{% if sport %} sportu{% endif %}; souhrn napíše model až u skutečné zprávy. Náhled ukazuje uloženou šablonu.</p>
     </div>
   {% else %}
     <p class="text-sm text-muted">Náhled se ukáže, až bude {% if sport %}u sportu{% endif %} první testovací den.</p>

@@ -1,0 +1,27 @@
+{# Přehled týmu: sportovci × klíčové ukazatele – poslední hodnota v období a změna proti minulému měření (MDC). #}
+{% load bloky %}
+<h2>{{ b.cislo }}. Přehled týmu</h2>
+{% if data.sloupce %}
+  <table class="vysledky tym">
+    <thead>
+      <tr><th style="width:22%">Sportovec</th>
+        {% for c in data.sloupce %}<th class="cislo" style="text-align:right">{{ c.nazev }}{% if c.upresneni %}<br><span class="upresneni">{{ c.upresneni }}</span>{% endif %}{% if c.jednotka %} <span class="pokusy">[{{ c.jednotka }}]</span>{% endif %}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in data.radky %}
+      <tr{% if not r.v_obdobi %} class="tlumene"{% endif %}>
+        <td>{{ r|jmeno:jmena }}{% if not r.v_obdobi %}<br><span class="pokusy">v období neměřeno</span>{% endif %}</td>
+        {% for cell in r.bunky %}
+          <td class="cislo{% if b.volby.postaveni and cell.tier %} tym-{{ cell.tier }}{% endif %}">{% if cell %}{% if cell.v_obdobi %}{{ cell.hodnota }}{% if cell.zmena %}<br><span class="posouzeni {{ cell.druh }}">{% if cell.druh == "better" %}↑{% elif cell.druh == "worse" %}↓{% elif cell.druh == "noise" %}≈{% endif %} {{ cell.zmena }}</span>{% endif %}{% else %}<span class="pokusy">{{ cell.hodnota }} ({{ cell.datum }})</span>{% endif %}{% else %}—{% endif %}</td>
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if b.volby.vysvetlivky %}
+    <p class="vysvetlivka">Hodnota = poslední měření do konce období; pod ní změna proti minulému měření téhož sportovce: ↑ zlepšení a ↓ zhoršení přesahují chybu měření (MDC), ≈ je v pásmu chyby měření. Šedě hodnota změřená před obdobím (s datem).{% if b.volby.postaveni %} Podbarvení = postavení v týmu (o víc než 1 SD lépe nebo hůře než průměr týmu; jen od 4 hodnot).{% endif %}</p>
+  {% endif %}
+{% else %}
+  <p class="prazdne">Skupina nemá klíčové ukazatele (baterie testů bez klíčových ukazatelů).</p>
+{% endif %}

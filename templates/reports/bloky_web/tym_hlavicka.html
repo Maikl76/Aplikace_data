@@ -1,0 +1,7 @@
+{# Hlavička živé verze týmové zprávy: skupina, trenér, období, počty a testy. #}
+<header class="zz-hero">
+  <div class="zz-eyebrow">{{ report.report_number }} · {{ report.audience_for }}</div>
+  <h1 class="zz-titul">{{ report.title }}</h1>
+  <p class="zz-meta">{{ data.skupina|default:report.group_label }} · trenér {{ coach_name }} · {{ data.od }} – {{ data.do }} · výsledky sdílí {{ data.sportovcu }}, měření v období má {{ data.mereno }}</p>
+  {% if data.testy %}<div class="zz-stitky">{% for name in data.testy %}<span class="zz-stitek">{{ name }}</span>{% endfor %}</div>{% endif %}
+</header>

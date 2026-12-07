@@ -1,0 +1,16 @@
+{# Na koho se zaměřit: skutečné zhoršení (nad MDC) a kdo v období chyběl. #}
+{% load bloky %}
+<h2>{{ b.cislo }}. Na koho se zaměřit</h2>
+{% if data.pozor %}
+  <table class="vysledky">
+    <thead><tr><th style="width:30%">Sportovec</th><th>Skutečné zhoršení proti minulému měření</th></tr></thead>
+    <tbody>
+    {% for p in data.pozor %}<tr><td>{{ p|jmeno:jmena }}</td><td class="posouzeni worse">{{ p.zhorseni|join:"; " }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="prazdne">Nikdo z týmu se v období nezhoršil nad chybu měření.</p>
+{% endif %}
+{% if data.chybi %}
+  <p class="vysvetlivka"><strong>V období neměřeno:</strong> {% for p in data.chybi %}{{ p|jmeno:jmena }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}

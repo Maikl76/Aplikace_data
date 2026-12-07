@@ -41,6 +41,22 @@
   {% endfor %}
 </div>
 
+{% if team_reports %}
+  <h2 class="eyebrow mb-2" id="tymove-zpravy">Týmové zprávy</h2>
+  <div class="grid sm:grid-cols-2 gap-3 mb-8">
+    {% for r in team_reports %}
+      <a href="{% url 'coach_team_report' r.pk %}" class="card p-4 flex items-center gap-3 hover:opacity-90">
+        <span class="avatar w-10 h-10">{% icon "users" "w-5 h-5" %}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block font-medium truncate">{{ r.group_label }}</span>
+          <span class="block text-xs text-muted">{{ r.report_number }} · období {{ r.period_text }} · vydáno {{ r.released_at|date:"d.m.Y" }}</span>
+        </span>
+        <span class="text-muted">{% icon "chevron-right" "w-4 h-4" %}</span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+
 {% for t in tables %}
   <div class="flex items-baseline justify-between mb-2">
     <h2 class="eyebrow" {% if forloop.first %}id="prehled"{% endif %}>Přehled: {{ t.battery.label }}</h2>

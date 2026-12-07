@@ -3,7 +3,7 @@
 {% block title %}Živá verze {{ report.report_number }} – FTVS{% endblock %}
 {% block content %}
 <div class="zz-lista">
-  <a href="{% url 'report_detail' report.pk %}" class="btn btn-sm">Zpět na zprávu</a>
+  <a href="{% if back_url %}{{ back_url }}{% else %}{% url 'report_detail' report.pk %}{% endif %}" class="btn btn-sm">Zpět na zprávu</a>
   <span class="text-sm text-muted">Takhle zprávu uvidí {% if report.audience == "trener" %}trenér{% else %}sportovec{% endif %} v portálu{% if report.is_editable %} – koncept, po vydání se zmrazí{% endif %}.</span>
 </div>
 {{ obsah }}

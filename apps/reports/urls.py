@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import team_views, views
 
 urlpatterns = [
     path("", views.report_list, name="report_list"),
@@ -23,4 +23,12 @@ urlpatterns = [
     path("<int:pk>/smazat/", views.report_delete, name="report_delete"),
     path("<int:pk>/stahnout-z-obehu/", views.report_withdraw, name="report_withdraw"),
     path("<int:pk>/pdf/", views.report_pdf, name="report_pdf"),
+    # týmová zpráva pro trenéra
+    path("tymove/nova/", team_views.team_report_create, name="team_report_create"),
+    path("tymove/<int:pk>/", team_views.team_report_detail, name="team_report_detail"),
+    path("tymove/<int:pk>/skladba/", team_views.team_report_compose, name="team_report_compose"),
+    path("tymove/<int:pk>/nahled/", team_views.team_report_preview, name="team_report_preview"),
+    path("tymove/<int:pk>/vydat/", team_views.team_report_release, name="team_report_release"),
+    path("tymove/<int:pk>/stahnout-z-obehu/", team_views.team_report_withdraw,
+         name="team_report_withdraw"),
 ]

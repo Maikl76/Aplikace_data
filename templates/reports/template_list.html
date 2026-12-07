@@ -13,7 +13,7 @@
   <div class="card overflow-x-auto mb-4">
     <div class="px-4 pt-4 pb-2"><h2 class="card-title">{{ section.label }}</h2></div>
     <table class="table text-sm">
-      <thead><tr><th style="width: 26%">Sport nebo zaměření</th>{% for a, label in audiences %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th style="width: 26%">Sport nebo zaměření</th>{% for a, label in section.audiences %}<th>{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for row in section.rows %}
           <tr>

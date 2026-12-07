@@ -148,6 +148,32 @@
   </details>
   {% endif %}
 
+  {% if team_report %}
+  <section class="card mt-4 p-4" id="tymova-zprava">
+    <h2 class="card-title">Týmová zpráva pro trenéra</h2>
+    <p class="text-sm text-2 mt-1 max-w-3xl">Zpráva o skupině za období pro jednoho trenéra – jen se sportovci, kteří s ním výsledky sdílejí: hlavní zprávy týmu, přehled sportovců s posouzením změn proti chybě měření, rozložení týmu, na koho se zaměřit a další testování. Trenér ji uvidí v portálu; jména jen svých sdílených sportovců.</p>
+    {% if team_report.coaches %}
+      {% if team_report.may_draft %}
+        <form method="post" action="{% url 'team_report_create' %}" class="flex flex-wrap items-end gap-2 mt-3" data-jednou="Sestavuji…">{% csrf_token %}
+          <input type="hidden" name="baterie" value="{{ battery.pk }}">
+          <label class="block"><span class="text-xs text-2">trenér</span>
+            <select name="trener" class="input mt-1 text-sm py-1.5 w-auto">{% for coach, n in team_report.coaches %}<option value="{{ coach.pk }}">{{ coach.get_full_name|default:coach.get_username }} – sdílí {{ n }}</option>{% endfor %}</select></label>
+          <label class="block"><span class="text-xs text-2">od</span><input type="date" name="od" value="{{ team_report.od|date:'Y-m-d' }}" required class="input mt-1 text-sm py-1.5" style="width: 11rem"></label>
+          <label class="block"><span class="text-xs text-2">do</span><input type="date" name="do" value="{{ team_report.do|date:'Y-m-d' }}" required class="input mt-1 text-sm py-1.5" style="width: 11rem"></label>
+          <button class="btn btn-sm btn-primary mb-0.5">{% icon "file" %}Sestavit koncept</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p class="text-sm text-muted mt-2">Se žádným trenérem zatím nikdo ze skupiny výsledky nesdílí.</p>
+    {% endif %}
+    {% if team_report.recent %}
+      <ul class="mt-3 text-sm space-y-1">
+        {% for r in team_report.recent %}<li><a class="link" href="{% url 'team_report_detail' r.pk %}">{{ r.report_number }}</a> · {{ r.coach.get_full_name|default:r.coach.get_username }} · {{ r.period_text }} · <span class="text-muted">{{ r.get_status_display }}</span></li>{% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <script>
     (function () {
       var tabulka = document.getElementById("tym");
