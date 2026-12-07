@@ -246,9 +246,13 @@ def verify_numbers(text: str, findings, facts: dict | None = None) -> list[str]:
     Pojistka pro text, který píše jazykový model. Vrací seznam nepodložených
     čísel – prázdný seznam znamená, že je text v pořádku.
     """
-    allowed = allowed_numbers(findings, facts)
+    return unsupported_in(text, allowed_numbers(findings, facts))
+
+
+def unsupported_in(text: str, allowed: set) -> list[str]:
+    """Čísla v textu, která v množině povolených čísel nejsou (viz allowed_numbers)."""
     problems = []
-    for raw in NUMBER.findall(text):
+    for raw in NUMBER.findall(text or ""):
         value = float(raw.replace("−", "-").replace(",", "."))
         if round(value, 4) in allowed or round(abs(value), 4) in allowed:
             continue

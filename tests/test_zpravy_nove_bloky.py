@@ -276,3 +276,14 @@ def test_predvolby_pouzivaji_nove_bloky():
     assert {"akcni_plan", "jak_test_probiha", "qr"} <= set(athlete)
     assert {"pripravenost", "skupina", "akcni_plan"} <= set(coach)
     assert "kvalita" in [e["blok"] for e in blocks.preset(blocks.TESTING, "lekar")]
+
+
+def test_profil_s_mene_nez_tremi_ukazateli_jako_pruhy_s_vlastni_vysvetlivkou(lab):
+    Norm.objects.exclude(metric__code="cmj_height").delete()
+    report = _report(lab, "hlavicka", "profil")
+    block, _ = _block(report, "profil")
+    assert len(block["data"]["axes"]) == 1 and not block["data"]["radar"]
+    html = services.render_html(report)
+    profil = html.split("Profil sportovce</h2>")[1].split("</figure>")[0]
+    assert "<polygon" not in profil and "Poloha tečky na pruhu" in profil
+    assert "vpravo = lepší" in profil and "mezikruží" not in profil

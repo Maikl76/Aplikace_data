@@ -87,6 +87,18 @@
             {% if report.llm_model and report.llm_model != "šablona" %}napsal model {{ report.llm_model }}{% else %}sestavila šablona{% endif %}{% if report.summary_edited %} · upraveno diagnostikem{% endif %}
           </span>
         </div>
+        {% if summary_outdated %}
+          <div class="mb-2 p-3 rounded-lg text-sm" style="background: var(--warn-soft)">
+            <strong>Souhrn je ze starší skladby.</strong> Skladba zprávy se od napsání souhrnu změnila, takže souhrn vznikl z jiných faktů (třeba i z částí, které jsou teď skryté). Nechte souhrn sestavit znovu, nebo ho upravte a uložte.
+            {% if model_choices %}
+              <button type="submit" formaction="{% url 'report_rewrite' report.pk %}" class="btn btn-sm ml-1" data-jednou="Model píše souhrn…"
+                      onclick="return confirm('Napsat souhrn znovu podle dnešní skladby? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "edit" %}Napsat znovu podle skladby</button>
+            {% else %}
+              <button type="submit" formaction="{% url 'report_rewrite' report.pk %}" name="sablona" value="1" class="btn btn-sm ml-1" data-jednou="Sestavuji…"
+                      onclick="return confirm('Sestavit souhrn znovu šablonou podle dnešní skladby? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "undo" %}Sestavit znovu šablonou</button>
+            {% endif %}
+          </div>
+        {% endif %}
         <textarea name="summary" rows="12"
                   class="input text-sm leading-relaxed"
                   >{{ report.summary }}</textarea>

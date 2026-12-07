@@ -3,6 +3,7 @@
 <figure>{{ b.data.svg }}
   <figcaption>Šedý pruh = prostřední polovina sportovců skupiny (P25–P75), svislá čárka = medián, tečka = sportovec. Ukazuje jen souhrn skupiny laboratoře – žádné jednotlivé sportovce; skupina menší než minimum pracoviště se nepočítá.</figcaption>
 </figure>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
 <table class="vysledky">
   <thead><tr><th style="width:30%">Ukazatel</th><th class="cislo" style="text-align:right">Hodnota</th><th class="cislo" style="text-align:right">Skupina P25–P75</th><th class="cislo" style="text-align:right">Medián</th><th>Postavení</th><th>Skupina</th></tr></thead>
   <tbody>

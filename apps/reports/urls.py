@@ -15,6 +15,7 @@ urlpatterns = [
     path("<int:pk>/navrh-doporuceni/", views.report_suggest, name="report_suggest"),
     path("<int:pk>/nahled/", views.report_preview, name="report_preview"),
     path("<int:pk>/skladba/", views.report_compose, name="report_compose"),
+    path("<int:pk>/skladba/navrh/", views.report_proposal_status, name="report_proposal_status"),
     path("<int:pk>/vydat/", views.report_release, name="report_release"),
     path("<int:pk>/predat/", views.report_deliver, name="report_deliver"),
     path("<int:pk>/upozornit/", views.report_notify, name="report_notify"),

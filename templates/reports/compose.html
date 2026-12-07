@@ -16,6 +16,12 @@
   <div class="card px-4 py-3 mb-4 text-sm">{% if report.is_writing %}Model právě píše souhrn – skladbu upravíte, až dopíše.{% else %}Zpráva je vydaná – skladba je, jak byla při vydání. Změnu udělá nová verze zprávy.{% endif %}</div>
 {% endif %}
 
+{% if summary_outdated %}
+  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn vznikl ze starší skladby – model tehdy dostal jiná fakta (třeba bez skrytých částí nebo s jiným akčním plánem). <a class="link" href="{% url 'report_detail' report.pk %}#souhrn">Na stránce zprávy</a> ho nechte napsat znovu, nebo upravte.</div>
+{% endif %}
+
+{% include "reports/_navrh_skladby.html" %}
+
 <div class="skladba-mrizka">
   <form method="post" data-skladba data-jednou="Ukládám…">{% csrf_token %}
     {% include "reports/_skladba_radky.html" %}

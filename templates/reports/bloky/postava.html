@@ -1,5 +1,6 @@
 {# Postava a stranové rozdíly – volby: postava, graf a tabulka asymetrií. #}
 <h2>{{ b.cislo }}. Postava a stranové rozdíly</h2>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
 {% if postava.layers and b.volby.postava %}
   <p class="vysvetlivka" style="margin-top:0; break-after:avoid">Na postavě jsou jen ukazatele s místem na těle (končetiny po stranách, ramena, záda, segmenty složení těla) – celkové ukazatele jsou v tabulkách a grafech výše. Pohled zezadu: levá strana je vlevo. Postava je jen ilustrace a podle čísel se nemění; posouzení nese barva i popisek.</p>
   <div class="grafy postava">

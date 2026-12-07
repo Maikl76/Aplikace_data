@@ -14,6 +14,12 @@ auditovatelně a vždy stejně.
 minulému měření, asymetrie, doporučení z pravidel, citace) a z nich
 sestaví souvislý český souhrn s celkovým zhodnocením.
 
+**Navrhuje skladbu zprávy.** Ve skladateli zprávy umí navrhnout, které bloky
+dát do zprávy pro konkrétního sportovce a čtenáře, v jakém pořadí a s jakým
+nastavením – u každého bloku s důvodem – a jednu větu pod každý graf.
+Skladbu mění až metodik přijetím návrhu; bloky, volby i čísla ve větách
+pod grafy aplikace před tím zkontroluje (viz `docs/zpravy.md`).
+
 **Pojistky:**
 
 - Text se po vygenerování strojově zkontroluje: **každé číslo v něm musí

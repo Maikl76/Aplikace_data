@@ -172,6 +172,7 @@ def report_detail(request, pk):
         "composition_text": ("" if report.is_genetic or report.is_period
                              else ", ".join(b["typ"].label for b in context.get("blocks", [])
                                             if b["blok"] not in ("hlavicka", "dolozka"))),
+        "summary_outdated": services.summary_outdated(report),
         # živá verze pro portál: koncept (vykreslí se teď) nebo zmrazená při vydání
         "live_version": (not (report.is_genetic or report.is_period)
                          and report.audience != Audience.CLINICIAN
@@ -230,6 +231,8 @@ def report_compose(request, pk):
             messages.error(request, "Model právě píše souhrn – skladbu upravte, až dopíše.")
             return redirect("report_compose", pk=pk)
         action = request.POST.get("akce", "ulozit")
+        if action.startswith("navrh"):
+            return _proposal_action(request, report, action)
         source = report.composition_source
         if action == "vychozi":
             new, source = blocks.composition_for(report.organization, kind, report.audience,
@@ -257,17 +260,82 @@ def report_compose(request, pk):
                              if action != "vychozi" else f"Vrácena skladba: {source}.")
             for warning in blocks.mentions_hidden(report, context):
                 messages.warning(request, warning)
+            from . import proposal
+
+            for label, numbers in proposal.caption_problems(new, report, context):
+                messages.warning(request, f"{label}: věta pod grafem obsahuje čísla, která nejsou "
+                                          f"ve výsledcích ({', '.join(numbers)}) – zkontrolujte ji.")
             return redirect(reverse("report_compose", args=[pk]))
     present = {e["blok"] for e in composition}
     library = [(group, [b for b in items if b.multiple or b.key not in present])
                for group, items in blocks.library(kind)]
+    from . import proposal
+
     return render(request, "reports/compose.html", {
         "report": report, "subject": report.subject, "session": report.session,
         "rows": _compose_rows(composition, context, report=report, missing=missing),
         "library": [(g, items) for g, items in library if items],
         "editable": report.is_editable and not report.is_writing,
         "may_open": services.may_open(report, request.user),
+        "proposal": proposal.for_page(report, context),
+        "proposal_allowed": (report.is_editable and not report.is_writing and llm.is_enabled()
+                             and report.session_id is not None),
+        "summary_outdated": services.summary_outdated(report),
     })
+
+
+def _proposal_action(request, report, action):
+    """Návrh skladby od modelu: požádat, přijmout, zahodit (skladbu mění jen přijetí)."""
+    from . import blocks, proposal
+
+    url = reverse("report_compose", args=[report.pk])
+    try:
+        if action == "navrhnout":
+            proposal.start(report, user=request.user)
+        elif action == "navrh_prijmout":
+            new = proposal.accept(report, user=request.user)
+        elif action == "navrh_zahodit":
+            proposal.discard(report, user=request.user)
+        else:
+            return redirect(url)
+    except services.ReportError as exc:
+        messages.error(request, str(exc))
+        return redirect(url)
+    data = report.composition_proposal or {}
+    if action == "navrhnout":
+        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+               navrh_skladby=data.get("model", ""))
+        if data.get("stav") == proposal.FAILED:
+            messages.error(request, f"Návrh se nepovedl: {data.get('chyba', '')}")
+        elif data.get("stav") == proposal.DONE:
+            messages.success(request, "Model navrhl skladbu – projděte důvody a návrh přijměte, "
+                                      "nebo zahoďte.")
+        else:
+            messages.info(request, "Model navrhuje skladbu. Stránku můžete zavřít – návrh se "
+                                   "objeví, až model skončí. Skladba se nezmění, dokud ho "
+                                   "nepřijmete.")
+    elif action == "navrh_prijmout":
+        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+               skladba=blocks.summary_text(new), prijat_navrh=data.get("model", ""))
+        messages.success(request, "Návrh přijat – skladbu můžete dál upravovat jako každou jinou.")
+    else:
+        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+               zahozen_navrh=data.get("model", ""))
+        messages.info(request, "Návrh zahozen – skladba zůstala, jak byla.")
+    return redirect(url)
+
+
+@login_required
+def report_proposal_status(request, pk):
+    """Stav návrhu skladby (HTMX dotaz každých pár sekund); hotovo = obnovit stránku."""
+    from . import proposal
+
+    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
+    if not proposal.is_running(report):
+        response = HttpResponse("")
+        response["HX-Refresh"] = "true"
+        return response
+    return HttpResponse(proposal.elapsed(report))
 
 
 @login_required
@@ -669,14 +737,24 @@ def report_rewrite(request, pk):
     if request.method != "POST":
         return redirect("report_detail", pk=pk)
     model = request.POST.get("model", "").strip()
+    template = bool(request.POST.get("sablona"))
     try:
         if "summary" in request.POST and report.is_editable and not report.is_writing:
             services.save_edits(report, summary=request.POST["summary"],
                                 custom_note=request.POST.get("custom_note", ""),
                                 show_name=_show_name(request))
-        services.rewrite_summary(report, model=model if model and is_offered(model) else None)
+        if template:
+            services.rebuild_summary(report)
+        else:
+            services.rewrite_summary(report, model=model if model and is_offered(model) else None)
     except services.ReportError as exc:
         messages.error(request, str(exc))
+        return redirect("report_detail", pk=pk)
+    if template:
+        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
+               souhrn_sablonou=True)
+        messages.success(request, "Souhrn sestaven znovu šablonou podle dnešní skladby. "
+                                  "Předchozí text je v historii zprávy.")
         return redirect("report_detail", pk=pk)
     record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
            prepsat_modelem=report.writing_model)

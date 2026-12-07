@@ -218,8 +218,9 @@ def profile(report, context, volby) -> dict | None:
     axes = profile_axes(_primary_rows(context), against=against, report=report, context=context)
     if not axes:
         return None
-    chart = (svg.radar_svg(axes) if len(axes) >= 3 else svg.percentile_bars_svg(axes))
-    return {"axes": axes, "svg": chart, "skupina": against == "skupina"}
+    radar = len(axes) >= 3
+    chart = svg.radar_svg(axes) if radar else svg.percentile_bars_svg(axes)
+    return {"axes": axes, "svg": chart, "skupina": against == "skupina", "radar": radar}
 
 
 # --- vlastní graf --------------------------------------------------------------------

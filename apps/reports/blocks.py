@@ -117,6 +117,21 @@ def _t(name: str) -> str:
     return f"reports/bloky/{name}.html"
 
 
+def _caption(*, above: bool = False) -> Option:
+    """
+    Věta ke grafu – napíše ji model v návrhu skladby (s kontrolou čísel), nebo metodik.
+    U bloku s více grafy (vývoj, postava) stojí nad grafy, jinak pod grafem.
+    """
+    if above:
+        return Option("popisek", "Věta ke grafům", kind="longtext", default="",
+                      help="Jedna věta pro čtenáře nad grafy bloku: co je na nich nejdůležitější. "
+                           "Navrhne ji model v návrhu skladby (jen s čísly z výsledků), nebo ji "
+                           "napíšete sami.")
+    return Option("popisek", "Věta pod grafem", kind="longtext", default="",
+                  help="Jedna věta pro čtenáře: co je na grafu nejdůležitější. Navrhne ji model "
+                       "v návrhu skladby (jen s čísly z výsledků), nebo ji napíšete sami.")
+
+
 BLOCKS: dict[str, BlockType] = {}
 
 
@@ -149,14 +164,16 @@ register(BlockType(
     options=(Option("tabulka", "Tabulka dlouhodobých srovnání"),
              Option("cile", "Cíle"),
              Option("grafy", "Grafy vývoje"),
-             Option("max_grafu", "Nejvýš grafů", kind="int", default=8, min=1, max=12))))
+             Option("max_grafu", "Nejvýš grafů", kind="int", default=8, min=1, max=12),
+             _caption(above=True))))
 register(BlockType(
     "postava", "Postava a stranové rozdíly", "Tělo",
     "Postava se změnami, stranami a složením těla; graf a tabulka asymetrií.",
     _t("postava"),
     options=(Option("postava", "Postava"),
              Option("asymetrie_graf", "Graf asymetrií"),
-             Option("asymetrie_tabulka", "Tabulka asymetrií"))))
+             Option("asymetrie_tabulka", "Tabulka asymetrií"),
+             _caption(above=True))))
 register(BlockType(
     "nalezy", "Nálezy", "Hodnocení",
     "Nálezy z pravidel laboratoře a nálezy bez doporučení (kontraindikace).",
@@ -195,7 +212,8 @@ register(BlockType(
     _t("profil"), new=True,
     options=(Option("srovnani", "Srovnat", kind="choice", default="norma",
                     choices=(("norma", "s normou (percentily)"),
-                             ("skupina", "se skupinou – interní reference (čtvrtiny)"))),)))
+                             ("skupina", "se skupinou – interní reference (čtvrtiny)"))),
+             _caption())))
 register(BlockType(
     "kvalita", "Kvalita měření", "Výsledky",
     "Počet pokusů, neplatné pokusy a shoda pokusů (rozptyl) u klíčových ukazatelů.",
@@ -211,7 +229,7 @@ register(BlockType(
     "skupina", "Postavení ve skupině", "Hodnocení",
     "Kde sportovec leží ve své skupině (interní reference): prostřední polovina skupiny, "
     "medián a počet – nikdy jednotliví sportovci.",
-    _t("skupina"), new=True))
+    _t("skupina"), new=True, options=(_caption(),)))
 register(BlockType(
     "akcni_plan", "Akční plán", "Hodnocení",
     "Co dělat do dalšího testování: termín, na co se zaměřit, doporučení a plnění minulých.",
@@ -245,13 +263,20 @@ register(BlockType(
              Option("srovnani", "Srovnat", kind="choice", default="norma",
                     choices=(("norma", "s normou"), ("vychozi", "s výchozím měřením"),
                              ("skupina", "se skupinou (u profilu)"), ("nic", "bez srovnání"))),
-             Option("popis", "Popisek pod grafem (napíšete sami)", kind="longtext", default=""))))
+             Option("popis", "Věta pod grafem", kind="longtext", default="",
+                    help="Napíšete sami, nebo ji navrhne model v návrhu skladby (jen s čísly "
+                         "z výsledků)."))))
 register(BlockType(
     "text", "Vlastní text", "Volné",
     "Odstavec s vlastním nadpisem – poznámka metodika, kontext sezóny, vysvětlení.",
     _t("text"), multiple=True, new=True,
     options=(Option("nadpis", "Nadpis", kind="text", default="Poznámka"),
              Option("text", "Text", kind="longtext", default=""))))
+
+
+# Bloky s grafem a volba, do které patří věta pod graf (návrh modelu nebo metodik).
+CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skupina": "popisek",
+            "vlastni_graf": "popis"}
 
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
@@ -494,7 +519,7 @@ def block_content(entry: dict, report, context: dict):
     if function is None:
         return has_content(entry["blok"], context)
     cache = context.setdefault("_data_bloku", {})
-    key = (entry["id"], repr(sorted(entry["volby"].items())))
+    key = (entry["id"], entry["blok"], repr(sorted(entry["volby"].items())))
     if key not in cache:
         cache[key] = function(report, context, entry["volby"])
     return cache[key]
@@ -679,6 +704,34 @@ def _add_new_facts(out: dict, on: dict, session) -> None:
         day = session.date + timedelta(weeks=weeks)
         out["dalsi_testovani"] = {"do": f"{day.day}. {day.month}. {day.year}",
                                   "za_tydnu": weeks}
+
+
+# klíče faktů, které skladba může odebrat (filter_facts)
+FILTERED_FACTS = ("nalezy", "nalezy_bez_doporuceni", "doporuceni_z_pravidel",
+                  "doporuceni_z_minula", "vyvoj", "cile", "asymetrie", "podminky")
+
+
+def facts_signature(composition) -> str:
+    """
+    Otisk toho, co ze skladby určuje fakta pro souhrn (filter_facts a fakta nových
+    bloků). Souhrn napsaný z jiného otisku dostal jiná fakta – metodik ho má nechat
+    napsat znovu. Pořadí bloků, grafy, popisky ani volby tabulek otisk nemění.
+    """
+    import hashlib
+    import json
+
+    composition = normalize(composition) if composition else default_composition()
+    kept = sorted(filter_facts(dict.fromkeys(FILTERED_FACTS, True), composition))
+    on = {e["blok"]: e for e in composition if e["zap"]}
+    extra = []
+    ready = on.get("pripravenost")
+    if ready is not None and ready["volby"].get("semafor", True):
+        extra.append("pripravenost")
+    plan = on.get("akcni_plan")
+    if plan is not None and int(plan["volby"].get("tydnu") or 0):
+        extra.append(f"dalsi_testovani:{plan['volby']['tydnu']}")
+    raw = json.dumps([kept, extra], ensure_ascii=False)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def summary_text(composition: list[dict]) -> str:

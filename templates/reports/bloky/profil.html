@@ -1,8 +1,9 @@
 {# Profil sportovce – paprskový graf klíčových ukazatelů v percentilech normy, nebo čtvrtinách skupiny. #}
 <h2>{{ b.cislo }}. Profil sportovce</h2>
 <figure>{{ b.data.svg }}
-  <figcaption>Vzdálenost od středu = postavení {% if b.data.skupina %}ve skupině sportovce (střed čtvrtiny, ve které hodnota leží){% else %}v percentilech normy{% endif %}; vně = lepší, u ukazatelů „čím méně, tím lépe“ obráceně. Šedé mezikruží = prostřední polovina srovnávací skupiny (P25–P75). Ukazatele bez žádoucího směru (hmotnost) v profilu nejsou.</figcaption>
+  <figcaption>{% if b.data.radar %}Vzdálenost od středu{% else %}Poloha tečky na pruhu{% endif %} = postavení {% if b.data.skupina %}ve skupině sportovce (střed čtvrtiny, ve které hodnota leží){% else %}v percentilech normy{% endif %}; {% if b.data.radar %}vně{% else %}vpravo{% endif %} = lepší, u ukazatelů „čím méně, tím lépe“ obráceně. {% if b.data.radar %}Šedé mezikruží{% else %}Šedé pásmo{% endif %} = prostřední polovina srovnávací skupiny (P25–P75). Ukazatele bez žádoucího směru (hmotnost) v profilu nejsou.</figcaption>
 </figure>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
 <table class="vysledky">
   <thead><tr><th style="width:38%">Ukazatel</th><th class="cislo" style="text-align:right">Hodnota</th><th>Postavení</th><th>Srovnání</th></tr></thead>
   <tbody>

@@ -1,5 +1,6 @@
 {# Vývoj v čase – volby: tabulka srovnání, cíle, grafy (nejvýš max_grafu). #}
 <h2>{{ b.cislo }}. Vývoj v čase</h2>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
 {% load bloky %}
 {% if long_term and b.volby.tabulka %}
   <table class="vysledky">

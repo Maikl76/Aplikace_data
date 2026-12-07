@@ -151,6 +151,16 @@ class Report(OrgScopedModel):
     rendered_web = models.TextField(
         "živá verze při vydání", blank=True,
         help_text="Webová podoba pro portál (telefon, interaktivní grafy) zmrazená při vydání.")
+    # Návrh skladby od modelu (bloky, důvody, věty pod grafy) a jak o něm metodik rozhodl.
+    # Skladbu sám nemění – změní ji až přijetí (proposal.accept).
+    composition_proposal = models.JSONField(
+        "návrh skladby od modelu", null=True, blank=True,
+        help_text="Poslední návrh skladby od jazykového modelu: bloky, důvody, věty pod grafy "
+                  "a jak o něm metodik rozhodl.")
+    summary_skladba = models.CharField(
+        "skladba při psaní souhrnu", max_length=32, blank=True,
+        help_text="Otisk částí skladby, které určují fakta pro souhrn (blocks.facts_signature). "
+                  "Když se liší od dnešní skladby, souhrn vznikl z jiných faktů.")
     # Nálezy, doporučení a citace, jak byly při vydání. Detail zprávy je
     # ukazuje odsud – ne přepočítané podle dnešních pravidel a knihovny.
     snapshot = models.JSONField("nálezy a citace při vydání", null=True, blank=True)

@@ -50,9 +50,18 @@ u něj napíše proč.
 Model píše souhrn jen z bloků, které ve zprávě jsou: skryté nálezy,
 doporučení, vývoj, cíle, asymetrie nebo podmínky dne nedostane, a kontrola
 čísel proto číslo ze skryté části do textu nepustí. Nové bloky přidají svá
-fakta (semafor dne, termín dalšího testování). Když se skladba změní až po
-napsání souhrnu, nechte souhrn napsat znovu – model dostane fakta podle nové
-skladby.
+fakta (semafor dne, termín dalšího testování).
+
+**Souhrn ze starší skladby.** Aplikace si u souhrnu pamatuje, z jaké skladby
+vznikl (jen to, co mění fakta pro model – zapnuté nálezy, doporučení, vývoj,
+cíle, asymetrie, podmínky dne, semafor, termín akčního plánu; pořadí bloků,
+grafy ani věty pod grafy ne). Když se skladba potom změní tak, že by model
+dostal jiná fakta, stránka zprávy i skladatel upozorní „Souhrn je ze starší
+skladby“. Stránka zprávy nabídne **Napsat znovu podle skladby** (model), bez
+zapnutého modelu – třeba na serveru, kde model neběží – **Sestavit znovu
+šablonou** (souhrn ze šablony podle dnešní skladby, s kontrolou čísel).
+Dosavadní text v obou případech zůstane v historii zprávy. Upozornění zmizí,
+když se souhrn sestaví znovu, nebo když ho metodik sám upraví a uloží.
 
 ## Skladba u konkrétní zprávy
 
@@ -76,6 +85,45 @@ Pojistky:
   verze, která skladbu převezme.
 
 Skladbu upravuje, kdo smí tvořit koncepty zpráv (oprávnění *koncepty zpráv*).
+
+## Návrh skladby od AI a věty pod grafy
+
+Ve skladateli je karta **Návrh skladby od AI** (jen se zapnutým jazykovým
+modelem a u konceptu). Model projde fakta o sportovci – všechna, jako by ve
+zprávě byly všechny bloky – knihovnu bloků s volbami, změřené ukazatele
+a dosavadní skladbu ze šablony a navrhne:
+
+- **bloky v pořadí a jejich nastavení** – u každého bloku jednou větou
+  **proč** (podle výsledků a čtenáře), u vynechaných bloků proč je vynechává,
+  a v jedné až dvou větách, na co je zpráva zaměřená;
+- **větu ke grafu** u bloků s grafem: co je na grafu pro čtenáře
+  nejdůležitější. U profilu, postavení ve skupině a vlastního grafu stojí pod
+  grafem, u vývoje a postavy (víc grafů) nad grafy jako úvodní věta bloku.
+
+Návrh běží na pozadí jako psaní souhrnu (stránku jde zavřít) a **skladbu
+nemění**. Skladatel ukáže navržené bloky s důvody, co návrh **přidá**, co
+**jinak nastaví** a co **odebere**; **Přijmout návrh** nahradí skladbu zprávy
+(„Skladba podle: návrh modelu …“, dál se upravuje jako každá skladba),
+**Zahodit** ji nechá, jak byla. Žádost, přijetí i zahození jsou v auditu.
+
+Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
+
+- jen **bloky a volby z knihovny** s povolenými hodnotami (neznámý blok
+  zahodí, číslo mimo rozsah ořízne, neznámou hodnotu nahradí výchozí);
+  vlastní texty metodika model nepíše a návrh je ponechá;
+- **povinné části zůstanou** – nálezy a doporučení z pravidel skrýt nesmí
+  (to smí jen metodik u zprávy, s důvodem); chybějící povinný blok doplní;
+  volitelný blok, který v této zprávě nemá obsah, do návrhu nepustí;
+- ukazatele vlastního grafu **jen ze změřených ukazatelů** sportovce;
+- **věty pod grafy jen s čísly z výsledků** (fakta zprávy a data bloku) –
+  stejná kontrola čísel jako u souhrnu. Model dostane jednu šanci větu
+  opravit; pak se věta zahodí. Co aplikace v návrhu opravila, je vidět pod
+  návrhem („Co aplikace v návrhu opravila“).
+
+Větu jde napsat i ručně – v nastavení bloku (pole **Věta pod grafem**,
+u vývoje a postavy **Věta ke grafům**). Text metodika se nezakazuje: když
+obsahuje číslo, které ve výsledcích není, skladatel po uložení upozorní.
+Věta je v tiskové zprávě, v PDF i v živé verzi.
 
 ## Šablony zpráv
 
@@ -163,5 +211,14 @@ genetická zpráva a souhrn za období zatím také ne.
   `0017_ziva_verze`), v portálu `_live_or_print` (`?tisk=1` = tisková podoba),
   v aplikaci `report_preview?zive=1`. Proužek „šum, nebo skutečná změna“
   kreslí `svg.noise_svg`.
+- Návrh skladby od modelu `apps/reports/proposal.py` (`start` / `run` na
+  pozadí, `propose`, `validate`, `caption_problems`, `accept`, `discard`,
+  `for_page`; pevné pokyny `RULES`), stav v `Report.composition_proposal`
+  (běží / hotovo / chyba / přijato / zahozeno), dotaz na průběh
+  `report_proposal_status`. Věty pod grafy jsou volby bloků
+  (`blocks.CAPTIONS`, šablona `reports/bloky/_popisek.html`). Otisk skladby
+  pro souhrn `blocks.facts_signature`, pole `Report.summary_skladba`,
+  `services.summary_outdated`. Migrace `0018_navrh_skladby`.
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
-  `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`.
+  `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
+  `tests/test_zpravy_navrh_ai.py`.

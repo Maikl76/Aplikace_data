@@ -597,6 +597,11 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 
 /* Živá verze zprávy v portálu (telefon napřed): karty, šum vs. skutečná změna, grafy. */
 .zz { max-width: 46rem; margin: 0 auto; display: grid; gap: 1rem; }
+.skladba-navrh-radek { border-left: 3px solid var(--border); padding: .15rem 0 .15rem .7rem; }
+.skladba-navrh-radek.pridava { border-left-color: var(--accent); }
+.skladba-navrh-radek.jinak { border-left-color: var(--warn); }
+.skladba-navrh-popisek { color: var(--text); background: var(--surface-2, var(--page));
+                         padding: .3rem .5rem; border-radius: .5rem; }
 .zz-lista { max-width: 46rem; margin: 0 auto 1rem; display: flex; flex-wrap: wrap; gap: .5rem;
             align-items: center; }
 .zz-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 1.1rem;
@@ -657,3 +662,5 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-dolozka { font-size: .85rem; }
 .zz-blok .hlavni { border: 0; padding: 0; margin: 0; }
 .zz-tabulka h2 { display: none; }
+.zz-blok .popisek-grafu { font-size: .9rem; margin: .6rem 0 .2rem; padding-left: .7rem;
+                          border-left: 3px solid var(--accent); }

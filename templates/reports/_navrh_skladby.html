@@ -1,0 +1,64 @@
+{# Návrh skladby od modelu ve skladateli: požádat, průběh, návrh s důvody a větami pod grafy, přijmout / zahodit. #}
+{% load ui %}
+{% if proposal_allowed or proposal %}
+<section class="card p-4 mb-4 skladba-navrh" id="navrh-skladby">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="max-w-2xl">
+      <h2 class="card-title">Návrh skladby od AI</h2>
+      <p class="text-xs text-muted mt-1">Model projde výsledky sportovce a navrhne bloky, pořadí, nastavení a věty pod grafy – u každého bloku napíše proč. Aplikace návrh zkontroluje (jen bloky z knihovny, povinné části zůstanou, čísla ve větách pod grafy jen z výsledků). Skladba se nezmění, dokud návrh nepřijmete.</p>
+    </div>
+    {% if proposal_allowed and proposal.stav != "bezi" %}
+      <form method="post" data-jednou="Model navrhuje…">{% csrf_token %}
+        <button class="btn btn-sm" name="akce" value="navrhnout">{% icon "edit" %}{% if proposal.stav == "hotovo" or proposal.stav == "prijato" or proposal.stav == "zahozeno" %}Navrhnout znovu{% else %}Navrhnout skladbu{% endif %}</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if proposal.stav == "bezi" %}
+    <div class="flex items-center gap-3 mt-3">
+      <span class="avatar w-9 h-9 animate-pulse">{% icon "edit" "w-4 h-4" %}</span>
+      <p class="text-sm">Model {{ proposal.model }} navrhuje skladbu – už <span hx-get="{% url 'report_proposal_status' report.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">chvíli</span>. Stránku můžete zavřít; návrh se objeví, až model skončí.</p>
+    </div>
+  {% elif proposal.stav == "chyba" %}
+    <p class="text-sm mt-3" style="color: var(--warn)">Návrh se nepovedl: {{ proposal.chyba }}</p>
+  {% elif proposal.stav == "hotovo" %}
+    <p class="text-sm mt-3">Navrhl model <strong>{{ proposal.model }}</strong>{% if proposal.sekund %} za {{ proposal.sekund|floatformat:0 }} s{% endif %}{% if proposal.kdo %} · na žádost: {{ proposal.kdo }}{% endif %}.</p>
+    {% if proposal.zamer %}<p class="text-sm mt-1 text-2"><em>{{ proposal.zamer }}</em></p>{% endif %}
+    <ol class="mt-3 space-y-2">
+      {% for r in proposal.radky %}
+        <li class="skladba-navrh-radek{% if r.zmena %} {{ r.zmena }}{% endif %}">
+          <div class="text-sm"><strong>{{ r.nazev }}</strong>{% if r.zmena == "pridava" %} <span class="badge badge-accent">přidá</span>{% elif r.zmena == "jinak" %} <span class="badge">jinak nastavený</span>{% endif %}{% if r.volby_txt %} <span class="text-xs text-muted">· {{ r.volby_txt }}</span>{% endif %}</div>
+          {% if r.proc %}<div class="text-xs text-2 mt-0.5">{{ r.proc }}</div>{% endif %}
+          {% if r.popisek %}<div class="text-xs mt-1 skladba-navrh-popisek">Věta ke grafu: „{{ r.popisek }}“</div>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+    {% if proposal.odebira %}
+      <div class="mt-3 text-sm"><strong>Odebere:</strong>
+        <ul class="mt-1 space-y-1">{% for o in proposal.odebira %}<li class="text-xs"><span class="font-medium">{{ o.nazev }}</span>{% if o.proc %} – {{ o.proc }}{% else %} – model ho nenavrhl{% endif %}</li>{% endfor %}</ul>
+      </div>
+    {% endif %}
+    {% if proposal.poznamky %}
+      <details class="mt-2 text-xs"><summary class="cursor-pointer link">Co aplikace v návrhu opravila ({{ proposal.poznamky|length }})</summary>
+        <ul class="mt-1 space-y-0.5">{% for n in proposal.poznamky %}<li>{{ n }}</li>{% endfor %}</ul>
+      </details>
+    {% endif %}
+    {% if editable %}
+      <form method="post" class="flex flex-wrap gap-2 mt-3" data-jednou="Ukládám…">{% csrf_token %}
+        <button class="btn btn-primary btn-sm" name="akce" value="navrh_prijmout"
+                onclick="return confirm('Přijmout návrh? Dosavadní skladba zprávy se nahradí – pak ji můžete dál upravovat.')">{% icon "check" %}Přijmout návrh</button>
+        <button class="btn btn-sm" name="akce" value="navrh_zahodit">Zahodit</button>
+      </form>
+    {% endif %}
+  {% elif proposal.stav == "prijato" %}
+    <p class="text-xs text-muted mt-2">Skladba vznikla z návrhu modelu {{ proposal.model }}{% if proposal.rozhodl %} · přijato: {{ proposal.rozhodl }}{% endif %}{% if report.composition_source and "upraveno" in report.composition_source %}, pak upravena u zprávy{% endif %}.</p>
+    {% if proposal.radky %}
+      <details class="mt-1 text-xs"><summary class="cursor-pointer link">Proč model bloky navrhl</summary>
+        <ul class="mt-1 space-y-1">{% for r in proposal.radky %}{% if r.proc %}<li><span class="font-medium">{{ r.nazev }}</span> – {{ r.proc }}</li>{% endif %}{% endfor %}</ul>
+      </details>
+    {% endif %}
+  {% elif proposal.stav == "zahozeno" %}
+    <p class="text-xs text-muted mt-2">Poslední návrh modelu {{ proposal.model }} zahozen{% if proposal.rozhodl %} ({{ proposal.rozhodl }}){% endif %}.</p>
+  {% endif %}
+</section>
+{% endif %}

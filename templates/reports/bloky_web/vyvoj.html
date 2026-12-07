@@ -2,6 +2,7 @@
 {# Vývoj v čase: srovnání jako karty a interaktivní grafy (stejné jako na kartě sportovce). #}
 <section class="zz-blok zz-vyvoj">
   <h2>{{ b.cislo }}. Vývoj v čase</h2>
+  {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
   {% if long_term and b.volby.tabulka %}
     <div class="zz-karty">
       {% for r in long_term %}

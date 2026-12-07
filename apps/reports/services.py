@@ -137,6 +137,7 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     )
     # skladba: nová verze převezme skladbu opravované zprávy, jinak podle šablony
     report.composition, report.composition_source = skladba, skladba_podle
+    report.summary_skladba = blocks.facts_signature(skladba)
     report.input_fingerprint = report.compute_fingerprint(_inputs(session, findings))
     if background:
         _mark_writing(report, model)
@@ -190,6 +191,7 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
     jinak zůstane, jak byl, a do poznámky se zapíše proč.
     """
     report = Report.objects.select_related("session", "subject").get(pk=report_pk)
+    signature = ""
     if report.is_genetic:
         from apps.genetics import report as genetics_report
 
@@ -202,6 +204,7 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
         session = report.session
         findings = list(session.findings.select_related("rule"))
         citations = evidence.report_citations(session, findings, frozen=report.literature)
+        signature = blocks.facts_signature(report.composition)
         composition = narrative.compose_report(session, findings, citations,
                                                audience=report.audience, model=model,
                                                composition=report.composition)
@@ -224,10 +227,59 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
         report.summary_edited = False
         report.llm_model = composition.source
         report.generation_note = composition.note
+        report.summary_skladba = signature
     report.writing = Report.Writing.NONE
     report.save(update_fields=["summary", "summary_generated", "summary_edited", "llm_model",
-                               "generation_note", "writing"])
+                               "generation_note", "writing", "summary_skladba"])
     return report
+
+
+def rebuild_summary(report) -> None:
+    """
+    Souhrn znovu ze šablony podle dnešní skladby – bez jazykového modelu (třeba na
+    serveru, kde model neběží). Dosavadní text zůstane v historii zprávy; čísla
+    projdou stejnou kontrolou jako vždy.
+    """
+    from . import facts as facts_module
+
+    if not report.is_editable:
+        raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
+    if report.is_writing:
+        raise ReportError("Model právě píše souhrn – počkejte, až dopíše.")
+    if report.is_genetic or report.is_period or report.session is None:
+        raise ReportError("Šablonou jde souhrn sestavit znovu jen u zprávy z testovacího dne.")
+    session = report.session
+    findings = list(session.findings.select_related("rule"))
+    citations = evidence.report_citations(session, findings, frozen=report.literature)
+    facts = facts_module.build(session, findings, citations, audience=report.audience,
+                               composition=report.composition)
+    text = narrative.compose(session, findings, citations, facts)
+    if problems := narrative.verify_numbers(text, findings, facts):
+        raise ReportError(f"Text ze šablony obsahuje čísla bez opory v datech: "
+                          f"{', '.join(problems)}.")
+    ModelTrial.objects.create(
+        report=report, audience=report.audience,
+        model=report.llm_model + (" – upraveno diagnostikem" if report.summary_edited else ""),
+        text=report.summary)
+    report.summary = report.summary_generated = text
+    report.summary_edited = False
+    report.llm_model = "šablona"
+    report.generation_note = "Souhrn sestaven znovu šablonou podle dnešní skladby."
+    report.summary_skladba = blocks.facts_signature(report.composition)
+    report.save(update_fields=["summary", "summary_generated", "summary_edited", "llm_model",
+                               "generation_note", "summary_skladba"])
+
+
+def summary_outdated(report) -> bool:
+    """
+    Souhrn vznikl z jiné skladby (jiná fakta pro model – třeba skryté nálezy, vypnutý
+    vývoj, akční plán s jiným termínem). Metodik ho má nechat napsat znovu, nebo upravit.
+    Zpráva z doby před otiskem skladby upozornění nemá.
+    """
+    if not report.is_editable or report.is_genetic or report.is_period:
+        return False
+    return bool(report.summary_skladba) and (
+        report.summary_skladba != blocks.facts_signature(blocks.composition_of(report)))
 
 
 def rewrite_summary(report, *, model: str | None) -> None:
@@ -720,12 +772,18 @@ def save_edits(report, *, summary: str, custom_note: str,
     custom_note = custom_note.replace("\r\n", "\n").strip()
     if not report.summary_generated:          # zprávy z doby před touto funkcí
         report.summary_generated = report.summary
+    reviewed = (summary != report.summary.strip() and report.summary_skladba
+                and not report.is_genetic and not report.is_period)
     report.summary = summary
     report.summary_edited = summary != report.summary_generated.strip()
     report.custom_note = custom_note
     report.note_pending_review = False
     fields = ["summary", "summary_generated", "summary_edited", "custom_note",
               "note_pending_review"]
+    if reviewed:
+        # metodik souhrn po změně skladby přepsal sám – upozornění na starou skladbu zmizí
+        report.summary_skladba = blocks.facts_signature(blocks.composition_of(report))
+        fields.append("summary_skladba")
     if show_name is not None:
         report.show_name = bool(show_name)
         fields.append("show_name")

@@ -9,4 +9,4 @@
     </figure>
   {% endfor %}
 </div>
-{% if b.data.popis %}<p class="vysvetlivka">{{ b.data.popis|linebreaksbr }}</p>{% endif %}
+{% include "reports/bloky/_popisek.html" with text=b.data.popis %}
