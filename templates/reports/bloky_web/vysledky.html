@@ -1,0 +1,37 @@
+{# Výsledky jako karty klíčových ukazatelů: hodnota, změna, šum nebo skutečná změna, co to znamená. #}
+<section class="zz-blok zz-vysledky">
+  <h2>{{ b.cislo }}. Výsledky testů</h2>
+  {% for t in b.web %}
+    <h3 class="zz-test">{{ t.protocol.name }}</h3>
+    <div class="zz-karty">
+      {% for i in t.items %}
+        <div class="zz-karta">
+          <div class="zz-karta-nazev">{{ i.name }}</div>
+          <div class="zz-hodnota">{{ i.value_txt }}{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</div>
+          {% if i.verdict %}
+            <div class="zz-chip {{ i.verdict_kind }}">{% if i.verdict_kind == "better" %}↑{% elif i.verdict_kind == "worse" %}↓{% elif i.verdict_kind == "shift" %}↕{% elif i.verdict_kind == "unknown" %}?{% else %}≈{% endif %} {{ i.delta_txt }}{% if i.unit %} {{ i.unit }}{% endif %} · {{ i.verdict }}</div>
+            <div class="zz-pokus">minule {{ i.previous_txt }}{% if i.unit %} {{ i.unit }}{% endif %}{% if i.previous_date %} ({{ i.previous_date|date:"j. n. Y" }}){% endif %}</div>
+          {% else %}
+            <div class="zz-pokus">první měření – změna bude vidět příště</div>
+          {% endif %}
+          {% if i.noise %}<div class="zz-sum">{{ i.noise }}</div>{% endif %}
+          {% if i.norm_txt or i.pct_txt %}<div class="zz-pokus">norma {{ i.norm_txt }}{% if i.z_txt %} (z = {{ i.z_txt }}){% endif %}{% if i.pct_txt %}{% if i.norm_txt %} · {% endif %}{{ i.pct_txt }}{% endif %}</div>{% endif %}
+          {% if i.text or i.noise or i.verdict_kind == "unknown" %}
+            <details class="zz-detail"><summary>Co to znamená</summary>
+              {% if i.text %}<p>{{ i.text }}</p>{% endif %}
+              {% if i.noise %}<p>Šedé pásmo je chyba měření (MDC ±{{ i.mdc_txt }}{% if i.unit %} {{ i.unit }}{% endif %}): změna uvnitř pásma se nedá odlišit od náhodného kolísání, změna mimo něj je skutečná.</p>
+              {% elif i.verdict_kind == "unknown" %}<p>U tohoto ukazatele zatím není stanovená chyba měření (MDC), takže nejde říct, jestli je změna skutečná, nebo jen náhodné kolísání.</p>{% endif %}
+            </details>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <p class="prazdne">K tomuto měření nejsou zapsané žádné výsledky.</p>
+  {% endfor %}
+  {% if b.web %}
+    <details class="zz-detail zz-tabulka"><summary>Všechny ukazatele v tabulce</summary>
+      {% with b=b %}{% include "reports/bloky/vysledky.html" %}{% endwith %}
+    </details>
+  {% endif %}
+</section>

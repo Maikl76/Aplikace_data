@@ -1,0 +1,9 @@
+{# Hlavní zprávy jako karty na začátku živé verze. #}
+<section class="zz-blok zz-hlavni" aria-label="Hlavní zprávy">
+  <h2>Hlavní zprávy</h2>
+  <div class="zz-hlavni-seznam">
+    {% for i in b.data.items %}
+      <div class="zz-hlavni-karta {{ i.druh }}"><strong>{{ i.nadpis }}</strong><span>{{ i.text }}</span></div>
+    {% endfor %}
+  </div>
+</section>

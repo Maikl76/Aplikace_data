@@ -172,6 +172,10 @@ def report_detail(request, pk):
         "composition_text": ("" if report.is_genetic or report.is_period
                              else ", ".join(b["typ"].label for b in context.get("blocks", [])
                                             if b["blok"] not in ("hlavicka", "dolozka"))),
+        # živá verze pro portál: koncept (vykreslí se teď) nebo zmrazená při vydání
+        "live_version": (not (report.is_genetic or report.is_period)
+                         and report.audience != Audience.CLINICIAN
+                         and bool(report.rendered_web or report.is_editable)),
     })
     return render(request, "reports/report_detail.html", context)
 
@@ -319,6 +323,17 @@ def report_preview(request, pk):
     if blocked := _name_blocked(request, report):
         return blocked
     record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
+    if (request.GET.get("zive") and not (report.is_genetic or report.is_period)
+            and (report.rendered_web or report.is_editable)):
+        # živá verze, jak ji uvidí sportovec nebo trenér v portálu (vydaná = zmrazená;
+        # zpráva vydaná dřív bez živé verze se z dnešních dat nepřepočítá – tisková podoba)
+        from django.utils.safestring import mark_safe
+
+        from . import web
+
+        obsah = report.rendered_web or web.render(report, services.report_context(report))
+        return render(request, "reports/web_preview.html",
+                      {"report": report, "obsah": mark_safe(obsah)})  # noqa: S308 – naše šablona
     return HttpResponse(services.render_html(report))
 
 

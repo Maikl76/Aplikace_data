@@ -1,0 +1,4 @@
+<section class="zz-blok zz-dolozka">
+  <p>{{ report.disclaimer }}</p>
+  <p class="zz-pokus">{% if report.released_at %}Vydáno {{ report.released_at|date:"j. n. Y" }}{% if report.released_by %} · {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}{% else %}Koncept – zatím nevydáno{% endif %}{% if report.llm_model and report.llm_model != "šablona" %} · souhrn navrhl jazykový model a zkontroloval diagnostik{% endif %}</p>
+</section>

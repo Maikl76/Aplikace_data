@@ -30,9 +30,16 @@
     </div>
   </div>
   {% if may_open %}
+    <div class="flex flex-wrap gap-2">
+    {% if live_version %}
+      <a href="{% url 'report_preview' report.pk %}?zive=1" target="_blank" class="btn"
+         title="Jak zprávu uvidí sportovec nebo trenér v portálu – na telefonu, s grafy na dotek">
+        {% icon "chart" %}Živá verze</a>
+    {% endif %}
     <a href="{% url 'report_preview' report.pk %}" target="_blank" class="btn btn-primary"
        title="Výsledky všech testů, grafy, nálezy a doporučení – v podobě pro tisk a předání">
       {% icon "file" %}Otevřít celou zprávu</a>
+    </div>
   {% else %}
     <span class="btn" style="opacity: .6; cursor: not-allowed" title="Zpráva uvádí jméno sportovce; otevřít ji může jen správce nebo laborant.">
       {% icon "file" %}Zpráva se jménem – jen správce a laborant</span>

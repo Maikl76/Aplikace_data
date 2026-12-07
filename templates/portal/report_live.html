@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ report.report_number }} – {{ report.title }}{% endblock %}
+{% block content %}
+<div class="zz-lista">
+  <a href="{{ back_url }}" class="btn btn-sm">Zpět</a>
+  <span class="flex-1"></span>
+  {% if report.pdf %}<a href="{{ pdf_url }}" class="btn btn-sm">{% icon "download" %}PDF</a>{% endif %}
+  <a href="?tisk=1" class="btn btn-sm" target="_blank">Tisková podoba</a>
+</div>
+{{ obsah }}
+{% endblock %}

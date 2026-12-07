@@ -143,15 +143,31 @@ def _released_report(subject, report_pk):
                              status=Report.Status.RELEASED, audience=Audience.ATHLETE)
 
 
-@athlete_required
-def report(request, pk, report_pk):
+def _live_or_print(request, report, *, back_url, pdf_url):
+    """
+    Živá verze (telefon, interaktivní grafy) zmrazená při vydání; ``?tisk=1``
+    nebo starší zpráva bez živé verze = tisková podoba jako dřív.
+    """
+    from django.utils.safestring import mark_safe
+
     from apps.reports.services import render_html
 
+    if report.rendered_web and not request.GET.get("tisk"):
+        return render(request, "portal/report_live.html", {
+            "report": report, "obsah": mark_safe(report.rendered_web),  # noqa: S308 – naše šablona
+            "back_url": back_url, "pdf_url": pdf_url})
+    return HttpResponse(render_html(report))
+
+
+@athlete_required
+def report(request, pk, report_pk):
     subject = _subject(request, pk)
     report = _released_report(subject, report_pk)
     report_notify.mark_opened(report, request.user)
     record(request, AuditLog.Action.VIEW, report, subject_code=subject.code)
-    return HttpResponse(render_html(report))
+    return _live_or_print(request, report,
+                          back_url=reverse("portal_subject", args=[subject.pk]),
+                          pdf_url=reverse("portal_report_pdf", args=[subject.pk, report.pk]))
 
 
 @athlete_required
@@ -435,13 +451,13 @@ def _coach_report(subject, report_pk):
 
 @coach_required
 def coach_report(request, pk, report_pk):
-    from apps.reports.services import render_html
-
     subject = _coach_subject(request, pk)
     report = _coach_report(subject, report_pk)
     report_notify.mark_opened(report, request.user)
     record(request, AuditLog.Action.VIEW, report, subject_code=subject.code)
-    return HttpResponse(render_html(report))
+    return _live_or_print(request, report,
+                          back_url=reverse("coach_subject", args=[subject.pk]),
+                          pdf_url=reverse("coach_report_pdf", args=[subject.pk, report.pk]))
 
 
 @coach_required

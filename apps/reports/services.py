@@ -535,6 +535,11 @@ def release(report, *, user) -> Report:
     report.released_by = user
     context = report_context(report)
     report.rendered_html = render_to_string(template_for(report), context)
+    if not report.is_genetic and not report.is_period:
+        # živá verze pro portál (telefon, interaktivní grafy) – zmrazená stejně jako tisková
+        from . import web
+
+        report.rendered_web = web.render(report, context)
     if report.is_genetic:
         report.snapshot = {"genetika": context["content"]}
         report.rules_version = context["content"]["versions"]["karty_text"]

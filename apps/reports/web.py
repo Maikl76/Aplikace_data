@@ -1,0 +1,112 @@
+"""
+Živá verze zprávy v portálu – tytéž bloky jako tisková zpráva, ale pro telefon:
+karty místo širokých tabulek, interaktivní grafy (plotly.js, jako na kartě
+sportovce), vysvětlivky na dotek a u každé změny „šum, nebo skutečná změna“
+(změna proti pásmu chyby měření ±MDC).
+
+Při vydání se vykreslí a zmrazí (Report.rendered_web) stejně jako tisková
+podoba – pozdější oprava dat, pravidel ani knihovny ji nezmění. PDF zůstává
+formálním dokumentem; portál nabízí obojí.
+"""
+
+from __future__ import annotations
+
+from django.template.loader import render_to_string
+
+from . import svg
+
+# bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
+WEB_TEMPLATES = {"hlavicka", "hlavni_zpravy", "souhrn", "vysledky", "vyvoj", "citace", "qr",
+                 "dolozka"}
+
+
+def _number(text) -> float | None:
+    """„+3,6“, „−0,8“ → číslo (zobrazený rozdíl z tabulky)."""
+    try:
+        return float(str(text).replace("\xa0", "").replace(" ", "").replace("−", "-")
+                     .replace("+", "").replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def instances(report, context) -> list[dict]:
+    out = []
+    for b in context.get("blocks", []):
+        item = dict(b)
+        item["web_sablona"] = (f"reports/bloky_web/{b['blok']}.html" if b["blok"] in WEB_TEMPLATES
+                               else "reports/bloky_web/_obecny.html")
+        if b["blok"] == "vysledky":
+            item["web"] = result_cards(context, b["volby"])
+        elif b["blok"] == "vyvoj":
+            item["web"] = trend_charts(report, context, b["volby"])
+        out.append(item)
+    return out
+
+
+def result_cards(context, volby) -> list[dict]:
+    """Karty klíčových ukazatelů po testech: hodnota, změna, šum/skutečná změna, co znamená."""
+    texts = dict(context.get("metric_texts") or [])
+    tests = []
+    for block in context.get("results") or []:
+        rows = [r for r in block["rows"] if r["is_primary"]]
+        if not rows:
+            continue
+        items = []
+        for r in rows:
+            metric = r["metric"]
+            mdc = getattr(r.get("mdc"), "value", r.get("mdc"))
+            delta = _number(r["delta_txt"]) if r.get("delta_txt") else None
+            unit = "" if metric.unit in ("", "-") else metric.unit
+            items.append({
+                "name": metric.name + (f" ({r['label']})" if r.get("label") else ""),
+                "value_txt": r["value_txt"], "unit": unit,
+                "previous_txt": r["previous_txt"], "previous_date": r["previous_date"],
+                "delta_txt": r["delta_txt"], "verdict": r["verdict"],
+                "verdict_kind": r["verdict_kind"],
+                "noise": (svg.noise_svg(delta, float(mdc), verdict_kind=r["verdict_kind"],
+                                        unit=unit, decimals=metric.decimals)
+                          if mdc and delta is not None else ""),
+                "mdc_txt": (svg.cz(float(mdc), metric.decimals) if mdc else ""),
+                "norm_txt": r["norm_txt"], "pct_txt": r["pct_txt"], "z_txt": r["z_txt"],
+                "text": texts.get(metric.name, ""),
+            })
+        tests.append({"protocol": block["protocol"], "items": items})
+    return tests
+
+
+def trend_charts(report, context, volby) -> list:
+    """Interaktivní grafy vývoje klíčových ukazatelů (světlý i tmavý režim)."""
+    from apps.analytics import charts, compare
+    from apps.analytics.overview import baseline_point
+    from apps.analytics.services import NormIndex
+    from apps.subjects import goals as goals_module
+
+    from . import results
+
+    session = context.get("session")
+    if session is None or not volby.get("grafy", True):
+        return []
+    subject = session.subject
+    by_metric = goals_module.by_metric(
+        goals_module.goals_for(subject, until=session.date, today=session.date))
+    season_from = compare.season_line(session.date, subject.sport)
+    specs = []
+    for s in results.trend_series(session, norms=NormIndex())[:volby.get("max_grafu", 8)]:
+        progress = by_metric.get(s["metric"].pk)
+        goal = (progress.target if progress is not None
+                and s["qualifiers"].get("side") in ("B", "") else None)
+
+        def build(theme, s=s, goal=goal):
+            return charts.trend_chart(s["metric"], s["points"], qualifiers=s["qualifiers"],
+                                      norm=s["norm"], goal=goal, season_from=season_from,
+                                      baseline=baseline_point(subject, s["points"]),
+                                      theme=theme, mdc=s.get("mdc"))
+
+        specs.append(charts.both_themes(build))
+    return specs
+
+
+def render(report, context) -> str:
+    """HTML živé verze (bez obalu stránky) – vkládá se do stránky portálu."""
+    return render_to_string("reports/web.html", {**context,
+                                                 "web_blocks": instances(report, context)})

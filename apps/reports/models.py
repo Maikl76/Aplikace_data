@@ -148,6 +148,9 @@ class Report(OrgScopedModel):
     rendered_html = models.TextField(
         "podoba při vydání", blank=True,
         help_text="Snímek zprávy pořízený při vydání; vydaná zpráva se už nepřepočítává.")
+    rendered_web = models.TextField(
+        "živá verze při vydání", blank=True,
+        help_text="Webová podoba pro portál (telefon, interaktivní grafy) zmrazená při vydání.")
     # Nálezy, doporučení a citace, jak byly při vydání. Detail zprávy je
     # ukazuje odsud – ne přepočítané podle dnešních pravidel a knihovny.
     snapshot = models.JSONField("nálezy a citace při vydání", null=True, blank=True)

@@ -1,4 +1,4 @@
-# Zprávy: bloky, skladba a šablony
+# Zprávy: bloky, skladba, šablony a živá verze
 
 Zpráva pro klienta je hlavní výstup aplikace. Neskládá se pevně – je to
 **stavebnice z bloků**. Metodik vybere, co do zprávy patří, v jakém pořadí
@@ -107,6 +107,35 @@ Florbal – pro trenéra (upraveno u zprávy)“).
   jen celé jméno. Smazání sportu smaže i jeho šablony (stránka to řekne
   předem).
 
+## Živá verze v portálu
+
+Sportovec a trenér zprávu v portálu otevřou jako **živou verzi** – stránku
+pro telefon ze stejných bloků a ve stejném pořadí jako tisková zpráva:
+
+- **karty klíčových ukazatelů** místo širokých tabulek: hodnota, změna proti
+  minule a u ní **„šum, nebo skutečná změna“** – proužek se šedým pásmem
+  chyby měření (±MDC pro sportovce) a bodem změny. ↑ zlepšení, ↓ zhoršení,
+  ↕ skutečný posun u ukazatele bez směru, ≈ v pásmu chyby měření, ? změnu
+  nelze posoudit (chybí MDC – karta vysvětlí proč);
+- **„Co to znamená“** na dotek – věta z Popisů pro klienta a vysvětlení
+  šedého pásma;
+- **interaktivní grafy vývoje** (stejné jako na kartě sportovce: cíl,
+  začátek sezóny, výchozí měření, světlý i tmavý režim);
+- úplné tabulky, citované zdroje a podmínky dne **sbalené** pod odkazem;
+  bloky bez vlastní webové podoby se ukážou v tiskové podobě v kartě,
+  QR kód v živé verzi není (patří na papír).
+
+Živá verze se **vykreslí a zmrazí při vydání** stejně jako tisková podoba
+(`Report.rendered_web`) – pozdější oprava dat, pravidel ani knihovny ji
+nezmění. Nad zprávou jsou tlačítka **PDF** a **Tisková podoba**. Zpráva
+vydaná dřív (bez živé verze) se v portálu otevře jako dřív – tisková podoba;
+z dnešních dat se nepřepočítává.
+
+V aplikaci je u zprávy pro sportovce nebo trenéra tlačítko **Živá verze** –
+u konceptu ukáže, jak bude zpráva vypadat (po vydání se zmrazí), u vydané
+zmrazenou podobu. Zpráva pro lékaře živou verzi nemá (do portálu nejde),
+genetická zpráva a souhrn za období zatím také ne.
+
 ## Pro programátora
 
 - Registr bloků `apps/reports/blocks.py` – `BlockType` (klíč, název, skupina,
@@ -127,5 +156,12 @@ Florbal – pro trenéra (upraveno u zprávy)“).
 - Data nových bloků `apps/reports/block_data.py` (z kontextu zprávy), grafy
   `apps/reports/svg.py` (`radar_svg`, `percentile_bars_svg`, `band_rows_svg`,
   `compare_bars_svg`, `scatter_svg`), fakta pro model `blocks.filter_facts`.
+- Živá verze `apps/reports/web.py` (`render`, `instances`, `result_cards`,
+  `trend_charts`), šablony `templates/reports/web.html`
+  a `templates/reports/bloky_web/*.html` (blok bez vlastní webové podoby
+  použije `_obecny.html`), pole `Report.rendered_web` (migrace
+  `0017_ziva_verze`), v portálu `_live_or_print` (`?tisk=1` = tisková podoba),
+  v aplikaci `report_preview?zive=1`. Proužek „šum, nebo skutečná změna“
+  kreslí `svg.noise_svg`.
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
-  `tests/test_zpravy_nove_bloky.py`.
+  `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`.

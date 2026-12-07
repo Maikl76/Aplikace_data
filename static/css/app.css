@@ -594,3 +594,66 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 }
 .skladba-vypnuto { opacity: .6; }
 .skladba-chyba { box-shadow: 0 0 0 2px var(--warn); }
+
+/* Živá verze zprávy v portálu (telefon napřed): karty, šum vs. skutečná změna, grafy. */
+.zz { max-width: 46rem; margin: 0 auto; display: grid; gap: 1rem; }
+.zz-lista { max-width: 46rem; margin: 0 auto 1rem; display: flex; flex-wrap: wrap; gap: .5rem;
+            align-items: center; }
+.zz-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 1.1rem;
+           padding: 1.1rem 1.2rem; box-shadow: var(--shadow); }
+.zz-eyebrow { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.zz-titul { font-size: 1.45rem; font-weight: 700; margin: .2rem 0; }
+.zz-meta { color: var(--text-2, var(--muted)); font-size: .92rem; }
+.zz-stitky { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.zz-stitek { font-size: .75rem; padding: .15rem .55rem; border-radius: 999px; background: var(--accent-soft);
+             color: var(--accent-strong); }
+.zz-blok { background: var(--surface); border: 1px solid var(--border); border-radius: 1.1rem;
+           padding: 1rem 1.1rem; overflow: hidden; }
+.zz-blok h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 .7rem; }
+.zz-test { font-size: .95rem; font-weight: 600; margin: .9rem 0 .5rem; }
+.zz-blok table { display: block; overflow-x: auto; width: 100%; font-size: .82rem; border-collapse: collapse; }
+.zz-blok th, .zz-blok td { padding: .35rem .5rem; border-bottom: 1px solid var(--border); text-align: left;
+                           vertical-align: top; }
+.zz-blok svg { max-width: 100%; height: auto; }
+.zz-blok figure { margin: 0; }
+.zz-blok figcaption, .zz-blok .vysvetlivka { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+.zz-blok .nalez { border-left: 3px solid var(--border-strong); padding-left: .7rem; margin: .5rem 0; }
+.zz-blok .nalez.high { border-left-color: var(--bad); }
+.zz-blok .nalez.medium { border-left-color: var(--warn); }
+.zz-blok .zavaznost, .zz-blok .pokusy, .zz-blok .upresneni { font-size: .78rem; color: var(--muted); }
+.zz-blok .grafy { display: grid; gap: .8rem; }
+.zz-blok .potlaceno { background: var(--surface-2, var(--page)); padding: .6rem .8rem; border-radius: .7rem; }
+.zz-blok .prazdne { color: var(--muted); font-style: italic; }
+.zz-karty { display: grid; gap: .6rem; }
+@media (min-width: 640px) {
+  .zz-karty, .zz-blok .grafy { grid-template-columns: 1fr 1fr; }
+}
+.zz-karta { border: 1px solid var(--border); border-radius: .9rem; padding: .7rem .85rem; }
+.zz-karta-nazev { font-size: .85rem; font-weight: 600; }
+.zz-hodnota { font-size: 1.55rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.zz-hodnota span { font-size: .85rem; font-weight: 500; color: var(--muted); }
+.zz-chip { display: inline-block; margin: .25rem 0; padding: .1rem .6rem; border-radius: 999px; font-size: .78rem;
+           background: var(--surface-2, var(--page)); }
+.zz-chip.better { background: var(--accent-soft); color: var(--accent-strong); }
+.zz-chip.worse { background: var(--warn-soft); color: var(--warn); }
+.zz-chip.shift { background: var(--accent-soft); color: var(--text); }
+.zz-pokus { font-size: .78rem; color: var(--muted); }
+.zz-sum { margin-top: .35rem; }
+.zz-detail > summary { cursor: pointer; font-size: .85rem; color: var(--accent-strong); margin-top: .4rem; }
+.zz-detail p { font-size: .85rem; margin: .4rem 0 0; }
+.zz-tabulka { margin-top: .8rem; }
+.zz-dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; font-size: .85rem; margin-top: .4rem; }
+.zz-dl dt { color: var(--muted); }
+.zz-hlavni-seznam { display: grid; gap: .5rem; }
+.zz-hlavni-karta { display: grid; gap: .15rem; padding: .6rem .8rem; border-radius: .8rem;
+                   border-left: 4px solid var(--accent); background: var(--accent-soft); font-size: .9rem; }
+.zz-hlavni-karta.pozor, .zz-hlavni-karta.zhorseni { border-left-color: var(--warn); background: var(--warn-soft); }
+.zz-hlavni-karta.cil, .zz-hlavni-karta.maximum { border-left-color: var(--good); background: var(--good-soft); }
+.zz-hlavni-karta.stabilni, .zz-hlavni-karta.info { border-left-color: var(--border-strong);
+                                                    background: var(--surface-2, var(--page)); }
+.zz-grafy { display: grid; gap: .8rem; margin-top: .8rem; }
+.zz-graf figcaption { display: grid; font-size: .9rem; }
+.zz-graf figcaption span { font-size: .78rem; color: var(--muted); }
+.zz-dolozka { font-size: .85rem; }
+.zz-blok .hlavni { border: 0; padding: 0; margin: 0; }
+.zz-tabulka h2 { display: none; }

@@ -82,7 +82,10 @@ na ni odejde znovu.
 - souhrnné zprávy za období vedle zpráv z jednotlivých měření,
 - slovníček pojmů (MDC, zlepšení, sezóna, maximum, cíl, norma),
 - vydané zprávy **pro sportovce** (zprávy pro trenéra a lékaře ne), včetně
-  zprávy z genetického vyšetření,
+  zprávy z genetického vyšetření; zpráva z testování se otevře jako **živá
+  verze** pro telefon (karty ukazatelů se „šum, nebo skutečná změna“,
+  interaktivní grafy, vysvětlivky na dotek) s tlačítky PDF a Tisková podoba –
+  viz `docs/zpravy.md`,
 - dotazník RPE k dnešnímu měření (stejný formulář jako přes QR kód),
 - souhlasy, které laboratoř eviduje; souhlas s **genetickými daty** si dospělý
   sportovec uděluje a odvolává sám (odvolání smaže uložené genotypy) –
@@ -101,7 +104,8 @@ a příjmení; trenér si heslo nastaví z jednorázového odkazu). Trenér v po
   ukazateli, trendy, stranovými rozdíly a seznamem měření,
 - přehled skupiny po bateriích testů (poslední hodnota, změna proti minule
   nad pásmem chyby měření, průměr skupiny),
-- vydané zprávy **pro trenéra**; zprávy pro sportovce a lékaře ne.
+- vydané zprávy **pro trenéra** (zpráva z testování jako živá verze, jako
+  u sportovce); zprávy pro sportovce a lékaře ne.
 
 O sdílení žádá **kódem sportovce** (sportovec ho má na QR kartě a ve svém
 účtu). Dokud sportovec žádost nepotvrdí, trenér nevidí nic, ani jméno.

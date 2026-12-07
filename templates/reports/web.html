@@ -1,0 +1,4 @@
+{# Živá verze zprávy (portál, telefon napřed): tytéž bloky jako tisková zpráva; zmrazí se při vydání. #}
+<article class="zz" data-ziva-zprava>
+  {% for b in web_blocks %}{% include b.web_sablona %}{% endfor %}
+</article>
