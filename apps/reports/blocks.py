@@ -40,7 +40,7 @@ class Option:
 
     key: str
     label: str
-    kind: str = "bool"          # bool | int | choice | text
+    kind: str = "bool"          # bool | int | choice | text | longtext | metrics
     default: object = True
     choices: tuple = ()         # u choice: ((hodnota, popisek), ...)
     min: int = 0
@@ -64,6 +64,19 @@ class Option:
             return raw if raw in values else self.default
         if self.kind == "text":
             return " ".join(str(raw or "").split())[:200]
+        if self.kind == "longtext":
+            return str(raw or "").replace("\r\n", "\n").strip()[:2000]
+        if self.kind == "metrics":
+            values = raw if isinstance(raw, (list, tuple)) else [raw]
+            out = []
+            for value in values:
+                try:
+                    number = int(str(value).strip())
+                except (TypeError, ValueError):
+                    continue
+                if number not in out:
+                    out.append(number)
+            return out[:6]
         return self.default
 
 
@@ -95,7 +108,9 @@ class BlockType:
 
     def clean_options(self, raw: dict | None) -> dict:
         raw = raw or {}
-        return {o.key: o.clean(raw[o.key]) if o.key in raw else o.default for o in self.options}
+        return {o.key: o.clean(raw[o.key]) if o.key in raw
+                else (list(o.default) if o.kind == "metrics" else o.default)
+                for o in self.options}
 
 
 def _t(name: str) -> str:
@@ -165,6 +180,80 @@ register(BlockType(
     _t("dolozka"), numbered=False, mandatory=ALWAYS, fixed="posledni"))
 
 
+# --- nové bloky -------------------------------------------------------------------
+
+register(BlockType(
+    "hlavni_zpravy", "3 hlavní zprávy", "Přehled",
+    "Nejdůležitější věci na začátek: skutečné zlepšení a zhoršení (nad MDC), nález z pravidel, "
+    "splněný cíl, osobní maximum, stranový rozdíl.",
+    _t("hlavni_zpravy"), numbered=False, new=True,
+    options=(Option("pocet", "Kolik zpráv", kind="int", default=3, min=1, max=5),)))
+register(BlockType(
+    "profil", "Profil sportovce", "Přehled",
+    "Paprskový graf klíčových ukazatelů v percentilech normy nebo skupiny – silné a slabé "
+    "stránky na jeden pohled (vně = lepší).",
+    _t("profil"), new=True,
+    options=(Option("srovnani", "Srovnat", kind="choice", default="norma",
+                    choices=(("norma", "s normou (percentily)"),
+                             ("skupina", "se skupinou – interní reference (čtvrtiny)"))),)))
+register(BlockType(
+    "kvalita", "Kvalita měření", "Výsledky",
+    "Počet pokusů, neplatné pokusy a shoda pokusů (rozptyl) u klíčových ukazatelů.",
+    _t("kvalita"), new=True))
+register(BlockType(
+    "pripravenost", "Připravenost a dotazníky", "Hodnocení",
+    "Semafor připravenosti dne a odpovědi v dotaznících za poslední testovací dny.",
+    _t("pripravenost"), new=True,
+    options=(Option("semafor", "Semafor připravenosti"),
+             Option("dotazniky", "Dotazníky v čase"),
+             Option("pocet_dnu", "Kolik posledních dnů", kind="int", default=6, min=2, max=12))))
+register(BlockType(
+    "skupina", "Postavení ve skupině", "Hodnocení",
+    "Kde sportovec leží ve své skupině (interní reference): prostřední polovina skupiny, "
+    "medián a počet – nikdy jednotliví sportovci.",
+    _t("skupina"), new=True))
+register(BlockType(
+    "akcni_plan", "Akční plán", "Hodnocení",
+    "Co dělat do dalšího testování: termín, na co se zaměřit, doporučení a plnění minulých.",
+    _t("akcni_plan"), new=True,
+    options=(Option("tydnu", "Další testování", kind="choice", default="8",
+                    choices=(("0", "bez termínu"), ("4", "za 4 týdny"), ("6", "za 6 týdnů"),
+                             ("8", "za 8 týdnů"), ("12", "za 12 týdnů"))),
+             Option("zamereni", "Na co se zaměřit (zhoršení, pod normou, strany, cíle)"),
+             Option("minula", "Plnění minulých doporučení", default=False))))
+register(BlockType(
+    "jak_test_probiha", "Jak testy probíhají", "Kontext",
+    "Co sportovec při testech dne dělá – věty z Popisů pro klienta.",
+    _t("jak_test_probiha"), new=True))
+register(BlockType(
+    "qr", "Živá verze (QR kód)", "Kontext",
+    "QR kód a adresa živé verze zprávy v portálu (grafy na dotek) – zpráva pro sportovce "
+    "a trenéra, s veřejnou adresou aplikace.",
+    _t("qr"), numbered=False, new=True))
+register(BlockType(
+    "vlastni_graf", "Vlastní graf", "Volné",
+    "Vyberete ukazatele, typ grafu (vývoj, sloupce, profil, dva ukazatele proti sobě) a s čím "
+    "srovnat.",
+    _t("vlastni_graf"), multiple=True, new=True,
+    options=(Option("nadpis", "Nadpis", kind="text", default="Vlastní graf"),
+             Option("typ", "Typ grafu", kind="choice", default="vyvoj",
+                    choices=(("vyvoj", "vývoj v čase"), ("sloupce", "sloupce: dnes, minule, "
+                             "výchozí, maximum"), ("profil", "profil (percentily)"),
+                             ("dva", "dva ukazatele proti sobě"))),
+             Option("ukazatele", "Ukazatele", kind="metrics", default=(),
+                    help="Bez výběru klíčové ukazatele dne. U „dva proti sobě“ první dva."),
+             Option("srovnani", "Srovnat", kind="choice", default="norma",
+                    choices=(("norma", "s normou"), ("vychozi", "s výchozím měřením"),
+                             ("skupina", "se skupinou (u profilu)"), ("nic", "bez srovnání"))),
+             Option("popis", "Popisek pod grafem (napíšete sami)", kind="longtext", default=""))))
+register(BlockType(
+    "text", "Vlastní text", "Volné",
+    "Odstavec s vlastním nadpisem – poznámka metodika, kontext sezóny, vysvětlení.",
+    _t("text"), multiple=True, new=True,
+    options=(Option("nadpis", "Nadpis", kind="text", default="Poznámka"),
+             Option("text", "Text", kind="longtext", default=""))))
+
+
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
     TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
@@ -190,18 +279,20 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
         ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
-            "hlavicka", "souhrn",
+            "hlavicka", "hlavni_zpravy", "souhrn", "profil",
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
             ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
             ("postava", {"asymetrie_tabulka": False}),
-            "nalezy", "doporuceni", "citace", "dolozka")),
+            "nalezy", "doporuceni", ("akcni_plan", {"minula": False}), "jak_test_probiha",
+            "qr", "citace", "dolozka")),
         ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
-            "hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
+            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "pripravenost", "vysledky",
+            "vyvoj", "postava", "skupina", "nalezy", "doporuceni", "akcni_plan", "qr",
             "citace", "dolozka")),
         ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
             "hlavicka", "souhrn", "nalezy", "doporuceni",
-            ("vysledky", {"co_znamenaji": False}),
-            "vyvoj", "postava", "genetika", "citace", "dolozka")),
+            ("vysledky", {"co_znamenaji": False}), "kvalita",
+            "vyvoj", "postava", "pripravenost", "genetika", "citace", "dolozka")),
     ]
 
 
@@ -372,22 +463,71 @@ def needs_reason(entry: dict, context: dict) -> bool:
 SKIP_WHEN_EMPTY = {"genetika", "citace"}
 
 
+def _data_functions() -> dict:
+    from . import block_data
+
+    return {"hlavni_zpravy": block_data.highlights, "profil": block_data.profile,
+            "vlastni_graf": block_data.custom_chart, "pripravenost": block_data.readiness,
+            "skupina": block_data.group_position, "kvalita": block_data.quality,
+            "akcni_plan": block_data.action_plan, "jak_test_probiha": block_data.test_descriptions,
+            "qr": block_data.qr, "text": block_data.free_text}
+
+
+# proč nový blok v této zprávě nemá obsah – do skladatele
+EMPTY_NOTES = {
+    "profil": "Klíčové ukazatele dne nemají normu (nebo skupinu v interní referenci).",
+    "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy.",
+    "pripravenost": "Den nemá dotazník ani dost ukazatelů pro semafor.",
+    "skupina": "Interní reference nejsou zapnuté, nebo je skupina sportovce menší než minimum.",
+    "kvalita": "Den nemá výsledky testů.",
+    "akcni_plan": "Není co plánovat – bez termínu, doporučení i zaměření.",
+    "jak_test_probiha": "Testy dne nemají popis – doplňte ho v Popisech pro klienta.",
+    "qr": "Jen zpráva pro sportovce nebo trenéra a jen s veřejnou adresou aplikace "
+          "(PUBLIC_BASE_URL).",
+    "text": "Text je prázdný.",
+}
+
+
+def block_content(entry: dict, report, context: dict):
+    """Data bloku (nový blok) – None = v této zprávě nemá obsah; staré bloky → True/False."""
+    function = _data_functions().get(entry["blok"])
+    if function is None:
+        return has_content(entry["blok"], context)
+    cache = context.setdefault("_data_bloku", {})
+    key = (entry["id"], repr(sorted(entry["volby"].items())))
+    if key not in cache:
+        cache[key] = function(report, context, entry["volby"])
+    return cache[key]
+
+
 def instances(report, context: dict) -> list[dict]:
     """
     Bloky k vykreslení v pořadí skladby: jen zapnuté a ty, které mají co ukázat.
     Kapitoly s číslem se čísluje průběžně – vypnutý blok číslo nezabere.
     """
     out, number = [], 0
+    functions = _data_functions()
     for entry in composition_of(report):
         block = BLOCKS[entry["blok"]]
         if not entry["zap"] and not block.is_always:
             continue
         if block.key in SKIP_WHEN_EMPTY and not has_content(block.key, context):
             continue
+        data = None
+        if block.key in functions:
+            data = block_content(entry, report, context)
+            if not data:
+                continue                 # nový blok bez dat se ve zprávě neukáže
         if block.numbered:
             number += 1
         out.append({"id": entry["id"], "blok": block.key, "typ": block, "volby": entry["volby"],
-                    "sablona": block.template, "cislo": number if block.numbered else None})
+                    "sablona": block.template, "cislo": number if block.numbered else None,
+                    "data": data})
+    # akční plán odkáže na kapitolu s doporučeními (když ve zprávě je)
+    chapter = next((b["cislo"] for b in out if b["blok"] == "doporuceni"), None)
+    for b in out:
+        if b["blok"] == "akcni_plan":
+            b["data"] = {**b["data"], "chapter": chapter}
     return out
 
 
@@ -419,6 +559,8 @@ def from_post(post, kind: str) -> list[dict]:
             name = f"{row}-{option.key}"
             if option.kind == "bool":
                 volby[option.key] = post.get(name) == "1"
+            elif option.kind == "metrics":
+                volby[option.key] = post.getlist(name)
             elif name in post:
                 volby[option.key] = post.get(name)
         items.append({"id": row, "blok": key, "zap": post.get(f"{row}-zap") == "1",
@@ -476,6 +618,67 @@ def mentions_hidden(report, context: dict) -> list[str]:
     if "doporuceni" in hidden and any(r and r in text for r in context.get("recommendations", [])):
         out.append("Souhrn dál zmiňuje skrytá doporučení – upravte ho na stránce zprávy.")
     return out
+
+
+def filter_facts(facts: dict, composition, session=None) -> dict:
+    """
+    Fakta pro model jen z bloků, které ve zprávě jsou: skryté nálezy, doporučení,
+    vývoj, cíle, asymetrie nebo podmínky dne model nedostane (a kontrola čísel je
+    pak nepustí do textu). Nové bloky přidají svá fakta (semafor, další testování).
+    """
+    if not composition:
+        return facts
+    on = {e["blok"]: e for e in normalize(composition) if e["zap"]}
+    out = dict(facts)
+
+    def drop(*keys):
+        for key in keys:
+            out.pop(key, None)
+
+    if "nalezy" not in on:
+        drop("nalezy", "nalezy_bez_doporuceni")
+    plan = on.get("akcni_plan")
+    if "doporuceni" not in on:
+        drop("doporuceni_z_pravidel", "doporuceni_z_minula")
+    elif not on["doporuceni"]["volby"].get("minula", True) and not (
+            plan and plan["volby"].get("minula")):
+        drop("doporuceni_z_minula")
+    vyvoj = on.get("vyvoj")
+    if vyvoj is None:
+        drop("vyvoj", "cile")
+    else:
+        if not vyvoj["volby"].get("cile", True):
+            drop("cile")
+        if not (vyvoj["volby"].get("tabulka", True) or vyvoj["volby"].get("grafy", True)):
+            drop("vyvoj")
+    postava = on.get("postava")
+    if postava is None or not (postava["volby"].get("asymetrie_graf", True)
+                               or postava["volby"].get("asymetrie_tabulka", True)):
+        drop("asymetrie")
+    hlavicka = on.get("hlavicka")
+    if hlavicka is not None and not hlavicka["volby"].get("podminky", True):
+        drop("podminky")
+    if session is not None:
+        _add_new_facts(out, on, session)
+    return out
+
+
+def _add_new_facts(out: dict, on: dict, session) -> None:
+    from datetime import timedelta
+
+    ready = on.get("pripravenost")
+    if ready is not None and ready["volby"].get("semafor", True):
+        from apps.analytics import readiness
+
+        if light := readiness.for_session(session):
+            out["pripravenost"] = {"semafor": light["color"], "stav": light["label"],
+                                   "signalu": light["count"], "posuzovano": light["evaluated"],
+                                   "signaly": light["signals_txt"]}
+    plan = on.get("akcni_plan")
+    if plan is not None and (weeks := int(plan["volby"].get("tydnu") or 0)):
+        day = session.date + timedelta(weeks=weeks)
+        out["dalsi_testovani"] = {"do": f"{day.day}. {day.month}. {day.year}",
+                                  "za_tydnu": weeks}
 
 
 def summary_text(composition: list[dict]) -> str:

@@ -1,0 +1,7 @@
+{# 3 hlavní zprávy – nejdůležitější věci na začátek; text skládá kód z čísel tabulek (block_data.highlights). #}
+<div class="hlavni">
+  <div class="hlavni-nadpis">Hlavní zprávy</div>
+  {% for i in b.data.items %}
+    <div class="hlavni-polozka {{ i.druh }}"><strong>{{ i.nadpis }}</strong><br>{{ i.text }}</div>
+  {% endfor %}
+</div>

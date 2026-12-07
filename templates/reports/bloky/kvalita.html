@@ -1,0 +1,21 @@
+{# Kvalita měření – pokusy, neplatné pokusy a shoda pokusů (variační koeficient) u klíčových ukazatelů. #}
+<h2>{{ b.cislo }}. Kvalita měření</h2>
+<table class="vysledky">
+  <thead><tr><th style="width:30%">Test</th><th>Ukazatel</th><th class="cislo" style="text-align:right">Pokusů</th><th class="cislo" style="text-align:right">Rozptyl pokusů</th><th>Shoda pokusů</th></tr></thead>
+  <tbody>
+    {% for t in b.data.tests %}
+      {% for r in t.rows %}
+        <tr>
+          <td>{% if forloop.first %}{{ t.protocol.name }}<br><span class="pokusy">pokusů {{ t.trials }}{% if t.invalid %}, neplatných {{ t.invalid|length }}{% endif %}{% if t.conditions %} · {{ t.conditions }}{% endif %}</span>{% endif %}</td>
+          <td>{{ r.name }}</td>
+          <td class="cislo">{{ r.n }}</td>
+          <td class="cislo">{% if r.cv_txt %}{{ r.cv_txt }} %{% else %}—{% endif %}</td>
+          <td class="posouzeni{% if r.warn %} worse{% endif %}">{% if r.warn %}▲ víc než obvykle{% elif r.cv_txt %}v pořádku{% else %}jediný pokus{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td>{{ t.protocol.name }}</td><td colspan="4" class="pokusy">bez klíčového ukazatele</td></tr>
+      {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+<p class="vysvetlivka">Rozptyl pokusů = variační koeficient (směrodatná odchylka pokusů ÷ jejich průměr). ▲ = rozptyl nad hranicí obvyklou u ukazatele – hodnotu dne berte s rezervou{% if b.data.unstable %} (týká se {{ b.data.unstable }} ukazatelů){% endif %}.</p>

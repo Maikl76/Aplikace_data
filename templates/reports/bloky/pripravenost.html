@@ -1,0 +1,15 @@
+{# Připravenost a dotazníky – semafor dne a odpovědi v dotaznících za poslední testovací dny. #}
+<h2>{{ b.cislo }}. Připravenost a dotazníky</h2>
+{% with s=b.data.semafor %}{% if s %}
+  <p class="semafor {{ s.tone }}"><strong>Semafor: {{ s.color }} – {{ s.label }}</strong> ({{ s.count }} z {{ s.evaluated }} posuzovaných signálů{% if s.signals_txt %}: {{ s.signals_txt }}{% endif %}; výkon proti {{ s.against_text }}).</p>
+  <p class="vysvetlivka">Semafor sčítá nezávislé signály dne: odpovědi v dotazníku za prahem a klíčové ukazatele zhoršené víc než MDC. 0–1 signál zelená, 2–3 oranžová, 4 a víc červená. Je to pomůcka pro trenéra, ne diagnóza.</p>
+{% endif %}{% endwith %}
+{% with t=b.data.dotazniky %}{% if t %}
+  <table class="vysledky">
+    <thead><tr><th style="width:40%">Otázka</th>{% for d in t.columns %}<th class="cislo" style="text-align:right">{{ d|date:"j. n." }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for r in t.rows %}<tr><td>{{ r.label }}{% if r.max %} <span class="pokusy">(0–{{ r.max }})</span>{% endif %}</td>{% for v in r.values %}<td class="cislo">{{ v }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="vysvetlivka">Odpovědi z dotazníků za celý den (ne RPE po jednotlivém testu) za poslední testovací dny.</p>
+{% endif %}{% endwith %}

@@ -85,17 +85,26 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     type(session.organization).objects.select_for_update().get(pk=session.organization_id)
     findings = engine.evaluate_session(session)
     citations = evidence.report_citations(session, findings)
+    # skladba dřív než text: model dostane fakta jen z bloků, které ve zprávě budou
+    if supersedes is not None and supersedes.composition:
+        skladba = blocks.normalize(supersedes.composition)
+        skladba_podle = supersedes.composition_source
+    else:
+        skladba, skladba_podle = blocks.composition_for(
+            session.organization, blocks.TESTING, audience, session.subject.sport)
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         from . import facts as facts_module
 
-        facts = facts_module.build(session, findings, citations, audience=audience)
+        facts = facts_module.build(session, findings, citations, audience=audience,
+                                   composition=skladba)
         composition = narrative.Composition(
             text=narrative.compose(session, findings, citations, facts), source="šablona",
             facts=facts)
     else:
         composition = narrative.compose_report(session, findings, citations,
-                                               audience=audience, model=model)
+                                               audience=audience, model=model,
+                                               composition=skladba)
     text = composition.text
 
     # Poslední pojistka: kontrola čísel nad finálním textem, proti týmž
@@ -127,12 +136,7 @@ def build_draft(session, *, user, supersedes: Report | None = None,
         literature=[c["article"].pk for c in citations],
     )
     # skladba: nová verze převezme skladbu opravované zprávy, jinak podle šablony
-    if supersedes is not None and supersedes.composition:
-        report.composition = blocks.normalize(supersedes.composition)
-        report.composition_source = supersedes.composition_source
-    else:
-        report.composition, report.composition_source = blocks.composition_for(
-            session.organization, blocks.TESTING, audience, session.subject.sport)
+    report.composition, report.composition_source = skladba, skladba_podle
     report.input_fingerprint = report.compute_fingerprint(_inputs(session, findings))
     if background:
         _mark_writing(report, model)
@@ -199,7 +203,8 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
         findings = list(session.findings.select_related("rule"))
         citations = evidence.report_citations(session, findings, frozen=report.literature)
         composition = narrative.compose_report(session, findings, citations,
-                                               audience=report.audience, model=model)
+                                               audience=report.audience, model=model,
+                                               composition=report.composition)
     report.refresh_from_db()
     if not report.is_editable:
         return report
@@ -336,10 +341,9 @@ def report_context(report) -> dict:
         "asymmetries": [],
         "asymmetry_threshold": results.ASYMMETRY_THRESHOLD_PCT,
     }
-    # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – podle nich se zpráva vykreslí
-    context["blocks"] = blocks.instances(report, context)
     context["hidden_parts"] = blocks.hidden_with_reason(report)
     if session is None:
+        context["blocks"] = blocks.instances(report, context)
         return context
 
     from apps.analytics import baseline, compare
@@ -398,6 +402,8 @@ def report_context(report) -> dict:
         context["asymmetry_svg"] = svg.asymmetry_svg(
             asymmetries[:12], threshold_pct=results.ASYMMETRY_THRESHOLD_PCT)
     context["asymmetries_over"] = sum(r["exceeds_threshold"] for r in asymmetries)
+    # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – až nad hotovými daty
+    context["blocks"] = blocks.instances(report, context)
     return context
 
 

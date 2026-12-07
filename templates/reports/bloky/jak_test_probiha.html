@@ -1,0 +1,3 @@
+{# Jak testy probíhají – věty z Popisů pro klienta u testů dne. #}
+<h2>{{ b.cislo }}. Jak testy probíhají</h2>
+{% for i in b.data.items %}<p><strong>{{ i.name }}</strong> – {{ i.text }}</p>{% endfor %}

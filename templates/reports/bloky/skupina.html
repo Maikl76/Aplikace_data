@@ -1,0 +1,16 @@
+{# Postavení ve skupině – interní reference: jen souhrn skupiny (P25–P75, medián, n), nikdy jednotlivci. #}
+<h2>{{ b.cislo }}. Postavení ve skupině</h2>
+<figure>{{ b.data.svg }}
+  <figcaption>Šedý pruh = prostřední polovina sportovců skupiny (P25–P75), svislá čárka = medián, tečka = sportovec. Ukazuje jen souhrn skupiny laboratoře – žádné jednotlivé sportovce; skupina menší než minimum pracoviště se nepočítá.</figcaption>
+</figure>
+<table class="vysledky">
+  <thead><tr><th style="width:30%">Ukazatel</th><th class="cislo" style="text-align:right">Hodnota</th><th class="cislo" style="text-align:right">Skupina P25–P75</th><th class="cislo" style="text-align:right">Medián</th><th>Postavení</th><th>Skupina</th></tr></thead>
+  <tbody>
+    {% for i in b.data.items %}
+      <tr><td>{{ i.metric.name }}{% if i.label %}<br><span class="upresneni">{{ i.label }}</span>{% endif %}</td>
+        <td class="cislo">{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</td>
+        <td class="cislo">{{ i.band.range_txt }}</td><td class="cislo">{{ i.band.median_txt }}</td>
+        <td>{{ i.position }}</td><td class="pokusy">{{ i.band.group_text }} · n = {{ i.band.n }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

@@ -179,18 +179,24 @@ def report_detail(request, pk):
 EDITED = "(upraveno u zprávy)"
 
 
-def _compose_rows(composition, context, *, missing=()):
+def _compose_rows(composition, context, *, report, missing=()):
     """Řádky skladatele: blok, zapnutí, volby s hodnotami, jestli chce důvod a jestli má obsah."""
-    from . import blocks
+    from . import block_data, blocks
 
     missing_ids = {e["id"] for e in missing}
+    choices = None
     rows = []
     for entry in composition:
         block = blocks.BLOCKS[entry["blok"]]
+        content = bool(blocks.block_content(entry, report, context))
+        if block.key == "vlastni_graf" and choices is None:
+            choices = block_data.metric_choices(report)
         rows.append({**entry, "typ": block,
                      "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
                      "needs_reason": block.mandatory == blocks.WITH_REASON,
-                     "has_content": blocks.has_content(block.key, context),
+                     "has_content": content,
+                     "note": "" if content else blocks.EMPTY_NOTES.get(block.key, ""),
+                     "metric_choices": choices if block.key == "vlastni_graf" else (),
                      "missing": entry["id"] in missing_ids})
     return rows
 
@@ -253,7 +259,7 @@ def report_compose(request, pk):
                for group, items in blocks.library(kind)]
     return render(request, "reports/compose.html", {
         "report": report, "subject": report.subject, "session": report.session,
-        "rows": _compose_rows(composition, context, missing=missing),
+        "rows": _compose_rows(composition, context, report=report, missing=missing),
         "library": [(g, items) for g, items in library if items],
         "editable": report.is_editable and not report.is_writing,
         "may_open": services.may_open(report, request.user),

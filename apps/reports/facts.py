@@ -21,11 +21,17 @@ MAX_METRICS = 20
 MAX_ASYMMETRIES = 5
 
 
-def build(session, findings, citations, *, audience=None) -> dict:
+def build(session, findings, citations, *, audience=None, composition=None) -> dict:
+    """
+    Fakta pro model a pro kontrolu čísel. S ``composition`` (skladba zprávy) jen
+    z bloků, které ve zprávě jsou – o skryté části model nic nedostane, a proto
+    o ní nic nenapíše (blocks.filter_facts).
+    """
+    from . import blocks
     from .models import Audience
 
     subject = session.subject
-    return {
+    facts = {
         "ctenar": Audience(audience or Audience.COACH).label.lower(),
         "kontext": _context(session),
         "sportovec": {
@@ -56,6 +62,7 @@ def build(session, findings, citations, *, audience=None) -> dict:
         "rpe": _rpe(session),
         "citace": [_citation(c, i) for i, c in enumerate(citations, start=1)],
     }
+    return blocks.filter_facts(facts, composition, session)
 
 
 def _citation(item: dict, index: int) -> dict:

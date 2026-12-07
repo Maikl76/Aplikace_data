@@ -316,7 +316,8 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
     raise AssertionError("nedosažitelné")
 
 
-def compose_report(session, findings, citations, *, audience=None, model=None) -> Composition:
+def compose_report(session, findings, citations, *, audience=None, model=None,
+                   composition=None) -> Composition:
     """
     Text zprávy. Když je model zapnutý, napíše ho model; když selže nebo
     napíše číslo, které nemá oporu v datech, použije se šablona a do
@@ -328,7 +329,8 @@ def compose_report(session, findings, citations, *, audience=None, model=None) -
     from .models import Audience
 
     audience = audience or Audience.COACH
-    facts = facts_module.build(session, findings, citations, audience=audience)
+    facts = facts_module.build(session, findings, citations, audience=audience,
+                               composition=composition)
     fallback = compose(session, findings, citations, facts)
     if not llm.is_enabled():
         return Composition(text=fallback, source="šablona", facts=facts)
@@ -409,7 +411,8 @@ def _session_report_facts(report):
     findings = list(session.findings.select_related("rule"))
     citations = evidence.report_citations(session, findings, frozen=report.literature)
     return findings, facts_module.build(session, findings, citations,
-                                        audience=report.audience)
+                                        audience=report.audience,
+                                        composition=report.composition)
 
 
 def report_facts(report):

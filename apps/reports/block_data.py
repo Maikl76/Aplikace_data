@@ -1,0 +1,503 @@
+"""
+Data nových bloků zprávy. Všechno se počítá z kontextu zprávy (report_context)
+a z dat sportovce do dne měření – nic se neodhaduje navíc a nic nehodnotí po
+svém: posouzení změn je to samé jako v tabulkách (proti MDC a SWC), nálezy
+dávají pravidla. Blok bez dat vrátí None a ve zprávě se neukáže.
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import timedelta
+
+from apps.analytics.charts import cz
+from apps.catalog.models import Direction
+
+from . import results as results_module
+from . import svg
+
+
+def _unit(metric) -> str:
+    return "" if metric.unit in ("", "-") else f" {metric.unit}"
+
+
+def _name(row) -> str:
+    return row["metric"].name + (f" ({row['label']})" if row.get("label") else "")
+
+
+def _primary_rows(context) -> list[dict]:
+    """Klíčové ukazatele dne – jeden řádek na ukazatel a kombinaci (strana, režim…)."""
+    return [r for block in context.get("results", []) for r in block["rows"] if r["is_primary"]]
+
+
+def _date(day) -> str:
+    return f"{day.day}. {day.month}. {day.year}"
+
+
+# --- 3 hlavní zprávy ---------------------------------------------------------------
+
+def highlights(report, context, volby) -> dict | None:
+    """
+    Nejdůležitější věci ze zprávy na začátek: skutečná zlepšení a zhoršení (nad MDC),
+    nález z pravidel, splněný cíl, osobní maximum, stranový rozdíl nad tolerancí.
+    Text skládá kód z týchž čísel jako tabulky – nic se nedomýšlí.
+    """
+    if context.get("session") is None:
+        return None
+    count = volby.get("pocet", 3)
+    rows = _primary_rows(context)
+    better = sorted((r for r in rows if r["verdict_kind"] == "better"),
+                    key=lambda r: -_strength(r))
+    worse = sorted((r for r in rows if r["verdict_kind"] == "worse"), key=lambda r: -_strength(r))
+    serious = [f for f in context.get("findings", []) if f.severity in ("high", "medium")]
+    mild = [f for f in context.get("findings", []) if f.severity not in ("high", "medium")]
+    goals = [g for g in context.get("goals", []) if g.status == "reached"]
+    bests = [r for r in context.get("long_term", [])
+             if (b := r["compare"].get("best")) and b.get("is_current")]
+    sides = [a for a in context.get("asymmetries", []) if a["exceeds_threshold"]]
+
+    # každý ukazatel nejvýš jednou (zlepšení a zároveň maximum, nález a zhoršení téhož)
+    items, mentioned = [], set()
+
+    def fresh(code) -> bool:
+        if code in mentioned:
+            return False
+        if code:
+            mentioned.add(code)
+        return True
+
+    for f in serious[:1]:
+        if fresh(_finding_metric(f)):
+            items.append({"druh": "pozor", "nadpis": "Pozor", "text": f.text})
+    for r in better[:1]:
+        if fresh(r["metric"].code):
+            items.append(_change_item(r, "zlepseni", "Zlepšení"))
+    for g in goals[:1]:
+        if fresh(g.metric.code):
+            items.append({"druh": "cil", "nadpis": f"Cíl splněn: {g.metric.name}",
+                          "text": f"Aktuálně {g.current_txt}, cíl byl {g.target_txt}."})
+    for r in bests:
+        if fresh(r["metric"].code):
+            items.append({"druh": "maximum", "nadpis": f"Osobní maximum: {r['metric'].name}",
+                          "text": f"{r['value_txt']}{' ' + r['unit'] if r['unit'] else ''} – "
+                                  "nejlepší dosud naměřená hodnota."})
+            break
+    for r in worse:
+        if fresh(r["metric"].code):
+            items.append(_change_item(r, "zhorseni", "Zhoršení"))
+            break
+    if sides:
+        names = ", ".join(a["metric"].name.lower() for a in sides[:3])
+        items.append({"druh": "pozor", "nadpis": "Stranový rozdíl nad tolerancí",
+                      "text": f"{len(sides)}× nad ±{cz(context.get('asymmetry_threshold', 10), 0)} %: "
+                              f"{names}."})
+    for r in better[1:]:
+        if fresh(r["metric"].code):
+            items.append(_change_item(r, "zlepseni", "Zlepšení"))
+    for f in mild[:1]:
+        if fresh(_finding_metric(f)):
+            items.append({"druh": "info", "nadpis": "Nález", "text": f.text})
+    if not items:
+        items.append({"druh": "stabilni", "nadpis": "Výsledky jsou stabilní",
+                      "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
+                              "o první měření."})
+    return {"items": items[:count]}
+
+
+def _finding_metric(finding) -> str:
+    """Ukazatel, o kterém nález je (podmínka pravidla); u snímku vydané zprávy neznámý."""
+    rule = getattr(finding, "rule", None)
+    condition = getattr(rule, "condition", None) or {}
+    return condition.get("metric", "") if isinstance(condition, dict) else ""
+
+
+def _strength(row) -> float:
+    """Jak velká je změna proti MDC (bez MDC podle velikosti změny v procentech)."""
+    try:
+        delta = abs(float(row["delta_txt"].replace(",", ".").replace("−", "-").replace("+", "")))
+    except (ValueError, AttributeError):
+        return 0
+    mdc = getattr(row.get("mdc"), "value", row.get("mdc"))   # Threshold, nebo číslo
+    if mdc:
+        return delta / float(mdc)
+    return delta / abs(row["value"]) if row.get("value") else 0
+
+
+def _change_item(row, druh, label) -> dict:
+    unit = _unit(row["metric"])
+    when = f" ({_date(row['previous_date'])})" if row.get("previous_date") else ""
+    return {"druh": druh, "nadpis": f"{label}: {_name(row)}",
+            "text": f"{row['value_txt']}{unit}; minule {row['previous_txt']}{unit}{when}, "
+                    f"změna {row['delta_txt']}{unit} – {row['verdict']}."}
+
+
+# --- profil sportovce ----------------------------------------------------------------
+
+def _normal_percentile(z: float) -> float:
+    return 50 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def percentile_of(row) -> tuple[float, str] | None:
+    """
+    Postavení hodnoty v percentilech normy: z percentilů, které zdroj uvádí
+    (mezi nimi lineárně), jinak přibližně z průměru a SD. (percentil, zdroj).
+    """
+    value = row.get("value")
+    if value is None:
+        return None
+    pct_norm = row.get("norm_pct")
+    if pct_norm is not None:
+        points = pct_norm.percentile_points()
+        if points:
+            if value <= points[0][1]:
+                return max(1.0, float(points[0][0]) / 2), "percentily normy"
+            if value >= points[-1][1]:
+                return min(99.0, (points[-1][0] + 100) / 2), "percentily normy"
+            for (p1, v1), (p2, v2) in zip(points, points[1:], strict=False):
+                if v1 <= value <= v2 and v2 != v1:
+                    return p1 + (p2 - p1) * (value - v1) / (v2 - v1), "percentily normy"
+    norm = row.get("norm")
+    if norm is not None and (z := norm.z_score(value)) is not None:
+        return max(1.0, min(99.0, _normal_percentile(z))), "průměr ± SD normy (přibližně)"
+    return None
+
+
+def _better_outward(row, percentile: float) -> float | None:
+    direction = row["metric"].direction
+    if direction == Direction.HIGHER:
+        return percentile
+    if direction == Direction.LOWER:
+        return 100 - percentile
+    return None                                  # bez žádoucího směru do profilu nepatří
+
+
+def profile_axes(rows, *, against="norma", report=None, context=None) -> list[dict]:
+    axes = []
+    index = _reference_index(report) if against == "skupina" else None
+    for row in rows:
+        if row["qualifiers"].get("side") not in ("", "B", None):
+            continue
+        if against == "skupina":
+            if index is None:
+                return []
+            band = index.band_for(report.subject, row["metric"], row["qualifiers"],
+                                  day=context["session"].date)
+            if band is None:
+                continue
+            pct = _quartile_mid(band, row["value"])
+            source = f"skupina {band.group_text}, n = {band.n}"
+            position = f"{int(pct // 25) + 1}. čtvrtina skupiny"
+        else:
+            found = percentile_of(row)
+            if found is None:
+                continue
+            pct, source = found
+            position = (f"{'≈ ' if 'přibližně' in source else ''}P{round(pct)}")
+        shown = _better_outward(row, pct)
+        if shown is None:
+            continue
+        axes.append({"label": row["metric"].name, "value": round(shown, 1), "raw": round(pct, 1),
+                     "value_txt": f"{row['value_txt']}{_unit(row['metric'])}",
+                     "source": source, "position": position, "metric": row["metric"]})
+    return axes
+
+
+def _quartile_mid(band, value) -> float:
+    """Ve které čtvrtině skupiny hodnota leží – střed čtvrtiny (12,5 / 37,5 / 62,5 / 87,5)."""
+    if value < band.p25:
+        return 12.5
+    if value < band.p50:
+        return 37.5
+    if value <= band.p75:
+        return 62.5
+    return 87.5
+
+
+def profile(report, context, volby) -> dict | None:
+    against = volby.get("srovnani", "norma")
+    axes = profile_axes(_primary_rows(context), against=against, report=report, context=context)
+    if not axes:
+        return None
+    chart = (svg.radar_svg(axes) if len(axes) >= 3 else svg.percentile_bars_svg(axes))
+    return {"axes": axes, "svg": chart, "skupina": against == "skupina"}
+
+
+# --- vlastní graf --------------------------------------------------------------------
+
+def metric_choices(report) -> list[tuple[int, str]]:
+    """Ukazatele, které má sportovec změřené do dne zprávy (nabídka vlastního grafu)."""
+    if report is None or report.session_id is None:
+        return []
+    from apps.analytics import queries
+
+    series = queries.primary_metric_series(report.subject, limit_metrics=50,
+                                           until=report.session.date)
+    seen, out = set(), []
+    for s in series:
+        metric = s["metric"]
+        if metric.pk not in seen:
+            seen.add(metric.pk)
+            out.append((metric.pk, metric.name))
+    return sorted(out, key=lambda item: item[1])
+
+
+def custom_chart(report, context, volby) -> dict | None:
+    from apps.analytics import queries
+    from apps.analytics.overview import baseline_point
+
+    session = context.get("session")
+    if session is None:
+        return None
+    chosen = [int(pk) for pk in volby.get("ukazatele") or [] if str(pk).isdigit()]
+    series = queries.primary_metric_series(session.subject, limit_metrics=50, until=session.date)
+    series = [s for s in series if s["points"] and s["qualifiers"].get("side") in ("", "B", None)]
+    if chosen:
+        series = [s for s in series if s["metric"].pk in chosen]
+    else:                                         # v šabloně: klíčové ukazatele dne
+        key = {r["metric"].pk for r in _primary_rows(context)}
+        series = [s for s in series if s["metric"].pk in key][:4]
+    if not series:
+        return None
+    kind, against = volby.get("typ", "vyvoj"), volby.get("srovnani", "norma")
+    title = volby.get("nadpis") or "Vlastní graf"
+    charts = []
+    if kind == "vyvoj":
+        for s in series[:6]:
+            charts.append({
+                "title": s["metric"].name, "unit": s["metric"].unit,
+                "svg": svg.trend_svg(s["metric"], s["points"],
+                                     norm=s.get("norm") if against == "norma" else None,
+                                     baseline=(baseline_point(session.subject, s["points"])
+                                               if against == "vychozi" else None),
+                                     mdc=s.get("mdc")),
+                "caption": svg.trend_caption(s["metric"], s["points"])})
+    elif kind == "sloupce":
+        charts.append({"title": "", "unit": "",
+                       "svg": svg.compare_bars_svg(_bar_groups(series, session)), "caption": ""})
+    elif kind == "profil":
+        rows = [r for r in _primary_rows(context)
+                if not chosen or r["metric"].pk in chosen]
+        axes = profile_axes(rows, against="skupina" if against == "skupina" else "norma",
+                            report=report, context=context)
+        if not axes:
+            return None
+        charts.append({"title": "", "unit": "", "caption": "",
+                       "svg": svg.radar_svg(axes) if len(axes) >= 3
+                       else svg.percentile_bars_svg(axes)})
+    elif kind == "dva":
+        if len(series) < 2:
+            return None
+        a, b = series[0], series[1]
+        pairs = _paired(a["points"], b["points"])
+        if len(pairs) < 2:
+            return None
+        charts.append({"title": f"{a['metric'].name} × {b['metric'].name}", "unit": "",
+                       "svg": svg.scatter_svg(a["metric"], b["metric"], pairs), "caption":
+                       "Každý bod je jeden testovací den; nejnovější je zvýrazněný."})
+    if not charts:
+        return None
+    return {"title": title, "popis": volby.get("popis", ""), "charts": charts, "typ": kind}
+
+
+def _paired(points_a, points_b) -> list[tuple]:
+    b = dict(points_b)
+    return [(day, va, b[day]) for day, va in points_a if day in b]
+
+
+def _bar_groups(series, session) -> list[dict]:
+    """Sloupce: dnes, minule, výchozí měření (je-li), osobní maximum."""
+    from apps.analytics.compare import best_label
+
+    groups = []
+    for s in series[:6]:
+        metric, points = s["metric"], s["points"]
+        today = points[-1][1] if points[-1][0] == session.date else None
+        if today is None:
+            continue
+        bars = [("dnes", today)]
+        if len(points) >= 2:
+            bars.append(("minule", points[-2][1]))
+        if session.subject.baseline_date:
+            base = [v for d, v in points if d == session.subject.baseline_date]
+            if base:
+                bars.append(("výchozí", base[0]))
+        values = [v for _, v in points]
+        best = (min(values) if metric.direction == Direction.LOWER else max(values))
+        bars.append((best_label(metric), best))
+        groups.append({"metric": metric, "bars": bars})
+    return groups
+
+
+# --- připravenost a dotazníky -------------------------------------------------------
+
+def readiness(report, context, volby) -> dict | None:
+    from apps.analytics import readiness as readiness_module
+    from apps.measurements import questionnaires
+    from apps.measurements.models import TestSession
+
+    session = context.get("session")
+    if session is None:
+        return None
+    light = readiness_module.for_session(session) if volby.get("semafor", True) else None
+    table = None
+    if volby.get("dotazniky", True):
+        days = (TestSession.objects.filter(subject=session.subject, date__lte=session.date)
+                .order_by("-date", "-pk")[:volby.get("pocet_dnu", 6)])
+        columns, rows = [], {}
+        for day in reversed(list(days)):
+            answers = [a for item in questionnaires.summary(day) if item["run"] is None
+                       for a in item["answers"] if a["value"] is not None]
+            if not answers:
+                continue
+            columns.append(day.date)
+            for a in answers:
+                key = a["question"].pk
+                rows.setdefault(key, {"label": a["question"].text, "max": a["max"], "cells": {}})
+                rows[key]["cells"][day.date] = a["value_txt"]
+        if columns and rows:
+            table = {"columns": columns,
+                     "rows": [{**r, "values": [r["cells"].get(d, "—") for d in columns]}
+                              for r in rows.values()]}
+    if light is None and table is None:
+        return None
+    return {"semafor": light, "dotazniky": table}
+
+
+# --- postavení ve skupině (interní reference) ---------------------------------------
+
+def _reference_index(report):
+    if report is None or report.organization_id is None:
+        return None
+    from apps.analytics.reference import ReferenceIndex
+
+    index = ReferenceIndex(report.organization)
+    return index if index.enabled else None
+
+
+def group_position(report, context, volby) -> dict | None:
+    """
+    Kde sportovec leží ve své skupině (interní reference): prostřední polovina
+    skupiny (P25–P75), medián a počet sportovců – nikdy jednotlivci. Skupina
+    menší než minimum pracoviště se nepočítá (ReferenceIndex).
+    """
+    session = context.get("session")
+    index = _reference_index(report)
+    if session is None or index is None:
+        return None
+    items = []
+    for row in _primary_rows(context):
+        band = index.band_for(report.subject, row["metric"], row["qualifiers"], day=session.date)
+        if band is None:
+            continue
+        position = band.position(row["value"])
+        items.append({"metric": row["metric"], "label": row.get("label", ""),
+                      "value": row["value"], "value_txt": row["value_txt"],
+                      "unit": _unit(row["metric"]).strip(), "band": band,
+                      "position": position["text"], "tier": position["tier"]})
+    if not items:
+        return None
+    return {"items": items, "svg": svg.band_rows_svg(items)}
+
+
+# --- kvalita měření -----------------------------------------------------------------
+
+def quality(report, context, volby) -> dict | None:
+    blocks = context.get("results") or []
+    if not blocks:
+        return None
+    tests = []
+    for block in blocks:
+        rows = [r for r in block["rows"] if r["is_primary"] or r["cv_warn"]]
+        tests.append({
+            "protocol": block["protocol"], "trials": block["trials"],
+            "invalid": block["invalid"], "conditions": block["conditions"],
+            "time": block["time"],
+            "rows": [{"name": _name(r), "n": r["n"], "cv_txt": r["cv_txt"], "warn": r["cv_warn"],
+                      "limit": r["metric"].trial_cv_limit} for r in rows],
+        })
+    unstable = sum(1 for t in tests for r in t["rows"] if r["warn"])
+    return {"tests": tests, "unstable": unstable}
+
+
+# --- akční plán ---------------------------------------------------------------------
+
+def action_plan(report, context, volby, *, recommendations_chapter=None) -> dict | None:
+    session = context.get("session")
+    if session is None:
+        return None
+    weeks = int(volby.get("tydnu") or 0)
+    next_date = session.date + timedelta(weeks=weeks) if weeks else None
+    focus = []
+    if volby.get("zamereni", True):
+        for r in _primary_rows(context):
+            if r["verdict_kind"] == "worse":
+                focus.append(f"{_name(r)}: {r['verdict']} (změna {r['delta_txt']}"
+                             f"{_unit(r['metric'])} proti minulému měření)")
+            elif r.get("norm") is not None and (z := r["norm"].z_score(r["value"])) is not None:
+                if (r["metric"].direction == Direction.HIGHER and z < -1) or (
+                        r["metric"].direction == Direction.LOWER and z > 1):
+                    focus.append(f"{_name(r)}: {r['value_txt']}{_unit(r['metric'])} – pod "
+                                 f"pásmem normy (z = {results_module.signed(z, 1)})")
+        for a in context.get("asymmetries", []):
+            if a["exceeds_threshold"]:
+                focus.append(f"{a['metric'].name}{' (' + a['label'] + ')' if a.get('label') else ''}: "
+                             f"stranový rozdíl {a['index_txt']} %")
+        for g in context.get("goals", []):
+            if g.status != "reached":
+                focus.append(f"Cíl {g.metric.name}: {g.target_txt} (zbývá {g.remaining_txt})")
+    # doporučení plán nevypisuje – jen odkáže na jejich kapitolu (skrytá zůstanou skrytá)
+    recommendations = list(context.get("recommendations") or [])
+    previous = context.get("previous_recommendations") if volby.get("minula", True) else None
+    if not (next_date or focus or previous):
+        return None
+    return {"next_date": next_date, "weeks": weeks, "focus": focus[:8],
+            "recommendations": recommendations, "chapter": recommendations_chapter,
+            "previous": previous}
+
+
+# --- jak testy probíhají ------------------------------------------------------------
+
+def test_descriptions(report, context, volby) -> dict | None:
+    seen, items = set(), []
+    for block in context.get("results") or []:
+        protocol = block["protocol"]
+        if protocol.pk in seen or not protocol.athlete_text:
+            continue
+        seen.add(protocol.pk)
+        items.append({"name": protocol.name, "text": protocol.athlete_text})
+    return {"items": items} if items else None
+
+
+# --- QR kód na živou verzi ----------------------------------------------------------
+
+def live_link(report) -> str:
+    """Adresa živé verze zprávy v portálu (sportovec nebo trenér); lékař portál nemá."""
+    from django.conf import settings
+    from django.urls import reverse
+
+    from .models import Audience
+
+    base = (settings.PUBLIC_BASE_URL or "").rstrip("/")
+    if not base or report.pk is None:
+        return ""
+    if report.audience == Audience.ATHLETE:
+        return base + reverse("portal_report", args=[report.subject_id, report.pk])
+    if report.audience == Audience.COACH:
+        return base + reverse("coach_report", args=[report.subject_id, report.pk])
+    return ""
+
+
+def qr(report, context, volby) -> dict | None:
+    from apps.measurements.questionnaires import qr_svg
+
+    url = live_link(report)
+    if not url:
+        return None
+    return {"url": url, "svg": qr_svg(url)}
+
+
+# --- vlastní text -------------------------------------------------------------------
+
+def free_text(report, context, volby) -> dict | None:
+    text = (volby.get("text") or "").strip()
+    return {"nadpis": volby.get("nadpis") or "", "text": text} if text else None

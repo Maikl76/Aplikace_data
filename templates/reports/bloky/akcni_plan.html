@@ -1,0 +1,14 @@
+{# Akční plán – termín dalšího testování, na co se zaměřit, odkaz na doporučení, plnění minulých. #}
+<h2>{{ b.cislo }}. Akční plán</h2>
+{% with p=b.data %}
+  {% if p.next_date %}<p><strong>Další testování:</strong> do {{ p.next_date|date:"j. n. Y" }} (za {{ p.weeks }} týdnů).</p>{% endif %}
+  {% if p.focus %}
+    <p style="margin-bottom:1mm"><strong>Na co se zaměřit</strong></p>
+    <ul class="doporuceni">{% for f in p.focus %}<li>{{ f }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if p.recommendations and p.chapter %}<p>Doporučení k tréninku jsou v kapitole {{ p.chapter }}.</p>{% endif %}
+  {% if p.previous %}
+    <p style="margin:3mm 0 0"><strong>Jak se plnila doporučení z minulé zprávy {{ p.previous.report.report_number }}</strong></p>
+    <ul class="doporuceni">{% for r in p.previous.rows %}<li>{{ r.text }} – {% if r.status %}{{ r.label }}{% else %}neposouzeno{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+{% endwith %}

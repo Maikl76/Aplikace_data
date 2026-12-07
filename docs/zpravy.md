@@ -26,6 +26,34 @@ dne má tyto bloky:
 Kapitoly se číslují průběžně – vypnutý blok číslo nezabere. Výchozí skladba
 odpovídá dosavadní pevné podobě zprávy (kapitoly 1–6, genetika jako 7.).
 
+### Nové bloky
+
+| Blok | Co ukazuje | Volby |
+|---|---|---|
+| **3 hlavní zprávy** | nejdůležitější věci na začátek: nález z pravidel (vysoká a střední závažnost), skutečné zlepšení a zhoršení (nad MDC), splněný cíl, osobní maximum, stranový rozdíl nad tolerancí; každý ukazatel nejvýš jednou; bez změn „výsledky jsou stabilní“ | kolik zpráv (1–5) |
+| **Profil sportovce** | paprskový graf klíčových ukazatelů v percentilech normy (z percentilů zdroje, jinak přibližně z průměru a SD) nebo ve čtvrtinách skupiny; vně = lepší, u „čím méně, tím lépe“ obráceně; ukazatele bez směru v profilu nejsou; při méně než 3 ukazatelích pruhy | srovnat s normou / se skupinou |
+| **Vlastní graf** (víckrát) | ukazatele, typ grafu a srovnání vybere metodik: vývoj v čase, sloupce (dnes, minule, výchozí, maximum), profil, dva ukazatele proti sobě (bod = testovací den) | nadpis, typ, ukazatele (nabídnou se změřené), srovnání, vlastní popisek |
+| **Připravenost a dotazníky** | semafor připravenosti dne (s vysvětlením, že nejde o diagnózu) a odpovědi v dotaznících za celý den za poslední testovací dny | semafor, dotazníky, kolik dnů |
+| **Postavení ve skupině** | interní reference: prostřední polovina skupiny (P25–P75), medián, počet sportovců a kde leží sportovec – **jen souhrn skupiny, nikdy jednotlivci**; skupina menší než minimum pracoviště se nepočítá | – |
+| **Kvalita měření** | počet pokusů, neplatné pokusy a rozptyl pokusů (variační koeficient) u klíčových ukazatelů; ▲ nad obvyklou hranicí | – |
+| **Akční plán** | termín dalšího testování, na co se zaměřit (zhoršení nad MDC, pod pásmem normy, stranový rozdíl, nesplněné cíle), odkaz na kapitolu s doporučeními, plnění minulých doporučení. Doporučení sám nevypisuje – skrytá doporučení tak zůstanou skrytá | termín (bez, 4–12 týdnů), zaměření, minulá doporučení |
+| **Jak testy probíhají** | věty z Popisů pro klienta u testů dne | – |
+| **Živá verze (QR kód)** | QR kód a adresa zprávy v portálu – jen zpráva pro sportovce a trenéra a jen s veřejnou adresou aplikace (`PUBLIC_BASE_URL`) | – |
+| **Vlastní text** (víckrát) | odstavec s vlastním nadpisem | nadpis, text |
+
+Nový blok, který v dané zprávě nemá data (třeba testy bez popisu, vypnuté
+interní reference, zpráva pro lékaře u QR), se ve zprávě neukáže a skladatel
+u něj napíše proč.
+
+### Co dostane jazykový model
+
+Model píše souhrn jen z bloků, které ve zprávě jsou: skryté nálezy,
+doporučení, vývoj, cíle, asymetrie nebo podmínky dne nedostane, a kontrola
+čísel proto číslo ze skryté části do textu nepustí. Nové bloky přidají svá
+fakta (semafor dne, termín dalšího testování). Když se skladba změní až po
+napsání souhrnu, nechte souhrn napsat znovu – model dostane fakta podle nové
+skladby.
+
 ## Skladba u konkrétní zprávy
 
 Na stránce zprávy je karta **Skladba zprávy** (co ve zprávě bude) a tlačítko
@@ -65,8 +93,10 @@ Florbal – pro trenéra (upraveno u zprávy)“).
 - **Kdo:** šablonu sportu upravuje metodik toho sportu (*nastavení sportů*
   a sport v rozsahu účtu), obecnou správce nebo účet se všemi sporty – stejně
   jako pravidla a normy. Ostatní šablony jen čtou.
-- **Předvolby:** dosavadní podoba zprávy, pro sportovce (stručně
-  a srozumitelně), pro trenéra, pro lékaře / fyzioterapeuta.
+- **Předvolby:** dosavadní podoba zprávy; pro sportovce (hlavní zprávy, profil,
+  stručné výsledky, akční plán, jak testy probíhají, QR); pro trenéra (navíc
+  připravenost, postavení ve skupině); pro lékaře / fyzioterapeuta (nálezy
+  a doporučení napřed, kvalita měření, podrobné tabulky).
 - Šablona **nálezy ani doporučení z pravidel skrýt nesmí** – to jde jen
   u konkrétní zprávy s důvodem.
 - **Náhled** šablony ukáže poslední testovací den sportu (souhrn napíše model
@@ -94,4 +124,8 @@ Florbal – pro trenéra (upraveno u zprávy)“).
   a `prvnich` v `apps/reports/templatetags/bloky.py`.
 - Pohledy: `report_compose` (skladatel u zprávy), `apps/reports/template_views.py`
   (přehled, editor a náhled šablony). Náhledy smí do rámu jen na stejné adrese.
-- Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`.
+- Data nových bloků `apps/reports/block_data.py` (z kontextu zprávy), grafy
+  `apps/reports/svg.py` (`radar_svg`, `percentile_bars_svg`, `band_rows_svg`,
+  `compare_bars_svg`, `scatter_svg`), fakta pro model `blocks.filter_facts`.
+- Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
+  `tests/test_zpravy_nove_bloky.py`.

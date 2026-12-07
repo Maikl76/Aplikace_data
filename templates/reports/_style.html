@@ -53,6 +53,22 @@
     h2 { break-after: avoid; }
     @media screen { body { max-width: 190mm; margin: 10mm auto; padding: 0 16px; } }
     @media (max-width: 640px) { .grafy { grid-template-columns: 1fr; } }
+    /* nové bloky: hlavní zprávy, semafor, QR na živou verzi */
+    .hlavni { border: 1px solid #c3c2b7; border-radius: 2mm; padding: 3mm 4mm; margin: 4mm 0;
+              break-inside: avoid; }
+    .hlavni-nadpis { font-weight: 700; font-size: 11pt; margin-bottom: 1.5mm; }
+    .hlavni-polozka { padding-left: 3mm; border-left: 3px solid #2a78d6; margin: 2mm 0; }
+    .hlavni-polozka.pozor, .hlavni-polozka.zhorseni { border-left-color: #fab219; }
+    .hlavni-polozka.cil, .hlavni-polozka.maximum { border-left-color: #2f9e5b; }
+    .hlavni-polozka.stabilni, .hlavni-polozka.info { border-left-color: #c3c2b7; }
+    .grafy.jeden { grid-template-columns: 1fr; }
+    .semafor { padding-left: 3mm; border-left: 4px solid #2f9e5b; }
+    .semafor.warn { border-left-color: #fab219; }
+    .semafor.bad { border-left-color: #d03b3b; }
+    .qr-blok { display: flex; gap: 4mm; align-items: center; border: 1px solid #e1e0d9;
+               border-radius: 2mm; padding: 3mm; margin: 5mm 0; break-inside: avoid;
+               font-size: 9.5pt; }
+    .qr-kod svg { width: 28mm; height: 28mm; }
     footer { margin-top: 8mm; font-size: 8.5pt; color: #898781;
              border-top: 1px solid #e1e0d9; padding-top: 2mm; }
   </style>

@@ -89,7 +89,7 @@ def _composer_rows(composition):
                      "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
                      # v šabloně se povinné části neskrývají – jen u zprávy s důvodem
                      "needs_reason": False, "locked": bool(block.mandatory),
-                     "has_content": True, "missing": False})
+                     "has_content": True, "missing": False, "metric_choices": ()})
     return rows
 
 
