@@ -1,5 +1,6 @@
 """
-Živá verze zprávy v portálu – tytéž bloky jako tisková zpráva, ale pro telefon:
+Živá verze zprávy v portálu (zpráva z testování i souhrn za období) – tytéž bloky
+jako tisková zpráva, ale pro telefon:
 karty místo širokých tabulek, interaktivní grafy (plotly.js, jako na kartě
 sportovce), vysvětlivky na dotek a u každé změny „šum, nebo skutečná změna“
 (změna proti pásmu chyby měření ±MDC).
@@ -17,7 +18,7 @@ from . import svg
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
 WEB_TEMPLATES = {"hlavicka", "hlavni_zpravy", "souhrn", "vysledky", "vyvoj", "citace", "qr",
-                 "dolozka"}
+                 "dolozka", "obdobi_hlavicka", "obdobi_vyvoj"}
 
 
 def _number(text) -> float | None:
@@ -39,6 +40,8 @@ def instances(report, context) -> list[dict]:
             item["web"] = result_cards(context, b["volby"])
         elif b["blok"] == "vyvoj":
             item["web"] = trend_charts(report, context, b["volby"])
+        elif b["blok"] == "obdobi_vyvoj":
+            item["web"] = period_trend_charts(report, context, b["volby"])
         out.append(item)
     return out
 
@@ -101,6 +104,24 @@ def trend_charts(report, context, volby) -> list:
                                       norm=s["norm"], goal=goal, season_from=season_from,
                                       baseline=baseline_point(subject, s["points"]),
                                       theme=theme, mdc=s.get("mdc"))
+
+        specs.append(charts.both_themes(build))
+    return specs
+
+
+def period_trend_charts(report, context, volby) -> list:
+    """Souhrn za období: interaktivní grafy klíčových ukazatelů s body jen z období."""
+    from apps.analytics import charts, compare
+
+    rows = [r for r in context.get("overview") or [] if len(r["points"]) >= 2]
+    season_from = compare.season_line(report.period_to, report.subject.sport)
+    specs = []
+    for row in rows[:volby.get("max_grafu", 12)]:
+        def build(theme, row=row):
+            return charts.trend_chart(row["metric"], row["points"], qualifiers=row["qualifiers"],
+                                      norm=row["norm"],
+                                      goal=row["goal"].target if row["goal"] else None,
+                                      season_from=season_from, theme=theme, mdc=row.get("mdc"))
 
         specs.append(charts.both_themes(build))
     return specs

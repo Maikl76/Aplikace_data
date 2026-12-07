@@ -42,6 +42,8 @@ def highlights(report, context, volby) -> dict | None:
     nález z pravidel, splněný cíl, osobní maximum, stranový rozdíl nad tolerancí.
     Text skládá kód z týchž čísel jako tabulky – nic se nedomýšlí.
     """
+    if context.get("period") is not None:
+        return _period_highlights(context, volby.get("pocet", 3))
     if context.get("session") is None:
         return None
     count = volby.get("pocet", 3)
@@ -101,6 +103,51 @@ def highlights(report, context, volby) -> dict | None:
         items.append({"druh": "stabilni", "nadpis": "Výsledky jsou stabilní",
                       "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
                               "o první měření."})
+    return {"items": items[:count]}
+
+
+def _period_highlights(context, count: int) -> dict:
+    """Hlavní zprávy souhrnu za období: skutečné změny od prvního k poslednímu měření a cíle."""
+    rows = context.get("overview") or []
+
+    def strength(row) -> float:
+        mdc = row.get("mdc")
+        mdc = getattr(mdc, "value", mdc)
+        return abs(row["delta"] or 0) / float(mdc) if mdc else 0.0
+
+    better = sorted((r for r in rows if r["kind"] == "better"), key=lambda r: -strength(r))
+    worse = sorted((r for r in rows if r["kind"] == "worse"), key=lambda r: -strength(r))
+    goals = [g for g in context.get("goals", []) if g.status == "reached"]
+    items, mentioned = [], set()
+
+    def change(row, druh, label):
+        unit = f" {row['unit']}" if row["unit"] else ""
+        return {"druh": druh, "nadpis": f"{label} za období: {_name(row)}",
+                "text": f"{row['first_txt']}{unit} ({_date(row['first_day'])}) → "
+                        f"{row['last_txt']}{unit} ({_date(row['last_day'])}), změna "
+                        f"{row['delta_txt']}{unit} – {row['verdict']}."}
+
+    for row in better[:1]:
+        mentioned.add(row["metric"].code)
+        items.append(change(row, "zlepseni", "Zlepšení"))
+    for g in goals[:1]:
+        if g.metric.code not in mentioned:
+            mentioned.add(g.metric.code)
+            items.append({"druh": "cil", "nadpis": f"Cíl splněn: {g.metric.name}",
+                          "text": f"Aktuálně {g.current_txt}, cíl byl {g.target_txt}."})
+    for row in worse[:1]:
+        if row["metric"].code not in mentioned:
+            mentioned.add(row["metric"].code)
+            items.append(change(row, "zhorseni", "Zhoršení"))
+    for row in better[1:] + worse[1:]:
+        if row["metric"].code not in mentioned:
+            mentioned.add(row["metric"].code)
+            items.append(change(row, "zlepseni" if row["kind"] == "better" else "zhorseni",
+                                "Zlepšení" if row["kind"] == "better" else "Zhoršení"))
+    if not items:
+        items.append({"druh": "stabilni", "nadpis": "Výsledky za období jsou stabilní",
+                      "text": "Změny klíčových ukazatelů od prvního k poslednímu měření v období "
+                              "jsou v pásmu chyby měření, nebo je v období jen jedno měření."})
     return {"items": items[:count]}
 
 
@@ -225,14 +272,27 @@ def profile(report, context, volby) -> dict | None:
 
 # --- vlastní graf --------------------------------------------------------------------
 
+def _span(report, context=None):
+    """(od, do) dat zprávy: den měření (od = celá historie), u souhrnu za období jeho období."""
+    if report is None:
+        return None
+    if getattr(report, "is_period", False) and report.period_to:
+        return report.period_from, report.period_to
+    session = (context or {}).get("session") or (report.session if report.session_id else None)
+    return (None, session.date) if session is not None else None
+
+
 def metric_choices(report) -> list[tuple[int, str]]:
-    """Ukazatele, které má sportovec změřené do dne zprávy (nabídka vlastního grafu)."""
-    if report is None or report.session_id is None:
+    """Ukazatele, které má sportovec změřené do dne zprávy / v období (nabídka vlastního grafu)."""
+    span = _span(report)
+    if span is None:
         return []
+    since, until = span
     from apps.analytics import queries
 
-    series = queries.primary_metric_series(report.subject, limit_metrics=50,
-                                           until=report.session.date)
+    series = queries.primary_metric_series(report.subject, limit_metrics=50, until=until)
+    if since is not None:
+        series = [s for s in series if any(d >= since for d, _ in s["points"])]
     seen, out = set(), []
     for s in series:
         metric = s["metric"]
@@ -247,15 +307,21 @@ def custom_chart(report, context, volby) -> dict | None:
     from apps.analytics.overview import baseline_point
 
     session = context.get("session")
-    if session is None:
+    span = _span(report, context)
+    if span is None:
         return None
+    since, until = span
     chosen = [int(pk) for pk in volby.get("ukazatele") or [] if str(pk).isdigit()]
-    series = queries.primary_metric_series(session.subject, limit_metrics=50, until=session.date)
+    series = queries.primary_metric_series(report.subject, limit_metrics=50, until=until)
+    if since is not None:                         # souhrn za období: jen body v období
+        series = [{**s, "points": [(d, v) for d, v in s["points"] if d >= since]}
+                  for s in series]
     series = [s for s in series if s["points"] and s["qualifiers"].get("side") in ("", "B", None)]
     if chosen:
         series = [s for s in series if s["metric"].pk in chosen]
-    else:                                         # v šabloně: klíčové ukazatele dne
-        key = {r["metric"].pk for r in _primary_rows(context)}
+    else:                                         # v šabloně: klíčové ukazatele dne / období
+        key = ({r["metric"].pk for r in _primary_rows(context)} if session is not None
+               else {r["metric"].pk for r in context.get("overview") or []})
         series = [s for s in series if s["metric"].pk in key][:4]
     if not series:
         return None
@@ -268,10 +334,12 @@ def custom_chart(report, context, volby) -> dict | None:
                 "title": s["metric"].name, "unit": s["metric"].unit,
                 "svg": svg.trend_svg(s["metric"], s["points"],
                                      norm=s.get("norm") if against == "norma" else None,
-                                     baseline=(baseline_point(session.subject, s["points"])
+                                     baseline=(baseline_point(report.subject, s["points"])
                                                if against == "vychozi" else None),
                                      mdc=s.get("mdc")),
                 "caption": svg.trend_caption(s["metric"], s["points"])})
+    elif kind in ("sloupce", "profil") and session is None:
+        return None                               # sloupce a profil patří ke dni měření
     elif kind == "sloupce":
         charts.append({"title": "", "unit": "",
                        "svg": svg.compare_bars_svg(_bar_groups(series, session)), "caption": ""})

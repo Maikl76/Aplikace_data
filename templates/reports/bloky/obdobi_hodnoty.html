@@ -1,0 +1,19 @@
+{# Hodnoty po měřeních: ukazatel × testovací den. #}
+<h2>{{ b.cislo }}. Hodnoty po měřeních</h2>
+{% if matrix.rows %}
+  <table class="vysledky">
+    <thead>
+      <tr><th style="width:26%">Ukazatel</th>{% for d in matrix.dates %}<th class="cislo" style="text-align:right">{{ d|date:"d.m.y" }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for r in matrix.rows %}
+      <tr>
+        <td>{{ r.metric.name }}{% if r.label %}<br><span class="upresneni">{{ r.label }}</span>{% endif %}{% if r.unit %} <span class="pokusy">[{{ r.unit }}]</span>{% endif %}</td>
+        {% for c in r.cells %}<td class="cislo">{{ c|default:"—" }}</td>{% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="prazdne">Bez hodnot.</p>
+{% endif %}

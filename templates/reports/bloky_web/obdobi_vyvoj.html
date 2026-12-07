@@ -1,0 +1,23 @@
+{% load charts %}
+{# Vývoj v období: interaktivní grafy (body jen z období), věta ke grafům nahoře. #}
+<section class="zz-blok zz-vyvoj">
+  <h2>{{ b.cislo }}. Vývoj v období</h2>
+  {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
+  {% if b.web %}
+    <div class="zz-grafy">
+      {% for spec in b.web %}
+        <figure class="zz-graf">
+          <figcaption><strong>{{ spec.title }}</strong>{% if spec.subtitle %}<span>{{ spec.subtitle }}</span>{% endif %}</figcaption>
+          <div class="js-graf" data-target="{{ spec.element_id }}">
+            <div id="{{ spec.element_id }}"></div>
+            <script type="application/json" id="{{ spec.element_id }}-data">{{ spec.figure|figure_json }}</script>
+            {% if spec.figure_dark %}<script type="application/json" id="{{ spec.element_id }}-data-dark">{{ spec.figure_dark|figure_json }}</script>{% endif %}
+          </div>
+          {% if spec.note %}<p class="zz-pokus">{{ spec.note }}</p>{% endif %}
+        </figure>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="prazdne">Žádný ukazatel nemá v období víc než jedno měření.</p>
+  {% endif %}
+</section>

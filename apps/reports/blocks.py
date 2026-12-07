@@ -26,6 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 TESTING = "testovani"
+PERIOD = "obdobi"          # souhrn za období (víc testovacích dnů)
+BOTH = (TESTING, PERIOD)
 
 # skupiny knihovny bloků v pořadí, jak je ukazuje skladatel
 GROUPS = ("Přehled", "Výsledky", "Vývoj", "Tělo", "Hodnocení", "Kontext", "Volné")
@@ -148,7 +150,7 @@ register(BlockType(
 register(BlockType(
     "souhrn", "Souhrn", "Přehled",
     "Souvislý text o výsledcích – napíše ho model nebo šablona a upravíte ho v konceptu.",
-    _t("souhrn")))
+    _t("souhrn"), kinds=BOTH))
 register(BlockType(
     "vysledky", "Výsledky testů", "Výsledky",
     "Tabulky všech testů dne: hodnota, minule, změna proti MDC, norma.",
@@ -194,7 +196,7 @@ register(BlockType(
 register(BlockType(
     "dolozka", "Doložka", "Kontext",
     "Věta o posouzení kontraindikací lékařem a kdo zprávu vydal.",
-    _t("dolozka"), numbered=False, mandatory=ALWAYS, fixed="posledni"))
+    _t("dolozka"), kinds=BOTH, numbered=False, mandatory=ALWAYS, fixed="posledni"))
 
 
 # --- nové bloky -------------------------------------------------------------------
@@ -202,8 +204,8 @@ register(BlockType(
 register(BlockType(
     "hlavni_zpravy", "3 hlavní zprávy", "Přehled",
     "Nejdůležitější věci na začátek: skutečné zlepšení a zhoršení (nad MDC), nález z pravidel, "
-    "splněný cíl, osobní maximum, stranový rozdíl.",
-    _t("hlavni_zpravy"), numbered=False, new=True,
+    "splněný cíl, osobní maximum, stranový rozdíl (u souhrnu za období změny za období a cíle).",
+    _t("hlavni_zpravy"), kinds=BOTH, numbered=False, new=True,
     options=(Option("pocet", "Kolik zpráv", kind="int", default=3, min=1, max=5),)))
 register(BlockType(
     "profil", "Profil sportovce", "Přehled",
@@ -252,7 +254,7 @@ register(BlockType(
     "vlastni_graf", "Vlastní graf", "Volné",
     "Vyberete ukazatele, typ grafu (vývoj, sloupce, profil, dva ukazatele proti sobě) a s čím "
     "srovnat.",
-    _t("vlastni_graf"), multiple=True, new=True,
+    _t("vlastni_graf"), kinds=BOTH, multiple=True, new=True,
     options=(Option("nadpis", "Nadpis", kind="text", default="Vlastní graf"),
              Option("typ", "Typ grafu", kind="choice", default="vyvoj",
                     choices=(("vyvoj", "vývoj v čase"), ("sloupce", "sloupce: dnes, minule, "
@@ -269,26 +271,61 @@ register(BlockType(
 register(BlockType(
     "text", "Vlastní text", "Volné",
     "Odstavec s vlastním nadpisem – poznámka metodika, kontext sezóny, vysvětlení.",
-    _t("text"), multiple=True, new=True,
+    _t("text"), kinds=BOTH, multiple=True, new=True,
     options=(Option("nadpis", "Nadpis", kind="text", default="Poznámka"),
              Option("text", "Text", kind="longtext", default=""))))
 
 
+# --- souhrn za období --------------------------------------------------------------
+
+register(BlockType(
+    "obdobi_hlavicka", "Hlavička", "Přehled",
+    "Číslo zprávy, sportovec, sport, věk na konci období, období, dny měření a testy.",
+    _t("obdobi_hlavicka"), kinds=(PERIOD,), numbered=False, mandatory=ALWAYS, fixed="prvni"))
+register(BlockType(
+    "obdobi_prehled", "Klíčové ukazatele za období", "Výsledky",
+    "První a poslední hodnota v období, změna proti MDC, nejlepší hodnota v období a cíl.",
+    _t("obdobi_prehled"), kinds=(PERIOD,),
+    options=(Option("co_znamenaji", "Co ukazatele znamenají (věty z Popisů pro klienta)"),
+             Option("vysvetlivky", "Vysvětlivky k tabulce (MDC, SWC, nejlepší v období)"))))
+register(BlockType(
+    "obdobi_hodnoty", "Hodnoty po měřeních", "Výsledky",
+    "Tabulka ukazatel × testovací den – všechny hodnoty v období.",
+    _t("obdobi_hodnoty"), kinds=(PERIOD,)))
+register(BlockType(
+    "obdobi_vyvoj", "Vývoj v období", "Vývoj",
+    "Grafy vývoje klíčových ukazatelů v období (norma, cíl, začátek sezóny, pásmo MDC).",
+    _t("obdobi_vyvoj"), kinds=(PERIOD,),
+    options=(Option("max_grafu", "Nejvýš grafů", kind="int", default=12, min=1, max=12),
+             _caption(above=True))))
+register(BlockType(
+    "obdobi_cile", "Cíle", "Vývoj",
+    "Cíle sportovce: cílová hodnota, aktuálně, kolik zbývá a posouzení.",
+    _t("obdobi_cile"), kinds=(PERIOD,)))
+register(BlockType(
+    "obdobi_doporuceni", "Doporučení v období", "Hodnocení",
+    "Doporučení z vydaných zpráv v období, jak se plnila, a komentář diagnostika.",
+    _t("obdobi_doporuceni"), kinds=(PERIOD,), mandatory=WITH_REASON))
+
+
 # Bloky s grafem a volba, do které patří věta pod graf (návrh modelu nebo metodik).
 CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skupina": "popisek",
-            "vlastni_graf": "popis"}
+            "vlastni_graf": "popis", "obdobi_vyvoj": "popisek"}
 
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
     TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
               "genetika", "citace", "dolozka"),
+    # = dosavadní pevná podoba souhrnu za období
+    PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
+             "obdobi_cile", "obdobi_doporuceni", "dolozka"),
 }
 
 
 # Druhy zpráv, které mají šablony skladby (genetická zpráva má vlastní pevnou podobu).
-TEMPLATE_KINDS = (TESTING,)
-KIND_LABELS = {TESTING: "Zpráva z testovacího dne"}
+TEMPLATE_KINDS = (TESTING, PERIOD)
+KIND_LABELS = {TESTING: "Zpráva z testovacího dne", PERIOD: "Souhrn za období"}
 
 
 def _preset(*entries) -> list[dict]:
@@ -321,13 +358,32 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
     ]
 
 
+def _presets_period() -> list[tuple[str, str, list[dict]]]:
+    return [
+        ("vychozi", "Dosavadní podoba souhrnu", _preset(*DEFAULTS[PERIOD])),
+        ("sportovec", "Pro sportovce – co se za období změnilo", _preset(
+            "obdobi_hlavicka", "hlavni_zpravy", "souhrn",
+            ("obdobi_prehled", {"vysvetlivky": False}), ("obdobi_vyvoj", {"max_grafu": 6}),
+            "obdobi_cile", "obdobi_doporuceni", "dolozka")),
+        ("trener", "Pro trenéra – vývoj, hodnoty po měřeních a doporučení", _preset(
+            "obdobi_hlavicka", "hlavni_zpravy", "souhrn", "obdobi_prehled", "obdobi_vyvoj",
+            "obdobi_hodnoty", "obdobi_cile", "obdobi_doporuceni", "dolozka")),
+        ("lekar", "Pro lékaře / fyzioterapeuta – podrobné hodnoty", _preset(
+            "obdobi_hlavicka", "souhrn", ("obdobi_prehled", {"co_znamenaji": False}),
+            "obdobi_hodnoty", "obdobi_vyvoj", "obdobi_doporuceni", "dolozka")),
+    ]
+
+
+PRESETS = {TESTING: _presets_testing, PERIOD: _presets_period}
+
+
 def presets(kind: str) -> list[tuple[str, str]]:
     """Předvolby skladby pro editor šablony: [(klíč, popisek)]."""
-    return [(key, label) for key, label, _ in _presets_testing()] if kind == TESTING else []
+    return [(key, label) for key, label, _ in PRESETS[kind]()] if kind in PRESETS else []
 
 
 def preset(kind: str, key: str) -> list[dict]:
-    for k, _, composition in (_presets_testing() if kind == TESTING else []):
+    for k, _, composition in (PRESETS[kind]() if kind in PRESETS else []):
         if k == key:
             return normalize_template(composition, kind)
     return default_composition(kind)
@@ -460,7 +516,7 @@ def composition_of(report) -> list[dict]:
 
 
 def report_kind(report) -> str:
-    return TESTING
+    return PERIOD if getattr(report, "is_period", False) else TESTING
 
 
 # --- obsah bloků: co blok ve zprávě má a jestli je co ukázat ------------------------
@@ -475,6 +531,10 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("genetic_context"))
     if key == "citace":
         return bool(context.get("citations") or context.get("population_warnings"))
+    if key == "obdobi_cile":
+        return bool(context.get("goals"))
+    if key == "obdobi_doporuceni":
+        return bool(context.get("period_recommendations"))
     return True
 
 
@@ -485,7 +545,7 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
-SKIP_WHEN_EMPTY = {"genetika", "citace"}
+SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile"}
 
 
 def _data_functions() -> dict:
@@ -501,7 +561,8 @@ def _data_functions() -> dict:
 # proč nový blok v této zprávě nemá obsah – do skladatele
 EMPTY_NOTES = {
     "profil": "Klíčové ukazatele dne nemají normu (nebo skupinu v interní referenci).",
-    "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy.",
+    "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy (u souhrnu za období jde jen "
+                    "vývoj a dva ukazatele proti sobě).",
     "pripravenost": "Den nemá dotazník ani dost ukazatelů pro semafor.",
     "skupina": "Interní reference nejsou zapnuté, nebo je skupina sportovce menší než minimum.",
     "kvalita": "Den nemá výsledky testů.",
@@ -642,19 +703,38 @@ def mentions_hidden(report, context: dict) -> list[str]:
         out.append("Souhrn dál zmiňuje skryté nálezy – upravte ho na stránce zprávy.")
     if "doporuceni" in hidden and any(r and r in text for r in context.get("recommendations", [])):
         out.append("Souhrn dál zmiňuje skrytá doporučení – upravte ho na stránce zprávy.")
+    if "obdobi_doporuceni" in hidden and any(
+            row["text"] and row["text"] in text
+            for block in context.get("period_recommendations", []) for row in block["rows"]):
+        out.append("Souhrn dál zmiňuje skrytá doporučení z období – upravte ho na stránce zprávy.")
     return out
 
 
-def filter_facts(facts: dict, composition, session=None) -> dict:
+# bloky souhrnu za období, které ukazují klíčové ukazatele (bez nich model hodnoty nedostane)
+PERIOD_METRIC_BLOCKS = {"obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj", "hlavni_zpravy",
+                        "vlastni_graf"}
+
+
+def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) -> dict:
     """
     Fakta pro model jen z bloků, které ve zprávě jsou: skryté nálezy, doporučení,
     vývoj, cíle, asymetrie nebo podmínky dne model nedostane (a kontrola čísel je
     pak nepustí do textu). Nové bloky přidají svá fakta (semafor, další testování).
+    U souhrnu za období skryté cíle a doporučení v období, bez bloků s ukazateli
+    i klíčové ukazatele.
     """
     if not composition:
         return facts
-    on = {e["blok"]: e for e in normalize(composition) if e["zap"]}
+    on = {e["blok"]: e for e in normalize(composition, kind) if e["zap"]}
     out = dict(facts)
+    if kind == PERIOD:
+        if "obdobi_cile" not in on:
+            out.pop("cile", None)
+        if "obdobi_doporuceni" not in on:
+            out.pop("doporuceni_v_obdobi", None)
+        if not PERIOD_METRIC_BLOCKS & set(on):
+            out.pop("klicove_ukazatele", None)
+        return out
 
     def drop(*keys):
         for key in keys:
@@ -709,9 +789,10 @@ def _add_new_facts(out: dict, on: dict, session) -> None:
 # klíče faktů, které skladba může odebrat (filter_facts)
 FILTERED_FACTS = ("nalezy", "nalezy_bez_doporuceni", "doporuceni_z_pravidel",
                   "doporuceni_z_minula", "vyvoj", "cile", "asymetrie", "podminky")
+PERIOD_FILTERED_FACTS = ("klicove_ukazatele", "cile", "doporuceni_v_obdobi")
 
 
-def facts_signature(composition) -> str:
+def facts_signature(composition, kind: str = TESTING) -> str:
     """
     Otisk toho, co ze skladby určuje fakta pro souhrn (filter_facts a fakta nových
     bloků). Souhrn napsaný z jiného otisku dostal jiná fakta – metodik ho má nechat
@@ -720,8 +801,9 @@ def facts_signature(composition) -> str:
     import hashlib
     import json
 
-    composition = normalize(composition) if composition else default_composition()
-    kept = sorted(filter_facts(dict.fromkeys(FILTERED_FACTS, True), composition))
+    composition = normalize(composition, kind) if composition else default_composition(kind)
+    keys = PERIOD_FILTERED_FACTS if kind == PERIOD else FILTERED_FACTS
+    kept = sorted(filter_facts(dict.fromkeys(keys, True), composition, kind=kind))
     on = {e["blok"]: e for e in composition if e["zap"]}
     extra = []
     ready = on.get("pripravenost")

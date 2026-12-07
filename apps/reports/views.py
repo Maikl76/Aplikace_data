@@ -169,12 +169,13 @@ def report_detail(request, pk):
         "channels": ReportDelivery.Channel.choices,
         "notice": notify.notice(report),
         # co ve zprávě opravdu bude (zapnuté bloky s obsahem, bez hlavičky a doložky)
-        "composition_text": ("" if report.is_genetic or report.is_period
+        "composition_text": ("" if report.is_genetic
                              else ", ".join(b["typ"].label for b in context.get("blocks", [])
-                                            if b["blok"] not in ("hlavicka", "dolozka"))),
+                                            if b["blok"] not in ("hlavicka", "obdobi_hlavicka",
+                                                                 "dolozka"))),
         "summary_outdated": services.summary_outdated(report),
         # živá verze pro portál: koncept (vykreslí se teď) nebo zmrazená při vydání
-        "live_version": (not (report.is_genetic or report.is_period)
+        "live_version": (not report.is_genetic
                          and report.audience != Audience.CLINICIAN
                          and bool(report.rendered_web or report.is_editable)),
     })
@@ -216,8 +217,8 @@ def report_compose(request, pk):
     from . import blocks
 
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if report.is_genetic or report.is_period:
-        messages.info(request, "Skladbu jde upravit u zprávy z testovacího dne.")
+    if report.is_genetic:
+        messages.info(request, "Genetická zpráva má pevnou podobu ze schválených karet.")
         return redirect("report_detail", pk=pk)
     kind = blocks.report_kind(report)
     context = services.report_context(report)
@@ -279,7 +280,7 @@ def report_compose(request, pk):
         "may_open": services.may_open(report, request.user),
         "proposal": proposal.for_page(report, context),
         "proposal_allowed": (report.is_editable and not report.is_writing and llm.is_enabled()
-                             and report.session_id is not None),
+                             and (report.session_id is not None or report.is_period)),
         "summary_outdated": services.summary_outdated(report),
     })
 
@@ -391,7 +392,7 @@ def report_preview(request, pk):
     if blocked := _name_blocked(request, report):
         return blocked
     record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
-    if (request.GET.get("zive") and not (report.is_genetic or report.is_period)
+    if (request.GET.get("zive") and not report.is_genetic
             and (report.rendered_web or report.is_editable)):
         # živá verze, jak ji uvidí sportovec nebo trenér v portálu (vydaná = zmrazená;
         # zpráva vydaná dřív bez živé verze se z dnešních dat nepřepočítá – tisková podoba)

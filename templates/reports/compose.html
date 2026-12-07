@@ -4,7 +4,7 @@
 {% block content %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
-    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% endif %}</div>
+    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% elif report.is_period %} · souhrn za období {{ report.period_text }}{% endif %}</div>
     <h1 class="text-2xl font-semibold">Skladba zprávy</h1>
     {% if report.composition_source %}<p class="text-sm mt-1">Skladba podle: <strong>{{ report.composition_source }}</strong> · <a class="link" href="{% url 'report_templates' %}">šablony zpráv</a></p>{% endif %}
     <p class="text-sm text-muted mt-1 max-w-2xl">Zpráva je složená z bloků. Zapněte, co do ní patří, seřaďte je šipkami a u bloku nastavte, co ukázat. Vpravo je náhled; obnoví se po uložení. Hlavička a doložka jsou vždy, citované zdroje vždy, když zpráva cituje. Nálezy a doporučení z pravidel jde skrýt jen s důvodem – zůstane v historii zprávy.</p>

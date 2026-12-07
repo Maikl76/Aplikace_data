@@ -173,8 +173,6 @@ def template_preview(request, kind, audience, sport_key):
 
     kind, audience = _kind(kind), _audience(audience)
     sport = _sport(request, sport_key)
-    if kind != blocks.TESTING:
-        raise Http404("Náhled je zatím jen u zprávy z testovacího dne.")
     session = _sample_session(request.user, sport)
     if session is None:
         raise Http404("Pro náhled chybí testovací den.")
@@ -183,10 +181,23 @@ def template_preview(request, kind, audience, sport_key):
                                              sport=sport).first()
     composition = (blocks.normalize_template(template.composition, kind) if template
                    else blocks.composition_for(org, kind, audience, sport)[0])
-    report = Report(organization=session.organization, subject=session.subject, session=session,
-                    audience=audience, title=services.TITLES[audience], composition=composition,
-                    report_number="NÁHLED ŠABLONY",
-                    summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
+    if kind == blocks.PERIOD:
+        # souhrn za posledních 12 měsíců do posledního testovacího dne sportu
+        from datetime import timedelta
+
+        from . import period
+
+        report = Report(organization=session.organization, subject=session.subject,
+                        kind=Report.Kind.PERIOD, period_to=session.date,
+                        period_from=session.date - timedelta(days=365), audience=audience,
+                        title=period.TITLES[audience], composition=composition,
+                        report_number="NÁHLED ŠABLONY",
+                        summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
+    else:
+        report = Report(organization=session.organization, subject=session.subject,
+                        session=session, audience=audience, title=services.TITLES[audience],
+                        composition=composition, report_number="NÁHLED ŠABLONY",
+                        summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
     record(request, AuditLog.Action.VIEW, session, subject_code=session.subject.code,
            nahled_sablony=f"{kind}/{audience}/{sport_key}")
     context = services.report_context(report)

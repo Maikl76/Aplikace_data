@@ -1,6 +1,13 @@
 {# Doložka a patička (vždy poslední). #}
 <div class="dolozka">{{ report.disclaimer }}</div>
 
+{% if report.is_period %}
+<footer>
+  Zpracováno {{ generated_at|date:"d.m.Y H:i" }}
+  {% if report.released_by %} · vydal {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}
+  · text sestavil: {{ report.llm_model|default:"šablona" }}
+</footer>
+{% else %}
 <footer>
   Zpracováno {{ generated_at|date:"d.m.Y H:i" }}
   {% if report.released_by %} · vydal {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}
@@ -16,3 +23,4 @@
   {% endif %}
   {% if report.input_fingerprint %}<br>Otisk vstupů: {{ report.input_fingerprint|slice:":16" }}{% endif %}
 </footer>
+{% endif %}

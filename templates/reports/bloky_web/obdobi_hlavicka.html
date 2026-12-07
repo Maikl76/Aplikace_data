@@ -1,0 +1,7 @@
+{# Hlavička živé verze souhrnu za období: kdo, za jaké období, kolik měření a jaké testy. #}
+<header class="zz-hero">
+  <div class="zz-eyebrow">{{ report.report_number }}{% if report.version > 1 %} · verze {{ report.version }}{% endif %} · {{ report.audience_for }}</div>
+  <h1 class="zz-titul">{{ report.title }}</h1>
+  <p class="zz-meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %} · {{ period.from|date:"j. n. Y" }} – {{ period.to|date:"j. n. Y" }} · {{ period.sessions|length }} měření{% if age %} · {{ age }} let{% endif %}</p>
+  {% if period.protocols %}<div class="zz-stitky">{% for name in period.protocols %}<span class="zz-stitek">{{ name }}</span>{% endfor %}</div>{% endif %}
+</header>

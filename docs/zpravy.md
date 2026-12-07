@@ -45,6 +45,30 @@ Nový blok, který v dané zprávě nemá data (třeba testy bez popisu, vypnut�
 interní reference, zpráva pro lékaře u QR), se ve zprávě neukáže a skladatel
 u něj napíše proč.
 
+### Souhrn za období
+
+Souhrnná zpráva za období (víc testovacích dnů) je stavebnice ze stejných
+principů – vlastní bloky, šablony, skladatel, návrh skladby od AI i živá
+verze v portálu:
+
+| Blok | Co ukazuje | Volby |
+|---|---|---|
+| **Hlavička** (vždy první) | číslo zprávy, sportovec, sport, věk na konci období, období, dny měření, testy | – |
+| **Souhrn** | text o vývoji za období (model nebo šablona) | – |
+| **Klíčové ukazatele za období** | první a poslední hodnota, změna proti MDC, nejlepší v období, cíl | co ukazatele znamenají, vysvětlivky |
+| **Hodnoty po měřeních** | tabulka ukazatel × testovací den | – |
+| **Vývoj v období** | grafy klíčových ukazatelů s body jen z období | nejvýš N grafů, věta ke grafům |
+| **Cíle** | cíle sportovce (bez cílů se blok neukáže) | – |
+| **Doporučení v období** (povinné) | doporučení z vydaných zpráv v období, jak se plnila, komentář diagnostika – skrýt jen s důvodem | – |
+| **3 hlavní zprávy** | skutečná zlepšení a zhoršení od prvního k poslednímu měření (nad MDC) a splněné cíle; bez změn „výsledky za období jsou stabilní“ | kolik zpráv |
+| **Vlastní graf** | vývoj v období nebo dva ukazatele proti sobě (sloupce a profil patří ke dni měření) | jako u zprávy z měření |
+| **Vlastní text**, **Doložka** (vždy poslední) | jako u zprávy z měření | |
+
+Výchozí skladba vykreslí souhrn stejně jako dosud (souhrn, klíčové
+ukazatele, hodnoty po měřeních, vývoj, cíle, doporučení). Model i šablona
+souhrnu dostanou fakta jen z bloků, které v souhrnu jsou (bez skrytých cílů
+a doporučení, bez bloků s ukazateli ani klíčové ukazatele).
+
 ### Co dostane jazykový model
 
 Model píše souhrn jen z bloků, které ve zprávě jsou: skryté nálezy,
@@ -141,14 +165,20 @@ Florbal – pro trenéra (upraveno u zprávy)“).
 - **Kdo:** šablonu sportu upravuje metodik toho sportu (*nastavení sportů*
   a sport v rozsahu účtu), obecnou správce nebo účet se všemi sporty – stejně
   jako pravidla a normy. Ostatní šablony jen čtou.
+- **Dva druhy:** zpráva z testovacího dne a souhrn za období – každý má své
+  šablony (přehled je ukazuje pod sebou).
 - **Předvolby:** dosavadní podoba zprávy; pro sportovce (hlavní zprávy, profil,
   stručné výsledky, akční plán, jak testy probíhají, QR); pro trenéra (navíc
   připravenost, postavení ve skupině); pro lékaře / fyzioterapeuta (nálezy
-  a doporučení napřed, kvalita měření, podrobné tabulky).
+  a doporučení napřed, kvalita měření, podrobné tabulky). U souhrnu za období
+  dosavadní podoba; pro sportovce (hlavní zprávy, stručná tabulka, nejvýš
+  6 grafů); pro trenéra (hlavní zprávy, vývoj před hodnotami po měřeních);
+  pro lékaře (podrobné hodnoty).
 - Šablona **nálezy ani doporučení z pravidel skrýt nesmí** – to jde jen
   u konkrétní zprávy s důvodem.
-- **Náhled** šablony ukáže poslední testovací den sportu (souhrn napíše model
-  až u skutečné zprávy).
+- **Náhled** šablony ukáže poslední testovací den sportu, u souhrnu za
+  období posledních 12 měsíců do něj (souhrn napíše model až u skutečné
+  zprávy).
 - **Smazání** šablony: nové zprávy pak vzniknou podle obecné šablony nebo
   výchozí skladby. Změna ani smazání šablony už vzniklé zprávy nemění.
 - Šablony se **přenášejí s nastavením** (Nastavení → Přenos) – kdo upravil,
@@ -181,8 +211,9 @@ z dnešních dat se nepřepočítává.
 
 V aplikaci je u zprávy pro sportovce nebo trenéra tlačítko **Živá verze** –
 u konceptu ukáže, jak bude zpráva vypadat (po vydání se zmrazí), u vydané
-zmrazenou podobu. Zpráva pro lékaře živou verzi nemá (do portálu nejde),
-genetická zpráva a souhrn za období zatím také ne.
+zmrazenou podobu. Souhrn za období má živou verzi také (hlavička s obdobím,
+interaktivní grafy vývoje v období, ostatní bloky v tiskové podobě v kartě).
+Zpráva pro lékaře živou verzi nemá (do portálu nejde), genetická zpráva také ne.
 
 ## Pro programátora
 
@@ -219,6 +250,13 @@ genetická zpráva a souhrn za období zatím také ne.
   (`blocks.CAPTIONS`, šablona `reports/bloky/_popisek.html`). Otisk skladby
   pro souhrn `blocks.facts_signature`, pole `Report.summary_skladba`,
   `services.summary_outdated`. Migrace `0018_navrh_skladby`.
+- Souhrn za období: druh `blocks.PERIOD` (`report_kind`), bloky `obdobi_*`
+  (šablony `templates/reports/bloky/obdobi_*.html`), výchozí skladba
+  `DEFAULTS[PERIOD]`, předvolby `_presets_period`; `period.build_draft` skladbu
+  bere ze šablony (nová verze ji převezme), `period.facts` fakta filtruje podle
+  skladby (`filter_facts(..., kind=PERIOD)`), `period.context` přidá bloky.
+  Obal `reports/report.html` je společný; hlavní zprávy za období
+  `block_data._period_highlights`, živá verze `web.period_trend_charts`.
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
   `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
-  `tests/test_zpravy_navrh_ai.py`.
+  `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`.

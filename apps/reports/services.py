@@ -199,6 +199,7 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
     elif report.is_period:
         from . import period
 
+        signature = blocks.facts_signature(report.composition, blocks.PERIOD)
         composition = period.compose_report(report, model=model)
     else:
         session = report.session
@@ -246,14 +247,21 @@ def rebuild_summary(report) -> None:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
         raise ReportError("Model právě píše souhrn – počkejte, až dopíše.")
-    if report.is_genetic or report.is_period or report.session is None:
-        raise ReportError("Šablonou jde souhrn sestavit znovu jen u zprávy z testovacího dne.")
-    session = report.session
-    findings = list(session.findings.select_related("rule"))
-    citations = evidence.report_citations(session, findings, frozen=report.literature)
-    facts = facts_module.build(session, findings, citations, audience=report.audience,
-                               composition=report.composition)
-    text = narrative.compose(session, findings, citations, facts)
+    if report.is_genetic or (report.session is None and not report.is_period):
+        raise ReportError("Šablonou jde souhrn sestavit znovu u zprávy z testovacího dne "
+                          "a u souhrnu za období.")
+    if report.is_period:
+        from . import period
+
+        findings, facts = [], period.facts(report)
+        text = period.compose(facts, period.shown(report))
+    else:
+        session = report.session
+        findings = list(session.findings.select_related("rule"))
+        citations = evidence.report_citations(session, findings, frozen=report.literature)
+        facts = facts_module.build(session, findings, citations, audience=report.audience,
+                                   composition=report.composition)
+        text = narrative.compose(session, findings, citations, facts)
     if problems := narrative.verify_numbers(text, findings, facts):
         raise ReportError(f"Text ze šablony obsahuje čísla bez opory v datech: "
                           f"{', '.join(problems)}.")
@@ -265,7 +273,7 @@ def rebuild_summary(report) -> None:
     report.summary_edited = False
     report.llm_model = "šablona"
     report.generation_note = "Souhrn sestaven znovu šablonou podle dnešní skladby."
-    report.summary_skladba = blocks.facts_signature(report.composition)
+    report.summary_skladba = blocks.facts_signature(report.composition, blocks.report_kind(report))
     report.save(update_fields=["summary", "summary_generated", "summary_edited", "llm_model",
                                "generation_note", "summary_skladba"])
 
@@ -276,10 +284,11 @@ def summary_outdated(report) -> bool:
     vývoj, akční plán s jiným termínem). Metodik ho má nechat napsat znovu, nebo upravit.
     Zpráva z doby před otiskem skladby upozornění nemá.
     """
-    if not report.is_editable or report.is_genetic or report.is_period:
+    if not report.is_editable or report.is_genetic:
         return False
+    kind = blocks.report_kind(report)
     return bool(report.summary_skladba) and (
-        report.summary_skladba != blocks.facts_signature(blocks.composition_of(report)))
+        report.summary_skladba != blocks.facts_signature(blocks.composition_of(report), kind))
 
 
 def rewrite_summary(report, *, model: str | None) -> None:
@@ -542,7 +551,7 @@ def render_html(report) -> str:
 def template_for(report) -> str:
     if report.is_genetic:
         return "genetics/report.html"
-    return "reports/period_report.html" if report.is_period else "reports/report.html"
+    return "reports/report.html"          # zpráva z měření i souhrn za období = bloky
 
 
 def render_pdf(report) -> bytes | None:
@@ -587,7 +596,7 @@ def release(report, *, user) -> Report:
     report.released_by = user
     context = report_context(report)
     report.rendered_html = render_to_string(template_for(report), context)
-    if not report.is_genetic and not report.is_period:
+    if not report.is_genetic:
         # živá verze pro portál (telefon, interaktivní grafy) – zmrazená stejně jako tisková
         from . import web
 
@@ -724,7 +733,7 @@ def _machine_readable(report, context: dict | None = None) -> dict:
         "skladba": ([{"blok": e["blok"], "zapnuto": e["zap"], "volby": e["volby"],
                       **({"duvod_skryti": e["duvod"]} if not e["zap"] and e["duvod"] else {})}
                      for e in blocks.composition_of(report)]
-                    if not report.is_genetic and not report.is_period else None),
+                    if not report.is_genetic else None),
         "dolozka": report.disclaimer,
     }
 
@@ -773,7 +782,7 @@ def save_edits(report, *, summary: str, custom_note: str,
     if not report.summary_generated:          # zprávy z doby před touto funkcí
         report.summary_generated = report.summary
     reviewed = (summary != report.summary.strip() and report.summary_skladba
-                and not report.is_genetic and not report.is_period)
+                and not report.is_genetic)
     report.summary = summary
     report.summary_edited = summary != report.summary_generated.strip()
     report.custom_note = custom_note
@@ -782,7 +791,8 @@ def save_edits(report, *, summary: str, custom_note: str,
               "note_pending_review"]
     if reviewed:
         # metodik souhrn po změně skladby přepsal sám – upozornění na starou skladbu zmizí
-        report.summary_skladba = blocks.facts_signature(blocks.composition_of(report))
+        report.summary_skladba = blocks.facts_signature(blocks.composition_of(report),
+                                                        blocks.report_kind(report))
         fields.append("summary_skladba")
     if show_name is not None:
         report.show_name = bool(show_name)

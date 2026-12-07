@@ -1,0 +1,18 @@
+{# Hlavička souhrnu za období: číslo zprávy, sportovec, věk na konci období, období, dny měření a testy. #}
+<div class="hlavicka">
+  <h1>{{ report.title }}</h1>
+  <div class="meta">
+    {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% endif %}
+    {% if report.supersedes %} — nahrazuje {{ report.supersedes.report_number }}{% endif %}
+    · Fakulta tělesné výchovy a sportu UK
+  </div>
+</div>
+
+<table>
+  <tr><th style="width:35%">Sportovec</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
+  <tr><th>{{ subject.sport.kind_label|default:"Sport" }}</th><td>{{ subject.sport|default:"—" }}</td></tr>
+  <tr><th>Pohlaví / věk</th><td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let na konci období{% endif %}</td></tr>
+  <tr><th>Období</th><td>{{ period.from|date:"d.m.Y" }} – {{ period.to|date:"d.m.Y" }}</td></tr>
+  <tr><th>Měření v období</th><td>{{ period.sessions|length }}: {% for s in period.sessions %}{{ s.date|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+  <tr><th>Testy</th><td>{{ period.protocols|join:", "|default:"—" }}</td></tr>
+</table>

@@ -1,0 +1,41 @@
+{# Klíčové ukazatele za období – volby: co ukazatele znamenají, vysvětlivky. #}
+<h2>{{ b.cislo }}. Klíčové ukazatele za období</h2>
+{% if overview %}
+  <table class="vysledky">
+    <thead>
+      <tr>
+        <th style="width:24%">Ukazatel</th>
+        <th class="cislo" style="text-align:right">První měření</th>
+        <th class="cislo" style="text-align:right">Poslední měření</th>
+        <th class="cislo" style="text-align:right">Změna</th>
+        <th>Posouzení</th>
+        <th class="cislo" style="text-align:right">Nejlepší v období</th>
+        <th>Cíl</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in overview %}
+      <tr>
+        <td><span class="klicova">{{ r.metric.name }}</span>{% if r.label %}<br><span class="upresneni">{{ r.label }}</span>{% endif %}<br><span class="pokusy">{{ r.count }} měření</span></td>
+        <td class="cislo">{{ r.first_txt }} {{ r.unit }}<br><span class="pokusy">{{ r.first_day|date:"d.m.y" }}</span></td>
+        <td class="cislo">{{ r.last_txt }} {{ r.unit }}<br><span class="pokusy">{{ r.last_day|date:"d.m.y" }}</span></td>
+        <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
+        <td class="posouzeni {{ r.kind }}">{% if r.kind == "better" %}↑ {% elif r.kind == "worse" %}↓ {% elif r.kind == "noise" %}≈ {% endif %}{{ r.verdict|default:"jediné měření" }}</td>
+        <td class="cislo">{% if r.best_txt %}{{ r.best_txt }} {{ r.unit }}<br><span class="pokusy">{{ r.best_day|date:"d.m.y" }}</span>{% else %}—{% endif %}</td>
+        <td>{% if r.goal %}{{ r.goal.target_txt }}<br><span class="pokusy">{{ r.goal.verdict }}</span>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if b.volby.vysvetlivky %}<p class="vysvetlivka">Změna = poslední měření v období proti prvnímu; posuzuje se proti nejmenší
+    detekovatelné změně (MDC) stejně jako ve zprávě z měření – změna menší než MDC je „v pásmu chyby
+    měření“; se stanovenou SWC je skutečná změna „prakticky významná“ (nad SWC), nebo „prakticky malá“
+    (pod SWC). Nejlepší v období = nejlepší hodnota dne podle žádoucího směru ukazatele.{% if season_shown %} Sezóna {{ season_phrase }}.{% endif %}</p>{% endif %}
+  {% if metric_texts and b.volby.co_znamenaji %}
+    <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
+      {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}
+    </p>
+  {% endif %}
+{% else %}
+  <p class="prazdne">V období nejsou hodnoty klíčových ukazatelů.</p>
+{% endif %}

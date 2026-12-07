@@ -1,0 +1,18 @@
+{# Vývoj v období – volby: nejvýš grafů, věta ke grafům. #}
+{% load bloky %}
+<h2>{{ b.cislo }}. Vývoj v období</h2>
+{% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
+{% if trends %}
+  <div class="grafy">
+    {% for t in trends|prvnich:b.volby.max_grafu %}
+      <figure>
+        <div class="graf-nazev">{{ t.title }}{% if t.label %} <span>· {{ t.label }}</span>{% endif %}{% if t.unit and t.unit != "-" %} <span>({{ t.unit }})</span>{% endif %}</div>
+        {{ t.svg }}
+        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD<sup>{{ t.norm_ref }}</sup>{% endif %}</figcaption>
+      </figure>
+    {% endfor %}
+  </div>
+  {% include "reports/_norm_sources.html" %}
+{% else %}
+  <p class="prazdne">Žádný ukazatel nemá v období víc než jedno měření.</p>
+{% endif %}

@@ -21,7 +21,7 @@ from apps.catalog.models import Direction
 from apps.catalog.thresholds import UNSET
 from apps.measurements.models import TestSession
 
-from . import followup, narrative, svg
+from . import blocks, followup, narrative, svg
 from .models import Audience, RecommendationReview, Report
 from .results import change_verdict, signed
 
@@ -139,8 +139,11 @@ def recommendations_in(subject, date_from, date_to, *, audience=None) -> list[di
 # Fakta a text
 # ---------------------------------------------------------------------------
 
-def facts(report) -> dict:
-    """Fakta pro model a pro kontrolu čísel – vše zaokrouhlené tak, jak se smí objevit v textu."""
+def facts(report, *, all_blocks: bool = False) -> dict:
+    """
+    Fakta pro model a pro kontrolu čísel – vše zaokrouhlené tak, jak se smí objevit v textu.
+    Jen z bloků, které v souhrnu jsou; ``all_blocks`` = všechna (návrh skladby modelem).
+    """
     from . import facts as facts_module
 
     subject = report.subject
@@ -186,7 +189,7 @@ def facts(report) -> dict:
                                     "datum": block["date"].strftime("%d. %m. %Y"),
                                     "text": row["text"],
                                     "plneni": row["label"] if row["status"] else "neposouzeno"})
-    return {
+    data = {
         "ctenar": Audience(report.audience).label.lower(),
         "druh": "souhrn za období",
         "sportovec": {"kod": subject.code, "sport": str(subject.sport) if subject.sport_id else "neuvedeno",
@@ -201,14 +204,26 @@ def facts(report) -> dict:
         "cile": goals,
         "doporuceni_v_obdobi": recommendations,
     }
+    # model (a kontrola čísel) jen z bloků, které v souhrnu jsou
+    if all_blocks:
+        return data
+    return blocks.filter_facts(data, report.composition, kind=blocks.PERIOD)
 
 
 def _unit(item: dict) -> str:
     return f" {item['jednotka']}" if item["jednotka"] and item["jednotka"] != "-" else ""
 
 
-def compose(data: dict) -> str:
-    """Souhrn za období ze šablony – bez jazykového modelu."""
+def shown(report) -> set:
+    """Zapnuté bloky souhrnu (podle skladby)."""
+    return {e["blok"] for e in blocks.composition_of(report) if e["zap"]}
+
+
+def compose(data: dict, on: set | None = None) -> str:
+    """
+    Souhrn za období ze šablony – bez jazykového modelu, jen z faktů podle skladby.
+    ``on`` = zapnuté bloky (odkaz na tabulky a grafy jen, když v souhrnu jsou).
+    """
     cz_ = narrative._cz
     period = data["obdobi"]
     n = period["pocet_mereni"]
@@ -216,7 +231,7 @@ def compose(data: dict) -> str:
              f"{narrative.plural(n, 'měření', 'měření', 'měření')}"
              + (f" ({', '.join(period['testy'])})" if period["testy"] else "") + "."]
     lines = []
-    for m in data["klicove_ukazatele"]:
+    for m in data.get("klicove_ukazatele", []):
         name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
         unit = _unit(m)
         if "zmena" in m:
@@ -232,13 +247,14 @@ def compose(data: dict) -> str:
         lines.append(line)
     if lines:
         parts.append("Klíčové ukazatele od prvního k poslednímu měření v období:\n" + "\n".join(lines))
-    if data["cile"]:
+    if data.get("cile"):
         parts.append("Cíle:\n" + "\n".join(narrative._goal_line(c) for c in data["cile"]))
-    if data["doporuceni_v_obdobi"]:
+    if data.get("doporuceni_v_obdobi"):
         parts.append("Doporučení z vydaných zpráv v období a jejich plnění:\n" + "\n".join(
             f"• {r['zprava']} ({r['datum']}): {r['text']} – {r['plneni']}"
             for r in data["doporuceni_v_obdobi"]))
-    parts.append("Hodnoty po jednotlivých měřeních a grafy vývoje jsou v tabulkách níže.")
+    if "klicove_ukazatele" in data and (on is None or {"obdobi_hodnoty", "obdobi_vyvoj"} & on):
+        parts.append("Hodnoty po jednotlivých měřeních a grafy vývoje jsou v tabulkách níže.")
     return "\n\n".join(parts)
 
 
@@ -247,7 +263,7 @@ def compose_report(report, *, model=None) -> narrative.Composition:
     from . import llm, prompts
 
     data = facts(report)
-    fallback = compose(data)
+    fallback = compose(data, shown(report))
     if not llm.is_enabled():
         return narrative.Composition(text=fallback, source="šablona", facts=data)
     try:
@@ -300,10 +316,19 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
         audience=audience, show_name=supersedes.show_name if supersedes else False,
         title=TITLES[audience], literature=[],
     )
+    # skladba dřív než text: model dostane fakta jen z bloků, které v souhrnu budou
+    if supersedes is not None and supersedes.composition:
+        report.composition = blocks.normalize(supersedes.composition, blocks.PERIOD)
+        report.composition_source = supersedes.composition_source
+    else:
+        report.composition, report.composition_source = blocks.composition_for(
+            subject.organization, blocks.PERIOD, audience, subject.sport)
+    report.summary_skladba = blocks.facts_signature(report.composition, blocks.PERIOD)
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         data = facts(report)
-        composition = narrative.Composition(text=compose(data), source="šablona", facts=data)
+        composition = narrative.Composition(text=compose(data, shown(report)), source="šablona",
+                                            facts=data)
     else:
         composition = compose_report(report, model=model)
     if problems := narrative.verify_numbers(composition.text, [], composition.facts):
@@ -354,7 +379,7 @@ def context(report) -> dict:
             if text and metric.pk not in seen:
                 seen.add(metric.pk)
                 texts.append((metric.name, text))
-    return {
+    context = {
         "report": report, "session": None, "subject": subject,
         "display_name": services.subject_name(report), "age": subject.age_on(date_to),
         "genetic_context": None, "findings": [], "suppressed": [], "recommendations": [],
@@ -370,3 +395,6 @@ def context(report) -> dict:
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
         "season_shown": compare.has_season(subject.sport), "norm_sources": sources,
     }
+    context["hidden_parts"] = blocks.hidden_with_reason(report)
+    context["blocks"] = blocks.instances(report, context)
+    return context

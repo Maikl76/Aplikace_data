@@ -48,8 +48,8 @@ MAX_CAPTION = 300
 MAX_AIM = 400
 
 RULES = """Jsi metodik laboratoře funkční diagnostiky na fakultě tělesné výchovy \
-a sportu. Navrhuješ, z jakých bloků se složí zpráva z testování pro konkrétního \
-sportovce a čtenáře.
+a sportu. Navrhuješ, z jakých bloků se složí zpráva pro konkrétního sportovce a čtenáře – \
+zpráva z jednoho testovacího dne, nebo souhrn za období (pole druh_zpravy).
 
 Dostaneš JSON: čtenáře, sport, dosavadní skladbu (ze šablony laboratoře), \
 knihovnu bloků (klíč, název, popis, povinnost, volby s povolenými hodnotami, \
@@ -151,8 +151,9 @@ def start(report, *, user, model: str | None = None) -> None:
     from .ai_models import default_model
     from .services import ReportError
 
-    if report.is_genetic or report.is_period or report.session_id is None:
-        raise ReportError("Skladbu navrhne model jen u zprávy z testovacího dne.")
+    if report.is_genetic or (report.session_id is None and not report.is_period):
+        raise ReportError("Skladbu navrhne model u zprávy z testovacího dne a u souhrnu "
+                          "za období.")
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
@@ -259,6 +260,11 @@ def _facts(report):
 
     from . import facts as facts_module
 
+    if report.is_period:
+        from . import period
+
+        return [], period.facts(report, all_blocks=True)
+
     session = report.session
     findings = list(session.findings.select_related("rule"))
     citations = evidence.report_citations(session, findings, frozen=report.literature)
@@ -276,6 +282,7 @@ def _payload(report, context, facts) -> dict:
     kind = blocks.report_kind(report)
     current = blocks.composition_of(report)
     return {
+        "druh_zpravy": blocks.KIND_LABELS.get(kind, ""),
         "ctenar": Audience(report.audience).label.lower(),
         "sport": str(report.subject.sport) if report.subject.sport_id else "neuvedeno",
         "dosavadni_skladba": {
@@ -472,12 +479,13 @@ def caption_problems(composition, report, context, findings=None, facts=None, *,
     zprávy ani v datech bloku. ``drop`` = takovou větu rovnou zahodit (návrh
     modelu); u textu metodika jen upozornění.
     """
-    if report.session_id is None:
+    if report.session_id is None and not report.is_period:
         return []
     if findings is None:
         findings, facts = narrative.report_facts(report)
     allowed = narrative.allowed_numbers(
-        findings, blocks.filter_facts(facts, composition, report.session))
+        findings, blocks.filter_facts(facts, composition, report.session,
+                                      kind=blocks.report_kind(report)))
     out = []
     for entry in composition:
         keys = []
@@ -508,6 +516,8 @@ def _block_data(entry, report, context):
         return {k: context.get(k) for k in ("long_term", "trends", "goals")}
     if entry["blok"] == "postava":
         return {k: context.get(k) for k in ("asymmetries", "postava")}
+    if entry["blok"] == "obdobi_vyvoj":
+        return {k: context.get(k) for k in ("overview", "trends", "goals")}
     data = blocks.block_content(entry, report, context)
     return data if isinstance(data, (dict, list)) else None
 

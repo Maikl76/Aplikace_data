@@ -1,0 +1,24 @@
+{# Cíle sportovce (blok bez cílů se ve zprávě neukáže). #}
+<h2>{{ b.cislo }}. Cíle</h2>
+<table class="vysledky">
+  <thead>
+    <tr>
+      <th style="width:30%">Ukazatel</th>
+      <th class="cislo" style="text-align:right">Cíl</th>
+      <th class="cislo" style="text-align:right">Aktuálně</th>
+      <th class="cislo" style="text-align:right">Zbývá</th>
+      <th>Posouzení</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for g in goals %}
+    <tr>
+      <td>{{ g.metric.name }}{% if g.goal.due_date %}<br><span class="pokusy">do {{ g.goal.due_date|date:"d.m.Y" }}</span>{% endif %}</td>
+      <td class="cislo">{{ g.target_txt }}</td>
+      <td class="cislo">{{ g.current_txt }}<br><span class="pokusy">{{ g.current_date|date:"d.m.y" }}</span></td>
+      <td class="cislo">{% if g.status == "reached" %}—{% else %}{{ g.remaining_txt }}{% endif %}</td>
+      <td class="posouzeni {% if g.status == 'reached' %}better{% elif g.status == 'near' %}noise{% endif %}">{% if g.status == "reached" %}✓ {% endif %}{{ g.verdict }}{% if g.reached_on and g.status == "reached" %} {{ g.reached_on|date:"d.m.Y" }}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>

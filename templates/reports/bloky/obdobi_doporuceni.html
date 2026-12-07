@@ -1,0 +1,24 @@
+{# Doporučení z vydaných zpráv v období, jejich plnění a komentář diagnostika. #}
+<h2>{{ b.cislo }}. Doporučení v období a jejich plnění</h2>
+{% if period_recommendations %}
+  {% for block in period_recommendations %}
+    <div class="protokol">{{ block.report.report_number }} <span class="protokol-meta">· měření {{ block.date|date:"d.m.Y" }} · {{ block.report.audience_for }}</span></div>
+    <table class="vysledky">
+      <thead><tr><th style="width:70%">Doporučení</th><th>Plnění</th></tr></thead>
+      <tbody>
+      {% for r in block.rows %}
+        <tr>
+          <td>{{ r.text|linebreaksbr }}</td>
+          <td class="posouzeni {% if r.status == 'plnilo' %}better{% elif r.status == 'neplnilo' %}worse{% endif %}">{% if r.status %}{{ r.label }}{% if r.reviewed_on %}<br><span class="pokusy">posouzeno {{ r.reviewed_on|date:"d.m.y" }}</span>{% endif %}{% if r.note %}<br><span class="pokusy">{{ r.note }}</span>{% endif %}{% else %}<span class="pokusy">neposouzeno</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+{% else %}
+  <p class="prazdne">V období nebyla vydaná zpráva s doporučením.</p>
+{% endif %}
+{% if report.custom_note %}
+  <p style="margin-bottom:0"><strong>Komentář diagnostika</strong></p>
+  <div>{{ report.custom_note|linebreaks }}</div>
+{% endif %}
