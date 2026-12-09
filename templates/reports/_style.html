@@ -78,4 +78,12 @@
     .qr-kod svg { width: 28mm; height: 28mm; }
     footer { margin-top: 8mm; font-size: 8.5pt; color: #898781;
              border-top: 1px solid #e1e0d9; padding-top: 2mm; }
+    /* režim úprav v náhledu ve skladateli – odkazy nikdy do tisku ani do vydané zprávy */
+    .uprava { font-size: 8pt; font-weight: normal; margin-left: 2mm; padding: 0 1.5mm;
+              color: #1f5fa8; border: 1px solid #b9d2ef; border-radius: 1.5mm;
+              text-decoration: none; white-space: nowrap; font-style: normal; }
+    .uprava:hover { background: #e8f1fb; }
+    .uprava-znacka { font-size: 7.5pt; margin-left: 1mm; padding: 0 1mm; color: #8a5a00;
+                     background: #fdf1dc; border-radius: 1mm; font-style: normal; }
+    @media print { .uprava, .uprava-znacka { display: none; } }
   </style>

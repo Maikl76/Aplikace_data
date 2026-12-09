@@ -10,7 +10,7 @@ from apps.core.models import AuditLog
 from apps.measurements.models import TestSession
 from apps.subjects.models import Consent
 
-from . import llm, narrative, notify, services
+from . import adjust, llm, narrative, notify, services
 from .models import Audience, Report, ReportDelivery
 
 
@@ -142,12 +142,17 @@ def report_detail(request, pk):
     from .steps import report_steps
 
     has_consent = Consent.has(report.subject, Consent.Scope.REPORT_HANDOVER)
-    number_problems = (narrative.unsupported_numbers(report, report.summary)
-                       if report.is_editable and not report.is_genetic else [])
+    # fakta zprávy jednou: kontrola čísel v souhrnu i otisk pro „souhrn ze starších dat“
+    facts_now = (narrative.report_facts(report)
+                 if report.is_editable and not report.is_genetic
+                 and (report.session_id or report.is_period) else None)
+    number_problems = (narrative.verify_numbers(report.summary, *facts_now)
+                       if facts_now and report.session_id else [])
+    summary_state = services.summary_state(report, facts=facts_now[1] if facts_now else None)
     steps = report_steps(
         report, has_consent=has_consent, number_problems=number_problems,
         text_problems=genetic_problems,
-        recommendations=len(context.get("recommendations") or []))
+        recommendations=len(context.get("recommendations") or []), summary_state=summary_state)
     context.update({
         "steps": steps, "next_step": next_step(steps),
         "may_open": services.may_open(report, request.user),
@@ -180,7 +185,10 @@ def report_detail(request, pk):
                              else ", ".join(b["typ"].label for b in context.get("blocks", [])
                                             if b["blok"] not in ("hlavicka", "obdobi_hlavicka",
                                                                  "dolozka"))),
-        "summary_outdated": services.summary_outdated(report),
+        "summary_state": summary_state,
+        # úpravy diagnostika jen v této zprávě: co, původní → nové, důvod, kdo, kdy, zda platí
+        "adjustments": [] if report.is_genetic else adjust.overview(report),
+        "may_adjust": _may_adjust(request, report),
         # živá verze pro portál: koncept (vykreslí se teď) nebo zmrazená při vydání
         "live_version": (not report.is_genetic
                          and report.audience != Audience.CLINICIAN
@@ -225,11 +233,16 @@ def report_compose(request, pk):
     if report.is_genetic:
         messages.info(request, "Genetická zpráva má pevnou podobu ze schválených karet.")
         return redirect("report_detail", pk=pk)
-    return compose_page(request, report, services.report_context(report), urls={
+    urls = {
         "compose": reverse("report_compose", args=[pk]),
         "detail": reverse("report_detail", args=[pk]),
         "preview": reverse("report_preview", args=[pk]),
-    }, audit={"subject_code": report.subject.code})
+    }
+    if _may_adjust(request, report):
+        # náhled vpravo v režimu úprav: u částí zprávy odkazy „upravit“ (jen tady)
+        urls["preview_edit"] = urls["preview"] + "?upravy=1"
+    return compose_page(request, report, services.report_context(report), urls=urls,
+                        audit={"subject_code": report.subject.code})
 
 
 def compose_page(request, report, context, *, urls: dict, audit: dict):
@@ -302,7 +315,7 @@ def compose_page(request, report, context, *, urls: dict, audit: dict):
         "proposal_allowed": (not team_report and report.is_editable and not report.is_writing
                              and llm.is_enabled()
                              and (report.session_id is not None or report.is_period)),
-        "summary_outdated": False if team_report else services.summary_outdated(report),
+        "summary_state": "" if team_report else services.summary_state(report),
     })
 
 
@@ -413,6 +426,14 @@ def report_preview(request, pk):
     if blocked := _name_blocked(request, report):
         return blocked
     record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
+    if request.GET.get("upravy") and _may_adjust(request, report):
+        # režim úprav (náhled ve skladateli): u nálezů, doporučení, popisů a řádků výsledků
+        # odkazy „upravit / opravit hodnotu / skrýt“ – nikdy v tisku, vydané zprávě ani portálu
+        from django.template.loader import render_to_string
+
+        context = services.report_context(report)
+        context["uprava"] = _edit_links(request, report, context)
+        return HttpResponse(render_to_string(services.template_for(report), context))
     if (request.GET.get("zive") and not report.is_genetic
             and (report.rendered_web or report.is_editable)):
         # živá verze, jak ji uvidí sportovec nebo trenér v portálu (vydaná = zmrazená;
@@ -425,6 +446,27 @@ def report_preview(request, pk):
         return render(request, "reports/web_preview.html",
                       {"report": report, "obsah": mark_safe(obsah)})  # noqa: S308 – naše šablona
     return HttpResponse(services.render_html(report))
+
+
+def _may_adjust(request, report) -> bool:
+    """Režim úprav jen u konceptu z testování nebo za období a jen s právem upravovat koncepty."""
+    from apps.core import access
+
+    return (report.is_editable and not report.is_writing and not report.is_genetic
+            and access.can(request.user, "reports_draft"))
+
+
+def _edit_links(request, report, context) -> dict:
+    """Odkazy režimu úprav: úprava části zprávy a oprava hodnoty u zdroje (zadání testu)."""
+    from apps.core import access
+
+    can_measure = report.session_id is not None and access.can(request.user, "measure")
+    for block in context.get("results") or []:
+        run = block["run"]
+        derived = (run.external_ref or "").startswith("odvozeno:")   # vypočtené z jiných testů
+        block["oprava_url"] = (f"{reverse('run_entry', args=[run.pk])}?oprava={report.pk}"
+                               if can_measure and not derived else "")
+    return {"url": reverse("report_adjust", args=[report.pk])}
 
 
 @login_required

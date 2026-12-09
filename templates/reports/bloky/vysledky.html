@@ -44,13 +44,14 @@
     {% for r in block.rows %}
       <tr>
         <td{% if not r.first_of_metric %} class="pokracovani"{% endif %}>
-          {% if r.first_of_metric %}<span {% if r.is_primary %}class="klicova"{% endif %}>{{ r.metric.name }}</span>{% if r.label %}<br>{% endif %}{% endif %}
+          {% if r.first_of_metric %}<span {% if r.is_primary %}class="klicova"{% endif %}>{{ r.metric.name }}</span>{% if uprava %}{% include "reports/bloky/_uprava.html" with druh="ukazatel" klic=r.metric.code text="skrýt" titulek="Nezobrazovat ukazatel v této zprávě – s důvodem (data zůstávají)" %}{% endif %}{% if r.label %}<br>{% endif %}{% endif %}
           {% if r.label %}<span class="upresneni">{{ r.label }}</span>{% endif %}
         </td>
         <td class="cislo">
           {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}
           {% if r.trials_txt %}<br><span class="pokusy">{{ r.trials_txt }}{% if r.metric.trial_rule_note %} · {{ r.metric.trial_rule_note }}{% endif %}</span>{% endif %}
           {% if r.cv_warn %}<br><span class="rozptyl">rozptyl pokusů {{ r.cv_txt }} % ▲</span>{% endif %}
+          {% if uprava and block.oprava_url %}<br><a class="uprava" target="_top" href="{{ block.oprava_url }}&amp;ukazatel={{ r.metric.code }}#u-{{ r.metric.code }}" title="Opravit hodnotu u zdroje (zadání testu) – s důvodem opravy; koncept si nálezy přepočte">opravit hodnotu</a>{% endif %}
         </td>
         <td class="cislo">{{ r.previous_txt|default:"—" }}{% if r.previous_date %}<br><span class="pokusy">{{ r.previous_date|date:"d.m.y" }}</span>{% endif %}</td>
         <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
@@ -131,7 +132,7 @@
   {% include "reports/_norm_sources.html" %}
   {% if metric_texts and b.volby.co_znamenaji %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
-      {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}
+      {% for t in metric_texts %}<em>{{ t.0 }}</em> – {{ t.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=t.key upraveno=t.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% if not forloop.last %} {% endif %}{% endfor %}
     </p>
   {% endif %}
 {% endif %}

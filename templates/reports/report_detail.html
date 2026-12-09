@@ -87,15 +87,19 @@
             {% if report.llm_model and report.llm_model != "šablona" %}napsal model {{ report.llm_model }}{% else %}sestavila šablona{% endif %}{% if report.summary_edited %} · upraveno diagnostikem{% endif %}
           </span>
         </div>
-        {% if summary_outdated %}
+        {% if summary_state %}
           <div class="mb-2 p-3 rounded-lg text-sm" style="background: var(--warn-soft)">
+            {% if summary_state == "data" %}
+            <strong>Souhrn je ze starších dat.</strong> Od napsání souhrnu se změnily hodnoty, nálezy nebo úpravy zprávy (opravená hodnota, přepočtené nálezy, skrytý či přeformulovaný nález, skrytý ukazatel) – souhrn může uvádět, co už neplatí. Nechte ho sestavit znovu, nebo ho upravte a uložte.
+            {% else %}
             <strong>Souhrn je ze starší skladby.</strong> Skladba zprávy se od napsání souhrnu změnila, takže souhrn vznikl z jiných faktů (třeba i z částí, které jsou teď skryté). Nechte souhrn sestavit znovu, nebo ho upravte a uložte.
+            {% endif %}
             {% if model_choices %}
               <button type="submit" formaction="{% url 'report_rewrite' report.pk %}" class="btn btn-sm ml-1" data-jednou="Model píše souhrn…"
-                      onclick="return confirm('Napsat souhrn znovu podle dnešní skladby? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "edit" %}Napsat znovu podle skladby</button>
+                      onclick="return confirm('Napsat souhrn znovu podle dnešní skladby a dat? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "edit" %}Napsat znovu{% if summary_state == "data" %} z dnešních dat{% else %} podle skladby{% endif %}</button>
             {% else %}
               <button type="submit" formaction="{% url 'report_rewrite' report.pk %}" name="sablona" value="1" class="btn btn-sm ml-1" data-jednou="Sestavuji…"
-                      onclick="return confirm('Sestavit souhrn znovu šablonou podle dnešní skladby? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "undo" %}Sestavit znovu šablonou</button>
+                      onclick="return confirm('Sestavit souhrn znovu šablonou podle dnešní skladby a dat? Dosavadní text (i vaše úpravy) zůstane v historii zprávy.')">{% icon "undo" %}Sestavit znovu šablonou</button>
             {% endif %}
           </div>
         {% endif %}
@@ -316,6 +320,44 @@
         {% for h in hidden_parts %}<p class="text-xs mt-1" style="color: var(--warn)">Skryto: {{ h.nazev }} – {{ h.duvod }}</p>{% endfor %}
       </section>
     {% endif %}
+    {% if adjustments or may_adjust %}
+      <section class="card p-4" id="upravy-zpravy">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+          <h2 class="card-title">Úpravy ve zprávě{% if adjustments %} ({{ adjustments|length }}){% endif %}</h2>
+          {% if may_adjust %}<a href="{% url 'report_compose' report.pk %}" class="btn btn-sm">Upravit v náhledu</a>{% endif %}
+        </div>
+        {% if adjustments %}
+          <ul class="space-y-3 mt-2">
+            {% for u in adjustments %}
+              <li class="text-sm">
+                <div class="flex flex-wrap items-baseline gap-x-2">
+                  <span class="font-medium">{{ u.druh_nazev }}: {{ u.nazev }}</span>
+                  <span class="badge">{{ u.akce_nazev }}</span>
+                  {% if not u.uplatneno %}<span class="badge badge-warn" title="{{ u.proc }}">neuplatněno</span>{% endif %}
+                </div>
+                {% if u.akce == "prepsat" %}
+                  <div class="text-xs text-2 mt-0.5"><span class="text-muted">původně:</span> {{ u.puvodni|truncatechars:220 }}</div>
+                  <div class="text-xs mt-0.5"><span class="text-muted">nově:</span> {{ u.text|truncatechars:220 }}</div>
+                {% endif %}
+                <div class="text-xs text-muted mt-0.5">{% if u.duvod %}Důvod: {{ u.duvod }}{% else %}bez důvodu{% endif %} · {{ u.kdo }}{% if u.kdy %} · {{ u.kdy|slice:"8:10" }}. {{ u.kdy|slice:"5:7" }}. {{ u.kdy|slice:":4" }}{% endif %}</div>
+                {% if not u.uplatneno %}<div class="text-xs mt-0.5" style="color: var(--warn)">Neuplatnilo se: {{ u.proc }}.</div>{% endif %}
+                {% if may_adjust %}
+                  <form method="post" action="{% url 'report_adjust' report.pk %}" class="mt-1">{% csrf_token %}
+                    <input type="hidden" name="druh" value="{{ u.druh }}"><input type="hidden" name="klic" value="{{ u.klic }}">
+                    <input type="hidden" name="zpet" value="detail">
+                    <a class="link text-xs" href="{% url 'report_adjust' report.pk %}?druh={{ u.druh }}&amp;klic={{ u.klic|urlencode }}&amp;zpet=detail">změnit</a>
+                    <button class="link text-xs ml-2" name="akce" value="vratit" onclick="return confirm('Vrátit do zprávy znění z pravidla nebo katalogu?')">vrátit</button>
+                  </form>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          <p class="text-xs text-muted mt-3">Ve zprávě je jen poznámka, že části upravil diagnostik; seznam s důvody je tady, v auditu a ve strojově čitelné příloze.{% if not report.is_editable %} Stav úprav je z doby vydání.{% endif %}</p>
+        {% else %}
+          <p class="text-sm text-2">Nálezy a doporučení z pravidel, popisy a ukazatele jsou, jak je vyrobila aplikace. Upravit je jde v náhledu ve skladateli (odkazy „upravit“) – jen pro tuto zprávu a s důvodem; chybnou hodnotu opravte u zdroje („opravit hodnotu“).</p>
+        {% endif %}
+      </section>
+    {% endif %}
     {% if report.pdf and may_open %}
       <section class="card p-4">
         <a href="{% url 'report_pdf' report.pk %}"
@@ -334,6 +376,11 @@
           Vydání je nevratné. Vydanou zprávu už nelze upravit — oprava se řeší
           vydáním nové verze. Zkontrolujte souhrn i komentář a úpravy uložte.
         </p>
+        {% if summary_state %}
+          <p class="text-sm mb-3" style="color: var(--warn)">
+            Souhrn je {% if summary_state == "data" %}ze starších dat{% else %}ze starší skladby{% endif %} – může zmiňovat, co ve zprávě už není. <a class="link" href="#souhrn">Sestavte ho znovu, nebo upravte.</a>
+          </p>
+        {% endif %}
         {% if report.note_pending_review %}
           <p class="text-sm mb-3" style="color: var(--warn)">
             Nejdřív zkontrolujte a uložte návrh doporučení od modelu.

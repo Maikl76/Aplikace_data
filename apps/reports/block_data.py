@@ -320,7 +320,9 @@ def custom_chart(report, context, volby) -> dict | None:
     if since is not None:                         # souhrn za období: jen body v období
         series = [{**s, "points": [(d, v) for d, v in s["points"] if d >= since]}
                   for s in series]
-    series = [s for s in series if s["points"] and s["qualifiers"].get("side") in ("", "B", None)]
+    hidden = context.get("hidden_metrics") or ()      # skryté v této zprávě (úpravy)
+    series = [s for s in series if s["points"] and s["qualifiers"].get("side") in ("", "B", None)
+              and s["metric"].code not in hidden]
     if chosen:
         series = [s for s in series if s["metric"].pk in chosen]
     else:                                         # v šabloně: klíčové ukazatele dne / období
@@ -531,13 +533,19 @@ def action_plan(report, context, volby, *, recommendations_chapter=None) -> dict
 # --- jak testy probíhají ------------------------------------------------------------
 
 def test_descriptions(report, context, volby) -> dict | None:
+    """Jak testy dne probíhají – z Popisů pro klienta, s vlastním zněním této zprávy."""
+    from . import adjust
+
     seen, items = set(), []
     for block in context.get("results") or []:
         protocol = block["protocol"]
         if protocol.pk in seen or not protocol.athlete_text:
             continue
         seen.add(protocol.pk)
-        items.append({"name": protocol.name, "text": protocol.athlete_text})
+        text, adjusted = adjust.apply_text(getattr(report, "adjustments", None), adjust.POPIS,
+                                           protocol.code, protocol.athlete_text)
+        items.append({"name": protocol.name, "text": text, "key": protocol.code,
+                      "adjusted": adjusted})
     return {"items": items} if items else None
 
 

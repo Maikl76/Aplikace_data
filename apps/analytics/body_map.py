@@ -440,7 +440,7 @@ def restriction_layer(subject) -> dict | None:
 
 
 def build(subject, *, session_date=None, restriction: bool = False,
-          threshold_pct: float | None = None) -> dict:
+          threshold_pct: float | None = None, exclude=()) -> dict:
     """
     Všechny vrstvy postavy. ``session_date`` = postava k testovacímu dni (zpráva):
     jen měření do toho dne, strany a změny z toho dne. Bez něj stav k dnešku (karta
@@ -451,6 +451,8 @@ def build(subject, *, session_date=None, restriction: bool = False,
 
         threshold_pct = ASYMMETRY_THRESHOLD_PCT
     series = located_series(subject, until=session_date)
+    if exclude:                 # ukazatele skryté ve zprávě (úpravy zprávy)
+        series = [s for s in series if s.metric.code not in exclude]
     ref = session_date or max((s.points[-1][0] for s in series), default=None)
     layers = [
         changes_layer(series, subject=subject, session_date=session_date),

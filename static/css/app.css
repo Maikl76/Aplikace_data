@@ -664,3 +664,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-tabulka h2 { display: none; }
 .zz-blok .popisek-grafu { font-size: .9rem; margin: .6rem 0 .2rem; padding-left: .7rem;
                           border-left: 3px solid var(--accent); }
+
+/* oprava hodnoty ze zprávy: řádek ukazatele, na který vedl odkaz „opravit hodnotu“ */
+tr[id^="u-"] { scroll-margin-top: 6rem; }
+tr.oprava-radek > td { background: var(--warn-soft); }

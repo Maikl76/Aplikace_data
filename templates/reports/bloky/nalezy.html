@@ -6,6 +6,7 @@
       {{ f.text }}
       <span class="zavaznost">({{ f.severity_label|lower }}, pravidlo
         {{ f.rule_code }} v{{ f.rule_version }})</span>
+      {% include "reports/bloky/_uprava.html" with druh="nalez" klic=f.adjust_key upraveno=f.adjusted titulek="Skrýt nebo přeformulovat nález jen v této zprávě – s důvodem" %}
     </p>
   {% endfor %}
 {% else %}
@@ -16,7 +17,7 @@
   <div class="potlaceno">
     <strong>Nálezy bez doporučení</strong>
     {% for f in suppressed %}
-      <p style="margin:1mm 0 2mm">{{ f.text }}<br>
+      <p style="margin:1mm 0 2mm">{{ f.text }}{% include "reports/bloky/_uprava.html" with druh="nalez" klic=f.adjust_key upraveno=f.adjusted %}<br>
         <span class="zavaznost">Doporučení nevydáno: {{ f.suppressed_reason }}</span></p>
     {% endfor %}
   </div>

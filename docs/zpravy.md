@@ -1,4 +1,4 @@
-# Zprávy: bloky, skladba, šablony, živá verze a týmová zpráva
+# Zprávy: bloky, skladba, šablony, úpravy, živá verze a týmová zpráva
 
 Zpráva pro klienta je hlavní výstup aplikace. Neskládá se pevně – je to
 **stavebnice z bloků**. Metodik vybere, co do zprávy patří, v jakém pořadí
@@ -109,6 +109,62 @@ Pojistky:
   verze, která skladbu převezme.
 
 Skladbu upravuje, kdo smí tvořit koncepty zpráv (oprávnění *koncepty zpráv*).
+
+## Úpravy zprávy a oprava hodnot
+
+Kromě souhrnu a komentáře jde u konceptu upravit i to, co ze správných dat
+vyrobila aplikace – vždy **jen v této zprávě** a dohledatelně. V náhledu ve
+skladateli jsou u částí zprávy malé odkazy (do tisku, vydané zprávy ani portálu
+se nedostanou):
+
+| Odkaz | U čeho | Co udělá |
+|---|---|---|
+| **opravit hodnotu** | řádek tabulky výsledků | otevře zadávání testu u toho ukazatele (řádek je zvýrazněný); opravu uložíte s **důvodem opravy** a tlačítkem *Uložit opravu a zpět na zprávu* |
+| **upravit** | nález, doporučení z pravidla | **skrýt** v této zprávě, nebo **přeformulovat** jen v této zprávě – s důvodem |
+| **upravit** | „Co ukazatele znamenají“, „Jak testy probíhají“ | vlastní znění jen v této zprávě; pro všechny zprávy se popis mění v *Popisech pro klienta* (odkaz na stránce úpravy) |
+| **skrýt** | ukazatel v tabulce | ukazatel se v této zprávě nezobrazí (tabulky, grafy, postava, přehledy, fakta pro souhrn) – s důvodem; naměřené hodnoty zůstávají |
+
+**Chybné číslo se neopravuje formulací**, ale u zdroje. Oprava ze zprávy chce
+důvod (bez něj se neuloží) a do auditu jde *původně → nově* u každé změněné
+nebo smazané hodnoty a u změny platnosti pokusu, s důvodem a číslem zprávy.
+Důvod opravy jde vyplnit i při běžném zadávání, když už ke dni zpráva je.
+Hodnota, kterou nikdo nezměnil, se při uložení mřížky nepřepisuje – hodnota
+z přístroje si nechá plnou přesnost (mřížka ukazuje zaokrouhlenou).
+
+**Po opravě dat** si koncept nálezy přepočte sám (pravidla se vyhodnotí znovu
+po uložení hodnot i po importu z přístroje). Vydané zprávy se nemění – mají
+nálezy ve snímku; opravu do nich dostane nová verze.
+
+**Souhrn ze starších dat.** Souhrn si pamatuje otisk faktů, ze kterých vznikl.
+Když se od té doby změnily hodnoty, nálezy nebo úpravy zprávy, stránka zprávy
+i skladatel ukážou „Souhrn je ze starších dat“ s tlačítkem *Napsat znovu* /
+*Sestavit znovu šablonou*; krok *Kontrola* a karta *Vydat* to připomenou
+(vydání to neblokuje – souhrn můžete i upravit ručně, upozornění pak zmizí).
+
+**Pravidla úprav:**
+
+- Důvod je povinný u nálezů, doporučení a skrytých ukazatelů; u popisů
+  nepovinný. Úpravu jde kdykoli **vrátit** (stránka úpravy nebo karta
+  *Úpravy ve zprávě*); v auditu zůstane.
+- Skrytý nález nevydá ani své doporučení (pokud stejné doporučení nevydá jiný
+  nález) a jeho články se necitují. Skryté a přeformulované části dostane
+  jazykový model tak, jak jsou ve zprávě – o skrytém nic nenapíše.
+- Nové znění platí, **dokud se nezmění původní**: když oprava hodnoty změní
+  číslo v nálezu (nebo metodik změní popis v katalogu), zpráva ukáže nové
+  znění z pravidla a úprava se v přehledu označí *neuplatněno* s důvodem –
+  stará čísla se do zprávy nedostanou.
+- Čísla v novém znění nálezu či doporučení aplikace zkontroluje proti
+  výsledkům a pravidlům a ohlásí ta, která v datech nejsou (neblokuje – za
+  text odpovídá diagnostik).
+- Ve zprávě je jen nenápadná poznámka v patičce („části zprávy upravil
+  diagnostik“). Celý seznam – co, původně → nově, důvod, kdo a kdy, zda se
+  uplatnilo – je na stránce zprávy v kartě **Úpravy ve zprávě**, v auditu
+  a ve strojově čitelné příloze (`upravy`). Vydání stav úprav zmrazí.
+- **Nová verze** zprávy úpravy převezme; uplatní se tam, kde položka a její
+  původní znění sedí.
+
+Upravuje, kdo smí tvořit koncepty zpráv; odkaz *opravit hodnotu* vidí, kdo
+smí i zadávat měření.
 
 ## Návrh skladby od AI a věty pod grafy
 
@@ -297,7 +353,27 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
   druh `blocks.TEAM` s bloky `tym_*`, graf `svg.team_strip_svg`, týmová
   tabulka `analytics.team.team_table(..., until=)`. Skladatel je společný
   (`views.compose_page`).
+- Úpravy zprávy: `apps/reports/adjust.py` – `Report.adjustments`
+  (`{druh: {klíč: záznam}}`, druhy `nalez`, `doporuceni`, `text`, `popis`,
+  `ukazatel`; akce `skryt` / `prepsat`), klíč nálezu `finding_key` (pravidlo
+  + ukazatel a upřesnění, přežije přepočet), `apply_findings`,
+  `recommendation_items`, `metric_texts` / `apply_text`, `hidden_metrics`,
+  `filter_facts`, `findings_and_citations`, `save` / `revert`, `resolve`,
+  `overview` (s tím, zda se úprava uplatnila), `machine_readable`,
+  `carry_over` (nová verze), `allowed_numbers` (kontrola čísel nového znění),
+  `correction_url`. Stránka `adjust_views.report_adjust` (šablona
+  `reports/adjust.html`), režim úprav náhledu `report_preview?upravy=1`
+  (odkazy `reports/bloky/_uprava.html`, jen u konceptu a s oprávněním).
+  `facts.build(..., adjustments=)`, `narrative.compose_report(...,
+  adjustments=)`, `results.protocol_results(..., hidden=)`,
+  `body_svg.figure(..., exclude=)`. Snímek při vydání nese `upravy`.
+- Přepočet po opravě dat `services.data_changed(session)` (zadávání hodnot,
+  import); stav souhrnu `services.summary_state` (`skladba` / `data`), otisk
+  faktů `Report.summary_facts` (`adjust.facts_fingerprint`). Oprava ze zprávy:
+  `measurements.views._correction_report` (`?oprava=<zpráva>`),
+  `_save_grid` vrací `GridSave` (nové hodnoty, opravy původně → nově,
+  `ReasonMissing` bez důvodu). Migrace `0020_upravy_zpravy`.
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
   `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
   `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`,
-  `tests/test_zpravy_tymove.py`.
+  `tests/test_zpravy_tymove.py`, `tests/test_zpravy_upravy.py`.

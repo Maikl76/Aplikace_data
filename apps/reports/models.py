@@ -161,6 +161,17 @@ class Report(OrgScopedModel):
         "skladba při psaní souhrnu", max_length=32, blank=True,
         help_text="Otisk částí skladby, které určují fakta pro souhrn (blocks.facts_signature). "
                   "Když se liší od dnešní skladby, souhrn vznikl z jiných faktů.")
+    summary_facts = models.CharField(
+        "fakta při psaní souhrnu", max_length=32, blank=True,
+        help_text="Otisk faktů, ze kterých souhrn vznikl (adjust.facts_fingerprint). Když se "
+                  "liší od dnešních – opravená hodnota, přepočtené nálezy, úprava zprávy –, "
+                  "souhrn je ze starších dat.")
+    # Úpravy diagnostika jen pro tuto zprávu: skryté nebo přeformulované nálezy a doporučení
+    # z pravidel, vlastní znění popisů, skryté ukazatele – vždy s důvodem (apps.reports.adjust).
+    adjustments = models.JSONField(
+        "úpravy ve zprávě", default=dict, blank=True,
+        help_text="Úpravy částí zprávy diagnostikem s důvodem, kdo a kdy; původní znění "
+                  "zůstává u úpravy. Nová verze zprávy je převezme, kde to jde.")
     # Nálezy, doporučení a citace, jak byly při vydání. Detail zprávy je
     # ukazuje odsud – ne přepočítané podle dnešních pravidel a knihovny.
     snapshot = models.JSONField("nálezy a citace při vydání", null=True, blank=True)

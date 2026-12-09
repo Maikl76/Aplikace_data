@@ -740,11 +740,14 @@ def commit_batch(batch, *, user, default_date=None, skip_out_of_range=False) -> 
     # Odvozené ukazatele (DSI z CMJ a IMTP) podle nových hodnot.
     from apps.analytics.derived import recompute
     from apps.reports import auto as report_auto
+    from apps.reports import services as report_services
 
     result["koncepty"] = []
     for session in (TestSession.objects.filter(pk__in={s for s, _ in touched})
                     .select_related("subject", "organization")):
         recompute(session)
+        # koncept zprávy, který už den má, si přepočte nálezy podle nových hodnot
+        report_services.data_changed(session)
         draft = report_auto.ensure_draft(session, user=user)
         if draft is not None:
             result["koncepty"].append(draft.report_number)

@@ -6,7 +6,7 @@ from .models import Audience, Report
 
 
 def report_steps(report, *, has_consent: bool, number_problems=(), text_problems=(),
-                 recommendations: int = 0) -> list[dict]:
+                 recommendations: int = 0, summary_state: str = "") -> list[dict]:
     released = report.status in (Report.Status.RELEASED, Report.Status.SUPERSEDED,
                                  Report.Status.WITHDRAWN)
     withdrawn = report.is_withdrawn
@@ -30,6 +30,11 @@ def report_steps(report, *, has_consent: bool, number_problems=(), text_problems
                       + " (pokud jsou správně, můžete je ponechat)")
     if text_problems:
         checks.append("nepřípustný výrok: „" + "“, „".join(text_problems) + "“")
+    if summary_state == "data":
+        checks.append("souhrn je ze starších dat (opravené hodnoty nebo úpravy zprávy) – "
+                      "sestavte ho znovu, nebo upravte")
+    elif summary_state == "skladba":
+        checks.append("souhrn je ze starší skladby – sestavte ho znovu, nebo upravte")
     if clinician and not has_consent:
         checks.append("chybí souhlas sportovce s předáním zprávy lékaři")
 
@@ -51,7 +56,7 @@ def report_steps(report, *, has_consent: bool, number_problems=(), text_problems
              url="#doporuceni", button="Projít" if editable and not writing else ""),
         step(4, "Kontrola", not checks and not writing,
              "; ".join(checks) + "." if checks else "Text sedí s výsledky a souhlasy.",
-             url="#souhrn" if (number_problems or text_problems) else "#vydat",
+             url="#souhrn" if (number_problems or text_problems or summary_state) else "#vydat",
              button="Opravit" if checks and editable else ""),
         step(5, "Vydání", released,
              (f"Vydáno {report.released_at:%d.%m.%Y}, staženo z oběhu "

@@ -16,7 +16,7 @@
     <tbody>
     {% for r in overview %}
       <tr>
-        <td><span class="klicova">{{ r.metric.name }}</span>{% if r.label %}<br><span class="upresneni">{{ r.label }}</span>{% endif %}<br><span class="pokusy">{{ r.count }} měření</span></td>
+        <td><span class="klicova">{{ r.metric.name }}</span>{% include "reports/bloky/_uprava.html" with druh="ukazatel" klic=r.metric.code text="skrýt" titulek="Nezobrazovat ukazatel v této zprávě – s důvodem (data zůstávají)" %}{% if r.label %}<br><span class="upresneni">{{ r.label }}</span>{% endif %}<br><span class="pokusy">{{ r.count }} měření</span></td>
         <td class="cislo">{{ r.first_txt }} {{ r.unit }}<br><span class="pokusy">{{ r.first_day|date:"d.m.y" }}</span></td>
         <td class="cislo">{{ r.last_txt }} {{ r.unit }}<br><span class="pokusy">{{ r.last_day|date:"d.m.y" }}</span></td>
         <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
@@ -33,7 +33,7 @@
     (pod SWC). Nejlepší v období = nejlepší hodnota dne podle žádoucího směru ukazatele.{% if season_shown %} Sezóna {{ season_phrase }}.{% endif %}</p>{% endif %}
   {% if metric_texts and b.volby.co_znamenaji %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
-      {% for name, text in metric_texts %}<em>{{ name }}</em> – {{ text }}{% if not forloop.last %} {% endif %}{% endfor %}
+      {% for t in metric_texts %}<em>{{ t.0 }}</em> – {{ t.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=t.key upraveno=t.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% if not forloop.last %} {% endif %}{% endfor %}
     </p>
   {% endif %}
 {% else %}

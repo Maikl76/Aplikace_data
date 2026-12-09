@@ -21,14 +21,18 @@ MAX_METRICS = 20
 MAX_ASYMMETRIES = 5
 
 
-def build(session, findings, citations, *, audience=None, composition=None) -> dict:
+def build(session, findings, citations, *, audience=None, composition=None,
+          adjustments=None) -> dict:
     """
     Fakta pro model a pro kontrolu čísel. S ``composition`` (skladba zprávy) jen
     z bloků, které ve zprávě jsou – o skryté části model nic nedostane, a proto
-    o ní nic nenapíše (blocks.filter_facts).
+    o ní nic nenapíše (blocks.filter_facts). S ``adjustments`` (úpravy zprávy)
+    bez skrytých nálezů, doporučení a ukazatelů a s přeformulovaným zněním.
     """
-    from . import blocks
+    from . import adjust, blocks
     from .models import Audience
+
+    findings = adjust.apply_findings(findings, adjustments)
 
     subject = session.subject
     facts = {
@@ -51,7 +55,7 @@ def build(session, findings, citations, *, audience=None, composition=None) -> d
             {"text": f.text, "duvod": f.suppressed_reason}
             for f in findings if f.suppressed
         ],
-        "doporuceni_z_pravidel": narrative.recommendations(findings),
+        "doporuceni_z_pravidel": narrative.recommendations(findings, adjustments),
         "klicove_metriky": _key_metrics(session),
         "cile": _goals(session),
         "doporuceni_z_minula": followup.facts(session),
@@ -62,7 +66,7 @@ def build(session, findings, citations, *, audience=None, composition=None) -> d
         "rpe": _rpe(session),
         "citace": [_citation(c, i) for i, c in enumerate(citations, start=1)],
     }
-    return blocks.filter_facts(facts, composition, session)
+    return adjust.filter_facts(blocks.filter_facts(facts, composition, session), adjustments)
 
 
 def _citation(item: dict, index: int) -> dict:

@@ -6,6 +6,7 @@
   Zpracováno {{ generated_at|date:"d.m.Y H:i" }}
   {% if report.released_by %} · vydal {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}
   · text sestavil: {{ report.llm_model|default:"šablona" }}
+  {% if report.adjustments %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
 </footer>
 {% else %}
 <footer>
@@ -21,6 +22,7 @@
   {% if report.note_ai_model %}
     · návrh doporučení připravil jazykový model {{ report.note_ai_model }}, zkontroloval a schválil diagnostik
   {% endif %}
+  {% if report.adjustments %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
   {% if report.input_fingerprint %}<br>Otisk vstupů: {{ report.input_fingerprint|slice:":16" }}{% endif %}
 </footer>
 {% endif %}

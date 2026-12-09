@@ -1,3 +1,5 @@
+from dataclasses import dataclass, field
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -707,8 +709,22 @@ def _run_entry(request, pk, *, device: bool):
     except ValueError:
         columns = 0
 
+    correction = _correction_report(request, run)
     if request.method == "POST":
-        saved, flagged, deleted, invalid = _save_grid(request, run)
+        reason = " ".join(request.POST.get("duvod_opravy", "").split())[:500]
+        try:
+            result = _save_grid(request, run, reason=reason, require_reason=correction is not None,
+                                report=correction)
+        except ReasonMissing:
+            error = ("Oprava se neuložila: uveďte důvod opravy – zapíše se do auditu "
+                     "u změněných hodnot.")
+            if request.headers.get("HX-Request"):
+                return render(request, "measurements/_entry_grid.html",
+                              {**_entry_context(run, device=device), "chyba": error})
+            messages.error(request, error)
+            return redirect(f"{reverse('run_entry', args=[run.pk])}?oprava={correction.pk}")
+        saved, flagged, deleted, invalid = (result.saved, result.flagged, result.deleted,
+                                            result.invalid)
         message = f"Uloženo {saved} hodnot."
         if unstable := sum(1 for row in build_grid(run) if row["warnings"]):
             from apps.reports.narrative import plural
@@ -716,6 +732,17 @@ def _run_entry(request, pk, *, device: bool):
             message += (f" U {unstable} {plural(unstable, 'ukazatele', 'ukazatelů', 'ukazatelů')} "
                         "se pokusy liší víc než obvykle, nebo je hodnota mimo rozsah – viz "
                         "upozornění v mřížce.")
+        if result.changed:
+            # koncepty dne si přepočtou nálezy (živě je čtou); souhrn se označí jako starší
+            from apps.reports import services as report_services
+
+            if drafts := report_services.data_changed(run.session):
+                message += (" Nálezy " + ", ".join(d.report_number for d in drafts)
+                            + " se přepočítaly podle nových hodnot – zkontrolujte souhrn.")
+        if result.changes:
+            message += (f" Opraveno {len(result.changes)} "
+                        + plural_cz(len(result.changes), "údaj", "údaje", "údajů")
+                        + (f" (důvod: {reason})" if reason else "") + " – zapsáno do auditu.")
         if saved:
             from apps.reports import auto as report_auto
 
@@ -737,6 +764,13 @@ def _run_entry(request, pk, *, device: bool):
             messages.warning(request, message)
         else:
             messages.success(request, message)
+        if correction is not None and "zpet_na_zpravu" in request.POST:
+            target = reverse("report_compose", args=[correction.pk])
+            if request.headers.get("HX-Request"):
+                response = HttpResponse(status=204)
+                response["HX-Redirect"] = target
+                return response
+            return redirect(target)
         if "dalsi" in request.POST:
             target = _next_run_url(run, device=device)
             if request.headers.get("HX-Request"):
@@ -752,7 +786,30 @@ def _run_entry(request, pk, *, device: bool):
         return redirect("session_detail", pk=run.session_id)
 
     template = "measurements/device_entry.html" if device else "measurements/run_entry.html"
-    return render(request, template, _entry_context(run, columns=columns, device=device))
+    context = _entry_context(run, columns=columns, device=device)
+    context["oprava"] = correction
+    context["oprava_ukazatel"] = request.GET.get("ukazatel", "")
+    return render(request, template, context)
+
+
+def _correction_report(request, run):
+    """
+    Zpráva, ze které diagnostik přišel opravit hodnotu (``?oprava=<pk>`` nebo pole
+    ``oprava``) – jen zpráva téhož testovacího dne, kterou účet smí otevřít.
+    """
+    from apps.reports.models import Report
+
+    pk = request.POST.get("oprava") or request.GET.get("oprava")
+    if not str(pk or "").isdigit():
+        return None
+    return (Report.objects.for_user(request.user)
+            .filter(pk=int(pk), session_id=run.session_id).first())
+
+
+def plural_cz(count: int, one: str, few: str, many: str) -> str:
+    from apps.reports.narrative import plural
+
+    return plural(count, one, few, many)
 
 
 @login_required
@@ -845,6 +902,9 @@ def _entry_context(run, *, columns: int | None = None, device: bool = False) -> 
         "rpe_value": int(answer.value) if answer and answer.value is not None else None,
         "next_run": _next_run(run),
         "device": device,
+        # zprávy dne: u oprav hodnot pole „Důvod opravy“ (zapíše se do auditu)
+        "zpravy_dne": list(run.session.reports.order_by("-created_at")
+                           .values_list("report_number", "status")),
     }
     if device:
         runs = _session_runs(run.session)
@@ -915,12 +975,52 @@ def device_url(runs) -> str:
     return reverse("run_device", args=[first.pk])
 
 
+class ReasonMissing(Exception):
+    """Oprava hodnot ze zprávy bez důvodu – nic se neuloží."""
+
+
+@dataclass
+class GridSave:
+    saved: int = 0                 # zapsané hodnoty (i beze změny)
+    flagged: int = 0               # mimo věrohodný rozsah
+    deleted: int = 0
+    invalid: list = field(default_factory=list)    # čísla neplatných pokusů
+    added: int = 0                 # nové hodnoty
+    # opravy už zapsaných dat: změněná a smazaná hodnota, změna platnosti pokusu
+    changes: list = field(default_factory=list)
+    answers: bool = False          # RPE po testu (pravidla mohou číst odpovědi)
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.added or self.changes or self.answers)
+
+
+def _cell_text(metric, trial_number, side, mode, speed, segment) -> str:
+    from apps.reports.results import qualifier_label
+
+    label = qualifier_label({"side": side, "mode": mode, "speed": speed, "segment": segment})
+    return f"{metric.name}{f' ({label})' if label else ''}, {trial_number}. pokus"
+
+
+def _num(value) -> str:
+    return f"{value:g}".replace(".", ",")
+
+
 @transaction.atomic
-def _save_grid(request, run) -> tuple[int, int, int, list[int]]:
+def _save_grid(request, run, *, reason: str = "", require_reason: bool = False,
+               report=None) -> GridSave:
+    """
+    Zapíše mřížku. Opravy už zapsaných hodnot (změna, smazání, platnost pokusu)
+    jdou do auditu jako „původně → nově“ i s důvodem opravy. Oprava otevřená
+    ze zprávy (``require_reason``) se bez důvodu neuloží (ReasonMissing).
+    """
     metrics = {pm.pk: pm.metric
                for pm in run.protocol.protocol_metrics.select_related("metric")}
+    before = {(m.trial.number, m.metric_id, m.side, m.mode, m.speed, m.segment): m.value
+              for m in Measurement.objects.filter(trial__protocol_run=run).select_related("trial")}
+    validity = dict(run.trials.values_list("number", "is_valid"))
     trials: dict[int, Trial] = {}
-    saved = flagged = deleted = 0
+    result = GridSave()
 
     for name, raw in request.POST.items():
         parsed = parse_field_name(name)
@@ -929,13 +1029,19 @@ def _save_grid(request, run) -> tuple[int, int, int, list[int]]:
         metric = metrics.get(parsed["protocol_metric_id"])
         if metric is None:
             continue
+        where = (parsed["side"], parsed["mode"], parsed["speed"], parsed["segment"])
+        old = before.get((parsed["trial_number"], metric.pk, *where))
         if not str(raw).strip():
             # Vymazané pole = hodnota pryč. Špatně zapsané číslo tak jde
             # opravit smazáním, ne jen přepsáním.
-            deleted += Measurement.objects.filter(
+            removed = Measurement.objects.filter(
                 trial__protocol_run=run, trial__number=parsed["trial_number"], metric=metric,
                 side=parsed["side"], mode=parsed["mode"], speed=parsed["speed"],
                 segment=parsed["segment"]).delete()[0]
+            result.deleted += removed
+            if removed and old is not None:
+                result.changes.append({"co": _cell_text(metric, parsed["trial_number"], *where),
+                                       "puvodne": _num(old), "nove": "smazáno"})
             continue
         value = parse_value(raw)
         if value is None:
@@ -947,27 +1053,50 @@ def _save_grid(request, run) -> tuple[int, int, int, list[int]]:
 
         quality = (Measurement.Quality.OK if metric.is_plausible(value)
                    else Measurement.Quality.OUT_OF_RANGE)
-        flagged += int(quality != Measurement.Quality.OK)
+        result.flagged += int(quality != Measurement.Quality.OK)
+        result.saved += 1
+        if old is not None and value == round(old, metric.decimals):
+            # mřížka ukazuje hodnotu zaokrouhlenou; nezměněná se nepřepisuje – hodnota
+            # z přístroje si nechá plnou přesnost a do auditu nejde jako oprava
+            continue
 
         Measurement.objects.update_or_create(
             trial=trials[number], metric=metric, side=parsed["side"],
             mode=parsed["mode"], speed=parsed["speed"], segment=parsed["segment"],
             defaults={"value": value, "quality": quality},
         )
-        saved += 1
+        if old is None:
+            result.added += 1
+        elif old != value:
+            result.changes.append({"co": _cell_text(metric, number, *where),
+                                   "puvodne": _num(old), "nove": _num(value)})
 
     if run.protocol.rpe_after and (rpe := questionnaires.questionnaire(
             questionnaires.RPE, run.session.organization)):
         if answers := questionnaires.parse_answers(rpe, request.POST):
             questionnaires.save(run.session, rpe, answers, run=run,
                                 source=QuestionnaireResponse.Source.OPERATOR)
+            result.answers = True
 
-    invalid = apply_trial_states(run, request.POST)
-    record(request, AuditLog.Action.UPDATE, run,
-           subject_code=run.session.subject.code, hodnot=saved, smazano=deleted,
-           neplatne_pokusy=invalid)
+    result.invalid = apply_trial_states(run, request.POST)
+    for number, is_valid in run.trials.values_list("number", "is_valid"):
+        if number in validity and validity[number] != is_valid:
+            result.changes.append({"co": f"{number}. pokus",
+                                   "puvodne": "platný" if validity[number] else "neplatný",
+                                   "nove": "platný" if is_valid else "neplatný"})
+    if require_reason and result.changes and not reason:
+        raise ReasonMissing   # transakce se vrátí – nic se nezapíše
+    detail = {"hodnot": result.saved, "smazano": result.deleted,
+              "neplatne_pokusy": result.invalid}
+    if result.changes:
+        detail["zmeny"] = result.changes[:100]
+        if reason:
+            detail["duvod_opravy"] = reason
+        if report is not None:
+            detail["oprava_ze_zpravy"] = report.report_number
+    record(request, AuditLog.Action.UPDATE, run, subject_code=run.session.subject.code, **detail)
     # Nové hodnoty CMJ nebo IMTP mění i odvozené ukazatele (DSI).
     from apps.analytics.derived import recompute
 
     recompute(run.session)
-    return saved, flagged, deleted, invalid
+    return result

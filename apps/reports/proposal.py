@@ -255,9 +255,11 @@ def propose(report, *, model: str | None = None) -> dict:
 
 
 def _facts(report):
-    """Nálezy a fakta jako by ve zprávě byly všechny bloky (model vybírá, co ukázat)."""
-    from apps.rules import evidence
-
+    """
+    Nálezy a fakta jako by ve zprávě byly všechny bloky (model vybírá, co ukázat) –
+    s úpravami zprávy: skrytý nález ani ukazatel model do skladby nenavrhne.
+    """
+    from . import adjust
     from . import facts as facts_module
 
     if report.is_period:
@@ -265,14 +267,13 @@ def _facts(report):
 
         return [], period.facts(report, all_blocks=True)
 
-    session = report.session
-    findings = list(session.findings.select_related("rule"))
-    citations = evidence.report_citations(session, findings, frozen=report.literature)
+    findings, citations = adjust.findings_and_citations(report)
     everything = blocks.normalize(
         [blocks.item(b.key) for b in blocks.available(blocks.report_kind(report))
          if not b.multiple], blocks.report_kind(report))
-    return findings, facts_module.build(session, findings, citations, audience=report.audience,
-                                        composition=everything)
+    return findings, facts_module.build(report.session, findings, citations,
+                                        audience=report.audience, composition=everything,
+                                        adjustments=report.adjustments)
 
 
 def _payload(report, context, facts) -> dict:

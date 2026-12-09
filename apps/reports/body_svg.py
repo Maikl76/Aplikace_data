@@ -401,7 +401,7 @@ def legend(layer: dict | None) -> list[dict]:
 
 
 def figure(subject, *, session_date=None, restriction: bool = False,
-           layers: tuple[str, ...] | None = None, embed: bool = False) -> dict:
+           layers: tuple[str, ...] | None = None, embed: bool = False, exclude=()) -> dict:
     """
     Postava pro stránku nebo zprávu: vrstvy z ``body_map.build`` doplněné o SVG
     a legendu. ``layers`` = jen tyto vrstvy (podle kódu, v daném pořadí). Postava
@@ -410,7 +410,8 @@ def figure(subject, *, session_date=None, restriction: bool = False,
     """
     from apps.analytics import body_map
 
-    data = body_map.build(subject, session_date=session_date, restriction=restriction)
+    data = body_map.build(subject, session_date=session_date, restriction=restriction,
+                          exclude=exclude)
     chosen = data["layers"]
     if layers is not None:
         by_code = {layer["code"]: layer for layer in chosen}

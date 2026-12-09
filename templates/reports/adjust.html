@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Upravit část zprávy {{ report.report_number }} – FTVS{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }} · {{ report.get_status_display|lower }}</div>
+    <h1 class="text-2xl font-semibold">{{ kind_label }}{% if item %}: {{ item.nazev }}{% elif current %}: {{ current.nazev }}{% endif %}</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Úprava platí jen pro tuto zprávu. Původní znění zůstane u úpravy, důvod se zapíše do přehledu úprav na stránce zprávy, do auditu i do strojově čitelné přílohy; ve zprávě bude jen nenápadná poznámka, že části upravil diagnostik. Nová verze zprávy úpravu převezme, pokud se položka nezmění.</p>
+  </div>
+  <a href="{{ back }}" class="btn">{% if return_to %}Zpět na zprávu{% else %}Zpět na skladbu{% endif %}</a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-4">
+    {% if item and item.puvodni %}
+      <section class="card p-4">
+        <h2 class="card-title mb-1">{% if catalog %}Popis z Popisů pro klienta{% else %}Znění z pravidla{% endif %}</h2>
+        <div class="text-sm whitespace-pre-line">{{ item.puvodni }}</div>
+      </section>
+    {% endif %}
+
+    {% if current %}
+      <section class="card p-4" style="border-color: var(--accent)">
+        <h2 class="card-title mb-1">Dosavadní úprava – {% if current.akce == "skryt" %}skryto{% else %}přeformulováno{% endif %}</h2>
+        {% if current.text %}<div class="text-sm whitespace-pre-line">{{ current.text }}</div>{% endif %}
+        <p class="text-xs text-muted mt-1">{% if current.duvod %}Důvod: {{ current.duvod }} · {% endif %}{{ current.kdo }}{% if current.kdy %} · {{ current.kdy|slice:":10" }} {{ current.kdy|slice:"11:16" }}{% endif %}</p>
+        <form method="post" class="mt-2" data-jednou="Vracím…">{% csrf_token %}
+          <input type="hidden" name="druh" value="{{ kind }}"><input type="hidden" name="klic" value="{{ key }}">
+          {% if return_to %}<input type="hidden" name="zpet" value="{{ return_to }}">{% endif %}
+          <button class="btn btn-sm" name="akce" value="vratit" onclick="return confirm('Vrátit do zprávy znění z pravidla nebo katalogu? Úprava zmizí z přehledu (v auditu zůstane).')">{% icon "undo" %}Vrátit původní znění</button>
+        </form>
+      </section>
+    {% endif %}
+
+    {% if item %}
+      <form method="post" class="card p-4 space-y-3" data-jednou="Ukládám…" x-data="{ co: '{{ form.co }}' }">{% csrf_token %}
+        <input type="hidden" name="druh" value="{{ kind }}"><input type="hidden" name="klic" value="{{ key }}">
+        {% if return_to %}<input type="hidden" name="zpet" value="{{ return_to }}">{% endif %}
+        <h2 class="card-title">{% if current %}Změnit úpravu{% else %}Upravit v této zprávě{% endif %}</h2>
+        {% if actions|length > 1 %}
+          <fieldset class="flex flex-wrap gap-4 text-sm">
+            {% for value, label in actions %}
+              <label class="inline-flex items-center gap-2"><input type="radio" name="co" value="{{ value }}" x-model="co" {% if form.co == value %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </fieldset>
+        {% else %}
+          <input type="hidden" name="co" value="{{ actions.0.0 }}">
+        {% endif %}
+        {% if "prepsat" in form.co or actions|length > 1 %}
+          <label class="block text-sm" {% if actions|length > 1 %}x-show="co === 'prepsat'"{% endif %}>Nové znění
+            <textarea name="text" rows="5" class="input text-sm mt-1 leading-relaxed">{{ form.text }}</textarea>
+            <span class="block text-xs text-muted mt-1">{% if catalog %}Text pro čtenáře této zprávy. Popis pro všechny zprávy se mění v Popisech pro klienta.{% else %}Čísla nechte jen ta, která jsou ve výsledcích – aplikace po uložení ohlásí číslo, které v datech není.{% endif %}</span>
+          </label>
+        {% endif %}
+        {% if kind == "ukazatel" %}
+          <p class="text-sm">Ukazatel <strong>{{ item.nazev }}</strong> zmizí z tabulek, grafů, postavy, přehledů i z podkladů pro souhrn této zprávy. Naměřené hodnoty zůstávají – pro analýzy, kartu sportovce i další zprávy.</p>
+        {% elif kind == "nalez" %}
+          <p class="text-xs text-muted" x-show="co === 'skryt'">Skrytý nález nevydá ani své doporučení (pokud stejné doporučení nevydá jiný nález) a jeho články se necitují.</p>
+        {% endif %}
+        <label class="block text-sm">Důvod{% if not reason_required %} <span class="text-muted">(nepovinný)</span>{% endif %}
+          <input type="text" name="duvod" value="{{ form.duvod }}" maxlength="500" class="input mt-1" {% if reason_required %}required minlength="5"{% endif %}
+                 placeholder="{% if kind == 'ukazatel' %}např. měření zatížené chybou přístroje, ukazatel pro trenéra nepodstatný{% elif catalog %}např. srozumitelněji pro mladšího sportovce{% else %}např. nález známý z ortopedického vyšetření, formulace zavádí{% endif %}">
+        </label>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit úpravu</button>
+          <a href="{{ back }}" class="btn">Zrušit</a>
+        </div>
+      </form>
+    {% else %}
+      <section class="card p-4 text-sm">Položka ve zprávě dnes není (třeba se po opravě hodnot nález nevydal) – úpravu výše jde jen vrátit.</section>
+    {% endif %}
+  </div>
+
+  <aside class="space-y-4">
+    {% if kind == "nalez" or kind == "ukazatel" %}
+      <section class="card p-4 text-sm">
+        <h2 class="card-title mb-1">Je špatně číslo?</h2>
+        <p class="text-2">Chybnou hodnotu neopravujte formulací. Opravte ji u zdroje – zpráva si nálezy přepočte sama a oprava se s důvodem zapíše do auditu.</p>
+        {% if correction_url %}<a class="btn btn-sm mt-2" href="{{ correction_url }}">{% icon "edit" %}Opravit hodnotu</a>{% endif %}
+      </section>
+    {% endif %}
+    {% if catalog %}
+      <section class="card p-4 text-sm">
+        <h2 class="card-title mb-1">Pro všechny zprávy</h2>
+        <p class="text-2">Když je popis nepřesný obecně, opravte ho v Popisech pro klienta – projeví se v každé nové zprávě (upravuje metodik testů nebo sportu).</p>
+        <a class="btn btn-sm mt-2" href="{% url 'client_texts' %}">Popisy pro klienta</a>
+      </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

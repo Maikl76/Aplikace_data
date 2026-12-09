@@ -16,8 +16,13 @@
   <div class="card px-4 py-3 mb-4 text-sm">{% if report.is_writing %}Model právě píše souhrn – skladbu upravíte, až dopíše.{% else %}Zpráva je vydaná – skladba je, jak byla při vydání. Změnu udělá nová verze zprávy.{% endif %}</div>
 {% endif %}
 
-{% if summary_outdated %}
+{% if summary_state == "skladba" %}
   <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn vznikl ze starší skladby – model tehdy dostal jiná fakta (třeba bez skrytých částí nebo s jiným akčním plánem). <a class="link" href="{{ urls.detail }}#souhrn">Na stránce zprávy</a> ho nechte napsat znovu, nebo upravte.</div>
+{% elif summary_state == "data" %}
+  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn je ze starších dat – od jeho napsání se změnily hodnoty, nálezy nebo úpravy zprávy (opravená hodnota, skrytý či přeformulovaný nález, skrytý ukazatel). <a class="link" href="{{ urls.detail }}#souhrn">Na stránce zprávy</a> ho nechte sestavit znovu, nebo upravte.</div>
+{% endif %}
+{% if urls.preview_edit %}
+  <p class="text-sm text-muted mb-3 max-w-3xl">V náhledu vpravo jsou u nálezů, doporučení, popisů a řádků výsledků malé odkazy: <strong>upravit</strong> (skrýt nebo přeformulovat jen v této zprávě, s důvodem), <strong>opravit hodnotu</strong> (oprava u zdroje – zadání testu) a <strong>skrýt</strong> ukazatel. Do tisku ani do portálu se nedostanou.</p>
 {% endif %}
 
 {% include "reports/_navrh_skladby.html" %}
@@ -37,7 +42,7 @@
 
   {% if may_open %}
     <div class="skladba-nahled">
-      <iframe src="{{ urls.preview }}" title="Náhled zprávy" class="card" loading="lazy"></iframe>
+      <iframe src="{{ urls.preview_edit|default:urls.preview }}" title="Náhled zprávy" class="card" loading="lazy"></iframe>
     </div>
   {% endif %}
 </div>

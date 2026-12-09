@@ -2,7 +2,11 @@
 <h2>{{ b.cislo }}. Doporučení</h2>
 {% if recommendations %}
   <ul class="doporuceni">
-    {% for r in recommendations %}<li>{{ r }}</li>{% endfor %}
+    {% if uprava %}
+      {% for r in recommendation_items %}<li>{{ r.text }}{% include "reports/bloky/_uprava.html" with druh="doporuceni" klic=r.key upraveno=r.adjusted titulek="Skrýt nebo přeformulovat doporučení jen v této zprávě – s důvodem" %}</li>{% endfor %}
+    {% else %}
+      {% for r in recommendations %}<li>{{ r }}</li>{% endfor %}
+    {% endif %}
   </ul>
 {% endif %}
 {% if report.custom_note %}

@@ -60,11 +60,35 @@
 </section>
 {% endif %}
 
+{% if oprava %}
+  <div class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--warn)" id="oprava-ze-zpravy">
+    <strong>Oprava hodnoty ve zprávě {{ oprava.report_number }}</strong>
+    ({{ oprava.get_status_display|lower }}). Opravte hodnotu nebo označte pokus jako neplatný
+    a napište důvod opravy – původní a nová hodnota se s důvodem zapíšou do auditu.
+    {% if oprava.is_editable %}Koncept si po uložení přepočte nálezy; souhrn pak zkontrolujte.{% else %}Vydaná zpráva se nezmění – opravu do ní dostanete novou verzí zprávy.{% endif %}
+    <a class="link ml-1" href="{% url 'report_compose' oprava.pk %}">Zpět na zprávu</a>
+  </div>
+{% endif %}
+
 <form method="post"
       hx-post="{% url 'run_entry' run.pk %}"
       hx-target="#mrizka" hx-swap="outerHTML">
   {% csrf_token %}
+  {% if oprava %}<input type="hidden" name="oprava" value="{{ oprava.pk }}">{% endif %}
   {% include "measurements/_entry_grid.html" %}
+
+  {% if zpravy_dne and not oprava %}
+    <section class="card p-4 mt-4" id="duvod-opravy">
+      <label class="block text-sm font-medium" for="pole-duvod-opravy">Důvod opravy <span class="text-muted font-normal">(když měníte už zapsané hodnoty)</span></label>
+      <input type="text" name="duvod_opravy" id="pole-duvod-opravy" maxlength="500" class="input mt-1"
+             placeholder="např. překlep při opisu z přístroje, pokus s nedoskokem">
+      <p class="text-xs text-muted mt-1">
+        Ke dni {% if zpravy_dne|length == 1 %}je zpráva{% else %}jsou zprávy{% endif %}
+        {% for cislo, stav in zpravy_dne %}{{ cislo }}{% if stav != "draft" %} (vydaná){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+        Změněné a smazané hodnoty i změny platnosti pokusů se zapíšou do auditu jako „původně → nově“ s tímto důvodem.
+      </p>
+    </section>
+  {% endif %}
 
   {% if rpe_question %}
     <section class="card p-4 mt-4">
@@ -90,11 +114,23 @@
     <button type="submit" class="btn btn-primary px-6 py-3 text-base">
       {% icon "check" %}Uložit hodnoty
     </button>
+    {% if oprava %}
+      {# oprava ze zprávy: důvod je povinný a je u tlačítek – mřížka bývá dlouhá #}
+      <label class="flex-1 min-w-[16rem] text-sm">
+        <span class="sr-only">Důvod opravy</span>
+        <input type="text" name="duvod_opravy" id="pole-duvod-opravy" maxlength="500" required
+               class="input" placeholder="Důvod opravy (povinný) – např. překlep při opisu z přístroje">
+      </label>
+      <button type="submit" name="zpet_na_zpravu" value="1" class="btn px-6 py-3 text-base">
+        Uložit opravu a zpět na zprávu {% icon "chevron-right" %}
+      </button>
+    {% else %}
     <button type="submit" name="dalsi" value="1" class="btn px-6 py-3 text-base">
       {% if next_run %}Uložit a další: {{ next_run.protocol.name }}{% else %}Uložit a zpět na den{% endif %}
       {% icon "chevron-right" %}
     </button>
-    <span class="text-sm text-muted">Desetinná čárka i tečka, u časů i min:s. Vymazané pole hodnotu smaže.</span>
+    {% endif %}
+    {% if not oprava %}<span class="text-sm text-muted">Desetinná čárka i tečka, u časů i min:s. Vymazané pole hodnotu smaže.</span>{% endif %}
   </div>
 </form>
 

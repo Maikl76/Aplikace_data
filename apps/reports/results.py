@@ -161,13 +161,15 @@ def _time(run) -> str:
     return timezone.localtime(run.started_at).strftime("%H:%M") if run.started_at else ""
 
 
-def protocol_results(session, *, norms=None) -> list[dict]:
+def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
     """
     Tabulky výsledků po protokolech.
 
     Když se protokol ten den měřil víckrát (před a po zátěži), hlavní
     tabulka je z prvního měření a opakovaná jsou pod ní v kompaktní
     tabulce vedle sebe – aby šlo porovnat „před“ a „po“ na jeden pohled.
+    ``hidden`` = kódy ukazatelů, které se v této zprávě nezobrazují (úpravy
+    zprávy); test, ze kterého zbydou jen skryté ukazatele, ve zprávě není.
     """
     subject = session.subject
     norms = norms if norms is not None else NormIndex()
@@ -198,6 +200,8 @@ def protocol_results(session, *, norms=None) -> list[dict]:
         rows = []
         for key, values in buckets.items():
             metric = metrics[key]
+            if metric.code in hidden:
+                continue
             d = metric.decimals
             _, side, mode, speed, segment = key
             qualifiers = {"side": side, "mode": mode, "speed": speed, "segment": segment}
@@ -259,6 +263,8 @@ def protocol_results(session, *, norms=None) -> list[dict]:
 
             rows.append(row)
 
+        if not rows and hidden and buckets:
+            continue  # všechny ukazatele testu jsou v této zprávě skryté
         rows.sort(key=lambda r: (order.get(r["metric"].pk, 999), r["metric"].name,
                                  _combo_order(r)))
         # Název metriky jen u prvního řádku skupiny – izokinetika má jednu

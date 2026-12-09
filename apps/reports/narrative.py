@@ -116,7 +116,8 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
 
     parts.append("Úplné výsledky všech testů jsou v tabulkách níže.")
 
-    if recommendations(active):
+    # doporučení z faktů: bez skrytých (úpravy zprávy) a jen když část Doporučení ve zprávě je
+    if facts.get("doporuceni_z_pravidel"):
         parts.append("Doporučení jsou uvedena v samostatné části zprávy.")
 
     # Články k tématům jsou podklad pro model; šablona cituje jen ty k nálezům.
@@ -194,21 +195,14 @@ def _goal_line(c: dict) -> str:
             f"zbývá {_cz(c['zbyva'])}{unit} – {c['posouzeni']}")
 
 
-def recommendations(findings) -> list[str]:
-    """Doporučení z pravidel, bez opakování a bez potlačených nálezů."""
-    from apps.rules.engine import formatter
+def recommendations(findings, adjustments=None) -> list[str]:
+    """
+    Doporučení z pravidel, bez opakování a bez potlačených nálezů – s úpravami
+    zprávy (skrytá a přeformulovaná doporučení, Report.adjustments).
+    """
+    from . import adjust
 
-    out = []
-    for finding in findings:
-        if finding.suppressed:
-            continue
-        template = finding.rule.recommendation_template
-        if not template:
-            continue
-        text = formatter.format_safe(template, finding.values)
-        if text not in out:
-            out.append(text)
-    return out
+    return [item["text"] for item in adjust.recommendation_items(findings, adjustments)]
 
 
 def _numbers_in(obj, into: set) -> None:
@@ -321,7 +315,7 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
 
 
 def compose_report(session, findings, citations, *, audience=None, model=None,
-                   composition=None) -> Composition:
+                   composition=None, adjustments=None) -> Composition:
     """
     Text zprávy. Když je model zapnutý, napíše ho model; když selže nebo
     napíše číslo, které nemá oporu v datech, použije se šablona a do
@@ -334,7 +328,7 @@ def compose_report(session, findings, citations, *, audience=None, model=None,
 
     audience = audience or Audience.COACH
     facts = facts_module.build(session, findings, citations, audience=audience,
-                               composition=composition)
+                               composition=composition, adjustments=adjustments)
     fallback = compose(session, findings, citations, facts)
     if not llm.is_enabled():
         return Composition(text=fallback, source="šablona", facts=facts)
@@ -406,17 +400,18 @@ def unsupported_numbers(report, text: str) -> list[str]:
 
 
 def _session_report_facts(report):
-    """Nálezy a fakta zprávy – s články v pořadí, jaké dostal model u konceptu."""
-    from apps.rules import evidence
-
+    """
+    Nálezy a fakta zprávy – s články v pořadí, jaké dostal model u konceptu,
+    a s úpravami zprávy (skryté a přeformulované nálezy, skryté ukazatele).
+    """
+    from . import adjust
     from . import facts as facts_module
 
-    session = report.session
-    findings = list(session.findings.select_related("rule"))
-    citations = evidence.report_citations(session, findings, frozen=report.literature)
-    return findings, facts_module.build(session, findings, citations,
+    findings, citations = adjust.findings_and_citations(report)
+    return findings, facts_module.build(report.session, findings, citations,
                                         audience=report.audience,
-                                        composition=report.composition)
+                                        composition=report.composition,
+                                        adjustments=report.adjustments)
 
 
 def report_facts(report):

@@ -144,12 +144,14 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     Fakta pro model a pro kontrolu čísel – vše zaokrouhlené tak, jak se smí objevit v textu.
     Jen z bloků, které v souhrnu jsou; ``all_blocks`` = všechna (návrh skladby modelem).
     """
+    from . import adjust
     from . import facts as facts_module
 
     subject = report.subject
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
-    rows = overview(subject, date_from, date_to)
+    hidden = adjust.hidden_metrics(report.adjustments)     # skryté v této zprávě
+    rows = [r for r in overview(subject, date_from, date_to) if r["metric"].code not in hidden]
     metrics = []
     for row in rows:
         metric, d = row["metric"], row["metric"].decimals
@@ -171,7 +173,7 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     from apps.subjects import goals as goals_module
 
     for p in goals_module.goals_for(subject, until=date_to, today=date_to):
-        if p.current is None:
+        if p.current is None or p.metric.code in hidden:
             continue
         d = p.metric.decimals
         item = {"metrika": p.metric.name, "jednotka": p.metric.unit, "cil": round(p.target, d),
@@ -295,7 +297,7 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
     """Koncept souhrnu za období; potřebuje aspoň dvě měření s hodnotami."""
     from django.conf import settings
 
-    from . import llm, services
+    from . import adjust, llm, services
 
     if audience not in Audience.values:
         audience = supersedes.audience if supersedes else Audience.COACH
@@ -324,6 +326,8 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
         report.composition, report.composition_source = blocks.composition_for(
             subject.organization, blocks.PERIOD, audience, subject.sport)
     report.summary_skladba = blocks.facts_signature(report.composition, blocks.PERIOD)
+    # nová verze převezme úpravy opravované zprávy (skryté ukazatele, vlastní popisy)
+    report.adjustments = adjust.carry_over(supersedes)
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         data = facts(report)
@@ -335,6 +339,7 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
         raise services.ReportError(
             f"Text souhrnu obsahuje čísla bez opory ve výsledcích: {', '.join(problems)}.")
     report.summary = report.summary_generated = composition.text
+    report.summary_facts = adjust.facts_fingerprint(composition.facts)
     report.llm_model, report.generation_note = composition.source, composition.note
     report.input_fingerprint = report.compute_fingerprint({
         "subject": subject.code, "od": date_from.isoformat(), "do": date_to.isoformat(),
@@ -351,13 +356,17 @@ def context(report) -> dict:
     """Podklad pro náhled, PDF i stránku zprávy (stejné klíče jako zpráva z měření)."""
     from apps.subjects import goals as goals_module
 
-    from . import services
+    from . import adjust, services
 
     subject = report.subject
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
-    progress = goals_module.goals_for(subject, until=date_to, today=date_to)
-    rows = overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
+    # ukazatele skryté v této zprávě (úpravy) – ani v přehledu, grafech, matici, cílech
+    hidden = adjust.hidden_metrics(report.adjustments)
+    progress = [p for p in goals_module.goals_for(subject, until=date_to, today=date_to)
+                if p.metric.code not in hidden]
+    rows = [r for r in overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
+            if r["metric"].code not in hidden]
     season_from = compare.season_line(date_to, subject.sport)
     trends = [{
         "title": r["metric"].name, "label": r["label"], "unit": r["metric"].unit,
@@ -370,15 +379,7 @@ def context(report) -> dict:
     from .results import norm_sources
 
     sources = norm_sources(trends=trends)
-    texts, seen = [], set()
-    if report.audience != Audience.CLINICIAN:
-        for r in rows:
-            metric = r["metric"]
-            text = (metric.athlete_text if report.audience == Audience.ATHLETE
-                    else metric.coach_text or metric.athlete_text)
-            if text and metric.pk not in seen:
-                seen.add(metric.pk)
-                texts.append((metric.name, text))
+    texts = adjust.metric_texts([r["metric"] for r in rows], report.audience, report.adjustments)
     context = {
         "report": report, "session": None, "subject": subject,
         "display_name": services.subject_name(report), "age": subject.age_on(date_to),
@@ -394,6 +395,7 @@ def context(report) -> dict:
                                                      audience=report.audience),
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
         "season_shown": compare.has_season(subject.sport), "norm_sources": sources,
+        "hidden_metrics": hidden,
     }
     context["hidden_parts"] = blocks.hidden_with_reason(report)
     context["blocks"] = blocks.instances(report, context)
