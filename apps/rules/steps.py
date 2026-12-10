@@ -86,10 +86,19 @@ def question_text(code: str) -> str:
     return f"„{first.text}“" if first else code
 
 
+def variant_label(rsid: str) -> str:
+    """„ACTN3 (rs1815739)“ podle panelu; neznámá varianta → rsID."""
+    from apps.genetics.models import GeneVariant
+
+    variant = GeneVariant.objects.filter(rsid=rsid).order_by("organization_id").first()
+    return f"{variant.gene} ({rsid})" if variant else str(rsid)
+
+
 def describe(condition, metrics: dict) -> str:
     """
     Podmínka slovy: „Poměr IR/ER < 1 (při 210 °/s)“, „asymetrie všech ukazatelů > 10 %“,
-    „změna Výška výskoku proti minulému měření < 0 cm (jen nad MDC)“.
+    „změna Výška výskoku proti minulému měření < 0 cm (jen nad MDC)“,
+    „genotyp ACTN3 (rs1815739) je TT“.
     ``metrics`` = kód → MetricDef (pro název a jednotku).
     """
     from apps.measurements.models import Mode, Side
@@ -101,6 +110,9 @@ def describe(condition, metrics: dict) -> str:
             return " nebo ".join(describe(p, metrics) for p in condition["any"])
         kind = next(k for k in KINDS if k in condition)
         code = condition[kind]
+        if kind == "genotype":
+            return (f"genotyp {variant_label(code)} je "
+                    + " nebo ".join(str(g) for g in condition.get("in") or []))
         metric = metrics.get(code)
         name = "všech ukazatelů" if code == "*" else (metric.name if metric else code)
         unit = f" {unit_text(metric)}" if metric and unit_text(metric) else ""
@@ -136,14 +148,16 @@ def describe(condition, metrics: dict) -> str:
         return "podmínku nejde přečíst"
 
 
-def check_rule(rule, metrics: dict, metrics_with_norm: set) -> tuple[list[str], list[str]]:
+def check_rule(rule, metrics: dict, metrics_with_norm: set,
+               variants: dict | None = None) -> tuple[list[str], list[str]]:
     """
     Chyby (pravidlo se přeskočí) a upozornění (pravidlo nikdy nesedne).
-    ``metrics`` = kód → MetricDef ze sdíleného katalogu a katalogu pracoviště.
+    ``metrics`` = kód → MetricDef ze sdíleného katalogu a katalogu pracoviště;
+    ``variants`` = rsID → GeneVariant (genotyp v podmínce: varianta a genotypy z panelu).
     """
     errors, warnings = [], []
     try:
-        validate_condition(rule.condition, metrics=set(metrics))
+        validate_condition(rule.condition, metrics=set(metrics), variants=variants)
     except RuleError as exc:
         errors.append(f"Podmínka: {exc}")
     try:
@@ -199,10 +213,13 @@ def rule_status(user) -> dict:
 
     from apps.catalog.models import MetricDef, Norm
 
+    from . import souvislosti
     from .models import Finding, Rule
 
     shared = _shared(user)
     metrics = {m.code: m for m in MetricDef.objects.filter(shared)}
+    variants = panel_variants(user)
+    labels: dict = {}
     with_norm = set(Norm.objects.filter(shared, status=Norm.Status.ACTIVE)
                     .values_list("metric_id", flat=True))
     # jen aktuální verze; starší (nahrazené) jsou v historii pravidla, odmítnuté návrhy zvlášť
@@ -216,10 +233,19 @@ def rule_status(user) -> dict:
     older = Counter(Rule.objects.filter(shared, status=Rule.Status.REPLACED)
                     .values_list("organization_id", "code"))
     for rule in rules:
-        rule.errors, rule.warnings = check_rule(rule, metrics, with_norm)
+        rule.errors, rule.warnings = check_rule(rule, metrics, with_norm, variants)
         rule.condition_text = describe(rule.condition, metrics)
         rule.article_count = len(rule.rule_articles.all())
         rule.older_versions = older.get((rule.organization_id, rule.code), 0)
+        # souvislosti mezi metodikami: které metodiky pravidlo spojuje, genetika a schválení
+        rule.methodologies = souvislosti.methodologies(rule.condition, cache=labels)
+        rule.cross = len(rule.methodologies) >= 2
+        rule.genetic = souvislosti.uses_genetics(rule.condition)
+        rule.genetics_pending, rule.forbidden = [], []
+        if rule.genetic and not rule.errors:
+            rule.genetics_pending = ["varianta není v panelu" if d is None else d.name
+                                     for d in souvislosti.missing_approvals(rule)]
+            rule.forbidden = souvislosti.forbidden_problems(rule)
     active = [r for r in rules if r.is_active]
     return {
         "rules": rules, "active": active,
@@ -228,6 +254,17 @@ def rule_status(user) -> dict:
         "findings": Finding.objects.filter(session__organization=user.organization,
                                            rule__in=active).count() if active else 0,
     }
+
+
+def panel_variants(user) -> dict:
+    """rsID → genová varianta panelu (varianta pracoviště má přednost před sdílenou)."""
+    from apps.genetics.models import GeneVariant
+
+    out = {}
+    for variant in (GeneVariant.objects.filter(_shared(user), is_active=True)
+                    .select_related("domain").order_by("-organization_id", "order", "gene")):
+        out.setdefault(variant.rsid, variant)
+    return out
 
 
 def rule_steps(user, status: dict | None = None) -> list[dict]:

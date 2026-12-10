@@ -513,6 +513,34 @@ nepopisuje jako potvrzení nebo vysvětlení genotypu.
 - Jazykový model dostane měření, únavu i pokus s kofeinem ve faktech
   (čísla z nich smí použít), s pravidlem uvádět je jen jako aktuální stav.
 
+### Pravidla s genotypem (souvislosti mezi metodikami)
+
+Pravidlo laboratoře (Metodika testování → Pravidla) může spojit **genotyp
+z vydané genetické zprávy** s výsledky testování – třeba „ACTN3 CT a zároveň
+VO2max nad 50 ml/kg/min“. Ve zprávě z testování je pak v kapitole *Souvislosti
+mezi metodikami*: co se sešlo (měření s datem, genotyp s genetickou zprávou
+a verzí karty), co z toho plyne, další krok, zdroje a věta, že měření má
+přednost před genotypem. Podrobně v [pravidlech](pravidla.md#souvislosti-mezi-metodikami).
+
+- **Garant schvaluje.** Pravidlo s genotypem dává nálezy, až je platné
+  (zapne metodik pravidel) **a** jeho verzi schválí **garant každé dotčené
+  oblasti**. Na úvodní stránce Genetiky je přehled *Pravidla s genotypem*
+  („schvalujete vy“ u pravidel, která čekají na vás); stránka pravidla pro
+  garanta ukáže podmínku, okno, texty, zdroje a kontrolu nepřípustných výroků.
+  Schválení jde vzít zpět; nová verze pravidla ho nemá.
+- **Genotyp jen jako kontext k měření.** Podmínka s genotypem musí být ve
+  „všechny zároveň“ vedle podmínky z měření nebo dotazníku – nikdy sama ani
+  ve „aspoň jedna“ (výklad genotypu patří do karty). Scénář karty genotyp
+  nečte.
+- **Kdo ji uvidí.** Jen sportovec a lékař s platným souhlasem a s vydanou
+  genetickou zprávou pro téhož čtenáře; trenér nikdy. Bez souhlasu (nebo po
+  jeho odvolání) se genotyp nečte a souvislost nevznikne.
+- **Nepřípustné výroky** (globální i ze schválených karet) se kontrolují při
+  schválení garantem, při přeformulování souvislosti ve zprávě, u textu od
+  jazykového modelu a při vydání zprávy z testování.
+- **Model** dostane schválený text souvislosti a co se sešlo bez genotypu –
+  genotypy ne.
+
 ## Výzkum: anonymizovaný export a vlastní frekvence
 
 Stránka Genetika (správce, nebo účet s přístupem ke genetice i k exportům) nabízí **anonymizovaný

@@ -253,8 +253,12 @@ def findings_and_citations(report, findings=None) -> tuple[list, list]:
     """
     from apps.rules import evidence
 
+    from . import souvislosti
+
     session = report.session
     raw = list(session.findings.select_related("rule")) if findings is None else findings
+    # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+    raw = souvislosti.visible(raw, report.subject, report.audience)
     shown = apply_findings(raw, report.adjustments)
     return shown, evidence.report_citations(session, shown, frozen=report.literature)
 
@@ -270,8 +274,12 @@ def who(user) -> str:
 
 
 def save(report, *, kind: str, key: str, action: str, text: str = "", original: str = "",
-         reason: str = "", label: str = "", user=None) -> dict:
-    """Uloží úpravu (nahradí dřívější úpravu téže položky). Vrací záznam úpravy."""
+         reason: str = "", label: str = "", user=None, genetic: bool = False) -> dict:
+    """
+    Uloží úpravu (nahradí dřívější úpravu téže položky). Vrací záznam úpravy.
+    ``genetic`` – položka patří k souvislosti s genetikou: nové znění projde stejnou
+    kontrolou nepřípustných výroků jako genetická zpráva.
+    """
     if not report.is_editable:
         raise AdjustError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
@@ -288,6 +296,12 @@ def save(report, *, kind: str, key: str, action: str, text: str = "", original: 
             raise AdjustError("Nové znění je prázdné. Chcete-li část nezobrazit, zvolte Skrýt.")
         if _same(text, original):
             raise AdjustError("Nové znění je stejné jako původní – není co uložit.")
+        if genetic:
+            from apps.genetics.report import forbidden_hits
+
+            if hits := forbidden_hits(text):
+                raise AdjustError("Souvislost s genetikou: nové znění obsahuje nepřípustný "
+                                  "výrok „" + "“, „".join(hits) + "“. Napište ho jinak.")
     item = {"akce": action, "text": text if action == PREPSAT else "", "puvodni": original,
             "duvod": reason, "nazev": label[:300], "kdo": who(user),
             "kdy": timezone.localtime().isoformat(timespec="minutes")}
@@ -414,15 +428,24 @@ def resolve(report, kind: str, key: str) -> dict | None:
     from apps.catalog.models import Protocol
 
     if kind in (NALEZ, DOPORUCENI):
+        from apps.rules.engine import formatter
+
+        from . import souvislosti
+
         if not report.session_id:
             return None
-        raw = list(report.session.findings.select_related("rule"))
+        # jen nálezy, které tento čtenář vidí (souvislost s genetikou ne trenérovi)
+        raw = souvislosti.visible(report.session.findings.select_related("rule"),
+                                  report.subject, report.audience)
         if kind == NALEZ:
             for finding in raw:
                 if finding_key(finding) == key:
+                    what = "souvislost" if souvislosti.is_connection(finding) else ""
                     return {"nazev": f"{finding.rule.name or finding.rule.code} "
-                                     f"(pravidlo {finding.rule.code})",
-                            "puvodni": finding.text, "finding": finding}
+                                     f"(pravidlo {finding.rule.code}"
+                                     + (f", {what})" if what else ")"),
+                            "puvodni": finding.text, "finding": finding,
+                            "genetika": souvislosti.is_genetic(finding)}
             return None
         hidden_findings = {k: v for k, v in table(report.adjustments, NALEZ).items()
                            if v["akce"] == SKRYT}
@@ -430,7 +453,14 @@ def resolve(report, kind: str, key: str) -> dict | None:
         for item in recommendation_items(shown):
             if item["key"] == key:
                 code = key.split("|", 1)[0]
-                return {"nazev": f"doporučení z pravidla {code}", "puvodni": item["original"]}
+                # stejné doporučení může vydat i souvislost s genetikou – pak kontrola výroků
+                genetic = any(
+                    souvislosti.is_genetic(f) for f in shown
+                    if not f.suppressed and f.rule.recommendation_template
+                    and formatter.format_safe(f.rule.recommendation_template, f.values)
+                    == item["original"])
+                return {"nazev": f"doporučení z pravidla {code}", "puvodni": item["original"],
+                        "genetika": genetic}
         return None
     if kind == TEXT:
         metric = Metric.objects.filter(code=key).first()
@@ -465,9 +495,12 @@ def allowed_numbers(report, kind: str, key: str) -> set:
     allowed = set(narrative.ALWAYS_ALLOWED)
     if not report.session_id:
         return allowed
+    from . import souvislosti
+
     adjustments = deepcopy(report.adjustments or {})
     (adjustments.get(kind) or {}).pop(key, None)
-    raw = list(report.session.findings.select_related("rule"))
+    raw = souvislosti.visible(report.session.findings.select_related("rule"),
+                              report.subject, report.audience)
     for finding in raw:                       # původní znění a hodnoty z pravidel
         narrative._numbers_in(finding.values, allowed)
         narrative._numbers_in(finding.text, allowed)

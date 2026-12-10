@@ -18,13 +18,16 @@ dne má tyto bloky:
 | **Vývoj v čase** | srovnání s výchozím měřením, začátkem sezóny, osobním maximem a za 12 měsíců; cíle; grafy | tabulka, cíle, grafy, nejvýš N grafů |
 | **Postava a stranové rozdíly** | postava (změny, strany, složení těla), graf a tabulka asymetrií | postava, graf, tabulka |
 | **Nálezy** (povinné) | nálezy z pravidel a nálezy bez doporučení | – |
+| **Souvislosti mezi metodikami** (povinné, jen když nějaké jsou) | nálezy pravidel, která spojují víc metodik (spiroergometrie, síla, dotazník, genotyp): co se sešlo (metodika, test, ukazatel, hodnota, datum), co z toho plyne, další krok, zdroje; souvislost s genetikou jen pro sportovce a lékaře se souhlasem a vydanou genetickou zprávou – viz [pravidla](pravidla.md#souvislosti-mezi-metodikami) | – |
 | **Doporučení** (povinné) | doporučení z pravidel, komentář diagnostika, plnění minulých doporučení | plnění minulých doporučení |
 | **Souvislost s genetickým vyšetřením** | jen s vydanou genetickou zprávou a souhlasem | – |
 | **Citované zdroje** (vždy) | články, o které se opírají nálezy a souhrn; omezení přenositelnosti | – |
 | **Doložka** (vždy poslední) | posouzení kontraindikací lékařem, kdo zprávu vydal | – |
 
 Kapitoly se číslují průběžně – vypnutý blok číslo nezabere. Výchozí skladba
-odpovídá dosavadní pevné podobě zprávy (kapitoly 1–6, genetika jako 7.).
+odpovídá dosavadní pevné podobě zprávy (kapitoly 1–6, genetika jako 7.);
+Souvislosti mezi metodikami se do ní (i do uložených šablon a konceptů) zařadí
+samy za Nálezy a ve zprávě se ukážou, jen když nějaká souvislost je.
 
 ### Nové bloky
 
@@ -75,6 +78,14 @@ Model píše souhrn jen z bloků, které ve zprávě jsou: skryté nálezy,
 doporučení, vývoj, cíle, asymetrie nebo podmínky dne nedostane, a kontrola
 čísel proto číslo ze skryté části do textu nepustí. Nové bloky přidají svá
 fakta (semafor dne, termín dalšího testování).
+
+**Souvislosti mezi metodikami** dostane model zvlášť (`souvislosti`): co se
+sešlo **bez genotypu**, schválený text (co z toho plyne) a další krok; u
+souvislosti s genetikou větu, že měření má přednost před genotypem. Genotypy
+samotné model nikdy nedostane. Když zpráva souvislost s genetikou má, text od
+modelu projde i kontrolou nepřípustných výroků (jedna oprava, pak šablona).
+Zpráva bez souvislostí má fakta beze změny – souhrny dřívějších konceptů
+zůstávají platné.
 
 **Souhrn ze starší skladby.** Aplikace si u souhrnu pamatuje, z jaké skladby
 vznikl (jen to, co mění fakta pro model – zapnuté nálezy, doporučení, vývoj,
@@ -156,6 +167,10 @@ i skladatel ukážou „Souhrn je ze starších dat“ s tlačítkem *Napsat zno
 - Čísla v novém znění nálezu či doporučení aplikace zkontroluje proti
   výsledkům a pravidlům a ohlásí ta, která v datech nejsou (neblokuje – za
   text odpovídá diagnostik).
+- **Souvislost** jde skrýt nebo přeformulovat stejně jako nález (odkaz
+  *upravit* u „Co z toho plyne“ a u „Další krok“). U souvislosti s genetikou
+  nové znění s **nepřípustným výrokem** neuloží a zprávu s nepřípustným výrokem
+  v souhrnu, komentáři nebo znění souvislosti nevydá.
 - Ve zprávě je jen nenápadná poznámka v patičce („části zprávy upravil
   diagnostik“). Celý seznam – co, původně → nově, důvod, kdo a kdy, zda se
   uplatnilo – je na stránce zprávy v kartě **Úpravy ve zprávě**, v auditu
@@ -373,7 +388,16 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
   `measurements.views._correction_report` (`?oprava=<zpráva>`),
   `_save_grid` vrací `GridSave` (nové hodnoty, opravy původně → nově,
   `ReasonMissing` bez důvodu). Migrace `0020_upravy_zpravy`.
+- Souvislosti mezi metodikami: `apps/reports/souvislosti.py` – `visible`
+  (souvislost s genetikou jen čtenáři s vydanou genetickou zprávou a souhlasem;
+  `genetics.report.released_for`), `split` (nálezy × souvislosti), `items`
+  (položky kapitoly a snímku), `facts` (pro model bez genotypu), `forbidden` /
+  `text_problems` (nepřípustné výroky – `genetics.report.forbidden_hits`).
+  Blok `souvislosti` (šablona `reports/bloky/souvislosti.html`), kontext
+  `connections` a `measurement_note`, snímek `connections`, příloha
+  `souvislosti`; otisk skladby se mění jen skrytím bloku (`bez_souvislosti`).
 - Testy: `tests/test_zpravy_skladba.py`, `tests/test_zpravy_sablony.py`,
   `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
   `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`,
-  `tests/test_zpravy_tymove.py`, `tests/test_zpravy_upravy.py`.
+  `tests/test_zpravy_tymove.py`, `tests/test_zpravy_upravy.py`,
+  `tests/test_souvislosti.py`.

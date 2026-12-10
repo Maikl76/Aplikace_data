@@ -6,7 +6,8 @@
   <a href="{% url 'rules_settings' %}" class="text-sm link">← Pravidla</a>
   <h1 class="text-2xl font-semibold mt-1">{% if rule %}Pravidlo: {{ rule.name }} <span class="text-muted font-normal text-base">v{{ rule.version }}</span>{% else %}Nové pravidlo{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: název a kdy platí, podmínka, texty nálezu a doporučení, kontraindikace, zdroje. Nálezy dává jen platné pravidlo; zapněte ho, až práh ověříte a připojíte článek.{% if rule %} Změna podmínky, textů, závažnosti, kontraindikace nebo sportu založí novou verzi – dosavadní zůstane v historii i s nálezy, které vytvořila.{% endif %}</p>
-  {% if condition_text %}<p class="text-sm mt-2"><span class="text-muted">Teď zapsáno:</span> {{ condition_text }}</p>{% endif %}
+  {% if condition_text %}<p class="text-sm mt-2"><span class="text-muted">Teď zapsáno:</span> {{ condition_text }}{% if rule.window_days %} <span class="text-muted">· hodnoty za posledních {{ rule.window_days }} dní</span>{% endif %}</p>{% endif %}
+  {% if methodologies|length > 1 %}<p class="text-sm mt-1"><span class="badge badge-good">napříč metodikami</span> {{ methodologies|join:" + " }} – ve zprávě v kapitole <em>Souvislosti mezi metodikami</em> (co se sešlo, co z toho plyne, další krok, zdroje).</p>{% endif %}
 </div>
 
 {% if rule %}
@@ -49,6 +50,26 @@
 </section>
 {% endif %}
 
+{% if genetics %}
+<section class="card p-4 mb-5 max-w-4xl" id="genetika">
+  <h2 class="card-title">Schválení garanty genetiky {% if genetics.ready %}<span class="badge badge-good">schváleno</span>{% else %}<span class="badge badge-warn">čeká na garanta</span>{% endif %}</h2>
+  <p class="text-sm text-muted mt-1">Pravidlo čte genotyp z vydané genetické zprávy. Nálezy dává, až je <strong>platné</strong> (zapíná metodik) <strong>a</strong> tuto verzi schválí <strong>garant každé dotčené genetické oblasti</strong>. Nová verze pravidla schválení nemá. Souvislost s genetikou uvidí ve zprávě jen sportovec nebo lékař se souhlasem a s vydanou genetickou zprávou, trenér ne.</p>
+  <ul class="text-sm mt-2 space-y-1">
+    {% for d in genetics.domains %}
+      <li>{% if d.approval %}{% icon "check" "w-4 h-4 inline" %}{% else %}<span class="text-muted">○</span>{% endif %} <strong>{{ d.domain.name }}</strong> –
+        {% if d.approval %}schválil(a) {{ d.approval.jmeno }} {{ d.approval.kdy|slice:":10" }}{% else %}čeká; garant: {{ d.guarantors|join:", "|default:"nikdo není nastaven (Genetika → Oblasti a garanti)" }}{% endif %}</li>
+    {% empty %}
+      <li style="color: var(--bad)">Varianta z podmínky v genetickém panelu není – pravidlo se nepoužije.</li>
+    {% endfor %}
+  </ul>
+  {% for hit in genetics.forbidden %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--bad)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}Text nálezu nebo doporučení obsahuje nepřípustný výrok „{{ hit }}“ – garant ho neschválí a zpráva se s ním nevydá.</p>{% endfor %}
+  <div class="flex flex-wrap gap-2 mt-3">
+    {% if genetics.mine %}<form method="post" action="{% url 'rule_genetics' rule.pk %}">{% csrf_token %}<input type="hidden" name="akce" value="schvalit"><button class="btn btn-primary btn-sm"{% if genetics.forbidden %} disabled{% endif %}>{% icon "check" %}Schválit za {% for d in genetics.mine %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</button></form>{% endif %}
+    <a class="btn btn-sm" href="{% url 'rule_genetics' rule.pk %}">Stránka pro garanta</a>
+  </div>
+</section>
+{% endif %}
+
 {% if rule and rule.ai %}
 <section class="card p-4 mb-5 max-w-4xl" id="podklady-ai">
   <h2 class="card-title">Podklady návrhu AI{% if rule.ai.upraveno %} <span class="badge">upraveno</span>{% endif %}</h2>
@@ -85,11 +106,11 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Podmínka</h2><p class="text-sm text-muted">Co se porovnává a s jakým prahem. Hodnota ukazatele, asymetrie stran, změna proti minulému nebo výchozímu měření, z-skóre vůči normě, odpověď v dotazníku dne, nebo počet signálů semaforu připravenosti. Strana, režim, rychlost a segment podmínku zúží – prázdné platí při každé variantě měření.</p></div>
+      <div><h2 class="card-title">Podmínka</h2><p class="text-sm text-muted">Co se porovnává a s jakým prahem. Hodnota ukazatele, asymetrie stran, změna proti minulému nebo výchozímu měření, z-skóre vůči normě, odpověď v dotazníku dne, počet signálů semaforu připravenosti, nebo genotyp z vydané genetické zprávy. Strana, režim, rychlost a segment podmínku zúží – prázdné platí při každé variantě měření. Spojí-li pravidlo víc metodik (třeba spiroergometrii a silovou diagnostiku, nebo měření a genotyp), ukáže se ve zprávě v kapitole <em>Souvislosti mezi metodikami</em>.</p></div>
     </div>
     {% if data.json_mode %}
       <input type="hidden" name="json_mode" value="1">
-      <p class="text-sm text-2 mb-2">Tahle podmínka má vnořené skupiny (all / any uvnitř sebe), které stavitel neumí – upravuje se jako JSON. Druhy: metric, asymmetry, change (s „against“: „vychozi“ proti výchozímu měření), z, answer („dotaznik.otazka“), readiness („*“, počet signálů); strana, režim, rychlost a segment patří do „where“.</p>
+      <p class="text-sm text-2 mb-2">Tahle podmínka má vnořené skupiny (all / any uvnitř sebe), které stavitel neumí – upravuje se jako JSON. Druhy: metric, asymmetry, change (s „against“: „vychozi“ proti výchozímu měření), z, answer („dotaznik.otazka“), readiness („*“, počet signálů), genotype („rs…“ s „in“: seznam genotypů; jen v „all“ vedle podmínky z měření nebo dotazníku); strana, režim, rychlost a segment patří do „where“.</p>
       <textarea name="condition_json" rows="10" class="input font-mono text-sm">{{ data.condition_json }}</textarea>
     {% else %}
       <input type="hidden" name="row_count" id="row_count" value="{{ data.rows|length }}">
@@ -105,6 +126,12 @@
       </div>
       {% if rule %}<details class="mt-3 text-xs text-muted"><summary class="cursor-pointer link">Zápis podmínky jako JSON (pro pokročilé)</summary><pre class="mt-1 p-2 rounded-lg overflow-x-auto" style="background: var(--surface-2)">{{ data.condition_json }}</pre></details>{% endif %}
     {% endif %}
+    <div class="mt-4 pt-3 border-t" style="border-color: var(--border)">
+      <label class="flex flex-wrap items-center gap-2 text-sm"><span class="font-medium">Časové okno</span>
+        <input name="window_days" value="{{ data.window }}" inputmode="numeric" class="input text-sm py-1" style="width: 6rem" placeholder="0">
+        <span class="text-2">dní</span></label>
+      <p class="text-xs text-muted mt-1">Prázdné nebo 0 = jen hodnoty testovacího dne. Číslo N = poslední hodnota každého ukazatele za posledních N dní (do {{ max_window }}), třeba spiroergometrie z jiného dne než silová diagnostika. Ve zprávě je u každé hodnoty její datum. Genotyp se bere vždy z poslední vydané genetické zprávy.</p>
+    </div>
   </section>
 
   <section class="card p-5">
@@ -229,13 +256,20 @@
       paleta.forEach(g => { g.style.display = (kinds.size > 0 && !kinds.has(g.dataset.paleta)) ? 'none' : ''; });
       document.querySelectorAll('[data-radek]').forEach(row => {
         const kind = row.querySelector('[data-kind]').value;
-        const metric = kind !== 'answer' && kind !== 'readiness';
+        const genotype = kind === 'genotype';
+        const metric = kind !== 'answer' && kind !== 'readiness' && !genotype;
         row.querySelector('[data-mdc]').style.display = kind !== 'change' ? 'none' : '';
         row.querySelector('[data-proti]').style.display = kind !== 'change' ? 'none' : '';
         row.querySelector('[data-ukazatel]').style.display = metric ? '' : 'none';
         row.querySelector('[data-otazka]').style.display = kind === 'answer' ? '' : 'none';
         row.querySelector('[data-semafor]').style.display = kind === 'readiness' ? '' : 'none';
         row.querySelector('[data-kde]').style.display = metric ? '' : 'none';
+        row.querySelector('[data-varianta]').style.display = genotype ? '' : 'none';
+        row.querySelector('[data-genotypy]').style.display = genotype ? '' : 'none';
+        row.querySelectorAll('[data-prah]').forEach(el => { el.style.display = genotype ? 'none' : ''; });
+        const chosen = row.querySelector('[data-varianta-vyber]').selectedOptions[0];
+        const known = chosen && chosen.dataset.zname;
+        row.querySelector('[data-genotypy-napoveda]').textContent = known ? 'známé genotypy: ' + known : '';
       });
       const group = document.getElementById('skupina');
       if (group) group.style.display = document.querySelectorAll('[data-radek]').length < 2 ? 'none' : '';
@@ -252,7 +286,7 @@
         const button = e.target.closest('[data-odebrat]');
         if (button && list.querySelectorAll('[data-radek]').length > 1) { button.closest('[data-radek]').remove(); refresh(); }
       });
-      list.addEventListener('change', function (e) { if (e.target.matches('[data-kind]')) refresh(); });
+      list.addEventListener('change', function (e) { if (e.target.matches('[data-kind], [data-varianta-vyber]')) refresh(); });
       refresh();
     }
     const finding = document.getElementById('finding_template');

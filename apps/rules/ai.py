@@ -361,7 +361,7 @@ def build_condition(item: dict, metrics: dict) -> tuple[dict | None, str]:
     if kind == "change":
         condition["require_mdc"] = True
     try:
-        engine.validate_condition(condition, metrics=set(metrics))
+        engine.validate_condition(condition, metrics=set(metrics), genotype=False)
     except engine.RuleError as exc:
         return None, f"zápis podmínky: {exc}"
     return condition, ""

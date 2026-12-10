@@ -1,0 +1,32 @@
+{% comment %}
+  Souvislosti mezi metodikami (povinná část – skrýt jen s důvodem; bez souvislostí se neukáže).
+  Pravidlo laboratoře spojilo výsledky z víc metodik: co se sešlo (hodnoty s testem a datem,
+  u genotypu genetická zpráva a karta), co z toho plyne, další krok a zdroje. Souvislost
+  s genetikou je tu jen pro čtenáře, který smí genetiku (sportovec, lékař se souhlasem).
+{% endcomment %}
+<h2>{{ b.cislo }}. Souvislosti mezi metodikami</h2>
+<p class="vysvetlivka" style="margin-top:0">Výsledky z různých metodik, které podle pravidel laboratoře patří k sobě. U každé hodnoty je datum, kdy vznikla.</p>
+{% for c in connections %}
+  <div class="souvislost {{ c.zavaznost }}">
+    <p class="souvislost-hlava">Souvislost {{ forloop.counter }}
+      <span class="zavaznost">({{ c.zavaznost_nazev|lower }}, pravidlo {{ c.pravidlo }} v{{ c.verze }})</span></p>
+    <p class="souvislost-stitek">Co se sešlo</p>
+    <table class="vysledky souvislost-casti">
+      <thead><tr><th>Metodika</th><th>Test</th><th>Ukazatel</th><th>Hodnota</th><th>Datum</th></tr></thead>
+      <tbody>
+      {% for p in c.casti %}
+        <tr><td class="souvislost-metodika">{{ p.metodika|default:"—" }}</td><td class="souvislost-test">{{ p.test|default:"—" }}</td><td class="souvislost-co">{{ p.co }}</td>
+          <td class="posouzeni souvislost-hodnota">{{ p.hodnota }}</td><td class="posouzeni souvislost-datum">{{ p.datum }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p><strong>Co z toho plyne:</strong> {{ c.text }}{% include "reports/bloky/_uprava.html" with druh="nalez" klic=c.klic upraveno=c.upraveno titulek="Skrýt nebo přeformulovat souvislost jen v této zprávě – s důvodem" %}</p>
+    {% if c.doporuceni %}
+      <p><strong>Další krok:</strong> {{ c.doporuceni }}{% if c.doporuceni_klic %}{% include "reports/bloky/_uprava.html" with druh="doporuceni" klic=c.doporuceni_klic upraveno=c.doporuceni_upraveno titulek="Skrýt nebo přeformulovat doporučení jen v této zprávě – s důvodem" %}{% endif %}</p>
+    {% elif c.potlaceno %}
+      <p class="zavaznost">Další krok nevydán: {{ c.duvod_potlaceni }}</p>
+    {% endif %}
+    {% if c.zdroje %}<p class="zavaznost">Zdroje: {% for n in c.zdroje %}[{{ n }}]{% if not forloop.last %} {% endif %}{% endfor %} – v seznamu zdrojů na konci zprávy.</p>{% endif %}
+    {% if c.genetika %}<p class="vysvetlivka">{{ measurement_note }}</p>{% endif %}
+  </div>
+{% endfor %}

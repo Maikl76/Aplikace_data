@@ -628,6 +628,26 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-blok .zavaznost, .zz-blok .pokusy, .zz-blok .upresneni { font-size: .78rem; color: var(--muted); }
 .zz-blok .grafy { display: grid; gap: .8rem; }
 .zz-blok .potlaceno { background: var(--surface-2, var(--page)); padding: .6rem .8rem; border-radius: .7rem; }
+.zz-blok .souvislost { border-left: 3px solid var(--border-strong); padding-left: .7rem; margin: .6rem 0 1rem; }
+.zz-blok .souvislost.high { border-left-color: var(--bad); }
+.zz-blok .souvislost.medium { border-left-color: var(--warn); }
+.zz-blok .souvislost p { margin: .35rem 0; }
+.zz-blok .souvislost-hlava { font-weight: 600; }
+.zz-blok .souvislost-stitek { font-size: .8rem; font-weight: 600; color: var(--muted); }
+/* na telefonu „co se sešlo“ jako karty: metodika a hodnota, ukazatel a datum, pod tím test */
+@media (max-width: 640px) {
+  .zz-blok table.souvislost-casti { display: block; overflow: visible; }
+  .zz-blok table.souvislost-casti thead { display: none; }
+  .zz-blok table.souvislost-casti tbody { display: block; }
+  .zz-blok table.souvislost-casti tr { display: grid; grid-template-columns: 1fr auto; column-gap: .75rem;
+                                       padding: .5rem 0; border-bottom: 1px solid var(--border); }
+  .zz-blok table.souvislost-casti td { border: 0; padding: 0; }
+  .zz-blok .souvislost-metodika { grid-column: 1; grid-row: 1; font-weight: 600; }
+  .zz-blok .souvislost-hodnota { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; white-space: nowrap; }
+  .zz-blok .souvislost-co { grid-column: 1; grid-row: 2; }
+  .zz-blok .souvislost-datum { grid-column: 2; grid-row: 2; text-align: right; color: var(--muted); white-space: nowrap; }
+  .zz-blok .souvislost-test { grid-column: 1 / -1; grid-row: 3; color: var(--muted); font-size: .78rem; }
+}
 .zz-blok .prazdne { color: var(--muted); font-style: italic; }
 .zz-karty { display: grid; gap: .6rem; }
 @media (min-width: 640px) {

@@ -104,29 +104,39 @@
 </section>
 
 <div class="card overflow-x-auto" id="pravidla">
-  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Pravidla pracoviště</h2><span class="text-xs text-muted">{{ rules|length }} pravidel, {{ active }} platných</span></div>
+  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Pravidla pracoviště</h2><span class="text-xs text-muted">{% if filter %}{{ rules|length }} {{ filter_label }} · {% else %}{{ rules|length }} pravidel, {% endif %}{{ active }} platných</span></div>
+  <div class="px-4 pb-2 flex flex-wrap items-center gap-2 text-sm" id="filtr">
+    <span class="text-xs text-2">Zobrazit:</span>
+    <a href="{% url 'rules_settings' %}#pravidla" class="badge{% if not filter %} badge-good{% endif %}">všechna</a>
+    <a href="?druh=napric#pravidla" class="badge{% if filter == 'napric' %} badge-good{% endif %}" title="Pravidla, která spojují víc metodik – ve zprávě kapitola Souvislosti mezi metodikami">napříč metodikami ({{ filter_counts.napric }})</a>
+    <a href="?druh=genetika#pravidla" class="badge{% if filter == 'genetika' %} badge-good{% endif %}" title="Pravidla, která čtou genotyp z vydané genetické zprávy – schvaluje je i garant oblasti">s genotypem ({{ filter_counts.genetika }})</a>
+  </div>
   <table class="table text-sm">
     <thead><tr><th>Pravidlo</th><th>Podmínka</th><th class="max-md:hidden">Závažnost</th><th class="max-md:hidden">Zdroje</th><th class="max-md:hidden">Nálezů</th><th>Stav</th><th></th></tr></thead>
     <tbody>
       {% for r in rules %}
         <tr id="pravidlo-{{ r.pk }}">
           <td class="font-medium">{{ r.name }}<div class="text-xs text-muted font-normal">{{ r.code }} · v{{ r.version }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% else %} · všechny sporty{% endif %}{% if r.older_versions %} · <a class="link" href="{% url 'rule_edit' r.pk %}#historie">historie ({{ r.older_versions|add:1 }} verze)</a>{% endif %}</div></td>
-          <td class="text-2 max-w-md">{{ r.condition_text }}{% if r.contraindication.load_restriction %} <span class="text-xs text-muted" title="Při platném omezení zátěže od lékaře se nález zapíše, ale doporučení se nevydá.">· potlačí omezení zátěže</span>{% endif %}</td>
+          <td class="text-2 max-w-md">{{ r.condition_text }}{% if r.window_days %} <span class="text-xs text-muted">· hodnoty za {{ r.window_days }} dní</span>{% endif %}{% if r.contraindication.load_restriction %} <span class="text-xs text-muted" title="Při platném omezení zátěže od lékaře se nález zapíše, ale doporučení se nevydá.">· potlačí omezení zátěže</span>{% endif %}
+            {% if r.cross %}<div class="text-xs mt-0.5"><span class="badge" title="Ve zprávě kapitola Souvislosti mezi metodikami">napříč metodikami</span> <span class="text-muted">{{ r.methodologies|join:" + " }}</span></div>{% endif %}</td>
           <td class="max-md:hidden">{{ r.get_severity_display|lower }}</td>
           <td class="max-md:hidden tabular-nums">{% if r.article_count %}{{ r.article_count }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-          <td class="max-md:hidden tabular-nums">{{ r.nalezu }}</td>
+          <td class="max-md:hidden tabular-nums">{% if r.count_hidden %}<span class="text-muted" title="Počet nálezů pravidla s genotypem vidí jen účet s přístupem ke genetice.">—</span>{% else %}{{ r.nalezu }}{% endif %}</td>
           <td class="whitespace-nowrap">
             <span class="badge{% if r.is_active %} badge-good{% elif r.status == 'vyrazena' %} badge-warn{% endif %}">{{ r.status_label }}</span>
             {% if r.errors %}<span class="badge badge-bad" title="{{ r.errors|join:' ' }}">špatný zápis</span>{% endif %}
             {% if r.warnings %}<span class="badge badge-warn" title="{{ r.warnings|join:' ' }}">nikdy nesedne</span>{% endif %}
+            {% if r.genetic and not r.errors %}{% if r.genetics_pending %}<a class="badge badge-warn" href="{% url 'rule_genetics' r.pk %}" title="Nálezy dá, až tuto verzi schválí garant: {{ r.genetics_pending|join:', ' }}">čeká na garanta genetiky</a>{% else %}<a class="badge badge-good" href="{% url 'rule_genetics' r.pk %}" title="Schváleno garanty dotčených genetických oblastí">genetika schválena</a>{% endif %}{% endif %}
+            {% if r.forbidden %}<span class="badge badge-bad" title="{{ r.forbidden|join:', ' }}">nepřípustný výrok</span>{% endif %}
           </td>
           <td class="text-right whitespace-nowrap">{% if r.editable %}<a class="btn btn-sm" href="{% url 'rule_edit' r.pk %}">{% icon "edit" %}Upravit</a>{% elif can_edit %}<span class="text-xs text-muted" title="Sport mimo váš rozsah, nebo pravidlo napříč sporty">jen čtení</span>{% endif %}</td>
         </tr>
-        {% if r.errors or r.warnings %}
-          <tr><td colspan="7" class="text-xs pt-0 pb-3" style="color: var(--warn)">{% for e in r.errors %}{{ e }} {% endfor %}{% for w in r.warnings %}{{ w }} {% endfor %}</td></tr>
+        {% if r.errors or r.warnings or r.forbidden %}
+          <tr><td colspan="7" class="text-xs pt-0 pb-3" style="color: var(--warn)">{% for e in r.errors %}{{ e }} {% endfor %}{% for w in r.warnings %}{{ w }} {% endfor %}{% for f in r.forbidden %}Text obsahuje nepřípustný výrok „{{ f }}“ – garant ho neschválí a zpráva se s ním nevydá. {% endfor %}</td></tr>
         {% endif %}
       {% empty %}
-        <tr><td colspan="7" class="text-muted py-6">Zatím žádné pravidlo. Bez pravidel zpráva nemá nálezy ani doporučení z laboratoře – jen hodnoty, změny a postavení vůči normám.{% if can_edit %} <a class="link" href="{% url 'rule_new' %}">Nové pravidlo</a>.{% endif %}</td></tr>
+        {% if filter %}<tr><td colspan="7" class="text-muted py-6">Žádné pravidlo {{ filter_label }}. Pravidlo napříč metodikami spojí podmínky z různých druhů testů, dotazníku nebo genotypu (Nové pravidlo → Přidat podmínku).</td></tr>{% else %}
+        <tr><td colspan="7" class="text-muted py-6">Zatím žádné pravidlo. Bez pravidel zpráva nemá nálezy ani doporučení z laboratoře – jen hodnoty, změny a postavení vůči normám.{% if can_edit %} <a class="link" href="{% url 'rule_new' %}">Nové pravidlo</a>.{% endif %}</td></tr>{% endif %}
       {% endfor %}
     </tbody>
   </table>

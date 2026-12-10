@@ -22,13 +22,22 @@ Podporované tvary podmínky
     {"answer": "ranni.spanek_h", "op": "<", "value": 6}  # odpověď v dotazníku dne
     („dotaznik.otazka“, nebo jen kód otázky – pak v kterémkoli dotazníku dne)
     {"readiness": "*", "op": ">=", "value": 4}           # počet signálů semaforu
+    {"genotype": "rs1815739", "in": ["TT"]}               # genotyp z vydané genetické zprávy
+    („genotyp“ jen s platným souhlasem s genetikou a z vydané genetické zprávy; pravidlo
+    s genotypem dává nálezy, až ho schválí garanti dotčených oblastí – rules.souvislosti)
     {"all": [...]}  {"any": [...]}
+
+Časové okno (Rule.window_days): 0 = hodnoty testovacího dne; N = poslední hodnota každého
+ukazatele za N dní do testovacího dne (souvislosti mezi metodikami měřenými v různé dny).
+Každá shoda nese „_casti“ – co se sešlo (metodika, test, ukazatel, hodnota, datum) – a příznaky
+„_souvislost“ (podmínka spojuje víc metodik) a „_genetika“ (podmínka čte genotyp).
 
 Kontraindikace (pravidlo se potlačí, pokud platí)
 -------------------------------------------------
     {"load_restriction": true}     # platné omezení zátěže od lékaře
 """
 
+import json
 import logging
 import operator
 import string
@@ -60,7 +69,7 @@ class RuleError(Exception):
 # mimo "where" se ignorovalo a pravidlo pro 210 °/s našlo nález při každé
 # rychlosti. Tady se tvar zkontroluje dřív, než se pravidlo uloží.
 
-KINDS = ("metric", "asymmetry", "change", "z", "answer", "readiness")
+KINDS = ("metric", "asymmetry", "change", "z", "answer", "readiness", "genotype")
 METRIC_KINDS = ("metric", "asymmetry", "change", "z")
 WHERE_KEYS = ("side", "mode", "speed", "segment")
 AGAINST = ("minule", "vychozi")
@@ -76,19 +85,63 @@ TEMPLATE_FIELDS = {
                "threshold_txt"},
     "readiness": {"pocet", "signaly", "barva", "proti", "value", "value_txt", "threshold",
                   "threshold_txt"},
+    "genotype": {"gen", "rsid", "genotyp", "genotyp_txt", "varianta"},
     "asymmetry": {"metric", "unit", "left", "right", "index_pct", "threshold", "silnejsi",
                   "mode", "speed", "segment", "side", "value", "value_txt", "index_txt",
                   "speed_txt", "threshold_txt", "left_txt", "right_txt"},
 }
 
 
-def validate_condition(condition, *, metrics=None) -> None:
+def validate_condition(condition, *, metrics=None, variants=None, genotype: bool = True) -> None:
     """
     Zkontroluje tvar podmínky. Chybu hlásí česky a s nápovědou, jak to má být.
 
     ``metrics`` = množina kódů ukazatelů, které existují; když je dána,
     odhalí i překlep v kódu (pravidlo s překlepem by jinak nikdy nesedělo).
+    ``variants`` = {rsID: GeneVariant}; když je dáno, ověří variantu i genotypy.
+    ``genotype=False`` – podmínka genotyp nečte (scénář genové karty: karta sama
+    je výklad genotypu).
     """
+    _validate(condition, metrics=metrics, variants=variants)
+    _check_genotype_layout(condition, allowed=genotype)
+
+
+def _check_genotype_layout(condition, *, allowed: bool = True) -> None:
+    """
+    Genotyp jen jako jedna z podmínek, které musí platit všechny („all“), vedle aspoň
+    jedné podmínky z měření, dotazníku nebo semaforu. Sám, nebo ve skupině „any“, by
+    pravidlo vydalo nález jen kvůli genotypu – výklad genotypu patří do genové karty.
+    """
+    found = {"genotype": False, "other": False}
+
+    def walk(node, in_any: bool) -> None:
+        if not isinstance(node, dict):
+            return
+        for group in ("all", "any"):
+            if isinstance(node.get(group), list):
+                for part in node[group]:
+                    walk(part, in_any or group == "any")
+                return
+        if "genotype" in node:
+            if not allowed:
+                raise RuleError("Tady podmínka genotyp číst nesmí – scénář genové karty se "
+                                "váže na genotyp karty sám.")
+            if in_any:
+                raise RuleError("Genotyp nesmí být ve skupině „any“ (stačí jedna podmínka) – "
+                                "pravidlo by pak mohlo platit jen kvůli genotypu. Dejte ho do "
+                                "„all“ vedle podmínky z měření nebo dotazníku.")
+            found["genotype"] = True
+        elif any(k in node for k in KINDS):
+            found["other"] = True
+
+    walk(condition, False)
+    if found["genotype"] and not found["other"]:
+        raise RuleError("Genotyp nesmí v pravidle stát sám: přidejte do „all“ aspoň jednu "
+                        "podmínku z měření, dotazníku nebo semaforu. Výklad samotného "
+                        "genotypu patří do genové karty a genetické zprávy.")
+
+
+def _validate(condition, *, metrics=None, variants=None) -> None:
     if not isinstance(condition, dict) or not condition:
         raise RuleError('Podmínka musí být neprázdný objekt JSON, např. '
                         '{"metric": "ir_er_ratio", "op": "<", "value": 1.0}.')
@@ -100,7 +153,7 @@ def validate_condition(condition, *, metrics=None) -> None:
             if not isinstance(parts, list) or not parts:
                 raise RuleError(f"„{group}“ musí být neprázdný seznam podmínek.")
             for part in parts:
-                validate_condition(part, metrics=metrics)
+                _validate(part, metrics=metrics, variants=variants)
             return
 
     kinds = [k for k in KINDS if k in condition]
@@ -109,6 +162,9 @@ def validate_condition(condition, *, metrics=None) -> None:
                         f"{', '.join(KINDS)}, all, any (má: {', '.join(kinds) or 'žádný'}).")
     kind = kinds[0]
     code = condition[kind]
+    if kind == "genotype":
+        _validate_genotype(condition, variants)
+        return
     if kind == "readiness":
         if code != "*":
             raise RuleError('U semaforu připravenosti je „readiness“ vždy „*“: '
@@ -161,6 +217,28 @@ def validate_condition(condition, *, metrics=None) -> None:
     if "against" in condition and condition["against"] not in AGAINST:
         raise RuleError("„against“ je „minule“ (proti minulému měření) nebo „vychozi“ "
                         "(proti výchozímu měření sportovce).")
+
+
+def _validate_genotype(condition, variants=None) -> None:
+    code = condition.get("genotype")
+    if not isinstance(code, str) or not code.strip():
+        raise RuleError("„genotype“ musí být rsID varianty z genetického panelu, např. "
+                        "„rs1815739“.")
+    wanted = condition.get("in")
+    if (not isinstance(wanted, list) or not wanted
+            or not all(isinstance(g, str) and g.strip() for g in wanted)):
+        raise RuleError('U genotypu „in“ vyjmenuje genotypy, při kterých podmínka platí, '
+                        'např. {"genotype": "rs1815739", "in": ["TT"]}.')
+    if unknown := sorted(set(condition) - {"genotype", "in"}):
+        raise RuleError(f"Neznámé klíče u genotypu: {', '.join(unknown)} – podmínka na genotyp "
+                        "má jen „genotype“ a „in“.")
+    if variants is not None:
+        variant = variants.get(code)
+        if variant is None:
+            raise RuleError(f"Varianta {code} v genetickém panelu není.")
+        if bad := [g for g in wanted if g not in (variant.genotypes or [])]:
+            raise RuleError(f"{variant.label}: neznámý genotyp {', '.join(bad)} – známé jsou "
+                            f"{', '.join(variant.genotypes or [])}.")
 
 
 def _json(value) -> str:
@@ -258,28 +336,42 @@ def evaluate_session(session, *, rules=None, persist: bool = True) -> list[Findi
     """
     from django.db.models import Q
 
+    from . import souvislosti
     from .models import Rule
 
+    # schválení garantem genetiky hlídá vyhodnocení pro zprávy; vlastní výběr pravidel
+    # (zkouška pravidla na datech) ho nepotřebuje – rozhoduje se dřív, než se výběr doplní
+    gate = rules is None
     if rules is None:
         rules = (Rule.objects.filter(Q(organization__isnull=True)
                                      | Q(organization_id=session.organization_id),
                                      status=Rule.Status.ACTIVE)
                  .prefetch_related("rule_articles"))
 
-    context = _build_context(session)
+    contexts = {0: _build_context(session)}
     restriction = ExternalExam.active_restriction_for(session.subject)
+    labels: dict = {}             # metodiky ukazatelů – jednou pro všechna pravidla
 
     findings = []
     for rule in rules:
         if rule.applies_to_sport_id and rule.applies_to_sport_id != session.subject.sport_id:
             continue
+        # pravidlo s genotypem dává nálezy, až ho schválí garanti dotčených oblastí
+        if gate and not souvislosti.genetics_ready(rule):
+            continue
+        window = int(getattr(rule, "window_days", 0) or 0)
+        if window not in contexts:
+            contexts[window] = _build_context(session, window_days=window)
         try:
-            matches = _evaluate(rule.condition, context)
+            matches = _evaluate(rule.condition, contexts[window])
         except RuleError as exc:
             logger.error("Pravidlo %s: %s", rule.code, exc)
             continue
+        cross = souvislosti.is_cross(rule.condition, cache=labels)
+        genetic = souvislosti.uses_genetics(rule.condition)
 
         for values in matches:
+            values = {**values, "_souvislost": cross, "_genetika": genetic}
             suppressed, reason = _check_contraindication(rule, restriction)
             finding = Finding(
                 session=session, rule=rule, rule_version=rule.version,
@@ -307,9 +399,12 @@ def _check_contraindication(rule, restriction) -> tuple[bool, str]:
     return False, ""
 
 
-def build_context(session) -> dict:
-    """Hodnoty jednoho testovacího dne pro vyhodnocení podmínek (i mimo pravidla)."""
-    return _build_context(session)
+def build_context(session, window_days: int = 0) -> dict:
+    """
+    Hodnoty jednoho testovacího dne pro vyhodnocení podmínek (i mimo pravidla);
+    s ``window_days`` poslední hodnota každého ukazatele za N dní.
+    """
+    return _build_context(session, window_days=window_days)
 
 
 def evaluate(condition, context) -> list[dict]:
@@ -328,6 +423,16 @@ class _Context(dict):
 
         if key == "baseline":
             value = baseline.values_for(self["session"])
+        elif key == "genotypes":
+            value = _genotypes(self["session"])
+        elif key == "protocols":
+            from apps.catalog.models import Protocol
+
+            value = {p.code: p for p in Protocol.objects.all()}
+        elif key == "kinds":
+            from apps.catalog.models import TestKind
+
+            value = dict(TestKind.objects.values_list("code", "name"))
         elif key == "answers":
             value = _answers(self["session"])
         elif key == "readiness":
@@ -340,6 +445,33 @@ class _Context(dict):
         return value
 
 
+def _genotypes(session) -> dict:
+    """
+    Genotypy pro podmínku „genotyp“: jen s platným souhlasem s genetikou a jen z poslední
+    vydané genetické zprávy sportovce – schválené karty, ověřený vzorek, stejné genotypy,
+    jaké sportovec dostal. Bez toho žádné, a pravidlo s genotypem nesedí. {rsID: řádek}.
+    """
+    from django.utils import timezone
+
+    from apps.genetics import services as genetics
+    from apps.reports.models import Report
+
+    subject = session.subject
+    if not genetics.consent_state(subject).valid:
+        return {}
+    report = (Report.objects.filter(subject=subject, kind=Report.Kind.GENETICS,
+                                    status=Report.Status.RELEASED)
+              .order_by("-released_at", "-pk").first())
+    if report is None or not report.snapshot:
+        return {}
+    day = _day(timezone.localtime(report.released_at)) if report.released_at else ""
+    out = {}
+    for row in (report.snapshot.get("genetika") or {}).get("genotypy", []):
+        if row.get("genotyp") and row.get("karta") not in ("—", None, "") and row.get("rsid"):
+            out[row["rsid"]] = {**row, "zprava": report.report_number, "vydano": day}
+    return out
+
+
 def _answers(session) -> list:
     from apps.measurements.models import Answer
 
@@ -347,15 +479,18 @@ def _answers(session) -> list:
                 .select_related("question", "response__questionnaire"))
 
 
-def _build_context(session) -> dict:
+def _build_context(session, window_days: int = 0) -> dict:
     norms = NormIndex()
-    values = queries.session_metric_values(session)
+    # s časovým oknem poslední hodnota každého ukazatele za N dní (u každé její datum)
+    values = (queries.window_metric_values(session, window_days) if window_days
+              else queries.session_metric_values(session))
     # MDC, která pro sportovce platí – skupina podle sportu, věku v den měření,
     # strany a testu, jinak obecná hodnota ukazatele
     for entry in values.values():
+        entry.setdefault("date", session.date)
         entry["mdc"] = norms.thresholds.mdc_value(
             entry["metric"], session.subject, side=entry["side"], mode=entry.get("mode", ""),
-            speed=entry.get("speed"), protocol=entry.get("protocol"), day=session.date)
+            speed=entry.get("speed"), protocol=entry.get("protocol"), day=entry["date"])
     return _Context({
         "session": session,
         "values": values,
@@ -391,19 +526,69 @@ def _evaluate(condition, context) -> list[dict]:
         return _eval_answer(condition, context)
     if "readiness" in condition:
         return _eval_readiness(condition, context)
+    if "genotype" in condition:
+        return _eval_genotype(condition, context)
 
     raise RuleError(f"Neznámý tvar podmínky: {sorted(condition)}")
 
 
 def _combine_all(parts, context) -> list[dict]:
-    """``all`` platí jen tehdy, když každá část našla aspoň jednu shodu."""
+    """
+    ``all`` platí jen tehdy, když každá část našla aspoň jednu shodu. Hodnoty pro šablonu
+    se slijí (stejné pole bere poslední část); „co se sešlo“ (_casti) se sčítá ze všech.
+    """
     merged: dict = {}
+    pieces: list = []
     for part in parts:
         matches = _evaluate(part, context)
         if not matches:
             return []
+        pieces.extend(matches[0].get("_casti", []))
         merged.update(matches[0])
+    if pieces:
+        merged["_casti"] = pieces
     return [merged]
+
+
+# --- co se sešlo: části shody pro kapitolu Souvislosti mezi metodikami -----------------------
+
+def _day(value) -> str:
+    """„3. 12. 2026“ – české datum bez úvodních nul (jako jinde ve zprávě)."""
+    if hasattr(value, "strftime"):
+        return f"{value.day}. {value.month}. {value.year}"
+    return str(value or "")
+
+
+def _part(context, entry, *, kind: str, shown: str) -> dict:
+    """Jedna část shody: metodika (druh testu), test, ukazatel s upřesněním, hodnota, datum."""
+    from apps.reports.results import qualifier_label
+
+    metric = entry["metric"]
+    protocol = context["protocols"].get(entry.get("protocol"))
+    family = protocol.family if protocol is not None else metric.family
+    label = qualifier_label({"side": entry.get("side", ""), "mode": entry.get("mode", ""),
+                             "speed": entry.get("speed"), "segment": entry.get("segment", "")})
+    return {"druh": kind, "metodika": context["kinds"].get(family, family or ""),
+            "test": protocol.name if protocol is not None else "",
+            "co": metric.name + (f" ({label})" if label else ""), "hodnota": shown,
+            "datum": _day(entry.get("date") or context["session"].date)}
+
+
+def _eval_genotype(condition, context) -> list[dict]:
+    """Genotyp z vydané genetické zprávy (jen se souhlasem) mezi vyjmenovanými genotypy."""
+    row = context["genotypes"].get(condition["genotype"])
+    if row is None or row["genotyp"] not in condition["in"]:
+        return []
+    shown = row.get("genotyp_txt") or row["genotyp"]
+    return [{
+        "gen": row.get("gen", ""), "rsid": row["rsid"], "genotyp": row["genotyp"],
+        "genotyp_txt": shown, "varianta": row.get("varianta", ""),
+        "_casti": [{"druh": "genotype", "metodika": "Genetika",
+                    "test": f"genetická zpráva {row['zprava']}, karta {row.get('karta', '')}",
+                    "zprava": row["zprava"], "karta": row.get("karta", ""),
+                    "co": f"{row.get('gen', '')} ({row['rsid']})", "hodnota": shown,
+                    "datum": row.get("vydano", ""), "genetika": True}],
+    }]
 
 
 def _op(condition):
@@ -439,7 +624,10 @@ def _eval_metric(condition, context) -> list[dict]:
         if not _matches_where(entry, where):
             continue
         if compare(entry["value"], threshold):
-            matches.append(_values_for(entry, threshold=threshold))
+            values = _values_for(entry, threshold=threshold)
+            values["_casti"] = [_part(context, entry, kind="metric",
+                                      shown=_with_unit(values["value_txt"], entry["metric"]))]
+            matches.append(values)
     return matches
 
 
@@ -474,6 +662,10 @@ def _eval_asymmetry(condition, context) -> list[dict]:
                 "threshold_txt": _cz(threshold, 0),
                 "left_txt": _cz(row["left"], row["metric"].decimals),
                 "right_txt": _cz(row["right"], row["metric"].decimals),
+                "_casti": [_part(context, {"metric": row["metric"], "side": "", **q,
+                                           "protocol": row.get("protocol")},
+                                 kind="asymmetry",
+                                 shown=f"rozdíl stran {_cz(abs(row['index_pct']), 1)} %")],
             })
     return matches
 
@@ -509,11 +701,14 @@ def _eval_change(condition, context) -> list[dict]:
             base = round(before["value"], d)
             shown = round(entry["value"], d) - base
             pct = round(shown / abs(base) * 100) if base else None
-            matches.append(_values_for(
+            values = _values_for(
                 entry, threshold=threshold, delta=delta, predchozi=base, mdc=mdc,
                 proti="výchozímu měření" if against == "vychozi" else "minulému měření",
                 srovnani_datum=f"{before['date']:%d. %m. %Y}" if before.get("date") else "",
-                delta_pct_txt=(f"{'+' if pct > 0 else '−'}{abs(pct)} %" if pct else "0 %")))
+                delta_pct_txt=(f"{'+' if pct > 0 else '−'}{abs(pct)} %" if pct else "0 %"))
+            values["_casti"] = [_part(context, entry, kind="change", shown=(
+                f"změna {_with_unit(values['delta_txt'], metric)} proti {values['proti']}"))]
+            matches.append(values)
     return matches
 
 
@@ -539,6 +734,10 @@ def _eval_answer(condition, context) -> list[dict]:
                 "dotaznik": answer.response.questionnaire.name, "unit": q.unit,
                 "value": answer.value, "value_txt": _cz(answer.value, 1).replace(",0", ""),
                 "threshold": threshold, "threshold_txt": _cz(threshold, 1).replace(",0", ""),
+                "_casti": [{"druh": "answer", "metodika": "Dotazník",
+                            "test": answer.response.questionnaire.name, "co": q.text,
+                            "hodnota": answer.display(),
+                            "datum": _day(context["session"].date)}],
             })
     return matches
 
@@ -555,6 +754,9 @@ def _eval_readiness(condition, context) -> list[dict]:
         "pocet": state["count"], "signaly": state["signals_txt"], "barva": state["color"],
         "proti": state["against"], "value": state["count"], "value_txt": str(state["count"]),
         "threshold": threshold, "threshold_txt": _cz(threshold, 0),
+        "_casti": [{"druh": "readiness", "metodika": "Semafor připravenosti", "test": "",
+                    "co": "počet signálů", "hodnota": f"{state['count']} ({state['signals_txt']})",
+                    "datum": _day(context["session"].date)}],
     }]
 
 
@@ -572,7 +774,8 @@ def _eval_z(condition, context) -> list[dict]:
             continue
         norm = find_norm(metric, context["subject"], side=entry["side"],
                          mode=entry["mode"], speed=entry["speed"],
-                         protocol=entry.get("protocol"), day=context["session"].date,
+                         protocol=entry.get("protocol"),
+                         day=entry.get("date") or context["session"].date,
                          norms=context.get("norms"), need=NEED_SD)
         if norm is None:
             continue
@@ -580,10 +783,18 @@ def _eval_z(condition, context) -> list[dict]:
         if z is None:
             continue
         if compare(z, threshold):
-            matches.append(_values_for(entry, threshold=threshold, z=round(z, 2),
-                                       norma=round(norm.mean, metric.decimals),
-                                       citace=norm.source_citation))
+            values = _values_for(entry, threshold=threshold, z=round(z, 2),
+                                 norma=round(norm.mean, metric.decimals),
+                                 citace=norm.source_citation)
+            values["_casti"] = [_part(context, entry, kind="z", shown=(
+                f"{_with_unit(values['value_txt'], metric)} (z = {_cz(z, 1)} vůči normě)"))]
+            matches.append(values)
     return matches
+
+
+def _with_unit(text: str, metric) -> str:
+    unit = (metric.unit or "").strip()
+    return f"{text} {unit}" if unit and unit not in ("-", "–", "—") else text
 
 
 def _cz(value, decimals: int = 2) -> str:
@@ -647,9 +858,20 @@ def _values_for(entry, **extra) -> dict:
 
 
 def _serializable(values: dict) -> dict:
-    """Do JSONField patří jen to, co se z něj dá zase přečíst."""
-    return {k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v))
-            for k, v in values.items()}
+    """Do JSONField patří jen to, co se z něj dá zase přečíst (i „co se sešlo“ – _casti)."""
+    out = {}
+    for key, value in values.items():
+        if isinstance(value, (int, float, str, bool, type(None))):
+            out[key] = value
+        elif isinstance(value, (list, dict)):
+            try:
+                json.dumps(value)
+                out[key] = value
+            except (TypeError, ValueError):
+                out[key] = str(value)
+        else:
+            out[key] = str(value)
+    return out
 
 
 def severity_order(finding) -> int:

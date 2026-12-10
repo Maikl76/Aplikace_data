@@ -1,5 +1,7 @@
 from django.urls import path
 
+from apps.rules.setup_views import rule_genetics
+
 from . import card_wizard, domain_views, interaction_views, review_views, setup_views, views
 
 urlpatterns = [
@@ -33,4 +35,6 @@ urlpatterns = [
     path("sportovec/<int:pk>/akce/", views.subject_action, name="genetics_subject_action"),
     path("sportovec/<int:pk>/dotaznik/", views.questionnaire, name="genetics_questionnaire"),
     path("sportovec/<int:pk>/zprava/", views.report_create, name="genetics_report_create"),
+    # pravidlo souvislosti s genotypem: schválení garantem dotčené oblasti
+    path("pravidla/<int:pk>/", rule_genetics, name="rule_genetics"),
 ]

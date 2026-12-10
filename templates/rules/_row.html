@@ -17,9 +17,18 @@
         {% for group in by_questionnaire %}<optgroup label="{{ group.grouper }}">{% for q in group.list %}<option value="{{ q.code }}" {% if row.question == q.code %}selected{% endif %}>{{ q.text }}{% if q.hint %} ({{ q.hint }}){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
       </select></label>
     <div class="block sm:col-span-4 text-xs text-2 pb-2" data-semafor>počet signálů dne: odpovědi za prahem otázky a klíčové ukazatele zhoršené víc než o MDC (0–1 zelená, 2–3 oranžová, 4 a víc červená)</div>
-    <label class="block sm:col-span-2"><span class="text-xs text-2">Operátor</span>
+    <label class="block sm:col-span-4" data-varianta><span class="text-xs text-2">Genová varianta</span>
+      <select name="r{{ i }}_variant" class="input mt-1 text-sm py-1.5" data-varianta-vyber>
+        <option value="">— vyberte —</option>
+        {% regroup variants by domain as by_domain %}
+        {% for group in by_domain %}<optgroup label="{{ group.grouper }}">{% for v in group.list %}<option value="{{ v.rsid }}" data-zname="{{ v.genotypes }}" {% if row.variant == v.rsid %}selected{% endif %}>{{ v.label }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select></label>
+    <label class="block sm:col-span-4" data-genotypy><span class="text-xs text-2">Genotypy, při kterých podmínka platí</span>
+      <input name="r{{ i }}_genotypes" value="{{ row.genotypes }}" maxlength="64" class="input mt-1 text-sm py-1.5" placeholder="např. TT nebo CT, TT">
+      <span class="text-xs text-muted" data-genotypy-napoveda></span></label>
+    <label class="block sm:col-span-2" data-prah><span class="text-xs text-2">Operátor</span>
       <select name="r{{ i }}_op" class="input mt-1 text-sm py-1.5">{% for op in operators %}<option value="{{ op }}" {% if row.op == op %}selected{% endif %}>{{ op }}</option>{% endfor %}</select></label>
-    <label class="block sm:col-span-2"><span class="text-xs text-2">Práh</span>
+    <label class="block sm:col-span-2" data-prah><span class="text-xs text-2">Práh</span>
       <input name="r{{ i }}_value" value="{{ row.value }}" inputmode="decimal" class="input mt-1 text-sm py-1.5" placeholder="např. 1,0"></label>
     <div class="sm:col-span-1 text-right"><button type="button" class="btn btn-sm" data-odebrat title="Odebrat podmínku">{% icon "minus" %}</button></div>
   </div>

@@ -22,6 +22,24 @@
   </div>
 {% endif %}
 
+{% if genetic_rules %}
+  <section class="card p-4 mb-5" id="pravidla-s-genotypem">
+    <h2 class="card-title">Pravidla s genotypem (souvislosti mezi metodikami)</h2>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Pravidlo laboratoře může spojit genotyp z vydané genetické zprávy s výsledky testování. Nálezy dává, až je platné a tuto verzi schválí garant každé dotčené oblasti; ve zprávě z testování ho uvidí jen sportovec nebo lékař se souhlasem.</p>
+    <ul class="space-y-1 text-sm mt-2">
+      {% for r in genetic_rules %}
+        <li class="flex flex-wrap items-center gap-2">
+          <a class="link font-medium" href="{% url 'rule_genetics' r.pk %}">{{ r.name }}</a>
+          <span class="text-xs text-muted">v{{ r.version }} · {{ r.status_label }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% endif %}</span>
+          {% if r.mine %}<span class="badge badge-warn">schvalujete vy</span><a class="btn btn-sm btn-primary" href="{% url 'rule_genetics' r.pk %}#schvaleni">Ke schválení</a>
+          {% elif r.pending %}<span class="text-xs text-muted">čeká: {{ r.pending|join:", " }}</span>
+          {% else %}<span class="badge badge-good">schváleno garanty</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
 {% if review %}
   <section class="card p-4 mb-5">
     <h2 class="card-title mb-2">Čeká na schválení garantem</h2>

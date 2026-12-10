@@ -6,7 +6,8 @@
   <a href="{% if rule %}{% url 'rule_edit' rule.pk %}{% else %}{% url 'rules_settings' %}{% endif %}" class="text-sm link">← {% if rule %}Pravidlo {{ rule.name }}{% else %}Pravidla{% endif %}</a>
   <h1 class="text-2xl font-semibold mt-1">Zkouška na datech{% if rule %}: {{ rule.name }}{% else %}: všechna platná pravidla{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Pravidlo se vyhodnotí nad posledními {{ limit }} testovacími dny pracoviště tak, jak by to udělala zpráva – nic se neukládá, do zpráv se nic nezapíše. U dne, kde pravidlo nesedlo, je vidět proč: ukazatel se neměřil, chybí minulé měření nebo norma, nebo hodnoty práh nesplnily.</p>
-  {% if rule %}<p class="text-sm mt-2"><span class="text-muted">Podmínka:</span> {{ rule.condition_text }}{% if rule.applies_to_sport %} <span class="text-muted">· jen sport {{ rule.applies_to_sport.name }}</span>{% endif %}{% if not rule.is_active %} <span class="badge">vypnuté – zkouška běží i tak</span>{% endif %}</p>{% endif %}
+  {% if rule %}<p class="text-sm mt-2"><span class="text-muted">Podmínka:</span> {{ rule.condition_text }}{% if rule.window_days %} <span class="text-muted">· hodnoty za posledních {{ rule.window_days }} dní</span>{% endif %}{% if rule.applies_to_sport %} <span class="text-muted">· jen sport {{ rule.applies_to_sport.name }}</span>{% endif %}{% if not rule.is_active %} <span class="badge">vypnuté – zkouška běží i tak</span>{% endif %}{% if rule.genetic and rule.genetics_pending %} <span class="badge badge-warn">čeká na garanta genetiky – zkouška běží i tak</span>{% endif %}</p>{% endif %}
+  {% if skipped %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}<span>{% if rule %}Pravidlo čte genotyp – zkoušku na datech sportovců spouští jen účet s přístupem ke genetice (i to, že pravidlo sedí, by genotyp prozradilo).{% else %}Pravidla s genotypem ({{ skipped|length }}) se nezkoušejí – zkouší je jen účet s přístupem ke genetice.{% endif %}</span></p>{% endif %}
 </div>
 
 {% if rows %}
@@ -23,7 +24,8 @@
               {% for f in r.findings %}
                 <div class="mb-1 pl-3 border-l-4" style="border-left-color: {% if f.severity == 'high' %}var(--bad){% elif f.severity == 'medium' %}var(--warn){% else %}var(--border-strong){% endif %}">
                   {{ f.text }}
-                  <div class="text-xs text-muted">{{ f.get_severity_display|lower }}{% if not rule %} · pravidlo {{ f.rule.code }}{% endif %}{% if f.suppressed %} · <span style="color: var(--warn)">doporučení potlačeno: {{ f.suppressed_reason }}</span>{% endif %}</div>
+                  <div class="text-xs text-muted">{{ f.get_severity_display|lower }}{% if not rule %} · pravidlo {{ f.rule.code }}{% endif %}{% if f.cross %} · souvislost mezi metodikami{% endif %}{% if f.suppressed %} · <span style="color: var(--warn)">doporučení potlačeno: {{ f.suppressed_reason }}</span>{% endif %}</div>
+                  {% if f.cross %}<ul class="text-xs text-2 mt-0.5">{% for p in f.parts %}<li>{{ p.metodika }}{% if p.test %} · {{ p.test }}{% endif %} – {{ p.co }}: {{ p.hodnota }} <span class="text-muted">({{ p.datum }})</span></li>{% endfor %}</ul>{% endif %}
                 </div>
               {% empty %}
                 <span class="text-2">{% if r.why %}nesedí – {{ r.why }}{% else %}žádný nález{% endif %}</span>

@@ -13,12 +13,14 @@ Formulář má pět částí:
 
 1. **Název a kdy platí** – sport (prázdné = všechny), závažnost (informativní
    až vysoká). Nové pravidlo je návrh (vypnuté), nebo ho autor rovnou zapne.
-2. **Podmínka** – šest druhů, dají se skládat („všechny“ / „aspoň jedna“)
+2. **Podmínka** – sedm druhů, dají se skládat („všechny“ / „aspoň jedna“)
    a zúžit na stranu, režim, rychlost, segment:
    hodnota ukazatele proti prahu · asymetrie stran v % · změna proti
    minulému nebo výchozímu měření (lze chtít, aby byla nad MDC) · z-skóre
    vůči normě, která sportovci sedí · odpověď v dotazníku dne · semafor
-   připravenosti (počet signálů).
+   připravenosti (počet signálů) · **genotyp** z vydané genetické zprávy
+   (jen vedle jiné podmínky – viz Souvislosti mezi metodikami).
+   Pod podmínkou je **časové okno** (0 = jen hodnoty testovacího dne).
 3. **Text nálezu a doporučení** – šablona, do které se dosadí čísla z měření
    (hodnota, práh, MDC…); jiná čísla text obsahovat nesmí.
 4. **Kontraindikace** – platné omezení zátěže od lékaře doporučení potlačí;
@@ -104,12 +106,98 @@ schválí, nebo odmítne.
 - Návrhy běží na pozadí; stránka se po dokončení obnoví sama. Bez zapnutého
   jazykového modelu (Nastavení → Klíče a model) návrh nejde.
 
+## Souvislosti mezi metodikami
+
+Pravidlo, které spojuje **aspoň dvě metodiky**, je *souvislost*. Metodika je
+druh testu ukazatele (Spiroergometrie, Force plate, Dynamometrie… – Metodika
+testování → Druhy testů), dotazník, semafor připravenosti a genetika. Příklad:
+„VO2max nad 50 ml/kg/min **a zároveň** výška výskoku pod 35 cm“ (spiroergometrie
++ silová diagnostika), nebo „genotyp ACTN3 CT **a zároveň** VO2max nad 50“.
+
+**Ve zprávě z testování** má souvislost vlastní kapitolu *Souvislosti mezi
+metodikami* (hned za Nálezy, povinná – skrýt jen s důvodem; bez souvislostí se
+neukáže). U každé souvislosti:
+
+1. **Co se sešlo** – tabulka: metodika, test, ukazatel, hodnota a **datum
+   každé hodnoty**; u genotypu genetická zpráva a verze karty.
+2. **Co z toho plyne** – text nálezu pravidla.
+3. **Další krok** – text doporučení (je i v kapitole Doporučení); když ho
+   potlačila kontraindikace, proč nevzniklo.
+4. **Zdroje** – čísla [n] článků připojených k pravidlu.
+
+U souvislosti s genetikou je pod ní věta z genetické zprávy: *měření popisuje
+aktuální stav sportovce a má přednost před genotypem; genotyp nepotvrzuje ani
+nevysvětluje.* Závažná souvislost se může objevit i mezi „3 hlavními zprávami“.
+
+### Časové okno
+
+Metodiky se často měří v různé dny (spiroergometrie v pondělí, síla ve
+středu). **Okno N dní** vezme pro každý ukazatel **poslední hodnotu za N dní do
+dne zprávy** (včetně; při stejném datu má přednost den zprávy). 0 nebo prázdné
+= jen hodnoty testovacího dne, jako dosud. Okno se počítá ke dni zprávy –
+zpráva o starším dni nevidí pozdější měření. Genotyp se bere vždy z poslední
+vydané genetické zprávy. Změna okna založí novou verzi pravidla.
+
+### Podmínka „genotyp“
+
+- Varianta z genetického panelu a genotypy, při kterých podmínka platí
+  (stavitel přijme i zápis laboratoře – „RX“, „C/T“ – a uloží kanonický „CT“).
+- Genotyp **nesmí stát sám ani ve skupině „aspoň jedna“** – vždy jen ve
+  „všechny zároveň“ vedle podmínky z měření, dotazníku nebo semaforu. Nález jen
+  z genotypu by obešel genové karty; výklad genotypu patří do genetické zprávy.
+- Genotyp se čte **jen s platným souhlasem s genetikou a z poslední vydané
+  genetické zprávy** (schválené karty, ověřený vzorek). Bez toho podmínka
+  nesedí. Scénář genové karty genotyp číst nesmí.
+- Pole do textu: `{gen}`, `{rsid}`, `{genotyp}`, `{genotyp_txt}`, `{varianta}`.
+  Genotyp ale do textu psát nemusíte – je v části *Co se sešlo*.
+
+### Schválení garantem genetiky
+
+Pravidlo s genotypem dává nálezy, až je **platné** (zapíná metodik pravidel,
+jako každé pravidlo) **a** tuto verzi schválí **garant každé dotčené
+genetické oblasti** (Genetika → Oblasti a garanti). Garant schvaluje na
+stránce *Genetika → Pravidla s genotypem* (odkaz i z formuláře pravidla – „Stránka
+pro garanta“); oprávnění k pravidlům nepotřebuje. Vidí podmínku, okno, texty,
+zdroje a kontrolu nepřípustných výroků; schválení může vzít zpět. **Nová verze
+pravidla schválení nemá** – posoudí se znovu. Schválení je v historii (oblast,
+jméno, kdy) a v auditu. Správce garanta nezastoupí.
+
+### Kdo souvislost s genetikou uvidí
+
+- **Sportovec a lékař** – jen s platným souhlasem s genetikou **a s vydanou
+  genetickou zprávou pro téhož čtenáře** (stejně jako kapitola Souvislost
+  s genetickým vyšetřením).
+- **Trenér nikdy** – ve zprávě pro trenéra jsou jen souvislosti bez genetiky.
+- **Zkouška pravidla s genotypem na datech** běží jen pro účet s přístupem ke
+  genetice (už „sedí“ by genotyp prozradilo); přehled pravidel takovému účtu
+  neukáže ani počet jeho nálezů.
+
+### Pojistky (stejné jako u genetické zprávy)
+
+Texty souvislosti s genetikou procházejí kontrolou **nepřípustných výroků**
+(globálních a ze schválených karet):
+
+- při **schválení garantem** (s nepřípustným výrokem schválit nejde),
+- při **přeformulování** souvislosti nebo jejího doporučení v úpravách zprávy,
+- u **textu od jazykového modelu** (jedna oprava, pak šablona),
+- při **vydání** zprávy se souvislostí s genetikou (souhrn, komentář, znění
+  souvislostí; stránka zprávy na výrok upozorní předem).
+
+**Jazykový model** dostane schválený text souvislosti, co se sešlo **bez
+genotypu** a další krok – genotypy ne. Kontrola čísel platí jako vždy.
+
+### V přehledu pravidel
+
+Filtr *napříč metodikami* a *s genotypem*; u pravidla spojované metodiky,
+okno a stav schválení garantem („čeká na garanta genetiky“ / „genetika
+schválena“), případně „nepřípustný výrok“. Návrhy AI genotyp nikdy nečtou.
+
 ## Na co má vliv
 
 - **Koncept zprávy z testovacího dne** – při jeho vzniku se vyhodnotí platná
   pravidla **pracoviště testovacího dne a sdílená** (pravidla jiného
-  pracoviště na téže instanci ne): části Nálezy, Doporučení, Nálezy bez
-  doporučení a citace z pravidel.
+  pracoviště na téže instanci ne): části Nálezy, Souvislosti mezi metodikami,
+  Doporučení, Nálezy bez doporučení a citace z pravidel.
 - **Jazykový model** dostane nálezy a doporučení z pravidel; v souhrnu na
   doporučení jen odkáže, v návrhu doporučení je převezme a smí rozvést, ale ne
   změnit ani oslabit. Kontrola čísel hlídá, že text nemá čísla mimo data.
@@ -119,8 +207,8 @@ schválí, nebo odmítne.
 - Pravidlo s nálezy brání smazání svého sportu.
 
 **Nemá vliv** na kartu sportovce, grafy, týmový přehled, semafor (pravidlo ho
-jen čte), souhrn za období (nálezy znovu nepočítá) ani genetiku (vlastní
-scénáře). Do portálu se nálezy dostanou jen jako součást vydané zprávy.
+jen čte), souhrn za období (nálezy znovu nepočítá) ani genetickou zprávu
+(vlastní scénáře; pravidlo genotyp jen čte z vydané genetické zprávy). Do portálu se nálezy dostanou jen jako součást vydané zprávy.
 
 ## Kdo co nastavuje
 
@@ -138,7 +226,9 @@ ten, kdo práh ověří a připojí zdroj. Úplné založení katalogu vzor nep�
 pokud už má pravidlo novější verzi.
 
 Pravidla se přenášejí s katalogem **se všemi verzemi**, stavem, důvody,
-jmény (ne přihlašovacími účty) a vazbou „nahrazeno verzí“. Starší soubor bez
+jmény (ne přihlašovacími účty) a vazbou „nahrazeno verzí“, s časovým oknem
+a se schválením garanty genetiky (oblast, jméno, kdy – bez účtu; zpět ho na
+druhé instalaci vezme garant té oblasti se stejným jménem). Starší soubor bez
 stavů se načte tak, že zapnuté pravidlo je platné a vypnuté návrh; aktuální je
 vždy jen nejnovější verze kódu.
 
@@ -159,7 +249,20 @@ vždy jen nejnovější verze kódu.
   `dry_run`, uložení s `Rule.ai`). Pohledy `rule_ai_start`, `rule_ai_state`,
   `rule_ai_decide`.
 - Vyhodnocení `apps/rules/engine.py` – `evaluate_session` (platná pravidla
-  pracoviště a sdílená).
+  pracoviště a sdílená; u vlastního výběru pravidel – zkouška – bez brány
+  schválení garantem), druh podmínky `genotype` (`_eval_genotype`, `_genotypes`
+  z poslední vydané genetické zprávy se souhlasem), `_check_genotype_layout`
+  (genotyp jen v „all“ vedle jiné podmínky; `validate_condition(genotype=False)`
+  pro scénáře karet), časové okno (`Rule.window_days`,
+  `apps/analytics/queries.window_metric_values`), části shody `_casti`
+  (metodika, test, ukazatel, hodnota, datum) a příznaky `_souvislost`,
+  `_genetika` v `Finding.values`.
+- Souvislosti `apps/rules/souvislosti.py` – `methodologies`, `is_cross`,
+  `uses_genetics`, `domains_for`, `missing_approvals`, `genetics_ready`,
+  `forbidden_problems`, `approve`, `withdraw_approval` (`Rule.genetics_approvals`,
+  migrace `0006_souvislosti`); stránka garanta `rule_genetics`
+  (`/genetika/pravidla/<pk>/`, šablona `rules/genetics.html`). Ve zprávě
+  `apps/reports/souvislosti.py` (viditelnost, kapitola, fakta, kontrola výroků).
 - Stránky `apps/rules/setup_views.py`, šablony `templates/rules/`.
 - Testy: `tests/test_pravidla_nastaveni.py`, `tests/test_pravidla_historie.py`,
-  `tests/test_pravidla_ai.py`.
+  `tests/test_pravidla_ai.py`, `tests/test_souvislosti.py`.

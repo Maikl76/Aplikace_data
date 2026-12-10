@@ -95,6 +95,7 @@ def home(request):
 
     steps = setup_steps(user)
     return render(request, "genetics/home.html", {
+        "genetic_rules": _genetic_rules(user),
         "measurement_mode": measurement_mode(domains),
         "variants": variants, "review": review, "domains": domains, "panels": panels,
         "samples": samples, "key_missing": not crypto.configured(),
@@ -104,6 +105,30 @@ def home(request):
         "may_edit": services.may_manage_cards(user),
         "is_admin": _is_admin(user),
     })
+
+
+def _genetic_rules(user) -> list:
+    """
+    Pravidla laboratoře, která čtou genotyp (souvislosti mezi metodikami): u každého, za
+    které oblasti čeká na schválení garantem a jestli ho může schválit tento uživatel.
+    """
+    from django.db.models import Q
+
+    from apps.rules import souvislosti as rule_links
+    from apps.rules.models import Rule
+
+    out = []
+    for rule in (Rule.objects.filter(Q(organization__isnull=True) | Q(organization=user.organization))
+                 .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])
+                 .select_related("applies_to_sport").order_by("name")):
+        if not rule_links.uses_genetics(rule.condition):
+            continue
+        rule.pending = ["varianta není v panelu" if d is None else d.name
+                        for d in rule_links.missing_approvals(rule)]
+        rule.mine = rule_links.can_approve(rule, user)
+        out.append(rule)
+    out.sort(key=lambda r: (not r.mine, not r.pending, r.name))
+    return out
 
 
 def measurement_mode(domains) -> dict:

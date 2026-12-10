@@ -25,7 +25,7 @@ STATUS_LABELS = {
 }
 # Změna těchto polí mění nálezy ve zprávách – vzniká nová verze (nový záznam).
 SUBSTANTIVE_FIELDS = ("condition", "contraindication", "severity", "finding_template",
-                      "recommendation_template", "applies_to_sport")
+                      "recommendation_template", "applies_to_sport", "window_days")
 
 
 class Severity(models.TextChoices):
@@ -80,6 +80,17 @@ class Rule(ReviewedMixin, CatalogModel):
                                         help_text="Šablona, např. 'Poměr IR/ER {value:.2f} "
                                                   "je pod doporučenou hodnotou {threshold:.2f}.'")
     recommendation_template = models.TextField("text doporučení", blank=True)
+    # Souvislosti mezi metodikami (apps.rules.souvislosti): hodnoty z více dnů a genotyp.
+    window_days = models.PositiveSmallIntegerField(
+        "časové okno (dny)", default=0,
+        help_text="0 = jen hodnoty testovacího dne. Číslo = poslední hodnota každého ukazatele "
+                  "za tolik dní do testovacího dne – spiroergometrie v pondělí a síla ve středu "
+                  "se potkají v jednom pravidle; ve zprávě je u hodnoty test a datum.")
+    genetics_approvals = models.JSONField(
+        "schválení garanty genetiky", default=list, blank=True,
+        help_text="U pravidla s genotypem: kteří garanti dotčených genetických oblastí tuto "
+                  "verzi schválili [{oblast, nazev_oblasti, kdo, jmeno, kdy}]. Bez schválení "
+                  "všech dotčených oblastí pravidlo nálezy nedává.")
 
     # stav, verze a rozhodnutí (jako u MDC)
     Status = ReviewStatus

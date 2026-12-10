@@ -137,6 +137,15 @@ def report_detail(request, pk):
             messages.warning(request, "Text zprávy obsahuje nepřípustný výrok: „"
                              + "“, „".join(genetic_problems)
                              + "“. Zpráva se nevydá, dokud ho neodstraníte.")
+    elif report.is_editable:
+        from . import souvislosti
+
+        # zpráva z testování se souvislostí s genetikou: stejná kontrola výroků
+        if genetic_problems := souvislosti.text_problems(report):
+            messages.warning(request, "Zpráva má souvislost s genetikou a text obsahuje "
+                             "nepřípustný výrok: „" + "“, „".join(genetic_problems)
+                             + "“. Zpráva se nevydá, dokud ho neodstraníte (souhrn, "
+                               "komentář, nebo znění souvislosti v úpravách zprávy).")
     from apps.core.steps import next_step
 
     from .steps import report_steps

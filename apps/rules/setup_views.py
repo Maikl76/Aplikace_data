@@ -11,6 +11,7 @@ jako JSON.
 """
 
 import json
+import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -29,7 +30,7 @@ from apps.evidence.models import Article
 from apps.measurements.models import Mode, Side, TestSession
 from apps.subjects.models import Sport
 
-from . import engine, versions
+from . import engine, souvislosti, versions
 from .engine import KINDS, OPERATORS, RuleError, validate_condition, validate_template
 from .models import Rule, RuleArticle, Severity
 from .steps import (
@@ -38,6 +39,7 @@ from .steps import (
     describe,
     kinds_in,
     metric_codes,
+    panel_variants,
     rule_status,
     rule_steps,
     unit_text,
@@ -55,13 +57,19 @@ KIND_LABELS = [
                                       "RPE) proti prahu; „nevím“ nikdy nesedí"),
     ("readiness", "Semafor připravenosti", "počet signálů dne: odpovědi za prahem a klíčové "
                                            "ukazatele zhoršené nad MDC; 4 a víc = červená"),
+    ("genotype", "Genotyp (genetika)", "genotyp z poslední vydané genetické zprávy sportovce "
+                                       "(jen s platným souhlasem); jen spolu s podmínkou "
+                                       "z měření nebo dotazníku – pravidlo pak schvaluje i garant "
+                                       "genetické oblasti"),
 ]
 MODES = [c for c in Mode.choices if c[0]]
 ROW_FIELDS = ("kind", "metric", "op", "value", "side", "mode", "speed", "segment", "against",
-              "question")
+              "question", "variant", "genotypes")
 EMPTY_ROW = {"kind": "metric", "metric": "", "op": "<", "value": "", "side": "", "mode": "",
-             "speed": "", "segment": "", "mdc": True, "against": "minule", "question": ""}
+             "speed": "", "segment": "", "mdc": True, "against": "minule", "question": "",
+             "variant": "", "genotypes": ""}
 MAX_ROWS = 12
+MAX_WINDOW = 365
 
 # Pole šablon slovy – nabídka pod textem nálezu. Pořadí = pořadí v nabídce.
 FIELD_HELP = {
@@ -78,12 +86,14 @@ FIELD_HELP = {
     "proti": "proti čemu (minulému / výchozímu měření)", "srovnani_datum": "datum srovnání",
     "delta_pct_txt": "změna v %", "otazka": "text otázky", "odpoved": "odpověď slovy",
     "dotaznik": "název dotazníku", "pocet": "počet signálů", "signaly": "signály slovy",
-    "barva": "barva semaforu",
+    "barva": "barva semaforu", "gen": "gen (např. ACTN3)", "rsid": "rsID varianty",
+    "genotyp": "genotyp (kanonický zápis)", "genotyp_txt": "genotyp i s jiným zápisem (RR…)",
+    "varianta": "varianta",
 }
 PREFERRED = ("value_txt", "threshold_txt", "unit", "metric", "speed_txt", "side", "mode",
              "delta_txt", "delta_pct_txt", "proti", "predchozi", "mdc_txt", "z", "norma",
              "citace", "index_txt", "left_txt", "right_txt", "silnejsi", "otazka", "odpoved",
-             "pocet", "signaly", "barva")
+             "pocet", "signaly", "barva", "gen", "genotyp_txt")
 
 
 def palette() -> list[dict]:
@@ -119,15 +129,26 @@ def _num_txt(value) -> str:
 
 # --- přehled ---------------------------------------------------------------------------------
 
+FILTERS = {"napric": "napříč metodikami", "genetika": "s genotypem"}
+
+
 @login_required
 def rule_list(request):
     from . import ai
 
     user = request.user
     status = rule_status(user)
+    # filtr přehledu: pravidla napříč metodikami (souvislosti), nebo jen s genotypem
+    shown_filter = request.GET.get("druh", "")
+    shown_filter = shown_filter if shown_filter in FILTERS else ""
     can_edit = setup.can_edit_sports(user)
+    from apps.genetics.services import may_view_genotypes
+
+    sees_genetics = may_view_genotypes(user)
     for r in status["rules"]:
         r.editable = can_edit and access.sport_allowed(user, r.applies_to_sport_id)
+        # počet nálezů pravidla s genotypem jen s přístupem ke genetice (prozradil by genotypy)
+        r.count_hidden = r.genetic and not sees_genetics
     # návrhy AI čekají ve vlastní frontě; v tabulce jsou pravidla, o kterých už se rozhodlo
     proposals = [r for r in status["rules"] if r.status == Rule.Status.PROPOSED and r.ai]
     metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user))}
@@ -140,8 +161,15 @@ def rule_list(request):
     for r in rejected:
         r.condition_text = describe(r.condition, metrics)
     runs = ai.recent_runs(user.organization) if user.organization_id else []
+    decided = [r for r in status["rules"] if r not in proposals]
+    counts = {"napric": sum(r.cross for r in decided), "genetika": sum(r.genetic for r in decided)}
+    if shown_filter == "napric":
+        decided = [r for r in decided if r.cross]
+    elif shown_filter == "genetika":
+        decided = [r for r in decided if r.genetic]
     return render(request, "rules/list.html", {
-        "rules": [r for r in status["rules"] if r not in proposals],
+        "rules": decided, "filter": shown_filter, "filter_label": FILTERS.get(shown_filter, ""),
+        "filter_counts": counts,
         "steps": rule_steps(user, status), "proposals": proposals, "rejected": rejected,
         "can_edit": can_edit, "active": len(status["active"]),
         "restricted": access.scope(user) is not None,
@@ -280,8 +308,11 @@ def _row(part) -> dict | None:
         return None
     where = part.get("where") if isinstance(part.get("where"), dict) else {}
     code = str(part.get(kind) or "")
+    wanted = part.get("in") if isinstance(part.get("in"), list) else []
     return {"kind": kind, "metric": code if kind in engine.METRIC_KINDS else "",
             "question": code if kind == "answer" else "",
+            "variant": code if kind == "genotype" else "",
+            "genotypes": ", ".join(str(g) for g in wanted) if kind == "genotype" else "",
             "op": str(part.get("op") or "<"),
             "value": _num_txt(part.get("value")), "side": str(where.get("side") or ""),
             "mode": str(where.get("mode") or ""), "speed": _num_txt(where.get("speed")),
@@ -304,11 +335,40 @@ def rows_from_condition(condition) -> tuple[list[dict], str] | None:
     return rows, group or "all"
 
 
-def condition_from_rows(rows: list[dict], group: str) -> tuple[dict, list[str]]:
-    """Řádky stavitele → JSON podmínky; chyby zápisu čísel se hlásí po řádcích."""
+def _genotype_part(i: int, row: dict, variants: dict | None, errors: list) -> dict:
+    """Řádek „genotyp“ → {"genotype": rsID, "in": [genotypy]} (zápis RR, C/T → kanonický)."""
+    rsid = (row.get("variant") or "").strip()
+    raw = [g for g in re.split(r"[,;\s]+", row.get("genotypes") or "") if g]
+    if not rsid:
+        errors.append(f"Podmínka {i}: vyberte genovou variantu.")
+    if not raw:
+        errors.append(f"Podmínka {i}: napište genotypy, při kterých podmínka platí (např. TT).")
+    variant = (variants or {}).get(rsid)
+    if rsid and variants is not None and variant is None:
+        errors.append(f"Podmínka {i}: varianta {rsid} v genetickém panelu není.")
+    genotypes = []
+    for text in raw:
+        value = variant.canonical(text) if variant is not None else text.upper()
+        if value is None:
+            errors.append(f"Podmínka {i}: {variant.label} nemá genotyp „{text}“ – známé jsou "
+                          f"{', '.join(variant.genotype_label(g) for g in variant.genotypes)}.")
+        elif value not in genotypes:
+            genotypes.append(value)
+    return {"genotype": rsid, "in": genotypes}
+
+
+def condition_from_rows(rows: list[dict], group: str,
+                        variants: dict | None = None) -> tuple[dict, list[str]]:
+    """
+    Řádky stavitele → JSON podmínky; chyby zápisu čísel se hlásí po řádcích.
+    ``variants`` = rsID → GeneVariant (řádek „genotyp“: varianta a genotypy z panelu).
+    """
     parts, errors = [], []
     for i, row in enumerate(rows, start=1):
         kind = row["kind"] if row["kind"] in KINDS else "metric"
+        if kind == "genotype":
+            parts.append(_genotype_part(i, row, variants, errors))
+            continue
         if kind == "readiness":
             metric = "*"
         elif kind == "answer":
@@ -364,6 +424,7 @@ def _form_data(rule, post=None) -> dict:
             "load_restriction": bool(post.get("load_restriction")),
             "group": post.get("group", "all"), "json_mode": bool(post.get("json_mode")),
             "condition_json": post.get("condition_json", "").strip(),
+            "window": post.get("window_days", "").strip(),
             "rows": [], "new_articles": [],
         })
         try:
@@ -373,7 +434,8 @@ def _form_data(rule, post=None) -> dict:
         for i in range(count):
             row = {f: post.get(f"r{i}_{f}", "").strip() for f in ROW_FIELDS}
             row["mdc"] = bool(post.get(f"r{i}_mdc"))
-            if row["metric"] or row["value"] or row["question"] or row["kind"] == "readiness":
+            if (row["metric"] or row["value"] or row["question"] or row["variant"]
+                    or row["kind"] == "readiness"):
                 data["rows"].append(row)
         try:
             count = min(int(post.get("nra_count") or 0), 10)
@@ -388,7 +450,7 @@ def _form_data(rule, post=None) -> dict:
     if rule is None:
         return {**dict.fromkeys(FIELDS, ""), "severity": Severity.MEDIUM, "activate": False,
                 "reason": "", "load_restriction": True, "group": "all", "json_mode": False,
-                "condition_json": "", "rows": [], "new_articles": []}
+                "condition_json": "", "window": "", "rows": [], "new_articles": []}
     parsed = rows_from_condition(rule.condition)
     data = {
         "name": rule.name, "code": rule.code, "sport": str(rule.applies_to_sport_id or ""),
@@ -398,13 +460,16 @@ def _form_data(rule, post=None) -> dict:
         "load_restriction": bool((rule.contraindication or {}).get("load_restriction")),
         "group": parsed[1] if parsed else "all", "json_mode": parsed is None,
         "condition_json": json.dumps(rule.condition, ensure_ascii=False, indent=1),
+        "window": str(rule.window_days) if rule.window_days else "",
         "rows": parsed[0] if parsed else [], "new_articles": [],
     }
     return data
 
 
-def _parse(data: dict, rule, metrics: dict, sports, user) -> tuple[dict, list[str]]:
+def _parse(data: dict, rule, metrics: dict, sports, user,
+           variants: dict | None = None) -> tuple[dict, list[str]]:
     errors = []
+    variants = panel_variants(user) if variants is None else variants
     name = data["name"][:200]
     if len(name) < 3:
         errors.append("Doplňte název pravidla – tak se ukáže v přehledu.")
@@ -425,13 +490,23 @@ def _parse(data: dict, rule, metrics: dict, sports, user) -> tuple[dict, list[st
         except ValueError as exc:
             condition, errors = {}, errors + [f"Podmínka není platný JSON: {exc}."]
     else:
-        condition, row_errors = condition_from_rows(data["rows"], data["group"])
+        condition, row_errors = condition_from_rows(data["rows"], data["group"], variants)
         errors.extend(row_errors)
     if condition and not any(e.startswith("Podmínka") for e in errors):
         try:
-            validate_condition(condition, metrics=set(metrics))
+            validate_condition(condition, metrics=set(metrics), variants=variants)
         except RuleError as exc:
             errors.append(f"Podmínka: {exc}")
+    # časové okno: poslední hodnota každého ukazatele za N dní (0 = jen testovací den)
+    window = 0
+    try:
+        window = int(data.get("window") or 0)
+    except ValueError:
+        errors.append("Časové okno: napište celý počet dní (0 nebo prázdné = jen hodnoty "
+                      "testovacího dne).")
+    if not 0 <= window <= MAX_WINDOW:
+        errors.append(f"Časové okno je 0 až {MAX_WINDOW} dní.")
+        window = 0
     finding = data["finding_template"][:2000]
     recommendation = data["recommendation_template"][:2000]
     if not finding:
@@ -448,6 +523,7 @@ def _parse(data: dict, rule, metrics: dict, sports, user) -> tuple[dict, list[st
         "condition": condition,
         "contraindication": {"load_restriction": True} if data["load_restriction"] else {},
         "finding_template": finding, "recommendation_template": recommendation,
+        "window_days": window,
     }
     return values, errors
 
@@ -517,9 +593,10 @@ def rule_edit(request, pk=None):
         return _decide(request, rule)
     metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user)).order_by("family", "name")}
     sports = list(Sport.objects.for_user(user).order_by("name"))
+    variants = panel_variants(user)
     if request.method == "POST":
         data = _form_data(None, request.POST)
-        values, errors = _parse(data, rule, metrics, sports, user)
+        values, errors = _parse(data, rule, metrics, sports, user, variants)
         if not errors and not access.sport_allowed(
                 user, values["applies_to_sport"].pk if values.get("applies_to_sport") else None):
             errors.append("Vyberte sport ze svého rozsahu – pravidlo napříč sporty zapisuje správce.")
@@ -542,6 +619,10 @@ def rule_edit(request, pk=None):
                              + (f" jako verze {rule.version}; dosavadní verze zůstává v historii "
                                 "i s nálezy, které vytvořila." if bumped else ".")
                              + ("" if rule.is_active else " Je vypnuté – nálezy dává až platné."))
+            if souvislosti.uses_genetics(rule.condition) and souvislosti.missing_approvals(rule):
+                messages.info(request, "Pravidlo čte genotyp: nálezy dá, až je platné a tuto verzi "
+                                       "schválí garant každé dotčené genetické oblasti (Schválení "
+                                       "garanty genetiky u pravidla).")
             status = rule_status(user)
             saved = next((r for r in status["rules"] if r.pk == rule.pk), None)
             for warning in (saved.warnings if saved else []):
@@ -564,10 +645,97 @@ def rule_edit(request, pk=None):
         "sides": Side.choices, "modes": MODES, "palette": palette(),
         "articles": article_choices(), "max_rows": MAX_ROWS,
         "questions": _question_choices(user),
+        "variants": _variant_choices(variants),
         "findings": versions.has_findings(rule) if rule else False,
         "history": history,
         "condition_text": describe(rule.condition, metrics) if rule else "",
-        "empty_row": dict(EMPTY_ROW),
+        "methodologies": souvislosti.methodologies(rule.condition) if rule else [],
+        "genetics": genetics_state(rule, user) if rule else None,
+        "empty_row": dict(EMPTY_ROW), "max_window": MAX_WINDOW,
+    })
+
+
+def _variant_choices(variants: dict) -> list[dict]:
+    """Varianty panelu pro řádek „genotyp“: rsID, gen, oblast a známé genotypy (i jiný zápis)."""
+    return [{"rsid": v.rsid, "label": f"{v.gene} ({v.rsid})", "domain": v.domain.name,
+             "genotypes": ", ".join(v.genotype_label(g) for g in v.genotypes)}
+            for v in sorted(variants.values(), key=lambda v: (v.domain.name, v.gene))]
+
+
+def genetics_state(rule, user) -> dict | None:
+    """
+    Schválení garanty genetiky u pravidla s genotypem: dotčené oblasti a kdo je schválil,
+    za které oblasti může schvalovat tento uživatel, nepřípustné výroky v textech.
+    """
+    if rule is None or not souvislosti.uses_genetics(rule.condition):
+        return None
+    approvals = {a.get("oblast"): a for a in (rule.genetics_approvals or [])}
+    domains = []
+    for domain in souvislosti.domains_for(rule):
+        domains.append({"domain": domain, "approval": approvals.get(domain.code),
+                        "guarantors": [g.get_full_name() or g.get_username()
+                                       for g in domain.guarantors.all()]})
+    mine = souvislosti.can_approve(rule, user) if rule.is_current else []
+    return {"domains": domains, "mine": mine, "missing": souvislosti.missing_approvals(rule),
+            "forbidden": souvislosti.forbidden_problems(rule),
+            "own": souvislosti.own_approvals(rule, user),
+            "ready": souvislosti.genetics_ready(rule)}
+
+
+def _may_see_rule_genetics(user, rule) -> bool:
+    """Stránku schválení vidí správce, kdo pravidla upravuje, a garant dotčené oblasti."""
+    if access.manage(user) or setup.can_edit_sports(user):
+        return True
+    return any(d.guarantors.filter(pk=user.pk).exists() for d in souvislosti.domains_for(rule))
+
+
+@login_required
+def rule_genetics(request, pk):
+    """
+    Schválení pravidla s genotypem garantem genetické oblasti: co pravidlo spojuje, texty,
+    zdroje, kontrola nepřípustných výroků. Garant schvaluje za své oblasti (jen aktuální
+    verzi) a může schválení vzít zpět; nová verze pravidla schválení nemá.
+    """
+    user = request.user
+    rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk)
+    if not souvislosti.uses_genetics(rule.condition):
+        messages.info(request, "Pravidlo genotyp nečte – schválení garantem nepotřebuje.")
+        return (redirect("rule_edit", pk=pk) if setup.can_edit_sports(user)
+                else redirect("genetics_home"))
+    if not _may_see_rule_genetics(user, rule):
+        return _denied(request, "Schválení pravidla s genotypem vidí správce, metodik pravidel "
+                                "a garant dotčené genetické oblasti.")
+    if request.method == "POST":
+        action = request.POST.get("akce")
+        try:
+            if action == "schvalit":
+                done = souvislosti.approve(rule, user)
+                record(request, AuditLog.Action.UPDATE, rule, pravidlo=rule.code,
+                       verze=rule.version, schvaleni_genetiky=", ".join(d.name for d in done))
+                messages.success(request, "Schváleno za " + ", ".join(d.name for d in done)
+                                 + (". Pravidlo dává nálezy, je-li platné." if
+                                    souvislosti.genetics_ready(rule) else
+                                    ". Čeká ještě na garanty dalších oblastí."))
+            elif action == "zrusit":
+                removed = souvislosti.withdraw_approval(rule, user)
+                if removed:
+                    record(request, AuditLog.Action.UPDATE, rule, pravidlo=rule.code,
+                           verze=rule.version, schvaleni_genetiky_zruseno=removed)
+                    messages.info(request, "Schválení je zrušené – pravidlo nálezy nedává, dokud "
+                                           "ho garant znovu neschválí.")
+            else:
+                messages.error(request, "Neznámá akce.")
+        except souvislosti.ApprovalError as exc:
+            messages.error(request, str(exc))
+        return redirect("rule_genetics", pk=rule.pk)
+    metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user))}
+    return render(request, "rules/genetics.html", {
+        "rule": rule, "genetics": genetics_state(rule, user),
+        "condition_text": describe(rule.condition, metrics),
+        "methodologies": souvislosti.methodologies(rule.condition),
+        "links": list(rule.rule_articles.select_related("article")),
+        "may_edit": setup.can_edit_sports(user) and access.sport_allowed(
+            user, rule.applies_to_sport_id),
     })
 
 
@@ -632,14 +800,38 @@ def _qualifiers(entry) -> str:
     return f" ({', '.join(bits)})" if bits else ""
 
 
+def _genotype_reason(rule, context) -> str:
+    """Proč nesedí část „genotyp“ (jen pro účet s přístupem ke genetice); prázdné = sedí."""
+    from .steps import variant_label
+
+    genotypes = context["genotypes"]
+    if not genotypes:
+        return ("sportovec nemá platný souhlas s genetikou a vydanou genetickou zprávu – "
+                "genotyp se nečte")
+    for part in souvislosti.parts(rule.condition):
+        code = part.get("genotype")
+        if not code:
+            continue
+        row = genotypes.get(code)
+        if row is None:
+            return (f"genotyp {variant_label(code)} ve vydané genetické zprávě není (varianta bez "
+                    "schválené karty nebo bez výsledku)")
+        if row["genotyp"] not in (part.get("in") or []):
+            return (f"genotyp {variant_label(code)} je {row.get('genotyp_txt') or row['genotyp']}, "
+                    f"podmínka chce {' nebo '.join(part.get('in') or [])}")
+    return ""
+
+
 def why_not(rule, session, metrics: dict) -> str:
     """Proč pravidlo ten den nesedlo: neměřilo se, chybí minulé měření či norma, nebo hodnoty."""
     from apps.analytics.services import find_norm
 
     if rule.applies_to_sport_id and rule.applies_to_sport_id != session.subject.sport_id:
         return f"pravidlo platí jen pro sport {rule.applies_to_sport.name}"
-    context = engine.build_context(session)
+    context = engine.build_context(session, window_days=getattr(rule, "window_days", 0) or 0)
     codes, kinds = metric_codes(rule.condition), kinds_in(rule.condition)
+    if "genotype" in kinds and (reason := _genotype_reason(rule, context)):
+        return reason
     if "readiness" in kinds:
         state = context["readiness"]
         if state is None:
@@ -659,20 +851,25 @@ def why_not(rule, session, metrics: dict) -> str:
         return ("sportovec nemá výchozí měření starší než tento den – změna proti němu "
                 "se nepočítá")
     measured = {}
+    window = getattr(rule, "window_days", 0) or 0
     for key, entry in context["values"].items():
         if entry["metric"].code in codes:
             measured.setdefault(entry["metric"].code, []).append((key, entry))
     if "asymmetry" in kinds and not context["asymmetries"]:
         return "ten den nebyl žádný ukazatel měřený na obou stranách, asymetrie se nepočítá"
     if missing := [metrics[c].name if c in metrics else c for c in codes if c not in measured]:
+        if window:
+            return f"za posledních {window} dní se neměřil ukazatel " + ", ".join(missing)
         return "ten den se neměřil ukazatel " + ", ".join(missing)
     values = []
     for entries in measured.values():
         for _key, entry in entries:
             metric = entry["metric"]
             unit = unit_text(metric)
+            day = entry.get("date")
             values.append(f"{metric.name} {_cz(round(entry['value'], metric.decimals))}"
-                          f"{' ' + unit if unit else ''}{_qualifiers(entry)}")
+                          f"{' ' + unit if unit else ''}{_qualifiers(entry)}"
+                          + (f" ({day:%d. %m. %Y})" if window and day else ""))
     if "change" in kinds and not any(key in context["previous"]
                                      for entries in measured.values() for key, _ in entries):
         return "bez dřívějšího měření téhož ukazatele se změna nepočítá; naměřeno: " + "; ".join(values)
@@ -697,11 +894,15 @@ def _against_baseline(condition) -> bool:
 
 @login_required
 def rule_test(request, pk=None):
+    from apps.genetics.services import may_view_genotypes
+
     user = request.user
     if not setup.can_edit_sports(user):
         return _denied(request, "Zkoušku pravidel spouští správce nebo metodik sportu.")
     status = rule_status(user)
-    rule = None
+    # pravidlo s genotypem zkouší jen účet s přístupem ke genetice – i „sedí“ by genotyp prozradilo
+    sees_genetics = may_view_genotypes(user)
+    rule, skipped = None, []
     if pk:
         rule = next((r for r in status["rules"] if r.pk == int(pk)), None)
         if rule is None:
@@ -709,6 +910,9 @@ def rule_test(request, pk=None):
         rules = [] if rule.errors else [rule]
     else:
         rules = [r for r in status["active"] if not r.errors]
+    if not sees_genetics:
+        skipped = [r for r in rules if r.genetic]
+        rules = [r for r in rules if not r.genetic]
     metrics = {m.code: m for m in MetricDef.objects.filter(_shared(user))}
     sessions = list(TestSession.objects.for_user(user).select_related("subject", "subject__sport")
                     .order_by("-date", "-pk")[:SESSIONS])
@@ -716,14 +920,20 @@ def rule_test(request, pk=None):
     if rule is not None and rule.errors:
         messages.error(request, "Pravidlo má špatný zápis, zkouška neproběhne: "
                        + " ".join(rule.errors))
+    elif rule is not None and not rules:
+        pass                                  # pravidlo s genotypem bez přístupu ke genetice
     else:
         for session in sessions:
             findings = engine.evaluate_session(session, rules=rules, persist=False)
+            for finding in findings:          # co se sešlo – s datem každé hodnoty
+                finding.parts = [p for p in (finding.values or {}).get("_casti") or []
+                                 if isinstance(p, dict)]
+                finding.cross = bool((finding.values or {}).get("_souvislost"))
             hits += bool(findings)
             rows.append({"session": session, "subject": session.subject.display_for(user),
                          "findings": findings,
                          "why": why_not(rule, session, metrics) if rule and not findings else ""})
     return render(request, "rules/test.html", {
         "rule": rule, "rules": rules, "rows": rows, "hits": hits, "limit": SESSIONS,
-        "sessions": len(sessions),
+        "sessions": len(sessions), "skipped": skipped,
     })

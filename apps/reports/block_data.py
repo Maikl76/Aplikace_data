@@ -57,6 +57,9 @@ def highlights(report, context, volby) -> dict | None:
     worse = sorted((r for r in rows if r["verdict_kind"] == "worse"), key=lambda r: -_strength(r))
     serious = [f for f in context.get("findings", []) if f.severity in ("high", "medium")]
     mild = [f for f in context.get("findings", []) if f.severity not in ("high", "medium")]
+    # závažná souvislost mezi metodikami (vlastní kapitola) – jedna mezi hlavní zprávy
+    links = [c for c in context.get("connections") or []
+             if c["zavaznost"] in ("high", "medium") and not c.get("potlaceno")]
     goals = [g for g in context.get("goals", []) if g.status == "reached"]
     bests = [r for r in context.get("long_term", [])
              if (b := r["compare"].get("best")) and b.get("is_current")]
@@ -75,6 +78,8 @@ def highlights(report, context, volby) -> dict | None:
     for f in serious[:1]:
         if fresh(_finding_metric(f)):
             items.append({"druh": "pozor", "nadpis": "Pozor", "text": f.text})
+    for c in links[:1]:
+        items.append({"druh": "pozor", "nadpis": "Souvislost mezi metodikami", "text": c["text"]})
     for r in better[:1]:
         if fresh(r["metric"].code):
             items.append(_change_item(r, "zlepseni", "Zlepšení"))

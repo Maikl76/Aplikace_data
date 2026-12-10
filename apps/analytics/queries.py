@@ -183,6 +183,29 @@ def session_metric_values(session) -> dict:
     return out
 
 
+def window_metric_values(session, days: int) -> dict:
+    """
+    Poslední hodnota každého ukazatele (i s kvalifikátory) za ``days`` dní do testovacího
+    dne včetně – pro pravidla napříč metodikami (spiroergometrie v pondělí, síla ve středu).
+    Hodnota dne se počítá stejně jako v ``session_metric_values``; u každé je datum a den,
+    ze kterého je. Při stejném datu má přednost vyhodnocovaný den.
+    """
+    from datetime import timedelta
+
+    from apps.measurements.models import TestSession
+
+    since = session.date - timedelta(days=max(int(days), 0))
+    sessions = list(TestSession.objects.filter(subject_id=session.subject_id,
+                                               organization_id=session.organization_id,
+                                               date__gte=since, date__lte=session.date))
+    sessions.sort(key=lambda s: (s.date, s.pk == session.pk, s.pk))
+    out = {}
+    for day in sessions:
+        for key, entry in session_metric_values(day).items():
+            out[key] = {**entry, "date": day.date, "session_id": day.pk}
+    return out
+
+
 def previous_session_values(session, *, protocol=None) -> dict:
     """
     Poslední dřívější hodnota každé metriky (i s kvalifikátory), kvůli změně

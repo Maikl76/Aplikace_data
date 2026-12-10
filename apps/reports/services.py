@@ -28,7 +28,7 @@ from apps.analytics.services import NormIndex
 from apps.rules import engine, evidence
 from apps.subjects.models import Consent
 
-from . import adjust, blocks, narrative, results, svg
+from . import adjust, blocks, narrative, results, souvislosti, svg
 from .models import Audience, ModelTrial, Report, ReportDelivery, ReportSeries
 
 logger = logging.getLogger(__name__)
@@ -86,7 +86,9 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     findings = engine.evaluate_session(session)
     # nová verze převezme úpravy opravované zprávy (skryté a přeformulované nálezy…)
     adjustments = adjust.carry_over(supersedes)
-    shown = adjust.apply_findings(list(findings), adjustments)
+    # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+    shown = adjust.apply_findings(souvislosti.visible(findings, session.subject, audience),
+                                  adjustments)
     citations = evidence.report_citations(session, shown)
     # skladba dřív než text: model dostane fakta jen z bloků, které ve zprávě budou
     if supersedes is not None and supersedes.composition:
@@ -411,14 +413,20 @@ def report_context(report) -> dict:
         return period.context(report)
     session = report.session
     if report.snapshot:
-        findings, suppressed, recommendations, citations, warnings = _from_snapshot(
-            report.snapshot)
+        (findings, suppressed, recommendations, citations, warnings,
+         connections) = _from_snapshot(report.snapshot)
+        genetic_context = report.snapshot.get("genetic_context")
     else:
+        from apps.genetics import report as genetics_report
+
+        genetic_context = genetics_report.context_for_testing(report)
         findings = list(session.findings.select_related("rule").all()) if session else []
         findings.sort(key=engine.severity_order)
         for finding in findings:          # stejná pole jako snímek – jedna šablona
             finding.severity_label = finding.get_severity_display()
             finding.rule_code = finding.rule.code
+        # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+        findings = souvislosti.visible(findings, report.subject, report.audience)
         # úpravy zprávy: skryté nálezy pryč, přeformulované s novým zněním
         findings = adjust.apply_findings(findings, report.adjustments)
         citations = []
@@ -426,18 +434,18 @@ def report_context(report) -> dict:
             citations = evidence.shown_citations(
                 evidence.report_citations(session, findings, frozen=report.literature),
                 report.summary, report.custom_note)
+        # doporučení ze všech nálezů i souvislostí – v pořadí závažnosti, bez opakování
+        recommendation_items = adjust.recommendation_items(
+            [f for f in findings if not f.suppressed], report.adjustments)
+        recommendations = [item["text"] for item in recommendation_items]
+        # souvislosti mezi metodikami mají vlastní kapitolu (i s potlačeným doporučením)
+        findings, linked = souvislosti.split(findings)
+        connections = souvislosti.items(
+            linked, recommendation_items, citations,
+            genetic_number=(genetic_context or {}).get("cislo", ""))
         suppressed = [f for f in findings if f.suppressed]
         findings = [f for f in findings if not f.suppressed]
-        recommendation_items = adjust.recommendation_items(findings, report.adjustments)
-        recommendations = [item["text"] for item in recommendation_items]
         warnings = evidence.population_warnings(citations)
-
-    if report.snapshot:
-        genetic_context = report.snapshot.get("genetic_context")
-    else:
-        from apps.genetics import report as genetics_report
-
-        genetic_context = genetics_report.context_for_testing(report)
     context = {
         "report": report,
         "session": session,
@@ -448,6 +456,9 @@ def report_context(report) -> dict:
         "age": report.subject.age_on(session.date) if session else report.subject.age,
         "findings": findings,
         "suppressed": suppressed,
+        # souvislosti mezi metodikami: co se sešlo, co z toho plyne, další krok, zdroje
+        "connections": connections,
+        "measurement_note": _measurement_note(),
         "recommendations": recommendations,
         # u konceptu s klíči pro úpravu (režim úprav v náhledu); vydaná zpráva je nemá
         "recommendation_items": (recommendation_items if not report.snapshot
@@ -532,6 +543,13 @@ def report_context(report) -> dict:
     return context
 
 
+def _measurement_note() -> str:
+    """„Měření má přednost před genotypem…“ – u souvislosti s genetikou, jako v genetické zprávě."""
+    from apps.genetics.report import MEASUREMENT_NOTE
+
+    return MEASUREMENT_NOTE
+
+
 def _metric_texts(report, blocks) -> list[tuple[str, str]]:
     """
     Co klíčové ukazatele znamenají – pro sportovce, nebo pro trenéra; lékaři nic.
@@ -560,6 +578,8 @@ def _snapshot(context: dict) -> dict:
                       for c in context["citations"]],
         "population_warnings": list(context["population_warnings"]),
         "genetic_context": context.get("genetic_context"),
+        # položky kapitoly Souvislosti mezi metodikami (JSON už jsou)
+        "connections": list(context.get("connections") or []),
     }
 
 
@@ -569,7 +589,8 @@ def _from_snapshot(snapshot: dict) -> tuple:
     findings = [SimpleNamespace(**f) for f in snapshot.get("findings", [])]
     suppressed = [SimpleNamespace(**f) for f in snapshot.get("suppressed", [])]
     return (findings, suppressed, list(snapshot.get("recommendations", [])),
-            list(snapshot.get("citations", [])), list(snapshot.get("population_warnings", [])))
+            list(snapshot.get("citations", [])), list(snapshot.get("population_warnings", [])),
+            list(snapshot.get("connections", [])))
 
 
 def subject_name(report) -> str:
@@ -645,6 +666,11 @@ def release(report, *, user) -> Report:
         from apps.genetics import report as genetics_report
 
         genetics_report.check_release(report)
+    elif problems := souvislosti.text_problems(report):
+        raise ReportError(
+            "Zpráva má souvislost s genetikou a text obsahuje nepřípustný výrok: „"
+            + "“, „".join(problems) + "“. Upravte souhrn, komentář nebo znění souvislosti "
+            "(stejná kontrola jako u genetické zprávy).")
 
     report.status = Report.Status.RELEASED
     report.released_at = timezone.now()
@@ -773,8 +799,21 @@ def _machine_readable(report, context: dict | None = None) -> dict:
         "vysledky": results.machine_readable(context["results"]),
         "nalezy": [
             {"pravidlo": f.rule_code, "verze_pravidla": f.rule_version,
-             "zavaznost": f.severity, "text": f.text, "hodnoty": f.values}
+             "zavaznost": f.severity, "text": f.text,
+             "hodnoty": {k: v for k, v in (f.values or {}).items() if not k.startswith("_")}}
             for f in context["findings"]
+        ],
+        # souvislosti mezi metodikami: co se sešlo (metodika, test, ukazatel, hodnota, datum),
+        # co z toho plyne, další krok a zdroje [n]
+        "souvislosti": [
+            {"pravidlo": c["pravidlo"], "verze_pravidla": c["verze"],
+             "zavaznost": c["zavaznost"], "genetika": c["genetika"],
+             "co_se_seslo": [{k: p.get(k, "") for k in ("metodika", "test", "co", "hodnota",
+                                                         "datum")} for p in c["casti"]],
+             "co_z_toho_plyne": c["text"], "dalsi_krok": c["doporuceni"],
+             **({"doporuceni_nevydano": c["duvod_potlaceni"]} if c.get("potlaceno") else {}),
+             "zdroje": c["zdroje"]}
+            for c in context.get("connections") or []
         ],
         "potlacene_nalezy": [
             {"pravidlo": f.rule_code, "text": f.text, "duvod": f.suppressed_reason}
@@ -954,7 +993,9 @@ def try_model(report, *, model: str | None, user) -> ModelTrial:
         trial.model = trial.model or "(výchozí)"
     else:
         trial.model, trial.text = draft.model, draft.text
-        trial.seconds, trial.problems = draft.seconds, draft.problems
+        trial.seconds = draft.seconds
+        trial.problems = draft.problems + [f"nepřípustný výrok „{hit}“"
+                                           for hit in draft.forbidden]
     trial.save()
     return trial
 

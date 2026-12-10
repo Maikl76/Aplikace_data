@@ -183,6 +183,12 @@ register(BlockType(
     "Nálezy z pravidel laboratoře a nálezy bez doporučení (kontraindikace).",
     _t("nalezy"), mandatory=WITH_REASON))
 register(BlockType(
+    "souvislosti", "Souvislosti mezi metodikami", "Hodnocení",
+    "Nálezy pravidel, která spojují výsledky různých metodik (spiroergometrie, síla, "
+    "dotazník, genotyp): co se sešlo, co z toho plyne, další krok a zdroje. Souvislost "
+    "s genetikou jen pro čtenáře, který smí genetiku (sportovec, lékař se souhlasem).",
+    _t("souvislosti"), mandatory=WITH_REASON))
+register(BlockType(
     "doporuceni", "Doporučení", "Hodnocení",
     "Doporučení z pravidel, komentář diagnostika a plnění doporučení z minulé zprávy.",
     _t("doporuceni"), mandatory=WITH_REASON,
@@ -345,8 +351,8 @@ CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skup
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
-    TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "doporuceni",
-              "genetika", "citace", "dolozka"),
+    TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "souvislosti",
+              "doporuceni", "genetika", "citace", "dolozka"),
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
              "obdobi_cile", "obdobi_doporuceni", "dolozka"),
@@ -380,14 +386,16 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
             ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
             ("postava", {"asymetrie_tabulka": False}),
-            "nalezy", "doporuceni", ("akcni_plan", {"minula": False}), "jak_test_probiha",
+            "nalezy", "souvislosti", "doporuceni", ("akcni_plan", {"minula": False}),
+            "jak_test_probiha",
             "qr", "citace", "dolozka")),
         ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
             "hlavicka", "hlavni_zpravy", "souhrn", "profil", "pripravenost", "vysledky",
-            "vyvoj", "postava", "skupina", "nalezy", "doporuceni", "akcni_plan", "qr",
+            "vyvoj", "postava", "skupina", "nalezy", "souvislosti", "doporuceni", "akcni_plan",
+            "qr",
             "citace", "dolozka")),
         ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
-            "hlavicka", "souhrn", "nalezy", "doporuceni",
+            "hlavicka", "souhrn", "nalezy", "souvislosti", "doporuceni",
             ("vysledky", {"co_znamenaji": False}), "kvalita",
             "vyvoj", "postava", "pripravenost", "genetika", "citace", "dolozka")),
     ]
@@ -571,6 +579,8 @@ def has_content(key: str, context: dict) -> bool:
     """Má blok ve zprávě obsah? Prázdný povinný blok jde vypnout i bez důvodu."""
     if key == "nalezy":
         return bool(context.get("findings") or context.get("suppressed"))
+    if key == "souvislosti":
+        return bool(context.get("connections"))
     if key == "doporuceni":
         return bool(context.get("recommendations"))
     if key == "genetika":
@@ -593,7 +603,7 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
-SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan"}
+SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti"}
 
 
 def _data_functions() -> dict:
@@ -621,6 +631,9 @@ EMPTY_NOTES = {
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
+    "souvislosti": "U tohoto dne nesedí žádné pravidlo, které spojuje víc metodik (souvislost "
+                   "s genetikou jen ve zprávě pro sportovce nebo lékaře s vydanou genetickou "
+                   "zprávou a souhlasem).",
 }
 
 
@@ -792,6 +805,8 @@ def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) ->
 
     if "nalezy" not in on:
         drop("nalezy", "nalezy_bez_doporuceni")
+    if "souvislosti" not in on:
+        drop("souvislosti")
     plan = on.get("akcni_plan")
     if "doporuceni" not in on:
         drop("doporuceni_z_pravidel", "doporuceni_z_minula")
@@ -862,6 +877,10 @@ def facts_signature(composition, kind: str = TESTING) -> str:
     plan = on.get("akcni_plan")
     if plan is not None and int(plan["volby"].get("tydnu") or 0):
         extra.append(f"dalsi_testovani:{plan['volby']['tydnu']}")
+    # souvislosti mezi metodikami: otisk se mění jen skrytím bloku – zapnutý (výchozí)
+    # blok nechá otisk konceptů z doby před ním beze změny
+    if kind == TESTING and "souvislosti" not in on:
+        extra.append("bez_souvislosti")
     raw = json.dumps([kept, extra], ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 

@@ -29,10 +29,12 @@ def build(session, findings, citations, *, audience=None, composition=None,
     o ní nic nenapíše (blocks.filter_facts). S ``adjustments`` (úpravy zprávy)
     bez skrytých nálezů, doporučení a ukazatelů a s přeformulovaným zněním.
     """
-    from . import adjust, blocks
+    from . import adjust, blocks, souvislosti
     from .models import Audience
 
     findings = adjust.apply_findings(findings, adjustments)
+    # souvislosti mezi metodikami mají vlastní kapitolu i vlastní fakta (bez genotypu)
+    regular = [f for f in findings if not souvislosti.is_connection(f)]
 
     subject = session.subject
     facts = {
@@ -49,12 +51,17 @@ def build(session, findings, citations, *, audience=None, composition=None,
         "protokoly": sorted({run.protocol.name for run in session.protocol_runs.all()}),
         "nalezy": [
             {"zavaznost": f.get_severity_display().lower(), "text": f.text}
-            for f in findings if not f.suppressed
+            for f in regular if not f.suppressed
         ],
         "nalezy_bez_doporuceni": [
             {"text": f.text, "duvod": f.suppressed_reason}
             for f in findings if f.suppressed
         ],
+    }
+    # jen když nějaké jsou – fakta (a otisk souhrnu) zpráv bez souvislostí se nemění
+    if linked := souvislosti.facts(findings, adjustments):
+        facts["souvislosti"] = linked
+    facts |= {
         "doporuceni_z_pravidel": narrative.recommendations(findings, adjustments),
         "klicove_metriky": _key_metrics(session),
         "cile": _goals(session),

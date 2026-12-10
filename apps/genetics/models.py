@@ -508,7 +508,7 @@ class ContextScenario(models.Model):
             from apps.rules.engine import RuleError, validate_condition
 
             try:
-                validate_condition(self.condition,
+                validate_condition(self.condition, genotype=False,
                                    metrics=set(MetricDef.objects.values_list("code", flat=True)))
             except RuleError as exc:
                 errors["condition"] = str(exc)

@@ -71,7 +71,8 @@ def report_adjust(request, pk):
             try:
                 saved = adjust.save(report, kind=kind, key=key, action=what, text=form["text"],
                                     original=item["puvodni"], reason=form["duvod"],
-                                    label=item["nazev"], user=request.user)
+                                    label=item["nazev"], user=request.user,
+                                    genetic=bool(item.get("genetika")))
             except adjust.AdjustError as exc:
                 messages.error(request, str(exc))
             else:

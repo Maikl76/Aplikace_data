@@ -805,17 +805,27 @@ def context(report) -> dict:
     }
 
 
+def forbidden_hits(*texts) -> list[str]:
+    """
+    Nepřípustné výroky (globální a ze schválených karet) v textech. Stejná kontrola
+    platí pro zprávu z testování se souvislostí s genetikou (apps.reports.souvislosti).
+    """
+    haystacks = [h for h in (_norm(text) for text in texts) if h]
+    if not haystacks:
+        return []
+    statements = (ForbiddenStatement.objects.filter(card__isnull=True)
+                  | ForbiddenStatement.objects.filter(card__status="approved"))
+    problems = set()
+    for statement in statements:
+        needle = _norm(statement.text)
+        if needle and any(needle in haystack for haystack in haystacks):
+            problems.add(statement.text)
+    return sorted(problems)
+
+
 def text_problems(report) -> list[str]:
     """Nepřípustné výroky v textu, který napsal nebo upravil člověk."""
-    problems = []
-    for text in (report.summary, report.custom_note):
-        haystack = _norm(text)
-        if not haystack:
-            continue
-        statements = (ForbiddenStatement.objects.filter(card__isnull=True)
-                      | ForbiddenStatement.objects.filter(card__status="approved"))
-        problems += [s.text for s in statements if _norm(s.text) and _norm(s.text) in haystack]
-    return sorted(set(problems))
+    return forbidden_hits(report.summary, report.custom_note)
 
 
 def check_release(report) -> None:
@@ -894,18 +904,28 @@ def build_draft(sample, *, user, audience, supersedes=None, model=None) -> Repor
     return report
 
 
+def released_for(subject, audience):
+    """
+    Vydaná genetická zpráva, na kterou smí zpráva z měření pro tohoto čtenáře navázat:
+    jen pro sportovce nebo lékaře (trenér genetiku nedostává), jen s platným souhlasem
+    a jen zpráva pro téhož čtenáře (stejné karty, vzorek, dohledatelnost). Jinak None.
+    """
+    if audience not in AUDIENCES or not genetics.consent_state(subject).valid:
+        return None
+    genetic = (Report.objects.filter(subject=subject, kind=Report.Kind.GENETICS,
+                                     status=Report.Status.RELEASED, audience=audience)
+               .order_by("-released_at").first())
+    return genetic if genetic is not None and genetic.snapshot else None
+
+
 def context_for_testing(report) -> dict | None:
     """
     Souvislost s genetickým vyšetřením pro zprávu z měření: jen pro sportovce
     nebo lékaře, jen s platným souhlasem a jen z vydané genetické zprávy pro
     téhož čtenáře (stejné karty, stejný vzorek, stejná dohledatelnost).
     """
-    if report.audience not in AUDIENCES or not genetics.consent_state(report.subject).valid:
-        return None
-    genetic = (Report.objects.filter(subject=report.subject, kind=Report.Kind.GENETICS,
-                                     status=Report.Status.RELEASED, audience=report.audience)
-               .order_by("-released_at").first())
-    if genetic is None or not genetic.snapshot:
+    genetic = released_for(report.subject, report.audience)
+    if genetic is None:
         return None
     content = genetic.snapshot.get("genetika", {})
     return {

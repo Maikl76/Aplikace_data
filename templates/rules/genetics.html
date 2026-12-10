@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Schválení pravidla {{ rule.name }} – FTVS{% endblock %}
+{% block content %}
+<div class="mb-5 max-w-4xl">
+  <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>{% if may_edit %} · <a href="{% url 'rule_edit' rule.pk %}" class="text-sm link">Pravidlo ve formuláři</a>{% endif %}
+  <h1 class="text-2xl font-semibold mt-1">Pravidlo s genotypem: {{ rule.name }} <span class="text-muted font-normal text-base">v{{ rule.version }}</span></h1>
+  <p class="text-sm text-muted mt-1">Pravidlo laboratoře spojuje genotyp z vydané genetické zprávy s výsledky testování. Nálezy dává, až je <strong>platné</strong> (zapíná metodik pravidel) <strong>a</strong> tuto verzi schválí <strong>garant každé dotčené genetické oblasti</strong>. Garant ručí za to, že text odpovídá kartě varianty a nic nepřípustného netvrdí. Nová verze pravidla schválení nemá – posoudí se znovu.</p>
+</div>
+
+<section class="card p-5 mb-5 max-w-4xl">
+  <h2 class="card-title">Co pravidlo spojuje</h2>
+  <dl class="text-sm mt-2 grid gap-x-4 gap-y-2" style="grid-template-columns: max-content 1fr">
+    <dt class="text-muted">Metodiky</dt><dd>{{ methodologies|join:" + " }}</dd>
+    <dt class="text-muted">Podmínka</dt><dd>{{ condition_text }}</dd>
+    <dt class="text-muted">Časové okno</dt><dd>{% if rule.window_days %}poslední hodnota každého ukazatele za {{ rule.window_days }} dní{% else %}jen hodnoty testovacího dne{% endif %}; genotyp z poslední vydané genetické zprávy (jen s platným souhlasem)</dd>
+    <dt class="text-muted">Sport</dt><dd>{% if rule.applies_to_sport %}{{ rule.applies_to_sport.name }}{% else %}všechny sporty{% endif %} · {{ rule.get_severity_display|lower }}</dd>
+    <dt class="text-muted">Stav</dt><dd><span class="badge{% if rule.is_active %} badge-good{% elif rule.status == 'vyrazena' %} badge-warn{% endif %}">{{ rule.status_label }}</span>{% if not rule.is_current %} <span class="text-muted">– starší verze; schvaluje se aktuální</span>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="card p-5 mb-5 max-w-4xl">
+  <h2 class="card-title">Texty do zprávy</h2>
+  <p class="text-xs text-muted mt-1">Ve zprávě: co se sešlo (hodnoty s testem a datem, genotyp s genetickou zprávou a kartou) → <strong>co z toho plyne</strong> (text nálezu) → <strong>další krok</strong> (text doporučení) → zdroje. Pole ve složených závorkách doplní pravidlo z dat.</p>
+  <p class="text-sm mt-3"><span class="text-muted">Co z toho plyne:</span> {{ rule.finding_template }}</p>
+  <p class="text-sm mt-2"><span class="text-muted">Další krok:</span> {{ rule.recommendation_template|default:"—" }}</p>
+  {% for hit in genetics.forbidden %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--bad)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}Nepřípustný výrok „{{ hit }}“ – upravte text v pravidle, teprve pak jde schválit.</p>{% empty %}<p class="text-xs mt-2" style="color: var(--good)">Texty prošly kontrolou nepřípustných výroků (globálních i z karet).</p>{% endfor %}
+  <h3 class="text-sm font-medium mt-4">Zdroje</h3>
+  <ul class="text-sm list-disc pl-5 mt-1">{% for l in links %}<li>{{ l.article }}{% if l.relevance_note %} <span class="text-muted">– {{ l.relevance_note }}</span>{% endif %}</li>{% empty %}<li class="text-muted">Pravidlo nemá připojený článek.</li>{% endfor %}</ul>
+</section>
+
+<section class="card p-5 mb-5 max-w-4xl" id="schvaleni">
+  <h2 class="card-title">Schválení garanty {% if genetics.ready %}<span class="badge badge-good">schváleno</span>{% else %}<span class="badge badge-warn">čeká</span>{% endif %}</h2>
+  <ul class="text-sm mt-2 space-y-1">
+    {% for d in genetics.domains %}
+      <li>{% if d.approval %}{% icon "check" "w-4 h-4 inline" %}{% else %}<span class="text-muted">○</span>{% endif %} <strong>{{ d.domain.name }}</strong> –
+        {% if d.approval %}schválil(a) {{ d.approval.jmeno }} {{ d.approval.kdy|slice:":10" }}{% else %}čeká; garant: {{ d.guarantors|join:", "|default:"nikdo není nastaven" }}{% endif %}</li>
+    {% empty %}
+      <li style="color: var(--bad)">Varianta z podmínky v genetickém panelu není – pravidlo se nepoužije.</li>
+    {% endfor %}
+  </ul>
+  <div class="flex flex-wrap gap-2 mt-4">
+    {% if genetics.mine %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="akce" value="schvalit">
+        <button class="btn btn-primary"{% if genetics.forbidden %} disabled{% endif %}>{% icon "check" %}Schválit za {% for d in genetics.mine %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</button></form>
+    {% endif %}
+    {% if genetics.own %}
+      <form method="post" onsubmit="return confirm('Vzít schválení zpět? Pravidlo přestane dávat nálezy s genotypem.')">{% csrf_token %}<input type="hidden" name="akce" value="zrusit">
+        <button class="btn">Vzít schválení zpět</button></form>
+    {% endif %}
+    {% if not genetics.mine and not genetics.own %}<p class="text-sm text-muted">Schvaluje garant dotčené oblasti (Genetika → Oblasti a garanti).</p>{% endif %}
+  </div>
+</section>
+{% endblock %}

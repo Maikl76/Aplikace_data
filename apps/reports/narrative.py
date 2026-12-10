@@ -20,7 +20,7 @@ vystupují pod pseudonymem, ale zdravotní údaje to jsou pořád.
 import json
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
 
@@ -48,21 +48,28 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
     Souvislý text ze strukturovaných nálezů a klíčových výsledků – bez
     jazykového modelu. Doporučení v něm nejsou: zpráva je má ve vlastní části.
     """
+    from . import souvislosti
+
     if facts is None:
         from . import facts as facts_module
         facts = facts_module.build(session, findings, citations)
 
-    active = [f for f in findings if not f.suppressed]
+    regular, linked = souvislosti.split(findings)
+    active = [f for f in regular if not f.suppressed]
     suppressed = [f for f in findings if f.suppressed]
 
     parts = []
-    if not active and not suppressed:
+    if not active and not suppressed and not linked:
         parts.append(
             "Ve výsledcích testování nebyl nalezen žádný stav, který by podle "
             "platných pravidel vyžadoval doporučení."
         )
     elif active:
         parts.append("Zjištěné nálezy:\n" + "\n".join(f"• {f.text}" for f in active))
+    # souvislosti mezi metodikami – jen když jsou ve zprávě (fakta bez skrytého bloku)
+    if connections := facts.get("souvislosti"):
+        parts.append("Souvislosti mezi metodikami (podrobně v samostatné části zprávy):\n"
+                     + "\n".join(f"• {c['co_z_toho_plyne']}" for c in connections))
 
     # Souhrn vypíše jen skutečné změny; ostatní klíčové ukazatele shrne
     # jménem (bez počtu – číslo, které není ve faktech, by kontrola odmítla).
@@ -275,6 +282,8 @@ class Draft:
     seconds: float
     problems: list[str]
     attempts: int
+    # nepřípustné výroky (jen zpráva se souvislostí s genetikou – stejně jako genetická zpráva)
+    forbidden: list[str] = field(default_factory=list)
 
 
 def generate(session, findings, facts, *, audience, model=None, exclude_report=None,
@@ -293,23 +302,33 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
         {"role": "user", "content":
             "Fakta z testování:\n\n" + json.dumps(facts, ensure_ascii=False, indent=2)},
     ]
+    from . import souvislosti
+
     seconds = 0.0
     for attempt in (1, 2):
         reply = llm.chat(messages, model=model)
         seconds += reply.seconds
         problems = verify_numbers(reply.text, findings, facts)
-        if not problems or attempt == 2:
+        # souvislost s genetikou: žádný nepřípustný výrok (stejná kontrola jako genetická zpráva)
+        forbidden = souvislosti.forbidden(findings, reply.text)
+        if not (problems or forbidden) or attempt == 2:
             return Draft(text=reply.text, model=reply.model, seconds=seconds,
-                         problems=problems, attempts=attempt)
-        logger.warning("Model %s napsal čísla bez opory v datech: %s (pokus %s).",
-                       reply.model, problems, attempt)
+                         problems=problems, attempts=attempt, forbidden=forbidden)
+        logger.warning("Model %s napsal čísla bez opory v datech: %s, nepřípustné výroky: %s "
+                       "(pokus %s).", reply.model, problems, forbidden, attempt)
         # Malé modely občas něco dopočítají; napodruhé to obvykle opraví.
+        fixes = []
+        if problems:
+            fixes.append(f"Text obsahuje čísla, která ve faktech nejsou: {', '.join(problems)}. "
+                         "Použij jen čísla, která jsou ve faktech, přesně jak tam jsou. "
+                         "Nic nepočítej.")
+        if forbidden:
+            fixes.append("Text obsahuje nepřípustný výrok o genetice: „"
+                         + "“, „".join(forbidden) + "“. Tento výrok ani jeho obdobu nepoužij; "
+                         "měření má přednost před genotypem.")
         messages = messages + [
             {"role": "assistant", "content": reply.text},
-            {"role": "user", "content":
-                f"Text obsahuje čísla, která ve faktech nejsou: {', '.join(problems)}. "
-                "Napiš ho znovu a použij jen čísla, která jsou ve faktech, "
-                "přesně jak tam jsou. Nic nepočítej."},
+            {"role": "user", "content": " ".join(fixes) + " Napiš text znovu."},
         ]
     raise AssertionError("nedosažitelné")
 
@@ -339,13 +358,16 @@ def compose_report(session, findings, citations, *, audience=None, model=None,
         logger.warning("Model se pro %s nepoužil: %s", session.subject.code, exc)
         return Composition(text=fallback, source="šablona", facts=facts,
                            note=f"Jazykový model se nepoužil: {exc}")
-    if not draft.problems:
+    if not draft.problems and not draft.forbidden:
         return Composition(
             text=draft.text, source=draft.model, facts=facts,
             note=(f"Text sestavil model {draft.model} za {draft.seconds:.0f} s"
                   + (" (na druhý pokus)." if draft.attempts == 2 else ".")),
         )
-    reason = f"obsahoval čísla, která v datech nejsou ({', '.join(draft.problems[:5])})"
+    if draft.forbidden:
+        reason = "obsahoval nepřípustný výrok o genetice („" + "“, „".join(draft.forbidden) + "“)"
+    else:
+        reason = f"obsahoval čísla, která v datech nejsou ({', '.join(draft.problems[:5])})"
     return Composition(
         text=fallback, source="šablona", facts=facts,
         note=f"Text od modelu {draft.model} byl odmítnut: {reason}. Použita šablona.",

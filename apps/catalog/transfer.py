@@ -246,6 +246,9 @@ def export_catalog() -> dict:
         "pravidla": [
             {
                 "organizace": _org(r), "sport": _sport(r.applies_to_sport), **_plain(r),
+                # schválení garanty genetiky: oblast, jméno a kdy – účet se mezi instalacemi liší
+                "genetics_approvals": [{k: v for k, v in a.items() if k != "kdo"}
+                                       for a in (r.genetics_approvals or [])],
                 "nahrazena": r.replaced_by.version if r.replaced_by_id else None,
                 "clanky": [
                     {"clanek": _article_key(ra.article), "relevance_note": ra.relevance_note}

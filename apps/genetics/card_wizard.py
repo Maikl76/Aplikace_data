@@ -324,7 +324,9 @@ def _context_kontext(card, request, original):
     metrics = _metrics(request.user)
     return {"scenarios": _scenario_rows(card, original, metrics), "triggers": _trigger_options(),
             "genotypes": _genotype_rows(card, None), "new_rows": range(1), "nsc_count": 1,
-            "metrics": [m for m in metrics.values() if m.is_active], "kinds": KIND_LABELS,
+            "metrics": [m for m in metrics.values() if m.is_active],
+            # scénář karty genotyp nečte – karta sama je výklad genotypu
+            "kinds": [k for k in KIND_LABELS if k[0] != "genotype"],
             "operators": list(OPERATORS), "sides": Side.choices,
             "modes": [c for c in Mode.choices if c[0]], "empty_cond": dict(EMPTY_ROW)}
 
@@ -545,7 +547,7 @@ def _condition_from_post(post, prefix, codes) -> tuple[dict | None, str]:
     if errors:
         return None, " ".join(e.removeprefix("Podmínka 1: ") for e in errors)
     try:
-        validate_condition(condition, metrics=codes)
+        validate_condition(condition, metrics=codes, genotype=False)
     except RuleError as exc:
         return None, str(exc)
     return condition, ""
