@@ -44,6 +44,29 @@ a upozorní třeba na účet bez sportu. Sekce *Jen správce* vyjmenuje, co se
 nezapíná. Dole je **historie změn přístupu** (kdy, kdo, co) z auditu.
 Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 
+## Heslo, vypnutí a smazání účtu
+
+- **Heslo** si kolega poprvé nastaví z jednorázového odkazu od správce
+  (*Kolegové → Odkaz*; tentýž odkaz slouží jako zapomenuté heslo). Později
+  ho změní sám v **Můj účet** (ikona klíče vlevo dole u jména): staré heslo
+  a nové dvakrát, stejná pravidla délky a síly jako u odkazu. Tohle
+  přihlášení zůstane, ostatní přihlášení účtu (jiný počítač, telefon) se
+  odhlásí. Sportovec a trenér mají totéž v portálu (*Účet*). Změna jde do
+  auditu (bez hesla).
+- **Vypnout** – účet se nepřihlásí, v Kolegové zůstane a jde zase zapnout.
+- **Smazat** (jen správce; ne vlastní účet a ne superuživatele) – účet se
+  nepřihlásí a zmizí z Kolegů i ze všech výběrů (garanti, metodici, trenéři
+  pro sdílení…). Co se stane s ním samotným, záleží na historii:
+  - účet, který v aplikaci **nic neudělal** (třeba založený omylem), zmizí
+    z databáze **celý**;
+  - účet **s historií** (záznamy auditu, měření, zprávy, rozhodnutí,
+    sdílení) přijde o přihlašovací jméno (uvolní se pro nový účet), e-mail,
+    heslo, oprávnění i členství; trenérovi se odvolají sdílení. Zůstane jen
+    **jméno**, aby historie dál řekla, kdo co udělal – v auditu a u zpráv
+    jako „Jan Novák (smazaný účet)“. Vydané zprávy se nemění.
+
+  Smazání je nevratné a zapíše se do auditu (kdo, koho, co v historii zůstalo).
+
 ## Výchozí šablony
 
 | | Správce | Laborant | Metodik | Výzkumník |
@@ -232,3 +255,14 @@ ostatní ukázkové účty.
   jeho testovacím dnem, provedením testu a zprávou a hlídá, že sportovec
   jiného sportu není k vidění na žádné z nich – a
   `tests/test_genetika_kdo_upravuje.py` (genové karty, jen správce, panel).
+- Účty kolegů `apps/core/colleagues.py`: `create_colleague`, odkaz na heslo
+  (`password_link_token`), smazání `delete_colleague` – `history_of(user)`
+  (počty přímých odkazů na účet ze všech tabulek, i vazeb bez zpětného názvu;
+  vlastní přístup, skupiny a členství se nepočítají) rozhodne mezi smazáním
+  řádku a vyprázdněním účtu
+  (`User.deleted_at`, přihlašovací jméno `smazany-<id>`, `str(user)` =
+  „jméno (smazaný účet)“; migrace `core/0012_smazany_ucet`). Kolegové
+  a výběry smazané účty nenabízejí (`deleted_at__isnull=True`, `is_active`).
+  Můj účet `core.views.my_account` (`/ucet/`, Djangův `PasswordChangeForm`,
+  `update_session_auth_hash`); adresy `/ucet/` smí zapisovat každá role
+  (`WRITE_ALLOWED_PREFIXES`). Testy `tests/test_kolegove_ucty.py`.

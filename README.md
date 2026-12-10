@@ -194,7 +194,10 @@ Zadávací obrazovka pro ten test vznikne sama — nic se neprogramuje.
 příjmení, role → vznikne účet bez hesla a jednorázový odkaz (platí 7 dní),
 kterým si kolega heslo nastaví sám. Odkaz mu správce předá jakkoli,
 poštovní server není potřeba; *Odkaz na heslo* u účtu slouží i jako
-„zapomenuté heslo“. Skupina oprávnění se přiřadí podle role sama
+„zapomenuté heslo“. Heslo si pak každý změní sám v *Můj účet* (ikona klíče
+vlevo dole). Účet jde *Vypnout*, nebo *Smazat* – účet bez historie zmizí
+celý, u účtu s historií zůstane jen jméno v historii (kdo měřil, vydal
+zprávu). Skupina oprávnění se přiřadí podle role sama
 (administrace → *Uživatelé* je pro pokročilé, jen pro správce):
 
 Role je šablona: skutečný přístup (na které sporty účet vidí, zda vidí

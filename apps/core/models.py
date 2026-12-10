@@ -84,10 +84,22 @@ class User(AbstractUser):
         null=True, blank=True, related_name="users",
     )
     role = models.CharField("role", max_length=20, choices=Role.choices, default=Role.LAB)
+    # Smazaný účet s historií (colleagues.delete_colleague): nepřihlásí se, nemá přihlašovací
+    # jméno, e-mail ani oprávnění; zůstává jen jméno, aby historie řekla, kdo co udělal.
+    deleted_at = models.DateTimeField("účet smazán", null=True, blank=True)
 
     class Meta:
         verbose_name = "uživatel"
         verbose_name_plural = "uživatelé"
+
+    def __str__(self):
+        if self.deleted_at:
+            return f"{self.get_full_name() or 'účet'} (smazaný účet)"
+        return super().__str__()
+
+    @property
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None
 
     @property
     def sees_identity(self) -> bool:

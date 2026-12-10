@@ -5,7 +5,7 @@
 <div class="mb-4 flex flex-wrap items-end gap-3">
   <div class="flex-1 min-w-0">
     <h1 class="text-2xl font-semibold">Kolegové</h1>
-    <p class="text-sm text-muted mt-1 max-w-3xl">Každý kolega má vlastní účet s rolí. Tabulka ukazuje po oblastech, <strong>na co kdo vidí a co smí</strong>; změníte to tlačítkem <strong>Přístup</strong>. Heslo si kolega nastaví sám z jednorázového odkazu – poštovní server není potřeba.</p>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Každý kolega má vlastní účet s rolí. Tabulka ukazuje po oblastech, <strong>na co kdo vidí a co smí</strong>; změníte to tlačítkem <strong>Přístup</strong>. Heslo si kolega nastaví sám z jednorázového odkazu – poštovní server není potřeba – a později ho změní v <strong>Můj účet</strong> (klíč vlevo dole). <strong>Smazat</strong> odstraní účet: kdo v aplikaci nic neudělal, zmizí celý; u účtu s historií zůstane jen jméno v historii (kdo měřil, vydal zprávu…).</p>
   </div>
   <a href="#novy-ucet" class="btn btn-primary" onclick="document.getElementById('novy-ucet').open = true">{% icon "plus" %}Nový účet</a>
 </div>
@@ -50,18 +50,25 @@
             {% endif %}
           {% endwith %}
           <td>{% if not u.is_active %}<span class="badge">vypnutý</span>{% elif not u.has_usable_password %}<span class="badge badge-warn">čeká na heslo</span>{% elif u.last_login %}<span class="text-xs text-muted whitespace-nowrap">naposledy {{ u.last_login|date:"d.m.Y" }}</span>{% else %}<span class="text-xs text-muted">zatím nepřihlášen</span>{% endif %}</td>
-          <td class="text-right whitespace-nowrap">
+          <td class="text-right">
+            {# akce se zalamují pod sebe – tabulka je široká a tlačítka nesmí utéct za okraj #}
+            <div class="flex flex-wrap justify-end gap-1 min-w-[12rem]">
             {% if u.pk != user.pk %}
               {% if u.role != "coach" %}<a href="{% url 'colleague_access' u.pk %}" class="btn btn-sm{% if not u.pristup_potvrzen and u.is_active %} btn-primary{% endif %}" title="Na co vidí a co smí">Přístup</a>{% endif %}
-              <form method="post" class="inline-flex gap-1">{% csrf_token %}<input type="hidden" name="ucet" value="{{ u.pk }}">
+              <form method="post" class="flex flex-wrap justify-end gap-1">{% csrf_token %}<input type="hidden" name="ucet" value="{{ u.pk }}">
                 {% if u.is_active %}
                   <button name="akce" value="odkaz" class="btn btn-sm" title="Nový jednorázový odkaz pro nastavení hesla – i když kolega heslo zapomněl">Odkaz</button>
                   <button name="akce" value="vypnout" class="btn btn-sm" onclick="return confirm('Vypnout účet {{ u.get_username|escapejs }}? Data zůstanou, jen se nepřihlásí.')">Vypnout</button>
                 {% else %}
                   <button name="akce" value="zapnout" class="btn btn-sm">Zapnout</button>
                 {% endif %}
+                {% if not u.is_superuser %}
+                  <button name="akce" value="smazat" class="btn btn-sm btn-smazat" title="Smazat účet – nepřihlásí se a zmizí z Kolegů; jméno zůstane jen v historii, pokud účet něco dělal"
+                          onclick="return confirm('Smazat účet {{ u.get_full_name|default:u.get_username|escapejs }} ({{ u.get_username|escapejs }})?\n\nÚčet se už nepřihlásí a zmizí z Kolegů i ze všech výběrů; uvolní se přihlašovací jméno, smaže e-mail, heslo i oprávnění. Pokud v aplikaci něco dělal (měření, zprávy, audit), jeho jméno zůstane v historii. Smazání nejde vrátit.')">{% icon "trash" %}Smazat</button>
+                {% endif %}
               </form>
-            {% else %}{% if u.role != "coach" %}<a href="{% url 'colleague_access' u.pk %}" class="btn btn-sm">Přístup</a> {% endif %}<span class="text-xs text-muted">vy</span>{% endif %}
+            {% else %}{% if u.role != "coach" %}<a href="{% url 'colleague_access' u.pk %}" class="btn btn-sm">Přístup</a> {% endif %}<span class="text-xs text-muted self-center">vy</span>{% endif %}
+            </div>
           </td>
         </tr>
       {% empty %}<tr><td colspan="{{ span|add:3 }}" class="text-muted py-6">Zatím žádný účet.</td></tr>{% endfor %}

@@ -668,3 +668,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 /* oprava hodnoty ze zprávy: řádek ukazatele, na který vedl odkaz „opravit hodnotu“ */
 tr[id^="u-"] { scroll-margin-top: 6rem; }
 tr.oprava-radek > td { background: var(--warn-soft); }
+
+/* Kolegové: smazání účtu – nevratné, proto barvou odlišené od Vypnout */
+.btn-smazat { color: var(--bad); }
+.btn-smazat:hover { background: var(--bad-soft); border-color: var(--bad); }

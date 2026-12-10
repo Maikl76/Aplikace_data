@@ -3,13 +3,20 @@
 si kolega nastaví heslo. E‑mail není potřeba – odkaz předá správce sám.
 Odkaz nese kousek otisku hesla, takže po nastavení hesla přestane platit;
 stejný odkaz slouží i jako „zapomenuté heslo“ bez poštovního serveru.
+
+Smazání účtu (``delete_colleague``): účet, který v aplikaci nic neudělal, zmizí
+z databáze celý. Účet s historií (audit, měření, zprávy, rozhodnutí) se vyprázdní –
+nepřihlásí se, uvolní přihlašovací jméno, nemá e-mail, heslo ani oprávnění a zmizí
+ze seznamů; zůstane jen jméno, aby historie dál řekla, kdo co udělal.
 """
 
 import re
 import unicodedata
+from collections import Counter
 
 from django.core import signing
 from django.db import transaction
+from django.utils import timezone
 
 from . import access
 from .models import Role, User
@@ -85,3 +92,80 @@ def user_from_password_link(token: str):
 def set_password(user, password: str) -> None:
     user.set_password(password)
     user.save(update_fields=["password"])
+
+
+# ---------------------------------------------------------------------------
+# Smazání účtu
+# ---------------------------------------------------------------------------
+
+DELETED_PREFIX = "smazany-"
+
+
+def history_of(user) -> list[str]:
+    """
+    Co na účet v aplikaci přímo odkazuje – záznamy auditu, měření, zprávy, rozhodnutí,
+    sdílení… („audit: 12“). Prázdné = účet nic neudělal. Přístup účtu, skupiny
+    a členství (garant, metodik oblasti) historie nejsou. Jen počty (count), ne načtení
+    záznamů – i u účtu s desítkami tisíc záznamů auditu je to hned.
+    """
+    from .models import Access
+
+    found = Counter()
+    for rel in User._meta.get_fields(include_hidden=True):
+        if not (rel.auto_created and not rel.concrete and (rel.one_to_one or rel.one_to_many)):
+            continue
+        model = rel.related_model
+        # vlastní přístup účtu a vazby M2M (členství) historie nejsou; cizí přístup, který
+        # účet naposledy nastavil (Access.updated_by), ano
+        if (model is Access and rel.field.name == "user") or model._meta.auto_created:
+            continue
+        if count := model._base_manager.filter(**{rel.field.name: user}).count():
+            found[str(model._meta.verbose_name_plural)] += count
+    return [f"{name}: {count}" for name, count in sorted(found.items())]
+
+
+@transaction.atomic
+def delete_colleague(user, *, by) -> dict:
+    """
+    Smaže účet kolegy (i trenéra). Bez historie zmizí celý; s historií se vyprázdní
+    a zůstane jen jméno pro historii („Jan Novák (smazaný účet)“). Vlastní účet ani
+    účet správce serveru (superuživatel) se tady nemaže. Vrací údaje pro audit.
+    """
+    from apps.subjects.models import Sharing
+
+    from .models import Access
+
+    if user.pk == by.pk:
+        raise ColleagueError("Vlastní účet tady smazat nejde.")
+    if user.is_superuser:
+        raise ColleagueError("Účet s plnými právy správy serveru se v aplikaci nemaže.")
+    if user.role not in COLLEAGUE_ROLES or user.is_deleted:
+        raise ColleagueError("Tenhle účet se tady mazat nedá.")
+    info = {"pk": user.pk, "kolega": user.get_username(), "jmeno": user.get_full_name(),
+            "role": user.role}
+    history = history_of(user)
+    if not history:
+        user.delete()
+        return {**info, "smazano": "celý účet (v aplikaci nic neudělal)", "historie": []}
+
+    now = timezone.now()
+    # trenér: sportovci, kteří s ním sdíleli výsledky, to v portálu uvidí jako odvolané
+    revoked = (Sharing.objects.filter(coach=user, status__in=(Sharing.Status.ACTIVE,
+                                                               Sharing.Status.REQUESTED))
+               .update(status=Sharing.Status.REVOKED, decided_by=by, decided_at=now,
+                       note="Účet trenéra smazán v laboratoři."))
+    Access.objects.filter(user=user).delete()
+    for field in User._meta.many_to_many:              # skupiny a jednotlivá oprávnění
+        getattr(user, field.name).clear()
+    for rel in User._meta.related_objects:             # garant, metodik oblasti…
+        if rel.many_to_many:
+            getattr(user, rel.get_accessor_name()).clear()
+    user.username = f"{DELETED_PREFIX}{user.pk}"
+    user.email = ""
+    user.set_unusable_password()
+    user.is_active = user.is_staff = False
+    user.deleted_at = now
+    user.save()
+    return {**info, "smazano": "účet vyprázdněn, jméno zůstává v historii",
+            "historie": history[:20], "sdileni_odvolano": revoked}
+

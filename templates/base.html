@@ -111,6 +111,10 @@
           <span class="block text-sm font-medium truncate">{{ user.get_full_name|default:user.get_username }}</span>
           <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
         </span>
+        {# Můj účet (změna hesla) – sportovec a trenér mají Účet v portálu #}
+        <a href="{% if portal %}{% url 'portal_account' %}{% else %}{% url 'my_account' %}{% endif %}" class="text-muted hover:opacity-80" title="Můj účet – změna hesla" aria-label="Můj účet – změna hesla">
+          {% icon "key" "w-5 h-5" %}
+        </a>
         <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <button type="submit" class="text-muted hover:opacity-80" title="Odhlásit">

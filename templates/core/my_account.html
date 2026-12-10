@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Můj účet – FTVS{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Můj účet</h1>
+  <p class="text-sm text-muted mt-1 max-w-2xl">Změna hesla k vlastnímu účtu. Po změně zůstanete přihlášení tady; jinde (jiný počítač, telefon) se účet odhlásí a přihlásí se už jen novým heslem.</p>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+  <form method="post" class="card p-5 space-y-4 lg:col-span-2 max-w-xl" data-jednou="Ukládám…">{% csrf_token %}
+    <h2 class="card-title">Změnit heslo</h2>
+    {% if form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+    {% for field in form %}
+      <label class="block"><span class="text-sm text-2">{{ field.label }}</span>{{ field }}
+        {% for error in field.errors %}<span class="block text-xs mt-1" style="color: var(--bad)">{{ error }}</span>{% endfor %}
+        {% if field.name == "new_password1" %}<span class="block text-xs text-muted mt-1">Aspoň {{ min_length }} znaků, ne jen čísla, ne běžné heslo a ne podobné jménu – stejná pravidla jako při nastavení hesla z odkazu.</span>{% endif %}
+      </label>
+    {% endfor %}
+    <button type="submit" class="btn btn-primary">{% icon "key" %}Změnit heslo</button>
+  </form>
+
+  <section class="card p-5 text-sm space-y-2">
+    <h2 class="card-title">Účet</h2>
+    <p><span class="text-muted">Jméno:</span> {{ user.get_full_name|default:"—" }}</p>
+    <p><span class="text-muted">Přihlašovací jméno:</span> <strong>{{ user.get_username }}</strong></p>
+    <p><span class="text-muted">Role:</span> {{ user.get_role_display }}</p>
+    {% if user.organization %}<p><span class="text-muted">Pracoviště:</span> {{ user.organization }}</p>{% endif %}
+    <p class="text-xs text-muted pt-2 border-t" style="border-color: var(--border)">Zapomenuté heslo? Požádejte správce o nový jednorázový odkaz (Kolegové → Odkaz). Jméno, roli a přístup mění správce.</p>
+  </section>
+</div>
+{% endblock %}

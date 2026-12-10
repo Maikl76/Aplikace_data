@@ -172,7 +172,8 @@ def colleagues(request):
         return render(request, "core/odepreno.html", {"duvod": "Účty kolegů spravuje správce."},
                       status=403)
     org = request.user.organization or default_organization()
-    people = User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES)
+    people = User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES,
+                                 deleted_at__isnull=True)
     form = ColleagueForm(request.POST if request.POST.get("akce") == "novy" else None)
     if request.method == "POST":
         action = request.POST.get("akce")
@@ -192,7 +193,23 @@ def colleagues(request):
         else:
             target = get_object_or_404(people, pk=request.POST.get("ucet"))
             if target.pk == request.user.pk:
-                messages.error(request, "Vlastní účet si nevypnete ani neresetujete tady.")
+                messages.error(request, "Vlastní účet si tady nevypnete, nesmažete ani "
+                                        "neresetujete – heslo změníte v Můj účet.")
+            elif action == "smazat":
+                try:
+                    info = service.delete_colleague(target, by=request.user)
+                except service.ColleagueError as exc:
+                    messages.error(request, str(exc))
+                else:
+                    record(request, AuditLog.Action.DELETE, User(pk=info.pop("pk")), **info)
+                    name = info["jmeno"] or info["kolega"]
+                    if info["historie"]:
+                        messages.success(request, f"Účet {name} je smazaný: nepřihlásí se a "
+                                                  f"z Kolegů zmizel. Jméno zůstává v historii "
+                                                  f"({'; '.join(info['historie'][:4])}).")
+                    else:
+                        messages.success(request, f"Účet {name} je smazaný celý – v aplikaci "
+                                                  "nic neudělal, nic po něm nezůstalo.")
             elif action == "odkaz":
                 request.session["odkaz_pro"] = target.pk
                 record(request, AuditLog.Action.UPDATE, target, kolega=target.get_username(),
@@ -257,7 +274,8 @@ def colleague_access(request, pk):
         return render(request, "core/odepreno.html", {"duvod": "Přístupy nastavuje správce."},
                       status=403)
     org = request.user.organization or default_organization()
-    target = get_object_or_404(User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES),
+    target = get_object_or_404(User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES,
+                                                   deleted_at__isnull=True),
                                pk=pk)
     if target.role == Role.COACH:
         messages.info(request, "Trenér má vlastní portál; na koho vidí, určuje sdílení potvrzené "
@@ -383,6 +401,45 @@ def colleague_access(request, pk):
         "admin_only": access.ADMIN_ONLY, "history": access.history(target),
         "data": data,
     })
+
+
+@login_required
+def my_account(request):
+    """
+    Můj účet: kdo jsem (jméno, přihlašovací jméno, role) a změna hesla – staré heslo
+    a nové dvakrát, stejná pravidla jako při nastavení z odkazu. Po změně zůstane
+    tohle přihlášení, ostatní přihlášení účtu (jiný počítač, telefon) se odhlásí.
+    Sportovec a trenér mají totéž v portálu (Účet).
+    """
+    from django.contrib import messages
+    from django.contrib.auth import update_session_auth_hash
+    from django.contrib.auth.forms import PasswordChangeForm
+    from django.shortcuts import redirect
+
+    from apps.core.audit import record
+    from apps.core.forms import FIELD_CSS
+    from apps.core.models import AuditLog, Role
+
+    if request.user.role in (Role.ATHLETE, Role.COACH):
+        return redirect("portal_account")
+    form = PasswordChangeForm(request.user, request.POST or None)
+    for name, field in form.fields.items():
+        field.widget.attrs.update({"class": FIELD_CSS, "autocomplete": (
+            "current-password" if name == "old_password" else "new-password")})
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        update_session_auth_hash(request, form.user)    # tohle přihlášení zůstane
+        record(request, AuditLog.Action.UPDATE, request.user,
+               kolega=request.user.get_username(), akce="heslo změněno v Můj účet")
+        messages.success(request, "Heslo je změněné. Ostatní přihlášení tohoto účtu se "
+                                  "odhlásila.")
+        return redirect("my_account")
+    from django.contrib.auth import password_validation
+
+    min_length = next((getattr(v, "min_length", 0) for v in
+                       password_validation.get_default_password_validators()
+                       if hasattr(v, "min_length")), 8)
+    return render(request, "core/my_account.html", {"form": form, "min_length": min_length})
 
 
 def password_setup(request, token):

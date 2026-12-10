@@ -12,6 +12,8 @@ urlpatterns = [
     path("ucet/prihlaseni/", auth_views.LoginView.as_view(
         template_name="registration/login.html", authentication_form=LoginForm), name="login"),
     path("ucet/odhlaseni/", auth_views.LogoutView.as_view(), name="logout"),
+    # Můj účet: změna vlastního hesla (laboratoř; sportovec a trenér mají Účet v portálu).
+    path("ucet/", core_views.my_account, name="my_account"),
     # Založení účtu sportovce nebo zákonného zástupce z pozvánky laboratoře.
     path("ucet/pozvanka/<str:token>/", portal_views.register, name="portal_register"),
     path("ucet/odkaz/", portal_views.email_link_request, name="email_link_request"),
