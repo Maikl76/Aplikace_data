@@ -234,6 +234,9 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     sportovce zakládat nesmí, kroky založení nedostane.
     """
     admin, _ = _user(org, Role.ADMIN, "spravce")
+    # sportovci jiného pracoviště se nepočítají – tohle pracoviště pořád nemá koho vybrat
+    Subject.objects.create(organization=Organization.objects.create(name="Jiné", short_name="jine"),
+                           code="JINE-0001")
     tour = _den_tour(admin)
     steps = tour["steps"]
     start = steps[tour["start"]]
@@ -265,7 +268,7 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     bez_jmen, _ = _user(org, Role.LAB, "bez-jmen", names=False)      # jméno by zadat nemohl
     assert _den_tour(bez_jmen)["steps"][0]["offer"] == ""
     # … a neaktivní sportovec se nepočítá (ve formuláři dne se nenabízí)
-    Subject.objects.update(is_active=False)
+    Subject.objects.filter(organization=org).update(is_active=False)
     assert _den_tour(admin)["start"] == 1
 
 
