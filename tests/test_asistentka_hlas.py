@@ -132,12 +132,17 @@ def test_knihovny_pro_hlas_jsou_volitelne():
     ("Asistentko, jak založím účet kolegovi?", {},
      {"kind": "question", "text": "Jak založím účet kolegovi?"}),
     ("Asistenko, k čemu je MDC?", {}, {"kind": "question", "text": "K čemu je MDC?"}),
+    ("Prosím tě asistentko, co teď?", {}, {"kind": "tab", "tab": "ted"}),
+    # přepis občas napíše jiný tvar – platí jen jako první slovo věty
+    ("Asistentka, další.", {"tour": True, "labels": CARD}, {"kind": "button", "label": "Další"}),
     ("Jak založím účet kolegovi?", {"addressed": True},
      {"kind": "question", "text": "Jak založím účet kolegovi?"}),
     # nadiktovaná otázka čeká: ano / zrušit i bez oslovení
     ("Ano.", {"pending": True}, {"kind": "confirm"}),
     ("Zrušit", {"pending": True}, {"kind": "cancel"}),
     ("Ne", {"pending": True}, {"kind": "cancel"}),
+    ("Asistentko, zrušit.", {"pending": True}, {"kind": "cancel"}),
+    ("Asistentko, odeslat.", {"pending": True}, {"kind": "confirm"}),
 ])
 def test_vyklad_toho_co_bylo_receno(text, situation, expected):
     result = voice.interpret(text, **situation)
@@ -156,6 +161,9 @@ def test_vyklad_toho_co_bylo_receno(text, situation, expected):
     ("Ano.", {}),
     ("Jak založím účet kolegovi?", {}),                                  # otázka bez oslovení
     ("Řekl jsem to včera té nové asistentce.", {}),                      # oslovení až ke konci věty
+    ("Naše asistentka má dovolenou do pátku.", {}),                      # mluví se o ní, ne k ní
+    ("To je asistentka trenéra.", {}),
+    ("Paní asistentka říkala, že přijde později.", {"tour": True, "labels": CARD}),
     ("", {}),
     ("…", {}),
 ])
@@ -240,6 +248,9 @@ def test_situace_z_prohlizece(org, local, monkeypatch):  # noqa: F811
     (_wav(width=1), "16 kHz"),
     (_wav(seconds=0.1), "moc krátká"),
     (_wav(seconds=voice.MAX_SECONDS + 1), "moc dlouhá"),
+    # poškozené soubory, na které knihovna wave odpovídá jinou výjimkou než wave.Error
+    (_wav()[:16] + (40).to_bytes(4, "little") + _wav()[20:], "není zvuk WAV"),          # lživá délka hlavičky
+    (_wav()[:36] + b"LIST" + (0xFFFFFF00).to_bytes(4, "little") + _wav()[36:], "není zvuk WAV"),
 ])
 def test_zvuk_musi_byt_to_co_posila_prohlizec(org, local, monkeypatch, audio, why):  # noqa: F811
     _, client = _user(org, Role.LAB, "laborant")
@@ -252,7 +263,28 @@ def test_zvuk_musi_byt_to_co_posila_prohlizec(org, local, monkeypatch, audio, wh
     assert not called                                             # k přepisu se vůbec nedostane
 
 
+def test_velka_nahravka_se_odmitne_driv_nez_se_zacne_cist(org, local, monkeypatch):  # noqa: F811
+    """Tělo větší než povolený úsek řeči se vůbec nečte – nedostane se ani do dočasného souboru."""
+    from django.core.files.uploadhandler import TemporaryFileUploadHandler
+
+    _, client = _user(org, Role.LAB, "laborant")
+    monkeypatch.setattr(voice, "transcribe", lambda samples: pytest.fail("k přepisu nesmí dojít"))
+    monkeypatch.setattr(TemporaryFileUploadHandler, "new_file",
+                        lambda *args, **kwargs: pytest.fail("nahrávka šla do dočasného souboru"))
+    upload = io.BytesIO(b"RIFF" + b"\x00" * (4 * 1024 * 1024))
+    upload.name = "rec.wav"
+    response = client.post(reverse("assistant_voice"), {"zvuk": upload})
+    assert response.status_code == 400 and "moc dlouhá" in response.json()["chyba"]
+    from django.conf import settings
+
+    # přijatý zvuk zůstává v paměti (větší soubory by Django odkládal na disk)
+    assert voice.MAX_BYTES + voice.FORM_OVERHEAD < settings.FILE_UPLOAD_MAX_MEMORY_SIZE
+
+
 def test_zvuk_se_cte_v_pameti():
+    assert len(voice.read_wav(_wav(seconds=0.5) + b"\x07")) == voice.RATE // 2      # useknutý vzorek navíc
+    odd = _wav(seconds=0.5)[:44 + voice.RATE - 1]                                   # data končí v půlce vzorku
+    assert len(voice.read_wav(odd)) == voice.RATE // 2 - 1
     samples = voice.read_wav(_wav(seconds=0.5))
     assert len(samples) == voice.RATE // 2 and str(samples.dtype) == "float32"
     assert abs(float(samples[0]) - 0x0201 / 32768) < 1e-6

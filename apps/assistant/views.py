@@ -144,6 +144,10 @@ def voice(request):
     if mode == "off":
         return JsonResponse({"chyba": "Hlas je vypnutý."}, status=404)
     if mode == "local":
+        # Větší tělo by Django při čtení odložil do dočasného souboru – nahrávka se ale
+        # nesmí dostat na disk ani na chvíli. Proto se odmítne dřív, než se začne číst.
+        if int(request.META.get("CONTENT_LENGTH") or 0) > voices.MAX_BYTES + voices.FORM_OVERHEAD:
+            return JsonResponse({"chyba": "Nahrávka chybí nebo je moc dlouhá."}, status=400)
         upload = request.FILES.get("zvuk")
         if upload is None or upload.size > voices.MAX_BYTES:
             return JsonResponse({"chyba": "Nahrávka chybí nebo je moc dlouhá."}, status=400)

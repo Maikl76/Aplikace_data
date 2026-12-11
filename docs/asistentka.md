@@ -13,6 +13,9 @@ a trenéra ji nemá. Je to **program, ne člověk** – a má to u sebe napsané
 
 **Asistentka sama nic nemění.** Radí a ukazuje; kliká vždy uživatel.
 
+Kde to pracoviště zapne, jde s asistentkou i **mluvit** – hlasem ovládat průvodce,
+nadiktovat otázku a nechat si kroky číst nahlas (část [Hlas](#hlas)).
+
 ## Co teď
 
 Asistentka nic nového nepočítá. Skládá kroky, které už jednotlivé části
@@ -142,6 +145,115 @@ jen prohlížeč, který se ptal. Správce má přehled *Dotazy asistentce* (odk
 v panelu v záložce Zeptat se): na co se lidé ptají, kde asistentka nevěděla
 a co nepomohlo.
 
+## Hlas
+
+S asistentkou jde mluvit: hlasem **ovládat průvodce**, **nadiktovat otázku** a nechat si
+kroky a odpovědi **číst nahlas**. Hlas je vypnutý, dokud ho pracoviště nezapne (níže);
+potom si ho každý zapíná sám tlačítkem *Zapnout hlas* v panelu asistentky. Asistentka
+dál nic nemění – povel jen zmáčkne tlačítko, které na kartě průvodce máte.
+
+### Jak se s ní mluví
+
+Mikrofon poslouchá stále, tlačítko se nedrží. Aby asistentka nereagovala na běžný hovor
+v laboratoři, platí tři pravidla:
+
+- na **oslovení** „Asistentko, …“ reaguje vždy;
+- když běží průvodce, stačí samotné **„další“**, **„zpět“**, **„přeskočit“**, **„ukončit“**
+  a „zopakuj“ – ale jen jako celá věta. „Další pokus bude lepší“ povel není;
+- všechno ostatní zahodí.
+
+| Řeknete | Stane se |
+|---|---|
+| „další“ · „zpět“ · „přeskočit“ · „ukončit“ | zmáčkne stejné tlačítko na kartě průvodce |
+| „zopakuj“ | přečte krok znovu |
+| popisek tlačítka na kartě, třeba „sportovec není v aplikaci“ | zmáčkne to tlačítko |
+| „Asistentko, proveď mě testovacím dnem“ (nastavením pracoviště, novým pravidlem, genovou kartou, importem) | spustí průvodce |
+| „Asistentko, co teď?“ | otevře záložku Co teď |
+| „Asistentko,“ a otázka vlastními slovy | otázka se ukáže v poli a po 6 s odešle; „zrušit“ ji zahodí, „ano“ odešle hned |
+| jen „Asistentko.“ | čeká: věta, kterou řeknete do 8 s, patří jí |
+| „Asistentko, nemluv“ · „Asistentko, čti nahlas“ | vypne · zapne čtení nahlas |
+| „Asistentko, zavři se“ · „Asistentko, otevři se“ | zavře · otevře panel |
+| „Asistentko, vypni hlas“ | vypne mikrofon |
+
+Krok, kde se něco ukládá nebo zakládá, hlas **neodklikne**. Na „další“ odpoví, že je krok
+na vás: kliknout na ukázané místo, nebo říct „přeskočit“.
+
+### Co se děje s řečí
+
+- **V laboratoři se řeč přepisuje v počítači, na kterém aplikace běží** (model Whisper).
+  Nahrávka nikam neodchází, neukládá se na disk a po přepsání se zahodí.
+- Přepíše se každá věta, kterou mikrofon zachytí – i hovor se sportovcem. Věta, která není
+  oslovením ani povelem průvodce, se **zahodí hned po přepsání**: nevrací se do prohlížeče,
+  neukládá se a nepíše se do protokolu.
+- Uloží se jen **nadiktovaná otázka**, a to stejně jako napsaná – bez jména účtu. Ani do
+  ní neříkejte jména sportovců a jejich výsledky.
+- Že mikrofon poslouchá, ukazuje modrý štítek **Poslouchám** u tlačítka asistentky.
+  Kliknutím na něj hlas vypnete; po 20 minutách bez oslovení se vypne sám. Zapnutí platí
+  jen pro okno prohlížeče, ve kterém jste hlas zapnuli.
+- Při čtení nahlas se neposlouchá – asistentka by slyšela sama sebe. Povel proto řekněte,
+  až domluví (nebo klikněte).
+- **Schovaná stránka neposlouchá**: když je aplikace v jiné záložce nebo je její okno
+  zakryté či minimalizované, řeč se nezpracovává. Po návratu poslech pokračuje.
+- Stálý zvuk v místnosti (trenažér, větrák, rádio) si poslech po chvíli vezme jako klidovou
+  hladinu – mluvit je pak potřeba zřetelně hlasitěji než on.
+
+Lidi v laboratoři je slušné upozornit, že je zapnutý mikrofon.
+
+### Čtení nahlas
+
+Kroky průvodce a odpovědi čte místní hlas Piper. Český hlas je mužský („Jirka“); jiný
+český hlas pro Piper v době psaní k dispozici nebyl. Čte jen krok průvodce a odpověď na
+otázku – ne pasáže nápovědy ani hlášky aplikace. Vypíná se zaškrtávátkem *číst nahlas*
+nebo větou „Asistentko, nemluv“.
+
+### Zapnutí na počítači laboratoře
+
+1. Spusťte **`zapnout-hlas.bat`** (jednou; potřebuje internet). Nainstaluje knihovny pro
+   řeč, stáhne model řeči a hlas (asi 0,6 GB do složky `hlas/` vedle aplikace), zapíše do
+   `.env` `VOICE_STT=local` a `VOICE_TTS=piper` a **hlas vyzkouší**: hlas řekne pět vět,
+   přepis je přepíše a příkaz ukáže, jestli jim rozuměl a jak dlouho to trvalo.
+2. Zavřete okno aplikace a spusťte ji znovu přes `spustit.bat`.
+3. V aplikaci otevřete asistentku a dejte *Zapnout hlas*. Prohlížeč se jednou zeptá na
+   mikrofon.
+
+Mikrofon prohlížeč povolí jen na počítači, kde aplikace běží (`http://localhost:8000`),
+nebo přes zabezpečené připojení. **Na tabletech v síti laboratoře (`http://192.168…`) hlas
+zapnout nejde** – asistentka to při pokusu řekne.
+
+| Nastavení v `.env` | Význam |
+|---|---|
+| `VOICE_STT` | `off` (výchozí) · `local` – přepis v tomto počítači · `browser` – rozpoznává prohlížeč |
+| `VOICE_TTS` | `off` (výchozí) · `piper` – místní hlas · `browser` – hlas prohlížeče |
+| `WHISPER_MODEL` | `small` (výchozí). Když přepis plete, zkuste `medium` (přesnější, pomalejší) a spusťte `zapnout-hlas.bat` znovu |
+| `WHISPER_THREADS` | kolik jader procesoru smí přepis použít (výchozí polovina, nejvýš 4) |
+| `PIPER_VOICE` | hlas pro čtení (výchozí `cs_CZ-jirka-medium`) |
+| `VOICE_DIR` | kam se modely ukládají (výchozí `hlas/`) |
+
+Přepis zatěžuje procesor a při stálém hovoru v místnosti přepisuje pořád. Úseky řeči se
+přepisují po jednom a čekat smí jen ten poslední, takže aplikaci nezahltí; na slabším
+počítači ale hlas při měření raději vypínejte.
+
+### Zkušební provoz (PythonAnywhere)
+
+Model řeči tam nepoběží. V `.env` nastavte `VOICE_STT=browser` a `VOICE_TTS=browser`: řeč
+pak rozpoznává prohlížeč (Chrome, Edge). **Nahrávka se přitom posílá na servery výrobce
+prohlížeče** – asistentka to při zapnutí řekne, a hlas je proto určený jen pro zkušební
+provoz se smyšlenými daty. Aplikace dostane jen rozpoznaný text a zachází s ním stejně:
+reaguje na oslovení, zbytek zahodí.
+
+### Co je a není ověřeno
+
+Výklad řeči, oprávnění a chování v prohlížeči (stálý poslech, povely, otázka, čtení) hlídají
+testy a průchod v prohlížeči s náhradním mikrofonem. **Se skutečnými modely (Whisper,
+Piper) a skutečným mikrofonem** se hlas ověřuje až na počítači laboratoře – k tomu je
+zkouška na konci `zapnout-hlas.bat` (jde spustit i samostatně:
+`python manage.py pripravit_hlas --jen-zkouska`). Jak dobře přepis rozumí češtině v hluku
+laboratoře a odborným zkratkám, ukáže až provoz.
+
+Licence: knihovna pro přepis (faster-whisper) je pod licencí MIT, Piper pod GPL-3.0.
+Pro vnitřní použití pracoviště z toho nic neplyne; kdyby se aplikace předávala dál jako
+celek i s hlasem, je potřeba licenci Piperu posoudit.
+
 ## Jak asistentku zlepšit
 
 Odpovídá jen z nápovědy, takže se zlepšuje doplněním nápovědy:
@@ -172,13 +284,16 @@ Aplikace `apps/assistant`:
 | `targets.py` | stránky, na které smí odkázat odpověď (`TARGETS`), a které stránky patří ke kterému dokumentu a kapitole |
 | `knowledge.py` | index nápovědy: pasáže z `docs/*.md`, z O aplikaci a z návodu ke genetice, hledání, bezpečné vykreslení |
 | `answer.py` | dotaz: pasáže, podklad pro model, kontrola odpovědi (`clean`), vykreslení (`render`) |
-| `views.py`, `urls.py` | panel, dotaz, vyzvednutí odpovědi, hodnocení, přehled pro správce, adresa příkladu záznamu pro průvodce |
+| `views.py`, `urls.py` | panel, dotaz, vyzvednutí odpovědi, hodnocení, přehled pro správce, adresa příkladu záznamu pro průvodce, hlas |
+| `voice.py` | hlas: výklad toho, co bylo řečeno (`interpret`), přepis (`transcribe`, Whisper), čtení (`synthesize`, Piper), připravenost (`warm_up`) |
+| `management/commands/pripravit_hlas.py` | stažení modelů řeči, zapnutí v `.env`, zkouška okruhu hlas → přepis → výklad |
 | `models.py` | `AssistantQuestion` – záznam dotazu bez účtu |
 
 Chování v prohlížeči je v `static/js/asistentka.js` (stav v `sessionStorage`),
 vzhled v `static/css/app.css` (třídy `asist-…`), šablony
 v `templates/assistant/`. Kroky stránky nese součástka `{% steps %}`
-v atributech `data-asist-…`.
+v atributech `data-asist-…`. Hlas je v `static/js/asistentka-hlas.js` (načítá se, jen když
+je zapnutý) a `asistentka-mikrofon.js` (sběr zvuku mimo hlavní vlákno).
 
 - **Nový krok postupu** potřebuje větu v `todo.WHY` – test to hlídá.
 - **Nový průvodce nebo krok**: záznam v `tours.TOURS`. Cíl šipky je selektor
@@ -203,4 +318,11 @@ v atributech `data-asist-…`.
   a vnitřní dokumenty se do indexu neberou. Stránka O aplikaci se pro index
   vykreslí šablonami, takže věty závislé na stavu (běží model?) odpovídají
   skutečnosti.
-- Testy: `tests/test_asistentka.py`.
+- **Hlas**: co s řečeným udělat, rozhoduje vždy server (`voice.interpret`) – prohlížeč
+  jen pozná úsek řeči (podle hlasitosti), pošle ho a provede, co se vrátí. Neoslovená řeč
+  se vrací jako `{"kind": "none"}` bez textu; to je pravidlo, ne náhoda – test ho hlídá.
+  Nový povel = fráze v `voice.py` (bez diakritiky) a řádek v tabulce testu. S průvodcem
+  se hlas domlouvá událostmi `asist:krok` (krok na stránce) a `asist:povel` (panel,
+  záložka, průvodce). Knihovny pro řeč se importují až při použití; v testech je zastupují
+  náhražky.
+- Testy: `tests/test_asistentka.py`, `tests/test_asistentka_hlas.py`.

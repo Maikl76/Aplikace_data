@@ -39,6 +39,7 @@ RATE = 16000                # prohlížeč posílá 16 kHz, mono, 16 bitů
 MAX_SECONDS = 20            # delší úsek řeči se nepřijme (povel ani otázka tak dlouhé nejsou)
 MIN_SECONDS = 0.25
 MAX_BYTES = RATE * 2 * MAX_SECONDS + 4096
+FORM_OVERHEAD = 16 * 1024   # ostatní pole formuláře (popisky tlačítek, příznaky) a jeho obálka
 MAX_TEXT = 400              # rozpoznaný text z prohlížeče (režim browser)
 MAX_SPEAK = 600             # nejdelší text, který se přečte najednou
 MAX_LABELS = 12
@@ -128,9 +129,11 @@ def tts_problem() -> str:
 # --- výklad: co bylo řečeno -----------------------------------------------------------
 
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
-# oslovení: začátek slova (asistentko, asistentka, asistentku…) i s běžnými přeslechy přepisu
+# Oslovení: „asistentko“ (i s běžnými přeslechy přepisu) mezi prvními slovy věty. Jiný tvar
+# („asistentka“, jak ho přepis občas napíše) platí jen jako první slovo – „naše asistentka
+# má dovolenou“ oslovení není a nesmí z něj vzniknout otázka.
 WAKE = ("asisten", "assisten", "asistan", "assistan")
-WAKE_WITHIN = 3             # oslovení mezi prvními slovy („hej asistentko“, „prosím asistentko“)
+WAKE_WITHIN = 3             # „hej asistentko“, „prosím tě asistentko“
 FILLERS = {"prosim", "te", "tak", "no", "a", "uz", "ok", "okej", "dobre", "hele", "hej",
            "tedy", "teda", "jo"}
 
@@ -197,6 +200,14 @@ def plain(text: str) -> str:
     text = unicodedata.normalize("NFD", text or "")
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn").lower()
     return " ".join(WORD.findall(text))
+
+
+def _wake(tokens: list[str]) -> int:
+    """Kolikáté slovo věty je oslovení (−1 = věta asistentku neoslovuje)."""
+    for index, token in enumerate(tokens[:WAKE_WITHIN]):
+        if token.startswith(WAKE) and (index == 0 or token.endswith("ko")):
+            return index
+    return -1
 
 
 def _trim(tokens: list[str]) -> list[str]:
@@ -304,7 +315,7 @@ def interpret(text: str, *, user=None, tour: bool = False, labels=(), addressed:
     if pending and whole in CANCEL:
         return heard({"kind": "cancel"})
 
-    wake = next((i for i, token in enumerate(tokens[:WAKE_WITHIN]) if token.startswith(WAKE)), -1)
+    wake = _wake(tokens)
     if wake < 0 and not addressed:
         # Bez oslovení: jen povel průvodce, a jen když je to celá věta.
         if tour:
@@ -321,6 +332,10 @@ def interpret(text: str, *, user=None, tour: bool = False, labels=(), addressed:
     phrase = " ".join(said)
     if not said:
         return heard({"kind": "listen"})
+    if pending and phrase in CONFIRM:           # „Asistentko, zrušit“ platí stejně jako „zrušit“
+        return heard({"kind": "confirm"})
+    if pending and phrase in CANCEL:
+        return heard({"kind": "cancel"})
 
     action = _action(phrase)
     if action:
@@ -369,8 +384,12 @@ def read_wav(data: bytes):
             if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) != (1, 2, RATE):
                 raise BadAudio("Čekám zvuk 16 kHz, mono, 16 bitů.")
             frames = wav.readframes(wav.getnframes())
-    except (wave.Error, EOFError) as exc:
+    except BadAudio:
+        raise
+    except Exception as exc:        # noqa: BLE001 – na poškozený soubor odpovídá knihovna různě
+        # (wave.Error, EOFError, RuntimeError, struct.error…); nic z toho nesmí shodit požadavek
         raise BadAudio("Tohle není zvuk WAV.") from exc
+    frames = frames[:len(frames) - len(frames) % 2]         # useknutý poslední vzorek
     seconds = len(frames) / 2 / RATE
     if seconds < MIN_SECONDS:
         raise BadAudio("Nahrávka je moc krátká.")

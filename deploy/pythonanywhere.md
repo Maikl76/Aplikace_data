@@ -306,6 +306,23 @@ aplikace cloudový model odmítne; tam zůstává model lokální.
 Zpět na lokální model nebo úplné vypnutí: řádky v `.env` smažte nebo
 nastavte `LLM_ENABLED=False` a aplikaci restartujte.
 
+## Hlas asistentky ve zkušebním provozu
+
+S asistentkou jde ve zkušebním provozu mluvit, když řeč rozpoznává prohlížeč
+(model řeči tu nepoběží). Do `.env` přidejte:
+
+```
+VOICE_STT=browser
+VOICE_TTS=browser
+```
+
+a aplikaci restartujte (*Web → Reload*). V panelu asistentky pak přibude
+tlačítko *Zapnout hlas*. Funguje v Chromu a Edgi; **nahrávka se při
+rozpoznávání posílá na servery výrobce prohlížeče** – asistentka to při
+zapnutí řekne. Proto jen se smyšlenými daty a bez jmen. Čtení nahlas potřebuje
+český hlas v prohlížeči; kde není, zůstane text jen na obrazovce.
+Vypnutí: řádky smažte nebo nastavte `off`. Podrobně `docs/asistentka.md`.
+
 ## Ukázková zpráva od AI
 
 Když cloudový model nastavený není, skutečný výstup modelu se sem dostane

@@ -12,7 +12,8 @@
  * Hlas nic nemění: povel jen zmáčkne tlačítko, které na kartě průvodce je. Mikrofon je
  * zapnutý, jen dokud je hlas zapnutý (ukazatel u tlačítka asistentky), a nahrávka se neukládá.
  * Zapnutí si pamatuje okno prohlížeče (sessionStorage), takže průvodce přes víc stránek
- * poslouchá dál; po 20 minutách bez oslovení se hlas vypne sám.
+ * poslouchá dál; po 20 minutách bez oslovení se hlas vypne sám. Neposlouchá se při čtení
+ * nahlas (asistentka by slyšela sama sebe) a na schované stránce (jiná záložka, zakryté okno).
  */
 (function () {
   "use strict";
@@ -107,7 +108,9 @@
     function order(detail) { document.dispatchEvent(new CustomEvent("asist:povel", { detail: detail })); }
 
     // --- co s tím, co bylo řečeno ---------------------------------------------------
-    function situation() {
+    // „addressed“ = věta začala v době, kdy asistentka po oslovení čekala (otázka trvá
+    // pár sekund – rozhoduje, kdy ji člověk začal říkat, ne kdy domluvil)
+    function situation(addressed) {
       var form = new FormData();
       var card = document.querySelector(".asist-krok");
       var labels = card ? Array.prototype.map.call(card.querySelectorAll("button"), function (b) {
@@ -115,7 +118,7 @@
       }) : [];
       form.append("pruvodce", card ? "1" : "0");
       form.append("tlacitka", JSON.stringify(labels));
-      form.append("osloveno", Date.now() < addressedUntil ? "1" : "0");
+      form.append("osloveno", addressed || Date.now() < addressedUntil ? "1" : "0");
       form.append("odpocet", question ? "1" : "0");
       return form;
     }
@@ -127,13 +130,21 @@
       window.fetch(cfg.url, { method: "POST", body: form, credentials: "same-origin",
                               headers: { "X-CSRFToken": csrf() } })
         .then(function (response) {
+          if ((response.headers.get("Content-Type") || "").indexOf("json") < 0) {
+            // místo odpovědi přišla stránka: přihlášení (účet je odhlášený) nebo chyba aplikace
+            return { status: 0, data: { chyba: response.redirected || response.status === 403
+              ? "Hlas se vypnul – obnovte stránku a případně se znovu přihlaste."
+              : "Hlas teď nejde (chyba " + response.status + ")." } };
+          }
           return response.json().then(function (data) { return { status: response.status, data: data }; });
         })
         .then(function (result) {
           if (result.status === 200) act(result.data);
           else if (result.status !== 400) stop((result.data && result.data.chyba) || "Hlas teď nejde.");
+        }, function () { status("Spojení s aplikací se nepovedlo – zkuste to říct znovu."); })
+        .catch(function (error) {                       // chyba při provádění povelu poslech nezastaví
+          if (window.console) window.console.error(error);
         })
-        .catch(function () { status("Spojení s aplikací se nepovedlo – zkuste to říct znovu."); })
         .then(function () {
           busy = false;
           if (!muted && Date.now() >= addressedUntil) listening();
@@ -224,9 +235,11 @@
     // --- čtení nahlas ---------------------------------------------------------------
     var player = null, speaking = 0, blocked = "", read = {}, expecting = false;
     var lastStep = root.asistKrok && root.asistKrok.text ? root.asistKrok : null;   // krok už na stránce
-    var muteLimit = 0;
+    var saidStep = "";                // krok průvodce, který se na téhle stránce už četl
+    var muteLimit = 0, unmuteTimer = 0;
     // při čtení se neposlouchá; „limit“ je pojistka, kdyby prohlížeč konec čtení neohlásil
     function mute(limit) {
+      window.clearTimeout(unmuteTimer);            // konec předchozího čtení už poslech pustit nesmí
       muted = true;
       reset();
       if (recognition) { try { recognition.abort(); } catch (e) { /* neběží */ } }
@@ -236,10 +249,11 @@
     }
     function unmute() {
       window.clearTimeout(muteLimit);
-      window.setTimeout(function () {             // dozvuk z reproduktorů
+      window.clearTimeout(unmuteTimer);
+      unmuteTimer = window.setTimeout(function () {             // dozvuk z reproduktorů
         muted = false;
         listening();
-        if (cfg.stt === "browser" && state.on) hear();
+        if (cfg.stt === "browser" && state.on && !document.hidden) hear();
       }, 350);
     }
     function silence() {
@@ -248,11 +262,12 @@
       if (window.speechSynthesis) window.speechSynthesis.cancel();
       if (muted) unmute();
     }
-    // přečte text (když je čtení zapnuté); „always“ = i krátká odpověď na povel
+    // přečte text (když je čtení zapnuté); „always“ = i krátká odpověď na povel.
+    // Vrací, jestli se čtení opravdu pustilo.
     function say(text, always) {
-      if (!text) return;
+      if (!text) return false;
       if (always) status(text);
-      if (!state.on || !state.read || cfg.tts === "off") return;
+      if (!state.on || !state.read || cfg.tts === "off") return false;
       silence();
       var mine = speaking;
       var limit = Math.min(90000, 5000 + text.length * 130);       // nejdéle tak dlouho může čtení trvat
@@ -278,14 +293,41 @@
           })
           .catch(function () { /* hlas neodpověděl – text je na obrazovce */ });
       } else if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
-        var utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = "cs-CZ";
-        var voices = window.speechSynthesis.getVoices().filter(function (v) { return /^cs/i.test(v.lang); });
-        if (voices.length) utterance.voice = voices[0];
-        utterance.onstart = function () { if (mine === speaking) mute(limit); };
-        utterance.onend = utterance.onerror = function () { if (mine === speaking) unmute(); };
-        window.speechSynthesis.speak(utterance);
+        czechVoice(function (voice) {
+          if (mine !== speaking || !state.on) return;
+          if (!voice) {
+            // cizí hlas by česká slova komolil – raději nečíst
+            if (!noVoice) status("Tento prohlížeč nemá český hlas – čtení nahlas zůstává vypnuté, text je na obrazovce.", true);
+            noVoice = true;
+            return;
+          }
+          var utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = voice.lang;
+          utterance.voice = voice;
+          utterance.onstart = function () { if (mine === speaking) mute(limit); };
+          utterance.onend = utterance.onerror = function () { if (mine === speaking) unmute(); };
+          window.speechSynthesis.speak(utterance);
+        });
       }
+      return true;
+    }
+    // krok průvodce se na stránce čte jednou (znovu jen na „zopakuj“ nebo po novém zapnutí hlasu)
+    function sayStep(step) {
+      if (saidStep !== step.text && say(step.text)) saidStep = step.text;
+    }
+    // český hlas prohlížeče (seznam hlasů se načítá se zpožděním)
+    var noVoice = false;
+    function czechVoice(callback) {
+      var synth = window.speechSynthesis;
+      function pick() {
+        var found = synth.getVoices().filter(function (v) { return /^cs/i.test(v.lang); });
+        return found.filter(function (v) { return v.localService; })[0] || found[0] || null;
+      }
+      if (synth.getVoices().length) { callback(pick()); return; }
+      var done = false;
+      function finish() { if (!done) { done = true; callback(pick()); } }
+      synth.addEventListener("voiceschanged", finish, { once: true });
+      window.setTimeout(finish, 1200);
     }
     ["pointerdown", "keydown"].forEach(function (name) {
       document.addEventListener(name, function () {
@@ -297,10 +339,10 @@
     document.addEventListener("asist:krok", function (event) {
       var step = event.detail || {};
       hint();
-      if (!step.text) { lastStep = null; return; }          // průvodce skončil
+      if (!step.text) { lastStep = null; saidStep = ""; return; }          // průvodce skončil
       var same = lastStep && lastStep.key === step.key && lastStep.text === step.text;
       lastStep = step;
-      if (!same) say(step.text);
+      if (!same) sayStep(step);
     });
     // odpověď na otázku položenou teď: přečíst (starší odpovědi v panelu ne)
     function answers() {
@@ -331,15 +373,19 @@
 
     // --- poslech: mikrofon a rozpoznání, kdy někdo mluví (režim local) --------------
     var audio = null;
-    var vad = { noise: 0.004, speech: false, voiced: 0, quiet: 0, loud: 0, blocks: [], pre: [] };
+    var vad = { noise: 0.004, speech: false, voiced: 0, quiet: 0, loud: 0, levels: [], addressed: false,
+                blocks: [], pre: [] };
     function reset() {
       vad.speech = false;
       vad.voiced = vad.quiet = vad.loud = 0;
+      vad.levels = [];
+      vad.addressed = false;
       vad.blocks = [];
       vad.pre = [];
     }
     function onBlock(block, rate) {
-      if (muted || !state.on) { if (vad.speech || vad.pre.length) reset(); return; }
+      // při čtení nahlas a na schované stránce (jiná záložka, zakryté okno) se neposlouchá
+      if (muted || !state.on || document.hidden) { if (vad.speech || vad.pre.length) reset(); return; }
       var sum = 0;
       for (var i = 0; i < block.length; i++) sum += block[i] * block[i];
       var level = Math.sqrt(sum / block.length);
@@ -356,6 +402,7 @@
             vad.pre = [];
             vad.quiet = 0;
             vad.loud = vad.voiced;
+            vad.addressed = Date.now() < addressedUntil;
             earState("Slyším…", "je-rec");
           }
         } else {
@@ -365,16 +412,27 @@
         return;
       }
       vad.blocks.push(block);
+      vad.levels.push(level);
       if (level > threshold * 0.6) { vad.quiet = 0; vad.loud += 1; } else vad.quiet += 1;
-      if (vad.quiet * seconds >= END_SILENCE || vad.blocks.length * seconds >= MAX_UTTERANCE) {
-        var blocks = vad.blocks, loud = vad.loud * seconds;
+      var tooLong = vad.blocks.length * seconds >= MAX_UTTERANCE;
+      if (vad.quiet * seconds >= END_SILENCE || tooLong) {
+        var blocks = vad.blocks, loud = vad.loud * seconds, addressed = vad.addressed;
+        // Úsek, který neskončil tichem, ale délkou, znamená stálý zvuk v místnosti (trenažér,
+        // větrák, rádio). Jeho tišší místa se berou jako nová klidová hladina – jinak by poslech
+        // posílal k přepisu jeden patnáctivteřinový úsek hluku za druhým.
+        if (tooLong) vad.noise = Math.min(0.05, Math.max(vad.noise, background(vad.levels)));
         reset();
         listening();
         if (loud < MIN_SPEECH) return;
-        var form = situation();
+        var form = situation(addressed);
         form.append("zvuk", wav(blocks, rate), "rec.wav");
         send(form);
       }
+    }
+    // hladina, pod kterou je úsek tišší jen ve třetině času (krátká odmlka ji nesníží)
+    function background(levels) {
+      var sorted = levels.slice().sort(function (a, b) { return a - b; });
+      return sorted.length ? sorted[Math.floor(sorted.length * 0.3)] : 0;
     }
     // bloky z mikrofonu → WAV 16 kHz, mono, 16 bitů
     function wav(blocks, rate) {
@@ -402,26 +460,37 @@
       return navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
       }).then(function (stream) {
-        var Context = window.AudioContext || window.webkitAudioContext;
-        var context = new Context();
-        return context.audioWorklet.addModule(cfg.worklet).then(function () {
-          var source = context.createMediaStreamSource(stream);
-          var node = new AudioWorkletNode(context, "asist-mikrofon");
-          var quiet = context.createGain();
-          quiet.gain.value = 0;                                 // do reproduktorů nic
-          node.port.onmessage = function (event) { onBlock(event.data, context.sampleRate); };
-          source.connect(node);
-          node.connect(quiet);
-          quiet.connect(context.destination);
-          audio = { stream: stream, context: context };
-          if (context.state === "suspended") context.resume().catch(function () {});
-        });
+        var context = null;
+        function fail(error) {                                  // mikrofon nenechávat zapnutý
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          if (context) context.close().catch(function () {});
+          throw error;
+        }
+        try {
+          var Context = window.AudioContext || window.webkitAudioContext;
+          context = new Context();
+          return context.audioWorklet.addModule(cfg.worklet).then(function () {
+            var source = context.createMediaStreamSource(stream);
+            var node = new AudioWorkletNode(context, "asist-mikrofon");
+            var quiet = context.createGain();
+            quiet.gain.value = 0;                               // do reproduktorů nic
+            node.port.onmessage = function (event) { onBlock(event.data, context.sampleRate); };
+            source.connect(node);
+            node.connect(quiet);
+            quiet.connect(context.destination);
+            audio = { stream: stream, context: context };
+            if (context.state === "suspended") context.resume().catch(function () {});
+          }).catch(fail);
+        } catch (error) {
+          return fail(error);
+        }
       });
     }
     // modely se načítají při prvním zapnutí; první věta by jinak čekala
     function warm() {
       return window.fetch(cfg.statusUrl, { credentials: "same-origin" })
         .then(function (response) { return response.json(); })
+        .catch(function () { throw new Error("Spojení s aplikací se nepovedlo – zkuste hlas zapnout znovu."); })
         .then(function (info) {
           if (info.problem) throw new Error(info.problem);
           if (info.nacitam) {
@@ -433,20 +502,23 @@
     }
 
     // --- poslech: rozpoznávání prohlížeče (režim browser) ---------------------------
-    var recognition = null, failures = 0;
+    var recognition = null, failures = 0, spokeAddressed = false;
     function hear() {
       var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!Recognition) return Promise.reject(new Error("Tento prohlížeč řeč rozpoznávat neumí – použijte Chrome nebo Edge."));
+      if (document.hidden) return Promise.resolve();      // schovaná stránka: pustí se, až bude vidět
       if (!recognition) {
         recognition = new Recognition();
         recognition.lang = "cs-CZ";
         recognition.continuous = true;
         recognition.interimResults = false;
+        recognition.onspeechstart = function () { spokeAddressed = Date.now() < addressedUntil; };
         recognition.onresult = function (event) {
           failures = 0;
           for (var i = event.resultIndex; i < event.results.length; i++) {
-            if (!event.results[i].isFinal || muted) continue;
-            var form = situation();
+            if (!event.results[i].isFinal || muted || document.hidden) continue;
+            var form = situation(spokeAddressed);
+            spokeAddressed = false;
             form.append("text", event.results[i][0].transcript);
             send(form);
           }
@@ -465,7 +537,9 @@
         };
         // prohlížeč poslech po chvíli ticha ukončí – pustit ho znovu
         recognition.onend = function () {
-          if (state.on && !muted) window.setTimeout(function () { if (state.on && !muted) hear(); }, 300);
+          if (state.on && !muted && !document.hidden) {
+            window.setTimeout(function () { if (state.on && !muted && !document.hidden) hear(); }, 300);
+          }
         };
       }
       try { recognition.start(); } catch (e) { /* už běží */ }
@@ -486,6 +560,7 @@
     }
     function stop(message) {
       state.on = false;
+      saidStep = "";
       store(state);
       teardown();
       render();
@@ -512,7 +587,7 @@
         if (!state.on) { teardown(); return; }
         listening();
         status("Poslouchám. Oslovte mě „Asistentko, …“ – třeba „Asistentko, co teď?“", true);
-        if (lastStep) say(lastStep.text);          // krok, který je už na stránce
+        if (lastStep) sayStep(lastStep);           // krok, který je už na stránce a ještě se nečetl
       }).catch(function (error) {
         starting = false;
         var name = (error && error.name) || "";
@@ -539,6 +614,16 @@
     });
     root.querySelector("[data-asist-hlas-ne]").addEventListener("click", function () { consent.hidden = true; });
     ear.addEventListener("click", function () { stop(); });
+    // schovaná stránka neposlouchá; po návratu poslech pokračuje
+    document.addEventListener("visibilitychange", function () {
+      if (!state.on) return;
+      if (document.hidden) {
+        reset();
+        if (recognition) { try { recognition.abort(); } catch (e) { /* neběží */ } }
+      } else if (cfg.stt === "browser" && !muted && !starting) {
+        hear();
+      }
+    });
     if (readBox) {
       readBox.addEventListener("change", function () {
         state.read = readBox.checked;
