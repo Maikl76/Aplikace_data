@@ -115,6 +115,16 @@ def _apply(subject, identity, organization, data):
     _consents(subject, set(data.get("consents", [])))
 
 
+def may_create(user) -> bool:
+    """
+    Nového sportovce založí účet s oprávněním Sportovci, který vidí jména (zadává se jméno
+    a duplicity se hlídají podle něj). Podle toho se nabízí odkaz „Založit nového sportovce“.
+    """
+    from apps.core import access
+
+    return access.can(user, "subjects_edit") and user.sees_identity
+
+
 @transaction.atomic
 def create_subject(organization, data) -> Subject:
     from apps.ingest.services import _next_subject_code

@@ -231,6 +231,7 @@ def _form_page(request, form, subject=None, duplicates=None):
     return render(request, "subjects/subject_form.html", {
         "form": form, "subject": subject, "duplicates": duplicates or {},
         "categories": categories, "has_key": bool(settings.IDENTITY_ENCRYPTION_KEY),
+        "to_session": subject is None and _to_session(request),
         "display_name": subject.display_for(request.user) if subject else "",
         "may_manage": _may_manage(request.user),
         "has_data": has_data(subject) if subject else False,
@@ -335,11 +336,21 @@ def subject_new(request):
             record(request, AuditLog.Action.CREATE, subject, subject_code=subject.code)
             messages.success(request, f"Sportovec založen pod kódem {subject.code}.")
             _same_name_note(request, duplicates)
+            if _to_session(request):
+                # přišel z formuláře testovacího dne – vrátit tam, sportovec už vybraný
+                return redirect(f"{reverse('session_create')}?sportovec={subject.pk}")
             return redirect("subject_detail", pk=subject.pk)
         return _form_page(request, form, duplicates=duplicates)
     if sport := request.GET.get("sport"):
         form.initial["sport"] = sport
     return _form_page(request, form)
+
+
+def _to_session(request) -> bool:
+    """Nový sportovec se zakládá cestou k testovacímu dni (odkaz ve formuláři dne, průvodce)."""
+    from apps.core import access
+
+    return request.GET.get("zpet") == "mereni" and access.can(request.user, "measure")
 
 
 @login_required

@@ -161,7 +161,8 @@
       {% if messages %}
         <div class="space-y-2 mb-5">
           {% for message in messages %}
-            <div class="card px-4 py-3 text-sm border-l-4"
+            <div class="card px-4 py-3 text-sm border-l-4" data-hlaska="{{ message.tags }}"
+                 role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}"
                  style="border-left-color: {% if message.tags == 'error' %}var(--bad){% elif message.tags == 'success' %}var(--good){% elif message.tags == 'warning' %}var(--warn){% else %}var(--accent){% endif %}">
               {{ message }}
             </div>

@@ -3,7 +3,7 @@
   Asistentka: tlačítko vpravo dole a boční panel – jen pro laboratoř (base.html).
   Obsah panelu se načte až po otevření (HTMX); chování je v static/js/asistentka.js.
 {% endcomment %}
-<div id="asistentka" class="asist no-print" data-panel="{% url 'assistant_panel' %}" data-stranka="{{ request.path }}">
+<div id="asistentka" class="asist no-print" data-panel="{% url 'assistant_panel' %}" data-priklad="{% url 'assistant_example' 'DRUH' %}" data-stranka="{{ request.path }}">
   <button type="button" class="asist-tlacitko" data-asist-otevrit aria-label="Asistentka – poradí, co teď, a ukáže kde" title="Asistentka – poradí, co teď, a ukáže kde">
     <span class="asist-tvar"><img src="{% static_v 'img/asistentka/tvar.webp' %}" alt="" width="46" height="46"></span>
     <span class="asist-napis">Asistentka</span>

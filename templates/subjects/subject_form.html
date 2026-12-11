@@ -7,10 +7,12 @@
     <h1 class="text-2xl font-semibold mt-1">Údaje sportovce</h1>
     <p class="text-sm text-muted mt-1">Kód <strong class="text-2">{{ subject.code }}</strong> se nemění – pod ním jsou všechna měření.</p>
   {% else %}
-    <a href="{% url 'subject_list' %}" class="text-sm link">← Sportovci</a>
+    {% if to_session %}<a href="{% url 'session_create' %}" class="text-sm link">← Nový testovací den</a>
+    {% else %}<a href="{% url 'subject_list' %}" class="text-sm link">← Sportovci</a>{% endif %}
     <h1 class="text-2xl font-semibold mt-1">Nový sportovec</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Kód (např. FTVS-0012) dostane sportovec sám. Jméno, datum
-      narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce.</p>
+      narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce.{% if to_session %}
+      Po založení se vrátíte k testovacímu dni a sportovec bude vybraný.{% endif %}</p>
   {% endif %}
 </div>
 

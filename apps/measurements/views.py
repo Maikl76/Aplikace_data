@@ -127,10 +127,13 @@ def session_create(request):
                                f"{session.subject.code} už existoval – otevřen"
                                + (f", přidáno testů: {added}." if added else "."))
         return redirect("session_detail", pk=session.pk)
+    from apps.subjects.services import may_create
+
     selected = form["subject"].value()
     return render(request, "measurements/session_form.html", {
         "form": form, "setup": setup, "subject_options": _subject_options(form, request.user),
-        "selected_subject": "" if selected in (None, "") else str(selected)})
+        "selected_subject": "" if selected in (None, "") else str(selected),
+        "may_add_subject": may_create(request.user)})
 
 
 @login_required

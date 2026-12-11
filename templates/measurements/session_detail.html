@@ -134,7 +134,8 @@
         </li>
       {% endfor %}
     </ul>
-    <form method="post" action="{% url 'session_add_protocol' session.pk %}"
+    {# data-prvni: den je zatím bez testů – průvodce asistentky na formulář ukáže #}
+    <form method="post" action="{% url 'session_add_protocol' session.pk %}" id="pridat-test"{% if not runs %} data-prvni{% endif %}
           class="flex flex-wrap gap-2 items-center px-4 py-3 border-t" style="border-color: var(--border)">
       {% csrf_token %}
       <label class="text-sm text-2" for="id_protocol">Přidat test</label>

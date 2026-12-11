@@ -8,4 +8,5 @@ urlpatterns = [
     path("odpoved/<uuid:token>/", views.answer, name="assistant_answer"),
     path("hodnoceni/<uuid:token>/", views.rate, name="assistant_rate"),
     path("dotazy/", views.questions, name="assistant_questions"),
+    path("priklad/<slug:kind>/", views.example, name="assistant_example"),
 ]

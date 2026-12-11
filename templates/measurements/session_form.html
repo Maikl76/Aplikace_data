@@ -44,10 +44,18 @@
             <span class="block text-xs text-muted" x-text="s.kde"></span>
           </li>
         </template>
-        <li x-show="!vysledky.length" class="px-3 py-2 text-sm text-muted">Nikdo takový – zkuste začátek příjmení, jméno nebo kód.</li>
+        <li x-show="!vysledky.length" class="px-3 py-2 text-sm text-muted">Nikdo takový – zkuste začátek příjmení, jméno nebo kód.
+          {% if may_add_subject %}Není ještě v aplikaci? <a class="link" href="{% url 'subject_new' %}?zpet=mereni">Založit nového sportovce</a>{% endif %}</li>
         <li x-show="dalsi > 0" class="px-3 py-1.5 text-xs text-muted" x-text="'… a další (' + dalsi + ') – pište dál'"></li>
       </ul>
       <span x-show="chyba" x-cloak x-text="chyba" class="block text-xs mt-1" style="color: var(--bad)"></span>
+      {# Sportovec, který v aplikaci ještě není: založí se a formulář se vrátí s ním vybraným. #}
+      {% if may_add_subject or not subject_options %}
+      <span id="novy-sportovec" class="block text-xs text-muted mt-1">
+        {% if not subject_options %}V aplikaci zatím není žádný sportovec{% if not may_add_subject %}, kterého váš účet vidí. Sportovce zakládá účet s oprávněním Sportovci a Jména sportovců (Kolegové → Přístup){% endif %}.{% else %}Není ještě v aplikaci?{% endif %}
+        {% if may_add_subject %}<a class="link" href="{% url 'subject_new' %}?zpet=mereni">{% if subject_options %}Založit nového sportovce{% else %}Založit prvního sportovce{% endif %}</a>{% endif %}
+      </span>
+      {% endif %}
       {% for error in form.subject.errors %}<span class="block text-xs" style="color: var(--bad)">{{ error }}</span>{% endfor %}
       {{ subject_options|json_script:"sportovci-data" }}
     </div>

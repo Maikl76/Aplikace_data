@@ -7,7 +7,7 @@ sem ani nepustí). Asistentka nic nemění – jediné, co ukládá, je anonymn�
 """
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
@@ -111,6 +111,16 @@ def rate(request, token):
     question.helpful = request.POST.get("pomohlo") == "1"
     question.save(update_fields=["helpful", "updated_at"])
     return render(request, "assistant/_rated.html", {"q": question})
+
+
+@_lab_only
+def example(request, kind):
+    """
+    Průvodce: adresa posledního záznamu daného druhu (testovací den, zpráva, karta…),
+    na který účet smí – aby šel krok otevřít sám, i když uživatel záznam nezaložil.
+    Vrací jen adresu; o záznamu samotném nic.
+    """
+    return JsonResponse({"url": tours.example(request.user, kind)})
 
 
 FILTERS = {"bez": "bez odpovědi", "nepomohlo": "nepomohlo"}

@@ -8,8 +8,10 @@ nic o sportovcích ani o tazateli; odkázat smí jen na stránky, na které úč
 se ukládá bez účtu a odpověď si vyzvedne jen prohlížeč, který se ptal.
 """
 
+import json
 import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from cryptography.fernet import Fernet
@@ -25,12 +27,14 @@ from apps.core.middleware import section_rule
 from apps.core.models import Organization, Role, User
 from apps.genetics.models import GeneCard
 from apps.genetics.seed import seed_domains
+from apps.measurements.models import TestSession
 from apps.reports import services as report_services
 from apps.reports.models import Audience
 from apps.rules.models import Rule, Severity
 from apps.subjects.models import Subject, SubjectIdentity
 from tests.test_genetika import _card, _variant
 from tests.test_llm import model  # noqa: F401  (fixtura: model na místním serveru)
+from tests.test_novy_sportovec import form as subject_form
 from tests.test_pruvodci_den_zprava import _measure, den  # noqa: F401  (fixtura: testovací den)
 
 OTAZKA = "Jak založím účet kolegovi?"
@@ -183,34 +187,299 @@ def test_pruvodci_podle_opravneni(org):
     assert [t["key"] for t in tours.for_user(metodik)] == ["pravidlo"]
     vyzkumnik, _ = _user(org, Role.RESEARCHER, "vyzkumnik")
     assert tours.for_user(vyzkumnik) == []
-    # krok záznamu (den, zpráva, karta) nemá pevnou adresu – čeká, až si ho uživatel otevře
+
+
+def test_krok_pruvodce_rika_kde_na_co_a_co_s_tim(org):
+    """Žádné „jděte někam“: každý krok má stránku, přesný prvek a druh (podívat, kliknout, vyplnit)."""
+    admin, _ = _user(org, Role.ADMIN, "spravce")
+    for tour in tours.for_user(admin):
+        steps = tour["steps"]
+        for i, step in enumerate(steps):
+            assert step["action"] in (tours.LOOK, tours.CLICK, tours.FILL), step
+            assert step["target"] and step["title"] and step["text"]
+            # stránku krok otevře sám: pevná adresa, nebo druh záznamu, o který si řekne
+            assert bool(step["url"]) != bool(step["kind"]), step
+            assert re.compile(step["path"])
+            if step["url"]:
+                assert re.search(step["path"], step["url"].split("?")[0])
+            # šipka se nesmí splést s menu: cíl je kotva (#…), nebo prvek v obsahu stránky
+            for selector in filter(None, [*step["target"].split(" || "),
+                                          *step["ready"].split(" || ")]):
+                assert selector.startswith(("#", "main ", "{kotva}")), (step["title"], selector)
+            # tlačítko odbočky má smysl jen tam, kde odbočka hned za krokem je
+            if step["offer"]:
+                assert not step["side"] and steps[i + 1]["side"], step["title"]
+        # průvodce začne sám: první krok je na pevné adrese a hlavní řada nezačíná odbočkou
+        assert steps[tour["start"]]["url"], tour["key"]
+        assert not steps[0]["side"], tour["key"]
     den_tour = next(t for t in tours.for_user(admin) if t["key"] == "den")
-    assert den_tour["steps"][0]["url"] == reverse("session_create")
-    assert den_tour["steps"][1]["url"] == "" and den_tour["steps"][1]["path"].startswith("^")
-    assert den_tour["steps"][2]["via"]["target"] == "#nahrat"                # kudy k záznamu
+    main = [s for s in den_tour["steps"] if not s["side"]]
+    first, second, third, fourth = main[:4]
+    assert first["url"] == reverse("session_create") and first["action"] == tours.FILL
+    assert first["ready"] == "main input[name=subject]"      # po výběru sportovce jde dál sám
+    assert second["title"] == "Vyberte testy" and second["action"] == tours.FILL
+    assert third["action"] == tours.CLICK                     # zakládá uživatel, ne průvodce
+    assert fourth["kind"] == "den" and fourth["url"] == ""
+    assert set(tours.KINDS.values()) == set(tours.EXAMPLES)
+
+
+def _den_tour(user) -> dict:
+    return next(t for t in tours.for_user(user) if t["key"] == "den")
+
+
+def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
+    """
+    Nové pracoviště: sportovec ještě není, není koho vybrat – průvodce začne jeho založením.
+    Jakmile sportovec je, začíná výběrem a založení je odbočka z karty kroku. Účet, který
+    sportovce zakládat nesmí, kroky založení nedostane.
+    """
+    admin, _ = _user(org, Role.ADMIN, "spravce")
+    tour = _den_tour(admin)
+    steps = tour["steps"]
+    start = steps[tour["start"]]
+    assert tour["start"] == 1 and start["side"] == tours.NEW_ATHLETE and "žádný sportovec" in tour["note"]
+    assert start["url"] == reverse("subject_new") + "?zpet=mereni" and start["action"] == tours.FILL
+    assert [s["title"] for s in steps if s["side"] == tours.NEW_ATHLETE] == [
+        "Údaje sportovce", "Založte sportovce", "Nové měření"]
+    # den bez testů (sport bez baterie): odbočka před krokem „Otevřete test“
+    titles = [s["title"] for s in steps]
+    no_tests = [s for s in steps if s["side"] == tours.NO_TESTS]
+    assert [s["title"] for s in no_tests] == ["Vyberte test", "Přidejte test"]
+    assert titles.index("Přidejte test") + 1 == titles.index("Otevřete test")
+    assert all("[data-prvni]" in s["target"] for s in no_tests)       # jen dokud den testy nemá
+    assert len([s for s in steps if not s["side"]]) == 10
+
+    sport = Subject.objects.create(organization=org, code="FTVS-0001").sport
+    assert sport is None
+    tour = _den_tour(admin)
+    assert tour["start"] == 0 and tour["note"] == ""
+    assert tour["steps"][0]["offer"] == "Sportovec ještě není v aplikaci"
+    assert tour["steps"][1]["side"] == tours.NEW_ATHLETE
+
+    # laborant bez oprávnění Sportovci: žádná odbočka, žádné tlačítko
+    laborant, _ = _user(org, Role.LAB, "laborant", subjects_edit=False)
+    tour = _den_tour(laborant)
+    assert tour["start"] == 0 and tour["steps"][0]["offer"] == ""
+    assert not [s for s in tour["steps"] if s["side"] == tours.NEW_ATHLETE]
+    assert "sportovec" not in tours.kinds_for(laborant)
+    bez_jmen, _ = _user(org, Role.LAB, "bez-jmen", names=False)      # jméno by zadat nemohl
+    assert _den_tour(bez_jmen)["steps"][0]["offer"] == ""
+    # … a neaktivní sportovec se nepočítá (ve formuláři dne se nenabízí)
+    Subject.objects.update(is_active=False)
+    assert _den_tour(admin)["start"] == 1
+
+
+def test_formular_dne_umi_sportovce_ktery_v_aplikaci_neni(org, den):  # noqa: F811
+    """
+    Formulář testovacího dne nabízí založení sportovce; po založení se vrátí s ním vybraným
+    (průvodce pak pokračuje výběrem testů). Kdo zakládat nesmí, odkaz nevidí.
+    """
+    _, client = _user(org, Role.LAB, "laborant")
+    link = reverse("subject_new") + "?zpet=mereni"
+    page = client.get(reverse("session_create")).content.decode()
+    assert page.count(f'href="{link}"') == 2 and "Založit nového sportovce" in page
+    assert 'id="testy-dne"' in page
+    form = client.get(link).content.decode()
+    assert "← Nový testovací den" in form and "sportovec bude" in form
+    response = client.post(link, subject_form(den["sport"]))
+    subject = Subject.objects.latest("pk")
+    assert response.url == f"{reverse('session_create')}?sportovec={subject.pk}"
+    back = client.get(response.url).content.decode()
+    assert f'name="subject" x-ref="hodnota" value="{subject.pk}"' in back
+    # bez návratu (ze seznamu sportovců) vede založení na kartu sportovce jako dřív
+    response = client.post(reverse("subject_new"), subject_form(den["sport"], last_name="Jiná"))
+    assert response.url == reverse("subject_detail", args=[Subject.objects.latest("pk").pk])
+    assert "← Sportovci" in client.get(reverse("subject_new")).content.decode()
+    _, bez_mereni = _user(org, Role.LAB, "bez-mereni", measure=False)
+    response = bez_mereni.post(link, subject_form(den["sport"], last_name="Třetí"))
+    assert response.url == reverse("subject_detail", args=[Subject.objects.latest("pk").pk])
+    # na kartě sportovce je tlačítko, na které průvodce ukáže, když se na ni dojde jinudy
+    card = client.get(response.url).content.decode()
+    assert _has(card, 'main a[href*="/mereni/novy/?sportovec="]')
+
+    # účet bez oprávnění Sportovci: odkaz není; bez sportovců stránka řekne, kdo je zakládá
+    _, other = _user(org, Role.LAB, "bez-sportovcu", subjects_edit=False)
+    page = other.get(reverse("session_create")).content.decode()
+    assert link not in page and 'id="novy-sportovec"' not in page
+    _, bez_jmen = _user(org, Role.LAB, "bez-jmen", names=False)
+    assert link not in bez_jmen.get(reverse("session_create")).content.decode()
+    Subject.objects.update(is_active=False)
+    page = other.get(reverse("session_create")).content.decode()
+    assert "zatím není žádný sportovec" in page and "Kolegové → Přístup" in page and link not in page
+    assert "Založit prvního sportovce" in client.get(reverse("session_create")).content.decode()
+
+
+def test_den_bez_testu_ma_znacku_pro_pruvodce(org, den):  # noqa: F811
+    """Den bez testů: formulář Přidat test nese data-prvni – průvodce na něj ukáže; s testem už ne."""
+    admin, client = _user(org, Role.ADMIN, "spravce")
+    prazdny = TestSession.objects.create(organization=org, subject=den["subject"],
+                                         date=timezone.localdate() - timedelta(days=3))
+    steps = [s for s in _den_tour(admin)["steps"] if s["side"] == tours.NO_TESTS]
+    empty = client.get(reverse("session_detail", args=[prazdny.pk])).content.decode()
+    full = client.get(reverse("session_detail", args=[den["session"].pk])).content.decode()
+    for step in steps:
+        assert _has(empty, step["target"]) and not _has(full, step["target"]), step["title"]
+        if step["ready"]:
+            assert _has(empty, step["ready"]) and _has(full, step["ready"])
+    assert not _has(empty, '#nahrat ul a[href*="/mereni/provedeni/"]')
+    assert _has(full, '#nahrat ul a[href*="/mereni/provedeni/"]')
+
+
+def test_import_ma_odbocku_pro_neznamy_pristroj(org):
+    """Přístroj, který aplikace nezná: odbočka jen pro účet, který smí přístroje nastavovat."""
+    admin, client = _user(org, Role.ADMIN, "spravce")
+    steps = next(t for t in tours.for_user(admin) if t["key"] == "import")["steps"]
+    assert steps[0]["offer"] and steps[1]["side"] == tours.NEW_DEVICE
+    assert _has(client.get(reverse("import_list")).content.decode(), steps[1]["target"])
+    laborant, _ = _user(org, Role.LAB, "laborant")
+    assert not access.can(laborant, "settings_tests")
+    steps = next(t for t in tours.for_user(laborant) if t["key"] == "import")["steps"]
+    assert steps[0]["offer"] == "" and not [s for s in steps if s["side"]]
+
+
+def test_hlaska_aplikace_ma_znacku(org, den):  # noqa: F811
+    """Chybová hláška nese data-hlaska – karta průvodce ji zopakuje (bývá nahoře mimo okno)."""
+    _, client = _user(org, Role.LAB, "laborant")
+    page = client.post(reverse("subject_new"), subject_form(den["sport"]), follow=True)
+    assert 'data-hlaska="success"' in page.content.decode()
+    _, other = _user(org, Role.LAB, "bez-sportovcu", subjects_edit=False)
+    page = other.get(reverse("subject_new"), follow=True).content.decode()
+    assert 'data-hlaska="error"' in page and 'role="alert"' in page
+
+
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+        "track", "wbr"}
+PART = re.compile(r'''(?P<tag>^[a-z][a-z0-9]*)|\#(?P<id>[\w-]+)|\.(?P<cls>[\w-]+)'''
+                  r'''|\[(?P<attr>[\w-]+)(?:(?P<op>[\^$*]?=)"?(?P<val>[^"\]]*)"?)?\]''')
+
+
+class _Tree(HTMLParser):
+    """Strom prvků stránky – jen tolik, kolik je potřeba na selektory z průvodců."""
+
+    def __init__(self):
+        super().__init__()
+        self.nodes, self.stack = [], []
+
+    def handle_starttag(self, tag, attrs):
+        self.nodes.append({"tag": tag, "attrs": dict(attrs),
+                           "parent": self.stack[-1] if self.stack else None})
+        if tag not in VOID:
+            self.stack.append(len(self.nodes) - 1)
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.nodes[self.stack[i]]["tag"] == tag:
+                del self.stack[i:]
+                break
+
+
+def _fits(node, compound: str) -> bool:
+    for part in PART.finditer(compound):
+        attrs = node["attrs"]
+        if part["tag"] and node["tag"] != part["tag"]:
+            return False
+        if part["id"] and attrs.get("id") != part["id"]:
+            return False
+        if part["cls"] and part["cls"] not in (attrs.get("class") or "").split():
+            return False
+        if part["attr"]:
+            if part["attr"] not in attrs:
+                return False
+            value, wanted, op = attrs[part["attr"]] or "", part["val"], part["op"]   # holý atribut = ""
+            if op and not {"=": value == wanted, "^=": value.startswith(wanted),
+                           "$=": value.endswith(wanted), "*=": wanted in value}[op]:
+                return False
+    return True
 
 
 def _has(html: str, selector: str) -> bool:
-    first = selector.split()[0]
-    if first.startswith("#"):
-        return f'id="{first[1:]}"' in html
-    return f"<{selector.split()[-1]}" in html                     # „main h1“, „main form“
-
-
-def test_kroky_pruvodcu_maji_na_strance_sve_misto(org):
-    """Každý krok s pevnou adresou: stránka se otevře a je na ní, co má průvodce zvýraznit."""
-    admin, client = _user(org, Role.ADMIN, "spravce")
-    checked = 0
-    for tour in tours.for_user(admin):
-        for step in tour["steps"]:
-            if not step["url"]:
+    """Je na stránce prvek podle selektoru průvodce? („a || b“ = stačí jedna z možností.)"""
+    tree = _Tree()
+    tree.feed(html)
+    for option in selector.split(" || "):
+        if "{kotva}" in option:              # závisí na adrese stránky – ověřuje prohlížeč
+            continue
+        *above, last = option.split()
+        for node in tree.nodes:
+            if not _fits(node, last):
                 continue
-            page = client.get(step["url"])
-            assert page.status_code == 200, (tour["key"], step["title"])
-            assert _has(page.content.decode(), step["target"]), (tour["key"], step["title"],
-                                                                 step["target"])
-            checked += 1
-    assert checked >= 13
+            parent, missing = node["parent"], list(above)
+            while missing and parent is not None:
+                if _fits(tree.nodes[parent], missing[-1]):
+                    missing.pop()
+                parent = tree.nodes[parent]["parent"]
+            if not missing:
+                return True
+    return False
+
+
+def test_selektor_pro_testy():
+    html = ('<main><form id="f"><table><tbody><tr><td><a class="btn x" href="/a/12/">u</a>'
+            '<input name="n" type="text"></td></tr></tbody></table></form></main>')
+    assert _has(html, "main table tbody tr a") and _has(html, '#f a.btn[href$="/12/"]')
+    assert _has(html, "main form input[name=n]") and _has(html, 'a[href*="/a/"]')
+    assert not _has(html, "main ul a") and not _has(html, "a.btn-primary")
+    assert not _has(html, '#f a[href^="/b/"]') and not _has(html, "{kotva} a")
+    assert _has(html, "{kotva} a || main a.btn")
+    assert _has('<form id="p" data-prvni><select></select></form>', "#p[data-prvni] select")
+    assert not _has('<form id="p"><select></select></form>', "#p[data-prvni] select")
+
+
+def _pages(client, steps, urls):
+    """Pro kroky, jejichž stránku známe, ověří, že na ní je, na co má šipka ukázat."""
+    checked = 0
+    for tour_key, step in steps:
+        url = step["url"] or urls.get(step["path"])
+        if not url:
+            continue
+        page = client.get(url)
+        assert page.status_code == 200, (tour_key, step["title"], url)
+        html = page.content.decode()
+        assert _has(html, step["target"]), (tour_key, step["title"], step["target"], url)
+        if step["ready"]:
+            assert _has(html, step["ready"]), (tour_key, step["title"], step["ready"])
+        checked += 1
+    return checked
+
+
+def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
+    """
+    Každý krok průvodce: stránka se otevře a je na ní přesně ten prvek, na který má šipka
+    ukázat – na pevných stránkách i na záznamech (den, zadávání, zpráva, pravidlo, karta).
+    """
+    admin, client = _user(org, Role.ADMIN, "spravce")
+    _user(org, Role.LAB, "kolega")                                  # ať je komu nastavit přístup
+    session, run = den["session"], den["run"]
+    _measure(run, den["cmj_m"], 30, 31, 30.5)
+    report = report_services.build_draft(session, user=admin, audience=Audience.ATHLETE)
+    rule = Rule.objects.create(organization=org, code="cmj_nizko", name="Nízký výskok",
+                               severity=Severity.LOW, finding_template="Výskok je nízký.",
+                               condition={"metric": "cmj_m", "op": "<", "value": 20})
+    card = _card(_variant(org), texts=False)                        # chybějící texty = úkoly revize
+    urls = {
+        tours.SUBJECT: reverse("subject_detail", args=[den["subject"].pk]),
+        tours.SESSION: reverse("session_detail", args=[session.pk]),
+        tours.RUN: reverse("run_entry", args=[run.pk]),
+        tours.REPORT: reverse("report_detail", args=[report.pk]),
+        tours.RULE: reverse("rule_edit", args=[rule.pk]),
+        tours.CARD: reverse("genetics_card_edit", args=[card.pk]),
+        tours.CARD_STEP: reverse("genetics_card_step", args=[card.pk, "gen"]),
+        tours.TASK: reverse("genetics_review_task", args=[card.pk]),
+        tours.SUMMARY: reverse("genetics_review_summary", args=[card.pk]),
+    }
+    for path, url in urls.items():
+        assert re.search(path, url), (path, url)
+    # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
+    steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
+             if s["side"] != tours.NO_TESTS]
+    assert len(steps) == 44
+    assert _pages(client, steps, urls) == len(steps) - 2            # bez dvou kroků nahraného souboru
+    # příklad ze serveru vede na tytéž záznamy
+    for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),
+                       ("pravidlo", tours.RULE), ("karta", tours.CARD), ("revize", tours.TASK),
+                       ("krok-karty", tours.CARD_STEP), ("souhrn", tours.SUMMARY),
+                       ("sportovec", tours.SUBJECT)):
+        assert tours.example(admin, kind) == urls[path], kind
     # i cíle „otevřít a ukázat“ z odpovědí a z „Co teď“
     for key, target in targets.for_user(admin).items():
         page = client.get(target["url"])
@@ -219,37 +488,70 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org):
             assert _has(page.content.decode(), target["selector"]), (key, target["selector"])
 
 
-def test_kroky_pruvodce_na_zaznamech(org, den):  # noqa: F811
-    """Testovací den, zadávání, zpráva a pravidlo: místa, která průvodce zvýrazňuje."""
+def test_kroky_pruvodce_na_nahranem_souboru(db, settings):
+    """Import z přístroje: na náhledu nahraného souboru je seznam sportovců i tlačítko Uložit."""
+    from apps.ingest import services as ingest
+    from tests.test_ingest import _legacy_excel
+
+    settings.LLM_ENABLED = False
+    call_command("seed_roles", verbosity=0)
+    call_command("seed_catalog", verbosity=0)
+    org = Organization.objects.create(name="FTVS", short_name="ftvs")  # noqa: F811
     admin, client = _user(org, Role.ADMIN, "spravce")
-    session, run = den["session"], den["run"]
-    _measure(run, den["cmj_m"], 30, 31, 30.5)
-    report = report_services.build_draft(session, user=admin, audience=Audience.ATHLETE)
-    rule = Rule.objects.create(organization=org, code="cmj_nizko", name="Nízký výskok",
-                               severity=Severity.LOW, finding_template="Výskok je nízký.",
-                               condition={"metric": "cmj_m", "op": "<", "value": 20})
-    pages = {
-        tours.SESSION: reverse("session_detail", args=[session.pk]),
-        tours.RUN: reverse("run_entry", args=[run.pk]),
-        tours.REPORT: reverse("report_detail", args=[report.pk]),
-        tours.RULE: reverse("rule_edit", args=[rule.pk]),
-    }
-    checked = 0
-    for tour in tours.for_user(admin):
-        for step in tour["steps"]:
-            for path, selector in ((step["path"], step["target"]),
-                                   *(((step["via"]["path"], step["via"]["target"]),)
-                                     if step.get("via") else ())):
-                url = pages.get(path)
-                if url is None:
-                    continue
-                assert re.search(path, url), (path, url)
-                page = client.get(url)
-                assert page.status_code == 200, url
-                assert _has(page.content.decode(), selector), (tour["key"], step["title"],
-                                                               selector)
-                checked += 1
-    assert checked >= 8
+    batch = ingest.stage_file(uploaded_file=_legacy_excel(), user=admin, organization=org,
+                              adapter_code="legacy_excel")
+    url = reverse("import_detail", args=[batch.pk])
+    assert tours.example(admin, "davka") == url and re.search(tours.BATCH, url)
+    steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
+             if s["path"] == tours.BATCH]
+    assert _pages(client, steps, {tours.BATCH: url}) == 2
+
+
+def test_priklad_zaznamu_jen_v_rozsahu_uctu(org, den):  # noqa: F811
+    """Průvodce si řekne o poslední záznam, aby krok otevřel sám – dostane jen to, na co účet smí."""
+    laborant, client = _user(org, Role.LAB, "laborant")
+    session = den["session"]
+    url = reverse("assistant_example", args=["den"])
+    assert client.get(url).json() == {"url": reverse("session_detail", args=[session.pk])}
+    assert client.get(reverse("assistant_example", args=["provedeni"])).json()["url"] == reverse(
+        "run_entry", args=[den["run"].pk])
+    # druh, který v průvodcích účtu není (laborant pravidla nenastavuje), a neznámý druh
+    Rule.objects.create(organization=org, code="p", name="P", severity=Severity.LOW,
+                        finding_template="x", condition={"metric": "cmj_m", "op": "<", "value": 1})
+    assert client.get(reverse("assistant_example", args=["pravidlo"])).json() == {"url": ""}
+    assert client.get(reverse("assistant_example", args=["neznamy"])).json() == {"url": ""}
+    assert tours.kinds_for(laborant) == {"den", "provedeni", "zprava", "davka", "sportovec"}
+    athlete = reverse("assistant_example", args=["sportovec"])
+    assert client.get(athlete).json() == {"url": reverse("subject_detail", args=[den["subject"].pk])}
+    # cizí pracoviště: jeho záznamy se neukážou, i když jsou novější
+    cizi = Organization.objects.create(name="Jiné", short_name="jine")
+    _, other = _user(cizi, Role.LAB, "cizi")
+    assert other.get(url).json() == {"url": ""} and other.get(athlete).json() == {"url": ""}
+    _, cizi_spravce = _user(cizi, Role.ADMIN, "cizi-spravce")
+    assert cizi_spravce.get(reverse("assistant_example", args=["pravidlo"])).json() == {"url": ""}
+    _, spravce = _user(org, Role.ADMIN, "spravce")
+    assert spravce.get(reverse("assistant_example", args=["pravidlo"])).json()["url"] == reverse(
+        "rule_edit", args=[Rule.objects.get(code="p").pk])
+    # výzkumník průvodce nemá, portál se k asistentce nedostane
+    _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
+    assert researcher.get(url).json() == {"url": ""}
+    _, coach = _user(org, Role.COACH, "trener")
+    assert coach.get(url).status_code in (302, 403)
+
+
+def test_definice_pruvodcu_neobsahuji_data(org, den):  # noqa: F811
+    """Do prohlížeče jdou jen kroky – žádný kód ani jméno sportovce, žádná adresa záznamu."""
+    _, client = _user(org, Role.ADMIN, "spravce")
+    page = client.get(reverse("assistant_panel")).content.decode()
+    assert "Stránky otevírám sama" in page and den["subject"].code not in page
+    data = re.search(r'<script id="asist-pruvodci-data"[^>]*>(.*?)</script>', page, re.S).group(1)
+    sent = json.loads(data)
+    assert [s["title"] for s in sent["den"]["steps"]][:2] == ["Vyberte sportovce",
+                                                             "Údaje sportovce"]
+    assert sent["den"]["start"] == 0 and sent["den"]["note"] == ""
+    assert reverse("session_detail", args=[den["session"].pk]) not in data
+    assert not re.search(r"/(mereni|zpravy|import|sportovci)/\d+/", data)   # záznamy jen na vyžádání
+    assert 'data-priklad="/asistentka/priklad/DRUH/"' in client.get(reverse("about")).content.decode()
 
 
 # --- nápověda: index a hledání ---------------------------------------------------------
