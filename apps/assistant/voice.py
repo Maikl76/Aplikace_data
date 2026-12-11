@@ -44,10 +44,11 @@ MAX_TEXT = 400              # rozpoznaný text z prohlížeče (režim browser)
 MAX_SPEAK = 600             # nejdelší text, který se přečte najednou
 MAX_LABELS = 12
 
-# Slovník pro Whisper: jen slova, která by jinak pletl – ne celé povely (ty by si v šumu
-# mohl „domyslet“).
-WHISPER_PROMPT = ("Asistentko, průvodce, testovací den, baterie testů, sportovec, zpráva, "
-                  "pravidlo, genová karta, import z přístroje, CMJ, IMTP, MDC, SWC, RPE.")
+# Slovník pro Whisper: jen odborná slova, která by jinak pletl. Oslovení ani povely v něm
+# být nesmějí – co má model ve slovníku, umí si v šumu „domyslet“, a z hluku by tak vzniklo
+# falešné oslovení nebo povel (hlídá to test).
+WHISPER_PROMPT = ("Průvodce, testovací den, baterie testů, sportovec, zpráva, pravidlo, "
+                  "genová karta, import z přístroje, CMJ, IMTP, MDC, SWC, RPE.")
 
 
 class NotReady(Exception):

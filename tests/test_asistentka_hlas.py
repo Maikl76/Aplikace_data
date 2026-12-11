@@ -331,6 +331,19 @@ def test_prepis_cesky_bez_docasnych_souboru(local, monkeypatch):
     assert seen["condition_on_previous_text"] is False and seen["initial_prompt"] == voice.WHISPER_PROMPT
 
 
+def test_slovnik_prepisu_neobsahuje_osloveni_ani_povely():
+    """Co je ve slovníku, umí si model v šumu domyslet – oslovení ani povel z něj vzniknout nesmí."""
+    words = voice.plain(voice.WHISPER_PROMPT).split()
+    assert voice._wake(words) == -1 and not any(word.startswith(voice.WAKE) for word in words)
+    spoken = set(voice.BARE) | set().union(*(phrases for _, phrases in voice.ACTIONS))
+    for size in (1, 2, 3):
+        for start in range(len(words) - size + 1):
+            assert " ".join(words[start:start + size]) not in spoken
+    # ozvěna celého slovníku ani jeho začátku nic neudělá, ani když běží průvodce
+    for echo in (voice.WHISPER_PROMPT, "Průvodce.", "Průvodce, testovací den.", "Zpráva, pravidlo."):
+        assert voice.interpret(echo, tour=True, labels=CARD) == {"kind": "none"}, echo
+
+
 def test_modely_se_berou_jen_z_disku(local, monkeypatch):
     """Model řeči i hlas se načtou ze složky VOICE_DIR; za běhu se nic nestahuje."""
     import sys

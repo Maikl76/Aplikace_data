@@ -17,7 +17,7 @@ echo Stahuji modely reci a zkousim je - poprve to trva dele...
 python manage.py pripravit_hlas --zapnout || goto chyba
 echo.
 echo Hotovo. Zavrete okno aplikace a spustte ji znovu pres spustit.bat.
-echo Hlas pak zapnete v panelu Asistentky tlacitkem Hlas.
+echo Hlas pak zapnete v panelu Asistentky tlacitkem Zapnout hlas.
 pause
 exit /b 0
 

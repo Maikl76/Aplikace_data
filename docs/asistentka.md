@@ -323,7 +323,9 @@ je zapnutý) a `asistentka-mikrofon.js` (sběr zvuku mimo hlavní vlákno).
 - **Hlas**: co s řečeným udělat, rozhoduje vždy server (`voice.interpret`) – prohlížeč
   jen pozná úsek řeči (podle hlasitosti), pošle ho a provede, co se vrátí. Neoslovená řeč
   se vrací jako `{"kind": "none"}` bez textu; to je pravidlo, ne náhoda – test ho hlídá.
-  Nový povel = fráze v `voice.py` (bez diakritiky) a řádek v tabulce testu. S průvodcem
+  Nový povel = fráze v `voice.py` (bez diakritiky) a řádek v tabulce testu. Do slovníku
+  přepisu (`WHISPER_PROMPT`) patří jen odborná slova – oslovení ani povely ne, model by si
+  je v šumu domýšlel. S průvodcem
   se hlas domlouvá událostmi `asist:krok` (krok na stránce) a `asist:povel` (panel,
   záložka, průvodce). Knihovny pro řeč se importují až při použití; v testech je zastupují
   náhražky.
