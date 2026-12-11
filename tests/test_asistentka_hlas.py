@@ -133,6 +133,10 @@ def test_knihovny_pro_hlas_jsou_volitelne():
      {"kind": "question", "text": "Jak založím účet kolegovi?"}),
     ("Asistenko, k čemu je MDC?", {}, {"kind": "question", "text": "K čemu je MDC?"}),
     ("Prosím tě asistentko, co teď?", {}, {"kind": "tab", "tab": "ted"}),
+    # oslovení až za povelem
+    ("Co teď, asistentko?", {}, {"kind": "tab", "tab": "ted"}),
+    ("Další, asistentko.", {"tour": True, "labels": CARD}, {"kind": "button", "label": "Další"}),
+    ("Hej asistentko.", {}, {"kind": "listen"}),
     # přepis občas napíše jiný tvar – platí jen jako první slovo věty
     ("Asistentka, další.", {"tour": True, "labels": CARD}, {"kind": "button", "label": "Další"}),
     ("Jak založím účet kolegovi?", {"addressed": True},
@@ -164,6 +168,11 @@ def test_vyklad_toho_co_bylo_receno(text, situation, expected):
     ("Naše asistentka má dovolenou do pátku.", {}),                      # mluví se o ní, ne k ní
     ("To je asistentka trenéra.", {}),
     ("Paní asistentka říkala, že přijde později.", {"tour": True, "labels": CARD}),
+    ("Tohle už dneska nestihneme, asistentko.", {}),                     # oslovení patří na začátek
+    # tlačítko jde říct popiskem jen celým (nebo skoro celým), ne jedním slovem ani kouskem
+    ("Hotovo!", {"tour": True, "labels": ["Zpět", "Hotovo", "Ukončit průvodce"]}),
+    ("V aplikaci.", {"tour": True, "labels": CARD}),
+    ("Sportovec.", {"tour": True, "labels": CARD}),
     ("", {}),
     ("…", {}),
 ])
@@ -203,11 +212,16 @@ def test_popisky_tlacitek_z_prohlizece_se_jen_porovnavaji():
         "kind": "button", "label": "Smazat vše", "heard": "Smazat vše"}
 
 
-def test_otazka_se_zkrati_na_povolenou_delku():
-    from apps.assistant.answer import MAX_QUESTION
+def test_otazka_se_zkrati_na_povolenou_delku(monkeypatch):
+    from apps.assistant import answer
 
     result = voice.interpret("Asistentko, " + "proč " * 200)
-    assert result["kind"] == "question" and len(result["text"]) <= MAX_QUESTION
+    assert result["kind"] == "question" and len(result["text"]) <= answer.MAX_QUESTION
+    assert len(result["heard"]) <= 200
+    # delší text z prohlížeče se zkrátí dřív, než se vykládá
+    assert len(voice.interpret("Asistentko, " + "a" * 5000 + " b")["text"]) <= voice.MAX_TEXT
+    monkeypatch.setattr(answer, "MAX_QUESTION", 20)
+    assert len(voice.interpret("Asistentko, " + "proč " * 200)["text"]) == 20
 
 
 # --- přepis: jen v tomto počítači, nic se neukládá -------------------------------------
@@ -248,6 +262,7 @@ def test_situace_z_prohlizece(org, local, monkeypatch):  # noqa: F811
     (_wav(width=1), "16 kHz"),
     (_wav(seconds=0.1), "moc krátká"),
     (_wav(seconds=voice.MAX_SECONDS + 1), "moc dlouhá"),
+    (_wav(seconds=voice.MAX_SECONDS + 0.1), "moc dlouhá"),          # vejde se do bajtů, ne do sekund
     # poškozené soubory, na které knihovna wave odpovídá jinou výjimkou než wave.Error
     (_wav()[:16] + (40).to_bytes(4, "little") + _wav()[20:], "není zvuk WAV"),          # lživá délka hlavičky
     (_wav()[:36] + b"LIST" + (0xFFFFFF00).to_bytes(4, "little") + _wav()[36:], "není zvuk WAV"),
@@ -282,6 +297,10 @@ def test_velka_nahravka_se_odmitne_driv_nez_se_zacne_cist(org, local, monkeypatc
 
 
 def test_zvuk_se_cte_v_pameti():
+    with pytest.raises(voice.BadAudio, match="moc dlouhá"):             # velikost se hlídá dřív než obsah
+        voice.read_wav(b"x" * (voice.MAX_BYTES + 1))
+    assert len(_wav(seconds=voice.MAX_SECONDS)) <= voice.MAX_BYTES       # nejdelší povolený úsek projde
+    assert len(voice.read_wav(_wav(seconds=voice.MAX_SECONDS))) == voice.RATE * voice.MAX_SECONDS
     assert len(voice.read_wav(_wav(seconds=0.5) + b"\x07")) == voice.RATE // 2      # useknutý vzorek navíc
     odd = _wav(seconds=0.5)[:44 + voice.RATE - 1]                                   # data končí v půlce vzorku
     assert len(voice.read_wav(odd)) == voice.RATE // 2 - 1
@@ -312,6 +331,45 @@ def test_prepis_cesky_bez_docasnych_souboru(local, monkeypatch):
     assert seen["condition_on_previous_text"] is False and seen["initial_prompt"] == voice.WHISPER_PROMPT
 
 
+def test_modely_se_berou_jen_z_disku(local, monkeypatch):
+    """Model řeči i hlas se načtou ze složky VOICE_DIR; za běhu se nic nestahuje."""
+    import sys
+
+    made = {}
+
+    class WhisperModel:
+        def __init__(self, path, **options):
+            made["whisper"] = (path, options)
+
+    class PiperVoice:
+        @staticmethod
+        def load(path):
+            made["piper"] = path
+            return "hlas"
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=WhisperModel))
+    monkeypatch.setitem(sys.modules, "piper_tts", SimpleNamespace(PiperVoice=PiperVoice))
+    monkeypatch.setattr(voice, "_installed", lambda module: True)
+    whisper = voice.whisper_path()
+    whisper.mkdir(parents=True)
+    (whisper / "model.bin").write_bytes(b"x")
+    piper = voice.piper_path()
+    piper.parent.mkdir(parents=True)
+    piper.write_bytes(b"x")
+    Path(f"{piper}.json").write_text("{}", encoding="utf-8")
+    local.WHISPER_THREADS = 3
+
+    model = voice._whisper()
+    path, options = made["whisper"]
+    assert path == str(whisper) and str(local.VOICE_DIR) in path          # složka, ne název ke stažení
+    assert options["local_files_only"] is True and options["device"] == "cpu"
+    assert options["cpu_threads"] == 3
+    assert voice._whisper() is model                                      # podruhé se nenačítá
+    assert voice._piper() == "hlas" and made["piper"] == str(piper)
+    local.WHISPER_THREADS = 0
+    assert 1 <= voice._threads() <= 4                                     # nezabere celý počítač
+
+
 def test_rezim_prohlizece_posila_jen_text(org, settings, monkeypatch):  # noqa: F811
     """Zkušební provoz: řeč rozpoznal prohlížeč; aplikace dostane text a nic nepřepisuje."""
     settings.VOICE_STT, settings.VOICE_TTS = "browser", "browser"
@@ -324,7 +382,7 @@ def test_rezim_prohlizece_posila_jen_text(org, settings, monkeypatch):  # noqa: 
     assert client.post(reverse("assistant_speak"), {"text": "Dobrý den."}).status_code == 404
     page = client.get(reverse("dashboard")).content.decode()
     assert 'data-hlas-prepis="browser"' in page and "servery jeho výrobce" in page
-    assert "smyšlenými daty" in page and "v tomto počítači" not in page
+    assert "smyšlenými daty" in page and "na kterém aplikace běží" not in page
 
 
 # --- kdo smí mluvit --------------------------------------------------------------------
@@ -335,17 +393,32 @@ def test_mluvit_smi_laborator_portal_ne(org, local, monkeypatch):  # noqa: F811
         _, client = _user(org, role, f"ucet-{role}")
         assert _say(client, "Asistentko, co teď?", monkeypatch).json()["kind"] == "tab", role
         assert client.get(reverse("assistant_voice_status")).status_code == 200
+    from django.test import Client, RequestFactory
+
+    from apps.assistant import views
+
+    factory = RequestFactory()
     for role in (Role.COACH, Role.ATHLETE):
-        _, client = _user(org, role, f"ucet-{role}")
+        user, client = _user(org, role, f"ucet-{role}")
         assert _say(client, "Asistentko, co teď?", monkeypatch).status_code in (302, 403), role
         assert client.post(reverse("assistant_speak"), {"text": "Dobrý den."}).status_code in (302, 403)
         assert client.get(reverse("assistant_voice_status")).status_code in (302, 403)
-    from django.test import Client
+        # pojistka je i přímo u pohledů – nespoléhá jen na to, že portál do laboratoře nepustí
+        for view, request in ((views.voice, factory.post("/asistentka/hlas/", {"text": "x"})),
+                              (views.speak, factory.post("/asistentka/hlas/cteni/", {"text": "x"})),
+                              (views.voice_status, factory.get("/asistentka/hlas/stav/"))):
+            request.user = user
+            assert view(request).status_code == 403, (role, view.__name__)
 
     assert Client().post(reverse("assistant_voice"), {"text": "x"}).status_code == 302
     assert Client().get(reverse("assistant_voice")).status_code == 302
     _, client = _user(org, Role.LAB, "laborant")
     assert client.get(reverse("assistant_voice")).status_code == 405        # jen POST
+    # průvodce hlasem: jen ten, na kterého má přihlášený účet oprávnění
+    wanted = "Asistentko, proveď mě nastavením pracoviště."
+    assert _say(client, wanted, monkeypatch).json()["kind"] == "tab"
+    _, admin = _user(org, Role.ADMIN, "spravce-hlas")
+    assert _say(admin, wanted, monkeypatch).json() == {"kind": "tour", "key": "pracoviste", "heard": wanted}
 
 
 # --- čtení nahlas ----------------------------------------------------------------------
@@ -382,6 +455,9 @@ def test_cteni_nahlas_mistnim_hlasem(org, local, monkeypatch):  # noqa: F811
     client.post(url, {"text": long_text})
     assert len(spoken.read[-1]) <= voice.MAX_SPEAK + 30 and spoken.read[-1].endswith("Zbytek je na obrazovce.")
     assert client.get(url).status_code == 405
+    for number in range(voice.KEEP_SPOKEN + 5):                   # paměť přečteného neroste donekonečna
+        voice.synthesize(f"Krok číslo {number}.")
+    assert len(voice._spoken) == voice.KEEP_SPOKEN and "Krok číslo 0." not in voice._spoken
     local.VOICE_TTS = "browser"                                   # čte prohlížeč – server nečte
     assert client.post(url, {"text": "Dobrý den."}).status_code == 404
 
@@ -401,8 +477,29 @@ def test_kdyz_chybi_model_rekne_co_s_tim(org, local, monkeypatch):  # noqa: F811
     assert response.status_code == 503 and "zapnout-hlas.bat" in response.json()["chyba"]
     response = client.post(reverse("assistant_speak"), {"text": "Dobrý den."})
     assert response.status_code == 503 and "Chybí hlas" in response.json()["chyba"]
+    # hlas potřebuje model i jeho nastavení (.onnx.json) – jeden bez druhého nestačí
+    piper = voice.piper_path()
+    piper.parent.mkdir(parents=True)
+    piper.write_bytes(b"x")
+    assert "Chybí hlas" in voice.piper_missing()
+    Path(f"{piper}.json").write_text("{}", encoding="utf-8")
+    assert voice.piper_missing() == ""
     monkeypatch.setattr(voice, "_installed", lambda module: False)
     assert "Chybí knihovna" in client.get(reverse("assistant_voice_status")).json()["problem"]
+
+
+def test_zkusebni_provoz_modely_nepotrebuje(org, settings, monkeypatch):  # noqa: F811
+    """Když řeč rozpoznává a čte prohlížeč, chybějící knihovny a modely nevadí."""
+    settings.VOICE_STT = "browser"
+    settings.VOICE_TTS = "browser"
+    monkeypatch.setattr(voice, "_installed", lambda module: False)
+    assert voice.stt_problem() == "" and voice.tts_problem() == ""
+    _, client = _user(org, Role.LAB, "laborant")
+    assert client.get(reverse("assistant_voice_status")).json() == {
+        "prepis": "browser", "cteni": "browser", "pripraveno": True, "nacitam": False, "problem": ""}
+    settings.VOICE_TTS = "piper"                                  # čte místní hlas: ten chybět nesmí
+    assert "piper-tts" in client.get(reverse("assistant_voice_status")).json()["problem"]
+    assert "faster-whisper" not in client.get(reverse("assistant_voice_status")).json()["problem"]
 
 
 def test_modely_se_nacitaji_na_pozadi_a_selhani_se_rekne(local, monkeypatch):
@@ -440,7 +537,8 @@ def test_stranka_nese_nastaveni_hlasu(org, local):  # noqa: F811
                  f'data-hlas-cteni-url="{reverse("assistant_speak")}"',
                  f'data-hlas-stav-url="{reverse("assistant_voice_status")}"',
                  "js/asistentka-hlas.js", "js/asistentka-mikrofon.js", "data-asist-ucho hidden",
-                 "data-asist-hlas-cteni", "v tomto počítači", "Nahrávka se neukládá"):
+                 "data-asist-hlas-cteni", "v počítači, na kterém aplikace běží", "žádná cizí služba",
+                 "Nahrávka se neukládá"):
         assert part in page, part
     assert "servery jeho výrobce" not in page
     local.VOICE_TTS = "off"                                       # bez čtení není ani přepínač čtení
@@ -508,6 +606,36 @@ def test_zkouska_okruhu_pozna_ze_prepis_plete(settings, tmp_path, monkeypatch, c
     out = capsys.readouterr().out
     assert "Správně vyloženo 1 z 5" in out and "WHISPER_MODEL=medium" in out
     voice._spoken.clear()
+
+
+def test_pripravit_hlas_rekne_cesky_kdyz_knihovna_nejde_nacist(settings, tmp_path, monkeypatch):
+    """Knihovna je nainstalovaná, ale nenačte se (na Windows chybějící DLL) – žádný výpis chyby programu."""
+    import builtins
+
+    settings.VOICE_DIR = str(tmp_path / "hlas")
+    monkeypatch.setattr(voice, "_installed", lambda module: True)
+    real_import = builtins.__import__
+
+    def broken(name, *args, **kwargs):
+        if name.split(".")[0] in ("faster_whisper", "piper_tts"):
+            raise ImportError("DLL load failed while importing _ext")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", broken)
+    with pytest.raises(CommandError, match="Visual C\\+\\+ Redistributable") as caught:
+        call_command("pripravit_hlas", "--bez-zkousky")
+    assert "faster-whisper" in str(caught.value) and "DLL load failed" in str(caught.value)
+    # model řeči už je, chybí jen hlas: hláška mluví o čtení nahlas
+    (tmp_path / "hlas" / "whisper" / settings.WHISPER_MODEL).mkdir(parents=True)
+    (tmp_path / "hlas" / "whisper" / settings.WHISPER_MODEL / "model.bin").write_bytes(b"x")
+    with pytest.raises(CommandError, match="piper-tts"):
+        call_command("pripravit_hlas", "--bez-zkousky")
+    monkeypatch.setattr(builtins, "__import__", real_import)
+    # zkouška: hlas se nepodaří spustit (poškozený model…)
+    monkeypatch.setattr(voice, "synthesize", lambda text: (_ for _ in ()).throw(RuntimeError("model je poškozený")))
+    with pytest.raises(CommandError, match="Zkouška se nepovedla") as caught:
+        call_command("pripravit_hlas", "--jen-zkouska")
+    assert "model je poškozený" in str(caught.value)
 
 
 # --- skutečné modely (jen když na počítači jsou) ---------------------------------------

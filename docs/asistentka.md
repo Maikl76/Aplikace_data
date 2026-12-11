@@ -157,7 +157,8 @@ dál nic nemění – povel jen zmáčkne tlačítko, které na kartě průvodce
 Mikrofon poslouchá stále, tlačítko se nedrží. Aby asistentka nereagovala na běžný hovor
 v laboratoři, platí tři pravidla:
 
-- na **oslovení** „Asistentko, …“ reaguje vždy;
+- na **oslovení** „Asistentko, …“ reaguje vždy. Oslovení patří na začátek věty (krátké
+  „Co teď, asistentko?“ projde také); věta, která o asistentce jen mluví, oslovení není;
 - když běží průvodce, stačí samotné **„další“**, **„zpět“**, **„přeskočit“**, **„ukončit“**
   a „zopakuj“ – ale jen jako celá věta. „Další pokus bude lepší“ povel není;
 - všechno ostatní zahodí.
@@ -181,7 +182,8 @@ na vás: kliknout na ukázané místo, nebo říct „přeskočit“.
 ### Co se děje s řečí
 
 - **V laboratoři se řeč přepisuje v počítači, na kterém aplikace běží** (model Whisper).
-  Nahrávka nikam neodchází, neukládá se na disk a po přepsání se zahodí.
+  Nahrávka jde jen z prohlížeče do aplikace – na počítači laboratoře tedy počítač vůbec
+  neopustí. Žádná cizí služba ji nedostane, neukládá se na disk a po přepsání se zahodí.
 - Přepíše se každá věta, kterou mikrofon zachytí – i hovor se sportovcem. Věta, která není
   oslovením ani povelem průvodce, se **zahodí hned po přepsání**: nevrací se do prohlížeče,
   neukládá se a nepíše se do protokolu.
@@ -222,7 +224,7 @@ zapnout nejde** – asistentka to při pokusu řekne.
 
 | Nastavení v `.env` | Význam |
 |---|---|
-| `VOICE_STT` | `off` (výchozí) · `local` – přepis v tomto počítači · `browser` – rozpoznává prohlížeč |
+| `VOICE_STT` | `off` (výchozí) · `local` – přepis v počítači, na kterém aplikace běží · `browser` – rozpoznává prohlížeč |
 | `VOICE_TTS` | `off` (výchozí) · `piper` – místní hlas · `browser` – hlas prohlížeče |
 | `WHISPER_MODEL` | `small` (výchozí). Když přepis plete, zkuste `medium` (přesnější, pomalejší) a spusťte `zapnout-hlas.bat` znovu |
 | `WHISPER_THREADS` | kolik jader procesoru smí přepis použít (výchozí polovina, nejvýš 4) |

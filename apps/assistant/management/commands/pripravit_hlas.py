@@ -35,6 +35,9 @@ TRIAL = (
     ("Dneska je venku hezky.", {"tour": True, "labels": CARD}, "none"),
 )
 INSTALL = "python -m pip install -r requirements/hlas.txt"
+# knihovna je nainstalovaná, ale nejde načíst – na Windows typicky chybí běhové knihovny C++
+LOAD_FAILED = ("Knihovnu pro {} se nepodařilo načíst ({}). Na Windows k ní bývá potřeba "
+               "„Microsoft Visual C++ Redistributable“ (x64) – nainstalujte ji a příkaz spusťte znovu.")
 
 
 class Command(BaseCommand):
@@ -70,7 +73,10 @@ class Command(BaseCommand):
         if (target / "model.bin").exists():
             self.stdout.write(f"Model řeči „{settings.WHISPER_MODEL}“ už je stažený.")
             return
-        from faster_whisper import download_model
+        try:
+            from faster_whisper import download_model
+        except Exception as exc:               # noqa: BLE001 – ImportError, chybějící DLL…
+            raise CommandError(LOAD_FAILED.format("přepis řeči (faster-whisper)", exc)) from exc
 
         self.stdout.write(f"Stahuji model řeči „{settings.WHISPER_MODEL}“ (stovky MB)…")
         target.mkdir(parents=True, exist_ok=True)
@@ -85,7 +91,10 @@ class Command(BaseCommand):
         if target.exists() and Path(f"{target}.json").exists():
             self.stdout.write(f"Hlas „{settings.PIPER_VOICE}“ už je stažený.")
             return
-        from piper_tts.download_voices import download_voice
+        try:
+            from piper_tts.download_voices import download_voice
+        except Exception as exc:               # noqa: BLE001
+            raise CommandError(LOAD_FAILED.format("čtení nahlas (piper-tts)", exc)) from exc
 
         self.stdout.write(f"Stahuji hlas „{settings.PIPER_VOICE}“ (desítky MB)…")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +157,12 @@ class Command(BaseCommand):
                 took = time.monotonic() - started
             except voice.NotReady as exc:
                 raise CommandError(str(exc)) from exc
+            except Exception as exc:           # noqa: BLE001 – knihovna nejde načíst, poškozený model…
+                raise CommandError(
+                    f"Zkouška se nepovedla – hlas nebo přepis se nepodařilo spustit "
+                    f"({type(exc).__name__}: {exc}). Zkuste smazat složku {voice.voice_dir()} a příkaz "
+                    "spustit znovu; na Windows může chybět „Microsoft Visual C++ Redistributable“ (x64)."
+                ) from exc
             result = voice.interpret(heard, **situation)
             ok = result["kind"] == expected
             good += ok

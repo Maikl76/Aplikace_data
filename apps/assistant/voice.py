@@ -328,6 +328,10 @@ def interpret(text: str, *, user=None, tour: bool = False, labels=(), addressed:
 
     rest = tokens[wake + 1:]
     original = text[words[wake + 1].start():].strip() if len(words) > wake + 1 else ""
+    if wake > 0 and not _trim(rest):
+        # oslovení až za povelem: „Co teď, asistentko?“, „Další, asistentko.“
+        rest = tokens[:wake]
+        original = text[:words[wake].start()].strip()
     said = _trim(rest)
     phrase = " ".join(said)
     if not said:
@@ -359,7 +363,7 @@ def interpret(text: str, *, user=None, tour: bool = False, labels=(), addressed:
 
     from .answer import MAX_QUESTION
 
-    question = original.lstrip(" ,.;:–-!?")
+    question = original.strip(" ,;:–-").lstrip(".!?")
     question = (question[:1].upper() + question[1:])[:MAX_QUESTION]
     return heard({"kind": "question", "text": question})
 

@@ -26,6 +26,7 @@
   var MAX_UTTERANCE = 15;             // s – delší úsek se ukončí
   var END_SILENCE = 0.8;              // s ticha = konec věty
   var MIN_SPEECH = 0.25;              // s – kratší zvuk (lupnutí, kašel) se neposílá
+  var CALIBRATE = 0.5;                // s po zapnutí mikrofonu se jen měří hluk místnosti
 
   function load() {
     try { return JSON.parse(sessionStorage.getItem(STATE)) || {}; } catch (e) { return {}; }
@@ -373,8 +374,8 @@
 
     // --- poslech: mikrofon a rozpoznání, kdy někdo mluví (režim local) --------------
     var audio = null;
-    var vad = { noise: 0.004, speech: false, voiced: 0, quiet: 0, loud: 0, levels: [], addressed: false,
-                blocks: [], pre: [] };
+    var vad = { noise: 0.004, calm: [], calibrated: false, speech: false, voiced: 0, quiet: 0, loud: 0,
+                levels: [], addressed: false, blocks: [], pre: [] };
     function reset() {
       vad.speech = false;
       vad.voiced = vad.quiet = vad.loud = 0;
@@ -390,6 +391,17 @@
       for (var i = 0; i < block.length; i++) sum += block[i] * block[i];
       var level = Math.sqrt(sum / block.length);
       var seconds = block.length / rate;                       // délka bloku
+      if (!vad.calibrated) {
+        // Nejdřív hluk místnosti: bez toho by se stálý zvuk (trenažér, rádio) vzal za řeč a
+        // první povel po zapnutí nebo po načtení stránky by čekal, až patnáctivteřinový úsek skončí.
+        vad.calm.push(level);
+        if (vad.calm.length * seconds >= CALIBRATE) {
+          vad.noise = Math.min(0.05, Math.max(vad.noise, background(vad.calm)));
+          vad.calibrated = true;
+          vad.calm = [];
+        }
+        return;
+      }
       var threshold = Math.max(0.01, vad.noise * 3);
       if (!vad.speech) {
         vad.pre.push(block);
@@ -551,6 +563,9 @@
       silence();
       cancelQuestion("");
       reset();
+      vad.calibrated = false;                 // po novém zapnutí se hluk místnosti změří znovu
+      vad.calm = [];
+      vad.noise = 0.004;
       if (audio) {
         audio.stream.getTracks().forEach(function (track) { track.stop(); });
         audio.context.close().catch(function () {});
