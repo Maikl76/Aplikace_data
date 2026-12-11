@@ -52,7 +52,7 @@ Kapitola *Průvodci a připomínky* v *O aplikaci* říká totéž uživatelům.
 
 Kroky všech částí, které se týkají přihlášeného účtu, skládá na jedno místo
 **Asistentka** (tlačítko vpravo dole): přidá větu, proč na kroku záleží,
-a tlačítko, které otevře stránku a zvýrazní místo. Viz
+a tlačítko, které otevře stránku a šipkou ukáže místo. Viz
 [asistentka.md](asistentka.md).
 
 ## Jak přidat kroky do nové části

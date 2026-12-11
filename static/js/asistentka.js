@@ -442,8 +442,8 @@
       for (var j = state.index - 1; j >= 0; j--) {
         if (matches(state.steps[j])) {
           // krok před tím nemá na co ukázat a odbočka před ním ano (den bez testů → přidat test)
-          var ready = state.steps[j].side || shown(state.steps[j].target) ? -1 : prepared(state, j);
-          if (ready >= 0) j = ready;
+          var detour = state.steps[j].side || shown(state.steps[j].target) ? -1 : prepared(state, j);
+          if (detour >= 0) j = detour;
           else while (j > 0 && matches(state.steps[stepBefore(state, j)])) j = stepBefore(state, j);
           state.index = j;
           state.seen = j;
