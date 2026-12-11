@@ -196,6 +196,19 @@ LLM_TIMEOUT = env.int("LLM_TIMEOUT", default=300)
 LLM_BACKGROUND = env.bool("LLM_BACKGROUND", default=True)
 LLM_TEMPERATURE = env.float("LLM_TEMPERATURE", default=0.2)
 
+# Hlas asistentky (docs/asistentka.md). Vypnutý, dokud se v .env nezapne.
+#   VOICE_STT – řeč na text: off | local (Whisper v tomto počítači, nahrávka nikam
+#               neodchází) | browser (rozpoznává prohlížeč – nahrávka jde na servery jeho
+#               výrobce; jen zkušební provoz se smyšlenými daty)
+#   VOICE_TTS – čtení nahlas: off | piper (místní hlas) | browser (hlas prohlížeče)
+# Modely řeči nejsou v gitu; do VOICE_DIR je stáhne „manage.py pripravit_hlas“.
+VOICE_STT = env("VOICE_STT", default="off").strip().strip("\"'").lower()
+VOICE_TTS = env("VOICE_TTS", default="off").strip().strip("\"'").lower()
+VOICE_DIR = env("VOICE_DIR", default=str(BASE_DIR / "hlas")).strip().strip("\"'")
+WHISPER_MODEL = env("WHISPER_MODEL", default="small").strip().strip("\"'")
+WHISPER_THREADS = env.int("WHISPER_THREADS", default=0)       # 0 = polovina jader, nejvýš 4
+PIPER_VOICE = env("PIPER_VOICE", default="cs_CZ-jirka-medium").strip().strip("\"'")
+
 # E-maily (potvrzení objednávky, schválení). Bez EMAIL_HOST se nic
 # neodesílá, zprávy se jen vypíšou do logu – objednávky fungují i tak.
 EMAIL_HOST = env("EMAIL_HOST", default="")

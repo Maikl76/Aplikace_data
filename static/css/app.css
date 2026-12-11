@@ -810,6 +810,39 @@ tr.oprava-radek > td { background: var(--warn-soft); }
   .asist-tlacitko span.asist-napis { display: none; }
   .asist-tlacitko { padding: .25rem; }
 }
+/* hlas: lišta v panelu, ukazatel poslechu u tlačítka asistentky, odpočet nadiktované otázky */
+.asist-hlas { padding: .55rem 1rem; border-bottom: 1px solid var(--border); font-size: .84rem; }
+.asist-hlas-radek { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.asist-hlas-radek .btn svg { flex: none; }
+.asist-hlas-cteni { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); cursor: pointer; }
+.asist-hlas-stav { margin: .35rem 0 0; color: var(--muted); min-height: 1.1em; }
+.asist-hlas-stav:empty { display: none; }
+.asist-hlas-souhlas { margin-top: .5rem; padding: .6rem .7rem; border-radius: .7rem; background: var(--accent-soft);
+                      color: var(--text); }
+.asist-hlas-souhlas p { margin: 0 0 .45rem; }
+.asist-ucho { position: fixed; right: 1.1rem; bottom: 5rem; z-index: 47; display: inline-flex; align-items: center;
+              gap: .35rem; padding: .28rem .7rem .28rem .5rem; border-radius: 999px; cursor: pointer;
+              background: var(--accent); color: #fff; font-size: .8rem; font-weight: 600;
+              box-shadow: 0 6px 18px rgba(15, 23, 42, .25); animation: asist-ucho 2.4s ease-in-out infinite; }
+.asist-ucho[hidden], .asist.je-otevrena .asist-ucho, .asist.je-otevrena .asist-ucho-bublina { display: none; }
+.asist-ucho.je-rec { background: var(--good); animation-duration: .7s; }
+.asist-ucho.je-prace { background: var(--warn); animation: none; }
+.asist-ucho.je-cteni { background: var(--accent-strong); animation: none; }
+@keyframes asist-ucho { 0%, 100% { box-shadow: 0 6px 18px rgba(15, 23, 42, .25), 0 0 0 0 rgba(37, 99, 235, .45); }
+                        50% { box-shadow: 0 6px 18px rgba(15, 23, 42, .25), 0 0 0 7px rgba(37, 99, 235, 0); } }
+.asist-ucho-bublina { position: fixed; right: 1.1rem; bottom: 7.4rem; z-index: 47; max-width: min(22rem, calc(100vw - 2.2rem));
+                      padding: .5rem .75rem; border-radius: .8rem; background: var(--surface); color: var(--text);
+                      border: 1px solid var(--accent); box-shadow: 0 8px 26px rgba(15, 23, 42, .25);
+                      font-size: .84rem; line-height: 1.4; }
+.asist-ucho-bublina[hidden] { display: none; }
+.asist-odpocet { margin: .35rem 0; padding: .35rem .55rem; border-radius: .5rem; font-size: .8rem; cursor: pointer;
+                 background: var(--warn-soft); color: var(--warn); }
+.asist-krok .asist-krok-hlas { color: var(--muted); font-size: .76rem; margin-bottom: .4rem; }
+@media (max-width: 640px) {
+  .asist-ucho { top: 4.3rem; bottom: auto; }
+  .asist-ucho-bublina { top: 6.6rem; bottom: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .asist-ucho { animation: none; } }
 /* na velkém monitoru se stránka vedle otevřeného panelu zúží, nic nezůstane zakryté
    (šířka musí sedět s WIDE v static/js/asistentka.js) */
 @media (min-width: 1720px) {

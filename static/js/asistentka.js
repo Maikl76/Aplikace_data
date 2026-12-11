@@ -278,6 +278,8 @@
     function placeCard() {
       var bar = stickyBar();
       if (launcher) launcher.style.bottom = bar ? above(bar) : "";
+      var ear = root.querySelector("[data-asist-ucho]");          // ukazatel poslechu (hlas)
+      if (ear) ear.style.bottom = bar ? "calc(" + above(bar) + " + 3.9rem)" : "";
       if (!card) return;
       card.classList.remove("je-nahore");
       card.style.bottom = bar ? above(bar) : "";
@@ -364,6 +366,14 @@
       clearShow();
       removeCard();
       placeSoon();
+      announce(null);
+    }
+    // Hlas (static/js/asistentka-hlas.js, jen když je zapnutý v nastavení) se dozví, jaký krok
+    // je na stránce – přečte ho a ví, co zopakovat. Poslední krok zůstává i u tlačítka
+    // asistentky, protože hlas se zavádí až po prvním vykreslení průvodce.
+    function announce(step) {
+      root.asistKrok = step;
+      document.dispatchEvent(new CustomEvent("asist:krok", { detail: step || {} }));
     }
     // záznamy, na kterých uživatel v průvodci byl – Zpět i Další se vracejí na tentýž
     function remember(state) {
@@ -580,6 +590,7 @@
       card.appendChild(buttons);
       document.body.appendChild(card);
       placeSoon();
+      announce({ key: state.key + ":ceka", text: "Průvodce čeká. Až tu budete hotovi, řekněte pokračovat." });
     }
 
     function draw(state) {
@@ -600,6 +611,7 @@
       if (notices.length) card.appendChild(el("p", "asist-krok-kde", "Aplikace hlásí: " + notices.slice(0, 2).join(" ")));
       if (state.wait) card.appendChild(el("p", "asist-krok-kde", state.wait));
       if (state.note) card.appendChild(el("p", "asist-krok-pozn", state.note));
+      var spoken = [step.title + ".", state.wait, state.note, step.text];
       card.appendChild(el("p", "", step.text));
       if (target && step.action === CLICK) {
         card.appendChild(el("p", "asist-krok-pokyn", "Klikněte na místo, kam ukazuje šipka – pak pokračuji sama."));
@@ -642,6 +654,9 @@
       button("Ukončit průvodce", "asist-konec", endTour);
       card.appendChild(buttons);
       document.body.appendChild(card);
+      var instruction = card.querySelector(".asist-krok-pokyn");
+      if (instruction) spoken.push(instruction.textContent);
+      announce({ key: state.key + ":" + index, text: spoken.filter(Boolean).join(" ") });
       showAt(target, { label: !target ? LABEL.podivat : choose ? "Vyberte tady" : LABEL[step.action] || LABEL.podivat,
                        dismiss: false,
                        side: target && step.action === FILL ? "nad" : "pod" });
@@ -682,6 +697,29 @@
         }
       }
       placeSoon();
+    });
+
+    // --- povely z hlasu: otevřít panel, přepnout záložku, spustit průvodce ---------
+    function whenLoaded(callback) {
+      if (content.querySelector(".asist-zalozky")) { callback(); return; }
+      var once = function (event) {
+        if (event.target !== content) return;
+        document.body.removeEventListener("htmx:afterSwap", once);
+        window.setTimeout(callback, 0);                 // až po přepnutí záložky výše
+      };
+      document.body.addEventListener("htmx:afterSwap", once);
+      if (!loaded) load();
+    }
+    document.addEventListener("asist:povel", function (event) {
+      var wanted = event.detail || {};
+      if (wanted.kind === "panel") {
+        if (wanted.open) open(); else close();
+      } else if (wanted.kind === "tab") {
+        open();
+        whenLoaded(function () { tab(wanted.tab); if (wanted.done) wanted.done(); });
+      } else if (wanted.kind === "tour") {
+        whenLoaded(function () { startTour(wanted.key); });
+      }
     });
 
     // --- obsluha panelu ------------------------------------------------------------

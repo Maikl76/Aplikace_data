@@ -39,5 +39,8 @@ ftvs-kopie-*.zip
 *.pptx
 *.pkl
 
+# modely řeči pro hlas asistentky (stahuje je manage.py pripravit_hlas; stovky MB)
+/hlas/
+
 # balíčky pro server bez internetu (deploy/offline/)
 /dist/

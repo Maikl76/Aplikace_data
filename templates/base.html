@@ -1,4 +1,4 @@
-{% load static ui %}
+{% load static ui asistentka %}
 <!DOCTYPE html>
 <html lang="cs">
 <head>
@@ -31,7 +31,8 @@
   <script src="{% static 'vendor/plotly-basic.min.js' %}" defer></script>
   <script src="{% static_v 'js/grafy.js' %}" defer></script>
   {# Asistentka (jen laboratoř): panel, zvýraznění místa a průvodce krok za krokem. #}
-  {% if user.is_authenticated and not portal %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>{% endif %}
+  {% if user.is_authenticated and not portal %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>
+    {% hlas as hlas %}{% if hlas %}<script src="{% static_v 'js/asistentka-hlas.js' %}" defer></script>{% endif %}{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="overflow-x-hidden" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

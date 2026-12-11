@@ -1,13 +1,14 @@
 """
 Asistentka – pohledy: panel (co teď, průvodci, dotazy), dotaz a vyzvednutí odpovědi,
-hodnocení „pomohlo?“ a přehled dotazů pro správce.
+hodnocení „pomohlo?“, přehled dotazů pro správce a hlas (řeč na text, čtení nahlas).
 
 Jen pro role laboratoře; portál sportovce a trenéra asistentku nemá (middleware je
 sem ani nepustí). Asistentka nic nemění – jediné, co ukládá, je anonymní dotaz.
+Nahrávka řeči se neukládá vůbec a řeč, která není oslovením, se zahodí.
 """
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
@@ -15,6 +16,7 @@ from apps.core import access
 
 from . import answer as answers
 from . import targets, todo, tours
+from . import voice as voices
 from .models import AssistantQuestion
 
 SESSION_KEY = "asistentka_dotazy"
@@ -121,6 +123,68 @@ def example(request, kind):
     Vrací jen adresu; o záznamu samotném nic.
     """
     return JsonResponse({"url": tours.example(request.user, kind)})
+
+
+# --- hlas ------------------------------------------------------------------------------
+
+def _flag(request, name: str) -> bool:
+    return request.POST.get(name) == "1"
+
+
+@_lab_only
+@require_POST
+def voice(request):
+    """
+    Co bylo řečeno a co s tím. V laboratoři přijde úsek řeči (WAV) a přepíše se v tomto
+    počítači; ve zkušebním provozu přijde text, který rozpoznal prohlížeč. Vrací jen výklad
+    (povel, otázka…) – řeč, která není oslovením ani povelem průvodce, se nevrací.
+    Nic se tu neukládá.
+    """
+    mode = voices.stt_mode()
+    if mode == "off":
+        return JsonResponse({"chyba": "Hlas je vypnutý."}, status=404)
+    if mode == "local":
+        upload = request.FILES.get("zvuk")
+        if upload is None or upload.size > voices.MAX_BYTES:
+            return JsonResponse({"chyba": "Nahrávka chybí nebo je moc dlouhá."}, status=400)
+        try:
+            text = voices.transcribe(voices.read_wav(upload.read()))
+        except voices.BadAudio as exc:
+            return JsonResponse({"chyba": str(exc)}, status=400)
+        except voices.NotReady as exc:
+            return JsonResponse({"chyba": str(exc)}, status=503)
+    else:
+        text = request.POST.get("text", "")
+    return JsonResponse(voices.interpret(
+        text, user=request.user, tour=_flag(request, "pruvodce"),
+        labels=request.POST.get("tlacitka", "[]"), addressed=_flag(request, "osloveno"),
+        pending=_flag(request, "odpocet")))
+
+
+@_lab_only
+@require_POST
+def speak(request):
+    """Text → zvuk místním hlasem (Piper). Čte jen to, co prohlížeč už ukazuje."""
+    if voices.tts_mode() != "piper":
+        return JsonResponse({"chyba": "Místní hlas je vypnutý."}, status=404)
+    text = voices.speakable(request.POST.get("text", ""))
+    if not text:
+        return JsonResponse({"chyba": "Není co číst."}, status=400)
+    try:
+        audio = voices.synthesize(text)
+    except voices.NotReady as exc:
+        return JsonResponse({"chyba": str(exc)}, status=503)
+    response = HttpResponse(audio, content_type="audio/wav")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@_lab_only
+def voice_status(request):
+    """Je hlas připravený? (Při prvním zapnutí začne načítat modely na pozadí.)"""
+    if not voices.enabled():
+        return JsonResponse({"chyba": "Hlas je vypnutý."}, status=404)
+    return JsonResponse(voices.warm_up())
 
 
 FILTERS = {"bez": "bez odpovědi", "nepomohlo": "nepomohlo"}

@@ -21,8 +21,10 @@ NOT_READY = ()          # role, jejichž pohled ještě není hotový (dnes žá
 READ_ONLY = (Role.RESEARCHER,)
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 # Odhlášení musí jít vždy; administrace si oprávnění hlídá sama.
-# Dotaz asistentce nic na datech pracoviště nemění – smí ho položit i výzkumník.
-WRITE_ALLOWED_PREFIXES = ("/ucet/", "/admin/", "/asistentka/dotaz/", "/asistentka/hodnoceni/")
+# Dotaz asistentce nic na datech pracoviště nemění – smí ho položit i výzkumník;
+# stejně tak na ni smí mluvit (hlas nic neukládá).
+WRITE_ALLOWED_PREFIXES = ("/ucet/", "/admin/", "/asistentka/dotaz/", "/asistentka/hodnoceni/",
+                          "/asistentka/hlas/")
 # Portálové role se pohybují jen ve svém portálu; obrazovky laboratoře
 # jsou pro ně neviditelné (jinak by scoping ukázal celé pracoviště).
 PORTAL_HOME = {Role.ATHLETE: "portal_home", Role.COACH: "coach_home"}

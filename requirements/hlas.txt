@@ -1,0 +1,6 @@
+# Hlas asistentky (volitelné): řeč na text a čtení nahlas v počítači laboratoře.
+# Instaluje je zapnout-hlas.bat (python -m pip install -r requirements/hlas.txt);
+# bez nich aplikace běží normálně, jen bez hlasu. Viz docs/asistentka.md, část Hlas.
+
+faster-whisper>=1.2,<2          # přepis řeči v počítači (Whisper), licence MIT
+piper-tts>=1.9,<2               # čtení nahlas místním hlasem; licence GPL-3.0-or-later

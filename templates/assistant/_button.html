@@ -1,13 +1,26 @@
-{% load static ui %}
+{% load static ui asistentka %}
 {% comment %}
   Asistentka: tlačítko vpravo dole a boční panel – jen pro laboratoř (base.html).
   Obsah panelu se načte až po otevření (HTMX); chování je v static/js/asistentka.js.
+  Hlas (když je zapnutý v nastavení): lišta v panelu a ukazatel poslechu u tlačítka;
+  chování je v static/js/asistentka-hlas.js.
 {% endcomment %}
-<div id="asistentka" class="asist no-print" data-panel="{% url 'assistant_panel' %}" data-priklad="{% url 'assistant_example' 'DRUH' %}" data-stranka="{{ request.path }}">
+{% hlas as hlas %}
+<div id="asistentka" class="asist no-print" data-panel="{% url 'assistant_panel' %}" data-priklad="{% url 'assistant_example' 'DRUH' %}" data-stranka="{{ request.path }}"{% if hlas %}
+     data-hlas-prepis="{{ hlas.prepis }}" data-hlas-cteni="{{ hlas.cteni }}" data-hlas-url="{{ hlas.url }}"
+     data-hlas-cteni-url="{{ hlas.cteni_url }}" data-hlas-stav-url="{{ hlas.stav_url }}"
+     data-hlas-mikrofon="{% static_v 'js/asistentka-mikrofon.js' %}"{% endif %}>
   <button type="button" class="asist-tlacitko" data-asist-otevrit aria-label="Asistentka – poradí, co teď, a ukáže kde" title="Asistentka – poradí, co teď, a ukáže kde">
     <span class="asist-tvar"><img src="{% static_v 'img/asistentka/tvar.webp' %}" alt="" width="46" height="46"></span>
     <span class="asist-napis">Asistentka</span>
   </button>
+  {% if hlas %}
+  {# Ukazatel poslechu: je vidět i při zavřeném panelu – mikrofon nesmí být zapnutý potají. #}
+  <button type="button" class="asist-ucho" data-asist-ucho hidden title="Hlas je zapnutý – kliknutím ho vypnete">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <span data-asist-ucho-text>Poslouchám</span>
+  </button>
+  {% endif %}
   <aside class="asist-panel" aria-label="Asistentka">
     <div class="asist-hlava">
       <img class="asist-postava" src="{% static_v 'img/asistentka/postava.webp' %}" alt="" width="98" height="106">
@@ -17,6 +30,31 @@
       </div>
       <button type="button" class="asist-zavrit" data-asist-zavrit aria-label="Zavřít asistentku">{% icon "x" "w-4 h-4" %}</button>
     </div>
+    {% if hlas %}
+    <div class="asist-hlas" data-asist-hlas>
+      <div class="asist-hlas-radek">
+        <button type="button" class="btn btn-sm" data-asist-hlas-prepnout aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          <span data-asist-hlas-napis>Zapnout hlas</span>
+        </button>
+        {% if hlas.cteni != "off" %}<label class="asist-hlas-cteni"><input type="checkbox" data-asist-hlas-cteni checked> číst nahlas</label>{% endif %}
+      </div>
+      <p class="asist-hlas-stav" data-asist-hlas-stav aria-live="polite"></p>
+      {# Než se mikrofon zapne poprvé: co se s řečí děje. #}
+      <div class="asist-hlas-souhlas" data-asist-hlas-souhlas hidden>
+        {% if hlas.prepis == "browser" %}
+          <p><strong>Zkušební provoz:</strong> řeč rozpoznává váš prohlížeč a nahrávka se přitom posílá na servery jeho výrobce (Google, Microsoft). Používejte jen se smyšlenými daty a neříkejte jména sportovců.</p>
+        {% else %}
+          <p>Řeč se přepisuje <strong>v tomto počítači</strong>. Nahrávka se neukládá a nikam neodchází.</p>
+        {% endif %}
+        <p>Mikrofon poslouchá, dokud hlas nevypnete (po 20 minutách bez oslovení se vypne sám). Reaguji na oslovení <strong>„Asistentko, …“</strong>; když běží průvodce, i na samotné <strong>„další“</strong>, <strong>„zpět“</strong>, <strong>„přeskočit“</strong> a <strong>„ukončit“</strong>. Ostatní řeč zahazuji.</p>
+        <div class="asist-hlas-radek">
+          <button type="button" class="btn btn-sm btn-primary" data-asist-hlas-ano>Rozumím, zapnout</button>
+          <button type="button" class="btn btn-sm" data-asist-hlas-ne>Nezapínat</button>
+        </div>
+      </div>
+    </div>
+    {% endif %}
     <div class="asist-telo" id="asist-obsah"><p class="asist-pise">Načítám…</p></div>
   </aside>
 </div>
