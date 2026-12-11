@@ -39,6 +39,8 @@ urlpatterns = [
     path("genetika/", include("apps.genetics.urls")),
     path("import/", include("apps.ingest.urls")),
     path("objednavky/", include("apps.booking.urls")),
+    # Asistentka: panel (co teď, průvodci), dotazy k aplikaci a jejich přehled pro správce.
+    path("asistentka/", include("apps.assistant.urls")),
     # Veřejný objednávkový formulář pro klienty – bez přihlášení.
     path("objednavka/", include("apps.booking.public_urls")),
 ]

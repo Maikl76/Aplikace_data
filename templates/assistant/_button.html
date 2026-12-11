@@ -1,0 +1,22 @@
+{% load static ui %}
+{% comment %}
+  Asistentka: tlačítko vpravo dole a boční panel – jen pro laboratoř (base.html).
+  Obsah panelu se načte až po otevření (HTMX); chování je v static/js/asistentka.js.
+{% endcomment %}
+<div id="asistentka" class="asist no-print" data-panel="{% url 'assistant_panel' %}" data-stranka="{{ request.path }}">
+  <button type="button" class="asist-tlacitko" data-asist-otevrit aria-label="Asistentka – poradí, co teď, a ukáže kde" title="Asistentka – poradí, co teď, a ukáže kde">
+    <span class="asist-tvar"><img src="{% static_v 'img/asistentka/tvar.webp' %}" alt="" width="46" height="46"></span>
+    <span class="asist-napis">Asistentka</span>
+  </button>
+  <aside class="asist-panel" aria-label="Asistentka">
+    <div class="asist-hlava">
+      <img class="asist-postava" src="{% static_v 'img/asistentka/postava.webp' %}" alt="" width="98" height="106">
+      <div class="asist-hlava-text">
+        <div class="asist-jmeno">Asistentka</div>
+        <div class="asist-program">Program, ne člověk. Poradí s aplikací a ukáže, kde co je; o sportovcích nic neví a sama nic nemění.</div>
+      </div>
+      <button type="button" class="asist-zavrit" data-asist-zavrit aria-label="Zavřít asistentku">{% icon "x" "w-4 h-4" %}</button>
+    </div>
+    <div class="asist-telo" id="asist-obsah"><p class="asist-pise">Načítám…</p></div>
+  </aside>
+</div>

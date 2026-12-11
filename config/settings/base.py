@@ -46,6 +46,7 @@ LOCAL_APPS = [
     "apps.booking",       # objednávky testování od klientů
     "apps.portal",        # portál sportovce a trenéra
     "apps.genetics",      # genové karty, panel variant, souhlas a genotypy
+    "apps.assistant",     # asistentka: co teď, ukážu kde, dotazy k aplikaci
 ]
 
 THIRD_PARTY_APPS = [

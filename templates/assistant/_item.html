@@ -1,0 +1,8 @@
+{# Jeden krok v „Co teď“: co chybí, proč na tom záleží, tlačítko „otevřít a ukázat“. #}
+<article class="asist-polozka">
+  <h4>{{ item.title }}{% if item.count %} <span class="asist-pocet">{{ item.count }}</span>{% endif %}</h4>
+  <p class="asist-text">{{ item.text }}</p>
+  {% if item.why %}<p class="asist-proc"><strong>Proč:</strong> {{ item.why }}</p>{% endif %}
+  {% if item.blocked %}<span class="asist-pozn">{{ item.blocked }}</span>
+  {% elif item.url %}<a class="btn btn-sm btn-primary" href="{{ item.url }}" data-asist-ukaz="{{ item.selector }}" data-asist-text="{{ item.title }}: {{ item.text }}">{{ item.button }} a ukázat</a>{% endif %}
+</article>

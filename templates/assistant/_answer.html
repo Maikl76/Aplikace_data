@@ -1,0 +1,32 @@
+{% comment %}
+  Karta odpovědi: otázka, odpověď modelu (nebo čekání na ni), stránky „otevřít a ukázat“,
+  pasáže nápovědy, ze kterých odpověď vyšla, a „pomohlo?“. Dokud model píše, karta se doptává.
+{% endcomment %}
+<article class="asist-polozka" id="asist-dotaz-{{ card.q.token }}"{% if card.q.is_writing %} hx-get="{% url 'assistant_answer' card.q.token %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <p class="asist-otazka">{{ card.q.question }}</p>
+  {% if card.q.is_writing %}
+    <p class="asist-pise">Píšu odpověď z nápovědy… může to trvat desítky sekund. Pasáže si zatím můžete přečíst níž.</p>
+  {% elif card.answer_html %}
+    <p class="asist-odpoved">{{ card.answer_html|safe }}</p>
+  {% elif card.nothing %}
+    <p class="asist-odpoved">K tomuhle jsem v nápovědě nic nenašla. Zkuste otázku napsat jinak, nebo ji pošlete správci jako připomínku.</p>
+    <a class="btn btn-sm" href="{% url 'remark_new' %}?stranka={{ card.q.page|urlencode }}">Poslat připomínku správci</a>
+  {% elif card.q.note %}
+    <p class="asist-pozn">{{ card.q.note }}</p>
+  {% endif %}
+  {% if card.targets %}
+    <div class="asist-cile">{% for t in card.targets %}<a class="btn btn-sm" href="{{ t.url }}" data-asist-ukaz="{{ t.selector }}" data-asist-text="{{ t.title }}">{{ t.title }} – otevřít a ukázat</a>{% endfor %}</div>
+  {% endif %}
+  {% if card.passages %}
+    <details class="asist-pasaze"{% if not card.answer_html %} open{% endif %}>
+      <summary>{% if card.answer_html %}Z čeho odpověď vychází{% else %}Co k tomu říká nápověda{% endif %} ({{ card.passages|length }})</summary>
+      {% for p in card.passages %}
+        <details class="asist-pasaz"{% if forloop.first and not card.answer_html %} open{% endif %}>
+          <summary>[{{ p.n }}] {{ p.source }}{% if p.heading != p.source %} › {{ p.heading }}{% endif %}</summary>
+          <div class="asist-pasaz-text">{{ p.html|safe }}{% if p.url %}<a class="link" href="{{ p.url }}">Otevřít v nápovědě</a>{% endif %}</div>
+        </details>
+      {% endfor %}
+    </details>
+  {% endif %}
+  {% if not card.q.is_writing %}{% include "assistant/_rated.html" with q=card.q %}{% endif %}
+</article>

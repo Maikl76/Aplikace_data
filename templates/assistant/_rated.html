@@ -1,0 +1,9 @@
+{# „Pomohlo?“ – jedno kliknutí; výsledek vidí správce v přehledu dotazů (bez jména). #}
+<div class="asist-hodnoceni" id="asist-hodnoceni-{{ q.token }}">
+  {% if q.helpful is None %}
+    <span>Pomohlo?</span>
+    <button type="button" class="btn btn-sm" hx-post="{% url 'assistant_rate' q.token %}" hx-vals='{"pomohlo": "1"}' hx-target="#asist-hodnoceni-{{ q.token }}" hx-swap="outerHTML">Ano</button>
+    <button type="button" class="btn btn-sm" hx-post="{% url 'assistant_rate' q.token %}" hx-vals='{"pomohlo": "0"}' hx-target="#asist-hodnoceni-{{ q.token }}" hx-swap="outerHTML">Ne</button>
+  {% elif q.helpful %}<span>Díky – pomohlo.</span>
+  {% else %}<span>Díky – správce uvidí, že tahle odpověď nepomohla, a nápovědu doplní.</span>{% endif %}
+</div>

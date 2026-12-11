@@ -80,6 +80,7 @@ pravidla (nálezy a doporučení do zpráv, souvislosti mezi metodikami včetně
 zprávy jako stavebnice z bloků, skladba u zprávy, šablony pro sport a čtenáře, živá verze v portálu, AI návrh skladby, úpravy zprávy (oprava hodnoty ze zprávy, skrytí či přeformulování nálezu s důvodem) a týmová zpráva pro trenéra v [docs/zpravy.md](docs/zpravy.md),
 import studie PRODEF (data jen na počítači laboratoře) v [docs/import-prodef.md](docs/import-prodef.md),
 objednávky od klientů v [docs/objednavky.md](docs/objednavky.md),
+asistentka (co teď, ukázat kde, průvodci přes stránky a dotazy k aplikaci z nápovědy) v [docs/asistentka.md](docs/asistentka.md),
 aktualizace aplikace na serveru v [docs/aktualizace-serveru.md](docs/aktualizace-serveru.md),
 server bez internetu (instalace a aktualizace z flash disku) v [docs/offline-server.md](docs/offline-server.md).
 
@@ -125,6 +126,7 @@ identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 | `apps/reports` | generování a předávání zpráv |
 | `apps/external` | šev pro AKESO (jen omezení zátěže, žádné nálezy) |
 | `apps/genetics` | genové karty s revizí a schválením garantem, panel variant, souhlas 18+, šifrované genotypy – `docs/genetika.md` |
+| `apps/assistant` | asistentka: co teď, ukázat kde, průvodci a dotazy k aplikaci z nápovědy – `docs/asistentka.md` |
 
 Technologie: Django 5 + PostgreSQL (lokálně SQLite) + HTMX + Plotly,
 WeasyPrint na PDF. Souhrn píše jazykový model ve vlákně aplikace; fronta
@@ -393,7 +395,9 @@ mohli vyzkoušet celý postup včetně nahrávání souborů. Co jim nesedí, na
 tlačítkem *Připomínka* (dole v menu i u každého postupu); správce připomínky
 vyřizuje v menu *Připomínky*. Postupy vedou kroky: *Přehled* dnem, *Stav
 pracoviště* nastavením, *Genetika* kartami i sportovcem (viz
-[docs/pruvodci.md](docs/pruvodci.md)):
+[docs/pruvodci.md](docs/pruvodci.md)); kroky napříč aplikací, průvodce přes
+stránky a odpovědi z nápovědy nabízí *Asistentka* vpravo dole
+([docs/asistentka.md](docs/asistentka.md)):
 
 - **PythonAnywhere** — zdarma, bez platební karty, server v EU. Postup
   v [`deploy/pythonanywhere.md`](deploy/pythonanywhere.md).

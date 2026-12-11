@@ -30,6 +30,8 @@
   {# Grafy: figuru sestaví Python, plotly.js ji jen vykreslí. #}
   <script src="{% static 'vendor/plotly-basic.min.js' %}" defer></script>
   <script src="{% static_v 'js/grafy.js' %}" defer></script>
+  {# Asistentka (jen laboratoř): panel, zvýraznění místa a průvodce krok za krokem. #}
+  {% if user.is_authenticated and not portal %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="overflow-x-hidden" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -170,6 +172,7 @@
     </main>
   </div>
 </div>
+{% if not portal %}{% include "assistant/_button.html" %}{% endif %}
 
 {% else %}
   <main class="min-h-screen flex items-center justify-center px-4 py-10">

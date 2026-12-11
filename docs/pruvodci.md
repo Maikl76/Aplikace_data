@@ -50,6 +50,11 @@ Kdo se naučí jednu část, umí všechny.
 
 Kapitola *Průvodci a připomínky* v *O aplikaci* říká totéž uživatelům.
 
+Kroky všech částí, které se týkají přihlášeného účtu, skládá na jedno místo
+**Asistentka** (tlačítko vpravo dole): přidá větu, proč na kroku záleží,
+a tlačítko, které otevře stránku a zvýrazní místo. Viz
+[asistentka.md](asistentka.md).
+
 ## Jak přidat kroky do nové části
 
 1. Napište funkci `*_steps(...)`, která z dat složí seznam `step(...)`
@@ -62,3 +67,5 @@ Kapitola *Průvodci a připomínky* v *O aplikaci* říká totéž uživatelům.
    užší karty, `may_act=…` pro role jen ke čtení.
 4. Napište test: pro každý krok stav „čeká“ i „hotovo“ a správný
    *Další krok*.
+5. Má-li kroky ukazovat i Asistentka (části v `apps/assistant/todo.py`),
+   přidejte každému kroku větu „proč“ do `WHY` – test asistentky to hlídá.

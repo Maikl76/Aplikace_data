@@ -1,5 +1,5 @@
 {% load ui %}
-<section class="card p-4 mb-5" id="pruvodce">
+<section class="card p-4 mb-5" id="pruvodce" data-asist-postup="{{ heading }}">
   <div class="flex flex-wrap items-center gap-2 mb-3">
     <h2 class="card-title flex-1">{{ heading }}</h2>
     {% if not next_step %}<span class="badge badge-good">{{ done_label }}</span>
@@ -11,7 +11,8 @@
   {% if intro %}<p class="text-sm text-2 mb-3">{{ intro }}</p>{% endif %}
   <ol class="postup-kroky grid {{ grid }} {{ arrows }} gap-3">
     {% for s in steps %}
-      <li class="postup-krok{% if s.done %} postup-krok-hotovo{% endif %} {% if compact %}p-2{% else %}p-3{% endif %} rounded-lg flex flex-col gap-1" style="background: var(--surface-2)">
+      <li class="postup-krok{% if s.done %} postup-krok-hotovo{% endif %} {% if compact %}p-2{% else %}p-3{% endif %} rounded-lg flex flex-col gap-1" style="background: var(--surface-2)"
+          data-asist-krok data-hotovo="{{ s.done|yesno:'1,0' }}" data-volitelne="{{ s.optional|yesno:'1,0' }}" data-nazev="{{ s.title }}" data-text="{{ s.text }}">
         <div class="flex flex-wrap items-center gap-2">
           <span class="avatar {% if compact %}w-6 h-6{% else %}w-7 h-7{% endif %} text-xs {% if s.done %}badge-good{% endif %}">{% if s.done %}✓{% else %}{{ s.n }}{% endif %}</span>
           {% if compact and s.url %}<a href="{% if s.here %}#za-postupem{% else %}{{ s.url }}{% endif %}" class="font-medium">{{ s.title }}</a>{% else %}<span class="font-medium">{{ s.title }}</span>{% endif %}

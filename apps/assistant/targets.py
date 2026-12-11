@@ -1,0 +1,150 @@
+"""
+Asistentka – cíle: stránky aplikace, na které smí odpověď odkázat.
+
+Jazykový model nesmí vymýšlet adresy. V odpovědi smí použít jen značku
+``[[cil:klíč]]`` s klíčem z tohoto seznamu; kód ji ověří a nahradí odkazem
+„otevřít a ukázat“. Účet dostane jen cíle, na které má oprávnění.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from django.urls import NoReverseMatch, reverse
+
+from apps.core import access
+
+
+@dataclass(frozen=True)
+class Target:
+    key: str
+    title: str
+    url_name: str
+    perm: str = ""              # klíč oprávnění (apps.core.access), prázdné = každý v laboratoři
+    selector: str = ""          # co na stránce zvýraznit
+
+
+TARGETS = (
+    Target("prehled", "Přehled – denní postup", "dashboard", selector="#pruvodce"),
+    Target("sportovci", "Sportovci", "subject_list"),
+    Target("tym", "Týmový přehled", "team"),
+    Target("individualni", "Individuální testování – založit testovací den", "session_create",
+           "measure", "#hledat-sportovce"),
+    Target("tymove", "Týmové testování", "today"),
+    Target("testovani", "Přehled testování", "session_list"),
+    Target("zpravy", "Zprávy", "report_list"),
+    Target("sablony", "Šablony zpráv", "report_templates"),
+    Target("ai", "AI zprávy – model a pokyny", "ai_settings", "manage"),
+    Target("genetika", "Genetika", "genetics_home", selector="#karty"),
+    Target("genetika_navod", "Jak funguje genetika (návod se snímky)", "genetics_guide"),
+    Target("oblasti", "Genetika – oblasti a garanti", "genetics_setup_guarantors", "manage"),
+    Target("clanky", "Články", "article_list"),
+    Target("import", "Import z přístrojů", "import_list", "measure", "#nahrat"),
+    Target("metodika", "Metodika testování – zaměření a baterie", "sport_list",
+           selector="#pridat-sport"),
+    Target("testy", "Testy a klíčové ukazatele", "test_list"),
+    Target("druhy", "Druhy testů", "test_kinds"),
+    Target("mdc", "MDC a SWC", "mdc_settings"),
+    Target("normy", "Normy", "norms_settings"),
+    Target("reference", "Interní reference", "reference_settings"),
+    Target("pravidla", "Pravidla", "rules_settings", selector="#pravidla"),
+    Target("nove_pravidlo", "Nové pravidlo", "rule_new", "settings_sports", "#podminky"),
+    Target("dotazniky", "Dotazníky", "questionnaires_settings"),
+    Target("popisy", "Popisy pro klienta", "client_texts"),
+    Target("nastaveni", "Nastavení – stav pracoviště", "workplace", selector="#pruvodce"),
+    Target("pracoviste", "Pracoviště a týmy", "workplace_org", "manage"),
+    Target("kolegove", "Kolegové a přístupy", "colleagues", "manage", "#novy-ucet"),
+    Target("provoz", "Provoz a zálohy", "operations", "manage"),
+    Target("prenos", "Přenos nastavení mezi instalacemi", "transfer_settings", "manage"),
+    Target("objednavky", "Objednávky", "booking_list", "bookings"),
+    Target("ucet", "Můj účet – změna hesla", "my_account"),
+    Target("o_aplikaci", "O aplikaci – nápověda", "about"),
+    Target("pripominka", "Připomínka správci", "remark_new"),
+)
+
+# Dokument nápovědy → stránky, kde se to dělá (nabídnou se u pasáže i bez modelu).
+DOC_TARGETS = {
+    "pravidla.md": ("pravidla", "nove_pravidlo"),
+    "normy.md": ("normy",),
+    "mdc-a-swc.md": ("mdc",),
+    "zpravy.md": ("zpravy", "sablony"),
+    "souhrn-za-obdobi.md": ("zpravy",),
+    "lokalni-ai.md": ("ai",),
+    "genetika.md": ("genetika", "genetika_navod"),
+    "genetika-navod": ("genetika", "genetika_navod"),
+    "clanky.md": ("clanky",),
+    "baterie.md": ("metodika", "testy"),
+    "import-vald.md": ("import",),
+    "novy-pristroj.md": ("import",),
+    "import-prodef.md": ("import",),
+    "interni-reference.md": ("reference",),
+    "objednavky.md": ("objednavky",),
+    "pristupy.md": ("kolegove", "ucet"),
+    "provoz.md": ("provoz",),
+    "aktualizace-serveru.md": ("provoz",),
+    "opakovane-mereni.md": ("prehled", "sportovci"),
+    "srovnani-a-cile.md": ("sportovci", "tym"),
+    "terenni-testovani.md": ("tymove",),
+    "vychozi-mereni-a-pripravenost.md": ("sportovci", "dotazniky"),
+    "postava.md": ("sportovci",),
+    "pruvodci.md": ("nastaveni", "prehled"),
+    "diagnostika.md": ("provoz",),
+    "portal.md": ("sportovci",),
+}
+
+# Kapitola stránky O aplikaci (kotva) → stránky, kde se to dělá.
+ABOUT_TARGETS = {
+    "umi": ("prehled",),
+    "role": ("kolegove", "ucet"),
+    "start": ("prehled", "tymove"),
+    "pruvodci": ("nastaveni", "pripominka"),
+    "sportovci": ("sportovci",),
+    "baterie": ("metodika", "testy"),
+    "den": ("individualni", "testovani"),
+    "dnes": ("tymove",),
+    "zadavani": ("testovani",),
+    "rpe": ("testovani", "tym"),
+    "import": ("import",),
+    "tym": ("tym",),
+    "zpravy": ("zpravy", "sablony", "ai"),
+    "objednavky": ("objednavky",),
+    "genetika": ("genetika", "genetika_navod"),
+    "katalog": ("nastaveni", "prenos"),
+    "vyhodnoceni": ("mdc", "normy"),
+    "technika": ("provoz",),
+}
+
+
+def for_user(user) -> dict[str, dict]:
+    """Cíle, na které účet smí: klíč → {title, url, selector}."""
+    if not access.is_lab(user):
+        return {}
+    out = {}
+    for target in TARGETS:
+        if target.perm and not access.can(user, target.perm):
+            continue
+        try:
+            url = reverse(target.url_name)
+        except NoReverseMatch:
+            continue
+        out[target.key] = {"key": target.key, "title": target.title, "url": url,
+                           "selector": target.selector}
+    return out
+
+
+BEST = 2                        # stránky se nabízejí jen k nejlépe sedícím pasážím
+
+
+def for_passages(passages, allowed: dict, limit: int = 3) -> list[dict]:
+    """
+    Stránky k nalezeným pasážím (v pořadí pasáží, bez opakování). Jen ke dvěma nejlepším:
+    slabší shody jsou k přečtení, ale posílat podle nich člověka na jinou stránku by mátlo.
+    """
+    out = []
+    for passage in passages[:BEST]:
+        keys = ABOUT_TARGETS.get(passage.topic, ()) if passage.topic \
+            else DOC_TARGETS.get(passage.doc, ())
+        for key in keys:
+            if key in allowed and allowed[key] not in out:
+                out.append(allowed[key])
+    return out[:limit]

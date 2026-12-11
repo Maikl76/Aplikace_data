@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Dotazy asistentce – FTVS{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <a href="{% url 'remarks' %}" class="text-sm link">← Připomínky</a>
+  <h1 class="text-2xl font-semibold mt-1">Dotazy asistentce</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Na co se kolegové asistentky ptají a kde nevěděla. Otázky jsou uložené <strong>bez jména účtu</strong> – slouží k tomu, aby se podle nich doplnila nápověda (dokumenty v <code>docs/</code> a stránka O aplikaci), ze které asistentka odpovídá. Odpověď se vždy skládá jen z nápovědy; o sportovcích asistentka nic neví.</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 text-sm mb-3" id="filtr">
+  <span class="text-xs text-2">Zobrazit:</span>
+  <a href="{% url 'assistant_questions' %}" class="badge{% if not chosen %} badge-good{% endif %}">všechny ({{ total }})</a>
+  <a href="?jen=bez" class="badge{% if chosen == 'bez' %} badge-good{% endif %}" title="Nic nenašla, nebo model odpověď nedal">bez odpovědi ({{ unanswered }})</a>
+  <a href="?jen=nepomohlo" class="badge{% if chosen == 'nepomohlo' %} badge-good{% endif %}">nepomohlo ({{ unhelpful }})</a>
+</div>
+<div class="card overflow-x-auto">
+  <table class="table text-sm">
+    <thead><tr><th>Den</th><th>Otázka</th><th>Výsledek</th><th class="max-md:hidden">Z čeho</th><th>Pomohlo</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td class="whitespace-nowrap text-muted">{{ r.created_at|date:"j. n. Y" }}<div class="text-xs">{{ r.page|default:"" }}</div></td>
+          <td class="max-w-md">{{ r.question }}
+            {% if r.answer_plain %}<details class="text-xs text-2 mt-1"><summary class="cursor-pointer link">odpověď</summary><p class="mt-1 whitespace-pre-line">{{ r.answer_plain }}</p></details>{% endif %}
+            {% if r.note %}<div class="text-xs text-muted mt-1">{{ r.note }}</div>{% endif %}</td>
+          <td class="whitespace-nowrap"><span class="badge{% if r.status == 'odpoved' %} badge-good{% elif r.status == 'nenasla' or r.status == 'chyba' %} badge-warn{% endif %}">{{ r.get_status_display }}</span>{% if r.model %}<div class="text-xs text-muted">{{ r.model }}{% if r.seconds %} · {{ r.seconds|floatformat:0 }} s{% endif %}</div>{% endif %}</td>
+          <td class="max-md:hidden text-xs text-2 max-w-xs">{{ r.documents|join:", "|default:"—" }}</td>
+          <td class="whitespace-nowrap">{% if r.helpful is None %}<span class="text-muted">—</span>{% elif r.helpful %}ano{% else %}<span style="color: var(--warn)">ne</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted py-6">Zatím žádný dotaz{% if chosen %} v tomto výběru{% endif %}. Asistentku otevře tlačítko vpravo dole na každé stránce.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-xs text-muted mt-3">Ukazuje se posledních 200 dotazů pracoviště. Kde asistentka nevěděla, pomůže doplnit nápovědu – odpovídá jen z ní.</p>
+{% endblock %}

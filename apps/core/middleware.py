@@ -21,7 +21,8 @@ NOT_READY = ()          # role, jejichž pohled ještě není hotový (dnes žá
 READ_ONLY = (Role.RESEARCHER,)
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 # Odhlášení musí jít vždy; administrace si oprávnění hlídá sama.
-WRITE_ALLOWED_PREFIXES = ("/ucet/", "/admin/")
+# Dotaz asistentce nic na datech pracoviště nemění – smí ho položit i výzkumník.
+WRITE_ALLOWED_PREFIXES = ("/ucet/", "/admin/", "/asistentka/dotaz/", "/asistentka/hodnoceni/")
 # Portálové role se pohybují jen ve svém portálu; obrazovky laboratoře
 # jsou pro ně neviditelné (jinak by scoping ukázal celé pracoviště).
 PORTAL_HOME = {Role.ATHLETE: "portal_home", Role.COACH: "coach_home"}
@@ -54,6 +55,8 @@ SECTION_RULES = [
     # karty z Wordu, měření ve zprávě – jen správce (genové karty hlídají pohledy po oblastech)
     (r"^/genetika/nastaveni/", None, "manage"),
     (r"^/zpravy/ai/", None, "manage"),
+    # přehled dotazů asistentce (anonymní) vidí jen správce
+    (r"^/asistentka/dotazy/", None, "manage"),
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
     # MDC, SWC a normy: hodnotu pro sport zapisuje metodik sportu, obecnou správce nebo
     # metodik se všemi sporty a druhem testu – rozhoduje pohled (apps.catalog.thresholds
