@@ -194,10 +194,15 @@
       var prefer = pointer.dataset.vynutit || pointer.dataset.strana;
       var side = prefer === "nad" ? (fitsAbove || !fitsBelow ? "nad" : "pod")
                                   : (fitsBelow || !fitsAbove ? "pod" : "nad");
-      // velký blok: šipka nad jeho začátkem, ať nezakrývá obsah; nevejde-li se, tak uvnitř
-      if (tall(marked)) side = rect.top - height - 6 >= topEdge() ? "nad" : "uvnitr";
+      // velký blok: šipka nad jeho začátkem, ať nezakrývá obsah; nevejde-li se tam (nebo je
+      // tam karta průvodce), tak uvnitř bloku
+      if (tall(marked)) {
+        side = rect.top - height - 6 >= topEdge() && pointer.dataset.vynutit !== "pod" ? "nad" : "uvnitr";
+      }
       pointer.classList.add("je-" + side);
-      var aim = rect.width <= 420 ? rect.left + rect.width / 2 : rect.left + 44;   // kam šipka míří
+      // kam šipka míří: na střed; u širokého pole kus od levého okraje (ať nezakryje jeho
+      // popisek), u velkého bloku k jeho levému rohu
+      var aim = rect.width <= 420 ? rect.left + rect.width / 2 : rect.left + (tall(marked) ? 44 : 160);
       var left = Math.max(8, Math.min(aim - half, page.clientWidth - width - 8));
       arrow.style.marginLeft = Math.max(0, Math.min(aim - half - left, width - 2 * half)) + "px";
       var top = side === "pod" ? rect.bottom + 6 : side === "nad" ? rect.top - height - 6 : rect.top + 10;
