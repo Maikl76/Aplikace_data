@@ -162,7 +162,7 @@ def voice(request):
     return JsonResponse(voices.interpret(
         text, user=request.user, tour=_flag(request, "pruvodce"),
         labels=request.POST.get("tlacitka", "[]"), addressed=_flag(request, "osloveno"),
-        pending=_flag(request, "odpocet")))
+        pending=_flag(request, "ceka")))
 
 
 @_lab_only

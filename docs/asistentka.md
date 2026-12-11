@@ -170,7 +170,7 @@ v laboratoři, platí tři pravidla:
 | popisek tlačítka na kartě, třeba „sportovec není v aplikaci“ | zmáčkne to tlačítko |
 | „Asistentko, proveď mě testovacím dnem“ (nastavením pracoviště, novým pravidlem, genovou kartou, importem) | spustí průvodce |
 | „Asistentko, co teď?“ | otevře záložku Co teď |
-| „Asistentko,“ a otázka vlastními slovy | otázka se ukáže v poli a po 6 s odešle; „zrušit“ ji zahodí, „ano“ odešle hned |
+| „Asistentko,“ a otázka vlastními slovy | otázka se ukáže v poli a **čeká na potvrzení**: „ano“ ji odešle, „zrušit“ zahodí. Sama se neodešle |
 | jen „Asistentko.“ | čeká: věta, kterou řeknete do 8 s, patří jí |
 | „Asistentko, nemluv“ · „Asistentko, čti nahlas“ | vypne · zapne čtení nahlas |
 | „Asistentko, zavři se“ · „Asistentko, otevři se“ | zavře · otevře panel |
@@ -178,6 +178,10 @@ v laboratoři, platí tři pravidla:
 
 Krok, kde se něco ukládá nebo zakládá, hlas **neodklikne**. Na „další“ odpoví, že je krok
 na vás: kliknout na ukázané místo, nebo říct „přeskočit“.
+
+Nadiktovaná otázka se **nikdy neodešle sama** – kdyby asistentka vzala za otázku cizí větu,
+nesmí se bez potvrzení uložit. Na „ano“ čeká 20 sekund („ano“ zazní v laboratoři i jinak);
+potom otázka zůstane v poli a odeslat ji jde tlačítkem *Zeptat se*, nebo ji říct znovu.
 
 ### Co se děje s řečí
 
@@ -187,8 +191,8 @@ na vás: kliknout na ukázané místo, nebo říct „přeskočit“.
 - Přepíše se každá věta, kterou mikrofon zachytí – i hovor se sportovcem. Věta, která není
   oslovením ani povelem průvodce, se **zahodí hned po přepsání**: nevrací se do prohlížeče,
   neukládá se a nepíše se do protokolu.
-- Uloží se jen **nadiktovaná otázka**, a to stejně jako napsaná – bez jména účtu. Ani do
-  ní neříkejte jména sportovců a jejich výsledky.
+- Uloží se jen **nadiktovaná otázka, kterou potvrdíte** („ano“ nebo tlačítkem), a to
+  stejně jako napsaná – bez jména účtu. Ani do ní neříkejte jména sportovců a jejich výsledky.
 - Že mikrofon poslouchá, ukazuje modrý štítek **Poslouchám** u tlačítka asistentky.
   Kliknutím na něj hlas vypnete; po 20 minutách bez oslovení se vypne sám. Zapnutí platí
   jen pro okno prohlížeče, ve kterém jste hlas zapnuli.
@@ -270,10 +274,12 @@ Odpovídá jen z nápovědy, takže se zlepšuje doplněním nápovědy:
 
 Obrázek asistentky jsou dva soubory ve `static/img/asistentka/`:
 `postava.webp` (hlavička panelu) a `tvar.webp` (tlačítko). Vznikly
-z fotografie, kterou dodalo pracoviště (12/2026); pozadí bylo odstraněno.
-Práva k fotografii si pracoviště ověřuje samo – u snímku z fotobanky je
-potřeba licence, která dovolí použití v aplikaci. Jiný obrázek = nahradit oba
-soubory (průhledné pozadí, postava od ramen nahoru).
+z obrázku, který dodalo pracoviště (12/2026); pozadí bylo odstraněno.
+Podle pracoviště je obrázek **vygenerovaný modelem Gemini (Google)** – není to
+fotografie skutečné osoby ani snímek z fotobanky – a Google si na vygenerované
+obrázky práva nenárokuje. Jiný obrázek = nahradit oba soubory (průhledné
+pozadí, postava od ramen nahoru); u fotografie nebo snímku z fotobanky je
+potřeba svolení, případně licence, která dovolí použití v aplikaci.
 
 ## Pro programátora
 

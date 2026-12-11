@@ -22,7 +22,7 @@
   var RATE = 16000;
   var IDLE_OFF = 20 * 60 * 1000;      // bez oslovení se hlas sám vypne
   var ADDRESSED = 8000;               // po samotném „Asistentko“ patří další věta jí
-  var COUNTDOWN = 6;                  // s do odeslání nadiktované otázky (stihne se „zrušit“)
+  var CONFIRM = 20;                   // s – tak dlouho čeká nadiktovaná otázka na „ano“ / „zrušit“
   var MAX_UTTERANCE = 15;             // s – delší úsek se ukončí
   var END_SILENCE = 0.8;              // s ticha = konec věty
   var MIN_SPEECH = 0.25;              // s – kratší zvuk (lupnutí, kašel) se neposílá
@@ -120,7 +120,7 @@
       form.append("pruvodce", card ? "1" : "0");
       form.append("tlacitka", JSON.stringify(labels));
       form.append("osloveno", addressed || Date.now() < addressedUntil ? "1" : "0");
-      form.append("odpocet", question ? "1" : "0");
+      form.append("ceka", question ? "1" : "0");
       return form;
     }
     var busy = false, waiting = null;
@@ -190,13 +190,19 @@
       }
     }
 
-    // --- nadiktovaná otázka: ukázat, počkat, odeslat --------------------------------
+    // --- nadiktovaná otázka: ukázat a počkat na „ano“ ---------------------------------
+    // Rozhodnuto 12/2026: otázka z hlasu se sama neodesílá – až po „ano“ nebo tlačítkem.
+    // (Kdyby asistentka vzala za otázku cizí větu, nesmí se bez potvrzení uložit.)
+    var note = null;                  // řádek pod polem otázky
+    function dropNote() { if (note) { note.remove(); note = null; } }
+    // S větou: otázku zahodit a říct proč. Bez ní: jen přestat čekat, text v poli zůstává.
     function cancelQuestion(message) {
-      if (!question) return;
-      window.clearTimeout(question.timer);
-      question.note.remove();
-      if (message) { question.field.value = ""; status(message); }
-      question = null;
+      if (question) {
+        window.clearTimeout(question.timer);
+        if (message) { question.field.value = ""; status(message); }
+        question = null;
+      }
+      dropNote();
     }
     function submitQuestion() {
       var form = question.form;
@@ -212,24 +218,22 @@
         var field = form && form.querySelector("textarea[name=otazka]");
         if (!field) return;
         field.value = text;
-        var note = document.createElement("p");
-        note.className = "asist-odpocet";
+        note = document.createElement("p");
+        note.className = "asist-ceka";
         note.setAttribute("role", "status");
+        note.textContent = "Mám ji odeslat? Řekněte „ano“, nebo „zrušit“. Text jde i upravit a odeslat tlačítkem.";
         field.parentNode.parentNode.insertBefore(note, field.parentNode.nextSibling);
-        var left = COUNTDOWN;
-        question = { form: form, field: field, note: note, timer: 0 };
-        function tick() {
-          if (!question) return;
-          if (left <= 0) { submitQuestion(); return; }
-          note.textContent = "Odešlu za " + left + " s. Řekněte „zrušit“ (nebo „ano“ pro odeslání hned), " +
-                             "případně text upravte.";
-          left -= 1;
-          question.timer = window.setTimeout(tick, 1000);
-        }
+        var mine = question = { form: form, field: field, timer: 0 };
+        // „Ano“ zazní v laboratoři i jinak, proto se na něj čeká jen chvíli. Potom otázka
+        // zůstane v poli a odeslat ji jde už jen tlačítkem (nebo ji říct znovu).
+        mine.timer = window.setTimeout(function () {
+          if (question !== mine) return;
+          question = null;
+          if (note) note.textContent = "Otázka zůstala v poli – odešlete ji tlačítkem Zeptat se, nebo ji řekněte znovu.";
+        }, CONFIRM * 1000);
         // kdo do pole sáhne, odesílá si sám
         field.addEventListener("input", function () { cancelQuestion(""); }, { once: true });
-        note.addEventListener("click", function () { cancelQuestion("Otázku jsem zahodila."); });
-        tick();
+        say("Mám otázku odeslat? Řekněte ano, nebo zrušit.", true);
       } });
     }
 
@@ -367,6 +371,7 @@
     }
     document.body.addEventListener("htmx:beforeRequest", function (event) {
       if (event.target && event.target.matches && event.target.matches("form.asist-formular")) {
+        cancelQuestion("");                          // odesláno (hlasem i tlačítkem) – už nic nečeká
         answers();                                   // co v panelu už je, se číst nebude
         expecting = true;
       }

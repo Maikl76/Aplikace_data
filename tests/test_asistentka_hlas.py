@@ -224,6 +224,18 @@ def test_otazka_se_zkrati_na_povolenou_delku(monkeypatch):
     assert len(voice.interpret("Asistentko, " + "proč " * 200)["text"]) == 20
 
 
+def test_nadiktovana_otazka_se_sama_neodesila():
+    """Rozhodnuto 12/2026: otázka z hlasu čeká na „ano“ nebo na tlačítko – žádný odpočet."""
+    script = (ROOT / "static" / "js" / "asistentka-hlas.js").read_text(encoding="utf-8")
+    assert script.count("submitQuestion()") == 2                 # definice a jediné volání: po „ano“
+    assert 'case "confirm": if (question) submitQuestion(); break;' in script
+    assert "Odešlu za" not in script and "COUNTDOWN" not in script
+    # prohlížeč serveru říká, že otázka čeká – jen tehdy platí samotné „ano“ / „zrušit“
+    assert 'form.append("ceka", question ? "1" : "0")' in script
+    assert voice.interpret("Ano.") == {"kind": "none"}
+    assert voice.interpret("Ano.", pending=True)["kind"] == "confirm"
+
+
 # --- přepis: jen v tomto počítači, nic se neukládá -------------------------------------
 
 def test_neoslovena_rec_se_nevraci_neuklada_ani_neloguje(org, local, monkeypatch, caplog):  # noqa: F811
@@ -250,7 +262,9 @@ def test_situace_z_prohlizece(org, local, monkeypatch):  # noqa: F811
     assert _say(client, "Další.", monkeypatch, pruvodce="1", tlacitka=json.dumps(CARD)).json() == {
         "kind": "button", "label": "Další", "heard": "Další."}
     assert _say(client, "K čemu je MDC?", monkeypatch, osloveno="1").json()["kind"] == "question"
-    assert _say(client, "Zrušit.", monkeypatch, odpocet="1").json()["kind"] == "cancel"
+    assert _say(client, "Zrušit.", monkeypatch, ceka="1").json()["kind"] == "cancel"
+    assert _say(client, "Ano.", monkeypatch, ceka="1").json()["kind"] == "confirm"
+    assert _say(client, "Ano.", monkeypatch).json() == {"kind": "none"}          # nic nečeká → nic
     assert _say(client, "Zrušit.", monkeypatch).json() == {"kind": "none"}
 
 
