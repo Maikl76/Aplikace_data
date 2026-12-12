@@ -330,12 +330,13 @@ def _trend_subtitle(metric, values: list) -> str:
     delta = values[-1] - values[0]
     if round(delta, metric.decimals) == 0:
         return "beze změny mezi prvním a posledním měřením"
+    unit = "" if metric.unit in ("", "-") else f" {metric.unit}"      # poměr nemá jednotku
     if metric.mdc is None:
-        return (f"změna {_delta(delta, metric)} {metric.unit}; "
-                f"metrika nemá MDC, nelze odlišit od chyby měření")
+        return (f"změna {_delta(delta, metric)}{unit} – zatím nejde říct, jestli je skutečná "
+                f"(u ukazatele není určená chyba měření)")
     if not metric.change_is_real(delta):
-        return (f"změna {_delta(delta, metric)} {metric.unit} "
-                f"nepřesahuje MDC {cz(metric.mdc, metric.decimals)}")
+        return (f"změna {_delta(delta, metric)}{unit} je v pásmu chyby měření "
+                f"(±{cz(metric.mdc, metric.decimals)}{unit})")
 
     if metric.direction == Direction.HIGHER:
         word = "zlepšení" if delta > 0 else "zhoršení"
@@ -343,8 +344,8 @@ def _trend_subtitle(metric, values: list) -> str:
         word = "zlepšení" if delta < 0 else "zhoršení"
     else:
         word = "posun"
-    return (f"{word} o {cz(abs(delta), metric.decimals)} {metric.unit} "
-            f"(nad MDC {cz(metric.mdc, metric.decimals)})")
+    return (f"{word} o {cz(abs(delta), metric.decimals)}{unit} "
+            f"(víc než chyba měření {cz(metric.mdc, metric.decimals)}{unit})")
 
 
 def _delta(value: float, metric) -> str:

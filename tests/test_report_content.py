@@ -133,8 +133,13 @@ def test_doporuceni_ma_vlastni_cast(lab):
     report = services.build_draft(session, user=lab["user"])
     html = services.render_html(report)
 
-    assert "6. Doporučení" in html
+    # kapitola Postava a stranové rozdíly tu nemá co ukázat → ve zprávě není a čísla navazují
+    assert "5. Doporučení" in html and "4. Nálezy" in html
+    assert "Postava a stranové rozdíly" not in html and "nejsou ukazatele měřené zvlášť" not in html
     assert "Zařadit plyometrický trénink." in html
+    # čtenář vidí závažnost slovy; kód pravidla patří laboratoři (patička ho nese jako sadu pravidel)
+    assert "(střední závažnost)" in html and "pravidlo nizky_skok" not in html
+    assert "sada pravidel: nizky_skok@1" in html
     assert "Zařadit plyometrický" not in report.summary
     assert services._machine_readable(
         services.release(report, user=lab["user"]))["doporuceni"] == [
@@ -146,7 +151,7 @@ def test_komentar_diagnostika_je_v_doporucenich(lab):
     report = services.build_draft(session, user=lab["user"])
     report.custom_note = "Pokračovat v současném tréninku."
     html = services.render_html(report)
-    assert html.index("6. Doporučení") < html.index("Pokračovat v současném tréninku.")
+    assert html.index("5. Doporučení") < html.index("Pokračovat v současném tréninku.")
 
 
 def test_vydana_zprava_se_uz_neprepocitava(lab):

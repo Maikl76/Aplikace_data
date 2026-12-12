@@ -249,6 +249,12 @@ def test_rezim_uprav_jen_v_nahledu_konceptu(lab):  # noqa: F811
     assert reverse("run_entry", args=[report.session.protocol_runs.get().pk]) in edit
     assert 'class="uprava"' not in client.get(preview).content.decode()
     assert 'class="uprava"' not in services.render_html(report)
+    # kód pravidla u nálezu vidí jen laboratoř při úpravách – čtenář zprávy závažnost slovy
+    import re
+
+    assert re.search(r"závažnost, pravidlo \w+ v\d+\)", edit)
+    plain = services.render_html(report)
+    assert "závažnost)" in plain and not re.search(r", pravidlo \w+ v\d+\)", plain)
     compose = client.get(reverse("report_compose", args=[report.pk])).content.decode()
     assert "?upravy=1" in compose
     services.release(report, user=lab["user"])

@@ -139,10 +139,22 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     parts.append(f'<line x1="{left}" x2="{width - right}" y1="{top + plot_h}" '
                  f'y2="{top + plot_h}" stroke="{C["axis"]}" stroke-width="1"/>')
     shown = points if len(points) <= 5 else [points[0], points[-1]]
-    for day, _ in shown:
-        anchor = "start" if day == first and len(points) > 1 else \
-                 "end" if day == last and len(points) > 1 else "middle"
-        parts.append(_text(x(day), height - 8, day.strftime("%d.%m.%y"), size=10, anchor=anchor))
+    label_w, taken = 46, []          # přibližná šířka „17.11.26“ písmem 10; už nakreslené popisky
+    # Krajní data mají přednost; prostřední se ukáže, jen když se s žádným nepotká
+    # (dvě měření pár dnů po sobě by jinak dala nečitelné „17.03.12.26“).
+    ordered = [shown[0], shown[-1], *shown[1:-1]] if len(shown) > 1 else list(shown)
+    for day, _ in ordered:
+        cx = x(day)
+        if day == first and len(points) > 1:
+            lo, hi, anchor = cx, cx + label_w, "start"
+        elif day == last and len(points) > 1:
+            lo, hi, anchor = cx - label_w, cx, "end"
+        else:
+            lo, hi, anchor = cx - label_w / 2, cx + label_w / 2, "middle"
+        if any(lo < other_hi + 4 and other_lo < hi + 4 for other_lo, other_hi in taken):
+            continue
+        taken.append((lo, hi))
+        parts.append(_text(cx, height - 8, day.strftime("%d.%m.%y"), size=10, anchor=anchor))
 
     # řada
     path = " ".join(f"{'M' if i == 0 else 'L'}{x(d):.1f},{y(v):.1f}"

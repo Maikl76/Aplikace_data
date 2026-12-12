@@ -9,7 +9,7 @@
 {% for c in connections %}
   <div class="souvislost {{ c.zavaznost }}">
     <p class="souvislost-hlava">Souvislost {{ forloop.counter }}
-      <span class="zavaznost">({{ c.zavaznost_nazev|lower }}, pravidlo {{ c.pravidlo }} v{{ c.verze }})</span></p>
+      <span class="zavaznost">({{ c.zavaznost_nazev|lower }}{% if c.zavaznost != "info" %} závažnost{% endif %}{% if uprava %}, pravidlo {{ c.pravidlo }} v{{ c.verze }}{% endif %})</span></p>
     <p class="souvislost-stitek">Co se sešlo</p>
     <table class="vysledky souvislost-casti">
       <thead><tr><th>Metodika</th><th>Test</th><th>Ukazatel</th><th>Hodnota</th><th>Datum</th></tr></thead>

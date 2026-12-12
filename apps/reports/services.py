@@ -624,6 +624,61 @@ def render_html(report) -> str:
     return render_to_string(template_for(report), report_context(report))
 
 
+# Tisková podoba na obrazovce klienta: bez šířky pro telefon by ji mobil vykreslil jako
+# zmenšenou A4 (písmo kolem 5 px). Lišta se netiskne; široké tabulky se na telefonu
+# posouvají ve svém rámečku, aby se do strany nehýbala celá stránka.
+_SCREEN_HEAD = """  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    .lista-obrazovka { display: flex; flex-wrap: wrap; gap: 2mm; align-items: center;
+                       margin: 0 0 6mm; padding-bottom: 3mm; border-bottom: 1px solid #e1e0d9; }
+    .lista-obrazovka a { color: #0b0b0b; text-decoration: none; font-size: 10pt;
+                         border: 1px solid #c3c2b7; border-radius: 2mm; padding: 1.5mm 3mm; }
+    .lista-obrazovka a:hover { background: #f0efec; }
+    .lista-obrazovka .mezera { flex: 1; }
+    @media print { .lista-obrazovka { display: none; } }
+    @media screen and (max-width: 640px) {
+      body { margin: 4mm auto; }
+      .ods { grid-template-columns: 1fr; }
+      .posuv { overflow-x: auto; }
+      .posuv.siroka > table { min-width: 150mm; }
+    }
+  </style>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll("table.vysledky").forEach(function (t) {
+        var d = document.createElement("div");
+        d.className = "posuv";
+        t.parentNode.insertBefore(d, t);
+        d.appendChild(t);
+        // tabulka, která se nevejde ani s úzkými sloupci, dostane pohodlnou šířku a posouvá se
+        if (t.offsetWidth > d.clientWidth + 1) d.className += " siroka";
+      });
+    });
+  </script>
+"""
+
+
+def screen_html(html: str, *, back_url: str = "", back_label: str = "Zpět",
+                pdf_url: str = "") -> str:
+    """
+    Tisková podoba zprávy pro obrazovku klienta (portál, telefon). Zmrazené HTML se
+    nemění ani neukládá – jen se při zobrazení doplní šířka pro telefon a lišta
+    „Zpět / Vytisknout nebo uložit jako PDF“, která se netiskne.
+    """
+    from django.utils.html import format_html
+
+    bar = ['<div class="lista-obrazovka">']
+    if back_url:
+        bar.append(format_html('<a href="{}">← {}</a>', back_url, back_label))
+    bar.append('<span class="mezera"></span>')
+    if pdf_url:
+        bar.append(format_html('<a href="{}">Stáhnout PDF</a>', pdf_url))
+    bar.append('<a href="#" onclick="window.print();return false">'
+               'Vytisknout nebo uložit jako PDF</a></div>\n')
+    html = html.replace("</head>", _SCREEN_HEAD + "</head>", 1)
+    return html.replace("<body>", "<body>\n" + "".join(bar), 1)
+
+
 def template_for(report) -> str:
     if report.is_genetic:
         return "genetics/report.html"

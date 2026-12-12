@@ -616,6 +616,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
            padding: 1rem 1.1rem; overflow: hidden; }
 .zz-blok h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 .7rem; }
 .zz-test { font-size: .95rem; font-weight: 600; margin: .9rem 0 .5rem; }
+.zz-text p + p { margin-top: .65rem; }
 .zz-blok table { display: block; overflow-x: auto; width: 100%; font-size: .82rem; border-collapse: collapse; }
 .zz-blok th, .zz-blok td { padding: .35rem .5rem; border-bottom: 1px solid var(--border); text-align: left;
                            vertical-align: top; }
@@ -649,6 +650,8 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
   .zz-blok .souvislost-test { grid-column: 1 / -1; grid-row: 3; color: var(--muted); font-size: .78rem; }
 }
 .zz-blok .prazdne { color: var(--muted); font-style: italic; }
+.zz-blok ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
+.zz-blok ul li { margin: .25rem 0; }
 .zz-karty { display: grid; gap: .6rem; }
 @media (min-width: 640px) {
   .zz-karty, .zz-blok .grafy { grid-template-columns: 1fr 1fr; }

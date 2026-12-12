@@ -4,8 +4,7 @@
   {% for f in findings %}
     <p class="nalez {{ f.severity }}">
       {{ f.text }}
-      <span class="zavaznost">({{ f.severity_label|lower }}, pravidlo
-        {{ f.rule_code }} v{{ f.rule_version }})</span>
+      <span class="zavaznost">({{ f.severity_label|lower }}{% if f.severity != "info" %} závažnost{% endif %}{% if uprava %}, pravidlo {{ f.rule_code }} v{{ f.rule_version }}{% endif %})</span>
       {% include "reports/bloky/_uprava.html" with druh="nalez" klic=f.adjust_key upraveno=f.adjusted titulek="Skrýt nebo přeformulovat nález jen v této zprávě – s důvodem" %}
     </p>
   {% endfor %}

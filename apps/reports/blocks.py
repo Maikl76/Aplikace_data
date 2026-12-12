@@ -585,6 +585,10 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("recommendations"))
     if key == "genetika":
         return bool(context.get("genetic_context"))
+    if key == "postava":
+        # nic na postavě a nic měřeného zvlášť vlevo a vpravo = kapitola by byla jen
+        # věta „v tomto měření nejsou…“; čtenáři zprávy nic neříká
+        return bool((context.get("postava") or {}).get("layers") or context.get("asymmetries"))
     if key == "citace":
         return bool(context.get("citations") or context.get("population_warnings"))
     if key == "obdobi_cile":
@@ -603,7 +607,7 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
-SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti"}
+SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava"}
 
 
 def _data_functions() -> dict:

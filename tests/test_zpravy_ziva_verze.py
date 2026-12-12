@@ -85,6 +85,13 @@ def test_portal_sportovce_a_trenera_ukaze_zivou_verzi_pdf_a_tisk(org):
     printed = athlete.get(url + "?tisk=1").content.decode()
     assert "<!DOCTYPE html>" in printed
     assert "data-ziva-zprava" not in printed
+    # tisková podoba v portálu je čitelná i na telefonu a má lištu zpět na zprávu a tisk;
+    # uložená (zmrazená) podoba zprávy se tím nemění
+    assert 'name="viewport"' in printed and "Vytisknout nebo uložit jako PDF" in printed
+    assert f'<a href="{url}">← Zpět na zprávu</a>' in printed
+    for_athlete.refresh_from_db()
+    assert "lista-obrazovka" not in for_athlete.rendered_html
+    assert 'name="viewport"' not in for_athlete.rendered_html
     coach_page = coach.get(reverse("coach_report", args=[d["subject"].pk, for_coach.pk]))
     assert coach_page.status_code == 200 and "data-ziva-zprava" in coach_page.content.decode()
     # trenér zprávu pro sportovce neotevře (a obráceně)
@@ -101,6 +108,20 @@ def test_starsi_zprava_bez_zive_verze_jako_driv(org):
     Report.objects.filter(pk=report.pk).update(rendered_web="")
     page = athlete.get(reverse("portal_report", args=[d["subject"].pk, report.pk])).content.decode()
     assert "<!DOCTYPE html>" in page and "data-ziva-zprava" not in page
+    # bez živé verze (starší nebo genetická zpráva) vede lišta rovnou zpět do portálu
+    back = reverse("portal_subject", args=[d["subject"].pk])
+    assert f'<a href="{back}">← Zpět</a>' in page and 'name="viewport"' in page
+
+
+def test_tiskova_podoba_na_obrazovce_nabidne_pdf_jen_kdyz_existuje():
+    html = "<html><head><title>x</title></head><body><h1>Zpráva</h1></body></html>"
+    with_pdf = services.screen_html(html, back_url="/muj/1/", pdf_url="/muj/1/zprava/2/pdf/")
+    assert '<a href="/muj/1/zprava/2/pdf/">Stáhnout PDF</a>' in with_pdf
+    assert with_pdf.index("lista-obrazovka") < with_pdf.index("<h1>Zpráva</h1>")
+    without = services.screen_html(html, back_url="/muj/1/")
+    assert "Stáhnout PDF" not in without and "Vytisknout nebo uložit jako PDF" in without
+    # lišta se netiskne
+    assert "@media print { .lista-obrazovka { display: none; } }" in without
 
 
 def test_nahled_zive_verze_v_aplikaci(org):

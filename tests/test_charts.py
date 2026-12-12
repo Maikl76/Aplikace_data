@@ -58,7 +58,23 @@ def test_shrnuti_nelze_bez_mdc(db):
         unit="ml/kg/min", direction=Direction.HIGHER, decimals=1,
     )
     body = [(date(2025, 1, 1), 55.0), (date(2025, 9, 1), 60.0)]
-    assert "nemá MDC" in charts.trend_chart(bez_mdc, body).subtitle
+    subtitle = charts.trend_chart(bez_mdc, body).subtitle
+    # věta pod grafem čte i klient: bez zkratek, a bez určené chyby měření nic netvrdí
+    assert "není určená chyba měření" in subtitle and "MDC" not in subtitle
+    assert "zlepšení" not in subtitle and "zhoršení" not in subtitle
+
+
+def test_veta_pod_grafem_je_srozumitelna_klientovi(db, vyska):
+    """Bez zkratek, s jednotkou u chyby měření; poměr bez jednotky nedostane pomlčku."""
+    zlepseni = charts.trend_chart(vyska, [(date(2025, 1, 1), 40.0), (date(2025, 9, 1), 44.5)]).subtitle
+    assert zlepseni == f"zlepšení o 4,5 {vyska.unit} (víc než chyba měření " \
+                       f"{charts.cz(vyska.mdc, vyska.decimals)} {vyska.unit})"
+    v_pasmu = charts.trend_chart(vyska, [(date(2025, 1, 1), 40.0), (date(2025, 9, 1), 40.2)]).subtitle
+    assert "v pásmu chyby měření (±" in v_pasmu and "MDC" not in v_pasmu
+    pomer = MetricDef.objects.create(code="dsi_test", name="Poměr", family=TestFamily.FORCE_PLATE,
+                                     unit="-", direction=Direction.HIGHER, decimals=2)
+    bez_jednotky = charts.trend_chart(pomer, [(date(2025, 1, 1), 0.83), (date(2025, 9, 1), 0.81)]).subtitle
+    assert " -" not in bez_jednotky and bez_jednotky.startswith("změna −0,02 –")
 
 
 def test_ceska_desetinna_carka(vyska):

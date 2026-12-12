@@ -149,7 +149,10 @@ def _live_or_print_html(request, report, *, live, printed, back_url, pdf_url="")
     from django.utils.safestring import mark_safe
 
     if request.GET.get("tisk"):
-        return HttpResponse(printed())
+        from apps.reports.services import screen_html
+
+        return HttpResponse(screen_html(printed(), back_url=request.path,
+                                        back_label="Zpět na zprávu", pdf_url=pdf_url))
     return render(request, "portal/report_live.html", {
         "report": report, "obsah": mark_safe(live()),  # noqa: S308 – naše šablona
         "back_url": back_url, "pdf_url": pdf_url})
@@ -162,13 +165,20 @@ def _live_or_print(request, report, *, back_url, pdf_url):
     """
     from django.utils.safestring import mark_safe
 
-    from apps.reports.services import render_html
+    from apps.reports.services import render_html, screen_html
 
     if report.rendered_web and not request.GET.get("tisk"):
         return render(request, "portal/report_live.html", {
             "report": report, "obsah": mark_safe(report.rendered_web),  # noqa: S308 – naše šablona
             "back_url": back_url, "pdf_url": pdf_url})
-    return HttpResponse(render_html(report))
+    # tisková podoba: u zprávy s živou verzí se z ní jde zpět na živou verzi, jinak
+    # (genetická zpráva, starší zpráva) rovnou do portálu
+    if report.rendered_web:
+        back_url, label = request.path, "Zpět na zprávu"
+    else:
+        label = "Zpět"
+    return HttpResponse(screen_html(render_html(report), back_url=back_url, back_label=label,
+                                    pdf_url=pdf_url if report.pdf else ""))
 
 
 @athlete_required

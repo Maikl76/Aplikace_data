@@ -130,6 +130,7 @@ def test_vydani_zmrazi_data_a_portal_trenera(org):  # noqa: F811
     assert "data-ziva-zprava" in page and "Anna Rychlá" in page and "Ema" not in page
     printed = coach.get(reverse("coach_team_report", args=[report.pk]) + "?tisk=1")
     assert "<!DOCTYPE html>" in printed.content.decode()
+    assert "← Zpět na zprávu" in printed.content.decode()
     report.refresh_from_db()
     assert report.opened_at is not None
     # jiný trenér zprávu neotevře

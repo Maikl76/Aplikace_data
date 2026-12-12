@@ -82,7 +82,8 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
         parts.append(f"{'U ostatních' if skutecne else 'U'} klíčových ukazatelů "
                      f"({v_chybe}) je změna v pásmu chyby měření.")
     if bez_mdc := _names(m for m in klicove if "nelze posoudit" in m.get("zmena_posouzeni", "")):
-        parts.append(f"Změnu nelze posoudit, protože chybí MDC: {bez_mdc}.")
+        parts.append("Změnu zatím nelze posoudit, protože laboratoř u ukazatele nemá určenou "
+                     f"chybu měření: {bez_mdc}.")
     if nove := _names(m for m in klicove if "zmena" not in m):
         parts.append(f"Poprvé měřeno: {nove}.")
 
