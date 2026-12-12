@@ -6,10 +6,11 @@
 </div>
 <form method="post" class="card p-5 max-w-md space-y-4">{% csrf_token %}
   <p class="text-sm text-muted">Přihlašovací jméno: <strong>{{ user.get_username }}</strong></p>
+  {% if bez_stareho %}<p class="text-sm" style="color: var(--accent-strong)">Přihlásili jste se odkazem z e‑mailu, takže nové heslo nastavíte bez zadání starého.</p>{% endif %}
   {% for field in form %}
     <label class="block"><span class="text-sm text-2">{{ field.label }}</span>{{ field }}
       {% for error in field.errors %}<span class="block text-xs" style="color: var(--bad)">{{ error }}</span>{% endfor %}</label>
   {% endfor %}
-  <button type="submit" class="btn btn-primary">Změnit heslo</button>
+  <button type="submit" class="btn btn-primary">{% if bez_stareho %}Nastavit nové heslo{% else %}Změnit heslo{% endif %}</button>
 </form>
 {% endblock %}

@@ -134,6 +134,17 @@
   </div>
 </form>
 
+{% if lze_odebrat and pristup.measure and not read_only and not oprava %}
+  {# test přidaný omylem nebo neměřený: dokud nemá hodnoty, jde z dne odebrat (měření se nemažou) #}
+  <form method="post" action="{% url 'run_delete' run.pk %}" id="odebrat-test"
+        class="mt-2 mb-4 text-sm text-muted flex flex-wrap items-center gap-2 no-print"
+        onsubmit="return confirm('Odebrat test {{ run.protocol.name|escapejs }} z tohoto testovacího dne?')">
+    {% csrf_token %}
+    <span>Tenhle test se neměřil, nebo byl přidán omylem? Dokud nemá hodnoty, jde z testovacího dne odebrat.</span>
+    <button type="submit" class="btn btn-sm">Odebrat test z dne</button>
+  </form>
+{% endif %}
+
 {# Stopky pro časy – výsledek se zapíše do políčka, u kterého se otevřely. #}
 <div x-data="stopky()" @stopky.window="otevrit($event.detail)" @keydown.window.space="mezernik($event)"
      @keydown.window.escape="open = false"

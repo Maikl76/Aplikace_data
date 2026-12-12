@@ -67,6 +67,21 @@ def test_email_posle_pozvanku_a_potom_odkaz_pro_prihlaseni(trezor):
     assert response.status_code == 302 and response.url == "/muj/"
     assert client.get(f"/muj/{subject.pk}/").status_code == 200
 
+    # Zapomenuté heslo: po přihlášení odkazem jde nastavit nové bez starého – jednou.
+    page = client.get("/muj/ucet/").content.decode()
+    assert "nové heslo nastavíte bez zadání starého" in page and 'name="old_password"' not in page
+    nove = "uplne-nove-heslo-456"
+    saved = client.post("/muj/ucet/", {"new_password1": nove, "new_password2": nove}, follow=True)
+    assert "Heslo je změněné." in saved.content.decode()
+    assert Client().login(username="jana@example.cz", password=nove)
+    assert 'name="old_password"' in client.get("/muj/ucet/").content.decode()
+    # běžně přihlášený účet staré heslo zadat musí
+    usual = Client()
+    usual.login(username="jana@example.cz", password=nove)
+    assert 'name="old_password"' in usual.get("/muj/ucet/").content.decode()
+    usual.post("/muj/ucet/", {"new_password1": HESLO, "new_password2": HESLO})
+    assert not Client().login(username="jana@example.cz", password=HESLO)
+
     # Po změně hesla starý odkaz neplatí; zfalšovaný taky ne.
     user = User.objects.get(username="jana@example.cz")
     token = accounts.login_link_token(user)

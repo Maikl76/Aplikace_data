@@ -14,7 +14,7 @@ from apps.core.models import AuditLog
 from apps.external.models import ExternalExam
 from apps.subjects.models import Subject
 
-from . import completeness, planning, questionnaires
+from . import completeness, planning, questionnaires, removal
 from .forms import AddProtocolForm, TestSessionForm, build_grid, parse_field_name, parse_value
 from .models import Measurement, ProtocolRun, QuestionnaireResponse, TestSession, Trial
 from .trials import apply_trial_states, trial_states
@@ -478,6 +478,9 @@ def session_detail(request, pk):
         "rpe_runs": [r for r in runs if r.protocol.code not in planning.DERIVED_PROTOCOLS],
         "responses": questionnaires.summary(session),
         "other_questionnaires": questionnaires.available(session.organization),
+        # den založený omylem jde smazat, dokud je prázdný (bez hodnot, dotazníků a zpráv)
+        "may_delete": (access.can(request.user, "measure") and not measured and not reports
+                       and not removal.session_blockers(session)),
     })
 
 
@@ -672,6 +675,53 @@ def session_add_protocol(request, pk):
             run = ProtocolRun.objects.create(session=session, protocol=protocol)
         return redirect("run_entry", pk=run.pk)
     return redirect("session_detail", pk=pk)
+
+
+def _date_text(date) -> str:
+    return f"{date.day}. {date.month}. {date.year}"
+
+
+@login_required
+def session_delete(request, pk):
+    """Smazat testovací den založený omylem – jen prázdný (apps.measurements.removal)."""
+    session = get_object_or_404(TestSession.objects.for_user(request.user)
+                                .select_related("subject"), pk=pk)
+    if request.method != "POST":
+        return redirect("session_detail", pk=pk)
+    code, day, subject_pk = session.subject.code, session.date, session.subject_id
+    try:
+        with transaction.atomic():
+            entry = record(request, AuditLog.Action.DELETE, session, subject_code=code)
+            entry.detail = removal.delete_session(session)
+            entry.save(update_fields=["detail"])
+    except ValueError as exc:
+        messages.error(request, f"{exc} Smazat jde jen prázdný testovací den; den, ve kterém "
+                                "už něco je, odstraní správce v administraci.")
+        return redirect("session_detail", pk=pk)
+    messages.success(request, f"Testovací den {_date_text(day)} sportovce {code} byl smazán.")
+    return redirect("subject_detail", pk=subject_pk)
+
+
+@login_required
+def run_delete(request, pk):
+    """Odebrat z testovacího dne test, který se neměřil – jen bez hodnot."""
+    run = _scoped_run(request, pk, "protocol", "session__subject")
+    session = run.session
+    if request.method != "POST":
+        return redirect("run_entry", pk=pk)
+    name = run.protocol.name
+    try:
+        with transaction.atomic():
+            entry = record(request, AuditLog.Action.DELETE, run,
+                           subject_code=session.subject.code)
+            entry.detail = removal.delete_run(run)
+            entry.save(update_fields=["detail"])
+    except ValueError as exc:
+        messages.error(request, f"{exc} Odebrat jde jen test bez hodnot; zapsané hodnoty se "
+                                "nemažou – chybný pokus označte jako neplatný.")
+        return redirect("run_entry", pk=pk)
+    messages.success(request, f"Test {name} byl z testovacího dne odebrán.")
+    return redirect("session_detail", pk=session.pk)
 
 
 @login_required
@@ -899,6 +949,8 @@ def _entry_context(run, *, columns: int | None = None, device: bool = False) -> 
         .get(run.protocol_id, []),
         # export k testu jen dokud je prázdný – jinak by vedle ručních hodnot vzniklo druhé provedení
         "ma_hodnoty": Measurement.objects.filter(trial__protocol_run=run).exists(),
+        # test, který se neměřil, jde z dne odebrat, dokud je prázdný
+        "lze_odebrat": not removal.run_blockers(run),
         "rows": build_grid(run, columns=columns),
         "trials": trial_states(run, columns),
         "rpe_question": rpe.questions.first() if rpe else None,

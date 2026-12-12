@@ -11,6 +11,7 @@ urlpatterns = [
     path("<int:pk>/prostredi/", views.session_conditions, name="session_conditions"),
     path("<int:pk>/doporuceni-minule/", views.session_followup, name="session_followup"),
     path("<int:pk>/zopakovat/", views.session_repeat, name="session_repeat"),
+    path("<int:pk>/smazat/", views.session_delete, name="session_delete"),
     path("<int:pk>/dotaznik/", views.session_questionnaire, name="session_questionnaire"),
     path("<int:pk>/dotaznik/qr/", views.session_questionnaire_qr,
          name="session_questionnaire_qr"),
@@ -20,4 +21,5 @@ urlpatterns = [
     path("provedeni/<int:pk>/u-pristroje/", views.run_device, name="run_device"),
     path("<int:pk>/u-pristroje/hotovo/", views.session_device_done, name="session_device_done"),
     path("provedeni/<int:pk>/podminky/", views.run_conditions, name="run_conditions"),
+    path("provedeni/<int:pk>/odebrat/", views.run_delete, name="run_delete"),
 ]

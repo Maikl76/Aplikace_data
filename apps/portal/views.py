@@ -12,7 +12,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.views import PasswordChangeView
 from django.db.models import Count, Max
 from django.http import FileResponse, Http404, HttpResponse
@@ -340,10 +340,19 @@ def _genetics_consent(request, subject, action):
            souhlas="genetika", akce=action)
 
 
+# v relaci: přihlášení odkazem z e‑mailu – typicky po zapomenutém hesle
+LINK_LOGIN = "prihlaseni_odkazem"
+
+
 class AccountView(PasswordChangeView):
     template_name = "portal/account.html"
     success_url = reverse_lazy("portal_account")
     form_class = PasswordChangeForm
+
+    def get_form_class(self):
+        # Po přihlášení odkazem z e‑mailu se staré heslo nevyžaduje: odkaz dokládá, že e‑mail
+        # patří majiteli účtu, stejně jako u běžné obnovy hesla. Jinak staré heslo a nové.
+        return SetPasswordForm if self.request.session.get(LINK_LOGIN) else PasswordChangeForm
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
@@ -351,9 +360,15 @@ class AccountView(PasswordChangeView):
             field.widget.attrs["class"] = "input mt-1"
         return form
 
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs),
+                "bez_stareho": bool(self.request.session.get(LINK_LOGIN))}
+
     def form_valid(self, form):
+        response = super().form_valid(form)
+        self.request.session.pop(LINK_LOGIN, None)       # příště už se starým heslem
         messages.success(self.request, "Heslo je změněné.")
-        return super().form_valid(form)
+        return response
 
 
 account = portal_required(AccountView.as_view())
@@ -596,4 +611,7 @@ def email_link(request, token):
     if user is None:
         return render(request, "registration/odkaz.html", {"invalid": True}, status=410)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    request.session[LINK_LOGIN] = True
+    messages.info(request, "Jste přihlášeni odkazem z e‑mailu. Zapomněli jste heslo? Na stránce "
+                           "Účet si teď nastavíte nové – staré k tomu nepotřebujete.")
     return redirect("portal_home")

@@ -279,4 +279,15 @@
   </section>
   </div>
 </div>
+
+{% if may_delete and not read_only %}
+  {# den založený omylem: dokud je prázdný, jde smazat – naměřená data se nemažou nikdy #}
+  <form method="post" action="{% url 'session_delete' session.pk %}" id="smazat-den"
+        class="mt-6 text-sm text-muted flex flex-wrap items-center gap-2"
+        onsubmit="return confirm('Smazat testovací den {{ session.date|date:'j. n. Y' }}? Je bez hodnot – smaže se i se založenými testy.')">
+    {% csrf_token %}
+    <span>Testovací den založený omylem (jiný sportovec nebo datum)? Dokud v něm nic není, jde smazat.</span>
+    <button type="submit" class="btn btn-sm" style="color: var(--bad)">{% icon "trash" %}Smazat testovací den</button>
+  </form>
+{% endif %}
 {% endblock %}
