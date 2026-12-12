@@ -14,7 +14,7 @@
     <select name="srovnani" class="input w-auto" onchange="this.form.submit()" aria-label="S čím srovnat změnu">
       {% for value, text in against_choices %}<option value="{{ value }}" {% if value == against %}selected{% endif %}>změna proti {{ text }}</option>{% endfor %}
     </select>
-    <a href="?baterie={{ battery.pk }}&srovnani={{ against }}&format=csv" class="btn">{% icon "download" %}CSV pro Excel</a>
+    {% if pristup.exports %}<a href="?baterie={{ battery.pk }}&srovnani={{ against }}&format=csv" class="btn">{% icon "download" %}CSV pro Excel</a>{% endif %}
     <a href="{% url 'team_qr' %}?baterie={{ battery.pk }}" class="btn" title="Kartičky s QR kódem pro celou skupinu">{% icon "qr" %}QR karty</a>
   </form>
   {% endif %}

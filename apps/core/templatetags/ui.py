@@ -148,6 +148,26 @@ def nav_link(context, url_name: str, label: str, icon_name: str, prefix: str = "
                        url, classes, mark_safe(icon(icon_name)), label, count)
 
 
+# Stránky, na které nesmí každý účet laboratoře: název adresy → oprávnění (apps/core/access.py).
+NEEDS = {"import_list": "measure", "session_create": "measure", "booking_list": "bookings",
+         "booking_offers": "bookings", "colleagues": "manage", "remarks": "manage",
+         "operations": "manage", "transfer_settings": "manage", "workplace_org": "manage"}
+
+
+@register.simple_tag(takes_context=True)
+def kam(context, url_name: str, label: str, css: str = "link"):
+    """
+    Odkaz v textu nápovědy: ukáže se jen účtu, který stránku smí otevřít – ostatním zůstane
+    prostý text. Nápověda tak nikoho nepošle na „Odepřeno“.
+    """
+    from django.urls import reverse
+
+    need = NEEDS.get(url_name)
+    if need and not (context.get("pristup") or {}).get(need):
+        return label
+    return format_html('<a class="{}" href="{}">{}</a>', css, reverse(url_name), label)
+
+
 @register.simple_tag
 def static_v(path: str) -> str:
     """

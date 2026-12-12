@@ -75,7 +75,7 @@
           <span class="avatar w-9 h-9">{% icon "timer" "w-5 h-5" %}</span>
           <span><strong>Zadávání u přístroje</strong><br>Mřížka pokusů, stopky, odpočet pauzy, RPE a QR karty – i na tabletu.</span>
         </a>
-        <a href="{% url 'import_list' %}" class="napoveda-dlazdice">
+        <a href="{% if pristup.measure %}{% url 'import_list' %}{% else %}#import{% endif %}" class="napoveda-dlazdice">
           <span class="avatar w-9 h-9">{% icon "upload" "w-5 h-5" %}</span>
           <span><strong>Import z přístrojů</strong><br>Exporty z VALD i dalších přístrojů (DEXA…) se nahrají a vše se vyplní samo.</span>
         </a>
@@ -180,7 +180,7 @@
         <li><strong>Jednou na začátku:</strong> v <a class="link" href="{% url 'sport_list' %}">Metodice testování</a> nastavte, které testy se u sportu nebo jiného zaměření měří (baterie).</li>
         <li><strong>Sportovci:</strong> noví se založí sami při importu z přístroje nebo schválení objednávky, nebo je přidáte v <a class="link" href="{% url 'subject_list' %}">Sportovcích</a> tlačítkem <strong>Nový sportovec</strong> (jméno, datum narození, sport, kategorie, souhlasy). Údaje opravíte tužkou na kartě sportovce.</li>
         <li><strong>Ráno:</strong> <a class="link" href="{% url 'today' %}">Týmové testování</a> → vyberte skupinu → zaškrtněte, kdo přijde → <em>Založit testování pro vybrané</em>.</li>
-        <li><strong>Během měření:</strong> u přístroje otevřete test a zadejte pokusy, nebo po měření nahrajte export v <a class="link" href="{% url 'import_list' %}">Importu</a>. Po zátěžových testech zaznamenejte RPE.</li>
+        <li><strong>Během měření:</strong> u přístroje otevřete test a zadejte pokusy, nebo po měření nahrajte export v {% kam 'import_list' 'Importu' %}. Po zátěžových testech zaznamenejte RPE.</li>
         <li><strong>Kontrola:</strong> v testovacím dni upozornění na nestabilní pokusy – pokud je sportovec ještě v laboratoři, test zopakujte.</li>
         <li><strong>Zpráva:</strong> v testovacím dni <em>Vytvořit zprávu</em> → projděte souhrn (případně nechte AI navrhnout doporučení) → opravte → <em>Uložit</em> → <em>Vydat</em>.</li>
         <li><strong>Předání:</strong> u vydané zprávy zaznamenejte, komu a jak byla předána (např. AKESO).</li>
@@ -334,7 +334,7 @@
       <h2>Import z přístrojů</h2>
       <p>Umí exporty z <strong>VALD ForceDecks</strong> (CMJ, IMTP, SJ, stoj na jedné noze), <strong>VALD HumanTrak</strong> (box lift), původní Excel laboratoře a z přístrojů, které správce nebo metodik přidal průvodcem <em>Nový přístroj</em> (.xlsx, .csv).</p>
       <ol>
-        <li><a class="link" href="{% url 'import_list' %}">Import</a> → přetáhněte soubory (i víc najednou). Formát nechte <em>Rozpoznat automaticky</em>.</li>
+        <li>{% kam 'import_list' 'Import' %} → přetáhněte soubory (i víc najednou). Formát nechte <em>Rozpoznat automaticky</em>.</li>
         <li><strong>Kontrola před uložením</strong> – nic se ještě nezapsalo. Uvidíte počty testů a hodnot, rozsah dat, sportovce v souboru a jak je aplikace poznala, nestabilní pokusy a hodnoty mimo rozsah.</li>
         <li><em>Uložit do databáze</em>. Velký soubor může trvat desítky sekund.</li>
       </ol>
@@ -356,7 +356,7 @@
         o člověku vynechá. Vybrané přidáte do testu jedním tlačítkem. Po uložení testu může rovnou nastavit i import: v průvodci přístrojem
         jsou sloupce přiřazené a zbývá zkontrolovat sloupec se jménem a datem a uložit. Na vyzkoušení jsou smyšlené exporty
         (DEXA, izokinetický dynamometr).</p>
-      <p>K hotovému testu přidáte přístroj v <a class="link" href="{% url 'import_list' %}">Importu</a> → <em>Přístroje</em> → <strong>Přidat přístroj</strong>,
+      <p>K hotovému testu přidáte přístroj v {% kam 'import_list' 'Importu' %} → <em>Přístroje</em> → <strong>Přidat přístroj</strong>,
         nebo u testu (<em>upravit</em> → krok 2 → <em>přidat přístroj</em>):</p>
       <ol>
         <li><strong>Ukázkový soubor</strong> – název přístroje, který test měří a jeden export. Uloží se jen názvy sloupců.</li>
@@ -436,7 +436,7 @@
       <h2>Objednávky od klientů</h2>
       <p>Klient (sportovec, rodič, nebo trenér za celý tým) si testování objedná sám na veřejné stránce
         <code>/objednavka/</code> – bez přihlášení. Odkaz dejte na web, do e-mailu nebo na plakát (je v
-        <a class="link" href="{% url 'booking_list' %}">Objednávkách</a> dole).</p>
+        {% kam 'booking_list' 'Objednávkách' %} dole).</p>
       <h3>Co klient vyplní</h3>
       <ol>
         <li><strong>Kdo</strong> – jednotlivec, nebo tým (název klubu a libovolný počet sportovců).</li>

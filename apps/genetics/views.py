@@ -114,9 +114,13 @@ def _genetic_rules(user) -> list:
     """
     from django.db.models import Q
 
+    from apps.catalog import protocol_setup as catalog_setup
+    from apps.core import access
     from apps.rules import souvislosti as rule_links
     from apps.rules.models import Rule
 
+    # stránku schválení vidí správce, kdo pravidla upravuje, a garant dotčené oblasti
+    may_all = access.manage(user) or catalog_setup.can_edit_sports(user)
     out = []
     for rule in (Rule.objects.filter(Q(organization__isnull=True) | Q(organization=user.organization))
                  .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])
@@ -126,6 +130,8 @@ def _genetic_rules(user) -> list:
         rule.pending = ["varianta není v panelu" if d is None else d.name
                         for d in rule_links.missing_approvals(rule)]
         rule.mine = rule_links.can_approve(rule, user)
+        rule.may_open = may_all or rule.mine or any(
+            d.guarantors.filter(pk=user.pk).exists() for d in rule_links.domains_for(rule))
         out.append(rule)
     out.sort(key=lambda r: (not r.mine, not r.pending, r.name))
     return out

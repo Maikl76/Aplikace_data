@@ -116,7 +116,7 @@
     <tbody>
       {% for r in rules %}
         <tr id="pravidlo-{{ r.pk }}">
-          <td class="font-medium">{{ r.name }}<div class="text-xs text-muted font-normal">{{ r.code }} · v{{ r.version }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% else %} · všechny sporty{% endif %}{% if r.older_versions %} · <a class="link" href="{% url 'rule_edit' r.pk %}#historie">historie ({{ r.older_versions|add:1 }} verze)</a>{% endif %}</div></td>
+          <td class="font-medium">{{ r.name }}<div class="text-xs text-muted font-normal">{{ r.code }} · v{{ r.version }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% else %} · všechny sporty{% endif %}{% if r.older_versions %} · {% if r.editable %}<a class="link" href="{% url 'rule_edit' r.pk %}#historie">historie ({{ r.older_versions|add:1 }} verze)</a>{% else %}{{ r.older_versions|add:1 }} verze{% endif %}{% endif %}</div></td>
           <td class="text-2 max-w-md">{{ r.condition_text }}{% if r.window_days %} <span class="text-xs text-muted">· hodnoty za {{ r.window_days }} dní</span>{% endif %}{% if r.contraindication.load_restriction %} <span class="text-xs text-muted" title="Při platném omezení zátěže od lékaře se nález zapíše, ale doporučení se nevydá.">· potlačí omezení zátěže</span>{% endif %}
             {% if r.cross %}<div class="text-xs mt-0.5"><span class="badge" title="Ve zprávě kapitola Souvislosti mezi metodikami">napříč metodikami</span> <span class="text-muted">{{ r.methodologies|join:" + " }}</span></div>{% endif %}</td>
           <td class="max-md:hidden">{{ r.get_severity_display|lower }}</td>
@@ -126,7 +126,7 @@
             <span class="badge{% if r.is_active %} badge-good{% elif r.status == 'vyrazena' %} badge-warn{% endif %}">{{ r.status_label }}</span>
             {% if r.errors %}<span class="badge badge-bad" title="{{ r.errors|join:' ' }}">špatný zápis</span>{% endif %}
             {% if r.warnings %}<span class="badge badge-warn" title="{{ r.warnings|join:' ' }}">nikdy nesedne</span>{% endif %}
-            {% if r.genetic and not r.errors %}{% if r.genetics_pending %}<a class="badge badge-warn" href="{% url 'rule_genetics' r.pk %}" title="Nálezy dá, až tuto verzi schválí garant: {{ r.genetics_pending|join:', ' }}">čeká na garanta genetiky</a>{% else %}<a class="badge badge-good" href="{% url 'rule_genetics' r.pk %}" title="Schváleno garanty dotčených genetických oblastí">genetika schválena</a>{% endif %}{% endif %}
+            {% if r.genetic and not r.errors %}{% if r.genetics_pending %}<{% if can_edit %}a href="{% url 'rule_genetics' r.pk %}"{% else %}span{% endif %} class="badge badge-warn" title="Nálezy dá, až tuto verzi schválí garant: {{ r.genetics_pending|join:', ' }}">čeká na garanta genetiky</{% if can_edit %}a{% else %}span{% endif %}>{% else %}<{% if can_edit %}a href="{% url 'rule_genetics' r.pk %}"{% else %}span{% endif %} class="badge badge-good" title="Schváleno garanty dotčených genetických oblastí">genetika schválena</{% if can_edit %}a{% else %}span{% endif %}>{% endif %}{% endif %}
             {% if r.forbidden %}<span class="badge badge-bad" title="{{ r.forbidden|join:', ' }}">nepřípustný výrok</span>{% endif %}
           </td>
           <td class="text-right whitespace-nowrap">{% if r.editable %}<a class="btn btn-sm" href="{% url 'rule_edit' r.pk %}">{% icon "edit" %}Upravit</a>{% elif can_edit %}<span class="text-xs text-muted" title="Sport mimo váš rozsah, nebo pravidlo napříč sporty">jen čtení</span>{% endif %}</td>

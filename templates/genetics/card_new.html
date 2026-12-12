@@ -11,7 +11,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <button class="btn btn-primary">{% icon "plus" %}Založit kartu a pokračovat</button>
       <a href="{% url 'genetics_home' %}" class="btn">Zpět</a>
-      <a href="{% url 'genetics_setup_cards' %}" class="text-xs text-muted sm:ml-auto">Máte Word s podklady? Načíst z Wordu založí všechny karty najednou.</a>
+      {% if pristup.manage %}<a href="{% url 'genetics_setup_cards' %}" class="text-xs text-muted sm:ml-auto">Máte Word s podklady? Načíst z Wordu založí všechny karty najednou.</a>{% endif %}
     </div>
   </form>
 </div>

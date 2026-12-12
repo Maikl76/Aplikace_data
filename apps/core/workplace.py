@@ -80,7 +80,8 @@ def workplace_steps(user) -> list[dict]:
              (f"{devices} přístrojů s profilem" + (", import už proběhl." if imported else ".")
               if devices or imported else
               "Exporty z VALD aplikace pozná sama; další přístroj přidáte průvodcem v Importu."),
-             url=reverse("import_list"), button="Import", optional=True),
+             url=reverse("import_list"), button="Import", optional=True,
+             admin_only=not access.can(user, "measure")) | {"who": "importuje účet s oprávněním k měření"},
         step(6, "Normy a pravidla", norms > 0 or rules > 0,
              (f"{norms} norem, {rules} aktivních pravidel." if norms or rules else
               "Bez norem zpráva neukáže postavení vůči referenci; pravidla dávají nálezy "
@@ -89,7 +90,8 @@ def workplace_steps(user) -> list[dict]:
         step(7, "Objednávky", offers and slots,
              ("Nabídka i volné termíny jsou vypsané." if offers and slots else
               "Klienti se objednávají sami, když je nabídka a volné termíny."),
-             url=reverse("booking_offers"), button="Nabídka a termíny", optional=True),
+             url=reverse("booking_offers"), button="Nabídka a termíny", optional=True,
+             admin_only=not access.can(user, "bookings")) | {"who": "vyřizuje účet s oprávněním Objednávky"},
         step(8, "Genetika", genetics_done == len(genetics),
              f"{genetics_done} z {len(genetics)} kroků nastavení hotových.",
              url=reverse("genetics_home"), button="Genetika", optional=True),
@@ -155,9 +157,14 @@ def settings_sections(user) -> list[dict]:
     remarks = Remark.objects.filter(organization=org, status=Remark.Status.OPEN).count()
     genetics = [g for g in genetics_steps(user) if not g.get("optional")]
 
-    def section(title, text, *, url="", button="", admin_only=False, later="", links=()):
+    def section(title, text, *, url="", button="", admin_only=False, later="", links=(), who=""):
         return {"title": title, "text": text, "url": url, "button": button,
-                "admin_only": admin_only, "later": later, "links": list(links)}
+                "admin_only": admin_only, "later": later, "links": list(links), "who": who}
+
+    from . import access
+
+    may_import = access.can(user, "measure")           # import nahrává jen účet, který smí měřit
+    may_book = access.can(user, "bookings")
 
     return [
         section("Pracoviště a kolegové",
@@ -177,8 +184,9 @@ def settings_sections(user) -> list[dict]:
                        ("Popisy pro klienta", reverse("client_texts"))]),
         section("Přístroje a import",
                 f"{profiles} profilů importu (které sloupce exportu jsou které ukazatele).",
-                url=reverse("import_list"), button="Import a přístroje",
-                links=[("Sloupce exportů", reverse("import_profiles"))]),
+                url=reverse("import_list") if may_import else reverse("import_profiles"),
+                button="Import a přístroje" if may_import else "Sloupce exportů",
+                links=[("Sloupce exportů", reverse("import_profiles"))] if may_import else []),
         section("Normy a pravidla",
                 f"{c['norms']} norem, {c['rules']} aktivních pravidel. Bez norem zpráva neukáže "
                 "postavení vůči referenci; pravidla dávají nálezy a doporučení.",
@@ -190,7 +198,8 @@ def settings_sections(user) -> list[dict]:
                 "k testovacímu dni.",
                 url=reverse("questionnaires_settings"), button="Dotazníky"),
         section("Objednávky", "Nabídka testování a volné termíny, podle nich se klienti objednávají.",
-                url=reverse("booking_offers"), button="Nabídka a termíny"),
+                url=reverse("booking_offers"), button="Nabídka a termíny",
+                admin_only=not may_book, who="vyřizuje účet s oprávněním Objednávky"),
         section("Články", f"{articles} článků v knihovně; zdroje pro normy, pravidla a karty.",
                 url=reverse("article_list"), button="Knihovna článků"),
         section("Genetika",

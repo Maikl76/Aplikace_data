@@ -3,7 +3,7 @@
 {% block title %}Sloupce exportů – FTVS{% endblock %}
 {% block content %}
 <div class="max-w-5xl">
-  <a href="{% url 'import_list' %}" class="text-sm link">← Import</a>
+  {% if pristup.measure %}<a href="{% url 'import_list' %}" class="text-sm link">← Import</a>{% else %}<a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>{% endif %}
   <h1 class="text-2xl font-semibold leading-tight">Sloupce exportů</h1>
   <p class="text-sm text-2 mt-1 mb-4">Exporty z přístrojů VALD aplikace pozná sama. Tady je, který typ testu v exportu je který test z katalogu a které sloupce se importují jako které ukazatele. Když přístroj sloupec přejmenuje nebo chcete sledovat další ukazatel, doplní se tady, nic se neprogramuje. Přístroje přidané průvodcem mají sloupce ve svém průvodci (Import → přístroj).</p>
 

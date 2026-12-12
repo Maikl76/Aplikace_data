@@ -29,7 +29,7 @@
     <ul class="space-y-1 text-sm mt-2">
       {% for r in genetic_rules %}
         <li class="flex flex-wrap items-center gap-2">
-          <a class="link font-medium" href="{% url 'rule_genetics' r.pk %}">{{ r.name }}</a>
+          {% if r.may_open %}<a class="link font-medium" href="{% url 'rule_genetics' r.pk %}">{{ r.name }}</a>{% else %}<span class="font-medium">{{ r.name }}</span>{% endif %}
           <span class="text-xs text-muted">v{{ r.version }} · {{ r.status_label }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% endif %}</span>
           {% if r.mine %}<span class="badge badge-warn">schvalujete vy</span><a class="btn btn-sm btn-primary" href="{% url 'rule_genetics' r.pk %}#schvaleni">Ke schválení</a>
           {% elif r.pending %}<span class="text-xs text-muted">čeká: {{ r.pending|join:", " }}</span>
