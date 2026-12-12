@@ -131,7 +131,7 @@ def _performance(session, values: dict, reference: dict, against: str) -> list[d
                                                              - kb[1]["value"]))
         mdc = _mdc_for(session, values[key])
         if mdc is None:
-            item["verdict"] = "nelze posoudit (chybí MDC)"
+            item["verdict"] = "nelze posoudit (není určená chyba měření)"
             out.append(item)
             continue
         value, base = values[key]["value"], before["value"]

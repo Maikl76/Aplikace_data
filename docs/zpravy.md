@@ -265,7 +265,7 @@ pro telefon ze stejných bloků a ve stejném pořadí jako tisková zpráva:
   minule a u ní **„šum, nebo skutečná změna“** – proužek se šedým pásmem
   chyby měření (±MDC pro sportovce) a bodem změny. ↑ zlepšení, ↓ zhoršení,
   ↕ skutečný posun u ukazatele bez směru, ≈ v pásmu chyby měření, ? změnu
-  nelze posoudit (chybí MDC – karta vysvětlí proč);
+  nelze posoudit (u ukazatele není určená chyba měření – karta vysvětlí proč);
 - **„Co to znamená“** na dotek – věta z Popisů pro klienta a vysvětlení
   šedého pásma;
 - **interaktivní grafy vývoje** (stejné jako na kartě sportovce: cíl,

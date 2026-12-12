@@ -117,6 +117,18 @@ def about(request):
     from apps.genetics import services as genetics
     from apps.reports import llm
 
+    if request.user.role in (Role.ATHLETE, Role.COACH) and not request.user.is_superuser:
+        # klient má vlastní krátkou nápovědu k portálu – návod laboratoře by mu nabízel
+        # stránky, které nemůže otevřít
+        from django.urls import reverse
+
+        from apps.booking import services as booking
+
+        return render(request, "portal/napoveda.html", {
+            "coach": request.user.role == Role.COACH,
+            "booking_url": reverse("booking_form") if booking.enabled() else "",
+            "email_enabled": bool(settings.EMAIL_HOST),
+        })
     return render(request, "core/about.html", {
         "roles": Role,
         # odkazy na stránky jen pro správce (nebo pro ty, kdo upravují genové karty)

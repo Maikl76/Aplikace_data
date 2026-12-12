@@ -238,7 +238,7 @@ def test_semafor_bez_mdc_a_bez_odpovedi_nepocita(lab):
     state = readiness.for_session(day)
     assert (state["count"], state["evaluated"], state["level"]) == (0, 4, "zelena")
     cmj = state["performance"][0]
-    assert not cmj["evaluated"] and cmj["verdict"] == "nelze posoudit (chybí MDC)"
+    assert not cmj["evaluated"] and cmj["verdict"] == "nelze posoudit (není určená chyba měření)"
     assert state["against"] == "minulému měření" and state["against_text"] == "minulému měření"
 
 

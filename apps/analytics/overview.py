@@ -20,7 +20,7 @@ VERDICTS = {
     "worse": ("badge-warn", "arrow-down", "zhoršení"),
     "shift": ("badge-accent", "activity", "skutečný posun"),
     "noise": ("", "minus", "v pásmu chyby"),
-    "unknown": ("", "minus", "bez MDC"),
+    "unknown": ("", "minus", "nelze posoudit"),
 }
 
 

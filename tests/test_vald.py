@@ -276,7 +276,7 @@ def test_opakovane_mereni_dne(lab):
     assert row["first_txt"] == "34,0"
     assert row["cells"][0] == {"value_txt": "30,0", "delta_txt": "−4,0",
                                # bez MDC se o změně po zátěži nic netvrdí
-                               "verdict": "nelze posoudit (chybí MDC)", "kind": "unknown",
+                               "verdict": "nelze posoudit (není určená chyba měření)", "kind": "unknown",
                                "real": False}
 
 

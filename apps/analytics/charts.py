@@ -250,7 +250,8 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
         })
         note = (note + " " if note else "") + (
             "Modré pásmo = výchozí měření ± MDC: změna uvnitř pásma je v chybě měření."
-            if metric.mdc else "Čárkovaně výchozí měření; bez MDC nelze posoudit, zda je změna skutečná.")
+            if metric.mdc else "Čárkovaně výchozí měření; u ukazatele není určená chyba měření, takže nejde říct, "
+                            "zda je změna skutečná.")
 
     traces.append({
         "type": "scatter", "x": dates, "y": values, "mode": "lines+markers+text",

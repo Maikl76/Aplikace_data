@@ -43,7 +43,7 @@ def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]
         return "beze změny", "noise"
     mdc = resolve(metric, mdc)
     if mdc is None:
-        return "nelze posoudit (chybí MDC)", "unknown"
+        return "nelze posoudit (není určená chyba měření)", "unknown"
     if abs(delta) < mdc:
         return "v pásmu chyby měření", "noise"
     if metric.direction == Direction.HIGHER:

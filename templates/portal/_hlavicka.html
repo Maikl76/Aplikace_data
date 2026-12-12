@@ -5,7 +5,7 @@
     {% if subjects_count > 1 %}<a href="{% url 'portal_home' %}" class="text-sm link">← všichni sportovci</a>{% endif %}
     <h1 class="text-2xl font-semibold leading-tight">{{ subject.jmeno }}</h1>
     <div class="mt-1 flex flex-wrap gap-1.5 text-sm">
-      <span class="badge">{{ subject.code }}</span>
+      {% if subject.jmeno != subject.code %}<span class="badge">{{ subject.code }}</span>{% endif %}
       <span class="badge">{{ subject.sport|default:"bez sportu" }}</span>
       {% if subject.age is not None %}<span class="badge">{{ subject.age }} let</span>{% endif %}
     </div>

@@ -54,7 +54,7 @@ KINDS = {
     "worse": "zhoršení nad chybu měření",
     "shift": "posun nad chybu měření (ukazatel bez žádoucího směru)",
     "noise": "v pásmu chyby měření",
-    "unknown": "nelze posoudit – chybí MDC",
+    "unknown": "nelze posoudit – není určená chyba měření",
     "value": "naměřená hodnota",
     "restriction": "platí omezení zátěže",
 }

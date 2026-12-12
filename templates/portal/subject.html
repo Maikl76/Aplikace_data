@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 {% include "portal/_hlavicka.html" %}
-{% steps steps heading="Co je na řadě" compact=True %}
+{% steps steps heading="Co je na řadě" compact=True fold_done=True %}
 
 {% if pending %}
   <div class="card px-4 py-3 mb-5 text-sm border-l-4 flex flex-wrap gap-3 items-center" style="border-left-color: var(--warn)">

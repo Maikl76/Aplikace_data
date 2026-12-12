@@ -853,3 +853,9 @@ tr.oprava-radek > td { background: var(--warn-soft); }
   html.asist-otevrena .asist-krok { left: calc(50% - 13.5rem); }
 }
 @media print { .asist, .asist-ukazatel, .asist-krok { display: none !important; } }
+
+/* nápověda pro klienta v portálu (sportovec, trenér) */
+.napoveda-klient p, .napoveda-klient ul { margin: .5rem 0; line-height: 1.55; }
+.napoveda-klient ul { list-style: disc; padding-left: 1.25rem; }
+.napoveda-klient li { margin: .3rem 0; }
+.napoveda-klient section > :last-child { margin-bottom: 0; }

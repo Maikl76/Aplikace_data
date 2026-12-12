@@ -111,3 +111,28 @@ def test_zadna_stranka_nekonci_chybou_ani_odeprenim(pracoviste):
     # průchod opravdu něco prošel (ne jen přihlašovací stránku)
     assert visited["správce"] > 60 and visited["laborant"] > 40 and visited["metodik"] > 40, visited
     assert all(count > 3 for count in visited.values()), visited
+
+
+def test_klient_ma_vlastni_napovedu_bez_odkazu_do_laboratore(pracoviste):
+    """Sportovec a trenér nedostanou návod laboratoře; jejich nápověda odkazuje jen do portálu."""
+    from apps.core.middleware import PORTAL_PREFIXES
+
+    assert {"sportovec", "trenér"} <= set(pracoviste)
+    for name in ("sportovec", "trenér"):
+        user = pracoviste[name]
+        client = Client()
+        client.force_login(user)
+        page = client.get("/o-aplikaci/").content.decode()
+        assert ">Nápověda</h1>" in page, name
+        assert "Jak číst výsledky" in page and "Účet a přihlášení" in page, name
+        assert "Rychlý start" not in page and "Spuštění a technika" not in page, name
+        main = page.split("<main", 1)[1]
+        links = [html.unescape(m.group(1) if m.group(1) is not None else m.group(2)).strip()
+                 for m in HREF.finditer(main)]
+        local = [link for link in links if link and not SKIP.search(link) and not link.startswith("?")]
+        assert local, name
+        for link in local:
+            assert urlsplit(link).path.startswith(PORTAL_PREFIXES[user.role]), \
+                f"{name}: odkaz {link} vede mimo portál"
+    # trenér nemá v nápovědě věci sportovce a naopak
+    assert "Portál trenéra" in page and "Sdílení s trenérem" not in page

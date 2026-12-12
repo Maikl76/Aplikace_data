@@ -198,11 +198,13 @@ def _digest(file_path: str, mtime: float) -> str:
 
 @register.inclusion_tag("core/_steps.html", takes_context=True)
 def steps(context, steps, heading, may_act=True, compact=False, done_label="vše hotovo",
-          intro="", remark=True):
+          intro="", remark=True, fold_done=False):
     """
     Kroky průvodce – stejná součástka pro celou aplikaci (apps/core/steps.py).
     ``may_act``: smí uživatel klikat na tlačítka; ``compact``: menší karty
-    s názvem jako odkazem (kotvy na stránce); ``remark``: odkaz Připomínka.
+    s názvem jako odkazem (kotvy na stránce); ``remark``: odkaz Připomínka;
+    ``fold_done``: když je vše hotovo, zůstane jen řádek a kroky se rozbalí
+    kliknutím (portál klienta – hotový seznam nemá zabrat celou obrazovku telefonu).
     """
     from django.urls import reverse
     from django.utils.http import urlencode
@@ -222,7 +224,9 @@ def steps(context, steps, heading, may_act=True, compact=False, done_label="vše
     path = request.path if request is not None else None
     shown = [{**s, "here": bool(s.get("url")) and "#" not in s["url"]
               and s["url"].split("?")[0] == path} for s in steps]
-    return {"steps": shown, "next_step": next_step(shown), "heading": heading,
+    upcoming = next_step(shown)
+    return {"steps": shown, "next_step": upcoming, "heading": heading,
+            "folded": bool(fold_done and shown and upcoming is None),
             "may_act": may_act, "compact": compact, "done_label": done_label, "intro": intro,
             "is_admin": is_admin, "grid": grid_class(len(steps)),
             "arrows": arrow_class(len(steps)), "remark_url": remark_url}

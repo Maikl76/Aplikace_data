@@ -146,7 +146,7 @@ class Progress:
         if self.status == "near":
             return "zbývá méně než chyba měření – cíl je prakticky splněn"
         if self.mdc is None:
-            return "zbývá; bez MDC nelze říct, zda je rozdíl nad chybou měření"
+            return "zbývá; u ukazatele není určená chyba měření, takže nejde říct, zda je rozdíl skutečný"
         return "zbývá více než chyba měření"
 
     def text(self) -> str:
