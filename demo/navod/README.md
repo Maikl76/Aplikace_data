@@ -8,9 +8,8 @@ stejné kroky a vyrobí snímky s očíslovanými značkami i video s titulky.
 Návod a video se tak nerozejdou.
 
 Všechno běží nad **dočasnou databází se smyšlenými daty** (ukázková
-instance + `priprava.py`), která po skončení zaniká. Skutečná data ani
-data PRODEF se nepoužijí; účty v průvodci (Jana Příkladová, Karel Vzorový)
-jsou smyšlené.
+instance + `priprava.py`), která po skončení zaniká. Skutečná data se
+nepoužijí; účty v průvodci (Jana Příkladová, Karel Vzorový) jsou smyšlené.
 
 ## Vyrobení
 

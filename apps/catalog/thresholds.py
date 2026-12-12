@@ -330,7 +330,7 @@ def set_value(metric: MetricDef, kind: str, value: float, *, user=None, reason: 
               **fields) -> ChangeThreshold:
     """
     Hodnotu rovnou zapsat jako platnou (odhad z vlastních dat, vlastní studie,
-    ukázková data, PRODEF). Stejná hodnota téže skupiny se nezdvojí.
+    ukázková data). Stejná hodnota téže skupiny se nezdvojí.
     """
     record = ChangeThreshold(metric=metric, kind=kind, value=value, **fields)
     current = active_for_scope(metric, kind, record.scope_key)

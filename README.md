@@ -78,7 +78,6 @@ výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vycho
 MDC a SWC pro skupiny sportovců (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
 pravidla (nálezy a doporučení do zpráv, souvislosti mezi metodikami včetně genotypu), jejich stavy a historie verzí v [docs/pravidla.md](docs/pravidla.md),
 zprávy jako stavebnice z bloků, skladba u zprávy, šablony pro sport a čtenáře, živá verze v portálu, AI návrh skladby, úpravy zprávy (oprava hodnoty ze zprávy, skrytí či přeformulování nálezu s důvodem) a týmová zpráva pro trenéra v [docs/zpravy.md](docs/zpravy.md),
-import studie PRODEF (data jen na počítači laboratoře) v [docs/import-prodef.md](docs/import-prodef.md),
 objednávky od klientů v [docs/objednavky.md](docs/objednavky.md),
 asistentka (co teď, ukázat kde, průvodci přes stránky, dotazy k aplikaci z nápovědy a hlas) v [docs/asistentka.md](docs/asistentka.md),
 aktualizace aplikace na serveru v [docs/aktualizace-serveru.md](docs/aktualizace-serveru.md),

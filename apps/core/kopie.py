@@ -12,8 +12,11 @@ Pojistky:
 - kopii nabídne jen instance ve zkušebním provozu (DEMO_MODE) se SQLite,
 - lokální databáze, nahrané soubory a .env se před načtením zazálohují,
 - kopie z novější verze aplikace se nenačte (nejdřív spustit.bat),
-- do databáze s výzkumnými daty PRODEF se kopie nenačte,
 - lokální jazykové modely (AI zprávy → modely) zůstanou lokální.
+
+Načtení se neřídí tím, co v lokální databázi je: příkaz ukáže, co nahradí, zeptá se
+a původní stav zazálohuje. (Zvláštní pojistka pro data studie byla 12/2026 zrušena
+spolu s importem studie – kopii z webu má jít načíst vždy.)
 
 Databáze se do lokálního souboru zapíše zálohovacím rozhraním SQLite: funguje
 i s otevřeným spojením (údržba v okně na pozadí) a v režimu WAL, soubor se nemaže.
@@ -202,17 +205,6 @@ def check_versions(copy: Copy) -> None:
         raise CopyError(f"Kopie je z novější verze aplikace (úprava databáze {app}.{name}). "
                         "Spusťte nejdřív spustit.bat – stáhne novou verzi –, zavřete okno "
                         "aplikace a načtěte kopii znovu.")
-
-
-def research_data_reason() -> str:
-    """Výzkumná data PRODEF se kopií ze zkušebního provozu nesmí přepsat."""
-    from apps.ingest.prodef import SOURCE_PREFIX
-    from apps.subjects.models import Subject
-
-    if Subject.objects.filter(source_key__startswith=SOURCE_PREFIX).exists():
-        return ("V této databázi jsou výzkumná data PRODEF – kopie z PythonAnywhere by je "
-                "přepsala. Kopii sem nenačtu.")
-    return ""
 
 
 def local_models() -> list[dict]:

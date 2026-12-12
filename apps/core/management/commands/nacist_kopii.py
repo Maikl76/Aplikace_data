@@ -17,7 +17,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
-from django.db import connection
+from django.db import DatabaseError, connection
 
 from apps.core import backup, kopie
 
@@ -38,13 +38,6 @@ class Command(BaseCommand):
                 "Kopii jsem nenašel. Na PythonAnywhere: Nastavení → Přenos nastavení → Stáhnout "
                 "kopii celé aplikace; soubor ftvs-kopie-….zip nechte ve Stažených souborech "
                 "(nebo ho přetáhněte myší na nacist-z-pythonanywhere.bat).")
-        if reason := kopie.research_data_reason():
-            raise CommandError(
-                f"{reason} Nic jsem nezměnil.\n"
-                "Nastavení, genetiku a články sem přeneste balíčkem – sportovce a měření nechá "
-                "být: na PythonAnywhere Nastavení → Přenos nastavení → Stáhnout balíček, tady "
-                "(po spustit.bat) Nastavení → Přenos nastavení → Nahrát a ukázat změny.\n"
-                f"Stažený soubor {path} smažte – obsahuje šifrovací klíče.")
         try:
             database = backup.database_file()
         except backup.BackupError as exc:
@@ -62,8 +55,14 @@ class Command(BaseCommand):
                               f"{str(meta.get('vytvoreno', '?'))[:16].replace('T', ' ')}")
             self.stdout.write("  obsahuje: " + ", ".join(
                 f"{label} {n}" for label, n in (meta.get("pocty") or {}).items()))
+            try:        # co tu je teď – ať je vidět, co se nahrazuje
+                self.stdout.write("Tady je teď: " + ", ".join(
+                    f"{label} {n}" for label, n in kopie.counts().items()))
+            except DatabaseError:
+                pass    # lokální databáze ještě není založená – není co ukazovat
             self.stdout.write("Všechno v této lokální verzi (databáze a nahrané soubory) se nahradí "
-                              "kopií; přihlašovat se budete stejně jako na PythonAnywhere.")
+                              "kopií – původní stav se předtím zazálohuje. Přihlašovat se budete "
+                              "stejně jako na PythonAnywhere.")
             if not options["ano"]:
                 answer = input("Pokračovat? Napište ano a Enter: ")
                 if answer.strip().lower() not in ("ano", "a"):

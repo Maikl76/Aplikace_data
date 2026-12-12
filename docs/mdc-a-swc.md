@@ -161,9 +161,6 @@ u ostatních funkcí s AI.
 - Dosavadní MDC a SWC u ukazatelů se při aktualizaci převedly na obecné
   hodnoty (zdroj „dřívější hodnota“), takže se ve výstupech nic nezměnilo,
   dokud někdo nepřidá hodnotu pro skupinu.
-- Import PRODEF (`--mdc-z-kontroly`) ukládá MDC z kontrolní skupiny jako
-  hodnotu pro skupinu PRODEF; obecná hodnota pro ostatní sportovce se
-  nemění.
 
 ## Co zatím není
 

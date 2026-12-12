@@ -7,7 +7,7 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
 | nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
 | sportovci, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
-| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač s výzkumnými daty PRODEF, tam **balíček** |
+| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač se skutečnými měřeními, tam **balíček** |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
 
 Na počítačích jsou jen vymyšlená data (`seed_demo`), takže každý má svoje
@@ -124,11 +124,17 @@ Co se při tom stane:
 
 Pojistky: kopii nabídne jen zkušební provoz (`DEMO_MODE=True`, jen smyšlená
 data); kopie z novější verze aplikace se nenačte – nejdřív `spustit.bat`
-stáhne novou verzi; do databáze s výzkumnými daty PRODEF se kopie nenačte.
-Každé odmítnutí napíše „Nic jsem nezměnil“ – databáze zůstane, jak byla.
+stáhne novou verzi. Každé odmítnutí napíše „Nic jsem nezměnil“ – databáze
+zůstane, jak byla.
 
-**Počítač s výzkumnými daty PRODEF** (např. v laboratoři): kopie by data
-přepsala, proto se tam nenačte. Nastavení, genetiku a články tam přeneste
+Na to, co v lokální databázi je, se načtení neohlíží: příkaz ukáže, co kopie
+nese a co je teď v lokální verzi, zeptá se a původní stav nejdřív zazálohuje
+(složka `Zalohy-FTVS`). Zvláštní pojistka pro data studie byla 12/2026 zrušena
+spolu s importem studie – kopie z webu jde načíst vždy.
+
+**Počítač se skutečnými měřeními** (až takový bude): kopie by je nahradila –
+zůstala by jen v záloze –, proto ji tam nenačítejte. Nastavení, genetiku
+a články tam přeneste
 **balíčkem** podle *Přenosu nastavení mezi instancemi* výše – na
 PythonAnywhere *Stáhnout balíček*, na počítači (po `spustit.bat`, který
 stáhne novou verzi) *Nahrát balíček*. Sportovci a měření zůstanou. Účty se

@@ -31,8 +31,8 @@ ftvs-kopie-*.zip
 *.xlsx
 !legacy/**/*.xlsx
 .predchozi-verze
-# výzkumná data a podklady studií (např. sešit PRODEF, prezentace) – jen na počítači
-# laboratoře; import je čte z místa, kde leží (docs/import-prodef.md)
+# výzkumná data a podklady studií (sešity, prezentace) – jen na počítači laboratoře,
+# do gitu nepatří
 /vyzkum/
 *.xls
 *.xlsm

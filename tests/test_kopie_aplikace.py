@@ -2,7 +2,8 @@
 Kopie celé aplikace ze zkušebního provozu (PythonAnywhere) do lokální verze:
 na webu jen ve zkušebním provozu; lokálně nahradí databázi, nahrané soubory
 i klíče, nechá lokální nastavení a modely AI; cizí, poškozená nebo novější
-kopie se nenačte a do databáze s výzkumnými daty PRODEF taky ne.
+kopie se nenačte. Na obsah lokální databáze se načtení neohlíží (zvláštní
+pojistka pro data studie byla 12/2026 zrušena) – ptá se a zálohuje.
 """
 
 import io
@@ -178,18 +179,47 @@ def test_po_nacteni_zustanou_lokalni_modely_a_vsichni_se_odhlasi(web):
         "https://ukazka.example.cz")
 
 
-def test_prikaz_nenacte_do_databaze_s_vyzkumnymi_daty_ani_bez_kopie(web, tmp_path, monkeypatch):
-    path = _copy(tmp_path)
-    Subject.objects.create(organization=Organization.objects.get(), code="P001",
-                           sport=Sport.objects.get(), source_key="prodef:1")
-    with pytest.raises(CommandError, match="PRODEF") as refused:
-        call_command("nacist_kopii", str(path), "--ano", stdout=io.StringIO())
-    message = str(refused.value)
-    # řekne, že se nic nezměnilo, co udělat místo kopie a že stažený soubor má smazat
-    assert "Nic jsem nezměnil." in message and "Stáhnout balíček" in message
-    assert "Nahrát a ukázat změny" in message and f"Stažený soubor {path} smažte" in message
-    assert path.exists() and Subject.objects.filter(source_key="prodef:1").exists()
+def test_prikaz_nacte_kopii_at_je_v_lokalni_databazi_cokoli(web, tmp_path, monkeypatch):
+    """
+    Kopii z webu má jít načíst vždy: příkaz ukáže, co nahradí, zazálohuje a nahradí –
+    i když v lokální databázi zůstali sportovci z dřívějšího importu studie.
+    """
+    from types import SimpleNamespace
 
+    from apps.core import backup
+
+    assert not hasattr(kopie, "research_data_reason")
+    path = _copy(tmp_path)
+    Subject.objects.create(organization=Organization.objects.get(), code="PRODEF-P01",
+                           sport=Sport.objects.get(), source_key="prodef:1")
+    done = []
+    monkeypatch.setattr(backup, "database_file", lambda: tmp_path / "lokal.sqlite3")
+    monkeypatch.setattr(backup, "backup_sqlite",
+                        lambda label="": done.append("záloha") or SimpleNamespace(path=tmp_path / "z.zip"))
+    monkeypatch.setattr(kopie, "install", lambda copy, **where: done.append("kopie") or 1)
+    out = io.StringIO()
+    call_command("nacist_kopii", str(path), "--ano", stdout=out)
+    text = out.getvalue()
+    assert done == ["záloha", "kopie"]                         # nejdřív záloha, pak teprve kopie
+    assert "Tady je teď: sportovci 1," in text and "původní stav se předtím zazálohuje" in text
+    assert "Hotovo: lokální verze je kopií PythonAnywhere" in text and "PRODEF" not in text
+    assert not path.exists()                                   # stažený soubor s klíči se smaže
+
+
+def test_prikaz_bez_kopie_rekne_kde_ji_vzit(web, monkeypatch):
     monkeypatch.setattr(kopie, "find_copy", lambda: None)
     with pytest.raises(CommandError, match="nenašel"):
         call_command("nacist_kopii", "--ano", stdout=io.StringIO())
+
+
+def test_bez_potvrzeni_se_nic_nezmeni(web, tmp_path, monkeypatch):
+    from apps.core import backup
+
+    path = _copy(tmp_path)
+    monkeypatch.setattr(backup, "database_file", lambda: tmp_path / "lokal.sqlite3")
+    monkeypatch.setattr(backup, "backup_sqlite", lambda label="": pytest.fail("bez potvrzení se nezálohuje"))
+    monkeypatch.setattr(kopie, "install", lambda copy, **where: pytest.fail("bez potvrzení se nic nenahrazuje"))
+    monkeypatch.setattr("builtins.input", lambda prompt="": "ne")
+    out = io.StringIO()
+    call_command("nacist_kopii", str(path), stdout=out)
+    assert "Nic jsem nezměnil." in out.getvalue() and path.exists()

@@ -76,7 +76,6 @@ DOC_TARGETS = {
     "baterie.md": ("metodika", "testy"),
     "import-vald.md": ("import",),
     "novy-pristroj.md": ("import",),
-    "import-prodef.md": ("import",),
     "interni-reference.md": ("reference",),
     "objednavky.md": ("objednavky",),
     "pristupy.md": ("kolegove", "ucet"),
