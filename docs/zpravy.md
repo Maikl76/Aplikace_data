@@ -276,15 +276,41 @@ pro telefon ze stejných bloků a ve stejném pořadí jako tisková zpráva:
 
 Živá verze se **vykreslí a zmrazí při vydání** stejně jako tisková podoba
 (`Report.rendered_web`) – pozdější oprava dat, pravidel ani knihovny ji
-nezmění. Nad zprávou jsou tlačítka **PDF** a **Tisková podoba**. Zpráva
-vydaná dřív (bez živé verze) se v portálu otevře jako dřív – tisková podoba;
-z dnešních dat se nepřepočítává.
+nezmění. Nad zprávou je tlačítko **Tisková podoba** (a **PDF**, má-li zpráva
+soubor PDF). Zpráva vydaná dřív (bez živé verze) se v portálu otevře jako
+dřív – tisková podoba; z dnešních dat se nepřepočítává.
 
 V aplikaci je u zprávy pro sportovce nebo trenéra tlačítko **Živá verze** –
 u konceptu ukáže, jak bude zpráva vypadat (po vydání se zmrazí), u vydané
 zmrazenou podobu. Souhrn za období má živou verzi také (hlavička s obdobím,
 interaktivní grafy vývoje v období, ostatní bloky v tiskové podobě v kartě).
 Zpráva pro lékaře živou verzi nemá (do portálu nejde), genetická zpráva také ne.
+
+## Tisk a PDF
+
+Tisková podoba je dokument A4. Když se otevře v prohlížeči – v aplikaci
+tlačítkem **Otevřít celou zprávu**, v portálu **Tisková podoba** – má nahoře
+lištu **Zpět** a **Vytisknout nebo uložit jako PDF**. Tlačítko otevře okno
+tisku prohlížeče; tam se zvolí tiskárna, nebo „Uložit jako PDF“. Lišta se
+netiskne. Na telefonu se dokument přizpůsobí šířce a široké tabulky se
+posouvají do strany.
+
+**Soubor PDF ke stažení** vzniká při vydání jen tam, kde je nainstalovaná
+knihovna WeasyPrint. Ve zkušebním provozu na PythonAnywhere a ve výchozí
+instalaci na počítači laboratoře není – zpráva je i tak úplná (živá verze,
+tisková podoba) a PDF si každý uloží z okna tisku. Kde knihovna je, objeví se
+u vydané zprávy *stáhnout PDF* a v portálu tlačítko **PDF**.
+
+## Jedna zpráva pro den a čtenáře
+
+Pro jeden testovací den a jednoho čtenáře (sportovec, trenér, lékař) je jedna
+zpráva. **Vytvořit zprávu** proto nezaloží druhý koncept: když koncept nebo
+vydaná zpráva pro téhož čtenáře existuje, otevře ji a řekne to. Hodnoty
+a nálezy v konceptu jsou vždy aktuální; souhrn jde nechat napsat znovu.
+Vydaná zpráva se opravuje **novou verzí**, jiný čtenář se zakládá v části
+*Další varianty*. Jiný model si na tomtéž konceptu vyzkoušíte pod souhrnem
+(*Napsat souhrn znovu modelem* → vybrat model → *Napsat znovu*) – dosavadní
+text zůstane v dřívějších textech souhrnu.
 
 ## Týmová zpráva pro trenéra
 

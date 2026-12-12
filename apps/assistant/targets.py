@@ -60,6 +60,7 @@ TARGETS = (
     Target("ucet", "Můj účet – změna hesla", "my_account"),
     Target("o_aplikaci", "O aplikaci – nápověda", "about"),
     Target("pripominka", "Připomínka správci", "remark_new"),
+    Target("dotazy", "Dotazy asistentce", "assistant_questions", "manage"),
 )
 
 # Dokument nápovědy → stránky, kde se to dělá (nabídnou se u pasáže i bez modelu).
@@ -141,8 +142,10 @@ def for_passages(passages, allowed: dict, limit: int = 3) -> list[dict]:
     """
     out = []
     for passage in passages[:BEST]:
-        keys = ABOUT_TARGETS.get(passage.topic, ()) if passage.topic \
-            else DOC_TARGETS.get(passage.doc, ())
+        # častá otázka má stránku přímo u sebe (data-cil); jinak platí kapitola nebo dokument
+        keys = getattr(passage, "targets", ()) or (
+            ABOUT_TARGETS.get(passage.topic, ()) if passage.topic
+            else DOC_TARGETS.get(passage.doc, ()))
         for key in keys:
             if key in allowed and allowed[key] not in out:
                 out.append(allowed[key])

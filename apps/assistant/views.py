@@ -212,6 +212,10 @@ def questions(request):
     for row in rows:
         row.answer_plain = answers.plain(row.answer)
         row.documents = list(dict.fromkeys(s.get("dokument", "") for s in row.sources))
+        first = row.sources[0] if row.sources else {}
+        row.first_heading = first.get("nadpis", "")
+        # pasáž vybral model z častých otázek – hledání podle slov ji nenašlo
+        row.picked = bool(first.get("vybral_model"))
     everything = AssistantQuestion.objects.filter(organization=user.organization)
     return render(request, "assistant/questions.html", {
         "rows": rows, "chosen": chosen if chosen in FILTERS else "", "filters": FILTERS,

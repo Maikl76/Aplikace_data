@@ -5,7 +5,7 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
     <h1 class="text-2xl font-semibold">Připomínky</h1>
-    <p class="text-sm text-muted mt-1">Co kolegům na postupech nesedí. Vyřízená připomínka zůstává s odpovědí, aby bylo vidět, co se změnilo a proč.</p>
+    <p class="text-sm text-muted mt-1">Co kolegům na postupech nesedí. Vyřízená připomínka zůstává s odpovědí, aby bylo vidět, co se změnilo a proč.{% if pristup.manage %} Na co se kolegové ptají asistentky a kde nevěděla, ukazují <a class="link" href="{% url 'assistant_questions' %}">Dotazy asistentce</a>.{% endif %}</p>
   </div>
   <div class="flex gap-1 text-sm">
     <a href="?stav=open" class="btn btn-sm {% if show == 'open' %}btn-primary{% endif %}">Nové{% if open_count %} ({{ open_count }}){% endif %}</a>

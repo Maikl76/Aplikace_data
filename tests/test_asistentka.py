@@ -593,13 +593,19 @@ def test_o_aplikaci_rika_co_ted_plati(org, settings):
 
 
 @pytest.mark.parametrize("question, doc, heading", [
-    ("Jak změním heslo?", "pristupy.md", "Heslo"),
-    ("Jak založím účet kolegovi?", "o-aplikaci", "Jak založit účet kolegovi"),
-    ("Kde najdu zálohy?", "provoz.md", ""),
+    ("Jak změním heslo?", "o-aplikaci", "Časté otázky › Jak si změním heslo?"),
+    ("Jak založím účet kolegovi?", "o-aplikaci", "Časté otázky › Jak založím účet kolegovi?"),
+    ("Kde najdu zálohy?", "o-aplikaci", "Kde jsou zálohy"),
+    ("Jak dlouho se uchovávají zálohy?", "o-aplikaci", "Kde jsou zálohy"),
+    ("co dělá denní údržba", "provoz.md", "Co údržba dělá"),
     ("Co je časové okno u pravidla?", "pravidla.md", "Časové okno"),
     ("Jak přidám nový test?", "o-aplikaci", "Jak přidám nový test?"),
-    ("Jak přidám sportovce?", "o-aplikaci", "Sportovci"),
-    ("Co znamená semafor připravenosti?", "vychozi-mereni-a-pripravenost.md", ""),
+    ("Jak přidám sportovce?", "o-aplikaci", "Jak přidám nového sportovce?"),
+    ("Jak smažu testovací den?", "o-aplikaci", "Založil jsem testovací den omylem"),
+    ("jak vytisknu zprávu", "o-aplikaci", "Jak zprávu vytisknu nebo uložím jako PDF?"),
+    ("sportovkyně zapomněla heslo", "o-aplikaci", "Sportovec zapomněl heslo"),
+    ("Co znamená semafor připravenosti?", "o-aplikaci", "Semafor připravenosti"),
+    ("ranní dotazník připravenosti", "vychozi-mereni-a-pripravenost.md", "Ranní dotazník"),
     ("Co jsou souvislosti mezi metodikami?", "pravidla.md", "Souvislosti mezi metodikami"),
     ("Zprávu nejde vydat", "o-aplikaci", "Zprávu nejde vydat."),
 ])
@@ -622,7 +628,13 @@ def test_hledani_mimo_tema_nic_nevrati(org):
 def test_kmen_slova():
     assert knowledge.stem("pravidlem") == knowledge.stem("pravidel") == "pravidl"
     assert len({knowledge.stem(w) for w in ("zprava", "zpravy", "zpravu", "zprave")}) == 1
-    assert knowledge.stems("Jak založím účet?") == ["zaloz", "ucet"]     # bez diakritiky
+    assert knowledge.stems("Jak založím účet?") == ["zaloz", "uct"]      # bez diakritiky
+    # tvary, které hrubý kmen nespojí, a slova pro totéž (účet – účtu, den – dne, tisk)
+    assert knowledge.stem("ucet") == knowledge.stem("uctu") == knowledge.stem("uctem")
+    assert knowledge.stem("den") == knowledge.stem("dne") == knowledge.stem("dnu")
+    assert knowledge.stem("vytisknu") == knowledge.stem("tisk") == knowledge.stem("tiskova")
+    assert knowledge.stem("laborantka") == knowledge.stem("laborant")
+    assert knowledge.stem("novy") == knowledge.stem("nova") == knowledge.stem("noveho")
 
 
 def test_pasaz_se_ukaze_bezpecne():
@@ -669,7 +681,7 @@ def test_cile_jen_kam_ucet_smi(org):
     found = knowledge.search("Jak změním heslo?")
     assert [t["key"] for t in targets.for_passages(found, mine)] == ["ucet"]
     assert [t["key"] for t in targets.for_passages(found, targets.for_user(admin))][:2] == [
-        "kolegove", "ucet"]
+        "ucet", "kolegove"]                 # nejdřív vlastní heslo, pak heslo kolegy
 
 
 # --- dotaz: bez modelu -----------------------------------------------------------------
@@ -798,6 +810,127 @@ def test_odpoved_jen_z_obecnych_reci_bez_cilu(org, model):  # noqa: F811
     q = AssistantQuestion.objects.get()
     assert q.status == AssistantQuestion.Status.FAILED and q.answer == ""
     assert q.note == "Model vrátil prázdnou odpověď."
+
+
+def _faq_number(part: str) -> int:
+    return next(n for n, p in enumerate(knowledge.faq(), start=1) if part in p.heading)
+
+
+def _bodies(model):  # noqa: F811
+    return [r["body"] for r in model.requests if "body" in r]
+
+
+def test_jiste_hledani_se_modelu_na_vyber_nepta(org, model):  # noqa: F811
+    """Otázka položená slovy nápovědy: model jen píše odpověď – žádné volání navíc."""
+    _, client = _user(org, Role.ADMIN, "spravce")
+    assert knowledge.confident(OTAZKA, knowledge.search(OTAZKA)[0])
+    model.reply = "Účet založíte v [[cil:kolegove]] [1]."
+    _ask(client)
+    q = AssistantQuestion.objects.get()
+    assert q.status == AssistantQuestion.Status.ANSWERED and len(_bodies(model)) == 1
+    assert not any(s.get("vybral_model") for s in q.sources)
+
+
+def test_model_vybere_castou_otazku_kdyz_si_hledani_neni_jiste(org, model):  # noqa: F811
+    """Tazatel popíše situaci jinými slovy: model vybere častou otázku a ta jde první."""
+    _, client = _user(org, Role.ADMIN, "spravce")
+    question = "po vydání jsem našel chybu"
+    lexical = knowledge.search(question)
+    assert lexical and "Ve vydané zprávě je chyba" not in lexical[0].heading
+    assert not knowledge.confident(question, lexical[0])
+    number = _faq_number("Ve vydané zprávě je chyba")
+    model.replies = [f"{number}, 999", "Vydaná zpráva se nemění – vytvořte novou verzi [1]."]
+    _ask(client, question)
+    q = AssistantQuestion.objects.get()
+    assert q.status == AssistantQuestion.Status.ANSWERED and "[1]" in q.answer
+    assert "Ve vydané zprávě je chyba" in q.sources[0]["nadpis"]
+    assert q.sources[0]["vybral_model"] is True
+    assert lexical[0].key in [s["klic"] for s in q.sources[1:]]       # hledání podle slov zůstává
+    assert not any(s.get("vybral_model") for s in q.sources[1:])
+    assert len(q.sources) <= answer.MAX_PASSAGES
+    pick, write = _bodies(model)
+    assert "max_tokens" not in pick and "max_tokens" not in write
+    # výběr: model dostal jen dotaz a znění častých otázek – nic o tazateli ani o stránce
+    sent = "\n".join(m["content"] for m in pick["messages"])
+    assert f"{number}. Ve vydané zprávě je chyba." in sent and question in sent
+    assert "1. Jak založím účet kolegovi?" in sent and "odpověz 0" in sent
+    for secret in ("spravce", "Xaverie", "Nepovědělová", "/nastaveni/", "role "):
+        assert secret not in sent, secret
+    # psaní: vybraná otázka je pasáž [1]
+    assert ("[1] O aplikaci › Časté otázky › Ve vydané zprávě je chyba."
+            in write["messages"][1]["content"])
+    # přehled správce řekne, že pasáž vybral model – tam se vyplatí doplnit slova do nápovědy
+    assert "vybral model</span>" in client.get(reverse("assistant_questions")).content.decode()
+
+
+def test_kde_hledani_nic_nenaslo_muze_vybrat_model(org, model):  # noqa: F811
+    _, client = _user(org, Role.ADMIN, "spravce")
+    question = "přijímáme novou kolegyni na recepci"
+    assert knowledge.search(question) == []
+    model.replies = [str(_faq_number("Jak založím účet kolegovi")),
+                     "Kolegyni založte účet na stránce [[cil:kolegove]] [1]."]
+    text = _ask(client, question).content.decode()
+    q = AssistantQuestion.objects.get()
+    assert q.status == AssistantQuestion.Status.ANSWERED and q.targets == ["kolegove"]
+    assert [s["nadpis"] for s in q.sources] == ["Časté otázky › Jak založím účet kolegovi?"]
+    assert "nic nenašla" not in text and 'class="asist-cil"' in text
+    assert q.seconds is not None and len(_bodies(model)) == 2
+
+
+def test_mimo_tema_model_nevybere_nic(org, model):  # noqa: F811
+    """Na otázku mimo aplikaci model odpoví nulou: nic se nepíše, nabídne se připomínka."""
+    _, client = _user(org, Role.ADMIN, "spravce")
+    model.reply = "0"
+    text = _ask(client, "Jaké bude zítra počasí v Praze?").content.decode()
+    q = AssistantQuestion.objects.get()
+    assert q.status == AssistantQuestion.Status.NOTHING and q.sources == [] and q.answer == ""
+    assert "nic nenašla" in text and reverse("remark_new") in text and "hx-trigger" not in text
+    assert len(_bodies(model)) == 1                                    # jen výběr, žádné psaní
+    # jen z obecných slov se model nevolá vůbec
+    _ask(client, "jak to mám udělat")
+    assert len(_bodies(model)) == 1
+
+
+def test_nejasny_vyber_modelu_nic_nezmeni(org, model):  # noqa: F811
+    """Model místo čísel píše, vymýšlí čísla nebo selže: zůstane hledání podle slov."""
+    _, client = _user(org, Role.ADMIN, "spravce")
+    question = "po vydání jsem našel chybu"
+    lexical = [p.key for p in knowledge.search(question, limit=answer.MAX_PASSAGES)]
+    for reply in ("Myslím, že uživatel se ptá na opravu vydané zprávy, tedy na otázku číslo "
+                  "42, případně na otázku 43 nebo 44.", "999, 0, -5", "žádná"):
+        AssistantQuestion.objects.all().delete()
+        model.replies = [reply, "Odpověď z pasáží [1]."]
+        _ask(client, question)
+        q = AssistantQuestion.objects.get()
+        assert q.status == AssistantQuestion.Status.ANSWERED, reply
+        assert [s["klic"] for s in q.sources] == lexical, reply
+    # nic nenalezeno a model na výběr neodpoví → „nic nenašla“, ne chyba
+    AssistantQuestion.objects.all().delete()
+    model.status = 500
+    _ask(client, "přijímáme novou kolegyni na recepci")
+    q = AssistantQuestion.objects.get()
+    assert q.status == AssistantQuestion.Status.NOTHING and q.note == ""
+
+
+def test_vyber_modelu_jen_cisla_ze_seznamu():
+    entries = ["a", "b", "c", "d", "e"]
+    assert answer._picked("2, 5", entries) == ["b", "e"]
+    assert answer._picked(" 3 ", entries) == ["c"]
+    assert answer._picked("Čísla: 4 a 1.", entries) == ["d", "a"]      # pořadí podle modelu
+    assert answer._picked("1, 1, 2, 3, 4", entries) == ["a", "b", "c"]  # každá jednou, nejvýš tři
+    assert answer._picked("**2**, `5`", entries) == ["b", "e"] == answer._picked("[2, 5]", entries)
+    assert answer._picked("2. Druhá otázka?\n4) Čtvrtá otázka?", entries) == ["b", "d"]  # opsané
+    assert answer._picked("0", entries) == [] and answer._picked("6, 77", entries) == []
+    assert answer._picked("", entries) == [] and answer._picked(None, entries) == []
+    # věta, vysvětlování ani záporné číslo nejsou výčet čísel – nevybere se nic
+    assert answer._picked("Hodí se 2, protože se ptá na 3 věci", entries) == []
+    assert answer._picked("2, -5", entries) == [] and answer._picked("2\nnevím", entries) == []
+    assert answer._picked("2, " * answer.PICK_REPLY, entries) == []
+    assert answer._picked("12. 40.", entries) == [] and answer._picked("1240", entries) == []
+    assert answer._picked("Odpověď: 3", entries) == ["c"] and answer._picked("2 4", entries) == ["b", "d"]
+    # dlouhá řada číslic se odmítne hned (žádné zdlouhavé zkoušení, jak ji rozdělit)
+    assert answer._picked("1" * (answer.PICK_REPLY - 1) + "x", entries) == []
+    assert answer._picked("٢", entries) == []                          # jiné číslice než 0–9
 
 
 def test_psani_na_pozadi_a_cekani(org, settings):

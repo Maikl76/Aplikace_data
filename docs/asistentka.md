@@ -8,7 +8,7 @@ a trenéra ji nemá. Je to **program, ne člověk** – a má to u sebe napsané
 | Záložka | Co dělá | Jazykový model |
 |---|---|---|
 | **Co teď** | Nehotové kroky napříč aplikací, které se týkají vašeho účtu; u každého věta *proč* a tlačítko *… a ukázat*. | nepotřebuje |
-| **Zeptat se** | Odpověď na otázku k aplikaci – z nápovědy. | nepotřebuje; s modelem pasáže shrne do krátké odpovědi |
+| **Zeptat se** | Odpověď na otázku k aplikaci – z nápovědy. | nepotřebuje; s modelem pasáže shrne do krátké odpovědi a najde i otázku položenou jinými slovy |
 | **Provedu vás** | Průvodce krok za krokem přes více stránek: stránky otevírá sám a šipkou ukáže, kam kliknout. | nepotřebuje |
 
 **Asistentka sama nic nemění.** Radí a ukazuje; kliká vždy uživatel.
@@ -101,17 +101,46 @@ si průvodce pamatuje, dokud nezavřete okno prohlížeče.
 
 Otázku napište vlastními slovy. Asistentka:
 
-1. **najde v nápovědě pasáže**, které k otázce patří – v dokumentaci
-   (složka `docs/`), na stránce *O aplikaci* a v návodu ke genetice. Ukáže je
-   vždy, i s tlačítky na stránky, kde se to dělá;
+1. **najde v nápovědě pasáže**, které k otázce patří – na stránce *O aplikaci*
+   (hlavně v jejích *Častých otázkách*), v dokumentaci (složka `docs/`)
+   a v návodu ke genetice. Ukáže je vždy, i s tlačítky *otevřít a ukázat* na
+   stránky, kde se to dělá;
 2. **běží-li jazykový model**, složí z pasáží krátkou odpověď s čísly pasáží
    [1], [2] a s odkazy *otevřít a ukázat*. Odpověď se píše na pozadí a panel
    si ji vyzvedne sám;
-3. bez modelu, nebo když model neodpoví, zůstanou pasáže.
+3. bez modelu, nebo když model neodpoví, zůstanou pasáže – první je rozbalená.
 
 Když v nápovědě nic není, řekne to a nabídne poslat *Připomínku* správci.
 O sportovcích asistentka nic neví a výsledky nevykládá – to dělá zpráva
 a diagnostik.
+
+### Jak hledá
+
+Hledá se podle slov otázky, bez ohledu na diakritiku a tvar slova (*zprávu*,
+*zprávy*, *zprávě* je totéž; stejně *kolegyně* a *kolega*, *vytisknu* a *tisk*,
+*mobil* a *telefon*). Nejvíc váží shoda s nadpisem pasáže. Proto má nápověda
+tři druhy malých pasáží s přesným nadpisem:
+
+- **častá otázka** na stránce *O aplikaci* – otázka je nadpis, odpověď text.
+  K otázce patří i **slova navíc**, kterými se na totéž lidé ptají (na stránce
+  nejsou vidět) a **stránka**, kterou asistentka nabídne otevřít;
+- **pojmenovaná odrážka** kapitoly (*Smazat testovací den:* …) – tučné návěští
+  je nadpis;
+- **oddíl dokumentu** ve složce `docs/`.
+
+Hledání podle slov najde otázku položenou slovy nápovědy nebo slovy navíc.
+Na **popis situace** jinými slovy – tazatel neřekne, co chce v aplikaci
+udělat, ale co se mu stalo – samo nestačí. Proto:
+
+- **běží-li jazykový model** a hledání si není jisté (nadpis první pasáže
+  neobsahuje všechna slova otázky, nebo se nenašlo nic), model nejdřív
+  **vybere z častých otázek** nejvýš tři, které k dotazu patří. Dostane jen
+  dotaz a znění otázek, odpoví čísly; vybrané otázky jdou mezi pasáže první
+  a z nich se pak skládá odpověď. Cokoli jiného než čísla ze seznamu aplikace
+  zahodí a zůstane hledání podle slov. Je to jedno krátké volání navíc (do
+  30 sekund); u otázky položené slovy nápovědy se nedělá;
+- **bez modelu** pomůže ptát se slovy, která v aplikaci vidíte (název stránky,
+  tlačítka, pojmu).
 
 ### Co jazykový model dostane
 
@@ -127,6 +156,9 @@ provozu se smyšlenými daty.
 | názvy nehotových kroků nastavení s počty | texty kroků |
 | seznam stránek, na které účet smí | |
 
+Při **výběru časté otázky** dostane model ještě méně: jen otázku a znění
+častých otázek z nápovědy – ani roli, ani stránku.
+
 Do otázky proto **nepište jména sportovců ani jejich výsledky**.
 
 ### Pojistky
@@ -136,14 +168,18 @@ Do otázky proto **nepište jména sportovců ani jejich výsledky**.
   aplikace z odpovědi odstraní.
 - Odpovídá jen z pasáží; co v nich není, má říct, že neví.
 - Odpověď i pasáže se před zobrazením zbaví značek HTML.
+- Z výběru časté otázky se berou jen čísla ze seznamu. Když model odpoví větou,
+  vysvětlováním nebo neodpoví včas, nevybere se nic a platí hledání podle slov.
 
 ### Otázky se ukládají bez jména
 
 Každá otázka se uloží **bez účtu**: text, stránka, odkud přišla, které pasáže
 se našly, odpověď a jestli pomohla (*Pomohlo? Ano / Ne*). Odpověď si vyzvedne
 jen prohlížeč, který se ptal. Správce má přehled *Dotazy asistentce* (odkaz
-v panelu v záložce Zeptat se): na co se lidé ptají, kde asistentka nevěděla
-a co nepomohlo.
+na stránce *Připomínky* a v panelu v záložce Zeptat se): na co se lidé ptají,
+z které pasáže odpověď vyšla, kde asistentka nevěděla a co nepomohlo. Štítek
+*vybral model* u pasáže znamená, že ji hledání podle slov nenašlo a vybral ji
+až jazykový model.
 
 ## Hlas
 
@@ -264,11 +300,58 @@ celek i s hlasem, je potřeba licenci Piperu posoudit.
 
 Odpovídá jen z nápovědy, takže se zlepšuje doplněním nápovědy:
 
-1. v přehledu *Dotazy asistentce* najděte otázky bez odpovědi a s „nepomohlo“;
-2. odpověď doplňte do příslušného dokumentu v `docs/`, nebo na stránku
-   *O aplikaci* – časté otázky jsou tam samostatné pasáže s otázkou v nadpisu,
-   takže se hledají nejlíp;
+1. v přehledu *Dotazy asistentce* najděte otázky **bez odpovědi**,
+   s **„nepomohlo“** a ty, kde pasáž **vybral model** (hledání podle slov ji
+   nenašlo);
+2. když odpověď v nápovědě je, ale lidé se ptají jinými slovy, doplňte ta slova
+   k časté otázce (slova navíc). Když odpověď chybí, přidejte novou častou
+   otázku: otázka tak, jak ji lidé kladou, odpověď ve dvou až čtyřech větách
+   s přesnými názvy tlačítek, slova navíc a stránka, kterou má asistentka
+   nabídnout. Delší výklad patří do kapitoly stránky *O aplikaci* nebo do
+   dokumentu v `docs/`;
 3. po aktualizaci aplikace si asistentka nápovědu načte znovu sama.
+
+Časté otázky jsou v souboru `templates/core/about.html` (oddíl *Časté otázky*):
+
+```html
+<details data-slova="přešlap nepovedl uklouzl zkažený" data-cil="testovani">
+  <summary>Jak označím pokus jako neplatný?</summary>
+  <p>Při zadávání zaškrtněte nad sloupcem pokusu <em>neplatný</em> …</p>
+</details>
+```
+
+`data-slova` jsou slova navíc (nejsou vidět, hledá se podle nich v asistentce
+i v poli *Hledat v nápovědě*), `data-cil` klíč stránky ze seznamu v
+`apps/assistant/targets.py`.
+
+### Měření
+
+Jestli úprava pomohla, řekne příkaz (nic neukládá):
+
+```
+python manage.py zkouska_asistentky            # hledání podle slov, všechny sady
+python manage.py zkouska_asistentky --vypis    # i otázky, kde správná pasáž není první
+python manage.py zkouska_asistentky --model    # situační sada i s výběrem modelem
+```
+
+Zkušební otázky (286, smyšlené) jsou v `apps/assistant/trial_questions.py`
+ve čtyřech sadách. Stav 12/2026, hledání podle slov – správná pasáž první /
+mezi prvními třemi:
+
+| Sada | Otázek | První | Do tří |
+|---|---|---|---|
+| ladicí (slovy blízkými nápovědě) | 142 | 100 % | 100 % |
+| kontrolní (hovorově, překlepy, bez diakritiky) | 60 | 93 % | 100 % |
+| čerstvá (psaná po ladění) | 54 | 98 % | 98 % |
+| situační (popis situace, ne funkce) | 30 | 40 % | 50 % |
+
+První tři sady hlídá test (`tests/test_napoveda_otazky.py`) – úprava nápovědy
+ani hledání je nesmí zhoršit. Situační sada se schválně neladí: ukazuje, kolik
+zvládne samotné hledání podle slov, a je to důvod, proč u takových otázek
+vybírá jazykový model. Jak dobře vybírá **skutečný** model, ukáže až
+`--model` tam, kde model běží (jedno krátké volání na otázku, u které si
+hledání není jisté); při vývoji to ověřeno nebylo – jen s náhradním modelem,
+že vybraná otázka jde první a že nejasná odpověď nic nezmění.
 
 ## Obrázek
 
@@ -290,8 +373,9 @@ Aplikace `apps/assistant`:
 | `todo.py` | „Co teď“: části (`SECTIONS`), věty proč (`WHY`), `overview(user)`, `waiting_for(user)` |
 | `tours.py` | průvodci (`TOURS`): krok = stránka (název adresy nebo vzor adresy záznamu), přesný prvek (selektor) a druh (podívat, kliknout, vyplnit); odbočky (`side`, `offer`), začátek podle účtu (`start`), poslední záznam v rozsahu účtu (`example`) |
 | `targets.py` | stránky, na které smí odkázat odpověď (`TARGETS`), a které stránky patří ke kterému dokumentu a kapitole |
-| `knowledge.py` | index nápovědy: pasáže z `docs/*.md`, z O aplikaci a z návodu ke genetice, hledání, bezpečné vykreslení |
-| `answer.py` | dotaz: pasáže, podklad pro model, kontrola odpovědi (`clean`), vykreslení (`render`) |
+| `knowledge.py` | index nápovědy: pasáže z `docs/*.md`, z O aplikaci (kapitola, pojmenovaná odrážka, častá otázka se slovy `data-slova` a stránkami `data-cil`) a z návodu ke genetice; hledání (kmeny slov, společné tvary `SAME`, váha nadpisu), `faq()`, `confident()`, bezpečné vykreslení |
+| `answer.py` | dotaz: pasáže, výběr časté otázky modelem (`pick`, `with_picked`), podklad pro model, kontrola odpovědi (`clean`), vykreslení (`render`) |
+| `trial.py`, `trial_questions.py` | zkušební otázky a měření hledání (`measure`); příkaz `zkouska_asistentky` |
 | `views.py`, `urls.py` | panel, dotaz, vyzvednutí odpovědi, hodnocení, přehled pro správce, adresa příkladu záznamu pro průvodce, hlas |
 | `voice.py` | hlas: výklad toho, co bylo řečeno (`interpret`), přepis (`transcribe`, Whisper), čtení (`synthesize`, Piper), připravenost (`warm_up`) |
 | `management/commands/pripravit_hlas.py` | stažení modelů řeči, zapnutí v `.env`, zkouška okruhu hlas → přepis → výklad |

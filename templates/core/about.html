@@ -14,7 +14,37 @@
   <span class="badge badge-accent">Vaše role: {{ user.get_role_display }}</span>
 </div>
 
-<div class="grid lg:grid-cols-[14rem_1fr] gap-6 items-start" x-data="{ q: '' }">
+<script>
+  // Hledání v nápovědě: bez ohledu na velikost písmen a diakritiku. Kapitola bez shody se
+  // schová; v Častých otázkách zůstanou jen otázky, které sedí – i podle slov, kterými se
+  // na totéž lidé ptají (data-slova). Vrací, zda něco zbylo.
+  function napovedaHledat(koren, dotaz) {
+    const bez = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const q = bez(dotaz.trim());
+    koren.querySelectorAll('[data-kapitola]').forEach(kapitola => {
+      const otazky = kapitola.querySelectorAll('details[data-slova]');
+      if (!otazky.length) {
+        kapitola.hidden = q !== '' && !bez(kapitola.textContent).includes(q);
+        return;
+      }
+      let sedi = 0;
+      otazky.forEach(otazka => {
+        otazka.hidden = q !== '' && !bez(otazka.textContent + ' ' + otazka.dataset.slova).includes(q);
+        sedi += !otazka.hidden;
+      });
+      kapitola.querySelectorAll('.faq-skupina').forEach(nadpis => {
+        let videt = false;
+        for (let el = nadpis.nextElementSibling; el && !el.classList.contains('faq-skupina'); el = el.nextElementSibling) {
+          if (el.tagName === 'DETAILS' && !el.hidden) videt = true;
+        }
+        nadpis.hidden = !videt;
+      });
+      kapitola.hidden = sedi === 0;
+    });
+    return [...koren.querySelectorAll('[data-kapitola]')].some(kapitola => !kapitola.hidden);
+  }
+</script>
+<div class="grid lg:grid-cols-[14rem_1fr] gap-6 items-start" x-data="{ q: '', nic: false }">
 
   {# --- obsah (na počítači vlevo a stále na očích) --- #}
   <nav class="card p-3 text-sm lg:sticky lg:top-20 no-print" aria-label="Obsah nápovědy">
@@ -48,11 +78,10 @@
     </ol>
   </nav>
 
-  <div class="space-y-4 min-w-0 napoveda"
-       x-effect="$el.querySelectorAll('[data-kapitola]').forEach(s => s.hidden = q.trim() !== '' && !s.textContent.toLowerCase().includes(q.trim().toLowerCase()))">
+  <div class="space-y-4 min-w-0 napoveda" x-effect="nic = !napovedaHledat($el, q)">
 
-    <p class="card p-4 text-sm text-muted" x-show="q.trim() !== '' && ![...$root.querySelectorAll('[data-kapitola]')].some(s => !s.hidden)" x-cloak>
-      Nic nenalezeno. Zkuste jiné slovo.
+    <p class="card p-4 text-sm text-muted" x-show="q.trim() !== '' && nic" x-cloak>
+      Nic nenalezeno. Zkuste jiné slovo, nebo se zeptejte Asistentky (tlačítko vpravo dole) – rozumí i celé otázce.
     </p>
 
     {# ================================================================== #}
@@ -95,9 +124,9 @@
           <span class="avatar w-9 h-9">{% icon "activity" "w-5 h-5" %}</span>
           <span><strong>Vyhodnocení</strong><br>Změna proti chybě měření (MDC), DSI, EUR, ODS, rozptyl pokusů, stranové rozdíly.</span>
         </a>
-        <a href="/admin/" class="napoveda-dlazdice">
+        <a href="{% url 'workplace' %}" class="napoveda-dlazdice">
           <span class="avatar w-9 h-9">{% icon "settings" "w-5 h-5" %}</span>
-          <span><strong>Katalog</strong><br>Testy, metriky, normy, pravidla a literatura jsou data – mění se bez programování.</span>
+          <span><strong>Nastavení a katalog</strong><br>Testy, ukazatele, normy, pravidla a literatura jsou data – mění se v Nastavení a v Metodice testování, bez programování.</span>
         </a>
       </div>
     </section>
@@ -144,6 +173,7 @@
                 za 12 měsíců, popis pro trenéra), cíli, trendy, stranovými rozdíly, přehledem
                 skupiny a vydanými zprávami pro trenéra. O sdílení žádá kódem sportovce; dokud
                 sportovec nepotvrdí, nevidí nic. Účet trenéra zakládá správce na stránce <em>Kolegové</em>.
+                V menu portálu má vlastní <em>Nápovědu</em>.
               </td>
               <td>jen sdílení sportovci, jen čtení</td>
             </tr>
@@ -157,6 +187,9 @@
                 potvrzuje nebo odvolává sám. Rodič zastupuje nezletilé děti, i víc najednou.
                 Účet vzniká z pozvánky (na kartě sportovce, nebo automaticky v potvrzení
                 objednávky) a přes e‑mail uložený v laboratoři: přihlášení odkazem bez hesla.
+                Kdo heslo zapomene, přihlásí se tím odkazem a na stránce <em>Účet</em> si nastaví nové –
+                staré k tomu nepotřebuje. V menu portálu má vlastní <em>Nápovědu</em>: jak číst výsledky
+                a zprávu, jak ji vytisknout, sdílení s trenérem, souhlasy.
               </td>
               <td>jen vlastní data</td>
             </tr>
@@ -167,7 +200,7 @@
       <ol>
         <li>Menu {% if user.is_superuser or user.role == "admin" %}<a class="link" href="{% url 'colleagues' %}">Kolegové</a>{% else %}<em>Kolegové</em> (vidí jen správce){% endif %} → <em>Nový účet kolegy</em>: jméno, příjmení, role → <em>Založit a vytvořit odkaz</em>.</li>
         <li>Aplikace ukáže jednorázový odkaz. Pošlete ho kolegovi zprávou nebo e‑mailem; platí 7 dní. Kolega si jím nastaví heslo a je přihlášený, pak odkaz přestane platit.</li>
-        <li>Zapomenuté heslo = <em>Odkaz na heslo</em> u účtu. Odchod z týmu = <em>Vypnout</em>; data zůstanou.</li>
+        <li>Zapomenuté heslo = <em>Odkaz</em> u účtu: vznikne nový jednorázový odkaz, kterým si kolega nastaví nové heslo. Odchod z týmu = <em>Vypnout</em> (jde zase <em>Zapnout</em>), nebo <em>Smazat</em> – po účtu s historií zůstane jen jméno u toho, co udělal; měření, zprávy ani sportovci se tím nemažou.</li>
         <li>Po založení klepněte u účtu na <em>Přístup</em> a nastavte sporty, jména a oprávnění; do administrace Djanga (pro pokročilé) se dostane jen správce. Sportovci se účet zakládá pozvánkou na jeho kartě.</li>
       </ol>
       <p class="text-sm text-muted">Sportovec vyplňující RPE přes QR kód žádný účet nepotřebuje – viz <a class="link" href="#rpe">RPE a QR kódy</a>.</p>
@@ -221,17 +254,18 @@
       <p>Tlačítko <strong>Asistentka</strong> vpravo dole na každé stránce otevře nápovědu, která vede. Je to program, ne člověk, a sama v aplikaci nic nemění – radí a ukazuje, klikáte vy. Mají ji role laboratoře; portál sportovce a trenéra ne.</p>
       <ul>
         <li><strong>Co teď</strong> – nehotové kroky napříč aplikací, které se týkají vašeho účtu. U každého je věta, proč na něm záleží, a tlačítko <em>… a ukázat</em>: otevře stránku a šipkou ukáže místo, kde se krok řeší. Kroky právě otevřené stránky (testovací den, zpráva) čte přímo ze stránky.</li>
-        <li><strong>Zeptat se</strong> – otázka vlastními slovy. Asistentka najde pasáže v nápovědě (tato stránka, dokumentace, návod ke genetice) a nabídne stránky, kde se to dělá. Běží-li jazykový model, složí z pasáží krátkou odpověď s čísly pasáží. Model dostane otázku, pasáže, roli účtu, stránku a názvy nehotových kroků – o sportovcích nic. Do otázky nepište jména sportovců ani výsledky.</li>
+        <li><strong>Zeptat se</strong> – otázka vlastními slovy. Asistentka najde pasáže v nápovědě (tato stránka včetně <a class="link" href="#faq">Častých otázek</a>, dokumentace, návod ke genetice) a nabídne stránky, kde se to dělá. Běží-li jazykový model, složí z pasáží krátkou odpověď s čísly pasáží; když se ptáte jinými slovy, než nápověda píše, nebo jen popíšete situaci, vybere nejdřív z častých otázek tu, která k dotazu patří. Bez modelu ukáže pasáže – tehdy pomůže ptát se slovy, která v aplikaci vidíte. Model dostane otázku, pasáže, roli účtu, stránku a názvy nehotových kroků – o sportovcích nic. Do otázky nepište jména sportovců ani výsledky.</li>
         <li><strong>Provedu vás</strong> – průvodce krok za krokem přes více stránek: první nastavení pracoviště, testovací den až zpráva, nové pravidlo, genová karta a schválení, import z přístroje. Stránky otevírá sám a šipkou ukáže přesně, kam kliknout nebo co vyplnit; po vašem kliknutí jde dál. Poradí si i s tím, co ještě není: se sportovcem, který v aplikaci chybí, se dnem bez testů i s přístrojem, který aplikace nezná. Ukládáte a zakládáte vy; kartu průvodce máte dole na stránce a jde kdykoli ukončit.</li>
       </ul>
       <p><strong>Hlas</strong> – kde ho pracoviště zapne, jde s asistentkou mluvit: tlačítkem <em>Zapnout hlas</em> v jejím panelu. Reaguje na oslovení „Asistentko, …“ a v průvodci na samotné „další“, „zpět“, „přeskočit“ a „ukončit“; ostatní řeč zahazuje. Hlasem jde ovládat průvodce a nadiktovat otázku, kroky umí číst nahlas. V laboratoři se řeč přepisuje v počítači, na kterém aplikace běží – nahrávka se neukládá a žádná cizí služba ji nedostane. Že mikrofon poslouchá, ukazuje štítek <em>Poslouchám</em> u tlačítka asistentky; kliknutím na něj se hlas vypne.</p>
-      <p>Otázky se ukládají <strong>bez jména účtu</strong>. Správce v přehledu <em>Dotazy asistentce</em> vidí, na co se lidé ptají a kde asistentka nevěděla – podle toho se doplňuje nápověda, ze které odpovídá. Podrobně <code>docs/asistentka.md</code>.</p>
+      <p>Otázky se ukládají <strong>bez jména účtu</strong>. Správce v přehledu <em>Dotazy asistentce</em> (odkaz je na stránce Připomínky a dole na kartě <em>Zeptat se</em> v panelu asistentky) vidí, na co se lidé ptají, z které pasáže odpověď vyšla a kde asistentka nevěděla – podle toho se doplňuje nápověda, ze které odpovídá: nová častá otázka, nebo k té stávající slova, kterými se lidé ptají. Podrobně <code>docs/asistentka.md</code>.</p>
     </section>
 
     {# ================================================================== #}
     <section id="sportovci" class="card p-5" data-kapitola>
       <h2>Sportovci</h2>
       <ul>
+        <li><strong>Nový sportovec:</strong> <em>Sportovci</em> → <em>Nový sportovec</em>: jméno, datum narození, pohlaví, sport nebo zaměření, případně tým a kategorie, a souhlasy. Kód (FTVS-0012) dostane sám. Je-li v aplikaci někdo se stejným jménem a datem narození, formulář na něj upozorní. Sportovci vznikají i sami – při importu z přístroje a při schválení objednávky.</li>
         <li><strong>Hledání:</strong> pole nahoře (nebo klávesa <kbd>/</kbd>) hledá podle jména i kódu, bez ohledu na diakritiku. V <a class="link" href="{% url 'subject_list' %}">Sportovcích</a> jde filtrovat i podle sportu.</li>
         <li><strong>Karta sportovce:</strong> dlaždice s posledními hodnotami klíčových ukazatelů, šipka změny proti minulému měření, minigraf, grafy vývoje, stranové rozdíly a seznam testovacích dnů. Dlaždice srovnávají i <strong>od začátku sezóny</strong> (měsíc začátku sezóny je u sportu), s <strong>osobním maximem</strong> a <strong>za 12 měsíců</strong>; posouzení vždy proti MDC jako u změny proti minule.</li>
         <li><strong>Cíle:</strong> cílová hodnota klíčového ukazatele domluvená s trenérem (a dokdy) se nastavuje na kartě sportovce (<em>Cíle → Nastavit cíl</em>). Karta, portál sportovce i trenéra a zpráva pak ukážou postup k cíli: kolik zbývá a zda je rozdíl nad chybou měření; v grafech vývoje je cíl čárkovaná čára. Podrobně v dokumentaci <em>srovnani-a-cile.md</em>.</li>
@@ -239,7 +273,9 @@
         <li><strong>Výchozí měření:</strong> den, ke kterému se vztahují další měření (začátek studie, před soustředěním) – na kartě sportovce <em>Testovací dny → Výchozí měření</em>, v testovacím dni tlačítkem, nebo pro celou skupinu v Týmovém přehledu. Dlaždice, zpráva (sloupec <em>Proti výchozímu</em>), týmový přehled i pravidla pak srovnávají s ním, v grafech je modré pásmo výchozí ± MDC. Podrobně v dokumentaci <em>vychozi-mereni-a-pripravenost.md</em>.</li>
         <li><strong>Tlačítka na kartě:</strong> <em>Nové měření</em> (testy předvyplní baterie), <em>Zpráva z posledního měření</em>, ikona QR (karta pro tablet) a tužka (úprava údajů).</li>
         <li><strong>Postava:</strong> postava na kartě sportovce (ilustrace muže nebo ženy podle pohlaví, bez uvedeného pohlaví neutrální kresba; pohled zezadu, levá strana vlevo) ukazuje, co se kde na těle měřilo a jak se to mění. Vrstvy: <em>Změny</em> proti minulému (a výchozímu) měření posouzené proti MDC, <em>Strany</em> (rozdíl levé a pravé, nad 10 % označená slabší strana), <em>Složení těla</em> po segmentech, <em>Co se měřilo</em> a jen v laboratoři <em>Omezení zátěže</em>. Klepnutí na místo zúží tabulku vedle. Na postavu patří jen ukazatele s místem na těle (oblast u metriky – <em>Na postavě</em> v průvodci testem – nebo segment); VO2max, sprint a výskok zůstávají v grafech. Postava se podle čísel nemění, mění se jen barvy a popisky. Trenér ji vidí v portálu bez omezení zátěže, zpráva ji má v oddílu 4. Podrobně <em>docs/postava.md</em>.</li>
-        <li><strong>Úprava údajů</strong> (jméno, datum narození, kontakt, sport, kategorie, úroveň, dominantní strana, souhlasy): tužka na kartě sportovce.</li>
+        <li><strong>Úprava údajů</strong> (jméno, datum narození, kontakt, sport, kategorie, úroveň, dominantní strana, souhlasy): tužka na kartě sportovce. Změna sportu nebo kategorie změní i baterii testů a normy, které pro sportovce platí.</li>
+        <li><strong>Účet v portálu a sdílení s trenérem:</strong> na kartě sportovce v části <em>Účet a sdílení s trenérem</em> klepněte na <em>Pozvánka pro sportovce</em> (u nezletilého <em>Pozvánka pro zákonného zástupce</em>) – aplikace ukáže odkaz a QR kód, kterým si založí účet; přihlašovacím jménem je jeho e‑mail. Pozvánka je i v potvrzení objednávky. Sdílení výsledků s trenérem potvrzuje a odvolává sportovec ve svém účtu; trenér o ně žádá kódem sportovce.</li>
+        <li><strong>Externí vyšetření a omezení zátěže:</strong> na kartě sportovce v části <em>Externí vyšetření a omezení zátěže</em> zapíšete druh a datum vyšetření, poskytovatele, omezení zátěže a dokdy platí – bez diagnóz. Dokud omezení platí, upozorní na ně karta, nový testovací den i zpráva a doporučení vyžadující zátěž se nevydají. Vidí je jen účet s přístupem k externím vyšetřením.</li>
         <li><strong>Deaktivace, smazání, anonymizace</strong> – dole na stránce úprav (<em>Další akce</em>):
           <em>Deaktivovat</em> (sportovec, který už nechodí, zmizí z výběrů, data zůstanou; jde vrátit);
           <em>Smazat</em> (jen správce a jen sportovec bez měření a zpráv, např. založený omylem);
@@ -274,6 +310,8 @@
         <li><strong>Sada testů:</strong> předvyplní se baterie, která sportovci patří podle sportu a kategorie. Vybrat jde i jinou baterii jeho sportu, baterii jiného sportu (host), <em>stejné testy jako minule</em>, nebo nic. Testy sady jsou nahoře v pořadí, v jakém se měří – to pořadí pak platí při zadávání i v režimu u přístroje; ostatní testy katalogu pracoviště jsou pod nimi po rodinách. Vyplnit lze i místo, fázi sezóny, únavu, teplotu a vlhkost.</li>
         <li><strong>Zopakovat poslední den</strong> (karta sportovce; v detailu minulého dne <em>Zopakovat dnes</em>): dnešní testovací den se stejnými testy jako minule, i mimo baterii; přenese se místo a fáze sezóny, hodnoty ne. Existuje-li dnešní den, jen se doplní chybějící testy.</li>
         <li><strong>Detail dne</strong> (<a class="link" href="{% url 'session_list' %}">Přehled testování</a> → datum): testy s vyplněností (<span class="badge badge-good">hotovo · 19 z 19</span> / <span class="badge badge-warn">vyplněno 1 z 19 · zbývá 18</span> / <span class="badge badge-accent">zadat hodnoty</span>; v bublině, co ještě chybí; volitelné ukazatele se nepočítají), přidání dalšího testu, zprávy z tohoto dne, RPE a prostředí.</li>
+        <li><strong>Přidat nebo odebrat test:</strong> v detailu dne v části <em>Testy</em> vyberte test v poli <em>Přidat test</em> a klepněte na <em>Přidat</em>. Test přidaný omylem nebo neměřený odeberete na jeho stránce dole tlačítkem <em>Odebrat test z dne</em> – jen dokud nemá žádnou hodnotu, RPE ani nahraný soubor z přístroje.</li>
+        <li><strong>Smazat testovací den:</strong> den založený omylem (jiný sportovec, špatné datum, dvakrát tentýž) smažete úplně dole na jeho stránce tlačítkem <em>Smazat testovací den</em>. Jde to jen u prázdného dne – bez hodnot, dotazníků a RPE, zpráv a nahraných souborů – a jen účtu, který smí měřit; smazání se zapíše do auditu. Naměřená data se nemažou: chybný pokus se označí jako neplatný, chybná hodnota se opraví.</li>
         <li><strong>Opakované měření v jednom dni</strong> (např. před a po zátěži): každé provedení má svůj čas; hodnotou dne je první (hlavní) měření, opakování se ve zprávě ukážou vedle sebe.</li>
         <li><strong>Prostředí:</strong> teplota a vlhkost se dají doplnit i dodatečně v kartě <em>Prostředí</em> – objeví se ve zprávě.</li>
       </ul>
@@ -304,6 +342,8 @@
         <li><strong>Pauza mezi pokusy:</strong> má-li test nastavenou pauzu, tlačítko <em>Pauza 3:00</em> spustí odpočet; na konci pípne a na tabletu zavibruje.</li>
         <li><strong>Mimo věrohodný rozsah:</strong> hodnota se uloží, ale zbarví oranžově – zkontrolujte překlep.</li>
         <li><strong>Kontrola hned při zadávání:</strong> když se pokusy liší víc, než je u ukazatele obvyklé (mez rozptylu v katalogu), nebo je hodnota mimo věrohodný rozsah, napíše to mřížka ještě při psaní („pokus 2 se liší o 14 % od ostatních – změřit znovu?“). Odkaz <em>+ přidat pokus</em> přidá sloupec pro opakovaný pokus.</li>
+        <li><strong>Neplatný pokus:</strong> nad sloupcem pokusu zaškrtněte <em>neplatný</em> a napište důvod (přešlap, uklouznutí). Pokus zůstane v datech i s důvodem, ale do hodnoty dne, trendů ani zprávy se nepočítá.</li>
+        <li><strong>Oprava hodnoty:</strong> hodnotu přepište a uložte; vymazané pole hodnotu smaže. Má-li den už zprávu, napište i <em>Důvod opravy</em> – zapíše se do historie. Koncept zprávy se přepočítá sám; vydaná zpráva se nemění, opravu do ní dostane nová verze.</li>
         <li><strong>Uložit hodnoty</strong> uloží a zůstane na místě; <strong>Uložit a další</strong> přejde na další test dne v pořadí baterie.</li>
         <li><strong>Režim u přístroje:</strong> tlačítko v testovacím dni (a odkaz <em>u přístroje</em> v Týmovém testování) otevře celou obrazovku bez menu: postup baterií nahoře, velká tlačítka <em>Uložit a další test</em>, RPE po zátěžovém testu hned pod mřížkou, Enter skáče na další políčko. Po posledním testu shrnutí dne (co chybí, nestabilní pokusy, RPE) a tlačítko <em>Další sportovec</em>.</li>
         <li><strong>Importované testy</strong> jdou otevřít stejně – hodnoty lze opravit ručně.</li>
@@ -346,7 +386,7 @@
         <li><strong>Opakovaný import</strong> téhož souboru nic nezdvojí – chybějící hodnoty doplní, přepočítané aktualizuje.</li>
         <li><strong>Za celou skupinu:</strong> v Týmovém testování tlačítko <em>Nahrát export za skupinu</em> – sportovci skupiny jsou v náhledu v nabídce první (i bez založeného dne), řádky bez data jdou k vybranému dni. Po uložení se aplikace vrátí do Týmového testování; z testovacího dne zpět do něj.</li>
         <li><strong>Založené testy</strong> z Týmového testování import vyplní, nevzniknou druhé.</li>
-        <li><strong>Co se importuje</strong> určují <a class="link" href="/admin/catalog/importprofile/">profily importu</a> (sloupec exportu → metrika). Po doplnění profilu tlačítko <em>načíst znovu</em> u starého importu doplní nové metriky.</li>
+        <li><strong>Co se importuje</strong> určují {% if user.is_staff %}<a class="link" href="/admin/catalog/importprofile/">profily importu</a>{% else %}profily importu{% endif %} (sloupec exportu → metrika; vestavěné formáty v administraci, přístroje přidané průvodcem v Importu → <em>Přístroje</em>). Po doplnění profilu tlačítko <em>načíst znovu</em> u starého importu doplní nové metriky.</li>
       </ul>
       <h3 id="novy-pristroj">Nový přístroj (DEXA, InBody, Biodex…)</h3>
       <p>Přístroj, který umí uložit výsledky jako tabulku (CSV, Excel), přidá bez programování správce nebo metodik
@@ -387,11 +427,15 @@
       <p>Zpráva vzniká z testovacího dne a obsahuje: souhrn, výsledky všech testů (hodnota, pokusy, minulá hodnota, změna, posouzení, norma), vývoj v čase, postavu a stranové rozdíly, nálezy a doporučení.</p>
       <ol>
         <li><strong>Koncept vzniká sám:</strong> až jsou všechny testy dne vyplněné – hodnotu má každý ukazatel (u přístroje nebo z importu), vznikne koncept pro trenéra (při sdílení s trenérem), jinak pro sportovce, a čeká ve Zprávách ke kontrole. Vypíná se v Nastavení → Pracoviště a týmy.</li>
-        <li>V testovacím dni vyberte, <strong>pro koho</strong> zpráva je (sportovec / trenér / lékař), a <em>Vytvořit zprávu</em> → vznikne <span class="badge badge-accent">koncept</span>. Pro sportovce píše model srozumitelně a motivačně, pro trenéra prakticky k tréninku, pro lékaře odborně a bez tréninkových rad. Další variantu ze stejného dne vytvoříte v detailu zprávy (<em>Další varianty</em>). Zprávu pro lékaře lze vydat jen se souhlasem s předáním zprávy.</li>
+        <li>V testovacím dni vyberte, <strong>pro koho</strong> zpráva je (sportovec / trenér / lékař), a <em>Vytvořit zprávu</em> → vznikne <span class="badge badge-accent">koncept</span>. Pro sportovce píše model srozumitelně a motivačně, pro trenéra prakticky k tréninku, pro lékaře odborně a bez tréninkových rad. Další variantu ze stejného dne vytvoříte v detailu zprávy (<em>Další varianty</em>). Zprávu pro lékaře lze vydat jen se souhlasem s předáním zprávy. Pro jeden testovací den a jednoho čtenáře je jedna zpráva: existuje-li už koncept nebo vydaná zpráva, <em>Vytvořit zprávu</em> ji jen otevře.</li>
         <li><strong>Souhrn</strong> napíše {% if llm_enabled %}lokální model{% if llm_model %} ({{ llm_model }}){% endif %}{% else %}šablona (AI je vypnutá){% endif %}. Model dostává jen kódy a čísla, nikdy jméno. Text můžete libovolně opravit; číslo, které není ve výsledcích, aplikace po uložení ohlásí.</li>
         <li><strong>Doporučení z pravidel</strong> vznikají z aktivních pravidel laboratoře. Vlastní doporučení napište do <em>Komentáře diagnostika</em>{% if llm_enabled %}, nebo si nechte navrhnout koncept tlačítkem <em>Navrhnout doporučení (AI)</em>{% endif %}.</li>
         <li>Návrh od AI musíte projít a uložit – do té doby zprávu nejde vydat.</li>
-        <li><em>Otevřít celou zprávu</em> ukáže podobu pro tisk a předání.</li>
+        <li><strong>Skladba zprávy:</strong> z čeho se zpráva skládá a v jakém pořadí, určuje šablona sportu a čtenáře (<em>Metodika testování → Šablony zpráv</em>). U jednoho konceptu to změníte v části <em>Skladba zprávy</em> → <em>Upravit skladbu</em>: části jde přidat, skrýt a přesunout, vedle je náhled. Část bez obsahu (stranové rozdíly, které se neměřily; postava bez ukazatele s místem na těle) se do zprávy nedává.</li>
+        <li><strong>Úpravy ve zprávě:</strong> v části <em>Úpravy ve zprávě</em> → <em>Upravit v náhledu</em> jde nález, doporučení, popis nebo řádek výsledků přeformulovat nebo skrýt – vždy s důvodem a jen pro tuto zprávu. Chybnou hodnotu neskrývejte; opravte ji u zdroje odkazem <em>opravit hodnotu</em>.</li>
+        <li><strong>Jméno ve zprávě:</strong> zpráva je ve výchozím stavu jen pod kódem. Jméno do ní dá zaškrtnutí <em>Uvést ve zprávě jméno sportovce</em> u konceptu (nabízí se účtu, který vidí jména); zprávu se jménem pak v aplikaci otevře jen správce nebo laborant.</li>
+        <li><strong>Tisk a PDF:</strong> <em>Otevřít celou zprávu</em> ukáže podobu pro tisk a předání; nahoře je tlačítko <em>Vytisknout nebo uložit jako PDF</em> – v okně tisku zvolte tiskárnu, nebo „Uložit jako PDF“. Soubor PDF ke stažení vzniká při vydání jen tam, kde je nainstalovaná knihovna pro PDF (WeasyPrint); ve zkušebním provozu na webu a ve výchozí instalaci na počítači laboratoře není a zpráva je úplná i bez něj.</li>
+        <li><strong>Živá verze a tisková podoba:</strong> živá verze je zpráva pro telefon (karty ukazatelů s vysvětlením, grafy na dotek, nálezy a doporučení) – vidí ji sportovec a trenér v portálu, vy tlačítkem <em>Živá verze</em> na stránce zprávy. Tisková podoba je táž zpráva jako dokument. Obě se při vydání uloží a už se nemění.</li>
         <li><strong>Vydat</strong> – vydání je <strong>nevratné</strong>. Vydaná zpráva se už nemění (je uložená přesně, jak byla vydána). Oprava = <em>Vytvořit novou verzi</em>, která ji nahradí.</li>
         <li><strong>Smazat koncept:</strong> zprávu, která nikdy nebyla vydaná, jde smazat – tlačítkem <em>Smazat koncept</em> na její stránce nebo <em>Smazat</em> v seznamu <a class="link" href="{% url 'report_list' %}">Zprávy</a> (účet s oprávněním ke konceptům). Zmizí text souhrnu, úpravy a historie; měření zůstanou. Číslo smazaného konceptu se už nepoužije a testovací den si smazání pamatuje – koncept sám znovu nevznikne, ručně ho založíte dál.</li>
         <li><strong>Stáhnout z oběhu:</strong> vydanou zprávu smazat nejde nikomu. Vydanou omylem nebo s chybou lze na její stránce <em>stáhnout z oběhu</em> (účet, který smí vydávat; s důvodem): sportovci i trenérovi zmizí z portálu, v laboratoři zůstane v archivu jako <span class="badge badge-warn">stažena z oběhu</span>. Opravená zpráva se vydá jako nová verze. Příjemce, kterému už byla předána, informujte sami.</li>
@@ -567,6 +611,8 @@
             <tr><td><code>zalozit.bat</code></td><td>Jednou na novém počítači – založí prostředí a databázi.</td></tr>
             <tr><td><code>spustit.bat</code></td><td>Běžné spuštění: stáhne novou verzi, upraví databázi, doplní katalog, otevře aplikaci. Okno nechte otevřené.</td></tr>
             <tr><td><code>spustit-sit.bat</code></td><td>Totéž, ale aplikace je dostupná i z tabletu a telefonů ve Wi-Fi laboratoře (adresa <code>http://192.168.x.x:8000</code>, najdete ji v okně na řádku IPv4). Jen v síti laboratoře.</td></tr>
+            <tr><td><code>zalohovat.bat</code></td><td>Záloha na vyžádání (databáze, nahrané soubory a <code>.env</code> s klíči) do složky <code>Zalohy-FTVS</code> ve vašem profilu; <code>zalohovat.bat "E:\zalohy"</code> zálohuje jinam, třeba na flash disk. Denní zálohu dělá aplikace sama.</td></tr>
+            <tr><td><code>zapnout-hlas.bat</code></td><td>Jednou, chcete-li s asistentkou mluvit: stáhne modely pro přepis a čtení (asi 0,6 GB, potřebuje internet). Po dalším spuštění aplikace je v panelu asistentky <em>Zapnout hlas</em>.</td></tr>
             <tr><td><code>ulozit-ukazku-zpravy.bat</code></td><td>Uloží poslední vydanou zprávu od AI z ukázkových dat, aby se ukázala i na PythonAnywhere (tam model neběží).</td></tr>
             <tr><td><code>ulozit-katalog.bat</code> / <code>nacist-katalog.bat</code></td><td>Přenos katalogu (metriky, MDC, pravidla, baterie) mezi počítači přes git.</td></tr>
             <tr><td><code>nacist-z-pythonanywhere.bat</code></td><td>Zkušební provoz: načte kopii celé aplikace staženou na PythonAnywhere (Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace). Lokální stav nejdřív zazálohuje.</td></tr>
@@ -576,6 +622,7 @@
       <ul class="mt-3">
         <li><strong>AI:</strong> {% if llm_enabled %}zapnutá{% if llm_model %}, model {{ llm_model }}{% endif %}{% else %}vypnutá – souhrn skládá šablona{% endif %}.{% if llm_info.remote and llm_info.enabled %} Cloudový model ({{ llm_info.host }}), jen zkušební provoz se smyšlenými daty.{% endif %}{% if llm_info.blocked %} <strong>{{ llm_info.blocked }}</strong>{% endif %} Nastavení v souboru <code>.env</code> (LLM_ENABLED, LLM_MODEL); v LM Studiu musí být model načtený a server spuštěný.</li>
         <li><strong>Denní údržba:</strong> <code>spustit.bat</code> otevře okno <em>Denni udrzba</em>, které jednou denně zálohuje databázi, nahrané soubory a <code>.env</code> (do <code>Zalohy-FTVS\denni</code>, posledních 7), smaže nedokončené importy starší než 30 dní, pošle připomínky měření a v pondělí e‑mail správci se stavem pracoviště (bez jmen). Co a kdy proběhlo, ukazuje {% if is_admin %}<a class="link" href="{% url 'operations' %}">Nastavení → Provoz a zálohy</a>{% else %}<em>Nastavení → Provoz a zálohy</em> (jen správce){% endif %}; na serveru je to plánovaná úloha <code>manage.py udrzba --jednou</code>. Podrobně <code>docs/provoz.md</code>.</li>
+        <li><strong>Aktualizace:</strong> na počítači laboratoře zavřete okno aplikace a spusťte <code>spustit.bat</code> – stáhne novou verzi, upraví databázi a otevře aplikaci. Zkušební provoz na PythonAnywhere: v konzoli <code>cd ~/Aplikace_data &amp;&amp; git pull &amp;&amp; bash deploy/pa-update.sh</code>, na kartě Web tlačítko Reload a v prohlížeči <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</li>
         <li><strong>Na serveru:</strong> nová verze se nasazuje příkazem <code>bash deploy/server-update.sh</code> (záloha, úprava databáze, restart, kontrola; <code>--zpet</code> vrátí předchozí verzi). Postup od úpravy po nasazení je v <code>docs/aktualizace-serveru.md</code>.</li>
         <li><strong>Server bez internetu:</strong> nová verze se přenese jako jeden soubor na flash disku (stáhne se z vydání na GitHubu) a na serveru se nainstaluje příkazem <code>sudo bash /opt/ftvs/aktualni/nainstalovat-vydani.sh &lt;balíček&gt;</code> – se zálohou, kontrolou a možností <code>--zpet</code>. Návod v <code>docs/offline-server.md</code>.</li>
         <li><strong>Po aktualizaci vypadá stránka rozházeně?</strong> Stiskněte <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</li>
@@ -599,28 +646,213 @@
     {# ================================================================== #}
     <section id="faq" class="card p-5" data-kapitola>
       <h2>Časté otázky</h2>
-      <details><summary>Proč aplikace píše „v pásmu chyby měření“, i když se hodnota změnila?</summary>
-        <p>Změna je menší než MDC dané metriky – mohla vzniknout jen nepřesností měření. Bez vyplněné MDC aplikace napíše „nelze posoudit“. MDC doplňte v katalogu z literatury nebo z vlastní reliability studie.</p></details>
-      <details><summary>Týmový přehled nebo Týmové testování jsou prázdné.</summary>
-        <p>Sport nebo zaměření nemá baterii testů (nastavte v Metodice testování), nebo sportovci nemají vyplněný sport či zaměření nebo kategorii odpovídající baterii.</p></details>
-      <details><summary>Jak přidám nový test?</summary>
-        <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Měří-li test přístroj, který ukládá tabulku, nechte metriky navrhnout z jeho exportu (<em>Načíst z exportu přístroje</em>) – po uložení testu se rovnou nastaví i import. Test se přenáší s katalogem.</p></details>
-      <details><summary>Kde vyplním jméno a datum narození nového sportovce?</summary>
-        <p>V <em>Sportovci → Nový sportovec</em>, ne v administraci – tam je jen pseudonymní záznam bez jména. Jméno, datum narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce. Když už v aplikaci je někdo se stejným jménem a datem narození, formulář upozorní a nabídne ho otevřít. Z data narození se počítá přesný věk v den testování (pro normy podle věku).</p></details>
-      <details><summary>Import nepozná soubor z přístroje („Formát se nepodařilo rozpoznat“).</summary>
+      <p class="text-sm text-muted">Otázky tak, jak se na ně lidé ptají – po oblastech. Z těchto odpovědí vychází i Asistentka.</p>
+      <h3 class="faq-skupina">Účty a přihlášení</h3>
+      <details data-slova="nový uživatel přidat kolegu vytvořit účet laborant metodik výzkumník laborantka kolegyně přidat člověka do týmu pustit do aplikace nástup nový zaměstnanec přístup pro kolegu stážista student" data-cil="kolegove"><summary>Jak založím účet kolegovi?</summary>
+        <p>Menu <em>Kolegové</em> (vidí jen správce) → <em>Nový účet kolegy</em>: jméno, příjmení a role → <em>Založit a vytvořit odkaz</em>. Odkaz pošlete kolegovi, nastaví si jím heslo (platí 7 dní). Potom u účtu klepněte na <em>Přístup</em>, vyberte sporty a oprávnění a dejte <em>Uložit a potvrdit přístup</em> – do té doby účet nic nevidí.</p></details>
+      <details data-slova="zapomenuté heslo nové heslo obnovit reset nejde se přihlásit přihlášení neví heslo ztratil nepamatuje" data-cil="kolegove"><summary>Kolega zapomněl heslo.</summary>
+        <p>Správce v menu <em>Kolegové</em> klepne u jeho účtu na <em>Odkaz</em>. Vznikne nový jednorázový odkaz, kterým si kolega nastaví nové heslo. Stará hesla aplikace nezná a nikde je neukazuje.</p></details>
+      <details data-slova="změna hesla změnit moje heslo vlastní jiné heslo slabé" data-cil="ucet"><summary>Jak si změním heslo?</summary>
+        <p>Klepněte na ikonu klíče vlevo dole vedle svého jména (<em>Můj účet</em>) a v části <em>Změnit heslo</em> zadejte současné heslo a dvakrát nové. Ostatní přihlášení vašeho účtu (jiný počítač, telefon) se tím odhlásí.</p></details>
+      <details data-slova="prázdná aplikace nevidí sportovce nemá přístup oprávnění přidělit sporty rozsah prázdno žádní sportovci nevidí data" data-cil="kolegove"><summary>Kolega se přihlásí, ale nic nevidí.</summary>
+        <p>Nový účet nemá přidělený žádný sport. Správce v <em>Kolegové</em> → <em>Přístup</em> vybere sporty a zaměření (nebo všechny), případně jen týmy, zaškrtne, co účet smí, a uloží tlačítkem <em>Uložit a potvrdit přístup</em>. Stejně se řeší, když kolega nevidí sportovce jiného sportu.</p></details>
+      <details data-slova="odešel zrušit účet odstranit uživatele deaktivovat smazání účtu skončil skončila odchází nepracuje ukončit účet bývalý zaměstnanec odchod výpověď zrušit přístup zablokovat" data-cil="kolegove"><summary>Jak vypnu nebo smažu účet kolegy?</summary>
+        <p>V menu <em>Kolegové</em>: <em>Vypnout</em> – kolega se nepřihlásí, účet zůstane a jde zase <em>Zapnout</em>. <em>Smazat</em> – účet zmizí z Kolegů i ze všech výběrů; účet, který nic neudělal, zmizí celý, po účtu s historií zůstane jen jméno u toho, co udělal. Měření, zprávy ani sportovci se tím nemažou.</p></details>
+      <details data-slova="trenér přístup portál trenéra kouč trenér chce přístup k výsledkům hráčů svěřenců" data-cil="kolegove"><summary>Jak založím účet trenérovi?</summary>
+        <p>Stejně jako kolegovi: <em>Kolegové</em> → <em>Nový účet kolegy</em> s rolí Trenér a odkaz pro nastavení hesla. Trenér má vlastní portál a vidí jen sportovce, kteří mu sdílení výsledků potvrdili – o sdílení požádá kódem sportovce, nebo si ho sportovec vybere ve svém účtu.</p></details>
+      <details data-slova="pozvánka pozvat sportovce přístup k výsledkům registrace zákonný zástupce klient účet dítě děti vidět výsledky dítěte rodiče máma táta matka otec nezletilý chce účet přihlášení pro sportovce" data-cil="sportovci"><summary>Jak dostane sportovec nebo rodič účet do portálu?</summary>
+        <p>Na kartě sportovce v části <em>Účet a sdílení s trenérem</em> klepněte na <em>Pozvánka pro sportovce</em> (u nezletilého <em>Pozvánka pro zákonného zástupce</em>). Aplikace ukáže odkaz a QR kód – sportovec si jím založí účet, přihlašovacím jménem je jeho e‑mail. Pozvánka je i v potvrzení objednávky; kdo má v laboratoři uložený e‑mail, může se přihlásit odkazem bez hesla z přihlašovací stránky.</p></details>
+      <details data-slova="jména kódy FTVS anonymní pseudonym nevidím jméno anonymizované kdo vidí jména" data-cil="kolegove"><summary>Proč nevidím jména sportovců, jen kódy?</summary>
+        <p>Jména vidí jen účet s oprávněním <em>Jména sportovců</em> – ve výchozím stavu správce a laborant. Metodik a výzkumník pracují s kódy (FTVS-0001). Oprávnění zapíná správce v <em>Kolegové</em> → <em>Přístup</em>.</p></details>
+      <details data-slova="jen čtení výzkumník chybí tlačítko odepřeno nemám oprávnění import objednávky kolegové nejde uložit nejde uložit nemám právo zakázáno" data-cil="kolegove"><summary>Proč nemůžu nic uložit nebo mi v menu něco chybí?</summary>
+        <p>Co účet smí, určuje jeho přístup. Role Výzkumník je jen pro čtení – nahoře je to napsané a ukládání je vypnuté. U ostatních rolí chybí v menu a na stránkách to, k čemu účet nemá oprávnění (Import a Individuální testování potřebují měření, Objednávky oprávnění k objednávkám, Kolegové jen správce). Oprávnění přidá správce v <em>Kolegové</em> → <em>Přístup</em>.</p></details>
+      <details data-slova="sporty přístup oprávnění rozsah práva kolegy vidí jména genetiku smí vydávat potřebuje vidět další sport hokej fotbal povolit zakázat nesmí práva metodika laboranta" data-cil="kolegove"><summary>Jak nastavím, na co kolega vidí a co smí?</summary>
+        <p>Správce v menu <em>Kolegové</em> → u účtu <em>Přístup</em>: rozsah dat (sporty a zaměření, případně jen týmy, jména sportovců, genetika) a co účet smí – měření, úpravy sportovců, koncepty a vydávání zpráv, nastavení sportů a testů, exporty, články. Tlačítko <em>Podle role</em> vrátí oprávnění na šablonu role. Uloží se tlačítkem <em>Uložit a potvrdit přístup</em>; vpravo je vidět, co účet uvidí a smí.</p></details>
+      <h3 class="faq-skupina">Sportovci</h3>
+      <details data-slova="založit sportovce nový klient přidat hráče jméno datum narození zapsat hráče nový člověk na testování registrace evidovat" data-cil="sportovci"><summary>Jak přidám nového sportovce?</summary>
+        <p><em>Sportovci</em> → <em>Nový sportovec</em>: jméno, datum narození, pohlaví, sport nebo zaměření, případně tým a kategorie, a souhlasy. Kód (FTVS-0012) dostane sám. Jméno, datum narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce. Je-li v aplikaci někdo se stejným jménem a datem narození, formulář na něj upozorní. Sportovci vznikají i sami – při importu z přístroje a při schválení objednávky.</p></details>
+      <details data-slova="vyhledat hledání hledat klienta najít podle jména kódu vyhledání podle kódu příjmení" data-cil="sportovci"><summary>Jak najdu sportovce?</summary>
+        <p>Do pole <em>Hledat sportovce</em> nahoře (kdekoli v aplikaci, klávesa /) napište část jména nebo kódu – na diakritice nezáleží. V menu <em>Sportovci</em> jde seznam filtrovat podle sportu a zobrazit i neaktivní.</p></details>
+      <details data-slova="jméno datum narození sport kategorie kontakt překlep ve jméně změnit sport tým upravit údaje klub oddíl přestup změnil přepsat přepíšu přestěhoval e-mail telefon adresa změna příjmení vdala věk" data-cil="sportovci"><summary>Jak opravím údaje sportovce?</summary>
+        <p>Na kartě sportovce klepněte na tužku (<em>Upravit údaje</em>): jméno, datum narození, kontakt, sport, tým, kategorie, úroveň, dominantní strana a souhlasy. Změna sportu nebo kategorie změní i baterii testů a normy, které pro něj platí.</p></details>
+      <details data-slova="smazat sportovce deaktivovat anonymizovat GDPR výmaz osobních údajů nechodí odstranit skončil kariéra schovat skrýt ze seznamu neaktivní" data-cil="sportovci"><summary>Jak sportovce smažu nebo vyřadím?</summary>
+        <p>Na stránce úprav sportovce dole (<em>Další akce</em>): <em>Deaktivovat</em> – zmizí z výběrů, data zůstanou a jde vrátit; <em>Smazat</em> – jen správce a jen sportovec bez měření a zpráv (založený omylem); <em>Anonymizovat</em> – jen správce, výmaz osobních údajů podle GDPR, měření a zprávy zůstanou pod kódem.</p></details>
+      <details data-slova="souhlas s testováním informovaný souhlas předání zprávy lékaři výzkum odvolat souhlas odvolal souhlas podepsal formulář souhlasu" data-cil="sportovci"><summary>Kde zapíšu souhlasy sportovce?</summary>
+        <p>Při zakládání sportovce a později tužkou na jeho kartě v části <em>Souhlasy</em>: funkční testování, opakované měření a sledování, předání zprávy poskytovateli zdravotních služeb, využití pro výzkum. Bez souhlasu s předáním nejde vydat zprávu pro lékaře ani zaznamenat předání. Souhlas s genetikou se zapisuje zvlášť na kartě sportovce v části Genetika.</p></details>
+      <details data-slova="externí vyšetření kontraindikace zdravotní omezení lékařská prohlídka zákaz zátěže operace zranění úraz nemoc nesmí zákaz skákat běhat po operaci rehabilitace koleno" data-cil="sportovci"><summary>Jak zapíšu omezení zátěže od lékaře?</summary>
+        <p>Na kartě sportovce v části <em>Externí vyšetření a omezení zátěže</em> přidejte vyšetření: druh, datum, poskytovatel, omezení zátěže a dokdy platí – bez diagnóz. Dokud omezení platí, upozorní na ně karta, nový testovací den i zpráva a doporučení vyžadující zátěž se nevydají. Vyšetření vidí jen účet s přístupem k externím vyšetřením.</p></details>
+      <details data-slova="cílová hodnota cíl ukazatele domluvili cílovou hodnotu chce dosáhnout meta" data-cil="sportovci"><summary>Jak nastavím sportovci cíl?</summary>
+        <p>Na kartě sportovce v části <em>Cíle</em> → <em>Nastavit cíl</em>: klíčový ukazatel, cílová hodnota a případně dokdy. Karta, portál i zpráva pak ukazují, kolik zbývá a jestli je rozdíl větší než chyba měření.</p></details>
+      <details data-slova="baseline začátek studie srovnávat s prvním měřením před soustředěním první měření základ vstupní před přípravou referenční den brát jako základ" data-cil="sportovci tym"><summary>Co je výchozí měření a jak ho nastavím?</summary>
+        <p>Den, se kterým se srovnávají další měření sportovce (začátek studie, před soustředěním). Nastaví se v testovacím dni tlačítkem <em>Nastavit tento den jako výchozí měření</em>, na kartě sportovce, nebo pro celou skupinu v Týmovém přehledu (<em>Výchozí měření skupiny</em>). Dlaždice, zpráva i týmový přehled pak ukazují i změnu proti výchozímu.</p></details>
+      <h3 class="faq-skupina">Testování a zadávání hodnot</h3>
+      <details data-slova="nové měření sportovce individuální testování návštěva dnes přijde jeden sportovec na testování měření dnes spiroergometrii" data-cil="individualni"><summary>Jak založím testovací den?</summary>
+        <p><em>Individuální testování</em> (menu, modré tlačítko vpravo nahoře, nebo <em>Nové měření</em> na kartě sportovce): vyberte sportovce a datum, sada testů se předvyplní podle baterie jeho sportu, a dejte <em>Založit testovací den</em>. Pro celou skupinu je rychlejší Týmové testování.</p></details>
+      <details data-slova="tým hromadně týmové testování více sportovců najednou měřit celý tým změřit skupinu zítra družstvo mužstvo" data-cil="tymove"><summary>Jak založím testování pro celou skupinu?</summary>
+        <p><em>Týmové testování</em> → nahoře vyberte skupinu (baterii) a datum → zaškrtněte, kdo přijde → <em>Založit testování pro vybrané</em>. Každý dostane testovací den se všemi testy baterie; kdo už den má, tomu se jen doplní chybějící testy.</p></details>
+      <details data-slova="přidat test odebrat test smazat test test navíc neměřil se založený den doplnit test do dne další test zapomněl přidat dnešního testování nedělali neproběhl vynechat zrušit test nakonec" data-cil="testovani"><summary>Jak přidám nebo odeberu test v testovacím dni?</summary>
+        <p>Přidat: v testovacím dni v části <em>Testy</em> vyberte test v poli <em>Přidat test</em> a klepněte na <em>Přidat</em>. Odebrat: otevřete test a dole klepněte na <em>Odebrat test z dne</em> – jde to, dokud test nemá žádnou hodnotu ani RPE. Test s hodnotami se neodebírá; chybný pokus označte jako neplatný.</p></details>
+      <details data-slova="smazat měření smazat testovací den špatné datum špatný sportovec zrušit den odstranit vytvořil dvakrát duplicitní dvojitý den" data-cil="testovani"><summary>Založil jsem testovací den omylem – jak ho smažu?</summary>
+        <p>Otevřete testovací den a úplně dole klepněte na <em>Smazat testovací den</em>. Tlačítko je vidět jen u prázdného dne – bez hodnot, dotazníků, RPE a zpráv – a jen účtu, který smí měřit. Den, ve kterém už něco je, odstraní správce v administraci; naměřená data se jinak nemažou.</p></details>
+      <details data-slova="zapsat výsledky zadávání pokusy vyplnit test ručně čas minuty sekundy min:s desetinná čárka další pokus přidat pokus ipad zapisovat výsledky" data-cil="testovani"><summary>Jak zadám naměřené hodnoty?</summary>
+        <p>V testovacím dni klepněte na test. Řádky jsou ukazatele, sloupce pokusy; čísla s čárkou i tečkou, časy i jako min:s. <em>Uložit hodnoty</em> uloží a zůstane, <em>Uložit a další</em> přejde na další test dne. Když přístroj umí export, je rychlejší ho nahrát (<em>Nahrát export k tomuto testu</em>). Další pokus přidá odkaz <em>+ přidat pokus</em>.</p></details>
+      <details data-slova="neplatný pokus špatný pokus vyřadit pokus nepovedený nepočítat nepovedl uklouzl spadl zkažený přešlap nezdařil třetí pokus" data-cil="testovani"><summary>Jak označím pokus jako neplatný?</summary>
+        <p>Při zadávání zaškrtněte nad sloupcem pokusu <em>neplatný</em> a napište důvod. Pokus zůstane v datech i s důvodem, ale do hodnoty dne, trendů ani zprávy se nepočítá.</p></details>
+      <details data-slova="překlep oprava hodnoty změnit hodnotu smazat hodnotu přepsat zapsal místo spletl číslo chyba při zadání omyl" data-cil="testovani"><summary>Jak opravím špatně zadanou hodnotu?</summary>
+        <p>Otevřete test v testovacím dni, hodnotu přepište a uložte; vymazané pole hodnotu smaže. Má-li den už zprávu, napište i <em>Důvod opravy</em> – zapíše se do historie. Koncept zprávy se přepočítá sám; vydaná zpráva se nemění, opravu do ní dostane nová verze.</p></details>
+      <details data-slova="mimo rozsah nestabilní pokusy rozptyl varování zbarvila políčko pole oranžové moc liší rozdíl mezi pokusy hlásí upozornění" data-cil="testovani"><summary>Co znamená oranžová hodnota nebo hláška, že se pokus liší?</summary>
+        <p>Oranžová hodnota je mimo věrohodný rozsah ukazatele – uloží se, ale zkontrolujte překlep. Hláška „pokus se liší o … %“ říká, že se pokusy rozcházejí víc, než je u ukazatele obvyklé; pokud je sportovec ještě v laboratoři, pokus zopakujte (<em>+ přidat pokus</em>).</p></details>
+      <details data-slova="opakované měření dvakrát za den po zátěži druhé měření" data-cil="testovani"><summary>Jak zapíšu měření před zátěží a po zátěži ve stejný den?</summary>
+        <p>V testovacím dni přidejte tentýž test znovu se zaškrtnutým <em>opakované měření</em>. Každé provedení má svůj čas; do trendů a pravidel jde první (hlavní) měření dne a zpráva ukáže obě vedle sebe.</p></details>
+      <details data-slova="vnímané úsilí borg náročnost wingate spiroergometrie po testu kam napsat náročnost úsilí subjektivní vyplní sám" data-cil="testovani"><summary>Jak zapíšu RPE?</summary>
+        <p>Po zátěžovém testu je škála 0–10 přímo pod zadáváním hodnot. Kdykoli jindy v testovacím dni na kartě <em>RPE – vnímané úsilí</em>: vyberte, po čem, klepněte na číslo a <em>Zapsat</em>. Sportovec ho může vyplnit sám na telefonu přes <em>Vyplní sportovec (QR)</em>.</p></details>
+      <details data-slova="qr nejde telefon nenačte stránku wifi"><summary>Telefon sportovce neotevře QR kód pro RPE.</summary>
+        <p>Aplikace běží jen pro tento počítač. Spusťte ji přes <code>spustit-sit.bat</code> a telefon připojte do stejné Wi‑Fi. Mezitím zapište RPE sami tlačítkem <em>Zapsat</em>.</p></details>
+      <details data-slova="tablet wifi síť laboratoře druhé zařízení mobil ipad"><summary>Jak otevřu aplikaci na tabletu nebo telefonu u přístroje?</summary>
+        <p>Na laboratorním počítači spusťte aplikaci souborem <code>spustit-sit.bat</code>. V jeho okně je adresa (<code>http://192.168.x.x:8000</code>), kterou otevřete na tabletu připojeném do stejné Wi‑Fi. Pro měření se hodí <em>Režim u přístroje</em> – celá obrazovka s velkými tlačítky.</p></details>
+      <details data-slova="prostředí podmínky měření" data-cil="testovani"><summary>Kde zadám teplotu a vlhkost?</summary>
+        <p>Při zakládání testovacího dne (<em>Podmínky měření</em>), nebo později v testovacím dni na kartě <em>Prostředí</em>. Objeví se ve zprávě.</p></details>
+      <details data-slova="volitelná metrika nevyplněný ukazatel test zůstává rozpracovaný výšku neměří vyplněnost" data-cil="testy"><summary>Test nejde dokončit, protože některý ukazatel přístroj neměří.</summary>
+        <p>Ukazatel, který se běžně neměří (třeba výška, kterou přístroj neexportuje), označte u testu jako <em>volitelný</em>: <em>Metodika testování</em> → <em>Testy</em> → <em>upravit</em>. Volitelný ukazatel se nepočítá do vyplněnosti testu, takže den může být hotový a koncept zprávy vznikne i bez něj.</p></details>
+      <details data-slova="hodnota dne z pokusů průměr nejlepší pokus počítá výsledek testu" data-cil="testy"><summary>Jak se z pokusů určí hodnota dne?</summary>
+        <p>Z platných pokusů hlavního měření dne: průměr, nebo nejlepší či poslední pokus – podle toho, co je nastavené u ukazatele (u sprintu nejkratší čas, u stisku ruky nejvyšší síla). Neplatné pokusy a opakovaná měření téhož dne se nepočítají. Ve zprávě jsou jednotlivé pokusy pod hodnotou.</p></details>
+      <h3 class="faq-skupina">Import z přístrojů</h3>
+      <details data-slova="VALD ForceDecks import souboru csv xlsx nahrát data z přístroje za skupinu najednou tým vald hub hubu" data-cil="import"><summary>Jak nahraju export z přístroje?</summary>
+        <p>Nejjednodušeji z testovacího dne tlačítkem <em>Nahrát export z přístroje</em> (nebo na stránce testu <em>Nahrát export k tomuto testu</em>). Jinak menu <em>Import</em> → přetáhněte soubor. Před uložením uvidíte náhled – počty hodnot, sportovce a jak je aplikace poznala – a teprve <em>Uložit do databáze</em> hodnoty zapíše. Jeden export za celou skupinu nahrajete v Týmovém testování tlačítkem <em>Nahrát export za skupinu</em>.</p></details>
+      <details data-slova="neznámý formát soubor nejde nahrát výrobce změnil formát exportu nový export hlásí chyba importu" data-cil="import"><summary>Import nepozná soubor z přístroje („Formát se nepodařilo rozpoznat“).</summary>
         <p>Přístroj ještě není přidaný – přidejte ho v Importu → Přístroje → <em>Přidat přístroj</em> (nebo metodik u testu: <em>upravit</em> → <em>přidat přístroj</em>). Přístroj založený z formuláře testu musí být <em>dokončený</em> (sloupec se jménem a datem uložený) – do té doby ho import nepoužije. Pokud přidaný je, výrobce mohl změnit export: u přístroje <em>upravit</em> → <em>Nový ukázkový soubor</em>.</p></details>
-      <details><summary>Import nepoznal sportovce a chce založit nového.</summary>
-        <p>Jméno v exportu je zapsané jinak (překlep, jiné pořadí) a sportovec ještě nemá uložené ID z VALD. V náhledu importu je vidět, koho aplikace založí jako nového – takový import zrušte, jméno opraví superuživatel v <em>Katalog a nastavení → Identity sportovců</em> a soubor nahrajte znovu. Jakmile aplikace ID z VALD jednou uloží, příště sportovce pozná podle něj.</p></details>
-      <details><summary>Zprávu nejde vydat.</summary>
-        <p>V komentáři je neprojitý návrh od AI. Projděte ho, opravte nebo smažte a klikněte <em>Uložit úpravy</em>.</p></details>
-      <details><summary>Ve vydané zprávě je chyba.</summary>
-        <p>Vydaná zpráva se nemění. U zprávy klikněte <em>Vytvořit novou verzi</em>, opravte a vydejte – nová verze tu původní nahradí.</p></details>
-      <details><summary>Telefon sportovce neotevře QR kód pro RPE.</summary>
-        <p>Aplikace běží jen pro tento počítač. Spusťte ji přes <code>spustit-sit.bat</code> a telefon připojte do stejné Wi-Fi. Mezitím zapište RPE sami tlačítkem <em>Zapsat</em>.</p></details>
-      <details><summary>AI nenapsala souhrn.</summary>
-        <p>LM Studio neběží nebo nemá načtený model. Souhrn pak sestaví šablona – zprávu lze normálně dokončit. Zkontrolujte, že je v LM Studiu spuštěný server a model načtený.</p></details>
-      <details><summary>Kde změním pořadí testů?</summary>
+      <details data-slova="jiné jméno v exportu spárovat přiřadit sportovce patří k v souboru pod jiným jménem překlep ve jméně" data-cil="import"><summary>Import nepoznal sportovce a chce založit nového.</summary>
+        <p>Jméno v exportu je zapsané jinak a sportovec ještě nemá uložené ID z přístroje. V náhledu importu u něj v nabídce <em>Patří k</em> vyberte správného sportovce (nabízejí se ti, kdo mají ten den testování). Po uložení si aplikace ID zapamatuje a příště ho pozná sama. Volba <em>neimportovat – přeskočit</em> ho vynechá.</p></details>
+      <details data-slova="duplicitní podruhé opakovaný import znovu nahrát" data-cil="import"><summary>Nahrál jsem stejný soubor dvakrát – zdvojí se data?</summary>
+        <p>Ne. Opakovaný import téhož souboru nic nezdvojí – chybějící hodnoty doplní a změněné aktualizuje.</p></details>
+      <details data-slova="jiné datum vznikl druhý den špatný den import naimportovaly k jinému dni špatné datum v exportu" data-cil="import"><summary>Hodnoty z importu se nezapsaly do založeného testovacího dne.</summary>
+        <p>Datum se bere z exportu – musí sedět s datem testovacího dne, jinak hodnoty patří jinému dni. Když export datum nemá, nahrajte ho přímo z testovacího dne nebo v Týmovém testování (<em>Nahrát export za skupinu</em>); řádky bez data pak jdou k tomuto dni.</p></details>
+      <details data-slova="zrušit import špatný soubor smazat import" data-cil="import"><summary>Jak zruším import, který jsem nahrál omylem?</summary>
+        <p>Dokud jste v náhledu neklepli na <em>Uložit do databáze</em>, nic se nezapsalo – stačí <em>Zrušit</em>. Po uložení se import jako celek nevrací: chybné hodnoty opravte v testech, test bez hodnot jde z dne odebrat.</p></details>
+      <details data-slova="DEXA InBody Biodex další přístroj nový přístroj import" data-cil="import"><summary>Jak přidám nový přístroj?</summary>
+        <p>Přístroj, který ukládá výsledky do tabulky (CSV, Excel), přidá správce nebo metodik bez programování: při zakládání testu tlačítkem <em>Načíst z exportu přístroje</em>, nebo k hotovému testu v Importu → Přístroje → <em>Přidat přístroj</em>. Nahrajete ukázkový export, potvrdíte sloupec se jménem a datem a přiřadíte sloupce k ukazatelům.</p></details>
+      <h3 class="faq-skupina">Zprávy</h3>
+      <details data-slova="nová zpráva report protokol z měření výsledky pro klienta vystavit pro trenéra pro sportovce poslat zprávu sportovci odeslat výsledky" data-cil="testovani zpravy"><summary>Jak vytvořím a vydám zprávu?</summary>
+        <p>V testovacím dni vyberte, pro koho zpráva je (sportovec / trenér / lékař), a klepněte na <em>Vytvořit zprávu</em>. Na stránce zprávy projděte kroky nahoře: souhrn (opravte, co nesedí), doporučení, případně komentář → <em>Uložit úpravy</em> → <em>Otevřít celou zprávu</em> ke kontrole → <em>Vydat</em>. Vydání je nevratné a vydává účet, který smí vydávat zprávy. Když jsou všechny testy dne vyplněné, koncept vzniká sám.</p></details>
+      <details data-slova="nejde vydat tlačítko vydat nefunguje šedé vydání zprávy nemůžu vydat proč" data-cil="zpravy"><summary>Zprávu nejde vydat.</summary>
+        <p>Stránka zprávy u tlačítka <em>Vydat</em> napíše proč. Nejčastěji: v komentáři je neprojitý návrh doporučení od AI (projděte ho a dejte <em>Uložit úpravy</em>); model ještě píše souhrn (počkejte, stránka se obnoví sama); zpráva pro lékaře a sportovec nemá souhlas s předáním zprávy poskytovateli zdravotních služeb; text zprávy se souvislostí s genetikou obsahuje nepřípustný výrok. Když tlačítko <em>Vydat</em> vůbec nevidíte, váš účet nesmí vydávat zprávy – oprávnění přidá správce.</p></details>
+      <details data-slova="druhý koncept duplicitní znovu vytvořit dvakrát stejná zpráva" data-cil="zpravy"><summary>Tlačítko Vytvořit zprávu otevřelo už existující zprávu.</summary>
+        <p>Pro jeden testovací den a jednoho čtenáře je jedna zpráva. Když koncept už existuje, otevře se ten – hodnoty a nálezy v něm jsou vždy aktuální, souhrn případně nechte napsat znovu. Je-li zpráva už vydaná, oprava se vydává jako <em>nová verze</em>. Jinou variantu (pro trenéra, pro lékaře) založíte v části <em>Další varianty</em>; starý koncept jde smazat.</p></details>
+      <details data-slova="tisk PDF vytisknout papír uložit stáhnout zprávu soubor soubor do mailu příloha poslat e-mailem vytištěná" data-cil="zpravy"><summary>Jak zprávu vytisknu nebo uložím jako PDF?</summary>
+        <p>Na stránce zprávy klepněte na <em>Otevřít celou zprávu</em> a nahoře na <em>Vytisknout nebo uložit jako PDF</em>. V okně tisku zvolte tiskárnu, nebo „Uložit jako PDF“. Sportovec a trenér mají stejné tlačítko v portálu u <em>Tiskové podoby</em> zprávy.</p></details>
+      <details data-slova="chybí PDF nevygenerovalo se weasyprint stáhnout pdf" data-cil="zpravy"><summary>Proč zpráva nemá soubor PDF ke stažení?</summary>
+        <p>Soubor PDF se při vydání vyrobí jen tam, kde je nainstalovaná knihovna pro PDF (WeasyPrint) – ve zkušebním provozu na webu a ve výchozí instalaci na počítači laboratoře není. Zpráva je i bez něj úplná: klient má živou verzi a tiskovou podobu a PDF si uloží z okna tisku (<em>Vytisknout nebo uložit jako PDF</em>).</p></details>
+      <details data-slova="oprava vydané zprávy nová verze chyba ve zprávě špatné číslo špatná hodnota překlep opravit vydanou zprávu špatným doporučením špatně vydal" data-cil="zpravy"><summary>Ve vydané zprávě je chyba.</summary>
+        <p>Vydaná zpráva se nemění. Na její stránce klepněte na <em>Vytvořit novou verzi</em>, opravte a vydejte – nová verze tu původní nahradí. Chybnou hodnotu měření opravte u testu (s důvodem opravy); nová verze ji už použije.</p></details>
+      <details data-slova="smazat zprávu stáhnout z oběhu vydáno omylem odstranit zprávu odešla omylem odeslaná omylem nepotřebuju zahodit zrušit zprávu" data-cil="zpravy"><summary>Jak smažu koncept nebo stáhnu vydanou zprávu?</summary>
+        <p>Koncept, který nebyl vydán: <em>Smazat koncept</em> na jeho stránce nebo <em>Smazat</em> v seznamu Zprávy. Vydanou zprávu smazat nejde – jde ji <em>stáhnout z oběhu</em> (účet, který smí vydávat, s důvodem): z portálu sportovce i trenéra zmizí, v laboratoři zůstane v archivu.</p></details>
+      <details data-slova="jméno ve zprávě kód místo jména hlavička zprávy" data-cil="zpravy"><summary>Jak dám do zprávy jméno sportovce?</summary>
+        <p>U konceptu zaškrtněte pod komentářem <em>Uvést ve zprávě jméno sportovce</em> a uložte. Jinak je zpráva jen pod kódem. Volbu vidí účet, který vidí jména; zprávu se jménem pak v aplikaci otevře jen správce nebo laborant.</p></details>
+      <details data-slova="skladba kapitoly bloky šablona zprávy skrýt část pořadí kapitol vynechat nechci kapitolu vypustit odstranit část" data-cil="zpravy sablony"><summary>Jak změním, co zpráva obsahuje a v jakém pořadí?</summary>
+        <p>U jedné zprávy: na stránce konceptu <em>Skladba zprávy</em> → <em>Upravit skladbu</em> – části jde přidat, skrýt a přesunout a vedle je náhled. Pro všechny další zprávy sportu a čtenáře: <em>Metodika testování</em> → <em>Šablony zpráv</em>. Část bez obsahu (například stranové rozdíly, když se neměřily) se do zprávy nedává.</p></details>
+      <details data-slova="upravit nález skrýt ukazatel úpravy ve zprávě změnit doporučení přepsat doporučení změnit text nelíbí moc tvrdý jinou formulaci změkčit přepsat nález" data-cil="zpravy"><summary>Jak skryju nebo přeformuluju nález či doporučení?</summary>
+        <p>Na stránce konceptu <em>Úpravy ve zprávě</em> → <em>Upravit v náhledu</em>: u nálezů, doporučení, popisů a řádků výsledků jsou odkazy upravit / skrýt, vždy s důvodem a jen pro tuto zprávu. Chybnou hodnotu neskrývejte – opravte ji u zdroje odkazem „opravit hodnotu“.</p></details>
+      <details data-slova="doručení e-mail portál živá verze telefon klient uvidí zprávu dozví upozornění nová zpráva na telefonu doručit najít svou zprávu kde je zpráva nemůže najít" data-cil="zpravy"><summary>Jak se ke zprávě dostane sportovec nebo trenér?</summary>
+        <p>Vydáním. Zpráva pro sportovce se objeví v jeho portálu, zpráva pro trenéra v portálu trenéra, kterému sportovec sdílí výsledky; oběma odejde e‑mail s odkazem (bez jména a výsledků), je-li nastavený poštovní server. V portálu se otevře živá verze pro telefon a je tam i tisková podoba. U zprávy vidíte, kdy ji příjemce poprvé otevřel. Zprávu pro lékaře předáváte sami.</p></details>
+      <details data-slova="model nenapsal souhrn ze šablony jazykový model neběží" data-cil="ai zpravy"><summary>AI nenapsala souhrn.</summary>
+        <p>Jazykový model neběží nebo nemá načtený model – souhrn pak sestaví šablona a zprávu lze normálně dokončit. Zkontrolujte, že je v LM Studiu (nebo Ollamě) spuštěný server a model načtený, a souhrn nechte napsat znovu.</p></details>
+      <details data-slova="přepsat souhrn jiný model souhrn ze starších dat napsat znovu" data-cil="zpravy"><summary>Jak nechám souhrn napsat znovu?</summary>
+        <p>U konceptu pod souhrnem tlačítkem <em>Napsat znovu</em> (jde zvolit i jiný model). Dosavadní text i s vašimi úpravami zůstane v dřívějších textech souhrnu. Když stránka hlásí, že souhrn je ze starších dat nebo ze starší skladby, je to právě tahle situace – po opravě hodnot nebo změně skladby ho nechte sestavit znovu, nebo ho upravte ručně.</p></details>
+      <details data-slova="lékař fyzioterapeut souhlas s předáním zdravotní fyzioterapeuta doktora" data-cil="zpravy"><summary>Jak udělám zprávu pro lékaře?</summary>
+        <p>V testovacím dni zvolte <em>pro lékaře</em> a <em>Vytvořit zprávu</em>. Vydat ji jde jen se souhlasem sportovce s předáním zprávy poskytovateli zdravotních služeb (karta sportovce → tužka → Souhlasy). Portál pro lékaře není – zprávu předáte sami a předání zaznamenáte.</p></details>
+      <details data-slova="předání zprávy AKESO záznam o předání předat lékaři zaznamenat předání" data-cil="zpravy"><summary>Jak zaznamenám, že jsem zprávu předal?</summary>
+        <p>U vydané zprávy v části <em>Předání</em>: komu a jak byla předána. Jde to jen u sportovce s platným souhlasem s předáním zprávy poskytovateli zdravotních služeb.</p></details>
+      <details data-slova="sezóna souhrn za období týmová zpráva pro tým rok roční za rok shrnutí sezóny" data-cil="sportovci tym"><summary>Jak udělám souhrnnou zprávu za období nebo zprávu pro celý tým?</summary>
+        <p>Za období: na kartě sportovce v části Zprávy → <em>Souhrnná zpráva za období</em>, vyberte od–do a pro koho (potřebuje aspoň dvě měření s hodnotami). Pro tým: v <em>Týmovém přehledu</em> dole <em>Týmová zpráva pro trenéra</em> – vyberte trenéra a období; obsahuje jen sportovce, kteří s ním výsledky sdílejí.</p></details>
+      <details data-slova="šum chyba měření MDC beze změny malá změna nepíše zlepšení skočil víc lepší výsledek" data-cil="mdc"><summary>Proč aplikace píše „v pásmu chyby měření“, i když se hodnota změnila?</summary>
+        <p>Změna je menší než MDC daného ukazatele – nejmenší změna, kterou měření odliší od vlastní nepřesnosti. Mohla vzniknout jen nepřesností měření, proto se o zlepšení ani zhoršení nemluví.</p></details>
+      <details data-slova="chybí MDC není určená chyba měření bez MDC" data-cil="mdc"><summary>Proč je u změny „nelze posoudit“?</summary>
+        <p>U ukazatele není určená chyba měření (MDC), takže nejde říct, jestli je změna skutečná. MDC doplní metodik v <em>Metodika testování</em> → <em>MDC</em> – z literatury, z vlastní reliability studie, nebo tlačítkem <em>spočítat z dat</em>.</p></details>
+      <details data-slova="živá verze tisková podoba telefon interaktivní" data-cil="zpravy"><summary>Co je živá verze zprávy a tisková podoba?</summary>
+        <p>Živá verze je zpráva udělaná pro telefon: karty ukazatelů s vysvětlením, grafy na dotek, nálezy a doporučení – vidí ji sportovec a trenér v portálu a vy ji otevřete tlačítkem <em>Živá verze</em> na stránce zprávy. Tisková podoba (<em>Otevřít celou zprávu</em>) je táž zpráva jako dokument pro tisk, PDF a předání. Obě se při vydání uloží a už se nemění.</p></details>
+      <details data-slova="hodnocení textu od AI kvalita souhrnu zpětná vazba modelu ohodnotit" data-cil="zpravy"><summary>Jak ohodnotím text, který napsala AI?</summary>
+        <p>U zprávy, jejíž souhrn psal model, je na její stránce karta <em>Jak se modelu text povedl?</em> – označte hodnocení, napište stručně, co vadilo, a dejte <em>Uložit hodnocení</em>. Podle hodnocení správce ladí pokyny pro model (<em>Zprávy</em> → <em>AI zprávy</em>) a vybírá model.</p></details>
+      <h3 class="faq-skupina">Metodika testování</h3>
+      <details data-slova="nový sport rekreanti kondice a zdraví založit sport zaměření" data-cil="metodika"><summary>Jak přidám nový sport nebo zaměření?</summary>
+        <p><em>Metodika testování</em> → záložka <em>Zaměření a baterie</em> → přidejte sport nebo jiné zaměření (například kondice a zdraví pro rekreanty) a sestavte mu baterii testů. Smí to správce a metodik s nastavením sportů.</p></details>
+      <details data-slova="baterie testy sportu sada testů přidat test do baterie kategorie dorost junioři" data-cil="metodika"><summary>Jak sestavím baterii testů?</summary>
+        <p><em>Metodika testování</em> → <em>Zaměření a baterie</em>: u sportu přidávejte testy, odebírejte je a šipkami řaďte v pořadí, v jakém se měří. Sport může mít i baterii pro kategorii (například dorost). Baterie předvyplní nový testovací den a určuje sloupce Týmového přehledu.</p></details>
+      <details data-slova="pořadí testů seřadit testy" data-cil="metodika"><summary>Kde změním pořadí testů?</summary>
         <p>V Metodice testování šipkami u testů baterie. Podle toho se řadí testy v testovacím dni i „Uložit a další“.</p></details>
+      <details data-slova="nový test protokol založit test metriky" data-cil="testy"><summary>Jak přidám nový test?</summary>
+        <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Měří-li test přístroj, který ukládá tabulku, nechte metriky navrhnout z jeho exportu (<em>Načíst z exportu přístroje</em>) – po uložení testu se rovnou nastaví i import. Test se přenáší s katalogem.</p></details>
+      <details data-slova="klíčová metrika dlaždice hlavní ukazatel testu který ukazatel se ukáže na kartě sportovce" data-cil="testy"><summary>Co je klíčový ukazatel a jak ho nastavím?</summary>
+        <p>Klíčový ukazatel testu jde na dlaždice karty sportovce, do Týmového přehledu, do portálu a do souhrnu zprávy. Nastaví se u testu (<em>Metodika testování</em> → <em>Testy</em> → <em>upravit</em>) zaškrtnutím <em>klíčová</em> u metriky; první metrika nového testu je klíčová předem. Test v baterii bez klíčového ukazatele má v seznamu štítek.</p></details>
+      <details data-slova="chyba měření nejmenší detekovatelná změna prakticky významná změna kde vezmu hodnotu zjistit" data-cil="mdc"><summary>Jak nastavím MDC a SWC?</summary>
+        <p><em>Metodika testování</em> → <em>MDC</em>: u ukazatele zadejte hodnotu a zdroj, nebo v <em>skupiny a návrhy</em> hodnotu pro skupinu (sport, pohlaví, věk, úroveň). Návrh jde spočítat z vlastních dat (<em>spočítat z dat</em>) nebo z literatury (<em>Navrhnout z literatury</em>). Bez MDC aplikace o zlepšení ani zhoršení nemluví; SWC k tomu říká, jestli je změna prakticky významná.</p></details>
+      <details data-slova="referenční hodnoty percentily norma pro sport tabulka norem porovnávat s normou pro ženy muže juniory srovnání" data-cil="normy"><summary>Jak přidám normu?</summary>
+        <p><em>Metodika testování</em> → <em>Normy</em>: nahoře zvolte, pro koho pracujete, u ukazatele přidejte normu (průměr ± SD nebo percentily) vždy s citací zdroje a určete, pro koho platí (sport, pohlaví, věk, úroveň, strana, test). Pro jednu skupinu platí jedna norma; ostatní jsou návrhy.</p></details>
+      <details data-slova="nové pravidlo doporučení z pravidel neaktivní zkouška na datech podmínka nedalo nedal žádný nález nesedí nefunguje zapnout aktivovat aktivní pravidlo zapnu doporučení se má objevit při asymetrii nad procent práh automatické" data-cil="pravidla nove_pravidlo"><summary>Jak vytvořím pravidlo a proč nedává nález?</summary>
+        <p><em>Metodika testování</em> → <em>Pravidla</em> → nové pravidlo: podmínka z řádků (hodnota, stranový rozdíl, změna proti minule, z‑skóre), text nálezu a doporučení. Pravidlo vzniká jako neaktivní – do zpráv jde, až ho zapne ten, kdo za práh ručí. Proč nesedí, ukáže <em>zkouška na datech</em> u posledních testovacích dnů; nejčastěji chybí MDC nebo norma, na kterou se podmínka ptá, nebo sportovec nemá měřený ukazatel.</p></details>
+      <details data-slova="ranní dotazník únava spánek vlastní otázky vyplnit spánek bolest" data-cil="dotazniky"><summary>Jak přidám vlastní dotazník?</summary>
+        <p><em>Metodika testování</em> → <em>Dotazníky</em>: založte dotazník a otázky (škála, číslo, ano/ne, výběr, text). Nabídne se pak v testovacím dni v části <em>Další dotazníky</em> – vyplní ho operátor, nebo sportovec přes QR kód.</p></details>
+      <details data-slova="popisy pro klienta co to znamená vysvětlení ukazatele vysvětlení u ukazatele text ukáže" data-cil="popisy"><summary>Kde napíšu popis ukazatele pro sportovce a trenéra?</summary>
+        <p><em>Metodika testování</em> → <em>Popisy pro klienta</em>: ke každému ukazateli jedna věta pro sportovce a pro trenéra a u testu, jak probíhá. Ukazují se v portálu, v seznamu měření a ve vysvětlivkách zprávy. Řádky přibývají samy podle testů; model je může navrhnout, platí až po vašem uložení.</p></details>
+      <details data-slova="interval opakování kdo je na řadě připomínky další měření termín kontrolní měření za týdnů retest" data-cil="metodika"><summary>Jak nastavím, po kolika týdnech se má měření opakovat?</summary>
+        <p>U baterie sportu (<em>Metodika testování</em> → <em>Zaměření a baterie</em>) vyplňte <em>Opakování po … týdnech</em>, nebo sportovci nastavte vlastní plán na jeho kartě. Termín se počítá od posledního měření; kdo má přijít, ukazuje Přehled v části <em>Kdo je na řadě</em>.</p></details>
+      <details data-slova="literatura DOI PMID citace zdroj studie" data-cil="clanky"><summary>Jak přidám článek do knihovny?</summary>
+        <p>Menu <em>Články</em> → <em>Přidat článek</em> → vložte DOI nebo PMID → <em>Doplnit údaje</em> (potřebuje internet). Doplňte hlavní zjištění pro praxi, omezení, populaci a témata a článek zařaďte – do zpráv a k modelu jde jen zařazený článek.</p></details>
+      <details data-slova="prázdný přehled žádní sportovci ve skupině" data-cil="metodika sportovci"><summary>Týmový přehled nebo Týmové testování jsou prázdné.</summary>
+        <p>Sport nebo zaměření nemá baterii testů (nastavte v Metodice testování), nebo sportovci nemají vyplněný sport či zaměření nebo kategorii odpovídající baterii.</p></details>
+      <details data-slova="export CSV tabulka stáhnout data excel" data-cil="tym"><summary>Jak dostanu data do Excelu?</summary>
+        <p>V <em>Týmovém přehledu</em> tlačítkem <em>CSV pro Excel</em> – stáhne tabulku skupiny (poslední hodnoty klíčových ukazatelů a změny). Tlačítko vidí účet s oprávněním Exporty. Anonymizovaný export genetiky pro výzkum je zvlášť v Genetice.</p></details>
+      <details data-slova="interní referenční hodnoty pásmo vlastní data laboratoře P25 P75 medián" data-cil="reference"><summary>Co jsou interní reference?</summary>
+        <p>Pásmo z vlastních měření laboratoře: 25.–75. percentil a medián pro skupinu sportovců stejného sportu, pohlaví a věku. Je to orientace pro laboratoř tam, kde chybí norma z literatury – nemá zdroj, nejde citovat a nikdy nejde do zprávy ani do portálu. Ukazuje se na kartě sportovce a v Týmovém přehledu; pravidla skupin se nastavují v <em>Metodika testování</em> → <em>Interní reference</em>.</p></details>
+      <h3 class="faq-skupina">Objednávky</h3>
+      <details data-slova="ceník balíčky nabídka testování klienti objednávat sami" data-cil="objednavky"><summary>Jak nastavím nabídku testů a ceny?</summary>
+        <p><em>Objednávky</em> → <em>Nabídka a ceny</em>: položky (balíček nebo test), cena za osobu a které testy se po schválení založí. Položka může ukazovat na zaměření z Metodiky testování – pak se měří podle jeho baterie.</p></details>
+      <details data-slova="termíny kalendář kapacita rezervace dát termíny příští měsíc rozvrh" data-cil="objednavky"><summary>Jak vypíšu volné termíny?</summary>
+        <p><em>Objednávky</em> → <em>Volné termíny</em>: vypíšete je hromadně (například celý měsíc, po–pá, 8–14 h po hodině). Kapacita říká, kolik osob se na termín vejde; pro týmy vypište delší termín s větší kapacitou.</p></details>
+      <details data-slova="schválit objednávku žádost zamítnout nová objednávka přišla dorazila objednávka" data-cil="objednavky"><summary>Jak vyřídím objednávku?</summary>
+        <p>Nové žádosti mají v menu u <em>Objednávek</em> modrý počet. V detailu jsou účastníci a zda už u vás byli. <em>Schválit a založit testování</em> najde nebo založí sportovce, uloží souhlasy a na termín založí testovací dny s objednanými testy; <em>Zamítnout</em> termín uvolní. Klientovi odejde e‑mail, je-li nastavený poštovní server.</p></details>
+      <details data-slova="veřejný formulář odkaz na web objednat se objednávat sami online rezervace" data-cil="objednavky"><summary>Kde je odkaz na objednávkový formulář pro klienty?</summary>
+        <p>Klienti se objednávají bez přihlášení na adrese <code>/objednavka/</code> vaší aplikace; odkaz je i dole na stránce Objednávky. Dejte ho na web, do e‑mailu nebo na plakát.</p></details>
+      <h3 class="faq-skupina">Genetika</h3>
+      <details data-slova="nová genová karta varianta gen rsid" data-cil="genetika"><summary>Jak založím genovou kartu?</summary>
+        <p><em>Genetika</em> → <em>Nová karta</em>. Průvodce kartou vede osmi kroky od varianty přes texty pro genotypy a doporučení až po zdroje a schválení. Do zpráv jde jen karta, kterou schválil garant oblasti.</p></details>
+      <details data-slova="garant oblasti schválení karty revize kdo upravuje měnit změnit" data-cil="oblasti genetika"><summary>Kdo smí genové karty upravovat a schvalovat?</summary>
+        <p>Karty upravuje správce, garant své oblasti a metodik, kterého správce pro oblast určil v <em>Kolegové</em> → <em>Přístup</em>. Schvaluje garant oblasti (nebo správce) na stránce <em>Revize a schválení</em>. Ostatní karty jen čtou.</p></details>
+      <details data-slova="genetický souhlas vzorek genotyp výsledek laboratoře dotazník" data-cil="sportovci genetika_navod"><summary>Jak zapíšu souhlas, vzorek a výsledek genetiky u sportovce?</summary>
+        <p>Na kartě sportovce otevřete <em>Genetika</em>. Postup má pět kroků: souhlas s genetickými daty → vzorek a výsledek z laboratoře → ověření, že výsledek patří sportovci → dotazník → genetická zpráva. Potřebuje oprávnění Genetika; genetický test je jen pro dospělé.</p></details>
+      <details data-slova="zpráva z genetického vyšetření genetická zpráva vydat" data-cil="sportovci genetika_navod"><summary>Jak vytvořím genetickou zprávu?</summary>
+        <p>Na kartě sportovce v části <em>Genetika</em> je posledním krokem <em>Genetická zpráva</em>: sestaví se sama ze schválených genových karet, dotazníku a měření. Zkontrolujte ji a vydejte jako ostatní zprávy; do zprávy jde jen schválená karta a model píše jen spojovací souhrn.</p></details>
+      <details data-slova="trenér genetika soukromí genotypy kdo má přístup" data-cil="kolegove genetika_navod"><summary>Kdo vidí genetiku sportovce?</summary>
+        <p>Sportovec ve svém portálu a v laboratoři jen účty s oprávněním Genetika. Trenér genetiku nevidí nikdy – ani ve zprávě pro trenéra. Odvolá-li sportovec souhlas, uložené genotypy se smažou; už vydané zprávy zůstávají.</p></details>
+      <h3 class="faq-skupina">Provoz, přenos a technika</h3>
+      <details data-slova="balíček přenos nastavení katalog z PythonAnywhere přenést pravidla normy co se přenese balíčkem" data-cil="prenos"><summary>Jak přenesu nastavení mezi webem a laboratoří?</summary>
+        <p><em>Nastavení</em> → <em>Přenos nastavení</em> → <em>Stáhnout balíček</em>; v druhé instalaci tamtéž <em>Nahrát balíček</em>. Před zápisem uvidíte, co je nové a co se změní. Přenáší se sporty, testy, MDC, normy, pravidla, články, dotazníky, přístroje, nabídka objednávek a genetika – ne sportovci, měření, zprávy ani účty. Jen správce.</p></details>
+      <details data-slova="kopie celé aplikace nacist-z-pythonanywhere celá databáze stáhnout web do počítače všechna data do notebooku počítače celá aplikace" data-cil="prenos"><summary>Jak stáhnu všechno z PythonAnywhere do lokální aplikace?</summary>
+        <p>Jen ve zkušebním provozu se smyšlenými daty: na webu <em>Nastavení</em> → <em>Přenos nastavení</em> → <em>Stáhnout kopii celé aplikace</em>. Na počítači zavřete okna aplikace, dvakrát klepněte na <code>nacist-z-pythonanywhere.bat</code>, zkontrolujte, co kopie obsahuje, a napište <code>ano</code>; pak spusťte <code>spustit.bat</code>. Lokální verze je pak přesnou kopií webu a přihlašujete se stejně. Kopie nahradí celou lokální databázi (původní stav se předtím zazálohuje do <code>Zalohy-FTVS</code>) – proto ne na počítač se skutečnými měřeními.</p></details>
+      <details data-slova="záloha obnova ztracená data zálohování spadl počítač data zpátky ztratili havárie disk jak dlouho uchovávají kolik záloh drží nechává staré" data-cil="provoz"><summary>Kde jsou zálohy a jak z nich obnovím data?</summary>
+        <p>Na počítači laboratoře se jednou denně zálohuje databáze, nahrané soubory a <code>.env</code> do složky <code>Zalohy-FTVS\denni</code> (posledních 7); co proběhlo, ukazuje <em>Nastavení</em> → <em>Provoz a zálohy</em> (jen správce), kde je i <em>Zálohovat teď</em>. Obnova: zavřete okno aplikace, soubory <code>db.sqlite3</code>, <code>.env</code> a složku <code>media</code> nahraďte těmi ze zálohy a spusťte <code>spustit.bat</code>. Zálohy kopírujte i mimo počítač.</p></details>
+      <details data-slova="nová verze aplikace update aktualizace programu" data-cil="provoz"><summary>Jak aktualizuju aplikaci?</summary>
+        <p>Počítač laboratoře: zavřete okno aplikace a spusťte <code>spustit.bat</code> – stáhne novou verzi, upraví databázi a otevře aplikaci. Zkušební provoz na PythonAnywhere: v konzoli <code>cd ~/Aplikace_data &amp;&amp; git pull &amp;&amp; bash deploy/pa-update.sh</code>, na kartě Web tlačítko Reload a v prohlížeči Ctrl+F5.</p></details>
+      <details data-slova="rozbitý vzhled styl ctrl f5 vypadá divně rozbitá"><summary>Po aktualizaci vypadá stránka rozházeně.</summary>
+        <p>Prohlížeč má uložený starý vzhled. Stiskněte Ctrl+F5.</p></details>
+      <details data-slova="LM Studio Ollama zapnout AI lokální model lokální model pro souhrny" data-cil="ai"><summary>Jak zapnu jazykový model (AI) pro psaní zpráv?</summary>
+        <p>Na počítači nebo serveru laboratoře nainstalujte LM Studio (nebo Ollamu), načtěte model a spusťte jeho server; v souboru <code>.env</code> nastavte <code>LLM_ENABLED=True</code> a model. Správce pak v <em>Zprávy</em> → <em>AI zprávy</em> vybere výchozí model a doladí pokyny. Bez modelu skládá souhrn šablona. Podrobný postup je v dokumentaci <code>docs/lokalni-ai.md</code>.</p></details>
+      <details data-slova="mluvit s asistentkou mikrofon hlasové ovládání"><summary>Jak zapnu hlas asistentky?</summary>
+        <p>Na počítači laboratoře jednou spusťte <code>zapnout-hlas.bat</code> (potřebuje internet, stáhne asi 0,6 GB), aplikaci spusťte znovu a v panelu asistentky klepněte na <em>Zapnout hlas</em>. Mikrofon jde zapnout jen na počítači, kde aplikace běží – na tabletu v síti laboratoře ne.</p></details>
+      <details data-slova="připomínka chyba v aplikaci návrh na zlepšení nahlásit nápad vylepšení zlepšit" data-cil="pripominka"><summary>Kam napíšu, co mi v aplikaci nesedí?</summary>
+        <p>Tlačítkem <em>Připomínka</em> – je vlevo dole v menu a u každého postupu. Uloží se i s tím, na které stránce vznikla; správce ji vyřídí v menu <em>Připomínky</em>.</p></details>
+      <details data-slova="tmavý vzhled světlý režim noční"><summary>Jak zapnu tmavý režim?</summary>
+        <p>Přepínačem <em>Tmavý režim</em> vlevo dole v menu. Aplikace si volbu pamatuje.</p></details>
+      <details data-slova="asistentka neví špatná odpověď nepomohla nenašla nic nerozumí neodpověděla špatně poradila" data-cil="pripominka"><summary>Asistentka odpověděla špatně nebo nic nenašla – co s tím?</summary>
+        <p>Zkuste otázku napsat kratší a slovy, která v aplikaci vidíte (název stránky, tlačítka, pojmu). Pod odpovědí klepněte u <em>Pomohlo?</em> na <em>Ne</em> – správce to uvidí v přehledu <em>Dotazy asistentce</em> a nápovědu doplní. Co v aplikaci nebo v nápovědě chybí, napište i jako <em>Připomínku</em>. Asistentka odpovídá jen z nápovědy; o sportovcích a jejich výsledcích nic neví.</p></details>
+      <details data-slova="přehled dotazů na co se kolegové ptají otázky asistentce statistika doplnit nápovědu zlepšit asistentku" data-cil="dotazy"><summary>Kde správce vidí, na co se lidé asistentky ptají?</summary>
+        <p>V přehledu <em>Dotazy asistentce</em> – odkaz je na stránce <em>Připomínky</em> a dole na kartě <em>Zeptat se</em> v panelu asistentky (jen správce). Otázky jsou uložené bez jména účtu; u každé je vidět, z které pasáže nápovědy odpověď vyšla, kde asistentka nic nenašla, kde pasáž musel vybrat jazykový model a co nepomohlo. Podle toho se nápověda doplňuje: nová častá otázka, nebo k té stávající slova, kterými se lidé ptají.</p></details>
+      <h3 class="faq-skupina">Portál sportovce a trenéra</h3>
+      <details data-slova="portál klient výsledky sdílení sdílí výsledky s trenérem"><summary>Co vidí sportovec a co trenér?</summary>
+        <p>Sportovec (nebo rodič) vidí ve svém portálu klíčové ukazatele s vysvětlením, vývoj v čase, cíle, doporučení z poslední zprávy, vydané zprávy pro sportovce, souhlasy a kdo se na jeho data díval. Trenér vidí jen sportovce, kteří mu sdílení potvrdili: jejich ukazatele, vývoj, postavu a stranové rozdíly, přehled týmu a zprávy pro trenéra. Zdravotní údaje a genetiku trenér nevidí.</p></details>
+      <details data-slova="klient heslo přihlášení e-mailem bez hesla" data-cil="sportovci"><summary>Sportovec zapomněl heslo do portálu.</summary>
+        <p>Na přihlašovací stránce zvolí <em>Přihlásit se e‑mailem bez hesla</em> – na e‑mail uložený v laboratoři mu přijde odkaz (platí 30 minut). Po přihlášení odkazem si na stránce Účet nastaví nové heslo, staré k tomu nepotřebuje. Funguje to, je-li nastavený poštovní server; jinak mu na kartě sportovce vystavte novou pozvánku.</p></details>
+      <details data-slova="nápověda v portálu klient neví jak číst výsledky klient neví jak číst výsledky nerozumí"><summary>Kde má sportovec nebo trenér nápovědu?</summary>
+        <p>V portálu je v menu položka <em>Nápověda</em>: jak číst výsledky a zprávy, jak zprávu vytisknout nebo uložit jako PDF, sdílení s trenérem, souhlasy a účet. Pojmy vysvětluje i rozbalovací „Co znamenají pojmy“ pod výsledky.</p></details>
     </section>
   </div>
 </div>

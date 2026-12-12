@@ -15,6 +15,14 @@ Otevřete test v testovacím dni (**Přehled testování → den → test**).
 - **Uložit a další** – uloží a otevře další test dne v pořadí baterie sportu.
 - **+ přidat pokus** – další sloupec pokusu (třeba když se pokus liší a měříte
   znovu); uložené pokusy se tím neztratí.
+- **Neplatný pokus** – nad sloupcem pokusu zaškrtněte *neplatný* a napište
+  důvod (přešlap, uklouznutí). Pokus zůstane v datech i s důvodem, ale do
+  hodnoty dne, trendů ani zprávy se nepočítá.
+- **Oprava hodnoty** – hodnotu přepište a uložte; vymazané pole hodnotu smaže.
+  Má-li den už zprávu, vyplňte i *Důvod opravy* (zapíše se do historie);
+  koncept zprávy se přepočítá sám, vydaná zpráva se nemění.
+- **Test, který se neměřil** – dokud nemá hodnotu ani RPE, jde ze dne odebrat
+  tlačítkem *Odebrat test z dne* dole na stránce testu (viz `docs/baterie.md`).
 
 ## Kontrola hned při zadávání
 

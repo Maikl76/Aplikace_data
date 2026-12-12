@@ -33,6 +33,13 @@ Další dvě cesty, obě přes e‑mail (server musí umět posílat poštu,
 Bez e‑mailu zůstává jen pozvánka: kdokoli jiný by se mohl zaregistrovat
 „jako“ sportovec.
 
+**Zapomenuté heslo:** sportovec (rodič, trenér) se přihlásí odkazem z e‑mailu
+(*Přihlásit se e‑mailem bez hesla* na přihlašovací stránce) a na stránce
+*Účet* si nastaví nové heslo – staré k tomu nepotřebuje. Platí to jen pro
+přihlášení odkazem a jen jednou; jinak změna hesla staré heslo vyžaduje.
+Kde server neposílá e‑maily, vystaví laboratoř na kartě sportovce novou
+pozvánku.
+
 ## Sdílení s trenérem
 
 Tým v aplikaci je organizační skupina laboratoře, ne právní titul k datům.
@@ -84,13 +91,17 @@ na ni odejde znovu.
 - vydané zprávy **pro sportovce** (zprávy pro trenéra a lékaře ne), včetně
   zprávy z genetického vyšetření; zpráva z testování se otevře jako **živá
   verze** pro telefon (karty ukazatelů se „šum, nebo skutečná změna“,
-  interaktivní grafy, vysvětlivky na dotek) s tlačítky PDF a Tisková podoba –
-  viz `docs/zpravy.md`,
+  interaktivní grafy, vysvětlivky na dotek) s tlačítkem Tisková podoba;
+  odtud jde zprávu vytisknout nebo uložit jako PDF – viz `docs/zpravy.md`,
 - dotazník RPE k dnešnímu měření (stejný formulář jako přes QR kód),
 - souhlasy, které laboratoř eviduje; souhlas s **genetickými daty** si dospělý
   sportovec uděluje a odvolává sám (odvolání smaže uložené genotypy) –
   viz `docs/genetika.md`,
-- **kdo se díval**: posledních 40 záznamů auditu k jeho datům.
+- **kdo se díval**: posledních 40 záznamů auditu k jeho datům,
+- **Nápověda** v menu portálu: jak číst výsledky a zprávu (šipky, pásmo chyby
+  měření, „nelze posoudit“), jak zprávu vytisknout nebo uložit jako PDF,
+  sdílení s trenérem, souhlasy, účet a heslo. Trenér má svou. Je psaná pro
+  klienta – návod laboratoře (stránka O aplikaci) se v portálu neukazuje.
 
 Účty portálu nemají přístup do obrazovek laboratoře ani do administrace;
 každý pokus je přesměruje zpět do portálu.

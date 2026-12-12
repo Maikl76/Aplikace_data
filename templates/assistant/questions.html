@@ -24,7 +24,7 @@
             {% if r.answer_plain %}<details class="text-xs text-2 mt-1"><summary class="cursor-pointer link">odpověď</summary><p class="mt-1 whitespace-pre-line">{{ r.answer_plain }}</p></details>{% endif %}
             {% if r.note %}<div class="text-xs text-muted mt-1">{{ r.note }}</div>{% endif %}</td>
           <td class="whitespace-nowrap"><span class="badge{% if r.status == 'odpoved' %} badge-good{% elif r.status == 'nenasla' or r.status == 'chyba' %} badge-warn{% endif %}">{{ r.get_status_display }}</span>{% if r.model %}<div class="text-xs text-muted">{{ r.model }}{% if r.seconds %} · {{ r.seconds|floatformat:0 }} s{% endif %}</div>{% endif %}</td>
-          <td class="max-md:hidden text-xs text-2 max-w-xs">{{ r.documents|join:", "|default:"—" }}</td>
+          <td class="max-md:hidden text-xs text-2 max-w-xs">{% if r.first_heading %}<div>{{ r.first_heading }}{% if r.picked %} <span class="badge" title="Hledání podle slov tuhle pasáž nenašlo – vybral ji jazykový model z častých otázek. Pomůže doplnit do nápovědy slova, kterými se lidé ptají.">vybral model</span>{% endif %}</div>{% endif %}<div class="text-muted">{{ r.documents|join:", "|default:"—" }}</div></td>
           <td class="whitespace-nowrap">{% if r.helpful is None %}<span class="text-muted">—</span>{% elif r.helpful %}ano{% else %}<span style="color: var(--warn)">ne</span>{% endif %}</td>
         </tr>
       {% empty %}
@@ -33,5 +33,5 @@
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Ukazuje se posledních 200 dotazů pracoviště. Kde asistentka nevěděla, pomůže doplnit nápovědu – odpovídá jen z ní.</p>
+<p class="text-xs text-muted mt-3 max-w-3xl">Ukazuje se posledních 200 dotazů pracoviště. Sloupec <strong>Z čeho</strong> ukazuje první pasáž nápovědy, ze které odpověď vyšla. Kde asistentka nevěděla nebo kde pasáž musel <strong>vybrat model</strong> (hledání podle slov ji nenašlo), pomůže doplnit nápovědu – novou častou otázku na stránce O aplikaci, nebo k té stávající slova, kterými se lidé ptají. Asistentka odpovídá jen z nápovědy.</p>
 {% endblock %}

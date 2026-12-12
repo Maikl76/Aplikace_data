@@ -5,7 +5,7 @@
 <article class="asist-polozka" id="asist-dotaz-{{ card.q.token }}"{% if card.q.is_writing %} hx-get="{% url 'assistant_answer' card.q.token %}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
   <p class="asist-otazka">{{ card.q.question }}</p>
   {% if card.q.is_writing %}
-    <p class="asist-pise">Píšu odpověď z nápovědy… může to trvat desítky sekund. Pasáže si zatím můžete přečíst níž.</p>
+    <p class="asist-pise">{% if card.passages %}Píšu odpověď z nápovědy… může to trvat desítky sekund. Pasáže si zatím můžete přečíst níž.{% else %}Hledám v nápovědě, co k tomu patří… může to trvat desítky sekund.{% endif %}</p>
   {% elif card.answer_html %}
     <p class="asist-odpoved">{{ card.answer_html|safe }}</p>
   {% elif card.nothing %}

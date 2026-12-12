@@ -115,6 +115,17 @@ minulý – i s testy mimo baterii; přenese se místo a fáze sezóny, hodnoty
 ne. Když dnešní den už existuje, jen se do něj doplní chybějící testy.
 Hodí se, když se sportovec vrací na kontrolu a má se měřit totéž.
 
+**Den nebo test založený omylem.** Testovací den pro jiného sportovce, se
+špatným datem nebo založený dvakrát jde smazat tlačítkem **Smazat testovací
+den** úplně dole na jeho stránce – dokud je **prázdný**: bez hodnot, dotazníků
+a RPE, zpráv, posouzených doporučení a nahraných souborů z přístroje. Test
+přidaný omylem (nebo který se nakonec neměřil) se ze dne odebere na své
+stránce tlačítkem **Odebrat test z dne**, dokud nemá hodnotu, RPE ani nahraný
+soubor. Obojí smí účet, který zadává měření, a zapíše se do auditu. Naměřená
+data se nemažou: chybný pokus se označí jako neplatný, chybná hodnota se
+opraví (s důvodem, má-li den zprávu). Den, ve kterém už něco je, smí
+odstranit jen správce v administraci.
+
 ## Týmové testování
 
 Vyberete baterii a datum a vidíte všechny sportovce daného sportu

@@ -5,7 +5,11 @@ Asistentka – odpověď na dotaz k aplikaci.
 2. Běží-li jazykový model (stejné pravidlo jako u souhrnů zpráv: lokální nebo v síti
    pracoviště, cloudový jen ve zkušebním provozu), složí z pasáží krátkou odpověď – na
    pozadí, stránka se na ni doptává. Bez modelu zůstanou pasáže.
-3. Kód odpověď zkontroluje: odkazy jen značkou ``[[cil:klíč]]`` ze seznamu stránek, na
+3. Když si hledání podle slov není jisté (tazatel se ptá jinak, než nápověda píše, nebo jen
+   popíše situaci), model nejdřív **vybere z častých otázek** ty, které k dotazu patří –
+   dostane jen dotaz a znění otázek, odpoví čísly. Vybrané otázky jdou mezi pasáže první.
+   Cokoli jiného než čísla ze seznamu se zahodí a zůstane hledání podle slov.
+4. Kód odpověď zkontroluje: odkazy jen značkou ``[[cil:klíč]]`` ze seznamu stránek, na
    které účet smí; zdroje ``[n]`` jen z předaných pasáží; žádné jiné adresy.
 
 Model dostane otázku, pasáže nápovědy, roli účtu, stránku, na které se ptá, a **názvy**
@@ -47,6 +51,20 @@ Jiné odkazy ani adresy nepiš.
 výsledky vykládá zpráva a diagnostik.
 6. Sama v aplikaci nic neděláš – jen radíš a ukazuješ, kde to je.
 7. Piš v odstavcích nebo číslovaným seznamem; žádné nadpisy ani tabulky."""
+
+
+MAX_PICKED = 3              # kolik častých otázek smí model k dotazu vybrat
+PICK_REPLY = 300            # delší odpověď není výčet čísel – model pokyn nedodržel
+PICK_TIMEOUT = 30           # výběr je krátký; když se nestihne, zůstane hledání podle slov
+
+PICK_SYSTEM = """Hledáš v nápovědě aplikace pro funkční testování sportovců v laboratoři. \
+Dostaneš očíslovaný seznam častých otázek, na které nápověda odpovídá, a dotaz uživatele. \
+Uživatel se může ptát jinými slovy, než jaká jsou v seznamu, nebo jen popsat situaci, \
+ve které je.
+
+Vyber nejvýš tři otázky ze seznamu, jejichž odpověď uživateli nejspíš pomůže. Odpověz JEN \
+jejich čísly oddělenými čárkou, nejvhodnější první – například: 12, 40. Když se k dotazu \
+nehodí žádná, odpověz 0. Nic dalšího nepiš."""
 
 
 def user_context(user, page: str) -> dict:
@@ -127,6 +145,90 @@ def plain(text: str) -> str:
                       text or "")
 
 
+PICK_ECHO = re.compile(r"(\d{1,3})[.)]\s+\D.*")       # model otázku opsal: „12. Jak…“
+
+
+def _numbers(line: str) -> list[str] | None:
+    """Řádek, který je jen výčtem čísel („12, 40“, „Čísla: 12 a 40.“) → čísla; jinak None."""
+    label, colon, rest = line.partition(":")
+    if colon and len(label) <= 30 and not any(ch.isdigit() for ch in label):
+        line = rest
+    tokens = [t for t in re.split(r"[,;\s]+", line.strip().rstrip(".")) if t and t != "a"]
+    if tokens and all(len(t) <= 3 and t.isascii() and t.isdigit() for t in tokens):
+        return tokens
+    return None
+
+
+def _picked(reply: str, entries: list) -> list:
+    """
+    Odpověď modelu na výběr → časté otázky. Bere se jen odpověď, která je výčtem čísel
+    (nebo opsanými očíslovanými otázkami); čísla mimo seznam se přeskočí. Cokoli jiného –
+    věta, vysvětlování, záporné číslo – znamená, že model pokyn nedodržel: nevybere se nic.
+    """
+    reply = re.sub(r"[*`\[\]\"„“]", "", reply or "").strip()
+    if not reply or len(reply) > PICK_REPLY:
+        return []
+    numbers: list[str] = []
+    for line in filter(None, (line.strip() for line in reply.splitlines())):
+        if (found := _numbers(line)) is not None:
+            numbers.extend(found)
+        elif match := PICK_ECHO.fullmatch(line):
+            numbers.append(match.group(1))
+        else:
+            return []
+    out = []
+    for number in numbers:
+        place = int(number) - 1
+        if 0 <= place < len(entries) and entries[place] not in out:
+            out.append(entries[place])
+    return out[:MAX_PICKED]
+
+
+def pick(text: str) -> tuple[list, float]:
+    """
+    Model vybere z častých otázek ty, které k dotazu patří – i když se tazatel ptá jinými
+    slovy nebo jen popisuje situaci, na což hledání podle slov nestačí. Model dostane jen
+    dotaz a znění otázek z nápovědy. Vrací (vybrané pasáže, doba v sekundách); při chybě
+    modelu nebo nejasné odpovědi nic – pak platí, co našlo hledání.
+    """
+    from apps.reports import llm
+    from apps.reports.ai_models import default_model, timeout_for
+
+    entries = knowledge.faq()
+    if not entries:
+        return [], 0.0
+    listing = "\n".join(f"{n}. {p.heading.split(' › ', 1)[-1]}"
+                        for n, p in enumerate(entries, start=1))
+    messages = [{"role": "system", "content": PICK_SYSTEM},
+                {"role": "user", "content": f"Časté otázky:\n{listing}\n\nDotaz uživatele: {text}"}]
+    try:
+        reply = llm.chat(messages, timeout=min(PICK_TIMEOUT, timeout_for(default_model())))
+    except llm.LLMError as exc:
+        logger.info("Výběr časté otázky modelem se nepovedl: %s", exc)
+        return [], 0.0
+    return _picked(reply.text, entries), reply.seconds or 0.0
+
+
+def with_picked(text: str, passages: list) -> tuple[list, list, float]:
+    """
+    Pasáže pro odpověď: kde si hledání podle slov není jisté (nebo nenašlo nic), jdou první
+    časté otázky vybrané modelem. Vrací (pasáže, které z nich vybral model, doba výběru).
+    """
+    if passages and knowledge.confident(text, passages[0]):
+        return passages, [], 0.0
+    picked, seconds = pick(text)
+    if picked:
+        passages = (picked + [p for p in passages if p not in picked])[:MAX_PASSAGES]
+    return passages, picked, seconds
+
+
+def _source(passage, picked: bool = False) -> dict:
+    row = {"klic": passage.key, "dokument": passage.source, "nadpis": passage.heading}
+    if picked:
+        row["vybral_model"] = True          # v přehledu dotazů: hledání podle slov ji nenašlo
+    return row
+
+
 def passages_of(question: AssistantQuestion) -> list:
     """Pasáže, ze kterých dotaz vyšel (které v nápovědě ještě jsou)."""
     by_key = knowledge.index().by_key
@@ -146,10 +248,13 @@ def ask(user, text: str, page: str = "") -> AssistantQuestion | None:
     found = knowledge.search(text, limit=MAX_PASSAGES)
     question = AssistantQuestion(
         organization=user.organization, page=(page or "")[:200], question=text,
-        sources=[{"klic": p.key, "dokument": p.source, "nadpis": p.heading} for p in found])
+        sources=[_source(p) for p in found])
     context = user_context(user, page)
     question.targets = [t["key"] for t in targets.for_passages(found, context["targets"])]
-    if not found:
+    # bez nálezu může model ještě vybrat z častých otázek – má-li otázka aspoň jedno věcné slovo
+    worth_picking = llm.is_enabled() and any(t not in knowledge.GENERIC
+                                             for t in knowledge.stems(text))
+    if not found and not worth_picking:
         question.status = AssistantQuestion.Status.NOTHING
     elif not llm.is_enabled():
         question.status = AssistantQuestion.Status.PASSAGES
@@ -191,7 +296,15 @@ def write(pk: int, context: dict) -> AssistantQuestion:
     from apps.reports import llm
 
     question = AssistantQuestion.objects.get(pk=pk)
-    passages = passages_of(question)
+    passages, picked, picking = with_picked(question.question, passages_of(question))
+    if picked:
+        question.sources = [_source(p, picked=p in picked) for p in passages]
+        question.targets = [t["key"] for t in targets.for_passages(passages, context["targets"])]
+        question.save(update_fields=["sources", "targets", "updated_at"])
+    if not passages:
+        question.status = AssistantQuestion.Status.NOTHING
+        question.save(update_fields=["status", "updated_at"])
+        return question
     try:
         reply = llm.chat(_prompt(question.question, passages, context))
     except llm.LLMError as exc:
@@ -200,7 +313,8 @@ def write(pk: int, context: dict) -> AssistantQuestion:
         question.save(update_fields=["status", "note", "updated_at"])
         return question
     text, used = clean(reply.text, len(passages), context["targets"])
-    question.model, question.seconds = reply.model, reply.seconds
+    question.model = reply.model
+    question.seconds = (reply.seconds or 0.0) + picking
     if not text:
         question.status = AssistantQuestion.Status.FAILED
         question.note = "Model vrátil prázdnou odpověď."
