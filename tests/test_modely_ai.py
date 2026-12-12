@@ -49,8 +49,9 @@ def test_zprava_vybranym_modelem(mereni, model):  # noqa: F811
     assert "Glimmer" in page and 'name="model"' in page
     client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "trener", "model": "meta/muse-glimmer"})
     assert model.requests[-1]["body"]["model"] == "meta/muse-glimmer"
-    # Model, který se nenabízí, se nepoužije (výchozí místo něj).
-    client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "trener", "model": "cizi-model"})
+    # Model, který se nenabízí, se nepoužije (výchozí místo něj). Pro jiného čtenáře –
+    # druhý koncept pro téhož čtenáře a den nevzniká, otevře se ten první.
+    client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "sportovec", "model": "cizi-model"})
     assert model.requests[-1]["body"]["model"] == "testovaci-model"
 
 

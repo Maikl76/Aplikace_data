@@ -48,10 +48,31 @@ def report_create(request, session_pk):
         return redirect("session_detail", pk=session_pk)
     from .ai_models import is_offered
 
+    audience = request.POST.get("pro")
+    if audience not in Audience.values:
+        audience = Audience.COACH
+    # Jeden den a jeden čtenář = jedna zpráva. Druhý koncept by jen zahltil seznam; vedle
+    # vydané zprávy by klient dostal dvě různé zprávy z téhož měření (oprava je nová verze).
+    existing = (Report.objects.for_user(request.user)
+                .filter(session=session, audience=audience,
+                        status__in=(Report.Status.DRAFT, Report.Status.RELEASED))
+                .order_by("-pk").first())
+    if existing is not None:
+        if existing.status == Report.Status.DRAFT:
+            messages.info(request, (
+                f"Koncept {existing.audience_for} k tomuto dni už existuje "
+                f"({existing.report_number}) – otevřel se ten. Hodnoty a nálezy v konceptu jsou "
+                "vždy aktuální; souhrn můžete nechat napsat znovu."))
+        else:
+            messages.info(request, (
+                f"Zpráva {existing.audience_for} k tomuto dni už byla vydána "
+                f"({existing.report_number}). Opravu nebo doplnění vydáte jako novou verzi – "
+                "tlačítko „Vytvořit novou verzi“ na této stránce."))
+        return redirect("report_detail", pk=existing.pk)
+
     model = request.POST.get("model", "").strip()
     try:
-        report = services.build_draft(session, user=request.user,
-                                      audience=request.POST.get("pro"),
+        report = services.build_draft(session, user=request.user, audience=audience,
                                       model=model if model and is_offered(model) else None)
     except services.ReportError as exc:
         messages.error(request, str(exc))
@@ -454,7 +475,13 @@ def report_preview(request, pk):
         obsah = report.rendered_web or web.render(report, services.report_context(report))
         return render(request, "reports/web_preview.html",
                       {"report": report, "obsah": mark_safe(obsah)})  # noqa: S308 – naše šablona
-    return HttpResponse(services.render_html(report))
+    html = services.render_html(report)
+    if request.GET.get("okno"):
+        # celá zpráva v samostatném okně (ne náhled ve skladateli): lišta Zpět a tisk –
+        # z prohlížeče jde zprávu vytisknout nebo uložit jako PDF i tam, kde se PDF nevyrábí
+        html = services.screen_html(html, back_url=reverse("report_detail", args=[report.pk]),
+                                    back_label="Zpět na stránku zprávy")
+    return HttpResponse(html)
 
 
 def _may_adjust(request, report) -> bool:

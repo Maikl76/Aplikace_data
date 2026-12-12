@@ -133,6 +133,12 @@ def test_nahled_zive_verze_v_aplikaci(org):
     page = client.get(reverse("report_preview", args=[report.pk]) + "?zive=1").content.decode()
     assert "data-ziva-zprava" in page and "koncept, po vydání se zmrazí" in page
     assert "Takhle zprávu uvidí trenér" in page
+    # celá zpráva v samostatném okně má lištu s tiskem; náhled ve skladateli (bez ?okno) ne
+    assert "?okno=1" in detail
+    window = client.get(reverse("report_preview", args=[report.pk]) + "?okno=1").content.decode()
+    assert "Vytisknout nebo uložit jako PDF" in window and "← Zpět na stránku zprávy" in window
+    assert reverse("report_detail", args=[report.pk]) in window
+    assert "lista-obrazovka" not in client.get(reverse("report_preview", args=[report.pk])).content.decode()
     # zpráva pro lékaře portál nemá – odkaz na živou verzi se nenabízí
     doctor = services.build_draft(d["session"], user=lab, audience=Audience.CLINICIAN)
     assert "?zive=1" not in client.get(reverse("report_detail", args=[doctor.pk])).content.decode()

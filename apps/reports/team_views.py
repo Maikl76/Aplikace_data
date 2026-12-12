@@ -170,7 +170,12 @@ def team_report_preview(request, pk):
         return render(request, "reports/web_preview.html", {
             "report": report, "obsah": mark_safe(team.render_web(report, viewer=request.user)),  # noqa: S308
             "back_url": reverse("team_report_detail", args=[report.pk])})
-    return HttpResponse(team.render_html(report, viewer=request.user))
+    html = team.render_html(report, viewer=request.user)
+    if request.GET.get("okno"):
+        # samostatné okno (ne náhled ve skladateli): lišta Zpět a tisk / uložení jako PDF
+        html = services.screen_html(html, back_url=reverse("team_report_detail", args=[report.pk]),
+                                    back_label="Zpět na stránku zprávy")
+    return HttpResponse(html)
 
 
 @login_required

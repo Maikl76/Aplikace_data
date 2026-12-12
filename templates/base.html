@@ -102,7 +102,7 @@
       </div>
       {% endif %}
     </nav>
-    <div class="p-3 border-t space-y-1" style="border-color: var(--border)">
+    <div class="sidebar-dole p-3 border-t space-y-1" style="border-color: var(--border)">
       <a href="{% url 'remark_new' %}?stranka={{ request.get_full_path|urlencode }}" class="nav-link" title="Co vám na téhle stránce nesedí? Správce připomínky sbírá.">{% icon "edit" %}<span>Připomínka</span></a>
       <button type="button" class="nav-link w-full" onclick="prepnoutRezim()">
         <span class="rezim-tmavy contents">{% icon "moon" %}<span>Tmavý režim</span></span>

@@ -36,8 +36,8 @@
          title="Jak zprávu uvidí sportovec nebo trenér v portálu – na telefonu, s grafy na dotek">
         {% icon "chart" %}Živá verze</a>
     {% endif %}
-    <a href="{% url 'report_preview' report.pk %}" target="_blank" class="btn btn-primary"
-       title="Výsledky všech testů, grafy, nálezy a doporučení – v podobě pro tisk a předání">
+    <a href="{% url 'report_preview' report.pk %}?okno=1" target="_blank" class="btn btn-primary"
+       title="Výsledky všech testů, grafy, nálezy a doporučení – v podobě pro tisk a předání; odtud jde zprávu vytisknout nebo uložit jako PDF">
       {% icon "file" %}Otevřít celou zprávu</a>
     </div>
   {% else %}

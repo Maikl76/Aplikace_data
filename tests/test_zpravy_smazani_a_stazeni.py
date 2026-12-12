@@ -126,6 +126,34 @@ def test_smazany_koncept_sam_znovu_nevznikne(org):
     assert response.url == reverse("session_detail", args=[d["session"].pk]) + "#zpravy"
 
 
+def test_druhy_koncept_pro_tehoz_ctenare_nevznikne(org):
+    """„Vytvořit zprávu“ podruhé otevře existující zprávu, místo aby založilo další."""
+    lab, client = _user(org, Role.LAB, "laborant")
+    access.grant(lab, reports_release=True)
+    d = _measured_day(org)
+    create = reverse("report_create", args=[d["session"].pk])
+    first = client.post(create, {"pro": "sportovec"})
+    draft = Report.objects.get()
+    assert first.url == reverse("report_detail", args=[draft.pk])
+    # podruhé pro téhož čtenáře: žádný nový koncept, otevře se ten první a řekne proč
+    again = client.post(create, {"pro": "sportovec"}, follow=True)
+    assert Report.objects.count() == 1 and again.redirect_chain[-1][0] == first.url
+    assert f"Koncept pro sportovce k tomuto dni už existuje ({draft.report_number})" \
+        in again.content.decode()
+    # jiný čtenář je jiná zpráva
+    client.post(create, {"pro": "trener"})
+    assert Report.objects.count() == 2
+    # vedle vydané zprávy nový koncept nevznikne – oprava je nová verze
+    services.release(draft, user=lab)
+    after = client.post(create, {"pro": "sportovec"}, follow=True)
+    assert Report.objects.count() == 2 and after.redirect_chain[-1][0] == first.url
+    assert "už byla vydána" in after.content.decode() and "novou verzi" in after.content.decode()
+    # staženou z oběhu nahradí nový koncept
+    Report.objects.filter(pk=draft.pk).update(status=Report.Status.WITHDRAWN)
+    client.post(create, {"pro": "sportovec"})
+    assert Report.objects.count() == 3
+
+
 def test_vydanou_ani_psanou_zpravu_smazat_nejde(org):
     lab, client = _user(org, Role.LAB, "laborant")
     access.grant(lab, reports_release=True)
