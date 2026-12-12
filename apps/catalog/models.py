@@ -1407,3 +1407,148 @@ class ReferenceRule(TimeStampedModel):
         if self.changed_by_name:
             return self.changed_by_name
         return self.changed_by.get_username() if self.changed_by_id else ""
+
+
+# --- nároky sportu -------------------------------------------------------------------
+
+class Ability(CatalogModel):
+    """
+    Schopnost (pohybová kvalita) – co testy měří a co sporty různě potřebují:
+    maximální síla, výbušná síla, vytrvalost, síla a vyváženost ramene… Samotný
+    ukazatel čtenáři zprávy nic neřekne; teprve schopnost dává číslům smysl
+    („výška výskoku“ → výbušná síla nohou). Které schopnosti v kterém sportu
+    rozhodují a čím se měří, říkají nároky sportu (SportDemand).
+    """
+
+    code = models.SlugField("kód", max_length=40)
+    name = models.CharField("název", max_length=120)
+    client_text = models.TextField(
+        "co to je – pro klienta", blank=True,
+        help_text="Jedna věta laicky. Ukáže se ve zprávě u schopnosti.")
+    order = models.PositiveSmallIntegerField("pořadí", default=0)
+    is_active = models.BooleanField("aktivní", default=True)
+
+    class Meta:
+        verbose_name = "schopnost"
+        verbose_name_plural = "schopnosti"
+        ordering = ["order", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "code"],
+                                    name="uniq_ability_code_per_org"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class SportDemand(ReviewedMixin, TimeStampedModel):
+    """
+    Nárok sportu: jedna schopnost, jak moc v tomto sportu (zaměření) rozhoduje, proč
+    a kterými ukazateli se měří. Z nároků sportu zpráva pozná, co je u sportovce
+    silná stránka a kde je rezerva (apps.reports.sport_profile) – a seřadí to
+    podle toho, co je pro sport důležité.
+
+    Nároky jsou know-how pracoviště: navrhnout je může kdokoli s nastavením sportů
+    (nebo aplikace z literatury), platit začnou, až je metodik sportu přijme.
+    """
+
+    class Importance(models.IntegerChoices):
+        KEY = 3, "rozhodující"
+        IMPORTANT = 2, "důležitá"
+        SUPPORTING = 1, "doplňková"
+
+    class Status(models.TextChoices):
+        PROPOSED = "navrh", "návrh"
+        ACTIVE = "plati", "platí"
+        RETIRED = "vyrazeno", "vyřazeno"
+
+    uid = models.UUIDField("identifikátor", default=uuid.uuid4, unique=True, editable=False,
+                           help_text="Stálý klíč pro přenos katalogu mezi počítači.")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, related_name="demands")
+    ability = models.ForeignKey(Ability, verbose_name="schopnost", on_delete=models.PROTECT,
+                                related_name="demands")
+    importance = models.PositiveSmallIntegerField("důležitost", choices=Importance.choices,
+                                                  default=Importance.IMPORTANT)
+    why = models.TextField(
+        "proč na ní ve sportu záleží – pro klienta", blank=True,
+        help_text="Jedna až dvě věty bez čísel: k čemu sportovec schopnost ve hře nebo závodě "
+                  "potřebuje. Ukáže se ve zprávě u silných stránek a rezerv.")
+    note = models.TextField("interní poznámka", blank=True)
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.PROPOSED, db_index=True)
+    proposed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="navrhl",
+                                    on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="+")
+    proposed_by_name = models.CharField("navrhl (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodl",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodl (jméno)", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "nárok sportu"
+        verbose_name_plural = "nároky sportu"
+        ordering = ["sport", "-importance", "ability__order", "ability__name"]
+        constraints = [
+            models.UniqueConstraint(fields=["sport", "ability"], name="uniq_demand_sport_ability"),
+        ]
+
+    def __str__(self):
+        return f"{self.sport} – {self.ability} ({self.get_importance_display()})"
+
+    @property
+    def is_active(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+
+class DemandIndicator(models.Model):
+    """
+    Ukazatel, kterým se schopnost v daném sportu měří, a případně jeho cílové pásmo.
+
+    Cílové pásmo vyplňte jen tam, kde platí pro všechny sportovce sportu (poměry
+    a indexy, dohodnuté hranice). Bez něj se postavení sportovce bere z normy,
+    která pro něj platí (sport, pohlaví, věk, úroveň) – ta se nastavuje u ukazatele.
+    """
+
+    demand = models.ForeignKey(SportDemand, verbose_name="nárok sportu", on_delete=models.CASCADE,
+                               related_name="indicators")
+    metric = models.ForeignKey(MetricDef, verbose_name="ukazatel", on_delete=models.PROTECT,
+                               related_name="demand_indicators")
+    target_low = models.FloatField("cílové pásmo od", null=True, blank=True)
+    target_high = models.FloatField("cílové pásmo do", null=True, blank=True)
+    target_source = models.CharField(
+        "odkud cílové pásmo je", max_length=300, blank=True,
+        help_text="Citace, nebo dohoda pracoviště (kdo a kdy).")
+    order = models.PositiveSmallIntegerField("pořadí", default=0)
+
+    class Meta:
+        verbose_name = "ukazatel nároku sportu"
+        verbose_name_plural = "ukazatele nároků sportu"
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["demand", "metric"], name="uniq_demand_metric"),
+        ]
+
+    def __str__(self):
+        return f"{self.demand.ability} ← {self.metric.name}"
+
+    @property
+    def has_target(self) -> bool:
+        return self.target_low is not None or self.target_high is not None
+
+    @property
+    def target_label(self) -> str:
+        """„0,60–0,80“, „od 35“, „do 1,05“ – v jednotkách ukazatele."""
+        def cz(value):
+            return f"{value:.{self.metric.decimals}f}".replace(".", ",")
+
+        unit = "" if self.metric.unit in ("", "-") else f" {self.metric.unit}"
+        if self.target_low is not None and self.target_high is not None:
+            return f"{cz(self.target_low)}–{cz(self.target_high)}{unit}"
+        if self.target_low is not None:
+            return f"od {cz(self.target_low)}{unit}"
+        if self.target_high is not None:
+            return f"do {cz(self.target_high)}{unit}"
+        return ""

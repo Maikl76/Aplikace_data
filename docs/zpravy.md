@@ -14,6 +14,7 @@ dne má tyto bloky:
 |---|---|---|
 | **Hlavička** (vždy první) | číslo zprávy, sportovec, sport, věk v den měření, datum, podmínky dne | podmínky dne |
 | **Souhrn** | souvislý text – napíše ho model nebo šablona, metodik ho upraví | – |
+| **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md); závěr si diagnostik u konceptu upraví | tabulka schopností; srovnat se sportovci pracoviště tam, kde chybí cílové pásmo i norma |
 | **Výsledky testů** | tabulky všech testů: hodnota, minule, změna proti MDC, norma | jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky |
 | **Vývoj v čase** | srovnání s výchozím měřením, začátkem sezóny, osobním maximem a za 12 měsíců; cíle; grafy | tabulka, cíle, grafy, nejvýš N grafů |
 | **Postava a stranové rozdíly** | postava (změny, strany, složení těla), graf a tabulka asymetrií | postava, graf, tabulka |
@@ -21,7 +22,7 @@ dne má tyto bloky:
 | **Souvislosti mezi metodikami** (povinné, jen když nějaké jsou) | nálezy pravidel, která spojují víc metodik (spiroergometrie, síla, dotazník, genotyp): co se sešlo (metodika, test, ukazatel, hodnota, datum), co z toho plyne, další krok, zdroje; souvislost s genetikou jen pro sportovce a lékaře se souhlasem a vydanou genetickou zprávou – viz [pravidla](pravidla.md#souvislosti-mezi-metodikami) | – |
 | **Doporučení** (povinné) | doporučení z pravidel, komentář diagnostika, plnění minulých doporučení | plnění minulých doporučení |
 | **Souvislost s genetickým vyšetřením** | jen s vydanou genetickou zprávou a souhlasem | – |
-| **Citované zdroje** (vždy) | články, o které se opírají nálezy a souhrn; omezení přenositelnosti | – |
+| **Citované zdroje** (vždy; jen zpráva pro lékaře) | články, o které se opírají nálezy a souhrn; omezení přenositelnosti. Zpráva pro sportovce a trenéra zdroje neuvádí – ani čísla [n] v textu | – |
 | **Doložka** (vždy poslední) | posouzení kontraindikací lékařem, kdo zprávu vydal | – |
 
 Kapitoly se číslují průběžně – vypnutý blok číslo nezabere. Výchozí skladba
@@ -86,6 +87,17 @@ samotné model nikdy nedostane. Když zpráva souvislost s genetikou má, text o
 modelu projde i kontrolou nepřípustných výroků (jedna oprava, pak šablona).
 Zpráva bez souvislostí má fakta beze změny – souhrny dřívějších konceptů
 zůstávají platné.
+
+**Co výsledky znamenají pro sport** dostane model jako `profil_sportu` (jen
+u sportu se schválenými nároky): schopnosti s důležitostí, postavením
+a ukazateli, proč na nich ve sportu záleží, směr tréninku ze schválených
+poznatků z článků a pořadí priorit. Tady model **smí vykládat** – říct, co
+je silná stránka a kde rezerva a co z toho plyne; čísla dál hlídá kontrola
+čísel a dávkování psát nesmí. Podrobně v [naroky-sportu.md](naroky-sportu.md).
+
+**Zdroje.** Odkazy `[n]` a seznam zdrojů má jen zpráva pro lékaře. U zprávy
+pro sportovce a trenéra model články dostane jako podklad, pokyn mu odkazy
+zakazuje, a kdyby je přesto napsal, aplikace je z textu odstraní.
 
 **Souhrn ze starší skladby.** Aplikace si u souhrnu pamatuje, z jaké skladby
 vznikl (jen to, co mění fakta pro model – zapnuté nálezy, doporučení, vývoj,
@@ -394,6 +406,11 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
   druh `blocks.TEAM` s bloky `tym_*`, graf `svg.team_strip_svg`, týmová
   tabulka `analytics.team.team_table(..., until=)`. Skladatel je společný
   (`views.compose_page`).
+- Co to znamená pro váš sport: `apps/reports/sport_profile.py` (profil vůči
+  nárokům sportu, závěr, fakta pro model), blok `naroky`, úprava závěru
+  `Report.conclusion` přes `services.save_edits(conclusion=)`; zdroje jen
+  lékaři `prompts.cites_sources`, `narrative.without_citations`. Viz
+  [naroky-sportu.md](naroky-sportu.md).
 - Úpravy zprávy: `apps/reports/adjust.py` – `Report.adjustments`
   (`{druh: {klíč: záznam}}`, druhy `nalez`, `doporuceni`, `text`, `popis`,
   `ukazatel`; akce `skryt` / `prepsat`), klíč nálezu `finding_key` (pravidlo

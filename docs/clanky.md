@@ -10,6 +10,12 @@ se nedostane nic, co člověk nezařadil.
 |---|---|---|
 | **Pravidlo** | pravidlo, ke kterému je článek připojený, u měření našlo nález | v citovaných zdrojích vždy |
 | **Téma** | článek se vztahuje k ukazateli nebo testu, který se u sportovce měřil | jen když na něj souhrn nebo komentář odkazuje číslem [n] |
+| **Poznatek** | z článku je schválený poznatek pro schopnost, kterou sport sportovce vyžaduje | jako věta v části *Co to znamená pro váš sport* (proč na schopnosti záleží, směr tréninku) – viz [naroky-sportu.md](naroky-sportu.md) |
+
+**Citované zdroje a čísla [n] má jen zpráva pro lékaře** nebo fyzioterapeuta.
+Ve zprávě pro sportovce a trenéra zdroje nejsou: model články dostane jako
+podklad, ale neodkazuje na ně (a kdyby odkaz napsal, aplikace ho odstraní).
+Sportovec a trenér dostanou z literatury schválené poznatky jako věty.
 
 U témat dostane model nejvýš 8 článků. Přednost mají ukazatele, které se
 proti minulému měření změnily víc než o chybu měření (MDC) nebo mají
@@ -25,8 +31,8 @@ ukazují na tytéž články. Nová verze zprávy dostane aktuální výběr.
 Jen to, co ověřil člověk:
 
 - **hlavní zjištění pro praxi** – 1–3 věty, co studie zjistila a co to
-  znamená pro testování nebo trénink (když chybí, použije se interní
-  poznámka kurátora),
+  znamená pro testování nebo trénink (když chybí, model ví jen název
+  článku; interní poznámka kurátora se modelu neposílá – bývá knihovnická),
 - **omezení** – malý vzorek, jiná populace, jen korelace…,
 - **úroveň evidence** a **populace studie** (sport, pohlaví, věk, úroveň, n),
 - zda populace **odpovídá sportovci** (pohlaví, věk v den testování),
@@ -166,6 +172,10 @@ nejsou (starší časopisy, disertace), z PDF – bez dohadovaných DOI.
   zůstane v textu populace. Existujícímu článku vazby nemění.
 - Vazba na ukazatel nebo test z článku dělá kandidáta pro *Navrhnout
   z literatury* u norem a MDC daného ukazatele.
+- K tenisovým článkům je připravený i **návrh nároků sportu a poznatků**
+  (`katalog/naroky/tenis.json`, 8 schopností a 12 poznatků s doslovnou větou
+  z abstraktu). Načte se tlačítkem v *Metodika testování → Nároky sportu →
+  Tenis* jako návrh ke schválení – viz [naroky-sportu.md](naroky-sportu.md).
 - Hlavní zjištění a omezení balík nevyplňuje – doplní je kurátor, nebo
   návrh AI v kroku 3 knihovny. PDF článků v repozitáři nejsou (licence); pro
   interní potřebu je jde nahrát u článku ručně.

@@ -113,7 +113,7 @@ def test_clanek_k_tematu_a_seznam_zdroju(mereni, model):  # noqa: F811
     _article("Jiný ukazatel", metrics=[])
 
     model.reply = VERNY
-    report = services.build_draft(session, user=user)
+    report = services.build_draft(session, user=user, audience=Audience.CLINICIAN)
     sent = model.requests[0]["body"]["messages"][1]["content"]
     assert "Posilování zevních rotátorů" in sent and "Navržený" not in sent
     assert "k měřenému ukazateli: Poměr IR/ER" in sent
@@ -127,6 +127,49 @@ def test_clanek_k_tematu_a_seznam_zdroju(mereni, model):  # noqa: F811
     assert [c["article"] for c in context["citations"]] == [tema]
     html = services.render_html(report)
     assert "[1] Novák J, Svoboda K" in html
+
+
+def test_zdroje_jen_ve_zprave_pro_lekare(mereni, model):  # noqa: F811
+    """
+    Sportovec ani trenér zdroje nepotřebují: článek zůstává podkladem pro model, ale čísla
+    [n] ani seznam zdrojů ve zprávě nejsou – ani když je model přesto napíše.
+    """
+    user, session = mereni
+    tema = _article("IR/ER a prevence", metrics=["ir_er_ratio"], evidence_level="meta",
+                    key_finding="Posilování zevních rotátorů zlepšilo poměr IR/ER.")
+    for audience in (Audience.ATHLETE, Audience.COACH):
+        model.requests.clear()
+        model.reply = VERNY + " Pomáhá posilování zevních rotátorů [1]."
+        report = services.build_draft(session, user=user, audience=audience)
+        system, sent = (m["content"] for m in model.requests[0]["body"]["messages"][:2])
+        assert "Posilování zevních rotátorů" in sent          # podklad model dostal
+        assert "Na studie ani jiné zdroje neodkazuj" in system
+        assert "[1]" not in report.summary and "rotátorů." in report.summary
+        assert report.literature == [tema.pk]                 # čísla drží pro verzi lékaře
+        context = services.report_context(report)
+        assert context["citations"] == [] and context["population_warnings"] == []
+        html = services.render_html(report)
+        assert "Novák J, Svoboda K" not in html and "Citované zdroje" not in html
+
+    # návrh doporučení: stejné pravidlo
+    model.reply = "• Posílit zevní rotátory ramene [1]."
+    services.suggest_recommendations(report)
+    report.refresh_from_db()
+    assert "[1]" not in report.custom_note and "Posílit zevní rotátory ramene." in report.custom_note
+    assert ("Na studie ani jiné zdroje neodkazuj"
+            in model.requests[-1]["body"]["messages"][0]["content"])
+
+
+def test_poznamka_knihovnika_neni_hlavni_zjisteni(mereni, model):  # noqa: F811
+    """Článek zařazený bez hlavního zjištění nedá modelu místo něj knihovnickou poznámku."""
+    user, session = mereni
+    _article("Bez zjištění", metrics=["ir_er_ratio"],
+             curator_note="Sborník TS1, s. 12–18; plný text u Nováka.")
+    model.reply = VERNY
+    services.build_draft(session, user=user, audience=Audience.CLINICIAN)
+    sent = model.requests[0]["body"]["messages"][1]["content"]
+    assert "Bez zjištění" in sent and "Sborník TS1" not in sent
+    assert "hlavni_zjisteni" not in sent
 
 
 def test_cisla_zdroju_zustanou_u_konceptu(mereni, model):  # noqa: F811

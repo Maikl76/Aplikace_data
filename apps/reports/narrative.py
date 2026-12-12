@@ -122,15 +122,19 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
             + "\n".join(f"• {f.text} ({f.suppressed_reason})" for f in suppressed)
         )
 
+    if facts.get("profil_sportu"):
+        parts.append("Co výsledky znamenají pro sport – silné stránky, rezervy a priority na další "
+                     "období – je v samostatné části zprávy.")
     parts.append("Úplné výsledky všech testů jsou v tabulkách níže.")
 
     # doporučení z faktů: bez skrytých (úpravy zprávy) a jen když část Doporučení ve zprávě je
     if facts.get("doporuceni_z_pravidel"):
         parts.append("Doporučení jsou uvedena v samostatné části zprávy.")
 
-    # Články k tématům jsou podklad pro model; šablona cituje jen ty k nálezům.
+    # Články k tématům jsou podklad pro model; šablona cituje jen ty k nálezům – a jen
+    # ve zprávě pro lékaře (sportovec a trenér zdroje ve zprávě nemají).
     citations = [c for c in citations if c.get("kind", "pravidlo") == "pravidlo"]
-    if citations:
+    if citations and str(facts.get("ctenar", "")).startswith("lékař"):
         pocet = len(citations)
         parts.append(
             f"Doporučení se opírají o {pocet} "
@@ -266,6 +270,14 @@ def unsupported_in(text: str, allowed: set) -> list[str]:
 # Jazykový model
 # ---------------------------------------------------------------------------
 
+CITATION = re.compile(r"\s*\[\d+(?:\s*[,;–-]\s*\d+)*\]")
+
+
+def without_citations(text: str) -> str:
+    """Text bez odkazů na zdroje [1], [2, 3] – zpráva pro sportovce a trenéra je nemá."""
+    return re.sub(r"[ \t]+([.,;:])", r"\1", CITATION.sub("", text or ""))
+
+
 @dataclass
 class Composition:
     text: str
@@ -309,6 +321,9 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
     for attempt in (1, 2):
         reply = llm.chat(messages, model=model)
         seconds += reply.seconds
+        if not prompts.cites_sources(audience):
+            # kdyby model přesto odkázal na zdroj číslem, ve zprávě by vedlo nikam
+            reply.text = without_citations(reply.text)
         problems = verify_numbers(reply.text, findings, facts)
         # souvislost s genetikou: žádný nepřípustný výrok (stejná kontrola jako genetická zpráva)
         forbidden = souvislosti.forbidden(findings, reply.text)
@@ -408,9 +423,10 @@ def draft_recommendations(report) -> RecommendationDraft:
         {"role": "user", "content":
             "Fakta z testování:\n\n" + json.dumps(facts, ensure_ascii=False, indent=2)},
     ])
+    text = reply.text if prompts.cites_sources(report.audience) else without_citations(reply.text)
     return RecommendationDraft(
-        text=reply.text.strip(), model=reply.model, seconds=reply.seconds,
-        unverified_numbers=verify_numbers(reply.text, findings, facts),
+        text=text.strip(), model=reply.model, seconds=reply.seconds,
+        unverified_numbers=verify_numbers(text, findings, facts),
     )
 
 

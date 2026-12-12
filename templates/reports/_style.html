@@ -73,6 +73,15 @@
     .hlavni { border: 1px solid #c3c2b7; border-radius: 2mm; padding: 3mm 4mm; margin: 4mm 0;
               break-inside: avoid; }
     .hlavni-nadpis { font-weight: 700; font-size: 11pt; margin-bottom: 1.5mm; }
+    /* co to znamená pro sport: čtyři části závěru, každá s barevným okrajem */
+    .zaver { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm 5mm; margin: 2mm 0 4mm; }
+    .zaver-cast { border-left: 3px solid #c3c2b7; padding-left: 3mm; break-inside: avoid; }
+    .zaver-cast.silne { border-left-color: #2f9e5b; }
+    .zaver-cast.rezervy { border-left-color: #fab219; }
+    .zaver-cast.priority { border-left-color: #2a78d6; }
+    .zaver-nadpis { font-weight: 700; margin: 0 0 1mm; }
+    .zaver-cast ul, .zaver-cast ol { margin: 0; padding-left: 5mm; }
+    @media screen and (max-width: 640px) { .zaver { grid-template-columns: 1fr; } }
     .hlavni-polozka { padding-left: 3mm; border-left: 3px solid #2a78d6; margin: 2mm 0; }
     .hlavni-polozka.pozor, .hlavni-polozka.zhorseni { border-left-color: #fab219; }
     .hlavni-polozka.cil, .hlavni-polozka.maximum { border-left-color: #2f9e5b; }

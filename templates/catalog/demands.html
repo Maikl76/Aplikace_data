@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Nároky sportu – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="naroky" %}
+<div class="mb-5">
+  <div class="eyebrow">Metodika testování</div>
+  <h1 class="text-2xl font-semibold">Nároky sportu{% if sport %} – {{ sport.name }}{% endif %}</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Které schopnosti ve sportu rozhodují, jak moc, proč a kterými ukazateli je měříme.
+    Podle toho zpráva sestaví část <strong>„Co to znamená pro váš sport“</strong>: silné stránky, rezervy, priority na další období a co ověřit příště.
+    Bez nároků zpráva jen konstatuje, co se naměřilo. Do zpráv jdou jen <strong>schválené</strong> nároky; vydané zprávy se zpětně nemění.</p>
+</div>
+
+<nav class="card p-3 mb-4" aria-label="Pro koho" data-kontext>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm font-medium">Sport nebo zaměření:</span>
+    {% if not restricted %}<a class="btn btn-sm{% if not sport %} btn-primary{% endif %}" href="{{ url_base }}"{% if not sport %} aria-current="true"{% endif %}>Přehled</a>{% endif %}
+    {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{{ url_base }}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}
+  </div>
+  {% if sport %}<p class="text-xs text-muted mt-2">Nároky platí jen pro <strong>{{ sport.phrase }}</strong>. Schvaluje je metodik sportu{% if deciders %} ({{ deciders|join:", " }}){% endif %} nebo správce.</p>{% endif %}
+</nav>
+
+{% if not sport %}
+  <div class="card overflow-x-auto" id="prehled">
+    <div class="px-4 pt-4 pb-2"><h2 class="card-title">Sporty a zaměření</h2></div>
+    {% if overview %}
+    <table class="table text-sm">
+      <thead><tr><th>Sport nebo zaměření</th><th>Platné nároky</th><th>Návrhy ke schválení</th><th>Část ve zprávě</th><th></th></tr></thead>
+      <tbody>
+        {% for r in overview %}
+          <tr>
+            <td class="font-medium">{{ r.sport.name }}</td>
+            <td>{{ r.active|default:"—" }}</td>
+            <td>{% if r.proposed %}<span class="badge badge-warn">{{ r.proposed }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td>{% if r.active %}<span class="badge badge-good">ano</span>{% else %}<span class="text-muted">ne – zpráva jen konstatuje výsledky</span>{% endif %}</td>
+            <td class="text-right"><a class="link text-xs" href="{{ url_base }}?pro={{ r.sport.pk }}">nároky</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="px-4 pb-4 text-sm text-muted">Pracoviště zatím nemá žádný sport ani zaměření – založte ho v záložce Zaměření a baterie.</p>
+    {% endif %}
+  </div>
+{% else %}
+
+{% steps steps heading="Postup u nároků sportu" may_act=may_edit %}
+
+{% if seed %}
+<section class="card p-4 mb-4" id="podklady" style="border-color: var(--accent)">
+  <h2 class="card-title mb-1">Připravený návrh pro {{ sport.phrase }}</h2>
+  <p class="text-sm max-w-3xl">Aplikace má pro tento sport podklady:
+    {% if seed.demands %}<strong>{{ seed.demands }} schopností</strong> s důležitostí, větou proč a ukazateli{% endif %}{% if seed.demands and seed.insights %} a {% endif %}{% if seed.insights %}<strong>{{ seed.insights }} poznatků z článků</strong> v knihovně, každý s doslovnou větou ze zdroje{% endif %}.
+    Načtou se jako <strong>návrhy</strong> – do zpráv nejde nic, dokud to neschválíte. Cílová pásma podklady neobsahují.</p>
+  <form method="post" class="mt-3">{% csrf_token %}
+    <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="podklady">
+    <button class="btn btn-primary btn-sm" data-jednou="Načítám…">{% icon "download" %}Načíst návrhy z podkladů</button>
+  </form>
+</section>
+{% endif %}
+
+{% if insights.pending or insights.count %}
+  <p class="text-sm mb-4">Poznatky z článků pro {{ sport.phrase }}:
+    {% if insights.count %}<strong>{{ insights.count }}</strong> schválených{% endif %}{% if insights.pending %}{% if insights.count %}, {% endif %}<span class="badge badge-warn">{{ insights.pending }}</span> návrhů čeká{% endif %}
+    – <a class="link" href="{% url 'insight_list' %}?sport={{ sport.pk }}">otevřít poznatky</a>.
+    <span class="text-muted">Schválený poznatek „co ve sportu rozhoduje“ doplní větu proč, když ji tu nevyplníte; „co funguje v tréninku“ dává směr u rezerv.</span></p>
+{% endif %}
+
+<div class="space-y-4" id="naroky">
+  {% for r in rows %}
+    {% with d=r.demand %}
+    <article class="card p-4" id="narok-{{ d.pk }}" data-narok="{{ d.ability.code }}" data-stav="{{ d.status }}"{% if d.status == "navrh" %} style="border-color: var(--warn)"{% endif %}>
+      <div class="flex flex-wrap items-baseline gap-2">
+        <h2 class="card-title">{{ d.ability.name }}</h2>
+        <span class="badge {% if d.status == 'plati' %}badge-good{% elif d.status == 'navrh' %}badge-warn{% endif %}">{{ d.get_status_display }}</span>
+        <span class="text-xs text-muted">{{ d.get_importance_display }}{% if d.decider_label and d.status != "navrh" %} · rozhodl(a) {{ d.decider_label }}{% if d.decided_at %} {{ d.decided_at|date:"j. n. Y" }}{% endif %}{% elif d.proposer_label %} · navrhl(a) {{ d.proposer_label }}{% endif %}</span>
+      </div>
+      {% if d.ability.client_text %}<p class="text-xs text-muted mt-1">{{ d.ability.client_text }}</p>{% endif %}
+
+      {% if may_edit %}
+      <form method="post" class="mt-3 space-y-3">{% csrf_token %}
+        <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="narok" value="{{ d.pk }}">
+        <div class="grid sm:grid-cols-3 gap-3">
+          <label class="block"><span class="text-sm font-medium">Důležitost ve sportu</span>
+            <select name="importance" class="input mt-1 text-sm">{% for value, label in importances %}<option value="{{ value }}"{% if d.importance == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label class="block sm:col-span-2"><span class="text-sm font-medium">Proč na ní v tomto sportu záleží</span> <span class="text-xs text-muted">– věta do zprávy, bez čísel</span>
+            <textarea name="why" rows="3" maxlength="400" class="input mt-1 text-sm" placeholder="Např. Rychlý první krok rozhoduje o tom, zda míč doběhnete.">{{ d.why }}</textarea></label>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="table text-sm">
+            <thead><tr><th>Ukazatel</th><th>Cílové pásmo od</th><th>do</th><th>Odkud pásmo je</th><th>O co se postavení opře</th><th>Odebrat</th></tr></thead>
+            <tbody>
+              {% for i in r.indicators %}
+                <tr>
+                  <td class="font-medium">{{ i.metric.name }}{% if i.metric.unit and i.metric.unit != "-" %} <span class="text-muted font-normal">[{{ i.metric.unit }}]</span>{% endif %}
+                    {% if not i.measured %}<span class="block text-xs font-normal" style="color: var(--warn)">v bateriích sportu se neměří</span>{% endif %}</td>
+                  <td><input type="text" inputmode="decimal" name="od_{{ i.item.pk }}" value="{{ i.item.target_low|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo od – {{ i.metric.name }}"></td>
+                  <td><input type="text" inputmode="decimal" name="do_{{ i.item.pk }}" value="{{ i.item.target_high|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo do – {{ i.metric.name }}"></td>
+                  <td><input type="text" name="zdroj_{{ i.item.pk }}" value="{{ i.item.target_source }}" maxlength="300" class="input text-sm py-1" style="min-width: 13rem" placeholder="citace nebo dohoda pracoviště" aria-label="Odkud je cílové pásmo – {{ i.metric.name }}"></td>
+                  <td class="text-xs"{% if i.basis_kind == "nic" %} style="color: var(--warn)"{% endif %}>{{ i.basis }}</td>
+                  <td><input type="checkbox" name="odebrat_{{ i.item.pk }}" value="1" aria-label="Odebrat ukazatel {{ i.metric.name }}"></td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="6" class="text-sm" style="color: var(--warn)">Schopnost zatím nemá ukazatel – vyberte ho níže. Bez ukazatele ji nejde schválit.</td></tr>
+              {% endfor %}
+              {% if r.indicators|length < max_indicators %}
+              <tr>
+                <td><select name="novy_ukazatel" class="input text-sm py-1" aria-label="Přidat ukazatel">
+                    <option value="">+ přidat ukazatel…</option>
+                    {% if metrics_measured %}<optgroup label="Měří se v bateriích sportu">{% for m in metrics_measured %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                    <optgroup label="Ostatní ukazatele katalogu">{% for m in metrics_other %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
+                  </select></td>
+                <td><input type="text" inputmode="decimal" name="od_novy" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo od – nový ukazatel"></td>
+                <td><input type="text" inputmode="decimal" name="do_novy" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo do – nový ukazatel"></td>
+                <td><input type="text" name="zdroj_novy" maxlength="300" class="input text-sm py-1" style="min-width: 13rem" placeholder="citace nebo dohoda pracoviště" aria-label="Odkud je cílové pásmo – nový ukazatel"></td>
+                <td colspan="2" class="text-xs text-muted">přidá se uložením</td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+        {% if r.insights %}
+          <details class="text-sm">
+            <summary class="cursor-pointer link">schválené poznatky z článků ({{ r.insights|length }})</summary>
+            <ul class="mt-2 space-y-1 text-2">{% for p in r.insights %}<li><span class="badge">{{ p.get_kind_display }}</span> {{ p.client_text }} <span class="text-xs text-muted">– {{ p.article }}{% if not p.sport_id %} · obecný{% endif %}</span></li>{% endfor %}</ul>
+          </details>
+        {% endif %}
+        <label class="block"><span class="text-xs text-2">Interní poznámka (do zprávy nejde)</span>
+          <input type="text" name="note" value="{{ d.note }}" maxlength="1000" class="input mt-1 text-sm py-1"></label>
+        <div class="flex flex-wrap gap-2">
+          {% if d.status == "plati" %}
+            <button type="submit" name="akce" value="ulozit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
+            <button type="submit" name="akce" value="vyradit" class="btn btn-sm" onclick="return confirm('Vyřadit schopnost z nároků sportu? V nových konceptech zpráv už nebude; vydané zprávy se nemění.')">Vyřadit</button>
+          {% else %}
+            <button type="submit" name="akce" value="schvalit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit a schválit</button>
+            <button type="submit" name="akce" value="ulozit" class="btn btn-sm">Jen uložit</button>
+            <button type="submit" name="akce" value="smazat" class="btn btn-sm btn-smazat" onclick="return confirm('Smazat tento {% if d.status == 'navrh' %}návrh{% else %}vyřazený nárok{% endif %}?')">{% icon "trash" %}Smazat</button>
+          {% endif %}
+        </div>
+      </form>
+      {% else %}
+        {% if d.why %}<p class="text-sm mt-2">{{ d.why }}</p>{% endif %}
+        <ul class="text-sm mt-2 space-y-1">
+          {% for i in r.indicators %}<li>{{ i.metric.name }} <span class="text-xs text-muted">– {{ i.basis }}{% if not i.measured %} · v bateriích sportu se neměří{% endif %}</span></li>
+          {% empty %}<li class="text-muted">bez ukazatele</li>{% endfor %}
+        </ul>
+      {% endif %}
+    </article>
+    {% endwith %}
+  {% empty %}
+    <div class="card p-4 text-sm text-muted">{{ sport.name }} zatím nemá žádné nároky – zprávy sportovců proto část „Co to znamená pro váš sport“ nemají.
+      {% if may_edit %}Začněte níže: nechte schopnosti navrhnout podle testů v baterii, nebo je přidejte po jedné.{% else %}Nároky nastavuje metodik sportu nebo správce.{% endif %}</div>
+  {% endfor %}
+</div>
+
+{% if may_edit %}
+<section class="card p-4 mt-4" id="pridat">
+  <h2 class="card-title mb-1">Přidat schopnost</h2>
+  <p class="text-xs text-muted mb-3">Schopnost se přidá jako návrh s ukazateli, které k ní patří a které se v bateriích pro {{ sport.phrase }} měří. Zkontrolujte ji, nastavte důležitost a schvalte.</p>
+  <div class="flex flex-wrap items-end gap-3">
+    {% if missing %}
+    <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+      <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="pridat">
+      <label class="block"><span class="text-xs text-2">Schopnost</span>
+        <select name="ability" class="input mt-1 text-sm" required>{% for a in missing %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select></label>
+      <label class="block"><span class="text-xs text-2">Důležitost</span>
+        <select name="importance" class="input mt-1 text-sm">{% for value, label in importances %}<option value="{{ value }}"{% if value == 2 %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <button class="btn btn-primary btn-sm">{% icon "plus" %}Přidat</button>
+    </form>
+    {% else %}
+      <p class="text-sm text-muted">Všechny schopnosti ze seznamu už {{ sport.name }} má.</p>
+    {% endif %}
+    {% if from_battery %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="navrhnout">
+      <button class="btn btn-sm" title="{% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% icon "list" %}Navrhnout podle baterie ({{ from_battery|length }})</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if from_battery %}<p class="text-xs text-muted mt-2">Podle baterie: {% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %} – schopnosti, jejichž ukazatele se v testech sportu měří.</p>{% endif %}
+</section>
+{% endif %}
+
+<section class="card p-4 mt-4 text-sm" id="jak-to-funguje">
+  <h2 class="card-title mb-2">Jak se z nároků dělá závěr</h2>
+  <ul class="list-disc pl-5 space-y-1 text-2">
+    <li><strong>Postavení ukazatele</strong> se bere proti cílovému pásmu; když ho ukazatel nemá, proti normě, která pro sportovce platí (pod 25. percentilem = pod úrovní, nad 75. = nad úrovní). Bez pásma i normy postavení posoudit nejde.</li>
+    <li><strong>Cílové pásmo</strong> vyplňte tam, kde platí pro všechny sportovce sportu (poměry, indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je lepší norma.</li>
+    <li><strong>Schopnost</strong> je silná stránka, na úrovni, nebo rezerva podle většiny svých ukazatelů. <strong>Priority</strong> jsou rezervy seřazené podle důležitosti – nejvýš tři.</li>
+    <li><strong>Směr tréninku</strong> u priority je jen ze schválených poznatků z článků – bez dávkování; plán sestaví trenér.</li>
+    <li>Závěr si diagnostik u konceptu zprávy může upravit.</li>
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

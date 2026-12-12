@@ -28,7 +28,7 @@ from apps.analytics.services import NormIndex
 from apps.rules import engine, evidence
 from apps.subjects.models import Consent
 
-from . import adjust, blocks, narrative, results, souvislosti, svg
+from . import adjust, blocks, narrative, prompts, results, souvislosti, svg
 from .models import Audience, ModelTrial, Report, ReportDelivery, ReportSeries
 
 logger = logging.getLogger(__name__)
@@ -144,6 +144,10 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     report.composition, report.composition_source = skladba, skladba_podle
     report.summary_skladba = blocks.facts_signature(skladba)
     report.adjustments = adjustments
+    # závěr pro sport, který diagnostik u opravované zprávy upravil, přejde do nové verze
+    # (jako ostatní úpravy; „Sestavit znovu z dat“ ho vrátí k výpočtu)
+    if supersedes is not None and supersedes.conclusion:
+        report.conclusion = supersedes.conclusion
     report.summary_facts = adjust.facts_fingerprint(composition.facts)
     report.input_fingerprint = report.compute_fingerprint(_inputs(session, findings))
     if background:
@@ -430,7 +434,9 @@ def report_context(report) -> dict:
         # úpravy zprávy: skryté nálezy pryč, přeformulované s novým zněním
         findings = adjust.apply_findings(findings, report.adjustments)
         citations = []
-        if session is not None:
+        # zdroje [n] a jejich seznam má jen zpráva pro lékaře; sportovci a trenérovi se
+        # neukazují (článek zůstává podkladem pro model a je dohledatelný v laboratoři)
+        if session is not None and prompts.cites_sources(report.audience):
             citations = evidence.shown_citations(
                 evidence.report_citations(session, findings, frozen=report.literature),
                 report.summary, report.custom_note)
@@ -538,6 +544,15 @@ def report_context(report) -> dict:
         context["asymmetry_svg"] = svg.asymmetry_svg(
             asymmetries[:12], threshold_pct=results.ASYMMETRY_THRESHOLD_PCT)
     context["asymmetries_over"] = sum(r["exceeds_threshold"] for r in asymmetries)
+    # co výsledky znamenají pro sport: vydaná zpráva ze snímku, koncept z dnešních nároků sportu
+    from . import sport_profile
+
+    if report.snapshot:
+        context["sport_profile"] = report.snapshot.get("profil_sportu")
+    else:
+        context["sport_profile"] = sport_profile.for_report(report, sport_profile.build(
+            session, [r for block in context["results"] for r in block["rows"]], asymmetries,
+            group=sport_profile.uses_group(blocks.composition_of(report))))
     # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – až nad hotovými daty
     context["blocks"] = blocks.instances(report, context)
     return context
@@ -578,6 +593,8 @@ def _snapshot(context: dict) -> dict:
                       for c in context["citations"]],
         "population_warnings": list(context["population_warnings"]),
         "genetic_context": context.get("genetic_context"),
+        # profil vůči nárokům sportu a závěr tak, jak šly do zprávy (slovník, už bez objektů)
+        "profil_sportu": context.get("sport_profile"),
         # položky kapitoly Souvislosti mezi metodikami (JSON už jsou)
         "connections": list(context.get("connections") or []),
     }
@@ -821,6 +838,27 @@ def withdraw(report, *, user, reason: str) -> Report:
     return report
 
 
+def _profile_data(context: dict) -> dict | None:
+    """Profil vůči nárokům sportu pro strojově čitelnou přílohu – jak je ve zprávě."""
+    profile = context.get("sport_profile")
+    if not profile or not any(b["blok"] == "naroky" for b in context.get("blocks") or []):
+        return None
+    return {
+        "sport": profile["sport"],
+        "schopnosti": [
+            {"schopnost": row["ability"], "dulezitost": row["importance_label"],
+             "postaveni": row["standing_label"],
+             "ukazatele": [{"ukazatel": i["name"], "kod": i["metric"],
+                            "hodnota": i["value_txt"], "jednotka": i["unit"],
+                            "postaveni": i["words"]} for i in row["indicators"]],
+             "nemereno": row["not_measured"]}
+            for row in profile["abilities"]],
+        "priority": profile["priorities"],
+        "zaver": profile["parts"],
+        "zaver_upravil_diagnostik": bool(profile.get("edited")),
+    }
+
+
 def _machine_readable(report, context: dict | None = None) -> dict:
     """
     Strojově čitelná příloha vedle PDF.
@@ -879,6 +917,8 @@ def _machine_readable(report, context: dict | None = None) -> dict:
             for c in context["citations"]
         ],
         "doporuceni": context["recommendations"],
+        # co výsledky znamenají pro sport (jen když zpráva tu část má)
+        "profil_sportu": _profile_data(context),
         # úpravy diagnostika jen v této zprávě: co, původní a nové znění, důvod, kdo a kdy
         "upravy": adjust.machine_readable(report),
         # skladba zprávy: bloky v pořadí a povinné části skryté s důvodem
@@ -914,8 +954,29 @@ def deliver(report, *, recipient, channel, user, note="") -> ReportDelivery:
     )
 
 
+def _edited_conclusion(report, raw: dict) -> dict:
+    """
+    Závěr pro sport z formuláře – co se má u zprávy uložit.
+
+    Ukládá se jen znění, které se liší od závěru sestaveného z dat. Dokud diagnostik nic
+    nezmění, zůstává závěr „živý“: opravená hodnota, nová norma nebo změna nároků sportu
+    se v konceptu projeví sama. Prázdný slovník = závěr sestavit znovu z dat.
+    """
+    from . import sport_profile
+
+    if not raw or report.is_genetic or not report.session_id:
+        return {}
+    cleaned = sport_profile.clean_parts(raw)
+    profile = sport_profile.build(report.session,
+                                  hidden=adjust.hidden_metrics(report.adjustments),
+                                  group=sport_profile.uses_group(blocks.composition_of(report)))
+    if profile is None or cleaned == sport_profile.clean_parts(profile["parts"]):
+        return {}
+    return cleaned
+
+
 def save_edits(report, *, summary: str, custom_note: str,
-               show_name: bool | None = None) -> list[str]:
+               show_name: bool | None = None, conclusion: dict | None = None) -> list[str]:
     """
     Úpravy textu diagnostikem. Vrací čísla, která v textu nemají oporu
     v datech – jako upozornění. Člověka neblokujeme: může opravit překlep
@@ -923,6 +984,9 @@ def save_edits(report, *, summary: str, custom_note: str,
 
     ``show_name`` (jméno sportovce ve zprávě) se mění jen, když je dáno –
     pohled ho předává jen od uživatelů, kteří jméno smějí vidět.
+
+    ``conclusion`` je závěr pro sport (čtyři části, věta na řádek) – mění se jen, když je
+    dán; prázdný slovník vrátí závěr sestavený z dat.
     """
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
@@ -952,6 +1016,9 @@ def save_edits(report, *, summary: str, custom_note: str,
     if show_name is not None:
         report.show_name = bool(show_name)
         fields.append("show_name")
+    if conclusion is not None:
+        report.conclusion = _edited_conclusion(report, conclusion)
+        fields.append("conclusion")
     report.save(update_fields=fields)
     return narrative.unsupported_numbers(report, summary)
 

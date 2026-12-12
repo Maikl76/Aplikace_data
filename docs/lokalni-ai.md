@@ -113,9 +113,18 @@ Model se neučí sám od sebe. Lépe píše díky tomu, co dostane:
 
 6. **Vědecké články** – v menu *Články*. Model dostane u citovaných
    článků hlavní zjištění pro praxi, omezení, úroveň evidence a populaci
-   studie (ne abstrakt) a smí se o ně opřít jen s odkazem [n]. Články jdou
+   studie (ne abstrakt). Ve zprávě pro lékaře se o ně smí opřít jen s odkazem
+   [n]; ve zprávě pro sportovce a trenéra na zdroje neodkazuje. Články jdou
    ke zprávě přes pravidlo (nález) nebo přes téma (měřený ukazatel či test).
    Podrobně v [clanky.md](clanky.md).
+
+7. **Nároky sportu a poznatky z článků** – má-li sport schválené nároky,
+   dostane model profil sportovce (silné stránky, rezervy, priority, směr
+   tréninku ze schválených poznatků) a smí z něj vykládat, co výsledky
+   znamenají pro sport. Poznatky z článků umí model navrhnout sám
+   (*Články → Poznatky z článků*); každý návrh má doslovnou větu ze zdroje,
+   kterou aplikace ověří, a schvaluje ho metodik sportu. Podrobně
+   v [naroky-sportu.md](naroky-sportu.md).
 
 **Doučení modelu (fine-tuning)** přijde na řadu až se stovkami vydaných
 zpráv. Data se sbírají už teď: u každé zprávy je uložen text od modelu

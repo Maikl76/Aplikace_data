@@ -11,7 +11,10 @@
       u sportovce měřil (model ho dostane jako podklad a cituje, když se o něj opře).
       Model z článku dostane jen <em>hlavní zjištění</em>, <em>omezení</em> a populaci studie.</p>
   </div>
-  {% if can_edit %}<a href="{% url 'article_new' %}" class="btn btn-primary">{% icon "plus" %}Přidat článek</a>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'insight_list' %}" class="btn" data-poznatky>{% icon "list" %}Poznatky z článků{% if insight_pending %} <span class="badge badge-warn" title="Návrhy ke schválení">{{ insight_pending }}</span>{% endif %}</a>
+    {% if can_edit %}<a href="{% url 'article_new' %}" class="btn btn-primary">{% icon "plus" %}Přidat článek</a>{% endif %}
+  </div>
 </div>
 
 {% steps steps heading="Postup knihovny" may_act=can_edit %}

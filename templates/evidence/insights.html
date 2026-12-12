@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Poznatky z článků – FTVS{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <div class="eyebrow">Knihovna literatury</div>
+    <h1 class="text-2xl font-semibold">Poznatky z článků{% if article %} – {{ article }}{% endif %}</h1>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Článek sám do zprávy nejde. Do zprávy jde <strong>poznatek</strong>, který z něj někdo vytáhl a který schválil metodik sportu:
+      <strong>co ve sportu rozhoduje</strong> (věta, proč na schopnosti záleží) a <strong>co funguje v tréninku</strong> (směr tréninku tam, kde má sportovec rezervu).
+      Sportovec a trenér dostanou jen <em>znění pro klienta</em> – bez čísel a bez dávkování; plán sestaví trenér.</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a href="{% url 'article_list' %}" class="btn btn-sm">{% icon "book" %}Články</a>
+    <a href="{% url 'sport_demands' %}{% if filters.sport %}?pro={{ filters.sport.pk }}{% endif %}" class="btn btn-sm">{% icon "activity" %}Nároky sportu</a>
+  </div>
+</div>
+
+<form method="get" class="card p-3 mb-4 flex flex-wrap items-end gap-3" id="filtry">
+  {% if filters.article %}<input type="hidden" name="clanek" value="{{ filters.article }}">{% endif %}
+  <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
+    <select name="sport" class="input mt-1 text-sm" onchange="this.form.submit()">
+      <option value="">všechny moje</option>
+      {% for s in sports %}<option value="{{ s.pk }}"{% if filters.sport and filters.sport.pk == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+      <option value="{{ general_key }}"{% if filters.general %} selected{% endif %}>obecné (všechny sporty)</option>
+    </select></label>
+  <label class="block"><span class="text-xs text-2">Druh</span>
+    <select name="druh" class="input mt-1 text-sm" onchange="this.form.submit()">
+      <option value="">oba</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if filters.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <label class="block"><span class="text-xs text-2">Stav</span>
+    <select name="stav" class="input mt-1 text-sm" onchange="this.form.submit()">
+      {% for value, label in status_filters %}<option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+  <span class="text-xs text-muted pb-2">návrhů {{ totals.navrh }} · schválených {{ totals.schvaleno }} · zamítnutých {{ totals.zamitnuto }}</span>
+  {% if filters.article %}<a href="{% url 'insight_list' %}" class="link text-xs pb-2">všechny články</a>{% endif %}
+  <noscript><button class="btn btn-sm">Filtrovat</button></noscript>
+</form>
+
+{% if may_any %}
+<section class="card p-4 mb-4" id="ai">
+  <h2 class="card-title mb-1">Navrhnout poznatky modelem</h2>
+  {% if llm_enabled and not ai_reason %}
+    <p class="text-xs text-muted mb-3">Model projde zařazené články sportu, které ještě žádný poznatek nemají (nejvýš 10 najednou), a navrhne z každého až čtyři poznatky s doslovnou větou ze zdroje. Aplikace větu v textu článku ověří; co neprojde, zahodí a řekne proč. Nic se neschvaluje samo.</p>
+    <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+      <input type="hidden" name="akce" value="ai">
+      {% if filters.sport %}<input type="hidden" name="sport" value="{{ filters.sport.pk }}">{% endif %}
+      {% if article %}
+        <input type="hidden" name="ai_clanek" value="{{ article.pk }}"><input type="hidden" name="clanek" value="{{ article.pk }}">
+        <span class="text-sm pb-2">Z článku <strong>{{ article }}</strong></span>
+      {% else %}
+        <label class="block"><span class="text-xs text-2">Články pro sport</span>
+          <select name="ai_sport" class="input mt-1 text-sm" required>
+            {% for s, label in waiting %}<option value="{{ s.pk }}"{% if filters.sport and filters.sport.pk == s.pk %} selected{% endif %}>{{ s.name }} – {{ label }}</option>{% endfor %}
+          </select></label>
+      {% endif %}
+      {% if model_choices|length > 1 %}
+        <label class="block"><span class="text-xs text-2">Model</span>
+          <select name="model" class="input mt-1 text-sm">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <button class="btn btn-primary btn-sm" data-jednou="Spouštím…">{% icon "play" %}Navrhnout poznatky</button>
+    </form>
+    {% if article and article.status != "approved" %}<p class="text-xs mt-2" style="color: var(--warn)">Článek ještě není zařazený v knihovně – poznatky jde navrhovat jen ze zařazeného článku.</p>{% endif %}
+  {% else %}
+    <p class="text-xs" style="color: var(--warn)">{{ ai_reason|default:"Jazykový model není zapnutý." }} Poznatky jde zapsat i ručně (níže).</p>
+  {% endif %}
+  {% for run in running %}
+    <p class="text-sm mt-3 flex gap-2" style="color: var(--warn)">{% icon "timer" "w-4 h-4 shrink-0 mt-0.5" %}<span>AI navrhuje poznatky – {{ run.target_label }} – běží <span hx-get="{% url 'insight_ai_state' run.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">chvíli</span>. Stránka se po dokončení obnoví sama; mezitím můžete odejít.</span></p>
+  {% endfor %}
+  {% if runs %}
+    <div class="mt-3 text-sm">
+      {% for run in runs %}
+        <details class="mb-1"{% if forloop.first and run.discarded %} open{% endif %}>
+          <summary class="cursor-pointer"><span class="text-muted">{{ run.created_at|date:"j. n. Y H:i" }}</span> · {{ run.target_label }} · {% if run.status == "chyba" %}<span style="color: var(--bad)">nepodařilo se</span>{% else %}{{ run.summary_text }}{% endif %}</summary>
+          <ul class="text-xs text-2 list-disc pl-5 mt-1 space-y-1">
+            {% for d in run.discarded %}<li>Zahozeno{% if d.text %} „{{ d.text }}“{% endif %} ({{ d.clanek }}): {{ d.duvod }}</li>{% endfor %}
+            {% for n in run.notes %}<li>{{ n.clanek }}: {{ n.text }}</li>{% endfor %}
+            {% if run.error %}<li>{{ run.error }}</li>{% endif %}
+            {% if not run.discarded and not run.notes and not run.error %}<li>Bez poznámek.</li>{% endif %}
+          </ul>
+        </details>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="space-y-4" id="poznatky">
+  {% for r in items %}
+    {% with p=r.insight %}
+    <article class="card p-4" id="poznatek-{{ p.pk }}" data-poznatek="{{ p.pk }}" data-stav="{{ p.status }}"{% if p.status == "navrh" %} style="border-color: var(--warn)"{% endif %}>
+      <div class="flex flex-wrap items-baseline gap-2">
+        <span class="badge badge-accent">{{ p.get_kind_display }}</span>
+        <span class="badge {% if p.status == 'schvaleno' %}badge-good{% elif p.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ p.get_status_display }}</span>
+        <span class="text-xs text-muted">{{ p.get_source_display }}{% if p.ai_model %} ({{ p.ai_model }}){% endif %}{% if p.status != "navrh" and p.decider_label %} · rozhodl(a) {{ p.decider_label }}{% if p.decided_at %} {{ p.decided_at|date:"j. n. Y" }}{% endif %}{% endif %}</span>
+      </div>
+      <p class="text-sm mt-2"><a class="link font-medium" href="{% url 'article_edit' p.article.pk %}">{{ p.article }}</a>
+        {% if r.article_waiting %}<span class="badge badge-warn">článek čeká na zařazení</span>{% elif p.article.status == "rejected" %}<span class="badge badge-bad">článek zamítnut</span>{% endif %}</p>
+      {% if p.quote %}
+        <blockquote class="text-sm text-2 mt-2 pl-3" style="border-left: 3px solid var(--border)">„{{ p.quote }}“
+          <span class="block text-xs mt-1" style="color: var({% if p.quote_verified %}--good{% else %}--warn{% endif %})">{% if p.quote_verified %}věta nalezena v textu článku{% else %}větu se v textu článku nepodařilo najít – ověřte ji v článku{% endif %}</span></blockquote>
+      {% else %}
+        <p class="text-xs mt-2" style="color: var(--warn)">Bez doslovné věty ze zdroje – poznatek nejde v článku snadno dohledat.</p>
+      {% endif %}
+
+      {% if r.may_decide %}
+      <form method="post" class="mt-3 space-y-3">{% csrf_token %}
+        <input type="hidden" name="poznatek" value="{{ p.pk }}">
+        {% if filters.sport %}<input type="hidden" name="sport" value="{{ filters.sport.pk }}">{% elif filters.general %}<input type="hidden" name="sport" value="{{ general_key }}">{% endif %}
+        <input type="hidden" name="stav" value="{{ filters.status }}"><input type="hidden" name="druh" value="{{ filters.kind }}">{% if filters.article %}<input type="hidden" name="clanek" value="{{ filters.article }}">{% endif %}
+        <div class="grid md:grid-cols-3 gap-3">
+          <label class="block"><span class="text-xs text-2">Druh</span>
+            <select name="kind" class="input mt-1 text-sm">{% for value, label in kinds %}<option value="{{ value }}"{% if p.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
+            <select name="poznatek_sport" class="input mt-1 text-sm">
+              {% if may_general or not p.sport_id %}<option value=""{% if not p.sport_id %} selected{% endif %}>obecný (všechny sporty)</option>{% endif %}
+              {% for s in decidable %}<option value="{{ s.pk }}"{% if p.sport_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+            </select></label>
+          <label class="block"><span class="text-xs text-2">Schopnost</span>
+            <select name="ability" class="input mt-1 text-sm">
+              {% if not p.ability_id %}<option value="">— vyberte —</option>{% endif %}
+              {% for a in abilities %}<option value="{{ a.pk }}"{% if p.ability_id == a.pk %} selected{% endif %}>{{ a.name }}</option>{% endfor %}
+            </select></label>
+        </div>
+        <label class="block"><span class="text-sm font-medium">Co studie zjistila</span> <span class="text-xs text-muted">– pro laboratoř, s čísly a s tím, kdo ve studii byl</span>
+          <textarea name="statement" rows="2" maxlength="600" class="input mt-1 text-sm">{{ p.statement }}</textarea></label>
+        <label class="block"><span class="text-sm font-medium">Znění pro klienta</span> <span class="text-xs text-muted">– {% if p.is_training %}směr tréninku, když je schopnost rezervou{% else %}proč na schopnosti ve sportu záleží{% endif %}; bez čísel a dávkování</span>
+          <textarea name="client_text" rows="2" maxlength="300" class="input mt-1 text-sm"{% if r.problem %} style="border-color: var(--warn)"{% endif %}>{{ p.client_text }}</textarea>
+          {% if r.problem %}<span class="block text-xs mt-1" style="color: var(--warn)">{{ r.problem }}</span>{% endif %}</label>
+        <details class="text-sm"><summary class="cursor-pointer link">upravit doslovnou větu ze zdroje</summary>
+          <textarea name="quote" rows="2" maxlength="1200" class="input mt-2 text-sm">{{ p.quote }}</textarea>
+          <p class="text-xs text-muted mt-1">Přesně jak v článku stojí – aplikace ji po uložení znovu vyhledá v abstraktu nebo v textu PDF.</p></details>
+        <div class="flex flex-wrap items-center gap-2">
+          {% if p.status == "navrh" %}
+            <button type="submit" name="akce" value="schvalit" class="btn btn-primary btn-sm"{% if r.article_waiting and not can_articles %} disabled title="Článek nejdřív zařadí správce nebo metodik s úpravou knihovny"{% endif %}>{% icon "check" %}{% if r.article_waiting %}Schválit a zařadit článek{% else %}Uložit a schválit{% endif %}</button>
+            <button type="submit" name="akce" value="ulozit" class="btn btn-sm">Jen uložit</button>
+            <input type="text" name="reason" maxlength="500" class="input text-sm py-1" style="width: 16rem" placeholder="proč zamítáte (nepovinné)" aria-label="Důvod zamítnutí">
+            <button type="submit" name="akce" value="zamitnout" class="btn btn-sm btn-smazat">{% icon "x" %}Zamítnout</button>
+          {% elif p.status == "schvaleno" %}
+            <button type="submit" name="akce" value="ulozit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
+            <button type="submit" name="akce" value="vratit" class="btn btn-sm" onclick="return confirm('Vrátit poznatek mezi návrhy? Zprávy ho přestanou používat (vydané se nemění).')">{% icon "undo" %}Vrátit mezi návrhy</button>
+          {% else %}
+            {% if p.reason %}<span class="text-xs text-muted">Důvod zamítnutí: {{ p.reason }}</span>{% endif %}
+            <button type="submit" name="akce" value="vratit" class="btn btn-sm">{% icon "undo" %}Vrátit mezi návrhy</button>
+            <button type="submit" name="akce" value="smazat" class="btn btn-sm btn-smazat" onclick="return confirm('Smazat poznatek úplně? Model ho pak může z článku navrhnout znovu.')">{% icon "trash" %}Smazat</button>
+          {% endif %}
+        </div>
+      </form>
+      {% else %}
+        <dl class="text-sm mt-3 space-y-2">
+          <div><dt class="text-xs text-2">Sport · schopnost</dt><dd>{% if p.sport_id %}{{ p.sport.name }}{% else %}obecný{% endif %} · {{ p.ability.name|default:"—" }}</dd></div>
+          <div><dt class="text-xs text-2">Co studie zjistila</dt><dd>{{ p.statement }}</dd></div>
+          <div><dt class="text-xs text-2">Znění pro klienta</dt><dd>{{ p.client_text }}</dd></div>
+        </dl>
+        <p class="text-xs text-muted mt-2">Rozhoduje {% if p.sport_id %}metodik sportu {{ p.sport.name }}{% else %}správce nebo metodik se všemi sporty{% endif %}.</p>
+      {% endif %}
+    </article>
+    {% endwith %}
+  {% empty %}
+    <div class="card p-4 text-sm text-muted">
+      {% if filters.status == "navrh" %}Žádný návrh nečeká.{% else %}Žádný poznatek neodpovídá výběru.{% endif %}
+      {% if may_any %}Poznatky navrhne model z článků sportu (výše), nebo je zapište ručně (níže).{% endif %}
+    </div>
+  {% endfor %}
+</div>
+
+{% if page.has_other_pages %}
+  <nav class="flex items-center gap-2 mt-4 text-sm" aria-label="Stránkování">
+    {% if page.has_previous %}<a class="btn btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}strana={{ page.previous_page_number }}">← předchozí</a>{% endif %}
+    <span class="text-muted">strana {{ page.number }} z {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-sm" href="?{% if query %}{{ query }}&amp;{% endif %}strana={{ page.next_page_number }}">další →</a>{% endif %}
+  </nav>
+{% endif %}
+
+{% if may_any %}
+<details class="card p-4 mt-4" id="pridat">
+  <summary class="cursor-pointer card-title">Zapsat poznatek ručně</summary>
+  <form method="post" class="mt-3 space-y-3">{% csrf_token %}
+    <input type="hidden" name="akce" value="pridat">
+    {% if filters.sport %}<input type="hidden" name="sport" value="{{ filters.sport.pk }}">{% endif %}
+    <div class="grid sm:grid-cols-2 gap-3">
+      <label class="block sm:col-span-2"><span class="text-xs text-2">Článek</span>
+        <select name="article" class="input mt-1 text-sm" required>
+          <option value="">— vyberte článek —</option>
+          {% for a in articles %}<option value="{{ a.pk }}"{% if article and article.pk == a.pk %} selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select></label>
+      <label class="block"><span class="text-xs text-2">Druh</span>
+        <select name="kind" class="input mt-1 text-sm">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
+        <select name="poznatek_sport" class="input mt-1 text-sm">
+          {% for s in decidable %}<option value="{{ s.pk }}"{% if filters.sport and filters.sport.pk == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+          {% if may_general %}<option value="">obecný (všechny sporty)</option>{% endif %}
+        </select></label>
+      <label class="block"><span class="text-xs text-2">Schopnost</span>
+        <select name="ability" class="input mt-1 text-sm" required>
+          <option value="">— vyberte —</option>
+          {% for a in abilities %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}
+        </select></label>
+    </div>
+    <label class="block"><span class="text-sm font-medium">Co studie zjistila</span> <span class="text-xs text-muted">– s čísly a s tím, kdo ve studii byl</span>
+      <textarea name="statement" rows="2" maxlength="600" class="input mt-1 text-sm" required></textarea></label>
+    <label class="block"><span class="text-sm font-medium">Znění pro klienta</span> <span class="text-xs text-muted">– jedna věta, bez čísel a dávkování</span>
+      <textarea name="client_text" rows="2" maxlength="300" class="input mt-1 text-sm" required></textarea></label>
+    <label class="block"><span class="text-sm font-medium">Doslovná věta ze zdroje</span> <span class="text-xs text-muted">– nepovinná; aplikace ji v textu článku vyhledá</span>
+      <textarea name="quote" rows="2" maxlength="1200" class="input mt-1 text-sm"></textarea></label>
+    <button class="btn btn-primary btn-sm">{% icon "plus" %}Zapsat jako návrh</button>
+  </form>
+</details>
+{% endif %}
+{% endblock %}

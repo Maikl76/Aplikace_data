@@ -647,3 +647,49 @@ DSI_RULES = [
         "articles": ["10.3390/sports5040072", "10.3390/sports6040176"],
     },
 ]
+
+
+# Schopnosti (pohybové kvality), které testy měří: (kód, název, věta pro klienta, ukazatele,
+# které se u schopnosti nabídnou při zakládání nároku sportu). Které schopnosti který sport
+# potřebuje a jak moc, říkají nároky sportu – ty jsou know-how pracoviště a tady nejsou.
+ABILITIES = [
+    ("max-sila", "Maximální síla",
+     "Kolik síly dokážete vyvinout, když na rychlosti nezáleží – základ pro všechny rychlé "
+     "a silové pohyby.",
+     ["imtp_peak_force_bm", "imtp_peak_force"]),
+    ("vybusna-sila", "Výbušná síla nohou",
+     "Jak rychle a silně se dokážete odrazit – rozhoduje o výskoku, startu a prvních krocích.",
+     ["cmj_height", "cmj_peak_power_bm", "sj_height"]),
+    ("odrazova-pruznost", "Odrazová pružnost",
+     "Jak dobře svaly a šlachy využijí protipohyb – rychlé odrazy, změny směru a doskoky.",
+     ["cmj_rsi_mod", "eur"]),
+    ("vyuziti-sily", "Využití síly v rychlém pohybu",
+     "Jak velkou část své maximální síly dokážete použít v rychlém pohybu.",
+     ["dsi"]),
+    ("rychlost", "Zrychlení a rychlost",
+     "Jak rychle se rozběhnete na krátkou vzdálenost.",
+     ["sprint_5m", "sprint_10m", "sprint_30m"]),
+    ("vytrvalost", "Vytrvalost",
+     "Jak dobře tělo dodává a využívá kyslík – jak dlouho vydržíte vysoké tempo a jak rychle "
+     "se mezi zátěžemi zotavíte.",
+     ["vo2max", "vt2_power"]),
+    ("anaerobni-vykon", "Krátkodobý maximální výkon",
+     "Maximální práce v řádu sekund až desítek sekund a schopnost ji opakovat.",
+     ["wingate_pmax_th", "wingate_work_th", "wingate_fatigue_index"]),
+    ("rameno", "Síla a vyváženost ramene",
+     "Síla svalů, které ramenem otáčejí, a jejich vzájemný poměr – výkon úderu nebo hodu "
+     "a ochrana ramene.",
+     ["shoulder_ir_torque", "shoulder_er_torque", "ir_er_ratio"]),
+    ("stisk", "Síla stisku",
+     "Síla ruky a předloktí – držení náčiní a přenos síly do něj.",
+     ["grip_strength"]),
+    ("stabilita", "Rovnováha a stabilita",
+     "Jak klidně a jistě stojíte na jedné noze – základ pro změny směru a doskoky.",
+     ["sls_cop_area", "sls_mean_velocity"]),
+    ("slozeni-tela", "Složení těla",
+     "Poměr svalové hmoty a tuku.",
+     ["body_fat_pct", "lean_mass"]),
+    ("specificky-vykon", "Výkon v testu blízkém sportu",
+     "Výsledek testu, který napodobuje výkon přímo ve sportu (úder, hod, podání, čas).",
+     ["serve_speed", "cas_vykonu"]),
+]

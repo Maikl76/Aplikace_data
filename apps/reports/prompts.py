@@ -63,6 +63,31 @@ jak jsou. Pole norma_plati_pro a percentily_plati_pro říkají, s jakou skupino
 srovnává – můžeš to zmínit. Zdroje norem (norma_zdroj, percentily_zdroj) neuváděj, \
 zpráva je má pod tabulkou."""
 
+# Zdroje se ukazují jen ve zprávě pro lékaře (rozhodnutí pracoviště 12/2026): sportovec
+# a trenér dostanou výklad bez odkazů na studie; co studie zjistila, slouží jen jako podklad.
+RULE_SOURCES = """4. Neuváděj žádné zdroje ani studie kromě těch v poli „citace“; odkazuj na \
+ně jejich číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber \
+jen z jejího pole hlavni_zjisteni; když je populace_odpovida false, napiš, \
+že studie byla na jiné populaci."""
+RULE_NO_SOURCES = """4. Na studie ani jiné zdroje neodkazuj: žádná čísla v hranatých závorkách, \
+žádná jména autorů ani názvy časopisů. Co studie zjistila (pole hlavni_zjisteni u citací), \
+smíš použít jen jako podklad věty; když je populace_odpovida false, piš o tom opatrně – \
+jako o zkušenosti z jiné skupiny sportovců."""
+
+# Nároky sportu: tady model smí vykládat – má k tomu podklad, který schválila laboratoř.
+PROFILE_RULES = """16. Pole profil_sportu říká, co výsledky znamenají pro sport sportovce: \
+u každé schopnosti její důležitost ve sportu, postavení (silná stránka, na úrovni, rezerva), \
+ukazatele a proč na ní ve sportu záleží. Tady smíš vykládat: napiš, které schopnosti jsou \
+silnou stránkou a kde je rezerva, dej je do souvislosti mezi sebou i se změnami proti \
+minulému měření a řekni, co z toho plyne pro další období – v pořadí pole priority. \
+Opírej se jen o to, co ve faktech je; schopnost, která v poli není, nehodnoť a postavení \
+„nelze posoudit“ nevykládej.
+17. Směr tréninku uváděj jen z pole smer_treninku u schopnosti a z doporuceni_z_pravidel. \
+Dávkování (počty týdnů, sérií, opakování, zátěže) nepiš – zpráva říká směr, plán sestaví trenér.
+18. Zpráva má zvláštní část „Co to znamená pro váš sport“ se seznamy silných stránek, rezerv \
+a priorit. V souhrnu je neopisuj po položkách – napiš souvislý výklad: celkový obraz sportovce \
+vůči nárokům sportu, co je teď nejdůležitější a proč."""
+
 PERIOD_NOTE = """Tohle je SOUHRN ZA OBDOBÍ přes víc testovacích dnů (pole obdobi: od, do, \
 dny měření, testy), ne zpráva z jednoho dne. Pole klicove_ukazatele má u každého \
 ukazatele první a poslední hodnotu v období, změnu s posouzením proti chybě měření, \
@@ -132,14 +157,37 @@ def examples_for(session, audience: str, *, exclude=None) -> list[Report]:
     return sorted(candidates, key=score, reverse=True)[:MAX_EXAMPLES]
 
 
+def cites_sources(audience: str) -> bool:
+    """Odkazy na zdroje [n] a seznam zdrojů má jen zpráva pro lékaře."""
+    return audience == Audience.CLINICIAN
+
+
+def fixed_rules(audience: str, *, profile: bool = False) -> str:
+    """Pevná pravidla pro čtenáře: zdroje jen lékaři; s nároky sportu smí model vykládat."""
+    rules = FIXED_RULES if cites_sources(audience) else FIXED_RULES.replace(
+        RULE_SOURCES, RULE_NO_SOURCES)
+    return rules + ("\n" + PROFILE_RULES if profile else "")
+
+
+def has_profile(session) -> bool:
+    """Má sport sportovce platné nároky sportu (zpráva pak má profil a model smí vykládat)?"""
+    from apps.catalog.models import SportDemand
+
+    sport_id = session.subject.sport_id if session is not None else None
+    return bool(sport_id) and SportDemand.objects.filter(
+        sport_id=sport_id, status=SportDemand.Status.ACTIVE).exists()
+
+
 def period_system_prompt(organization, audience: str) -> str:
     """Pokyny pro souhrn za období: pevná pravidla, styl čtenáře a poznámka k období."""
-    return "\n\n".join([FIXED_RULES, "Styl a struktura textu:\n" + style_for(organization, audience),
+    return "\n\n".join([fixed_rules(audience),
+                         "Styl a struktura textu:\n" + style_for(organization, audience),
                          PERIOD_NOTE])
 
 
 def system_prompt(session, audience: str, *, exclude_report=None) -> str:
-    parts = [FIXED_RULES, "Styl a struktura textu:\n" + style_for(session.organization, audience)]
+    parts = [fixed_rules(audience, profile=has_profile(session)),
+             "Styl a struktura textu:\n" + style_for(session.organization, audience)]
     examples = examples_for(session, audience, exclude=exclude_report)
     if examples:
         shown = "\n\n".join(f"--- Ukázka {i} ---\n{r.summary.strip()}"
@@ -176,15 +224,27 @@ doporuč konzultaci s lékařem nebo fyzioterapeutem.
 číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber jen z jejího \
 pole hlavni_zjisteni a nic k tomu nepřidávej. Když je populace_odpovida false, \
 napiš, že studie byla na jiné populaci.
-6. Výsledky sportovce uváděj jen čísly, která jsou ve faktech."""
+6. Výsledky sportovce uváděj jen čísly, která jsou ve faktech.
+7. Když fakta obsahují pole profil_sportu (co výsledky znamenají pro sport sportovce), \
+navrhuj doporučení především k jeho prioritám a rezervám a drž se směru z pole \
+smer_treninku u schopnosti."""
+
+RECOMMENDATION_RULE_SOURCES = """5. Neuváděj studie ani zdroje kromě těch v poli „citace“; odkazuj na ně \
+číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber jen z jejího \
+pole hlavni_zjisteni a nic k tomu nepřidávej. Když je populace_odpovida false, \
+napiš, že studie byla na jiné populaci."""
+RECOMMENDATION_RULE_NO_SOURCES = """5. Na studie ani jiné zdroje neodkazuj: žádná čísla v hranatých \
+závorkách, žádná jména autorů. Co studie zjistila (pole hlavni_zjisteni u citací), smíš použít \
+jen jako podklad doporučení a nic k tomu nepřidávej; když je populace_odpovida false, \
+formuluj doporučení opatrně."""
 
 _RECOMMEND_WHAT = """Co navrhovat:
 • Doporučení navrhuj tam, kde k tomu fakta dávají důvod: nálezy, změny přesahující \
 chybu měření, stranové rozdíly nad prahem, postavení vůči normě, vývoj za víc \
 měření, cíl testování a tréninkové období (pole kontext).
 • Kde to jde, opři doporučení o hlavní zjištění citované studie.
-• Konkrétní dávkování (počty týdnů, sérií, opakování) navrhuj jen střídmě; \
-diagnostik ho bude ověřovat.
+• Navrhuj směr tréninku, ne předpis: dávkování (počty týdnů, sérií, opakování, zátěže) \
+neuváděj – plán sestaví trenér.
 Forma: česky, věcně, v odrážkách „•“, nejvýš 8 odrážek, bez úvodu a závěru."""
 
 DEFAULT_RECOMMENDATION_STYLES = {
@@ -195,11 +255,13 @@ DEFAULT_RECOMMENDATION_STYLES = {
     Audience.CLINICIAN: ("Čtenář: lékař nebo fyzioterapeut – zaměř se na stranové rozdíly "
                          "a návaznou péči, tréninkové dávkování vynech.\n"
                          + _RECOMMEND_WHAT.replace(
-                             "• Konkrétní dávkování (počty týdnů, sérií, opakování) navrhuj "
-                             "jen střídmě; diagnostik ho bude ověřovat.\n", "")),
+                             "• Navrhuj směr tréninku, ne předpis: dávkování (počty týdnů, sérií, "
+                             "opakování, zátěže) neuváděj – plán sestaví trenér.\n", "")),
 }
 
 
 def recommendation_prompt(organization, audience: str) -> str:
-    return (RECOMMENDATION_RULES + "\n\nCo a jak navrhovat:\n"
+    rules = RECOMMENDATION_RULES if cites_sources(audience) else RECOMMENDATION_RULES.replace(
+        RECOMMENDATION_RULE_SOURCES, RECOMMENDATION_RULE_NO_SOURCES)
+    return (rules + "\n\nCo a jak navrhovat:\n"
             + style_for(organization, audience, ReportStyle.Kind.RECOMMENDATION))

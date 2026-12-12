@@ -1,0 +1,46 @@
+{% comment %}
+  Co to znamená pro váš sport – závěr ve čtyřech částech (silné stránky, rezervy, priority,
+  co ověřit příště) a tabulka schopností podle nároků sportu. Data: apps.reports.sport_profile.
+{% endcomment %}
+<h2>{{ b.cislo }}. Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
+{% with p=b.data %}
+  {% if p.empty %}
+    {% if p.empty_note %}<p>{{ p.empty_note }}</p>{% endif %}
+  {% else %}
+    <div class="zaver">
+      {% if p.parts.silne %}<div class="zaver-cast silne"><p class="zaver-nadpis">Silné stránky</p>
+        <ul class="doporuceni">{% for t in p.parts.silne %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if p.parts.rezervy %}<div class="zaver-cast rezervy"><p class="zaver-nadpis">Kde je rezerva</p>
+        <ul class="doporuceni">{% for t in p.parts.rezervy %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if p.parts.priority %}<div class="zaver-cast priority"><p class="zaver-nadpis">Priority na další období</p>
+        <ol class="doporuceni">{% for t in p.parts.priority %}<li>{{ t }}</li>{% endfor %}</ol></div>{% endif %}
+      {% if p.parts.priste %}<div class="zaver-cast priste"><p class="zaver-nadpis">Co ověřit příště</p>
+        <ul class="doporuceni">{% for t in p.parts.priste %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+    </div>
+  {% endif %}
+  {% if b.volby.tabulka %}
+    <table class="vysledky schopnosti">
+      <thead><tr><th>Schopnost</th><th>{% if p.is_sport %}Ve sportu{% else %}V zaměření{% endif %}</th><th>Ukazatel</th><th>Hodnota</th><th>Postavení</th></tr></thead>
+      <tbody>
+        {% for r in p.abilities %}
+          {% for i in r.indicators %}
+            <tr>
+              {% if forloop.first %}<td rowspan="{{ r.indicators|length }}" class="klicova">{{ r.ability }}<div class="upresneni">{{ r.standing_label }}</div></td>
+              <td rowspan="{{ r.indicators|length }}">{{ r.importance_label }}</td>{% endif %}
+              <td>{{ i.name }}</td>
+              <td class="cislo">{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</td>
+              <td>{{ i.words }}{% if i.basis %}<div class="upresneni">{{ i.basis }}</div>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td class="klicova">{{ r.ability }}<div class="upresneni">{{ r.standing_label }}</div></td><td>{{ r.importance_label }}</td>
+              <td colspan="3" class="upresneni">v tomto testování se neměřila{% if r.not_measured %} ({{ r.not_measured|join:", " }}){% endif %}</td></tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="vysvetlivka">Schopnosti a jejich důležitost určují nároky {% if p.is_sport %}sportu{% else %}zaměření{% endif %}, které stanovila laboratoř. Postavení se bere proti cílovému pásmu, jinak proti normě pro skupinu sportovce nebo proti sportovcům pracoviště (prostřední polovina skupiny = na úrovni).</p>
+  {% endif %}
+  {% if p.sources %}
+    <p class="vysvetlivka"><strong>Podklady pro důležitost schopností a směr tréninku:</strong> {{ p.sources|join:"; " }}.</p>
+  {% endif %}
+{% endwith %}

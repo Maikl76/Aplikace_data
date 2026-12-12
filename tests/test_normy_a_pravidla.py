@@ -79,11 +79,11 @@ def test_migrace_prevede_normy_na_kody():
     org = Organization.objects.create(name="FTVS", short_name="ftvs")
     metric = MetricDef.objects.get(code="ir_er_ratio").pk
     executor = MigrationExecutor(connection)
-    executor.migrate([("catalog", "0008_vlastni_pristroje")])
+    # stav po návratu vrací sama migrace – i s aplikacemi, které na katalogu závisejí
+    # (jejich pozdější migrace se vrátí s ním)
+    state = executor.migrate([("catalog", "0008_vlastni_pristroje")])
     try:
-        nodes = [n for n in executor.loader.graph.leaf_nodes() if n[0] != "catalog"]
-        OldNorm = (executor.loader.project_state(nodes + [("catalog", "0008_vlastni_pristroje")])
-                   .apps.get_model("catalog", "Norm"))
+        OldNorm = state.apps.get_model("catalog", "Norm")
         OldNorm.objects.create(organization_id=org.pk, metric_id=metric, level="elite",
                                side="Levá", mode="con", mean=1.0, source_citation="x")
         OldNorm.objects.create(organization_id=org.pk, metric_id=metric, level="divná",

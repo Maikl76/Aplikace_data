@@ -709,6 +709,22 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-chip.worse { background: var(--warn-soft); color: var(--warn); }
 .zz-chip.shift { background: var(--accent-soft); color: var(--text); }
 .zz-pokus { font-size: .78rem; color: var(--muted); }
+/* co to znamená pro sport: čtyři části závěru a karty schopností */
+.zz-zaver { display: grid; gap: .7rem; }
+@media (min-width: 640px) { .zz-zaver { grid-template-columns: 1fr 1fr; } }
+.zz-zaver-cast { border-left: 3px solid var(--border-strong); padding: .1rem 0 .1rem .8rem; }
+.zz-zaver-cast.silne { border-left-color: var(--good); }
+.zz-zaver-cast.rezervy { border-left-color: var(--warn); }
+.zz-zaver-cast.priority { border-left-color: var(--accent); }
+.zz-zaver-cast h3 { font-size: .92rem; font-weight: 650; margin: 0 0 .25rem; }
+.zz-zaver-cast ol { list-style: decimal; padding-left: 1.25rem; margin: .4rem 0; }
+.zz-zaver-cast li { font-size: .9rem; }
+.zz-schopnosti { display: grid; gap: .5rem; margin-top: .6rem; }
+.zz-schopnost { border: 1px solid var(--border); border-radius: .8rem; padding: .55rem .75rem; }
+.zz-schopnost-hlava { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .9rem; }
+.zz-schopnost-ukazatel { font-size: .85rem; margin-top: .25rem; }
+.zz-chip.silna { background: var(--good-soft); color: var(--good); }
+.zz-chip.rezerva { background: var(--warn-soft); color: var(--warn); }
 .zz-sum { margin-top: .35rem; }
 .zz-detail > summary { cursor: pointer; font-size: .85rem; color: var(--accent-strong); margin-top: .4rem; }
 .zz-detail p { font-size: .85rem; margin: .4rem 0 0; }

@@ -9,6 +9,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.catalog.models import (
+    Ability,
     ImportColumn,
     ImportProfile,
     MetricDef,
@@ -18,6 +19,7 @@ from apps.catalog.models import (
     Questionnaire,
 )
 from apps.catalog.seed_data import (
+    ABILITIES,
     BODY_REGIONS,
     DSI_RULES,
     EXAMPLE_RULES,
@@ -59,6 +61,12 @@ class Command(BaseCommand):
             )
             if is_new or not only_missing:
                 created.add(code)
+
+        # Schopnosti (nároky sportu): jen seznam – nároky sportů jsou know-how pracoviště.
+        for order, (code, name, text, _metrics) in enumerate(ABILITIES, start=1):
+            getattr(Ability.objects, save)(
+                organization=None, code=code,
+                defaults={"name": name, "client_text": text, "order": order * 10})
 
         # Oblast těla (postava) jen nové metrice – stávajícím ji doplnila migrace
         # a správce ji mohl vědomě změnit nebo smazat.

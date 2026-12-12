@@ -73,6 +73,12 @@ def _genetics(user):
     return setup_steps(user)
 
 
+def _demands(user):
+    from apps.catalog.demands import overview_steps
+
+    return overview_steps(user)
+
+
 def _sets_up(user) -> bool:
     return access.can(user, "settings_sports") or access.can(user, "settings_tests")
 
@@ -96,6 +102,8 @@ SECTIONS = (
     Section("normy", "Normy", "norms_settings", _sets_up, _norms, skip=("Pravidla",)),
     Section("pravidla", "Pravidla", "rules_settings",
             lambda u: access.can(u, "settings_sports"), _rules),
+    Section("naroky", "Nároky sportu", "sport_demands",
+            lambda u: access.can(u, "settings_sports"), _demands),
     Section("dotazniky", "Dotazníky", "questionnaires_settings",
             lambda u: access.can(u, "settings_sports"), _questionnaires),
     Section("genetika", "Genetika", "genetics_home", _genetics_allowed, _genetics),
@@ -167,6 +175,13 @@ WHY = {
                             "cituje.",
     ("pravidla", "Zkouška na datech"): "Zkouška ukáže, u kterých dnů pravidlo sedí a proč "
                                        "jinde ne – dřív, než se dostane do zpráv.",
+    ("naroky", "Nároky sportu"): "Bez nároků sportu zpráva jen konstatuje, co se naměřilo; "
+                                 "s nimi řekne, co je silná stránka, kde je rezerva a čemu "
+                                 "se věnovat.",
+    ("naroky", "Návrhy nároků"): "Do zpráv jdou jen schválené nároky – návrh čeká na "
+                                 "metodika sportu.",
+    ("naroky", "Poznatky z článků"): "Schválený poznatek dá zprávě větu, proč na schopnosti "
+                                     "záleží, a směr tréninku tam, kde má sportovec rezervu.",
     ("dotazniky", "Dotazníky"): "Dotazník zachytí to, co přístroj nezměří – únavu, spánek, "
                                 "vnímané úsilí.",
     ("dotazniky", "Otázky"): "Neúplná otázka se sportovci neukáže správně a odpověď se nedá "

@@ -11,7 +11,8 @@ věci:
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
   dotazníky, pravidla interních referencí sportu, šablony zpráv, popisy pro
-  klienta u testů v bateriích sportu); nastavení testů (testy, ukazatele, MDC,
+  klienta u testů v bateriích sportu, nároky sportu a poznatky z článků
+  pro sport); nastavení testů (testy, ukazatele, MDC,
   popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
@@ -83,6 +84,14 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 | testy, ukazatele, MDC, přístroje | ano | ne | ano (své metodiky) | ne |
 | exporty | ano | ne | ano | ne |
 | knihovna článků (úpravy) | ano | ne | ano | ne |
+
+**Nároky sportu a poznatky z článků:** nároky sportu (Metodika testování →
+Nároky sportu) mění a schvaluje metodik toho sportu (sport v rozsahu účtu
+a nastavení sportů) nebo správce. Poznatek z článku pro sport schvaluje
+stejný metodik – i bez oprávnění k úpravám knihovny článků; obecný poznatek
+(pro všechny sporty) správce nebo metodik se všemi sporty. Zařadit navržený
+článek při schválení poznatku smí jen účet s úpravami knihovny. Číst smí
+každý z laboratoře. Viz *docs/naroky-sportu.md*.
 
 **MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
 toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;

@@ -156,6 +156,13 @@ def settings_sections(user) -> list[dict]:
     articles = Article.objects.filter(status=Article.Status.APPROVED).count()
     remarks = Remark.objects.filter(organization=org, status=Remark.Status.OPEN).count()
     genetics = [g for g in genetics_steps(user) if not g.get("optional")]
+    from apps.catalog.models import SportDemand
+    from apps.evidence import insights
+
+    demand_sports = (SportDemand.objects.filter(sport__in=[s.pk for s in c["sports"]],
+                                                status=SportDemand.Status.ACTIVE)
+                     .values("sport").distinct().count())
+    insights_pending = insights.counts(user)[insights.Status.PROPOSED]
 
     def section(title, text, *, url="", button="", admin_only=False, later="", links=(), who=""):
         return {"title": title, "text": text, "url": url, "button": button,
@@ -193,6 +200,12 @@ def settings_sections(user) -> list[dict]:
                 url=reverse("norms_settings"), button="Normy",
                 links=[("Pravidla", reverse("rules_settings")),
                        ("Interní reference", reverse("reference_settings"))]),
+        section("Nároky sportu",
+                f"{demand_sports} z {len(c['sports'])} sportů a zaměření má schválené nároky – "
+                "zprávy jejich sportovců říkají, co výsledky znamenají pro sport (silné stránky, "
+                f"rezervy, priority). Poznatků z článků čeká na schválení: {insights_pending}.",
+                url=reverse("sport_demands"), button="Nároky sportu",
+                links=[("Poznatky z článků", reverse("insight_list"))]),
         section("Dotazníky",
                 f"{questionnaires} dotazníků: RPE po testu, dotazník genetiky, vlastní dotazníky "
                 "k testovacímu dni.",

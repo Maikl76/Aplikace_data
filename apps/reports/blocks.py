@@ -154,6 +154,16 @@ register(BlockType(
     "Souvislý text o výsledcích – napíše ho model nebo šablona a upravíte ho v konceptu.",
     _t("souhrn"), kinds=ALL))
 register(BlockType(
+    "naroky", "Co to znamená pro váš sport", "Přehled",
+    "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu sportovce "
+    "(Metodika testování → Nároky sportu). Bez platných nároků sportu se část neukáže.",
+    _t("naroky"), mandatory=WITH_REASON, new=True,
+    options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),
+             Option("skupina", "Kde chybí cílové pásmo i norma, srovnat se sportovci pracoviště "
+                               "(interní reference)", default=False,
+                    help="Interní reference není norma – nemá zdroj. Do zprávy jde jen, když "
+                         "to tady zapnete; skupina menší než minimum pracoviště se nepoužije."))))
+register(BlockType(
     "vysledky", "Výsledky testů", "Výsledky",
     "Tabulky všech testů dne: hodnota, minule, změna proti MDC, norma.",
     _t("vysledky"),
@@ -351,8 +361,8 @@ CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skup
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
-    TESTING: ("hlavicka", "souhrn", "vysledky", "vyvoj", "postava", "nalezy", "souvislosti",
-              "doporuceni", "genetika", "citace", "dolozka"),
+    TESTING: ("hlavicka", "souhrn", "naroky", "vysledky", "vyvoj", "postava", "nalezy",
+              "souvislosti", "doporuceni", "genetika", "citace", "dolozka"),
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
              "obdobi_cile", "obdobi_doporuceni", "dolozka"),
@@ -382,7 +392,7 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
         ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
-            "hlavicka", "hlavni_zpravy", "souhrn", "profil",
+            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky",
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
             ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
             ("postava", {"asymetrie_tabulka": False}),
@@ -390,12 +400,13 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
             "jak_test_probiha",
             "qr", "citace", "dolozka")),
         ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
-            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "pripravenost", "vysledky",
+            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
+            "vysledky",
             "vyvoj", "postava", "skupina", "nalezy", "souvislosti", "doporuceni", "akcni_plan",
             "qr",
             "citace", "dolozka")),
         ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
-            "hlavicka", "souhrn", "nalezy", "souvislosti", "doporuceni",
+            "hlavicka", "souhrn", "nalezy", "souvislosti", "doporuceni", "naroky",
             ("vysledky", {"co_znamenaji": False}), "kvalita",
             "vyvoj", "postava", "pripravenost", "genetika", "citace", "dolozka")),
     ]
@@ -581,6 +592,8 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("findings") or context.get("suppressed"))
     if key == "souvislosti":
         return bool(context.get("connections"))
+    if key == "naroky":
+        return bool(context.get("sport_profile"))
     if key == "doporuceni":
         return bool(context.get("recommendations"))
     if key == "genetika":
@@ -607,7 +620,8 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
-SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava"}
+SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava",
+                   "naroky"}
 
 
 def _data_functions() -> dict:
@@ -618,7 +632,8 @@ def _data_functions() -> dict:
             "skupina": block_data.group_position, "kvalita": block_data.quality,
             "akcni_plan": block_data.action_plan, "jak_test_probiha": block_data.test_descriptions,
             "qr": block_data.qr, "text": block_data.free_text,
-            "tym_rozlozeni": block_data.team_distribution}
+            "tym_rozlozeni": block_data.team_distribution,
+            "naroky": block_data.sport_demands}
 
 
 # proč nový blok v této zprávě nemá obsah – do skladatele
@@ -635,6 +650,8 @@ EMPTY_NOTES = {
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
+    "naroky": "Sport nebo zaměření sportovce nemá platné nároky sportu (Metodika testování → "
+              "Nároky sportu).",
     "souvislosti": "U tohoto dne nesedí žádné pravidlo, které spojuje víc metodik (souvislost "
                    "s genetikou jen ve zprávě pro sportovce nebo lékaře s vydanou genetickou "
                    "zprávou a souhlasem).",
@@ -811,6 +828,8 @@ def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) ->
         drop("nalezy", "nalezy_bez_doporuceni")
     if "souvislosti" not in on:
         drop("souvislosti")
+    if "naroky" not in on:
+        drop("profil_sportu")
     plan = on.get("akcni_plan")
     if "doporuceni" not in on:
         drop("doporuceni_z_pravidel", "doporuceni_z_minula")
@@ -885,6 +904,9 @@ def facts_signature(composition, kind: str = TESTING) -> str:
     # blok nechá otisk konceptů z doby před ním beze změny
     if kind == TESTING and "souvislosti" not in on:
         extra.append("bez_souvislosti")
+    # nároky sportu stejně: otisk mění jen skrytí bloku
+    if kind == TESTING and "naroky" not in on:
+        extra.append("bez_naroku")
     raw = json.dumps([kept, extra], ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 

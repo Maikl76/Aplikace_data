@@ -73,6 +73,16 @@ def build(session, findings, citations, *, audience=None, composition=None,
         "rpe": _rpe(session),
         "citace": [_citation(c, i) for i, c in enumerate(citations, start=1)],
     }
+    # co výsledky znamenají pro sport – jen když sport má platné nároky (fakta a otisk
+    # souhrnu zpráv jiných sportů se nemění)
+    from . import sport_profile
+
+    if profile := sport_profile.build(session, hidden=adjust.hidden_metrics(adjustments),
+                                      group=sport_profile.uses_group(composition)):
+        from . import prompts
+
+        facts["profil_sportu"] = sport_profile.facts(profile,
+                                                     sources=prompts.cites_sources(audience))
     return adjust.filter_facts(blocks.filter_facts(facts, composition, session), adjustments)
 
 
@@ -87,7 +97,9 @@ def _citation(item: dict, index: int) -> dict:
         out["proc_je_tu"] = reason
     if article.evidence_level:
         out["uroven_dukazu"] = article.get_evidence_level_display().lower()
-    if finding := (article.key_finding or article.curator_note).strip():
+    # jen hlavní zjištění, které někdo vyplnil a schválil – interní poznámka kurátora
+    # bývá knihovnická („Sborník…, v PubMedu není“) a modelu by nic neřekla
+    if finding := article.key_finding.strip():
         out["hlavni_zjisteni"] = finding
     if article.limitations.strip():
         out["omezeni"] = article.limitations.strip()

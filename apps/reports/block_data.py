@@ -535,6 +535,13 @@ def action_plan(report, context, volby, *, recommendations_chapter=None) -> dict
             "previous": previous}
 
 
+# --- co to znamená pro sport ---------------------------------------------------------
+
+def sport_demands(report, context, volby) -> dict | None:
+    """Profil vůči nárokům sportu a závěr ve čtyřech částech (apps.reports.sport_profile)."""
+    return context.get("sport_profile") or None
+
+
 # --- jak testy probíhají ------------------------------------------------------------
 
 def test_descriptions(report, context, volby) -> dict | None:

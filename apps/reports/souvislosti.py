@@ -122,6 +122,11 @@ def text_problems(report) -> list[str]:
     recs = adjust.recommendation_items(active, report.adjustments)
     linked = [f for f in findings if is_connection(f) and is_genetic(f)]
     texts = [report.summary, report.custom_note]
+    # závěr pro sport jen ve znění diagnostika – sestavený z dat genetiku neobsahuje
+    from . import sport_profile
+
+    if edited := sport_profile.edited_parts(report):
+        texts.append(sport_profile.parts_text(edited))
     for item in items(linked, recs, []):
         texts += [item["text"], item["doporuceni"]]
     return forbidden(findings, *texts)

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Article
+from .models import Article, Insight
 
 
 @admin.register(Article)
@@ -37,3 +37,17 @@ class ArticleAdmin(admin.ModelAdmin):
     @admin.action(description="Zamítnout")
     def zamitnout(self, request, queryset):
         queryset.update(status=Article.Status.REJECTED)
+
+
+@admin.register(Insight)
+class InsightAdmin(admin.ModelAdmin):
+    """Pohodlněji v Články → Poznatky z článků."""
+
+    list_display = ("client_text_short", "kind", "sport", "ability", "status", "source")
+    list_filter = ("status", "kind", "source", "sport")
+    search_fields = ("statement", "client_text", "quote", "article__title")
+    autocomplete_fields = ["article"]
+
+    @admin.display(description="znění pro klienta")
+    def client_text_short(self, obj):
+        return obj.client_text[:90]

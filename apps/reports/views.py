@@ -115,6 +115,20 @@ def report_period_create(request, subject_pk):
     return redirect("report_detail", pk=report.pk)
 
 
+def _conclusion(request) -> dict | None:
+    """
+    Závěr pro sport z formuláře úprav: None = formulář ho neměl (nemění se),
+    prázdný slovník = sestavit znovu z dat, jinak čtyři části (věta na řádek).
+    """
+    from .sport_profile import PARTS
+
+    if "zaver" not in request.POST:
+        return None
+    if request.POST.get("zaver_znovu"):
+        return {}
+    return {key: request.POST.get(f"zaver_{key}", "") for key, _ in PARTS}
+
+
 @login_required
 def report_detail(request, pk):
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
@@ -122,7 +136,8 @@ def report_detail(request, pk):
     if request.method == "POST" and report.is_editable:
         problems = services.save_edits(report, summary=request.POST.get("summary", ""),
                                        custom_note=request.POST.get("custom_note", ""),
-                                       show_name=_show_name(request))
+                                       show_name=_show_name(request),
+                                       conclusion=_conclusion(request))
         record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code)
         messages.success(request, "Úpravy uloženy.")
         if problems:
@@ -179,6 +194,16 @@ def report_detail(request, pk):
     number_problems = (narrative.verify_numbers(report.summary, *facts_now)
                        if facts_now and report.session_id else [])
     summary_state = services.summary_state(report, facts=facts_now[1] if facts_now else None)
+    # závěr pro sport k úpravě – jen když ho zpráva má (sport má nároky, část je zapnutá)
+    from . import sport_profile
+
+    profile = context.get("sport_profile")
+    if not (report.is_editable and profile
+            and any(b["blok"] == "naroky" for b in context.get("blocks") or [])):
+        profile = None
+    conclusion_problems = (
+        narrative.verify_numbers(sport_profile.parts_text(profile["parts"]), *facts_now)
+        if profile and profile.get("edited") and facts_now else [])
     steps = report_steps(
         report, has_consent=has_consent, number_problems=number_problems,
         text_problems=genetic_problems,
@@ -206,6 +231,15 @@ def report_detail(request, pk):
                      .exclude(pk=report.pk).exclude(status=Report.Status.SUPERSEDED)
                      .order_by("audience") if report.genetic_sample_id else []),
         "can_manage_ai": can_manage_ai(request.user),
+        # závěr pro sport ve formuláři úprav: (klíč, nadpis, věty po řádcích)
+        "conclusion_form": ([(key, label, "\n".join(profile["parts"].get(key) or []))
+                             for key, label in sport_profile.PARTS] if profile else []),
+        "conclusion_problems": conclusion_problems,
+        # co by dnes vyšlo z dat (k porovnání s úpravou diagnostika)
+        "conclusion_computed": ([(label, profile["computed"][key])
+                                 for key, label in sport_profile.PARTS
+                                 if profile["computed"].get(key)]
+                                if profile and profile.get("edited") else []),
         "llm_enabled": llm.is_enabled(),
         "ma_souhlas": Consent.has(report.subject, Consent.Scope.REPORT_HANDOVER),
         "channels": ReportDelivery.Channel.choices,
@@ -414,7 +448,8 @@ def report_suggest(request, pk):
         if "summary" in request.POST:
             services.save_edits(report, summary=request.POST["summary"],
                                 custom_note=request.POST.get("custom_note", ""),
-                                show_name=_show_name(request))
+                                show_name=_show_name(request),
+                                conclusion=_conclusion(request))
         draft = services.suggest_recommendations(report)
     except services.ReportError as exc:
         messages.error(request, f"Návrh se nepodařil: {exc}")
@@ -842,7 +877,8 @@ def report_rewrite(request, pk):
         if "summary" in request.POST and report.is_editable and not report.is_writing:
             services.save_edits(report, summary=request.POST["summary"],
                                 custom_note=request.POST.get("custom_note", ""),
-                                show_name=_show_name(request))
+                                show_name=_show_name(request),
+                                conclusion=_conclusion(request))
         if template:
             services.rebuild_summary(report)
         else:

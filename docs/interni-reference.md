@@ -7,9 +7,10 @@ má přitom vlastní měření stovek sportovců – a právě z nich vznikají
 **interní referenční hodnoty**: pásmo P25–P75 a medián pro skupinu
 sportovců stejného sportu, pohlaví a věku (podle pravidel sportu i úrovně).
 
-Je to orientace laboratoře, ne norma: nemá zdroj, nejde citovat
-a **nikdy nejde do zprávy ani do portálu**. Vidí ji jen laboratoř – na
-kartě sportovce a v týmovém přehledu.
+Je to orientace laboratoře, ne norma: nemá zdroj a nejde citovat. Vidí ji
+laboratoř – na kartě sportovce a v týmovém přehledu. **Do zprávy sama
+nejde**: jen tam, kde to metodik ve skladbě zprávy výslovně zapne (viz
+*Kde se ukazuje*).
 
 ## Co se počítá
 
@@ -120,8 +121,15 @@ dost sportovců.
   skupiny týmu a v popisku každé buňky, kde v pásmu sportovec leží (pásmo
   podle věku v den, kdy byla hodnota naměřena). Barvy buněk dál patří
   srovnání s týmem (z-skóre).
-- **Nikde jinde**: portál sportovce a trenéra, zprávy (text šablony,
-  model i PDF), souhrny za období ani exporty interní reference
+- **Ve zprávě jen na výslovnou volbu metodika** (skladba zprávy nebo šablona):
+  blok *Postavení ve skupině* (souhrn skupiny, nikdy jednotlivci), profil
+  sportovce se srovnáním „se skupinou“ a u části *Co to znamená pro váš
+  sport* volba „srovnat se sportovci pracoviště“ – ta se použije jen
+  u ukazatele, který nemá cílové pásmo ani normu (viz
+  [naroky-sportu.md](naroky-sportu.md)). Skupina pod minimem pracoviště se
+  nepoužije nikde.
+- **Nikde jinde**: bez té volby zprávy (text šablony, model i PDF), portál
+  sportovce a trenéra, souhrny za období ani exporty interní reference
   nedostanou. Spočítaná pásma se ani nepřenášejí s katalogem – s ním
   jdou jen volby pracoviště (zapnuto, z koho, minimum) a pravidla skupin
   (obecná i sportů, podle kódu sportu).

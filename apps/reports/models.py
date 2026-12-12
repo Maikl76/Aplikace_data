@@ -175,6 +175,10 @@ class Report(OrgScopedModel):
     # Nálezy, doporučení a citace, jak byly při vydání. Detail zprávy je
     # ukazuje odsud – ne přepočítané podle dnešních pravidel a knihovny.
     snapshot = models.JSONField("nálezy a citace při vydání", null=True, blank=True)
+    # Závěr „Co to znamená pro váš sport“ tak, jak ho upravil diagnostik: čtyři seznamy vět
+    # (silne, rezervy, priority, priste). Prázdné = závěr se sestavuje z nároků sportu
+    # a z dat zprávy (apps.analytics.sport_profile) a mění se s nimi.
+    conclusion = models.JSONField("závěr pro sport – úpravy diagnostika", default=dict, blank=True)
 
     pdf = models.FileField("PDF", upload_to="reports/%Y/%m/", blank=True)
     data_json = models.FileField("strojově čitelná příloha", upload_to="reports/%Y/%m/",

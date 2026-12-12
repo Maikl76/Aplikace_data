@@ -11,6 +11,9 @@ Do zprávy vede článek dvěma cestami (apps.rules.evidence):
 * přes **téma** – vztahuje se k ukazateli nebo testu, který se u sportovce měřil.
 """
 
+import uuid
+
+from django.conf import settings
 from django.db import models
 
 from apps.core.models import TimeStampedModel
@@ -189,3 +192,146 @@ class Article(TimeStampedModel):
             if self.population_age_max and age > self.population_age_max:
                 return False
         return True
+
+
+class Insight(TimeStampedModel):
+    """
+    Poznatek z článku – jedna věc, kterou studie říká a kterou zpráva smí použít.
+
+    Dva druhy: **co ve sportu rozhoduje** (vztah schopnosti k výkonu v daném sportu –
+    podklad pro nároky sportu a pro větu „proč na tom záleží“) a **co funguje
+    v tréninku** (jaký trénink schopnost rozvíjí – podklad pro směr doporučení).
+
+    Poznatek navrhne model (s doslovnou větou ze zdroje, kterou aplikace ověří) nebo
+    člověk; do zpráv jde až **schválený** – schvaluje metodik sportu, obecný poznatek
+    správce nebo metodik se všemi sporty. Znění pro klienta je bez čísel a bez
+    dávkování: zpráva říká směr, ne předpis.
+    """
+
+    class Kind(models.TextChoices):
+        DEMAND = "naroky", "Co ve sportu rozhoduje"
+        TRAINING = "trenink", "Co funguje v tréninku"
+
+    class Status(models.TextChoices):
+        PROPOSED = "navrh", "návrh"
+        APPROVED = "schvaleno", "schválený"
+        REJECTED = "zamitnuto", "zamítnutý"
+
+    class Source(models.TextChoices):
+        AI = "ai", "návrh modelu"
+        MANUAL = "rucne", "zapsáno ručně"
+        SEED = "podklad", "návrh z podkladů aplikace"
+
+    uid = models.UUIDField("identifikátor", default=uuid.uuid4, unique=True, editable=False,
+                           help_text="Stálý klíč pro přenos katalogu mezi počítači.")
+    article = models.ForeignKey(Article, verbose_name="článek", on_delete=models.CASCADE,
+                                related_name="insights")
+    kind = models.CharField("druh", max_length=10, choices=Kind.choices)
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="insights",
+                              help_text="Prázdné = obecný poznatek pro všechny sporty.")
+    ability = models.ForeignKey("catalog.Ability", verbose_name="schopnost",
+                                on_delete=models.PROTECT, null=True, blank=True,
+                                related_name="insights")
+    statement = models.TextField(
+        "co studie zjistila",
+        help_text="Česky, jednou až dvěma větami; čísla ze studie sem patří. Pro laboratoř "
+                  "a zprávu pro lékaře.")
+    client_text = models.TextField(
+        "znění pro klienta",
+        help_text="U „co ve sportu rozhoduje“: proč na schopnosti ve sportu záleží. "
+                  "U „co funguje“: směr tréninku. Bez čísel a bez dávkování.")
+    quote = models.TextField("doslovná věta ze zdroje", blank=True,
+                             help_text="Přesně jak v článku stojí – podle ní se poznatek ověřuje.")
+    quote_verified = models.BooleanField(
+        "věta nalezena v textu článku", default=False,
+        help_text="Aplikace větu našla v abstraktu nebo v textu PDF (při návrhu a při uložení).")
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.PROPOSED, db_index=True)
+    reason = models.TextField("poznámka k rozhodnutí", blank=True)
+    source = models.CharField("původ", max_length=10, choices=Source.choices,
+                              default=Source.MANUAL)
+    ai_model = models.CharField("model", max_length=120, blank=True)
+    proposed_by_name = models.CharField("navrhl (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodl",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodl (jméno)", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "poznatek z článku"
+        verbose_name_plural = "poznatky z článků"
+        ordering = ["status", "-created_at"]
+        indexes = [models.Index(fields=["status", "kind"])]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.client_text[:60]}"
+
+    @property
+    def is_approved(self) -> bool:
+        return self.status == self.Status.APPROVED
+
+    @property
+    def is_training(self) -> bool:
+        return self.kind == self.Kind.TRAINING
+
+    @property
+    def decider_label(self) -> str:
+        if self.decided_by_name:
+            return self.decided_by_name
+        return self.decided_by.get_username() if self.decided_by_id else ""
+
+
+class InsightRun(TimeStampedModel):
+    """
+    Běh návrhů poznatků pomocí AI (apps.evidence.insight_ai): z jednoho článku, nebo ze
+    zařazených článků sportu, které ještě poznatky nemají. Provozní záznam – co se prošlo,
+    kolik návrhů vzniklo a které se zahodily a proč. S katalogem se nepřenáší.
+    """
+
+    class Status(models.TextChoices):
+        RUNNING = "bezi", "běží"
+        DONE = "hotovo", "hotovo"
+        FAILED = "chyba", "chyba"
+
+    organization = models.ForeignKey("core.Organization", verbose_name="pracoviště",
+                                     on_delete=models.CASCADE, related_name="+")
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="spustil účet",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    article = models.ForeignKey(Article, verbose_name="článek", on_delete=models.SET_NULL,
+                                null=True, blank=True, related_name="+")
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    model = models.CharField("model", max_length=200, blank=True)
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.RUNNING, db_index=True)
+    articles = models.PositiveSmallIntegerField("prošlých článků", default=0)
+    proposed = models.PositiveSmallIntegerField("návrhů", default=0)
+    discarded = models.JSONField("zahozené návrhy", default=list, blank=True,
+                                 help_text="[{\"clanek\", \"text\", \"duvod\"}] – co neprošlo "
+                                           "kontrolou.")
+    notes = models.JSONField("poznámky", default=list, blank=True,
+                             help_text="Po článcích: bez poznatku, chyba modelu…")
+    error = models.TextField("chyba", blank=True)
+    finished_at = models.DateTimeField("dokončeno", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "běh návrhů poznatků"
+        verbose_name_plural = "běhy návrhů poznatků"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Návrhy poznatků {self.created_at:%d.%m.%Y %H:%M} – {self.target_label}"
+
+    @property
+    def target_label(self) -> str:
+        if self.article_id:
+            return f"článek {self.article}"
+        return f"články pro {self.sport.phrase}" if self.sport_id else "články"
+
+    @property
+    def is_running(self) -> bool:
+        return self.status == self.Status.RUNNING

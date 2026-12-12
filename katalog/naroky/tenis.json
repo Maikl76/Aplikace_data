@@ -1,0 +1,206 @@
+{
+  "format": "naroky/1",
+  "popis": "Tenis – návrh nároků sportu a návrhy poznatků z abstraktů sborníku TS1 (první část). Vše je NÁVRH: důležitost, věty „proč“ i poznatky zkontroluje a schválí metodik tenisu. Cílová pásma podklady neobsahují – doplní je metodik, nebo se postavení bere z norem.",
+  "sport": {
+    "code": "tenis",
+    "names": [
+      "Tenis"
+    ]
+  },
+  "naroky": [
+    {
+      "schopnost": "specificky-vykon",
+      "dulezitost": 3,
+      "proc": "Podání je jediný úder, který má hráč celý ve své moci – jeho rychlost je přímo výkon ve hře.",
+      "ukazatele": [
+        "serve_speed"
+      ]
+    },
+    {
+      "schopnost": "rameno",
+      "dulezitost": 3,
+      "proc": "Otočení paže v rameni dává podání většinu rychlosti; svaly, které rameno otáčejí ven, úder brzdí a rameno chrání.",
+      "ukazatele": [
+        "shoulder_ir_torque",
+        "shoulder_er_torque",
+        "ir_er_ratio"
+      ]
+    },
+    {
+      "schopnost": "vybusna-sila",
+      "dulezitost": 3,
+      "proc": "Odraz nohou dodává rychlost podání a rozhoduje o prvním kroku k míči.",
+      "ukazatele": [
+        "cmj_height",
+        "cmj_peak_power_bm"
+      ]
+    },
+    {
+      "schopnost": "max-sila",
+      "dulezitost": 2,
+      "proc": "Síla nohou a trupu je základ, ze kterého vycházejí údery i rychlé starty.",
+      "ukazatele": [
+        "imtp_peak_force_bm",
+        "imtp_peak_force"
+      ]
+    },
+    {
+      "schopnost": "rychlost",
+      "dulezitost": 2,
+      "proc": "Tenis je hra krátkých startů – k většině míčů se běží jen několik kroků.",
+      "ukazatele": [
+        "sprint_5m",
+        "sprint_10m"
+      ]
+    },
+    {
+      "schopnost": "vytrvalost",
+      "dulezitost": 2,
+      "proc": "Zápas může trvat hodiny; vytrvalost rozhoduje o tom, jak rychle se hráč mezi výměnami zotaví.",
+      "ukazatele": [
+        "vo2max"
+      ]
+    },
+    {
+      "schopnost": "odrazova-pruznost",
+      "dulezitost": 1,
+      "proc": "Rychlé odrazy a změny směru mezi údery stojí na pružnosti svalů a šlach.",
+      "ukazatele": [
+        "cmj_rsi_mod"
+      ]
+    },
+    {
+      "schopnost": "stisk",
+      "dulezitost": 1,
+      "proc": "Pevný stisk přenáší sílu úderu do rakety a drží ji při tvrdém kontaktu s míčem.",
+      "ukazatele": [
+        "grip_strength"
+      ]
+    }
+  ],
+  "poznatky": [
+    {
+      "clanek": {
+        "doi": "10.1519/JSC.0000000000002440"
+      },
+      "druh": "naroky",
+      "schopnost": "max-sila",
+      "zjisteni": "U 21 elitních juniorů (12 chlapců, 9 dívek) souvisela nejvyšší rychlost podání s vrcholovou silou v izometrickém tahu (IMTP; r = 0,87). Jde o souvislost, ne o důkaz příčiny.",
+      "pro_klienta": "U elitních juniorů šla větší síla nohou a trupu ruku v ruce s rychlejším podáním.",
+      "citace": "A significant positive correlation was found between peak serve speed and body height (r = 0.80, p < 0.01), IMTP peak force (r = 0.87, p < 0.01), CMJ height (r = 0.77, p ≤ 0.01), and impulse at 300 ms (r = 0.71, p ≤ 0.01)."
+    },
+    {
+      "clanek": {
+        "doi": "10.1519/JSC.0000000000002440"
+      },
+      "druh": "naroky",
+      "schopnost": "vybusna-sila",
+      "zjisteni": "U 21 elitních juniorů souvisela nejvyšší rychlost podání s výškou výskoku s protipohybem (CMJ; r = 0,77). Jde o souvislost, ne o důkaz příčiny.",
+      "pro_klienta": "Vyšší výskok šel u elitních juniorů ruku v ruce s rychlejším podáním – odraz nohou je součástí úderu.",
+      "citace": "A significant positive correlation was found between peak serve speed and body height (r = 0.80, p < 0.01), IMTP peak force (r = 0.87, p < 0.01), CMJ height (r = 0.77, p ≤ 0.01), and impulse at 300 ms (r = 0.71, p ≤ 0.01)."
+    },
+    {
+      "clanek": {
+        "doi": "10.1519/JSC.0000000000002440"
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 21 elitních juniorů souvisela nejvyšší rychlost podání se silou vnitřní i zevní rotace ramene (r = 0,63).",
+      "pro_klienta": "Síla svalů, které otáčejí ramenem, souvisí s rychlostí podání.",
+      "citace": "A significant, strong correlation was found between peak serve speed and impulse at 100 ms (r = 0.58, p ≤ 0.01), impulse at 200 ms (r = 0.64, p ≤ 0.01), internal rotation <90° (r = 0.63, p ≤ 0.01), and external rotation <90° (r = 0.63, p ≤ 0.01)."
+    },
+    {
+      "clanek": {
+        "doi": "10.1177/036354659402200604"
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 40 turnajových hráčů souvisela rychlost podání se silou natažení lokte a s poměrem síly vnitřních a zevních rotátorů ramene při nízké i vysoké rychlosti pohybu.",
+      "pro_klienta": "Rychlost podání souvisí i s tím, jak silné jsou svaly otáčející ramenem dovnitř proti těm, které ho otáčejí ven.",
+      "citace": "Several strength measurements were also related to serve velocity including elbow extension torque production (P < 0.01) and the ratios of internal to external rotational torque production for both low- and high-speed measurements (P < 0.01 concentrically and P < 0.05 eccentrically)."
+    },
+    {
+      "clanek": {
+        "title": "Contributions of upper limb segment rotations during the power serve in tennis",
+        "year": 1995
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 11 výkonnostních hráčů se na rychlosti hlavy rakety při podání nejvíc podílela vnitřní rotace paže v rameni (54,2 %) a ohnutí ruky v zápěstí (31,0 %).",
+      "pro_klienta": "Největší část rychlosti rakety při podání dává otočení paže v rameni dovnitř.",
+      "citace": "The major contributors to the mean linear velocity of the center of the racket head of 31.0 m·s⁻¹ at impact were internal rotation of the upper arm (54.2%), flexion of the hand (31.0%), horizontal flexion and abduction of the upper arm (12.9%), and racket shoulder linear velocity (9.7%)."
+    },
+    {
+      "clanek": {
+        "doi": "10.1016/s1440-2440(03)80009-9"
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 147 elitních juniorů (12–21 let) byla na hrající paži výrazně silnější vnitřní rotace ramene, zevní rotace se mezi pažemi nelišila – na hrající paži tak vzniká relativní nepoměr mezi vnitřními a zevními rotátory.",
+      "pro_klienta": "Tenis posiluje hlavně svaly, které otáčejí ramenem dovnitř; svaly, které rameno brzdí a chrání, za nimi mohou zaostávat – proto sledujeme jejich poměr.",
+      "citace": "These data show specific adaptations in shoulder strength and identify a relative muscular imbalance between the internal and external rotators on the dominant arm of elite junior tennis players."
+    },
+    {
+      "clanek": {
+        "doi": "10.2519/jospt.1999.29.5.275"
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 72 elitních juniorů (12–18 let) se zevní rotátory ramene unavily víc než vnitřní: poměr práce posledních a prvních 10 opakování byl na hrající paži 69,1 % proti 82,9 %.",
+      "pro_klienta": "Svaly, které rameno otáčejí ven a úder brzdí, se unaví dřív než svaly, které ho otáčejí dovnitř.",
+      "citace": "These results indicate significant differences between the fatigue ratios for ER and IR."
+    },
+    {
+      "clanek": {
+        "title": "A total arm strength isokinetic profile of highly skilled tennis players",
+        "year": 1991
+      },
+      "druh": "naroky",
+      "schopnost": "rameno",
+      "zjisteni": "U 22 vysoce výkonnostních hráčů izokineticky měřená síla paže s rychlostí podání nesouvisela – vztah síly ramene a rychlosti podání není ve všech studiích stejný.",
+      "pro_klienta": "Síla ramene sama rychlé podání nezaručí – rozhoduje i technika a práce celého těla.",
+      "citace": "These strength data did not correlate with the speed of a maximal effort tennis serve."
+    },
+    {
+      "clanek": {
+        "doi": "10.1249/mss.0b013e31815c6d61"
+      },
+      "druh": "naroky",
+      "schopnost": "vybusna-sila",
+      "zjisteni": "12 výkonnostních hráčů dosáhlo při podání s odrazem nohou vyšší rychlosti rakety (43,6 a 42,6 m/s) než při podání bez práce nohou (39,4 m/s).",
+      "pro_klienta": "Bez práce nohou je raketa při podání pomalejší – odraz nohou dodává podání rychlost.",
+      "citace": "With no leg drive, players develop lower resultant racket velocities."
+    },
+    {
+      "clanek": {
+        "title": "A three-dimensional cinematographic analysis of the tennis serve",
+        "year": 1986
+      },
+      "druh": "naroky",
+      "schopnost": "vybusna-sila",
+      "zjisteni": "U 8 elitních hráčů odraz nohou zvětšil rozsah smyčky rakety za zády, a tím dráhu, na které raketa před úderem zrychluje (trojrozměrná kinematografie).",
+      "pro_klienta": "Odraz nohou prodlužuje dráhu, na které raketa před úderem zrychluje.",
+      "citace": "This leg drive increased the angular displacement of the loop and therefore provided a greater distance over which the racket could be accelerated for impact."
+    },
+    {
+      "clanek": {
+        "doi": "10.1177/036354658801600112"
+      },
+      "druh": "trenink",
+      "schopnost": "rameno",
+      "zjisteni": "22 univerzitních hráčů trénovalo 6 týdnů izokineticky vnitřní a zevní rotaci ramene; skupina s koncentrickým tréninkem zvýšila sílu i maximální rychlost podání, skupina s excentrickým tréninkem rychlost podání nezvýšila.",
+      "pro_klienta": "Cílené posilování svalů, které otáčejí ramenem dovnitř a ven, může zvýšit sílu ramene i rychlost podání.",
+      "citace": "Functional test analysis shows an increase in maximal serve velocity at a significance level of P less than 0.005 in the concentric training group, with no significant (P greater than 0.01) increases in the eccentric group."
+    },
+    {
+      "clanek": {
+        "doi": "10.1080/24748668.2011.11868556"
+      },
+      "druh": "naroky",
+      "schopnost": "specificky-vykon",
+      "zjisteni": "Profesionálové dělali méně dvojchyb a vyhrávali větší podíl výměn po prvním podání než hráči do 16 a do 12 let (statistiky zápasů mužů i žen).",
+      "pro_klienta": "Podáním se body získávají nejpříměji – lepší hráči po prvním podání vyhrávají víc výměn.",
+      "citace": "Independent of gender, player group differences were noted with professionals serving significantly fewer double faults, winning a significantly greater percentage of points on first serve, and winning significantly more points on second serve return than the Under-16 and Under-12 groups (p < .001)."
+    }
+  ]
+}

@@ -66,7 +66,8 @@ SECTION_RULES = [
     # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své druhy
     # testů, metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
-    (r"^/nastaveni/(pravidla|dotazniky|reference)/", WRITE, "settings_sports"),
+    # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
+    (r"^/nastaveni/(pravidla|dotazniky|reference|naroky)/", WRITE, "settings_sports"),
     # šablony zpráv: sport metodik sportu, obecnou účet se všemi sporty (rozhoduje pohled)
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
     (r"^/sporty/testy/", WRITE, "settings_tests"),
@@ -83,6 +84,9 @@ SECTION_RULES = [
      "reports_release"),
     (r"^/zpravy/tymove/\d+/(vydat|stahnout-z-obehu)/", WRITE, "reports_release"),
     (r"^/zpravy/", WRITE, "reports_draft"),
+    # poznatky z článků schvaluje metodik sportu (i bez úprav knihovny článků); kdo o kterém
+    # rozhoduje, hlídá pohled (apps.evidence.insights.may_decide)
+    (r"^/clanky/poznatky/", WRITE, "settings_sports"),
     (r"^/clanky/", WRITE, "articles"),
 ]
 _COMPILED = [(re.compile(pattern), methods, key) for pattern, methods, key in SECTION_RULES]

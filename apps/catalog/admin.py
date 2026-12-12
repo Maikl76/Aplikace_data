@@ -7,7 +7,9 @@ from django.contrib import admin
 from django.shortcuts import redirect
 
 from .models import (
+    Ability,
     BatteryItem,
+    DemandIndicator,
     DeviceFormat,
     ImportColumn,
     ImportProfile,
@@ -17,6 +19,7 @@ from .models import (
     ProtocolMetric,
     Question,
     Questionnaire,
+    SportDemand,
     TestBattery,
 )
 
@@ -137,3 +140,26 @@ class QuestionnaireAdmin(admin.ModelAdmin):
     list_display = ("name", "code", "organization", "is_active")
     search_fields = ("code", "name")
     inlines = [QuestionInline]
+
+
+@admin.register(Ability)
+class AbilityAdmin(admin.ModelAdmin):
+    list_display = ("name", "code", "order", "is_active", "organization")
+    list_editable = ("order", "is_active")
+    search_fields = ("name", "code")
+
+
+class DemandIndicatorInline(admin.TabularInline):
+    model = DemandIndicator
+    extra = 1
+    autocomplete_fields = ["metric"]
+
+
+@admin.register(SportDemand)
+class SportDemandAdmin(admin.ModelAdmin):
+    """Pohodlněji v Metodika testování → Nároky sportu."""
+
+    list_display = ("sport", "ability", "importance", "status", "decided_by_name")
+    list_filter = ("status", "importance", "sport")
+    autocomplete_fields = ["ability"]
+    inlines = [DemandIndicatorInline]

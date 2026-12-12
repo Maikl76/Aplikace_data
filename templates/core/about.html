@@ -67,6 +67,7 @@
       <li><a href="#import">Import z přístrojů</a></li>
       <li><a href="#tym">Týmový přehled</a></li>
       <li><a href="#zpravy">Zprávy a AI</a></li>
+      <li><a href="#naroky">Nároky sportu a poznatky z článků</a></li>
       <li><a href="#objednavky">Objednávky od klientů</a></li>
       <li><a href="#genetika">Genetika</a></li>
       <li><a href="#katalog">Nastavení</a></li>
@@ -429,6 +430,7 @@
         <li><strong>Koncept vzniká sám:</strong> až jsou všechny testy dne vyplněné – hodnotu má každý ukazatel (u přístroje nebo z importu), vznikne koncept pro trenéra (při sdílení s trenérem), jinak pro sportovce, a čeká ve Zprávách ke kontrole. Vypíná se v Nastavení → Pracoviště a týmy.</li>
         <li>V testovacím dni vyberte, <strong>pro koho</strong> zpráva je (sportovec / trenér / lékař), a <em>Vytvořit zprávu</em> → vznikne <span class="badge badge-accent">koncept</span>. Pro sportovce píše model srozumitelně a motivačně, pro trenéra prakticky k tréninku, pro lékaře odborně a bez tréninkových rad. Další variantu ze stejného dne vytvoříte v detailu zprávy (<em>Další varianty</em>). Zprávu pro lékaře lze vydat jen se souhlasem s předáním zprávy. Pro jeden testovací den a jednoho čtenáře je jedna zpráva: existuje-li už koncept nebo vydaná zpráva, <em>Vytvořit zprávu</em> ji jen otevře.</li>
         <li><strong>Souhrn</strong> napíše {% if llm_enabled %}lokální model{% if llm_model %} ({{ llm_model }}){% endif %}{% else %}šablona (AI je vypnutá){% endif %}. Model dostává jen kódy a čísla, nikdy jméno. Text můžete libovolně opravit; číslo, které není ve výsledcích, aplikace po uložení ohlásí.</li>
+        <li><strong>Co to znamená pro váš sport:</strong> má-li sport sportovce schválené <a class="link" href="#naroky">nároky sportu</a>, zpráva dostane část se silnými stránkami, rezervami, prioritami na další období a tím, co ověřit příště. Závěr se sestaví z výsledků sám; na stránce konceptu ho v kartě <em>Co to znamená pro sport</em> upravíte (věta na řádek) a <em>Sestavit znovu z dat</em> úpravu zahodí. Bez nároků sportu zpráva tuhle část nemá.</li>
         <li><strong>Doporučení z pravidel</strong> vznikají z aktivních pravidel laboratoře. Vlastní doporučení napište do <em>Komentáře diagnostika</em>{% if llm_enabled %}, nebo si nechte navrhnout koncept tlačítkem <em>Navrhnout doporučení (AI)</em>{% endif %}.</li>
         <li>Návrh od AI musíte projít a uložit – do té doby zprávu nejde vydat.</li>
         <li><strong>Skladba zprávy:</strong> z čeho se zpráva skládá a v jakém pořadí, určuje šablona sportu a čtenáře (<em>Metodika testování → Šablony zpráv</em>). U jednoho konceptu to změníte v části <em>Skladba zprávy</em> → <em>Upravit skladbu</em>: části jde přidat, skrýt a přesunout, vedle je náhled. Část bez obsahu (stranové rozdíly, které se neměřily; postava bez ukazatele s místem na těle) se do zprávy nedává.</li>
@@ -465,9 +467,11 @@
       <p>Knihovna je v menu <a class="link" href="{% url 'article_list' %}">Články</a>. Do zpráv a k modelu jde jen <strong>zařazený</strong> článek, a to dvěma cestami:</p>
       <ul>
         <li><strong>Přes pravidlo</strong> – když pravidlo, ke kterému je článek připojený, u měření najde nález. Takový článek je ve zprávě v citovaných zdrojích vždy.</li>
-        <li><strong>Přes téma</strong> – článek se vztahuje k ukazateli nebo testu (např. DSI, CMJ), který se u sportovce měřil. Model ho dostane jako podklad; přednost mají ukazatele se změnou nad chybou měření nebo se stranovým rozdílem, nejvýš 8 článků. Do seznamu zdrojů ve zprávě se dostane, jen když na něj souhrn nebo doporučení odkazuje číslem [n].</li>
+        <li><strong>Přes téma</strong> – článek se vztahuje k ukazateli nebo testu (např. DSI, CMJ), který se u sportovce měřil. Model ho dostane jako podklad; přednost mají ukazatele se změnou nad chybou měření nebo se stranovým rozdílem, nejvýš 8 článků. Do seznamu zdrojů ve zprávě pro lékaře se dostane, jen když na něj souhrn nebo doporučení odkazuje číslem [n].</li>
+        <li><strong>Přes poznatek</strong> – z článku někdo vytáhne <a class="link" href="#naroky">poznatek</a> (proč na schopnosti ve sportu záleží, jaký směr tréninku pomáhá) a metodik sportu ho schválí. Tak se článek dostane i do zprávy pro sportovce a trenéra – jako věta, ne jako citace.</li>
         <li><strong>Články ke genetice:</strong> studie citované v genových kartách se při aktualizaci založí samy jako navržené (štítky <em>genetika</em>, gen, rsID) a připojí ke zdrojům karet; správce je po kontrole zařadí.</li>
       </ul>
+      <p><strong>Zdroje jen ve zprávě pro lékaře:</strong> čísla zdrojů [n] a seznam citovaných zdrojů má jen zpráva pro lékaře nebo fyzioterapeuta. Ve zprávě pro sportovce a trenéra zdroje nejsou – článek zůstává podkladem pro model a v laboratoři je dohledatelný.</p>
       <p>Model z článku dostane jen <strong>hlavní zjištění pro praxi</strong>, <strong>omezení</strong>, úroveň evidence a populaci studie – abstrakt ne. Hlavní zjištění proto pište krátce (1–3 věty) a prakticky. Když populace nesedí (pohlaví, věk v den testování), zpráva upozorní a model to musí uvést.</p>
       <p><strong>Přidání článku:</strong> <em>Přidat článek</em> → vložte DOI nebo PMID → <em>Doplnit údaje</em>. Název, autory, časopis, rok, abstrakt a návrh úrovně evidence doplní aplikace z PubMedu (nebo Crossrefu); potřebuje k tomu internet. Pak doplňte hlavní zjištění, omezení, populaci a témata a článek <em>Zařaďte</em>. Čísla [1], [2]… se u konceptu zprávy nemění, i když mezitím přibudou další články.</p>
       <p><strong>Návrh pomocí AI:</strong> v kroku <em>Co z článku dostane jazykový model</em> nahrajte PDF článku (nebo stačí abstrakt) a <em>Uložit a navrhnout pomocí AI</em>. Model navrhne hlavní zjištění, omezení, úroveň evidence a populaci; návrh se předvyplní do formuláře a <strong>platí až po vaší kontrole a uložení</strong>. Čísla, která v článku nejsou, aplikace vypíše k ověření. PDF jde u článku i uložit (jen pro interní potřebu).
@@ -476,6 +480,32 @@
     </section>
 
     {# ================================================================== #}
+    <section id="naroky" class="card p-5" data-kapitola>
+      <h2>Nároky sportu a poznatky z článků</h2>
+      <p>Samotné výsledky říkají, co se naměřilo. Aby zpráva řekla, <strong>co z toho plyne pro sport</strong>, potřebuje vědět, které schopnosti v daném sportu rozhodují. To jsou <strong>nároky sportu</strong> – nastavuje je metodik sportu (nebo správce) v <a class="link" href="{% url 'sport_demands' %}">Metodika testování → Nároky sportu</a>.</p>
+      <ol>
+        <li><strong>Schopnosti:</strong> vyberte sport a přidejte schopnosti, které vyžaduje (maximální síla, výbušná síla nohou, síla a vyváženost ramene, vytrvalost…). <em>Navrhnout podle baterie</em> je navrhne podle testů, které se ve sportu měří. Pro tenis je připravený návrh – tlačítko <em>Načíst návrhy z podkladů</em>.</li>
+        <li><strong>Důležitost a proč:</strong> u každé schopnosti zvolte, zda je rozhodující, důležitá, nebo doplňková, a napište jednou větou, proč na ní ve sportu záleží (věta jde do zprávy, bez čísel).</li>
+        <li><strong>Ukazatele a cílové pásmo:</strong> schopnost se měří ukazateli z katalogu. Cílové pásmo vyplňte tam, kde platí pro všechny sportovce sportu (poměry, indexy, dohodnuté hranice); jinak se postavení bere z normy, která pro sportovce platí. Bez pásma i normy postavení posoudit nejde – stránka to u ukazatele napíše.</li>
+        <li><strong>Schválení:</strong> do zpráv jdou jen schválené nároky (stav <em>platí</em>). Vydané zprávy se zpětně nemění.</li>
+      </ol>
+      <h3>Jak z toho vznikne závěr</h3>
+      <ul>
+        <li>Ukazatel je <em>nad úrovní</em>, <em>na úrovni</em>, nebo <em>pod úrovní</em>: proti cílovému pásmu, jinak proti normě (pod 25. percentilem pod úrovní, nad 75. nad úrovní).</li>
+        <li>Schopnost je <strong>silná stránka</strong>, <strong>na úrovni</strong>, nebo <strong>rezerva</strong> podle většiny svých ukazatelů. <strong>Priority</strong> jsou rezervy seřazené podle důležitosti ve sportu – nejvýš tři.</li>
+        <li><strong>Co ověřit příště:</strong> zopakovat ukazatele priorit a doplnit testy schopností, které sport vyžaduje a tentokrát se neměřily.</li>
+        <li>Srovnání se sportovci pracoviště (interní reference) se použije jen tehdy, když ho ve skladbě zprávy u této části zapnete – není to norma.</li>
+        <li>Jazykový model dostane profil jako podklad a smí z něj vykládat (co je teď nejdůležitější a proč); čísla a směr tréninku si domýšlet nesmí.</li>
+      </ul>
+      <h3 id="poznatky">Poznatky z článků</h3>
+      <p>Článek sám do zprávy sportovce nejde. Jde do ní <strong>poznatek</strong>, který z článku někdo vytáhl a který schválil metodik sportu – fronta je v <a class="link" href="{% url 'insight_list' %}">Články → Poznatky z článků</a>. Poznatky jsou dvojí:</p>
+      <ul>
+        <li><strong>Co ve sportu rozhoduje</strong> – proč na schopnosti ve sportu záleží. Ukáže se u silných stránek a rezerv, když u nároku sportu nemáte vlastní větu.</li>
+        <li><strong>Co funguje v tréninku</strong> – směr tréninku u schopnosti, která je u sportovce rezervou. Jen směr: <strong>znění pro klienta je bez čísel a bez dávkování</strong>, plán sestaví trenér. Čísla ze studie patří do pole <em>Co studie zjistila</em>.</li>
+      </ul>
+      <p>Poznatek navrhne model z textu článku (<em>Navrhnout poznatky modelem</em>) – ke každému přidá doslovnou větu ze zdroje a aplikace ji v článku ověří; co neprojde kontrolou, zahodí a řekne proč. Poznatek jde zapsat i ručně. O poznatku pro sport rozhoduje metodik toho sportu, o obecném správce nebo metodik se všemi sporty. Schválit jde jen poznatek ze <strong>zařazeného</strong> článku; kdo smí upravovat knihovnu, zařadí článek jedním tlačítkem při schválení poznatku.</p>
+    </section>
+
     <section id="objednavky" class="card p-5" data-kapitola>
       <h2>Objednávky od klientů</h2>
       <p>Klient (sportovec, rodič, nebo trenér za celý tým) si testování objedná sám na veřejné stránce
@@ -772,6 +802,12 @@
         <p>Živá verze je zpráva udělaná pro telefon: karty ukazatelů s vysvětlením, grafy na dotek, nálezy a doporučení – vidí ji sportovec a trenér v portálu a vy ji otevřete tlačítkem <em>Živá verze</em> na stránce zprávy. Tisková podoba (<em>Otevřít celou zprávu</em>) je táž zpráva jako dokument pro tisk, PDF a předání. Obě se při vydání uloží a už se nemění.</p></details>
       <details data-slova="hodnocení textu od AI kvalita souhrnu zpětná vazba modelu ohodnotit" data-cil="zpravy"><summary>Jak ohodnotím text, který napsala AI?</summary>
         <p>U zprávy, jejíž souhrn psal model, je na její stránce karta <em>Jak se modelu text povedl?</em> – označte hodnocení, napište stručně, co vadilo, a dejte <em>Uložit hodnocení</em>. Podle hodnocení správce ladí pokyny pro model (<em>Zprávy</em> → <em>AI zprávy</em>) a vybírá model.</p></details>
+      <details data-slova="zpráva jen konstatuje shrnutí výsledků nic neříká co to znamená pro sport rozvoj sportovce interpretace výklad silné stránky slabiny rezervy priority lepší zpráva" data-cil="naroky zpravy"><summary>Zpráva jen shrnuje, co se naměřilo. Jak dosáhnu toho, aby řekla, co výsledky znamenají pro sport?</summary>
+        <p>Nastavte <em>nároky sportu</em>: <em>Metodika testování → Nároky sportu</em> → vyberte sport → přidejte schopnosti, které sport vyžaduje, jejich důležitost, proč na nich záleží a čím se měří → schvalte je. Zprávy sportovců toho sportu pak mají část <em>Co to znamená pro váš sport</em>: silné stránky, rezervy, priority a co ověřit příště. Aby šlo postavení posoudit, potřebuje ukazatel cílové pásmo nebo normu.</p></details>
+      <details data-slova="závěr silné stránky rezervy priority upravit přepsat co to znamená pro váš sport diagnostik změnit text závěru sestavit znovu z dat" data-cil="zpravy"><summary>Kde upravím závěr „Co to znamená pro váš sport“?</summary>
+        <p>Na stránce konceptu zprávy v kartě <em>Co to znamená pro sport</em>: čtyři pole (silné stránky, kde je rezerva, priority, co ověřit příště), každý řádek je jedna odrážka. Po úpravě platí vaše znění a změna dat ho už nepřepíše; <em>Sestavit znovu z dat</em> úpravu zahodí. Číslo, které není ve výsledcích, karta ohlásí. Celou část jde ve skladbě zprávy skrýt (s důvodem).</p></details>
+      <details data-slova="zdroje citace hranaté závorky seznam literatury chybí ve zprávě pro sportovce trenéra proč nejsou citované zdroje" data-cil="zpravy clanky"><summary>Proč ve zprávě pro sportovce a trenéra nejsou zdroje?</summary>
+        <p>Čísla zdrojů [n] a seznam citovaných zdrojů má jen zpráva pro lékaře nebo fyzioterapeuta. Sportovec a trenér dostanou z článků jen schválené poznatky jako věty (proč na schopnosti záleží, směr tréninku). Článek zůstává podkladem pro model a v laboratoři je dohledatelný.</p></details>
       <h3 class="faq-skupina">Metodika testování</h3>
       <details data-slova="nový sport rekreanti kondice a zdraví založit sport zaměření" data-cil="metodika"><summary>Jak přidám nový sport nebo zaměření?</summary>
         <p><em>Metodika testování</em> → záložka <em>Zaměření a baterie</em> → přidejte sport nebo jiné zaměření (například kondice a zdraví pro rekreanty) a sestavte mu baterii testů. Smí to správce a metodik s nastavením sportů.</p></details>
@@ -802,7 +838,19 @@
       <details data-slova="export CSV tabulka stáhnout data excel" data-cil="tym"><summary>Jak dostanu data do Excelu?</summary>
         <p>V <em>Týmovém přehledu</em> tlačítkem <em>CSV pro Excel</em> – stáhne tabulku skupiny (poslední hodnoty klíčových ukazatelů a změny). Tlačítko vidí účet s oprávněním Exporty. Anonymizovaný export genetiky pro výzkum je zvlášť v Genetice.</p></details>
       <details data-slova="interní referenční hodnoty pásmo vlastní data laboratoře P25 P75 medián" data-cil="reference"><summary>Co jsou interní reference?</summary>
-        <p>Pásmo z vlastních měření laboratoře: 25.–75. percentil a medián pro skupinu sportovců stejného sportu, pohlaví a věku. Je to orientace pro laboratoř tam, kde chybí norma z literatury – nemá zdroj, nejde citovat a nikdy nejde do zprávy ani do portálu. Ukazuje se na kartě sportovce a v Týmovém přehledu; pravidla skupin se nastavují v <em>Metodika testování</em> → <em>Interní reference</em>.</p></details>
+        <p>Pásmo z vlastních měření laboratoře: 25.–75. percentil a medián pro skupinu sportovců stejného sportu, pohlaví a věku. Je to orientace pro laboratoř tam, kde chybí norma z literatury – nemá zdroj a nejde citovat. Ukazuje se na kartě sportovce a v Týmovém přehledu; do zprávy jde jen tam, kde to metodik ve skladbě zprávy výslovně zapne (Postavení ve skupině, profil se skupinou, srovnání v části Co to znamená pro váš sport); pravidla skupin se nastavují v <em>Metodika testování</em> → <em>Interní reference</em>.</p></details>
+      <details data-slova="nároky sportu schopnosti důležitost rozhodující důležitá doplňková profil sportu co sport vyžaduje nastavit navrhnout podle baterie" data-cil="naroky"><summary>Jak nastavím nároky sportu?</summary>
+        <p><em>Metodika testování → Nároky sportu</em> → vyberte sport. <em>Navrhnout podle baterie</em> přidá schopnosti, jejichž ukazatele se ve sportu měří; další přidáte po jedné. U každé zvolte důležitost, napište, proč na ní ve sportu záleží, zkontrolujte ukazatele a dejte <em>Uložit a schválit</em>. Smí to metodik sportu a správce. Do zpráv jdou jen schválené nároky.</p></details>
+      <details data-slova="cílové pásmo od do hranice kdy vyplnit pásmo nebo norma postavení ukazatele" data-cil="naroky normy"><summary>Co je cílové pásmo a kdy ho vyplnit?</summary>
+        <p>Rozmezí, ve kterém má ukazatel u sportovců daného sportu být. Vyplňte ho tam, kde platí pro všechny (poměry a indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je lepší norma – ta se nastavuje v <em>Normách</em>. Cílové pásmo má před normou přednost. Odkud pásmo je (citace, dohoda pracoviště), vidí ve zprávě jen lékař.</p></details>
+      <details data-slova="nelze posoudit postavení chybí norma cílové pásmo schopnost prázdný závěr část nic neříká" data-cil="naroky normy"><summary>U schopnosti je ve zprávě „nelze posoudit“.</summary>
+        <p>Ukazatel schopnosti nemá cílové pásmo ani normu, která by pro sportovce platila. Doplňte pásmo v <em>Nárocích sportu</em>, nebo normu v <em>Normách</em>. Třetí možnost je srovnání se sportovci pracoviště: zapíná se ve skladbě zprávy u části <em>Co to znamená pro váš sport</em> (interní reference není norma, proto jen na vaše rozhodnutí).</p></details>
+      <details data-slova="tenis připravený návrh podklady aplikace načíst profil tenisu poznatky sborník" data-cil="naroky poznatky"><summary>Jak načtu připravený návrh pro tenis?</summary>
+        <p><em>Metodika testování → Nároky sportu</em> → <em>Tenis</em> → <em>Načíst návrhy z podkladů</em>. Načte se 8 schopností s důležitostí, větou proč a ukazateli a poznatky z tenisových článků v knihovně – všechno jako návrh. Zkontrolujte je a schvalte; cílová pásma podklady neobsahují.</p></details>
+      <details data-slova="poznatek z článku co ve sportu rozhoduje co funguje v tréninku jak se článek dostane do zprávy směr tréninku doporučení z literatury" data-cil="poznatky clanky"><summary>Jak se článek dostane do zprávy pro sportovce?</summary>
+        <p>Přes <em>poznatek</em>: <em>Články → Poznatky z článků</em>. Model navrhne z článku poznatky dvou druhů – co ve sportu rozhoduje a co funguje v tréninku – s doslovnou větou ze zdroje; jdou zapsat i ručně. Metodik sportu poznatek zkontroluje, upraví znění pro klienta a schválí. Zpráva ho pak použije u schopnosti, které se týká: jako větu proč, nebo jako směr tréninku tam, kde má sportovec rezervu.</p></details>
+      <details data-slova="poznatek nejde schválit dávkování čísla znění pro klienta týdně sérií opakování článek není zařazený" data-cil="poznatky"><summary>Poznatek nejde schválit.</summary>
+        <p>Nejčastěji je ve <em>znění pro klienta</em> číslo nebo dávkování (kolikrát týdně, kolik sérií) – zpráva má říkat jen směr, plán sestaví trenér; čísla ze studie patří do pole <em>Co studie zjistila</em>. Nebo článek ještě není zařazený v knihovně: zařadí ho správce či metodik s úpravou knihovny (při schválení poznatku jedním tlačítkem). O poznatku pro sport rozhoduje metodik toho sportu, o obecném správce.</p></details>
       <h3 class="faq-skupina">Objednávky</h3>
       <details data-slova="ceník balíčky nabídka testování klienti objednávat sami" data-cil="objednavky"><summary>Jak nastavím nabídku testů a ceny?</summary>
         <p><em>Objednávky</em> → <em>Nabídka a ceny</em>: položky (balíček nebo test), cena za osobu a které testy se po schválení založí. Položka může ukazovat na zaměření z Metodiky testování – pak se měří podle jeho baterie.</p></details>

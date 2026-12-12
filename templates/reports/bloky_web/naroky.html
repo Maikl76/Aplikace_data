@@ -1,0 +1,34 @@
+{% comment %} Živá verze: závěr pro sport jako karty, tabulka schopností sbalená pod odkazem. {% endcomment %}
+<section class="zz-blok zz-naroky">
+  <h2>{{ b.cislo }}. Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
+  {% with p=b.data %}
+    {% if p.empty %}
+      {% if p.empty_note %}<p>{{ p.empty_note }}</p>{% endif %}
+    {% else %}
+      <div class="zz-zaver">
+        {% if p.parts.silne %}<div class="zz-zaver-cast silne"><h3>Silné stránky</h3><ul>{% for t in p.parts.silne %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if p.parts.rezervy %}<div class="zz-zaver-cast rezervy"><h3>Kde je rezerva</h3><ul>{% for t in p.parts.rezervy %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if p.parts.priority %}<div class="zz-zaver-cast priority"><h3>Priority na další období</h3><ol>{% for t in p.parts.priority %}<li>{{ t }}</li>{% endfor %}</ol></div>{% endif %}
+        {% if p.parts.priste %}<div class="zz-zaver-cast priste"><h3>Co ověřit příště</h3><ul>{% for t in p.parts.priste %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+      </div>
+    {% endif %}
+    {% if b.volby.tabulka %}
+      <details class="zz-detail zz-tabulka"><summary>Schopnosti podle nároků {% if p.is_sport %}sportu{% else %}zaměření{% endif %}</summary>
+        <div class="zz-schopnosti">
+          {% for r in p.abilities %}
+            <div class="zz-schopnost {{ r.standing }}">
+              <div class="zz-schopnost-hlava"><strong>{{ r.ability }}</strong> <span class="zz-chip {{ r.standing }}">{{ r.standing_label }}</span></div>
+              <div class="zz-pokus">{{ r.importance_label }}{% if r.ability_text %} · {{ r.ability_text }}{% endif %}</div>
+              {% for i in r.indicators %}
+                <div class="zz-schopnost-ukazatel">{{ i.name }}: <strong>{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</strong> – {{ i.words }}</div>
+              {% empty %}
+                <div class="zz-pokus">v tomto testování se neměřila</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        <p>Schopnosti a jejich důležitost určují nároky {% if p.is_sport %}sportu{% else %}zaměření{% endif %}, které stanovila laboratoř. Postavení se bere proti cílovému pásmu, jinak proti normě pro skupinu sportovce nebo proti sportovcům pracoviště (prostřední polovina skupiny = na úrovni).</p>
+      </details>
+    {% endif %}
+  {% endwith %}
+</section>

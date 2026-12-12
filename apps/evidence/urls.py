@@ -1,10 +1,13 @@
 from django.urls import path
 
-from . import views
+from . import insight_views, views
 
 urlpatterns = [
     path("", views.article_list, name="article_list"),
     path("novy/", views.article_new, name="article_new"),
+    path("poznatky/", insight_views.insight_list, name="insight_list"),
+    path("poznatky/navrhy-ai/<int:pk>/stav/", insight_views.insight_ai_state,
+         name="insight_ai_state"),
     path("<int:pk>/", views.article_edit, name="article_edit"),
     path("<int:pk>/stav/", views.article_status, name="article_status"),
     path("<int:pk>/ai/", views.article_ai_state, name="article_ai_state"),

@@ -3,6 +3,7 @@ from django.views.generic import RedirectView
 
 from apps.analytics import reference_views
 from apps.catalog import (
+    demand_views,
     norm_views,
     questionnaire_views,
     settings_views,
@@ -37,6 +38,7 @@ urlpatterns = [
     path("nastaveni/import/", settings_views.import_profiles, name="import_profiles"),
     path("nastaveni/normy/", norm_views.norm_list, name="norms_settings"),
     path("nastaveni/reference/", reference_views.reference_settings, name="reference_settings"),
+    path("nastaveni/naroky/", demand_views.sport_demands, name="sport_demands"),
     path("nastaveni/normy/nova/", norm_views.norm_new, name="norm_new"),
     path("nastaveni/normy/ukazatel/<int:pk>/", norm_views.norm_metric, name="norm_metric"),
     path("nastaveni/normy/<int:pk>/", norm_views.norm_edit, name="norm_edit"),

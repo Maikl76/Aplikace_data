@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
-from . import ai_draft, lookup
+from . import ai_draft, insights, lookup
 from .forms import ArticleForm
 from .models import Article
 
@@ -139,6 +139,8 @@ def article_list(request):
         "query_string": keep.urlencode(), "active_filters": len(active),
         "status_qs": without_status.urlencode(),
         "can_edit": can_edit(request.user),
+        # kolik návrhů poznatků z článků čeká na metodika (fronta Poznatky z článků)
+        "insight_pending": insights.counts(request.user)[insights.Status.PROPOSED],
         "statuses": [(value, label, counts.get(value, 0))
                      for value, label in Article.Status.choices],
         "sports": Sport.objects.filter(mine).annotate(n_clanku=n_clanku).order_by("name"),
@@ -164,6 +166,9 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
         # návrhy nových pravidel z článku (apps.rules.ai) – správce a metodik sportu
         "can_rules": protocol_setup.can_edit_sports(request.user),
         "steps": article_steps(article) if article is not None and article.pk else None,
+        # poznatky z článku (obecné a pro sporty pracoviště) – rozhoduje se o nich ve frontě
+        "insights": (insights.visible(request.user).filter(article=article)
+                     .order_by("status", "kind") if article is not None and article.pk else []),
         "form": form, "article": article, "found": found, "filled": filled or [],
         "topics": draft_topics, "suggested": suggested, "filled_topics": filled_topics,
         "evidence_levels": form.fields["evidence_level"].choices,

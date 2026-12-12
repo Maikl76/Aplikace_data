@@ -272,10 +272,15 @@ def test_fakta_pro_model_jen_z_bloku_ve_zprave(lab):
 def test_predvolby_pouzivaji_nove_bloky():
     athlete = [e["blok"] for e in blocks.preset(blocks.TESTING, "sportovec")]
     coach = [e["blok"] for e in blocks.preset(blocks.TESTING, "trener")]
-    assert athlete[:4] == ["hlavicka", "hlavni_zpravy", "souhrn", "profil"]
+    clinician = [e["blok"] for e in blocks.preset(blocks.TESTING, "lekar")]
+    # obrázek profilu, hned za ním, co výsledky znamenají pro sport
+    assert athlete[:5] == ["hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky"]
+    assert coach[:5] == athlete[:5]
     assert {"akcni_plan", "jak_test_probiha", "qr"} <= set(athlete)
     assert {"pripravenost", "skupina", "akcni_plan"} <= set(coach)
-    assert "kvalita" in [e["blok"] for e in blocks.preset(blocks.TESTING, "lekar")]
+    assert "kvalita" in clinician
+    # lékař má nálezy a doporučení první, nároky sportu až za nimi
+    assert clinician.index("doporuceni") < clinician.index("naroky") < clinician.index("vysledky")
 
 
 def test_profil_s_mene_nez_tremi_ukazateli_jako_pruhy_s_vlastni_vysvetlivkou(lab):

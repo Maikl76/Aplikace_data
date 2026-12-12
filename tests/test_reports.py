@@ -14,7 +14,7 @@ from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article, EvidenceLevel
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
 from apps.reports import narrative, services
-from apps.reports.models import Report, ReportDelivery
+from apps.reports.models import Audience, Report, ReportDelivery
 from apps.rules.models import Rule, RuleArticle, Severity
 from apps.subjects.models import Consent, Sex, Subject
 
@@ -98,7 +98,8 @@ def test_odlisna_populace_se_ohlasi(prostredi):
     )
     RuleArticle.objects.create(rule=rule, article=clanek)
 
-    report = services.build_draft(session, user=user)
+    # zdroje (a upozornění na jejich populaci) má jen zpráva pro lékaře
+    report = services.build_draft(session, user=user, audience=Audience.CLINICIAN)
     context = services.report_context(report)
 
     assert len(context["citations"]) == 1

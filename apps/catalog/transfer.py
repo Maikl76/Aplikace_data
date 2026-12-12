@@ -29,15 +29,17 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.models import Organization
-from apps.evidence.models import Article
+from apps.evidence.models import Article, Insight
 from apps.rules import versions as rule_versions
 from apps.rules.models import Rule, RuleArticle
 from apps.subjects.models import Sport, Team
 
 from .models import (
     REFERENCE_MIN_FLOOR,
+    Ability,
     BatteryItem,
     ChangeThreshold,
+    DemandIndicator,
     DeviceFormat,
     ImportColumn,
     ImportProfile,
@@ -48,6 +50,7 @@ from .models import (
     Question,
     Questionnaire,
     ReferenceRule,
+    SportDemand,
     TestBattery,
     TestKind,
 )
@@ -240,6 +243,14 @@ def export_catalog() -> dict:
             .order_by("organization__short_name", "sport__code")
         ],
         "clanky": _articles(),
+        # Schopnosti (co testy měří) a nároky sportů: které schopnosti ve sportu rozhodují,
+        # jak moc, proč a čím se měří – i návrhy. Poznatky z článků i se zamítnutými (aby je
+        # model nenavrhoval znovu). Kdo navrhl a rozhodl, je jen celé jméno.
+        "schopnosti": [{"organizace": _org(a), **_plain(a)}
+                       for a in Ability.objects.select_related("organization")
+                       .order_by("order", "code")],
+        "naroky_sportu": _demands(),
+        "poznatky": _insights(),
         "genetika": _genetics_export(),
         # Pravidla se všemi verzemi (nahrazené zůstávají kvůli vydaným zprávám) a stavem;
         # kdo verzi založil a kdo rozhodl, je jen celé jméno.
@@ -258,6 +269,25 @@ def export_catalog() -> dict:
             for r in Rule.objects.order_by("code", "version")
         ],
     }
+
+
+def _demands() -> list[dict]:
+    return [
+        {"sport": _sport(d.sport), "schopnost": d.ability.code, **_plain(d),
+         "ukazatele": [{"metrika": i.metric.code, **_plain(i, skip={"demand", "metric"})}
+                       for i in d.indicators.all()]}
+        for d in SportDemand.objects.select_related("sport__organization", "ability")
+        .prefetch_related("indicators__metric").order_by("sport__code", "ability__code")
+    ]
+
+
+def _insights() -> list[dict]:
+    return [
+        {"clanek": _article_key(p.article), "sport": _sport(p.sport),
+         "schopnost": p.ability.code if p.ability_id else None, **_plain(p)}
+        for p in Insight.objects.select_related("article", "sport__organization", "ability")
+        .order_by("article__year", "article__title", "kind", "created_at", "pk")
+    ]
 
 
 def _thresholds() -> list[dict]:
@@ -510,6 +540,69 @@ def _data_fields(item: dict, *remove) -> dict:
     return {k: v for k, v in item.items() if k not in {"organizace", *remove}}
 
 
+def _ability(code, org):
+    """Schopnost podle kódu: vlastní pracoviště, jinak sdílená."""
+    if not code:
+        return None
+    return (Ability.objects.filter(code=code, organization=org).first()
+            or Ability.objects.filter(code=code, organization__isnull=True).first()
+            or Ability.objects.filter(code=code).first())
+
+
+def _import_demands(data: dict, imp) -> None:
+    """
+    Schopnosti podle kódu a nároky sportů podle sportu a schopnosti (sport má schopnost
+    nejvýš jednou) – i s ukazateli a cílovými pásmy; ukazatel, který v souboru u nároku
+    není, se odebere.
+    """
+    for item in data.get("schopnosti", []):
+        org = imp.org(item["organizace"])
+        imp.upsert("schopnosti", Ability, {"organization": org, "code": item["code"]},
+                   _data_fields(item, "code"))
+    for item in data.get("naroky_sportu", []):
+        sport = imp.sport(item["sport"])
+        ability = _ability(item["schopnost"], sport.organization)
+        if ability is None:
+            raise ImportError_(f"Nárok sportu {sport.name} odkazuje na schopnost "
+                               f"„{item['schopnost']}“, která v souboru není.")
+        demand = imp.upsert("nároky sportu", SportDemand, {"sport": sport, "ability": ability},
+                            _data_fields(item, "sport", "schopnost", "ukazatele"))
+        changed, kept = False, set()
+        for row in item.get("ukazatele", []):
+            metric = imp.metric(row["metrika"], sport.organization)
+            kept.add(metric.pk)
+            values = {k: v for k, v in row.items() if k != "metrika"}
+            existing = demand.indicators.filter(metric=metric).first()
+            if existing is None:
+                DemandIndicator.objects.create(demand=demand, metric=metric, **values)
+                changed = True
+            elif any(not _same(getattr(existing, k), v) for k, v in values.items()):
+                for key, value in values.items():
+                    setattr(existing, key, value)
+                existing.save()
+                changed = True
+        removed = demand.indicators.exclude(metric_id__in=kept)
+        if removed.exists():
+            removed.delete()
+            changed = True
+        if changed:
+            imp.changed_relations("nároky sportu")
+
+
+def _import_insights(data: dict, imp) -> None:
+    """Poznatky z článků podle stálého klíče (uid); článek musí být v souboru nebo v knihovně."""
+    for item in data.get("poznatky", []):
+        article = Article.objects.filter(**item["clanek"]).first()
+        if article is None:
+            raise ImportError_(f"Poznatek odkazuje na článek, který v souboru není: "
+                               f"{item['clanek']}.")
+        sport = imp.sport(item["sport"]) if item.get("sport") else None
+        ability = _ability(item.get("schopnost"), sport.organization if sport else None)
+        imp.upsert("poznatky z článků", Insight, {"uid": item["uid"]}, {
+            **_data_fields(item, "uid", "clanek", "sport", "schopnost"),
+            "article": article, "sport": sport, "ability": ability})
+
+
 @transaction.atomic
 def import_catalog(data: dict, *, default_org: Organization | None = None) -> dict:
     if data.get("format") != FORMAT_VERSION:
@@ -675,6 +768,8 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
 
     _import_thresholds(data, imp)
     _import_reference_rules(data, imp)
+    _import_demands(data, imp)
+    _import_insights(data, imp)          # po článcích a schopnostech
 
     replaced, codes = [], set()
     for item in data.get("pravidla", []):
@@ -750,7 +845,8 @@ INVENTORY = [
     ("metriky", "ukazatele"), ("protokoly", "testy"),
     ("baterie", "baterie testů"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
     ("interni_reference", "pravidla interních referencí"), ("pravidla", "pravidla"),
-    ("clanky", "články"), ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
+    ("clanky", "články"), ("naroky_sportu", "nároky sportu"), ("poznatky", "poznatky z článků"),
+    ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
     ("styly_zprav", "pokyny pro model"), ("sablony_zprav", "šablony zpráv"),
 ]
@@ -770,6 +866,9 @@ FORMS = {
                                      "sad pravidel interních referencí"),
     "pravidla": ("pravidlo", "pravidla", "pravidel"),
     "články": ("článek", "články", "článků"),
+    "schopnosti": ("schopnost", "schopnosti", "schopností"),
+    "nároky sportu": ("nárok sportu", "nároky sportu", "nároků sportu"),
+    "poznatky z článků": ("poznatek z článku", "poznatky z článků", "poznatků z článků"),
     "dotazníky": ("dotazník", "dotazníky", "dotazníků"),
     "přístroje": ("přístroj", "přístroje", "přístrojů"),
     "profily importu": ("profil importu", "profily importu", "profilů importu"),
@@ -799,6 +898,7 @@ def inventory() -> dict:
         ("testy", Protocol),
         ("baterie testů", TestBattery), ("normy", Norm),
         ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),
+        ("nároky sportu", SportDemand), ("poznatky z článků", Insight),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
         ("pokyny pro model", ReportStyle), ("šablony zpráv", ReportTemplate),

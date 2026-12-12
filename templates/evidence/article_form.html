@@ -231,4 +231,24 @@
   {% endif %}
 </section>
 {% endif %}
+
+{% if article %}
+<section class="card p-5 mt-5 max-w-4xl" id="poznatky">
+  <h2 class="card-title">Poznatky z článku pro zprávy</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Sportovci a trenérovi zpráva neukazuje článek, ale <strong>poznatek</strong> z něj, který schválil metodik sportu: proč na schopnosti ve sportu záleží a jaký směr tréninku pomáhá tam, kde má sportovec rezervu. Poznatek navrhne model (s doslovnou větou z článku), nebo ho zapíšete ručně.</p>
+  {% if insights %}
+    <ul class="text-sm mt-3 space-y-2">
+      {% for p in insights %}
+        <li><span class="badge {% if p.status == 'schvaleno' %}badge-good{% elif p.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ p.get_status_display }}</span>
+          <span class="badge">{{ p.get_kind_display }}</span>
+          <span class="text-xs text-muted">{% if p.sport_id %}{{ p.sport.name }}{% else %}obecný{% endif %}{% if p.ability_id %} · {{ p.ability.name }}{% endif %}</span>
+          <span class="block mt-0.5">{{ p.client_text }}</span></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-sm mt-3 text-muted">Z tohoto článku zatím žádný poznatek není.</p>
+  {% endif %}
+  <a class="btn btn-sm mt-3" href="{% url 'insight_list' %}?clanek={{ article.pk }}&amp;stav=vse">{% icon "list" %}Poznatky článku – navrhnout, zapsat, schválit</a>
+</section>
+{% endif %}
 {% endblock %}
