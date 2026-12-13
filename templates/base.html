@@ -5,6 +5,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Funkční testování – FTVS{% endblock %}</title>
+  {# Aplikace ve vlastním okně: prohlížeč podle těchto řádků nabídne „Nainstalovat aplikaci“ (ikona, okno bez adresního řádku). #}
+  <link rel="manifest" href="{% static 'manifest.json' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/ikona/ikona-32.png' %}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/ikona/ikona-192.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/ikona/ikona-180.png' %}">
+  <meta name="theme-color" content="#2a78d6">
+  <meta name="application-name" content="Funkční testování FTVS">
 
   {# Režim se nastaví ještě před vykreslením, aby stránka neblikla bíle. #}
   <script>
@@ -46,6 +53,11 @@
   <div class="text-sm px-4 py-2 text-center" style="background: var(--surface-2); color: var(--text-2)" data-vnejsi-vchod>
     Vnější vchod: odsud jde upravovat jen nastavení. Sportovci, měření a zprávy jsou dostupné z počítačů v laboratoři.
   </div>
+  {% if vnejsi_bez_pristupu %}
+  <div class="text-sm px-4 py-2 text-center" style="background: var(--warn-soft); color: var(--text)" data-bez-pristupu>
+    Tento účet zatím nemá nastavený přístup, proto odsud nejde nic upravit. Přihlaste se jednou z počítače v laboratoři; pokud to nepomůže, přístup vám potvrdí správce (Kolegové → Přístup).
+  </div>
+  {% endif %}
 {% endif %}
 {% if read_only %}
   <div class="text-sm px-4 py-2 text-center" style="background: var(--surface-2); color: var(--text-2)">

@@ -47,6 +47,8 @@ from urllib.parse import unquote, urlsplit
 FORMAT = "ftvs-verze/1"
 WINDOWS = os.name == "nt"
 KEEP_VERSIONS = 3
+KEEP_DAILY = 14              # kolik denních záloh PostgreSQL hlídač nechává
+BACKUP_RETRY_SECONDS = 3600  # nepovedenou denní zálohu zkusí hlídač znovu za hodinu
 TASK = "FTVS server"
 HEALTH_SECONDS = 120
 SETTINGS = "config.settings.server"
@@ -230,6 +232,8 @@ class Supervisor:
         self.server, self.procs, self.version, self.out = server, procs, version, out
         self.stopping = False
         self.started = dt.datetime.now().isoformat(timespec="seconds")
+        self._backed_up = ""
+        self._backup_retry = 0.0
 
     def _start(self, proc: Process) -> None:
         self.server.logs.mkdir(parents=True, exist_ok=True)
@@ -257,6 +261,32 @@ class Supervisor:
         temporary = self.server.state_file.with_suffix(".tmp")
         temporary.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(temporary, self.server.state_file)
+
+    def daily_backup(self) -> None:
+        """
+        Jednou denně záloha databáze PostgreSQL do zalohy/ (posledních 14). Databázi SQLite
+        zálohuje denní údržba aplikace sama, tu hlídač nechává být.
+        """
+        today = dt.date.today().strftime("%Y%m%d")
+        if self._backed_up == today or time.time() < self._backup_retry:
+            return
+        self._backed_up = today
+        if not self.server.settings().get("DATABASE_URL", "").startswith("postgres"):
+            return
+        if any(self.server.backups.glob(f"{today}-*-denni.dump")):
+            return
+        try:
+            saved = backup(self.server, "denni")
+        except ServerError as exc:
+            self._backed_up, self._backup_retry = "", time.time() + BACKUP_RETRY_SECONDS
+            self.out(f"{dt.datetime.now():%H:%M:%S} denní záloha se nepovedla (další pokus "
+                     f"za hodinu): {exc}")
+            return
+        self.out(f"{dt.datetime.now():%H:%M:%S} denní záloha: {saved.name}")
+        old = sorted(self.server.backups.glob("*-denni.dump"))[:-KEEP_DAILY]
+        for path in old:
+            path.unlink(missing_ok=True)
+            Path(str(path)[:-len(".dump")] + "-server.env").unlink(missing_ok=True)
 
     def stop_all(self) -> None:
         for proc in self.procs:
@@ -301,6 +331,7 @@ class Supervisor:
                         proc.next_start = 0.0
                         self._start(proc)
                 self.write_state()
+                self.daily_backup()
                 time.sleep(poll)
         finally:
             self.stop_all()
@@ -656,6 +687,7 @@ def update(server: Server, package: Path, *, online: bool = False, run=subproces
             write_launchers(server)
             if was_running:
                 starter(server)
+        shutil.rmtree(server.code(version), ignore_errors=True)    # nepovedená verze nezůstává
         raise ServerError(f"Aktualizace na {version} se nepovedla, běží dál verze "
                           f"{old or '—'}. Příčina: {exc}") from exc
     removed = cleanup(server)
@@ -691,6 +723,10 @@ LAUNCHERS = {
     "zalohovat-server.bat": ("zaloha", "Zaloha databaze a nastaveni do slozky zalohy."),
     "aktualizovat-server.bat": ("aktualizovat", "Nova verze z balicku: pretahnete soubor ftvs-verze-...zip na tento soubor."),
     "vratit-verzi.bat": ("zpet", "Navrat k predchozi verzi."),
+    "zapnout-samocinne-spousteni.bat": (
+        "sluzba zapnout", "Server se bude spoustet sam po zapnuti pocitace. Spustte jako spravce."),
+    "vypnout-samocinne-spousteni.bat": (
+        "sluzba vypnout", "Zrusi samocinne spousteni serveru. Spustte jako spravce."),
 }
 
 
@@ -855,8 +891,8 @@ def install(args, out=print) -> None:
     firewall(server, out=out)
     out("\nHotovo. Co dál:")
     out(f"  1. Spusťte {server.root / 'spustit-server.bat'} a otevřete http://localhost:8000")
-    out("  2. Když vše funguje, zapněte samočinné spouštění: sprava.py sluzba zapnout "
-        "(jako správce).")
+    out("  2. Když vše funguje, zapněte samočinné spouštění: zapnout-samocinne-spousteni.bat "
+        "(pravým tlačítkem → Spustit jako správce).")
     out("  3. Vnější vchod: doplňte v server.env SERVER_OUTER a šifrování (docs/server.md).")
 
 

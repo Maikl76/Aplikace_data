@@ -15,9 +15,17 @@ def entrance(request):
     values = {"vnejsi_vchod": vchod.is_outer(), "vnejsi_adresa": settings.OUTER_URL,
               "kod_z_telefonu": two_factor.offered()}
     if values["vnejsi_vchod"]:
+        from . import access
+
         # pro static/js/vnejsi-vchod.js: odkazy mimo povolené adresy na stránce zešednou
         values["vnejsi_pravidla"] = {"povolene": list(vchod.ALLOWED_PATHS),
                                      "laborator": list(vchod.LAB_ONLY_PATHS)}
+        # Vnější vchod přístupy nezakládá: účet bez záznamu přístupu (nebo nepotvrzený)
+        # tu nesmí nic – ať to stránka řekne, místo aby jen odmítala.
+        user = getattr(request, "user", None)
+        values["vnejsi_bez_pristupu"] = bool(
+            access.is_lab(user) and not access.manage(user)
+            and (access.profile(user) is None or access.waiting(user)))
     return values
 
 

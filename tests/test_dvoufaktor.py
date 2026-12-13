@@ -307,6 +307,17 @@ def test_spravce_zrusi_kod_kolegovi(people, client, settings):
     assert "Zrušit kód" not in client.get("/kolegove/").content.decode()
 
 
+def test_provoz_ukaze_vchody_a_kolik_uctu_ma_kod(people, client, settings):
+    client.force_login(people["spravce"])
+    page = client.get("/nastaveni/provoz/").content.decode()
+    assert "data-vchody" in page and "nemá vnější vchod" in page
+    settings.OUTER_URL = "https://ftvs.example.cz"
+    _enroll(people["metodik"])
+    page = client.get("/nastaveni/provoz/").content.decode()
+    assert "https://ftvs.example.cz" in page and "<strong>1 z 2</strong>" in page
+    assert "v laboratoři stačí heslo" in page
+
+
 def test_prikaz_na_serveru_vypise_a_zrusi_kod(people):
     _enroll(people["spravce"])
     out = io.StringIO()

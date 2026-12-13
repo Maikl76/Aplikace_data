@@ -74,7 +74,7 @@
 <section class="card p-4 mb-5 max-w-4xl" id="podklady-ai">
   <h2 class="card-title">Podklady návrhu AI{% if rule.ai.upraveno %} <span class="badge">upraveno</span>{% endif %}</h2>
   <blockquote class="text-sm mt-2 pl-3" style="border-left: 3px solid var(--border)">„{{ rule.ai.citace }}“</blockquote>
-  <p class="text-xs text-muted mt-1">{{ rule.proposer_label }} · zdroj textu: {{ rule.ai.zdroj_textu }}{% if rule.ai.populace %} · populace: {{ rule.ai.populace }}{% endif %} · zkouška při návrhu: {% if rule.ai.zkouska.dnu %}sedělo u {{ rule.ai.zkouska.sedi }} z {{ rule.ai.zkouska.dnu }} dnů{% else %}bez testovacích dnů{% endif %}</p>
+  <p class="text-xs text-muted mt-1">{{ rule.proposer_label }} · zdroj textu: {{ rule.ai.zdroj_textu }}{% if rule.ai.populace %} · populace: {{ rule.ai.populace }}{% endif %} · zkouška při návrhu: {% if rule.ai.zkouska.jen_v_laboratori %}neproběhla (návrh vznikl přes internet){% elif rule.ai.zkouska.dnu %}sedělo u {{ rule.ai.zkouska.sedi }} z {{ rule.ai.zkouska.dnu }} dnů{% else %}bez testovacích dnů{% endif %}</p>
   {% if rule.ai.proc %}<p class="text-sm text-2 mt-1">{{ rule.ai.proc }}</p>{% endif %}
   {% for w in rule.ai.varovani %}<p class="text-xs flex gap-1.5 mt-1" style="color: var(--warn)">{% icon "alert" "w-3.5 h-3.5 shrink-0 mt-0.5" %}{{ w }}</p>{% endfor %}
   <p class="text-xs text-muted mt-2">Úprava podmínky nebo textů založí novou verzi – v historii zůstane, co navrhla AI a co jste změnili.</p>

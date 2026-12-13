@@ -12,6 +12,9 @@ jsou kódy druhů – totéž, co správce vidí v Kolegové → Přístup).
   do historie přístupu kolegy.
 - Smazat jde jen druh, který žádný test ani ukazatel nepoužívá. Kód druhu
   se po založení nemění, takže přejmenování nerozbije přístupy ani katalog.
+- Z vnějšího vchodu (internet) se přístupy kolegů nemění: odpovědné metodiky
+  určit, druh smazat a – metodikovi s výběrem druhů – nový druh založit jde
+  jen z laboratoře. Přejmenovat a seřadit jde i zvenku.
 """
 
 from django.contrib import messages
@@ -22,7 +25,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.text import slugify
 
-from apps.core import access
+from apps.core import access, entrance
 from apps.core.audit import record
 from apps.core.models import Access, AuditLog, Role, User
 
@@ -60,6 +63,12 @@ def _restricted(user) -> bool:
     profile = getattr(user, "access", None)
     return (profile is not None and not profile.all_families
             and access.can(user, "settings_tests"))
+
+
+def _gets_kind(user) -> bool:
+    """Dostane účet nový druh do svého rozsahu? (Metodik s výběrem druhů ano.)"""
+    profile = access.profile(user)
+    return profile is not None and not profile.all_families
 
 
 def _set_kind(request, target, kind: TestKind, *, add: bool, why: str) -> bool:
@@ -100,9 +109,13 @@ def test_kinds(request):
                            and kind.code in (u.access.families or [])]
         kind.kandidati = [u for u in methodologists if _restricted(u)
                           and kind.code not in (u.access.families or [])]
+    outer = entrance.is_outer()
+    may_create = setup.can_edit(request.user)
     return render(request, "catalog/test_kinds.html", {
-        "kinds": kinds, "everywhere": everywhere, "may_create": setup.can_edit(request.user),
-        "is_admin": access.manage(request.user)})
+        "kinds": kinds, "everywhere": everywhere, "is_admin": access.manage(request.user),
+        "may_create": may_create and not (outer and _gets_kind(request.user)),
+        "novy_jen_v_laboratori": may_create and outer and _gets_kind(request.user),
+        "pristupy_jen_v_laboratori": outer})
 
 
 @transaction.atomic
@@ -120,6 +133,10 @@ def _post(request):
             return back
         if TestKind.objects.filter(name__iexact=name).exists():
             messages.info(request, f"Druh testu „{name}“ už existuje.")
+            return back
+        if entrance.is_outer() and _gets_kind(request.user):
+            messages.error(request, "Nový druh testu založte z počítače v laboratoři: rovnou "
+                                    "za něj odpovídáte a přístupy se z internetu nemění.")
             return back
         order = (TestKind.objects.aggregate(m=Max("order"))["m"] or 0) + 1
         kind = TestKind.objects.create(code=_new_code(name), name=name, order=order)
@@ -163,6 +180,11 @@ def _post(request):
                 if item.order != order:
                     item.order = order
                     item.save(update_fields=["order", "updated_at"])
+        return anchor
+
+    if action in ("pridat", "odebrat", "smazat") and entrance.is_outer():
+        messages.error(request, ("Smazat druh testu " if action == "smazat"
+                                 else "Určit odpovědného metodika ") + entrance.LAB_ONLY_ACCESS)
         return anchor
 
     if action in ("pridat", "odebrat"):

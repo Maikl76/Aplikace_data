@@ -74,6 +74,7 @@
       <li><a href="#vyhodnoceni">Jak aplikace vyhodnocuje</a></li>
       <li><a href="#data">Ochrana dat</a></li>
       <li><a href="#technika">Spuštění a technika</a></li>
+      <li><a href="#server">Server a přístup z internetu</a></li>
       <li><a href="#tipy">Tipy a zkratky</a></li>
       <li><a href="#faq">Časté otázky</a></li>
     </ol>
@@ -624,6 +625,7 @@
         <li>Jména vidí jen účty s oprávněním <em>Jména sportovců</em> (správce a výchozí laborant); ostatní jen kódy.</li>
         {% if llm_info.remote and llm_info.enabled %}<li><strong>V tomhle zkušebním provozu píše souhrny cloudový model</strong> ({{ llm_info.host }}). Dostává jen kódy a čísla, ale opouštějí pracoviště, proto sem patří jen smyšlená data. V laboratoři a na serveru fakulty běží model lokálně a cloudový model tam aplikace mimo zkušební provoz odmítne.</li>{% else %}<li><strong>AI běží lokálně</strong> (LM Studio na tomto počítači / serveru fakulty) a dostává jen kódy a čísla. Nic se neposílá do cizích služeb; cloudový model aplikace mimo zkušební provoz odmítne.</li>{% endif %}
         <li>Kdo si koho prohlížel a co měnil, se zapisuje do auditního záznamu.</li>
+        <li>Z internetu (vnější vchod serveru) se k datům sportovců nedostane žádný účet – jde odtud upravovat jen nastavení, a to s heslem a kódem z telefonu. <a href="#server">Server a přístup z internetu</a>.</li>
         <li>Vydaná zpráva je neměnná; předání jen se souhlasem.</li>
         <li>Po uložení importu se osobní údaje z mezikroku smažou.</li>
         <li><strong>Ukázka na internetu (PythonAnywhere) je jen pro vygenerovaná data</strong> – reálná data sportovců tam nepatří.</li>
@@ -643,6 +645,8 @@
             <tr><td><code>zalohovat.bat</code></td><td>Záloha na vyžádání (databáze, nahrané soubory a <code>.env</code> s klíči) do složky <code>Zalohy-FTVS</code> ve vašem profilu; <code>zalohovat.bat "E:\zalohy"</code> zálohuje jinam, třeba na flash disk. Denní zálohu dělá aplikace sama.</td></tr>
             <tr><td><code>zapnout-hlas.bat</code></td><td>Jednou, chcete-li s asistentkou mluvit: stáhne modely pro přepis a čtení (asi 0,6 GB, potřebuje internet). Po dalším spuštění aplikace je v panelu asistentky <em>Zapnout hlas</em>.</td></tr>
             <tr><td><code>ulozit-ukazku-zpravy.bat</code></td><td>Uloží poslední vydanou zprávu od AI z ukázkových dat, aby se ukázala i na PythonAnywhere (tam model neběží).</td></tr>
+            <tr><td><code>vyzkouset-vchody.bat</code></td><td>Zkouška serveru se dvěma vchody na tomhle počítači: <code>localhost:8000</code> celá aplikace, <code>localhost:8001</code> vnější vchod jen pro nastavení (heslo a kód z telefonu). Nic neinstaluje.</td></tr>
+            <tr><td><code>vytvorit-balicek.bat</code></td><td>Balíček téhle verze pro server (<code>ftvs-verze-….zip</code>, i s knihovnami) – přenese se na flash disku a na serveru přetáhne na <code>aktualizovat-server.bat</code>.</td></tr>
             <tr><td><code>ulozit-katalog.bat</code> / <code>nacist-katalog.bat</code></td><td>Přenos katalogu (metriky, MDC, pravidla, baterie) mezi počítači přes git.</td></tr>
             <tr><td><code>nacist-z-pythonanywhere.bat</code></td><td>Zkušební provoz: načte kopii celé aplikace staženou na PythonAnywhere (Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace). Lokální stav nejdřív zazálohuje.</td></tr>
           </tbody>
@@ -656,6 +660,33 @@
         <li><strong>Server bez internetu:</strong> nová verze se přenese jako jeden soubor na flash disku (stáhne se z vydání na GitHubu) a na serveru se nainstaluje příkazem <code>sudo bash /opt/ftvs/aktualni/nainstalovat-vydani.sh &lt;balíček&gt;</code> – se zálohou, kontrolou a možností <code>--zpet</code>. Návod v <code>docs/offline-server.md</code>.</li>
         <li><strong>Po aktualizaci vypadá stránka rozházeně?</strong> Stiskněte <kbd>Ctrl</kbd>+<kbd>F5</kbd>.</li>
         <li>Podrobné návody jsou ve složce <code>docs/</code> v repozitáři (import z VALD, diagnostika, baterie, terénní testování, lokální AI, práce na více počítačích) a ukázka na PythonAnywhere v <code>deploy/pythonanywhere.md</code>.</li>
+      </ul>
+    </section>
+
+    {# ================================================================== #}
+    <section id="server" class="card p-5" data-kapitola>
+      <h2>Server a přístup z internetu <span class="badge ml-1">pro správce a metodiky</span></h2>
+      <p>Aplikace může běžet na jednom serveru v laboratoři, na který vedou <strong>dva vchody</strong>. Kde server není (laboratorní počítač se <code>spustit.bat</code>, zkušební provoz na PythonAnywhere), nic z toho se neprojeví.</p>
+      <div class="overflow-x-auto">
+        <table class="table napoveda-tabulka">
+          <thead><tr><th></th><th>Vnitřní vchod</th><th>Vnější vchod</th></tr></thead>
+          <tbody>
+            <tr><td>Odkud</td><td>počítače a tablety v laboratoři</td><td>internet, odkudkoli</td></tr>
+            <tr><td>Co umí</td><td>celá aplikace</td><td>jen nastavení: Metodika testování, genové karty, články</td></tr>
+            <tr><td>Přihlášení</td><td>heslo</td><td>heslo a kód z telefonu</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="mt-3">
+        <li><strong>Co zvenku nejde:</strong> sportovci, měření, zprávy, genetické výsledky, import, objednávky, zálohy, účty kolegů ani portál sportovce a trenéra – žádnému účtu, ani správci. Taková adresa skončí stránkou <em>Tohle jde jen z počítačů v laboratoři</em>; odkazy, které tam vedou, jsou na stránkách zešedlé.</li>
+        <li><strong>Co je zvenku jinak:</strong> části nastavení počítané z dat sportovců tam nejsou – interní reference, odhad MDC z vlastních měření, zkouška pravidla na testovacích dnech, náhled šablony zprávy. Místo počtů („sedí na N sportovců“, počet vyplnění a nálezů) je pomlčka. Smazat dotazník, otázku, pravidlo, baterii nebo zaměření jde jen z laboratoře; vypnout a vyřadit i zvenku. Přístupy kolegů se zvenku nemění (odpovědní metodici u druhu testu). Návrh pravidla od AI vznikne i zvenku, jen se nevyzkouší na testovacích dnech. Heslo se mění v laboratoři a asistentka je jen tam.</li>
+        <li id="kod-z-telefonu"><strong>Kód z telefonu:</strong> druhý krok přihlášení – šestimístný kód z aplikace v telefonu (Google Authenticator, Microsoft Authenticator, Aegis), mění se každých 30 sekund. Nastavuje se <strong>v laboratoři</strong>: ikona klíče vlevo dole (<em>Můj účet</em>) → <em>Kód z telefonu</em> → <em>Nastavit</em>, načíst QR kód a opsat první kód. Kód jde použít jednou a po pěti chybách se přihlášení na čtvrt hodiny zamkne.</li>
+        <li><strong>Ztracený nebo nový telefon:</strong> správce v <em>Kolegové</em> klepne u účtu na <em>Zrušit kód</em>, kolega si pak v laboratoři nastaví nový. Správci samotnému ho zruší příkaz na serveru (<code>manage.py dvoufaktor --zrusit jméno</code>).</li>
+        <li><strong>Jazykový model</strong> běží na serveru; pomocníci v nastavení (návrhy norem, poznatky z článků) ho používají i z vnějšího vchodu a nic neodchází ven.</li>
+        <li><strong>Vyzkoušení bez serveru:</strong> na vlastním počítači <code>vyzkouset-vchody.bat</code> (vnitřní vchod na <code>localhost:8000</code>, vnější na <code>localhost:8001</code>); ze skutečného internetu na PythonAnywhere řádkem <code>OUTER_ENTRANCE=True</code> v souboru <code>.env</code>.</li>
+        <li><strong>Nová verze na server:</strong> na počítači, kde jste ji vyzkoušeli, <code>vytvorit-balicek.bat</code> → soubor <code>ftvs-verze-….zip</code> na flash disk → na serveru ho přetáhnout na <code>aktualizovat-server.bat</code>. Aktualizace zálohuje databázi, a když se nová verze nerozběhne, vrátí verzi i databázi sama. Server se ke GitHubu nepřipojuje.</li>
+        <li><strong>Vlastní okno s ikonou:</strong> v Edge <em>… → Aplikace → Nainstalovat tento web jako aplikaci</em>, v Chrome <em>⋮ → Odeslat, uložit a sdílet → Nainstalovat stránku jako aplikaci</em>. Aplikace pak má ikonu na ploše a okno bez adresního řádku.</li>
+        <li>Instalace serveru, nastavení vnějšího vchodu a co chtít po IT fakulty: <code>docs/server.md</code>.</li>
       </ul>
     </section>
 
@@ -682,7 +713,7 @@
       <details data-slova="zapomenuté heslo nové heslo obnovit reset nejde se přihlásit přihlášení neví heslo ztratil nepamatuje" data-cil="kolegove"><summary>Kolega zapomněl heslo.</summary>
         <p>Správce v menu <em>Kolegové</em> klepne u jeho účtu na <em>Odkaz</em>. Vznikne nový jednorázový odkaz, kterým si kolega nastaví nové heslo. Stará hesla aplikace nezná a nikde je neukazuje.</p></details>
       <details data-slova="změna hesla změnit moje heslo vlastní jiné heslo slabé" data-cil="ucet"><summary>Jak si změním heslo?</summary>
-        <p>Klepněte na ikonu klíče vlevo dole vedle svého jména (<em>Můj účet</em>) a v části <em>Změnit heslo</em> zadejte současné heslo a dvakrát nové. Ostatní přihlášení vašeho účtu (jiný počítač, telefon) se tím odhlásí.</p></details>
+        <p>Klepněte na ikonu klíče vlevo dole vedle svého jména (<em>Můj účet</em>) a v části <em>Změnit heslo</em> zadejte současné heslo a dvakrát nové. Z internetu (vnější vchod) se heslo nemění – jen v laboratoři. Ostatní přihlášení vašeho účtu (jiný počítač, telefon) se tím odhlásí.</p></details>
       <details data-slova="prázdná aplikace nevidí sportovce nemá přístup oprávnění přidělit sporty rozsah prázdno žádní sportovci nevidí data" data-cil="kolegove"><summary>Kolega se přihlásí, ale nic nevidí.</summary>
         <p>Nový účet nemá přidělený žádný sport. Správce v <em>Kolegové</em> → <em>Přístup</em> vybere sporty a zaměření (nebo všechny), případně jen týmy, zaškrtne, co účet smí, a uloží tlačítkem <em>Uložit a potvrdit přístup</em>. Stejně se řeší, když kolega nevidí sportovce jiného sportu.</p></details>
       <details data-slova="odešel zrušit účet odstranit uživatele deaktivovat smazání účtu skončil skončila odchází nepracuje ukončit účet bývalý zaměstnanec odchod výpověď zrušit přístup zablokovat" data-cil="kolegove"><summary>Jak vypnu nebo smažu účet kolegy?</summary>
@@ -697,6 +728,16 @@
         <p>Co účet smí, určuje jeho přístup. Role Výzkumník je jen pro čtení – nahoře je to napsané a ukládání je vypnuté. U ostatních rolí chybí v menu a na stránkách to, k čemu účet nemá oprávnění (Import a Individuální testování potřebují měření, Objednávky oprávnění k objednávkám, Kolegové jen správce). Oprávnění přidá správce v <em>Kolegové</em> → <em>Přístup</em>.</p></details>
       <details data-slova="sporty přístup oprávnění rozsah práva kolegy vidí jména genetiku smí vydávat potřebuje vidět další sport hokej fotbal povolit zakázat nesmí práva metodika laboranta" data-cil="kolegove"><summary>Jak nastavím, na co kolega vidí a co smí?</summary>
         <p>Správce v menu <em>Kolegové</em> → u účtu <em>Přístup</em>: rozsah dat (sporty a zaměření, případně jen týmy, jména sportovců, genetika) a co účet smí – měření, úpravy sportovců, koncepty a vydávání zpráv, nastavení sportů a testů, exporty, články. Tlačítko <em>Podle role</em> vrátí oprávnění na šablonu role. Uloží se tlačítkem <em>Uložit a potvrdit přístup</em>; vpravo je vidět, co účet uvidí a smí.</p></details>
+      <details data-slova="z domova z internetu vzdáleně doma mimo laboratoř home office notebook připojit odkudkoli vnější vchod přihlásit zvenku" data-cil="ucet"><summary>Jak se k aplikaci dostanu z domova?</summary>
+        <p>Má-li pracoviště server s vnějším vchodem, najdete jeho adresu v <em>Můj účet</em> (ikona klíče vlevo dole). Přihlásíte se na ní heslem a kódem z telefonu a můžete upravovat nastavení: Metodiku testování, genové karty a články. Sportovci, měření a zprávy jsou dostupné jen z počítačů v laboratoři. Kód z telefonu si napřed nastavte v laboratoři.</p></details>
+      <details data-slova="kód z telefonu dvoufaktor dvoufázové ověření druhý krok autentikátor authenticator QR kód šestimístný kód nastavit ověřovací kód" data-cil="ucet"><summary>Co je kód z telefonu a jak si ho nastavím?</summary>
+        <p>Druhý krok přihlášení z internetu: k heslu ještě šestimístný kód z aplikace v telefonu (Google Authenticator, Microsoft Authenticator, Aegis – jsou zdarma a fungují bez internetu). V laboratoři otevřete <em>Můj účet</em> → <em>Kód z telefonu</em> → <em>Nastavit</em>, zadejte heslo, načtěte telefonem QR kód a opište kód, který aplikace ukáže. Z internetu se kód nastavit nedá.</p></details>
+      <details data-slova="ztracený telefon nový telefon nemám telefon kód nejde ukradený mobil zrušit kód přeinstalovaný telefon nefunguje kód zamčeno" data-cil="kolegove"><summary>Mám nový telefon nebo jsem o něj přišel – jak se přihlásím z internetu?</summary>
+        <p>Správce v menu <em>Kolegové</em> klepne u vašeho účtu na <em>Zrušit kód</em>. Potom si v laboratoři v <em>Můj účet</em> → <em>Kód z telefonu</em> nastavíte nový. Záložní kódy nejsou. Po pěti chybných kódech se přihlášení na čtvrt hodiny zamkne – to přejde samo.</p></details>
+      <details data-slova="z internetu nevidím sportovce zprávy měření jen z laboratoře zešedlé odkazy odmítnuto vnější vchod nejde otevřít doma chybí menu" data-cil="o_aplikaci"><summary>Proč z internetu nevidím sportovce ani zprávy?</summary>
+        <p>Vnější vchod pouští jen nastavení. Data sportovců – karty, měření, zprávy, genetické výsledky, import, objednávky – jsou dostupná jen z počítačů v laboratoři, a to i správci; je to pojistka, aby je zvenku nikdo nevynesl. Stránka vám to řekne (<em>Tohle jde jen z počítačů v laboratoři</em>) a odkazy, které tam vedou, jsou zešedlé.</p></details>
+      <details data-slova="z internetu nejde smazat baterii dotazník pravidlo zaměření druh testu odpovědný metodik přístupy kolegů účet nemá nastavený přístup nejde nic upravit vnější vchod odmítá zvenku" data-cil="o_aplikaci"><summary>Proč z internetu něco nejde smazat nebo mi stránka píše, že účet nemá nastavený přístup?</summary>
+        <p>Z vnějšího vchodu není vidět, jestli už na dotazníku, pravidle, baterii nebo zaměření visí data sportovců, proto je smazat jde jen z laboratoře (vypnout a vyřadit jdou i zvenku). Z internetu se také nemění <strong>přístupy kolegů</strong> – odpovědné metodiky u druhu testu určíte v laboratoři. Hláška <em>Tento účet zatím nemá nastavený přístup</em> znamená, že vám přístup ještě nikdo nenastavil: přihlaste se jednou z počítače v laboratoři, případně ho potvrdí správce v <em>Kolegové → Přístup</em>.</p></details>
       <h3 class="faq-skupina">Sportovci</h3>
       <details data-slova="založit sportovce nový klient přidat hráče jméno datum narození zapsat hráče nový člověk na testování registrace evidovat" data-cil="sportovci"><summary>Jak přidám nového sportovce?</summary>
         <p><em>Sportovci</em> → <em>Nový sportovec</em>: jméno, datum narození, pohlaví, sport nebo zaměření, případně tým a kategorie, a souhlasy. Kód (FTVS-0012) dostane sám. Jméno, datum narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce. Je-li v aplikaci někdo se stejným jménem a datem narození, formulář na něj upozorní. Sportovci vznikají i sami – při importu z přístroje a při schválení objednávky.</p></details>
@@ -895,6 +936,10 @@
         <p>Zkuste otázku napsat kratší a slovy, která v aplikaci vidíte (název stránky, tlačítka, pojmu). Pod odpovědí klepněte u <em>Pomohlo?</em> na <em>Ne</em> – správce to uvidí v přehledu <em>Dotazy asistentce</em> a nápovědu doplní. Co v aplikaci nebo v nápovědě chybí, napište i jako <em>Připomínku</em>. Asistentka odpovídá jen z nápovědy; o sportovcích a jejich výsledcích nic neví.</p></details>
       <details data-slova="přehled dotazů na co se kolegové ptají otázky asistentce statistika doplnit nápovědu zlepšit asistentku" data-cil="dotazy"><summary>Kde správce vidí, na co se lidé asistentky ptají?</summary>
         <p>V přehledu <em>Dotazy asistentce</em> – odkaz je na stránce <em>Připomínky</em> a dole na kartě <em>Zeptat se</em> v panelu asistentky (jen správce). Otázky jsou uložené bez jména účtu; u každé je vidět, z které pasáže nápovědy odpověď vyšla, kde asistentka nic nenašla, kde pasáž musel vybrat jazykový model a co nepomohlo. Podle toho se nápověda doplňuje: nová častá otázka, nebo k té stávající slova, kterými se lidé ptají.</p></details>
+      <details data-slova="nová verze na server aktualizace serveru balíček flash disk nahrát verzi server update vratit verzi návrat" data-cil="provoz"><summary>Jak dostanu novou verzi aplikace na server?</summary>
+        <p>Na počítači, kde jste novou verzi vyzkoušeli, spusťte <code>vytvorit-balicek.bat</code> – vznikne soubor <code>ftvs-verze-….zip</code>. Přeneste ho na flash disku a na serveru ho přetáhněte na <code>aktualizovat-server.bat</code>. Aktualizace zálohuje databázi, upraví ji a server spustí; když se nová verze nerozběhne, vrátí předchozí verzi i databázi sama. K dřívější verzi se jde vrátit i později souborem <code>vratit-verzi.bat</code>.</p></details>
+      <details data-slova="vlastní okno ikona na ploše nainstalovat aplikaci program bez prohlížeče bez adresního řádku zástupce" data-cil="o_aplikaci"><summary>Jde aplikaci otevírat ve vlastním okně s ikonou?</summary>
+        <p>Ano. V Edge zvolte <em>… → Aplikace → Nainstalovat tento web jako aplikaci</em>, v Chrome <em>⋮ → Odeslat, uložit a sdílet → Nainstalovat stránku jako aplikaci</em>. Na ploše a v nabídce Start přibude ikona „Funkční testování FTVS“ a aplikace se otevírá v okně bez adresního řádku. Uvnitř je to stále tatáž aplikace.</p></details>
       <h3 class="faq-skupina">Portál sportovce a trenéra</h3>
       <details data-slova="portál klient výsledky sdílení sdílí výsledky s trenérem"><summary>Co vidí sportovec a co trenér?</summary>
         <p>Sportovec (nebo rodič) vidí ve svém portálu klíčové ukazatele s vysvětlením, vývoj v čase, cíle, doporučení z poslední zprávy, vydané zprávy pro sportovce, souhlasy a kdo se na jeho data díval. Trenér vidí jen sportovce, kteří mu sdílení potvrdili: jejich ukazatele, vývoj, postavu a stranové rozdíly, přehled týmu a zprávy pro trenéra. Zdravotní údaje a genetiku trenér nevidí.</p></details>

@@ -22,7 +22,17 @@
         {% if info.backup.note %}<p class="text-xs text-2 mt-1 break-all">{{ info.backup.note }}</p>{% endif %}
         <p class="text-xs text-muted mt-2">Denní zálohy: <code>{{ info.backup.dir }}</code>, nechává se posledních {{ keep }}. Složku kopírujte i mimo tento počítač (šifrovaný disk, síťové úložiště) – obsahuje jména sportovců. Zálohy před aktualizací leží o složku výš.</p>
       {% else %}
-        <p class="text-sm text-2">Databáze běží na serveru – zálohuje ji <code>deploy/backup.sh</code> z cronu (viz dokumentace serveru).</p>
+        <p class="text-sm text-2">Databáze běží na serveru. Na serveru v laboratoři ji denně zálohuje hlídač do složky <code>zalohy</code> (a před každou aktualizací zvlášť); na linuxovém serveru <code>deploy/backup.sh</code> z cronu. Složku záloh kopírujte i mimo server.</p>
+      {% endif %}
+    </section>
+    <section class="card p-4" data-vchody>
+      <h2 class="card-title mb-1">Vchody a přihlášení</h2>
+      {% if entrances.offered %}
+        <p class="text-sm">Vnější vchod (z internetu, jen nastavení): {% if vnejsi_adresa %}<a class="link" href="{{ vnejsi_adresa }}">{{ vnejsi_adresa }}</a>{% else %}<span class="text-muted">adresa není v nastavení serveru (OUTER_URL)</span>{% endif %}</p>
+        <p class="text-sm mt-1">Kód z telefonu má nastavený <strong>{{ entrances.with_code }} z {{ entrances.accounts }}</strong> účtů laboratoře{% if entrances.inside %}; aplikace ho chce i v laboratoři{% else %}; v laboratoři stačí heslo{% endif %}.</p>
+        <p class="text-xs text-muted mt-2">Bez kódu se z internetu nikdo nepřihlásí. Kdo ho má, je vidět v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>; tam ho správce také zruší, když kolega přijde o telefon.</p>
+      {% else %}
+        <p class="text-sm text-2">Tahle instalace nemá vnější vchod: aplikace je dostupná jen tady. Server se dvěma vchody (vnitřní pro laboratoř, vnější z internetu jen pro nastavení) popisuje <code>docs/server.md</code>.</p>
       {% endif %}
     </section>
     <section class="card p-4">

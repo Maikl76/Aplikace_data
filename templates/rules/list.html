@@ -68,7 +68,7 @@
       {% if r.recommendation_template %}<p class="text-sm text-2" title="Šablona: {{ r.recommendation_template }}"><span class="text-muted">Doporučení:</span> {{ r.recommendation_preview }}</p>{% endif %}
       <blockquote class="text-sm mt-2 pl-3" style="border-left: 3px solid var(--border)">„{{ r.ai.citace }}“
         <span class="block text-xs text-muted mt-1">{% if r.article %}<a class="link" href="{% url 'article_edit' r.article.pk %}">{{ r.article }}</a>{% endif %}{% if r.ai.populace %} · populace: {{ r.ai.populace }}{% endif %}</span></blockquote>
-      <p class="text-xs text-muted mt-2">Zkouška: {% if r.ai.zkouska.dnu %}sedí u {{ r.ai.zkouska.sedi }} z {{ r.ai.zkouska.dnu }} posledních testovacích dnů{% else %}zatím žádné testovací dny{% endif %} · {{ r.proposer_label }}{% if r.ai.proc %} · {{ r.ai.proc }}{% endif %}</p>
+      <p class="text-xs text-muted mt-2">Zkouška: {% if r.ai.zkouska.jen_v_laboratori %}neproběhla (návrh vznikl přes internet){% elif r.ai.zkouska.dnu %}sedí u {{ r.ai.zkouska.sedi }} z {{ r.ai.zkouska.dnu }} posledních testovacích dnů{% else %}zatím žádné testovací dny{% endif %} · {{ r.proposer_label }}{% if r.ai.proc %} · {{ r.ai.proc }}{% endif %}</p>
       {% for w in r.ai.varovani %}<p class="text-xs flex gap-1.5 mt-1" style="color: var(--warn)">{% icon "alert" "w-3.5 h-3.5 shrink-0 mt-0.5" %}{{ w }}</p>{% endfor %}
       {% if r.editable %}
         <div class="flex flex-wrap items-end gap-2 mt-3">

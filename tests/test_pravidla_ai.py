@@ -109,6 +109,36 @@ def test_navrh_z_clanku_kontrola_a_ulozeni(lab):
     assert "Poměr IR/ER ‹hodnota› při 210 °/s je pod 0,75." in html
 
 
+def test_zvenku_navrh_vznikne_ale_na_datech_se_nezkousi(lab, settings):
+    """Vnější vchod (internet): k testovacím dnům se nedostane, návrh to o sobě řekne."""
+    from tests.test_vchody import _client, outer
+
+    admin, inside = _user(lab["org"], Role.ADMIN, "spravce")
+    with outer(settings):
+        client = _client(admin)
+        response = client.post(reverse("rules_ai_start"), {"clanek": lab["article"].pk})
+        assert response.status_code == 302
+        run = RuleSuggestionRun.objects.get()
+        assert run.status == RuleSuggestionRun.Status.DONE, run.error
+        assert run.proposed == 1
+        rule = Rule.objects.get(status=Status.PROPOSED)
+        assert rule.ai["zkouska"] == {"sedi": 0, "dnu": 0, "jen_v_laboratori": True}
+        assert ai.NOT_TRIED in rule.ai["varovani"]
+        assert not [w for w in rule.ai["varovani"] if "nesedlo" in w or "žádné testovací" in w]
+        page = client.get(reverse("rules_settings")).content.decode()
+        assert "Zkouška: neproběhla (návrh vznikl přes internet)" in page
+        assert "zatím žádné testovací dny" not in page
+        page = client.get(reverse("rule_edit", args=[rule.pk])).content.decode()
+        assert "zkouška při návrhu: neproběhla (návrh vznikl přes internet)" in page
+    # v laboratoři se tentýž článek zkouší na testovacích dnech jako dřív
+    rule.delete()
+    RuleSuggestionRun.objects.all().delete()
+    inside.post(reverse("rules_ai_start"), {"clanek": lab["article"].pk})
+    rule = Rule.objects.get(status=Status.PROPOSED)
+    assert rule.ai["zkouska"] == {"sedi": 1, "dnu": 2}
+    assert ai.NOT_TRIED not in rule.ai["varovani"]
+
+
 def test_schvaleni_odmitnuti_a_opakovany_beh(lab):
     _, client = _user(lab["org"], Role.ADMIN, "spravce")
     start = reverse("rules_ai_start")

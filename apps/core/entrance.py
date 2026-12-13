@@ -106,6 +106,9 @@ LAB_ONLY_DELETE = ("jde jen z počítače v laboratoři – odsud není vidět, 
                    "nevisí data sportovců.")
 
 
+LAB_ONLY_ACCESS = "jde jen z počítače v laboratoři – přístupy kolegů se z internetu nemění."
+
+
 def in_use(check) -> bool:
     """
     Visí už na nastavení data sportovců (vyplnění, nálezy, výsledky)? V laboratoři se to
@@ -248,12 +251,22 @@ def protected_tables() -> set[str]:
 
 
 # --- strážce dotazů -----------------------------------------------------------------------
+#
+# Počítá s dotazy, jaké píše Django. Co nepozná, to u hlídané tabulky ODMÍTNE: neobvyklý
+# zápis (komentář, víc příkazů najednou, zápis uvnitř WITH, TRUNCATE, …) tak neprojde jen
+# proto, že mu strážce nerozumí. Poslední slovo má stejně databáze (práva účtu vnějšího
+# vchodu, viz níže) – strážce je pojistka, která chybu ukáže dřív a i na SQLite.
 
 _WORD = r"[A-Za-z0-9_]"
-_TARGET = re.compile(r'^\s*(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(' + _WORD + r'+)"?',
+_FIRST = re.compile(r"^[\s(]*([A-Za-z]+)")
+_TARGET = re.compile(r'^\s*(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(' + _WORD + r'+)"?(?=[\s(]|$)',
                      re.IGNORECASE)
-_SET = re.compile(r"\bSET\b(.*?)(\bWHERE\b|$)", re.IGNORECASE | re.DOTALL)
-_COLUMN = re.compile(r'"?(' + _WORD + r'+)"?\s*=')
+_WRITES = re.compile(r"\b(INSERT|UPDATE|DELETE|MERGE)\b", re.IGNORECASE)
+_LOCK = re.compile(r"\bFOR\s+(NO\s+KEY\s+)?UPDATE\b", re.IGNORECASE)   # SELECT … FOR UPDATE čte
+_ODD = re.compile(r";|--|/\*")
+_SET = re.compile(r'^\s*UPDATE\s+"?' + _WORD + r'+"?\s+SET\s+(.*?)\s+WHERE\b',
+                  re.IGNORECASE | re.DOTALL)
+_ASSIGN = re.compile(r'\s*"?(' + _WORD + r'+)"?\s*=\s*[^=]+')
 _names = None
 
 
@@ -263,37 +276,65 @@ def _table_names():
     if _names is None:
         tables = sorted(model_tables(), key=len, reverse=True)
         _names = re.compile(r"(?<!" + _WORD + r")(" + "|".join(map(re.escape, tables))
-                            + r")(?!" + _WORD + r")")
+                            + r")(?!" + _WORD + r")", re.IGNORECASE)
     return _names
+
+
+def _assigned(sql: str) -> set[str] | None:
+    """Sloupce, které UPDATE mění; None, když to z dotazu nejde spolehlivě poznat."""
+    clause = _SET.match(sql)
+    if not clause or "(" in clause.group(1):
+        return None                              # bez WHERE, s poddotazem nebo výrazem
+    columns = set()
+    for item in clause.group(1).split(","):
+        column = _ASSIGN.fullmatch(item)
+        if not column:
+            return None
+        columns.add(column.group(1).lower())
+    return columns
 
 
 def check_sql(sql) -> None:
     """Vyhodí LabOnly, když dotaz sahá na něco, co vnější vchod nesmí."""
     sql = sql if isinstance(sql, str) else str(sql)
-    mentioned = set(_table_names().findall(sql))
-    if not mentioned:
-        return
-    target = _TARGET.match(sql)
-    kind, written = (target.group(1).split()[0].upper(), target.group(2)) if target else ("", "")
-    for table in mentioned:
-        level = OUTER_TABLES.get(table)
-        if level is None:
-            raise LabOnly(table)
-        if level == WRITE:
-            continue
+    mentioned = {name.lower() for name in _table_names().findall(sql)}
+    watched = sorted(t for t in mentioned if OUTER_TABLES.get(t) != WRITE)
+    for table in watched:
+        if table not in OUTER_TABLES:
+            raise LabOnly(table)                 # data – zvenku ani číst
+    if not watched:
+        return                                   # jen tabulky nastavení (číst i měnit)
+    # Zbývají tabulky „jen číst“, „jen přidávat“ a „jen vyjmenované sloupce“.
+    text = sql.rstrip().removesuffix(";")
+    first = _FIRST.match(text)
+    kind = first.group(1).upper() if first else ""
+    plain = _LOCK.sub(" ", text) if kind in ("SELECT", "WITH") else text
+    writes = _WRITES.findall(plain)
+    target = _TARGET.match(plain)
+    if _ODD.search(text):
+        raise LabOnly(watched[0])
+    if kind in ("SELECT", "WITH") and not writes:
+        written = ""                             # čistě čtení
+    elif (kind in ("INSERT", "UPDATE", "DELETE") and target and len(writes) == 1
+          and target.group(2).lower() in mentioned):
+        written = target.group(2).lower()        # jeden zápis, cíl je tabulka hned za příkazem
+    else:
+        raise LabOnly(watched[0])
+    for table in watched:
+        level = OUTER_TABLES[table]
         if table != written:
             if level == INSERT:
-                raise LabOnly(table)        # tabulka „jen přidávat“ se nesmí ani číst
-            continue                         # ostatní se číst smějí
-        if level == READ or (level == INSERT and kind != "INSERT"):
+                raise LabOnly(table)             # tabulka „jen přidávat“ se nesmí ani číst
+            continue                             # ostatní se číst smějí
+        if level == INSERT:                      # jen prosté přidání řádku
+            allowed = kind == "INSERT" and not re.search(r"\bSELECT\b", plain, re.IGNORECASE)
+        elif isinstance(level, tuple):           # jen vyjmenované sloupce
+            columns = _assigned(plain) if kind == "UPDATE" else None
+            allowed = bool(columns) and columns <= set(level)
+        else:
+            allowed = False                      # „jen číst“
+        if not allowed:
             raise LabOnly(table)
-        if isinstance(level, tuple):
-            if kind != "UPDATE":
-                raise LabOnly(table)
-            clause = _SET.search(sql)
-            columns = set(_COLUMN.findall(clause.group(1))) if clause else {""}
-            if not columns or not columns <= set(level):
-                raise LabOnly(table)
 
 
 def guard(execute, sql, params, many, context):

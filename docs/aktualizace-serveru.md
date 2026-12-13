@@ -1,5 +1,9 @@
 # Úpravy a aktualizace aplikace na serveru
 
+> Server v laboratoři na Windows (jeden počítač, dva vchody) se aktualizuje balíčkem
+> z flash disku, bez GitHubu – postup je v [server.md](server.md). Tenhle dokument
+> popisuje linuxový server, který si novou verzi stahuje z gitu.
+
 Jak bude aplikace žít, až poběží na fakultním serveru: kde se vyvíjí, jak se
 nová verze vyzkouší a jak se nahraje na server, aby o data nikdo nepřišel.
 

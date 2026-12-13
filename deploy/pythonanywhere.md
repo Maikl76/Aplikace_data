@@ -260,6 +260,26 @@ Přenos nastavení → Stáhnout kopii celé aplikace* (jen ve zkušebním provo
 `DEMO_MODE=True`) a na počítači `nacist-z-pythonanywhere.bat`. Lokální verze
 je pak přesnou kopií webu; postup a pojistky jsou v `docs/vice-pocitacu.md`.
 
+## Zkouška vnějšího vchodu (přístup z internetu jen k nastavení)
+
+Server v laboratoři bude mít dva vchody: vnitřní (celá aplikace) a vnější z internetu,
+který pustí jen nastavení a chce heslo a kód z telefonu ([docs/server.md](../docs/server.md)).
+Vnější vchod si jde vyzkoušet tady, ze skutečného internetu a na smyšlených datech:
+
+1. **Files** → `Aplikace_data` → `.env`: připište řádek `OUTER_ENTRANCE=True`, **Save**.
+2. Záložka **Web** → **Reload**.
+3. Přihlaste se. Protože je to zkušební provoz, kód z telefonu si nastavíte rovnou tady
+   (aplikace vás k tomu po přihlášení dovede); příště už bude chtít heslo i kód.
+4. Uvidíte jen nastavení – Metodiku testování, genové karty a články. Adresy se sportovci,
+   měřeními a zprávami skončí stránkou „Tohle jde jen z počítačů v laboratoři“.
+5. Po zkoušce řádek z `.env` smažte a znovu **Reload** – ukázka je zase celá.
+
+Nastavený kód zůstane uložený, ale bez vnějšího vchodu se nechce. Zrušíte ho v konzoli:
+`cd ~/Aplikace_data && ~/.virtualenvs/ftvs/bin/python manage.py dvoufaktor --zrusit admin`.
+
+Kdyby přihlášení napsalo, že se kód nastavuje z počítače v laboratoři, není v `.env` řádek
+`DEMO_MODE=True` – nastavit kód přímo z internetu jde jen ve zkušebním provozu.
+
 ## Jazykový model ve zkušebním provozu (Gemini)
 
 Lokální model na PythonAnywhere neběží. Aby si kolegové mohli vyzkoušet

@@ -634,10 +634,21 @@ def operations(request):
         return redirect("operations")
     info = maintenance.status(org)
     subject, body = maintenance.status_message(org, info, base_url=request.build_absolute_uri("/"))
+    from apps.core import two_factor
+    from apps.core.models import Role, TwoFactor, User
+    from apps.core.roles import COLLEAGUE_ROLES
+
+    lab_accounts = User.objects.filter(organization=org, is_active=True, role__in=COLLEAGUE_ROLES,
+                                       deleted_at__isnull=True).exclude(role=Role.COACH)
     return render(request, "core/operations.html", {
         "org": org, "info": info, "mail_subject": subject, "mail_body": body,
         "keep": settings.BACKUP_KEEP_DAILY,
         "in_web": settings.MAINTENANCE_IN_WEB,
+        # vchody serveru: adresa vnějšího vchodu a kolik účtů laboratoře má kód z telefonu
+        "entrances": {"offered": two_factor.offered(), "inside": settings.TWO_FACTOR_INSIDE,
+                      "accounts": lab_accounts.count(),
+                      "with_code": TwoFactor.objects.filter(user__in=lab_accounts,
+                                                            confirmed_at__isnull=False).count()},
     })
 
 

@@ -1,5 +1,10 @@
 # Provoz a zálohy: denní údržba
 
+> Server v laboratoři se dvěma vchody (vnitřní pro laboratoř, vnější z internetu jen pro
+> nastavení) má vlastní návod: [server.md](server.md) – hlídač procesů, denní záloha
+> PostgreSQL, aktualizace z balíčku. Stránka *Provoz a zálohy* tam navíc ukazuje adresu
+> vnějšího vchodu a kolik účtů má nastavený kód z telefonu.
+
 Aplikace si jednou denně sama udělá údržbu, aby provoz nestál na tom, že
 si někdo vzpomene. Co a kdy naposledy proběhlo, je v **Nastavení →
 Provoz a zálohy**; krok *Provoz a zálohy* ve Stavu pracoviště hlásí, co

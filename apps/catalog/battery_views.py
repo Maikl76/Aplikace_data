@@ -304,8 +304,13 @@ def battery_interval(request, pk):
 @login_required
 @require_POST
 def battery_delete(request, pk):
+    from apps.core import entrance
+
     battery = get_object_or_404(_batteries(request.user), pk=pk)
     label = battery.label
+    if entrance.is_outer():                # na baterii visí testovací dny – ty zvenku vidět nejsou
+        messages.error(request, f"Smazat baterii „{label}“ {entrance.LAB_ONLY_DELETE}")
+        return redirect("sport_list")
     battery.delete()
     messages.info(request, f"Baterie „{label}“ smazána. Naměřená data zůstala beze změny.")
     return redirect("sport_list")

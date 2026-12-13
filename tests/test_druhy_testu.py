@@ -8,7 +8,9 @@ Druhy testů v aplikaci (Metodika testování → Testy → Druhy testů).
 - přejmenovat, seřadit, přidat a odebrat odpovědného metodika smí správce
   a odpovědný metodik; změna odpovědnosti je v historii přístupu kolegy;
 - smazat jde jen nepoužitý druh; přejmenování nemění kód (přístupy platí);
-- druhy se přenášejí s katalogem bez lidí.
+- druhy se přenášejí s katalogem bez lidí;
+- z vnějšího vchodu (internet) se přístupy kolegů nemění: odpovědné metodiky,
+  smazání a nový druh metodika s výběrem druhů jen z laboratoře.
 """
 
 from django.urls import reverse
@@ -138,3 +140,50 @@ def test_druhy_v_prenosu_katalogu_bez_lidi(lab):  # noqa: F811
     data["protokoly"][0]["family"] = "novy_druh"
     transfer.import_catalog(data)
     assert TestKind.objects.get(code="novy_druh").name == "novy_druh"
+
+
+def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
+    """Vnější vchod: stránka řekne předem, co jde jen z laboratoře, a nic takového neprovede."""
+    from tests.test_vchody import _client as outer_client
+    from tests.test_vchody import outer
+
+    org = lab["org"]
+    metodik = _metodik(org, "metodik", [TestFamily.FORCE_PLATE])
+    kolega = _metodik(org, "kolega", ["spiro"])
+    TestKind.objects.create(code="prazdny", name="Prázdný druh", order=9)
+    with outer(settings):
+        client = outer_client(metodik)
+        page = client.get(URL).content.decode()
+        assert 'data-jen-laborator="novy-druh"' in page and 'id="novy-druh"' not in page
+        assert 'data-jen-laborator="odpovedni"' in page
+        assert not [a for a in ("pridat", "odebrat", "smazat") if f'value="{a}"' in page]
+        assert 'value="prejmenovat"' in page and 'value="nahoru"' in page
+        # nový druh by metodikovi přidal oprávnění → jen z laboratoře, nic nevznikne
+        response = client.post(URL, {"akce": "novy", "name": "Izokinetika"}, follow=True)
+        assert response.status_code == 200
+        assert "Nový druh testu založte z počítače v laboratoři" in response.content.decode()
+        assert not TestKind.objects.filter(name="Izokinetika").exists()
+        # odpovědnost kolegy
+        response = client.post(URL, {"akce": "pridat", "druh": "force_plate",
+                                     "kolega": kolega.pk}, follow=True)
+        assert response.status_code == 200
+        assert "přístupy kolegů se z internetu nemění" in response.content.decode()
+        # přejmenovat a seřadit jde i zvenku
+        client.post(URL, {"akce": "prejmenovat", "druh": "force_plate", "name": "Silové plošiny"})
+        assert TestKind.objects.get(code="force_plate").name == "Silové plošiny"
+        # správce: nový druh ano (jeho přístup se tím nemění), smazat a odpovědnost ne
+        admin = outer_client(lab["admin"])
+        page = admin.get(URL).content.decode()
+        assert 'id="novy-druh"' in page and 'value="smazat"' not in page
+        admin.post(URL, {"akce": "novy", "name": "Izokinetika"})
+        assert TestKind.objects.filter(name="Izokinetika").exists()
+        response = admin.post(URL, {"akce": "smazat", "druh": "prazdny"}, follow=True)
+        assert "Smazat druh testu jde jen z počítače v laboratoři" in response.content.decode()
+        response = admin.post(URL, {"akce": "odebrat", "druh": "spiro", "kolega": kolega.pk},
+                              follow=True)
+        assert "Určit odpovědného metodika jde jen z počítače" in response.content.decode()
+    assert TestKind.objects.filter(code="prazdny").exists()
+    assert _kinds(kolega) == {"spiro"} and _kinds(metodik) == {"force_plate"}
+    # v laboratoři beze změny
+    _client(lab["admin"]).post(URL, {"akce": "smazat", "druh": "prazdny"})
+    assert not TestKind.objects.filter(code="prazdny").exists()

@@ -144,7 +144,7 @@ class EntranceMiddleware:
         from . import entrance, two_factor
 
         outer = entrance.is_outer()
-        path = request.path
+        path = request.path_info           # přesně to, podle čeho se vybírá stránka
         if outer and not entrance.path_allowed(path):
             return lab_only(request)
         user = getattr(request, "user", None)

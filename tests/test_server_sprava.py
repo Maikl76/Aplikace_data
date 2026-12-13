@@ -170,6 +170,65 @@ def test_hlidac_spusti_hlida_a_zastavi(tmp_path):
     assert sprava.stop(server, out=notes.append) is False  # podruhé už nic neběží
 
 
+def test_hlidac_zalohuje_postgresql_jednou_denne(tmp_path, monkeypatch):
+    server = _server(tmp_path, DATABASE_URL="postgres://ftvs:x@127.0.0.1:5432/ftvs")
+    server.backups.mkdir(parents=True)
+    for day in range(1, 20):                                       # staré denní zálohy
+        (server.backups / f"202611{day:02d}-020000-denni.dump").write_text("x")
+        (server.backups / f"202611{day:02d}-020000-denni-server.env").write_text("x")
+    (server.backups / "20261101-090000-pred-aktualizaci.dump").write_text("x")
+    made = []
+
+    def fake(srv, label="zaloha", run=None):
+        path = srv.backups / f"20991231-235959-{label}.dump"
+        path.write_text("x")
+        made.append(label)
+        return path
+
+    monkeypatch.setattr(sprava, "backup", fake)
+    notes = []
+    supervisor = sprava.Supervisor(server, [], "v1", out=notes.append)
+    supervisor.daily_backup()
+    supervisor.daily_backup()                                      # podruhé týž den nic
+    assert made == ["denni"] and any("denní záloha" in note for note in notes)
+    daily = sorted(p.name for p in server.backups.glob("*-denni.dump"))
+    assert len(daily) == sprava.KEEP_DAILY and daily[-1].startswith("20991231")
+    assert len(list(server.backups.glob("*-denni-server.env"))) == sprava.KEEP_DAILY - 1
+    assert (server.backups / "20261101-090000-pred-aktualizaci.dump").exists()   # jiné zálohy nechá
+    # SQLite zálohuje denní údržba aplikace – hlídač ji nechává
+    other = _server(tmp_path / "sqlite")
+    made.clear()
+    sprava.Supervisor(other, [], "v1", out=notes.append).daily_backup()
+    assert made == []
+
+
+def test_nepovedenou_denni_zalohu_zkusi_hlidac_znovu(tmp_path, monkeypatch):
+    server = _server(tmp_path, DATABASE_URL="postgres://ftvs:x@127.0.0.1:5432/ftvs")
+    server.backups.mkdir(parents=True)
+    attempts = []
+
+    def failing(srv, label="zaloha", run=None):
+        attempts.append(label)
+        if len(attempts) == 1:
+            raise sprava.ServerError("databáze neodpovídá")
+        path = srv.backups / f"20991231-235959-{label}.dump"
+        path.write_text("x")
+        return path
+
+    monkeypatch.setattr(sprava, "backup", failing)
+    notes = []
+    supervisor = sprava.Supervisor(server, [], "v1", out=notes.append)
+    supervisor.daily_backup()
+    assert attempts == ["denni"] and "nepovedla" in notes[-1] and "databáze neodpovídá" in notes[-1]
+    supervisor.daily_backup()                                      # hned znovu ne – až za hodinu
+    assert attempts == ["denni"]
+    supervisor._backup_retry = 0.0                                 # hodina uplynula
+    supervisor.daily_backup()
+    assert attempts == ["denni", "denni"] and "denní záloha: " in notes[-1]
+    supervisor.daily_backup()                                      # povedená se ten den neopakuje
+    assert len(attempts) == 2
+
+
 # --- balíček verze --------------------------------------------------------------------------
 
 def _repo(tmp_path, name="repo", extra=None) -> Path:
@@ -324,6 +383,7 @@ def test_nepovedena_aktualizace_vrati_verzi_i_databazi(tmp_path):
                           check=check, stopper=lambda s, out=None: True, out=lambda *_: None)
         assert server.current() == first
         assert started and started[-1] is server                    # stará verze zase běží
+        assert server.versions() == [first]                         # nepovedená po sobě nic nenechá
         assert _rows(database) == ["před aktualizací"]              # databáze je zpět ze zálohy
         assert (server.code(first) / "manage.py").exists()
 

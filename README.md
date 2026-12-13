@@ -64,9 +64,12 @@ aplikace poběží i v ostrém nasazení. Reálná data sem nepatří.
 | `ulozit-katalog.bat` | po změně katalogu v administraci: uloží ho do repozitáře a nahraje |
 | `nacist-katalog.bat` | na druhém počítači: načte uložený katalog |
 | `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
+| `vyzkouset-vchody.bat` | zkouška serveru se dvěma vchody na vlastním počítači: `localhost:8000` celá aplikace, `localhost:8001` vnější vchod jen pro nastavení (heslo a kód z telefonu) – viz [docs/server.md](docs/server.md) |
+| `vytvorit-balicek.bat` | balíček vyzkoušené verze pro server (`ftvs-verze-….zip`, i s knihovnami); na server se přenese na flash disku |
 
 Postup pro práci na víc počítačích a přenos nastavení mezi instancemi je v [docs/vice-pocitacu.md](docs/vice-pocitacu.md),
-přístup přes web a kde má aplikace běžet (otevřené rozhodnutí) v [docs/pristup-pres-web.md](docs/pristup-pres-web.md),
+server v laboratoři se dvěma vchody (vnitřní pro laboratoř, vnější z internetu jen pro nastavení s kódem z telefonu), jeho instalace a aktualizace z flash disku v [docs/server.md](docs/server.md),
+původní úvaha o přístupu přes web v [docs/pristup-pres-web.md](docs/pristup-pres-web.md),
 import z VALD v [docs/import-vald.md](docs/import-vald.md),
 nový přístroj (DEXA, InBody…) bez programování v [docs/novy-pristroj.md](docs/novy-pristroj.md),
 DSI, ODS a kontrola pokusů v [docs/diagnostika.md](docs/diagnostika.md),

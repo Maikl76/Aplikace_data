@@ -59,7 +59,7 @@ TARGETS = (
     Target("provoz", "Provoz a zálohy", "operations", "manage"),
     Target("prenos", "Přenos nastavení mezi instalacemi", "transfer_settings", "manage"),
     Target("objednavky", "Objednávky", "booking_list", "bookings"),
-    Target("ucet", "Můj účet – změna hesla", "my_account"),
+    Target("ucet", "Můj účet – heslo a kód z telefonu", "my_account"),
     Target("o_aplikaci", "O aplikaci – nápověda", "about"),
     Target("pripominka", "Připomínka správci", "remark_new"),
     Target("dotazy", "Dotazy asistentce", "assistant_questions", "manage"),
@@ -85,6 +85,7 @@ DOC_TARGETS = {
     "pristupy.md": ("kolegove", "ucet"),
     "provoz.md": ("provoz",),
     "aktualizace-serveru.md": ("provoz",),
+    "server.md": ("provoz", "ucet"),
     "opakovane-mereni.md": ("prehled", "sportovci"),
     "srovnani-a-cile.md": ("sportovci", "tym"),
     "terenni-testovani.md": ("tymove",),
@@ -116,6 +117,7 @@ ABOUT_TARGETS = {
     "katalog": ("nastaveni", "prenos"),
     "vyhodnoceni": ("mdc", "normy"),
     "technika": ("provoz",),
+    "server": ("ucet", "provoz"),
 }
 
 

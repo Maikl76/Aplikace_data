@@ -1,5 +1,11 @@
 # Přístup přes web a nasazení: otevřené rozhodnutí
 
+> **Rozhodnuto (prosinec 2026):** jeden server v laboratoři se dvěma vchody – vnitřní pro
+> laboratoř (celá aplikace) a vnější z internetu jen pro nastavení, s kódem z telefonu.
+> Jak to funguje, co chtít po IT a jak server nainstalovat, je v [server.md](server.md).
+> Text níže je původní poznámka z diskuse; z cest A–D se staví na B (laboratorní počítač
+> jako server) doplněné o vnější vchod pro metodiky místo cesty D.
+
 Poznámka z diskuse (listopad 2026), ke které se vrátíme, až bude vyřešen
 přenos nastavení mezi instancemi. Zadání: aplikace běží lokálně na více
 počítačích v laboratoři; metodici mají doplňovat články ze svých

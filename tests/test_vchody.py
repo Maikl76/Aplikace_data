@@ -16,9 +16,9 @@ from django.db import connection, transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.catalog.models import MetricDef, Protocol, Questionnaire
+from apps.catalog.models import MetricDef, Protocol, Questionnaire, TestBattery
 from apps.core import access, entrance, two_factor
-from apps.core.models import AuditLog, Organization, Remark, Role, User
+from apps.core.models import Access, AuditLog, Organization, Remark, Role, User
 from apps.measurements.models import TestSession
 from apps.rules.models import Rule
 from apps.subjects.models import Sport, Subject
@@ -50,6 +50,7 @@ def lab(db, settings):
 @contextmanager
 def outer(settings):
     """Proces se chová jako vnější vchod: nastavení, vlastní relace a strážce dotazů."""
+    engine = settings.SESSION_ENGINE
     settings.OUTER_ENTRANCE = True
     settings.SESSION_ENGINE = "apps.core.outer_sessions"
     entrance.install(connection)
@@ -57,6 +58,7 @@ def outer(settings):
         yield
     finally:
         settings.OUTER_ENTRANCE = False
+        settings.SESSION_ENGINE = engine
         connection.execute_wrappers.remove(entrance.guard)
 
 
@@ -164,6 +166,79 @@ def test_strazce_u_uctu_pusti_jen_cas_prihlaseni():
             entrance.check_sql(sql)
 
 
+@pytest.mark.parametrize("sql", [
+    # velká písmena – databáze jméno tabulky pozná, strážce musí taky
+    'SELECT * FROM SUBJECTS_SUBJECT',
+    'select count(*) from Measurements_TestSession',
+    'UPDATE CORE_ACCESS SET names = %s WHERE id = %s',
+    # zápis schovaný za WITH nebo za dalším příkazem
+    'WITH stare AS (SELECT id FROM core_access) DELETE FROM core_access WHERE id IN '
+    '(SELECT id FROM stare)',
+    'WITH x AS (UPDATE core_access SET names = true RETURNING id) SELECT id FROM x',
+    'SELECT 1; DELETE FROM core_access',
+    'SELECT "core_access"."id" FROM "core_access"; UPDATE "core_user" SET "role" = %s',
+    # příkazy, které strážce nezná, u hlídané tabulky neprojdou
+    'TRUNCATE "core_access"',
+    'TRUNCATE TABLE core_user CASCADE',
+    'DROP TABLE core_auditlog',
+    'ALTER TABLE core_user ADD COLUMN x integer',
+    'REPLACE INTO core_access (id, names) VALUES (%s, %s)',
+    'INSERT OR REPLACE INTO core_access (id, names) VALUES (%s, %s)',
+    'MERGE INTO core_access USING catalog_norm ON true WHEN MATCHED THEN DELETE',
+    'COPY core_user TO STDOUT',
+    'EXPLAIN ANALYZE DELETE FROM core_access',
+    # komentář nebo jiné uvozování mezi příkazem a tabulkou
+    'DELETE/**/FROM core_access',
+    'UPDATE/* */core_access SET names = %s WHERE id = %s',
+    'UPDATE public.core_access SET names = %s WHERE id = %s',
+    'UPDATE [core_access] SET names = %s WHERE id = %s',
+    'UPDATE ONLY core_access SET names = %s WHERE id = %s',
+    'SELECT id FROM core_access -- poznámka',
+    # tabulka „jen přidávat“: přidat se nesmí tak, aby se při tom četlo nebo měnilo
+    'INSERT INTO "core_auditlog" ("detail") SELECT "detail" FROM "core_auditlog"',
+    'INSERT INTO "core_auditlog" ("id", "detail") VALUES (%s, %s) ON CONFLICT ("id") '
+    'DO UPDATE SET "detail" = EXCLUDED."detail"',
+    'INSERT INTO "catalog_norm" ("source") SELECT "detail" FROM "core_auditlog"',
+    # účet: jiný sloupec schovaný za poddotaz, bez WHERE, výrazem
+    'UPDATE "core_user" SET "last_login" = (SELECT now() WHERE true), "password" = %s',
+    'UPDATE "core_user" SET "last_login" = %s',
+    'UPDATE "core_user" SET "last_login" = %s, "is_superuser" = ("role" = %s) WHERE "id" = %s',
+    'UPDATE "core_user" SET "LAST_LOGIN" = %s, "PASSWORD" = %s WHERE "id" = %s',
+])
+def test_strazce_odmitne_neobvykly_zapis(sql):
+    with pytest.raises(entrance.LabOnly):
+        entrance.check_sql(sql)
+
+
+@pytest.mark.parametrize("sql", [
+    'SELECT "core_user"."id" FROM "core_user" WHERE "core_user"."username" = %s FOR UPDATE',
+    'SELECT "core_twofactor"."id" FROM "core_twofactor" INNER JOIN "core_user" ON '
+    '("core_twofactor"."user_id" = "core_user"."id") FOR NO KEY UPDATE OF "core_twofactor"',
+    '(SELECT "core_user"."id" FROM "core_user") UNION (SELECT "core_access"."user_id" '
+    'FROM "core_access")',
+    'WITH u AS (SELECT id FROM core_user) SELECT id FROM u',
+    'SELECT REPLACE("core_user"."username", %s, %s) FROM "core_user"',
+    'SELECT "core_user"."id" FROM "core_user";',
+    'UPDATE "core_user" SET "last_login" = %s WHERE "core_user"."id" = %s',
+    'UPDATE "CORE_USER" SET "LAST_LOGIN" = %s WHERE "ID" = %s',
+    # zápis do nastavení s podmínkou přes účty (čtení) – tak ho píše Django
+    'UPDATE "rules_rule" SET "status" = %s WHERE "rules_rule"."proposed_by_id" IN '
+    '(SELECT U0."id" FROM "core_user" U0 WHERE U0."organization_id" = %s)',
+    'DELETE FROM "catalog_norm" WHERE "catalog_norm"."decided_by_id" IN '
+    '(SELECT U0."id" FROM "core_user" U0 WHERE U0."is_active" = %s)',
+    'INSERT INTO "rules_rule" ("name", "proposed_by_id") SELECT %s, U0."id" FROM "core_user" U0',
+    'INSERT INTO "core_remark" ("text", "created_at") VALUES (%s, %s) RETURNING "core_remark"."id"',
+    # tabulky nastavení (číst i měnit) strážce nezkoumá do hloubky
+    'INSERT INTO "evidence_article_metrics" ("article_id", "metricdef_id") VALUES (%s, %s) '
+    'ON CONFLICT DO NOTHING',
+    'INSERT OR IGNORE INTO "evidence_article_metrics" ("article_id", "metricdef_id") '
+    'VALUES (%s, %s)',
+    'PRAGMA foreign_keys = ON', 'RELEASE SAVEPOINT "s1"', 'SELECT 1',
+])
+def test_strazce_pusti_dotazy_jak_je_pise_django(sql):
+    entrance.check_sql(sql)
+
+
 def test_strazce_plati_jen_na_vnejsim_vchodu(lab, settings):
     assert Subject.objects.count() == 1                        # laboratoř: beze změny
     with outer(settings):
@@ -225,6 +300,17 @@ def test_vnejsi_vchod_odmitne_i_neprihlaseneho_a_zapis(lab, settings):
         response = client.get("/sportovci/hledat/?q=a", headers={"HX-Request": "true"})
         assert response.status_code == 403 and "jen z počítačů v laboratoři" in response.content.decode()
     assert User.objects.count() == 2
+
+
+def test_rozhoduje_adresa_podle_ktere_se_vybira_stranka(lab, settings):
+    """I kdyby aplikace běžela pod předponou, posuzuje se ta část adresy, která vybírá stránku."""
+    with outer(settings):
+        client = _client(lab["admin"])
+        # celá adresa by byla /nastaveni/admin/login/ (povolená sekce), stránka je ale /admin/login/
+        response = client.get("/admin/login/", SCRIPT_NAME="/nastaveni")
+        assert response.status_code == 403
+        assert "data-jen-v-laboratori" in response.content.decode()
+        assert client.get("/admin/login/").status_code == 403
 
 
 def test_uvnitr_se_nic_nemeni(lab, client):
@@ -303,12 +389,17 @@ def test_zmena_nastaveni_zvenku_se_ulozi_a_zapise_do_auditu(lab, settings):
 
 
 def test_co_visi_na_datech_se_zvenku_nesmaze(lab, settings):
-    """Smazání dotazníku, otázky a pravidla: zvenku není vidět, zda už mají data – jen z laboratoře."""
+    """Smazání dotazníku, pravidla a baterie: zvenku není vidět, zda už mají data – jen z laboratoře."""
     questionnaire = Questionnaire.objects.create(organization=lab["org"], code="vlastni",
                                                  name="Vlastní dotazník")
     rule = Rule.objects.first()
+    battery = TestBattery.objects.create(organization=lab["org"], sport=lab["sport"])
     with outer(settings):
         client = _client(lab["admin"])
+        response = client.post(f"/sporty/baterie/{battery.pk}/smazat/", follow=True)
+        assert response.status_code == 200                      # hláška, ne stránka odmítnutí
+        assert "jde jen z počítače v laboratoři" in response.content.decode()
+        assert TestBattery.objects.filter(pk=battery.pk).exists()
         html = client.get(f"/nastaveni/dotazniky/{questionnaire.pk}/").content.decode()
         assert "Smazat dotazník jde jen z počítače v laboratoři" in html
         client.post(f"/nastaveni/dotazniky/{questionnaire.pk}/smazat/")
@@ -318,6 +409,32 @@ def test_co_visi_na_datech_se_zvenku_nesmaze(lab, settings):
             assert Rule.objects.filter(pk=rule.pk).exists()
         assert entrance.in_use(lambda: False) is True          # zvenku platí opatrnější odpověď
     assert entrance.in_use(lambda: False) is False
+
+
+def test_ucet_bez_nastaveneho_pristupu_to_zvenku_vidi(lab, settings):
+    """Vnější vchod přístupy nezakládá: účet bez záznamu tu nesmí nic – a stránka mu to řekne."""
+    from django.urls import reverse
+
+    novy = User.objects.create(username="novy-metodik", organization=lab["org"],
+                               role=Role.METHODOLOGIST)
+    assert not Access.objects.filter(user=novy).exists()
+    with outer(settings):
+        client = _client(novy)
+        html = client.get("/nastaveni/").content.decode()
+        assert "data-bez-pristupu" in html and "Kolegové → Přístup" in html
+        assert client.get(reverse("norm_new")).status_code == 403          # nesmí nic
+        assert not Access.objects.filter(user=novy).exists()                # a nic nevzniklo
+        for user in (lab["metodik"], lab["admin"]):                         # ostatní hlášku nemají
+            assert "data-bez-pristupu" not in _client(user).get("/nastaveni/").content.decode()
+    # v laboratoři přístup vznikne ze šablony role při prvním použití – a pak platí i zvenku
+    inside = Client()
+    inside.force_login(novy)
+    assert inside.get(reverse("norm_new")).status_code == 200
+    assert "data-bez-pristupu" not in inside.get("/nastaveni/").content.decode()
+    with outer(settings):
+        client = _client(novy)
+        assert "data-bez-pristupu" not in client.get("/nastaveni/").content.decode()
+        assert client.get(reverse("norm_new")).status_code == 200
 
 
 def test_ucet_zvenku_heslo_nemeni(lab, settings):

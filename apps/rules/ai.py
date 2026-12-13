@@ -43,7 +43,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.catalog.models import MetricDef, Norm
-from apps.core import access
+from apps.core import access, entrance
 from apps.evidence.models import Article, EvidenceLevel
 from apps.measurements.models import Mode, TestSession
 from apps.subjects.models import Sport
@@ -418,8 +418,18 @@ def _sport_for(item, article, run, sports) -> tuple[Sport | None, str]:
     return chosen, ""
 
 
-def dry_run(rule: Rule, run) -> tuple[int, int]:
-    """Kolik z posledních testovacích dnů by pravidlo dalo nález (nic se neukládá)."""
+NOT_TRIED = ("Návrh vznikl přes internet – na testovacích dnech se nezkoušel. Před schválením "
+             "ho vyzkoušejte v laboratoři (Upravit → Vyzkoušet na datech).")
+
+
+def dry_run(rule: Rule, run) -> tuple[int, int] | None:
+    """Kolik z posledních testovacích dnů by pravidlo dalo nález (nic se neukládá).
+
+    Na vnějším vchodu se nezkouší (vrací None): k testovacím dnům se odtud aplikace
+    nedostane a nedostat nemá.
+    """
+    if entrance.is_outer():
+        return None
     sessions = (TestSession.objects.for_user(run.started_by) if run.started_by
                 else TestSession.objects.filter(organization=run.organization))
     if rule.applies_to_sport_id:
@@ -515,15 +525,21 @@ def propose(item: dict, article, text: str, source: str, run, lookup) -> tuple[R
 
         name = describe(condition, lookup["metrics"])[:200]
     rule.name = name
-    hits, days = dry_run(rule, run)
+    tried = dry_run(rule, run)
     warnings = _warnings(rule, article, lookup, sport)
-    if days == 0:
-        warnings.append("Zatím žádné testovací dny, na kterých by šlo pravidlo vyzkoušet.")
-    elif hits == 0:
-        warnings.append(f"Na posledních {days} testovacích dnech nesedlo ani jednou.")
-    elif days >= 5 and hits / days > 0.5:
-        warnings.append(f"Sedí u {hits} z {days} posledních testovacích dnů – práh je možná "
-                        "příliš mírný.")
+    if tried is None:
+        trial = {"sedi": 0, "dnu": 0, "jen_v_laboratori": True}
+        warnings.append(NOT_TRIED)
+    else:
+        hits, days = tried
+        trial = {"sedi": hits, "dnu": days}
+        if days == 0:
+            warnings.append("Zatím žádné testovací dny, na kterých by šlo pravidlo vyzkoušet.")
+        elif hits == 0:
+            warnings.append(f"Na posledních {days} testovacích dnech nesedlo ani jednou.")
+        elif days >= 5 and hits / days > 0.5:
+            warnings.append(f"Sedí u {hits} z {days} posledních testovacích dnů – práh je "
+                            "možná příliš mírný.")
     why = " ".join(str(item.get("proc") or "").split())[:400]
     population = " ".join(str(item.get("populace") or "").split())[:300]
     rule.code = _unique_code(name, run.organization)
@@ -532,7 +548,7 @@ def propose(item: dict, article, text: str, source: str, run, lookup) -> tuple[R
     rule.proposed_by_name = f"návrh AI ({run.model})"[:150]
     rule.ai = {"model": run.model, "beh": run.pk, "clanek": article.pk, "citace": quote,
                "zdroj_textu": source, "proc": why, "populace": population,
-               "varovani": warnings, "zkouska": {"sedi": hits, "dnu": days}}
+               "varovani": warnings, "zkouska": trial}
     rule.save()
     RuleArticle.objects.create(rule=rule, article=article,
                                relevance_note=f"Návrh AI – citovaná věta: {quote}"[:500])
