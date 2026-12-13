@@ -1,4 +1,4 @@
-"""Knihovna článků v aplikaci (Katalog → Články): přehled, přidání podle DOI/PMID, schválení."""
+"""Knihovna článků v aplikaci (Katalog → Články): přehled, přidání podle DOI/PMID nebo z PDF, schválení."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
-from . import ai_draft, insights, lookup
+from . import ai_draft, insights, lookup, pdf_article
 from .forms import ArticleForm
 from .models import Article
 
@@ -154,6 +154,31 @@ def article_list(request):
     })
 
 
+def _new_metrics(request, article, proposal) -> list[dict]:
+    """
+    Ukazatele z článku, které v katalogu nejsou (krok 2 zpracování AI): u každého
+    odkaz „Doplnit do katalogu“ do formuláře testu – kdo smí nastavovat daný druh
+    testu – a co už založené je.
+    """
+    from apps.catalog import protocol_setup
+    from apps.catalog.models import Protocol
+    from apps.core import access
+
+    out = []
+    may_edit = protocol_setup.can_edit(request.user)
+    for index, item in enumerate((proposal or {}).get("nove") or []):
+        entry = dict(item, index=index)
+        protocol = Protocol.objects.filter(pk=item.get("test_pk")).first() if item.get("test_pk") else None
+        kind = protocol.family if protocol is not None else item.get("druh", "")
+        entry["test_nazev"] = protocol.name if protocol is not None else ""
+        if may_edit and access.family_allowed(request.user, kind):
+            target = (reverse("test_edit", args=[protocol.pk]) if protocol is not None
+                      else reverse("test_new"))
+            entry["url"] = f"{target}?clanek={article.pk}&navrh={index}"
+        out.append(entry)
+    return out
+
+
 def _form_page(request, form, article=None, found=None, filled=None, topics=None):
     """``topics`` = návrh ukazatelů, testů a pravidel od AI: (návrh, navržené po polích, popis)."""
     from apps.catalog import protocol_setup
@@ -162,15 +187,24 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
     from .steps import article_steps
 
     draft_topics, suggested, filled_topics = topics or (None, {}, [])
+    saved = article is not None and article.pk
+    draft = (article.ai_draft or {}) if saved else {}
+    proposed_title = ((draft.get("udaje") or {}).get("nazev", "")
+                      if saved and not article.ai_writing else "")
     return render(request, "evidence/article_form.html", {
         # návrhy nových pravidel z článku (apps.rules.ai) – správce a metodik sportu
         "can_rules": protocol_setup.can_edit_sports(request.user),
-        "steps": article_steps(article) if article is not None and article.pk else None,
+        "steps": article_steps(article) if saved else None,
         # poznatky z článku (obecné a pro sporty pracoviště) – rozhoduje se o nich ve frontě
         "insights": (insights.visible(request.user).filter(article=article)
-                     .order_by("status", "kind") if article is not None and article.pk else []),
+                     .order_by("status", "kind") if saved else []),
         "form": form, "article": article, "found": found, "filled": filled or [],
         "topics": draft_topics, "suggested": suggested, "filled_topics": filled_topics,
+        # ukazatele z článku, které v katalogu chybějí → Doplnit do katalogu
+        "new_metrics": (_new_metrics(request, article, draft_topics)
+                        if saved and draft_topics and "chyba" not in draft_topics else []),
+        "biblio_check": draft.get("udaje_k_overeni") or [],
+        "duplicate": pdf_article.duplicate_of(article, proposed_title) if saved else None,
         "evidence_levels": form.fields["evidence_level"].choices,
         "llm_enabled": llm.is_enabled(),
         "model_choices": ai_models.choices() if llm.is_enabled() else [],
@@ -178,13 +212,22 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
     })
 
 
+def _model(request):
+    from apps.reports.ai_models import is_offered
+
+    model = request.POST.get("model", "").strip()
+    return model if is_offered(model) else None
+
+
 def _save(request, form, *, created: bool):
     """
-    Uložení článku i s PDF. Tlačítko „Uložit a navrhnout pomocí AI“ pak
-    spustí model. Uložením formuláře se případný návrh od AI považuje za
-    zkontrolovaný (jeho text je teď v polích) a zahodí se.
+    Uložení článku i s PDF. Tlačítko „Uložit a zpracovat pomocí AI“ pak spustí
+    zpracování (apps/evidence/ai_draft.py). Uložením formuláře se případný návrh
+    od AI považuje za zkontrolovaný (jeho text je teď v polích) a zahodí se.
     """
     action = request.POST.get("akce")
+    if action == "ai_temata":     # stránka otevřená ještě se dvěma tlačítky AI
+        action = "ai"
     upload = request.FILES.get("pdf_soubor")
     if upload is not None:
         try:
@@ -194,7 +237,6 @@ def _save(request, form, *, created: bool):
             return None
     article = form.save(commit=False)
     if action != "ai":
-        # i „navrhnout témata“: dosavadní návrh je uložením zkontrolovaný
         article.ai_draft = None
     if request.POST.get("smazat_pdf") and article.pdf:
         article.pdf.delete(save=False)
@@ -204,30 +246,104 @@ def _save(request, form, *, created: bool):
     form.save_m2m()
     record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, article)
 
-    if action not in ("ai", "ai_temata"):
+    if action != "ai":
         messages.success(request, f"Článek uložen ({article.get_status_display().lower()}).")
         return redirect("article_list")
-    from apps.reports.ai_models import is_offered
-
-    model = request.POST.get("model_temata" if action == "ai_temata" else "model", "").strip()
-    model = model if is_offered(model) else None
     try:
-        if action == "ai_temata":
-            text, source = ai_draft.topics_source(article, upload)
-            ai_draft.start(article, model=model, text=text, source=source,
-                           part=ai_draft.PART_TOPICS, organization=request.user.organization)
+        abstract_only = bool(request.POST.get("jen_abstrakt"))
+        content = None if abstract_only else ai_draft.pdf_source(article, upload)
+        first, note = "", ""
+        if content is not None:
+            # článek bez DOI: DOI z PDF → údaje z PubMedu; co chybí dál, vypíše AI
+            done = pdf_article.complete_from_pdf(article, content)
+            first, note = done["first"], done["note"]
+            article.save()
+            text, source = content.text, ai_draft.SOURCE_PDF
         else:
-            text, source = ai_draft.source_for(
-                article, upload, abstract_only=bool(request.POST.get("jen_abstrakt")))
-            ai_draft.start(article, model=model, text=text, source=source)
+            text, source = ai_draft.source_for(article, upload, abstract_only=abstract_only)
+        ai_draft.start(article, model=_model(request), text=text, source=source,
+                       organization=request.user.organization, first=first)
     except ai_draft.DraftError as exc:
-        messages.error(request, f"Článek uložen, ale návrh nejde připravit: {exc}")
+        messages.error(request, f"Článek uložen, ale AI ho teď zpracovat nemůže: {exc}")
     else:
-        messages.info(request, "Článek uložen. "
-                      + ("Model vybírá ukazatele, testy a pravidla." if action == "ai_temata"
-                         else "Model píše návrh z "
-                         + ("abstraktu." if source == ai_draft.SOURCE_ABSTRACT
-                            else "celého textu článku.")))
+        messages.info(request, " ".join(filter(None, [
+            "Článek uložen.", note,
+            "AI čte " + ("abstrakt" if source == ai_draft.SOURCE_ABSTRACT else "celý text článku")
+            + " a pak ho porovná s katalogem pracoviště."])))
+    return redirect("article_edit", article.pk)
+
+
+@login_required
+@require_POST
+def article_from_pdf(request):
+    """
+    Přidat článek → Nahrát PDF: článek (i bez DOI) založený z PDF. DOI z PDF →
+    údaje z PubMedu/Crossrefu; bez DOI je vypíše AI a aplikace je ověří. Pak AI
+    článek rovnou zpracuje – stejně jako „Uložit a zpracovat pomocí AI“.
+    """
+    from apps.reports import llm
+
+    if not can_edit(request.user):
+        messages.error(request, "Články do knihovny přidává správce nebo metodik.")
+        return redirect("article_list")
+    upload = request.FILES.get("pdf_soubor")
+    try:
+        if upload is None:
+            raise ai_draft.DraftError("Vyberte PDF článku.")
+        ai_draft.check_pdf(upload)
+        content = ai_draft.read_pdf(upload)
+    except ai_draft.DraftError as exc:
+        messages.error(request, str(exc))
+        return redirect("article_new")
+    if len(content.text) <= ai_draft.MIN_PDF_TEXT:
+        messages.error(request, "PDF neobsahuje text (asi je to sken) – aplikace ho nepřečte. "
+                                "Najděte článek podle DOI, nebo údaje vyplňte ručně.")
+        return redirect("article_new")
+    doi, sure = pdf_article.find_doi(content.meta, content.first)
+    existing = Article.objects.filter(doi__iexact=doi).first() if doi else None
+    # DOI bez popisku může patřit i jinému článku (třeba předchozí části studie)
+    if existing and (sure or pdf_article.title_in(existing.title,
+                                                  content.first + "\n" + content.meta_title)):
+        messages.info(request, "Tento článek už v knihovně je.")
+        return redirect("article_edit", existing.pk)
+    info = pdf_article.identify(content) if doi else {"found": None, "doi": "", "note": ""}
+    found = info["found"]
+    if found and found.get("pmid") and (existing := Article.objects.filter(
+            pmid=found["pmid"]).first()):
+        messages.info(request, "Tento článek už v knihovně je.")
+        return redirect("article_edit", existing.pk)
+    if found is None and not llm.is_enabled():
+        messages.error(request, (info["note"] or "V PDF jsem nenašel DOI.") + " AI není zapnutá, "
+                       "takže údaje z PDF nevypíše – vyplňte je ručně (PDF přiložíte ve formuláři).")
+        return redirect("article_new")
+
+    article = Article(status=Article.Status.SUGGESTED)
+    if found:
+        pdf_article.fill_from_lookup(article, found, only_empty=False)
+    else:
+        article.title = pdf_article.placeholder_title(content, upload.name)
+        article.doi = info["doi"]
+    if not article.abstract.strip():
+        article.abstract = pdf_article.heuristic_abstract(content.first)
+    if request.POST.get("ulozit_pdf"):
+        article.pdf.save(upload.name, upload, save=False)
+    article.save()
+    record(request, AuditLog.Action.CREATE, article, z_pdf=True)
+    note = (f"Údaje doplněny podle DOI z PDF ({found.get('source', 'PubMed')})." if found
+            else "Článek založen z PDF – údaje vypíše AI a aplikace je ověří.")
+    if not llm.is_enabled():
+        messages.success(request, f"{note} AI není zapnutá – hlavní zjištění a témata "
+                                  "doplňte ručně.")
+        return redirect("article_edit", article.pk)
+    try:
+        ai_draft.start(article, model=_model(request), text=content.text,
+                       source=ai_draft.SOURCE_PDF, organization=request.user.organization,
+                       first="" if found else content.first)
+    except ai_draft.DraftError as exc:
+        messages.error(request, f"{note} AI ho teď zpracovat nemůže: {exc}")
+    else:
+        messages.info(request, f"{note} AI čte celý text článku a pak ho porovná s katalogem "
+                               "pracoviště.")
     return redirect("article_edit", article.pk)
 
 
@@ -313,7 +429,9 @@ def article_ai_state(request, pk):
         response["HX-Refresh"] = "true"
         return response
     seconds = int((timezone.now() - article.ai_writing_started_at).total_seconds())
-    return HttpResponse(f"{seconds // 60} min {seconds % 60:02d} s")
+    step = ("porovnává s katalogem (krok 2 ze 2)"
+            if article.ai_writing_part == ai_draft.PART_CATALOG else "čte článek (krok 1 ze 2)")
+    return HttpResponse(f"{step} · {seconds // 60} min {seconds % 60:02d} s")
 
 
 @login_required

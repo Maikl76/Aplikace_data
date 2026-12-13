@@ -8,11 +8,21 @@
     sám.{% if protocol %} Změny platí pro další měření – naměřená data zůstávají.{% endif %}</p>
 </div>
 
+{% if z_clanku %}
+  <div class="card p-4 mb-5 max-w-4xl text-sm" style="background: var(--accent-soft)" data-ukazatel-z-clanku>
+    <strong>Nový ukazatel z článku</strong> <a class="link" href="{% url 'article_edit' z_clanku.0.pk %}">{{ z_clanku.0 }}</a>.
+    {% if z_clanku.2 %}Řádek „{{ z_clanku.2.nazev }}“ v kroku <em>Co se měří</em> je předvyplněný podle článku{% if z_clanku.2.citace %} („{{ z_clanku.2.citace|truncatechars:220 }}“){% endif %}.{% endif %}
+    Doplňte, co z článku nejde poznat – desetinná místa, nejlepší nebo průměrný pokus, strany – a uložte. Článek se na nový ukazatel naváže sám
+    a vrátíte se k němu. <a class="link" href="{% url 'article_edit' z_clanku.0.pk %}">Zpět k článku bez změny</a>
+  </div>
+{% endif %}
+
 {{ rows|json_script:"radky-data" }}
 {{ metrics|json_script:"metriky-data" }}
 
 <form method="post" x-data="novyTest()" class="space-y-5 max-w-4xl pb-6">
   {% csrf_token %}
+  {% if z_clanku %}<input type="hidden" name="clanek" value="{{ z_clanku.0.pk }}"><input type="hidden" name="navrh" value="{{ z_clanku.1 }}">{% endif %}
 
   {# --- 1. test ------------------------------------------------------------- #}
   <section class="card p-5">

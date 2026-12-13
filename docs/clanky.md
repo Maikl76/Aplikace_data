@@ -76,17 +76,63 @@ stejného sportu dostane takový článek k tématu přednostně.
    **Doplnit údaje**. Název, autoři, časopis, rok, abstrakt a návrh úrovně
    evidence (podle typu publikace) se stáhnou z PubMedu; článek, který
    v PubMedu není, se dohledá v Crossrefu. Odchází jen DOI/PMID.
-2. Doplňte **hlavní zjištění**, **omezení** a **populaci**.
+   Článek bez DOI (sborník, starší nebo český časopis) přidáte z PDF –
+   **Nahrát PDF** (níže).
+2. Doplňte **hlavní zjištění**, **omezení** a **populaci** – nebo je nechte
+   navrhnout AI (*Uložit a zpracovat pomocí AI*, níže).
 3. V části **Kdy se článek použije** zaškrtněte ukazatele a testy (témata),
-   případně pravidla – nebo je nechte navrhnout AI (níže).
+   případně pravidla – AI je navrhne v témže kroku.
 4. Uložte a v seznamu **Zařaďte**. Zařazený článek bez hlavního zjištění
    aplikace ohlásí – model by znal jen jeho název.
 
-### Návrh pomocí AI
+### Článek bez DOI – z PDF
 
-V kroku *Co z článku dostane jazykový model* je **Navrhnout pomocí AI**.
-Lokální model navrhne hlavní zjištění, omezení, úroveň evidence a populaci
-(sport, pohlaví, věk, úroveň, velikost vzorku).
+Na stránce *Přidat článek* je pod hledáním podle DOI **Nahrát PDF a
+zpracovat pomocí AI** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
+
+- **DOI v PDF.** Většina časopisů ho tiskne na první stranu, často je
+  i v metadatech souboru. Aplikace ho najde sama a údaje stáhne z PubMedu
+  nebo Crossrefu – přesně, bez hádání. Ověří přitom, že název odtud v PDF
+  opravdu stojí: DOI na první straně může patřit i jinému článku (třeba
+  předchozí části studie). Seznam literatury na prvních stranách (krátké
+  příspěvky do sborníku) se při hledání DOI přeskočí.
+- **Bez DOI** (nebo bez internetu) vypíše **název, autory, zdroj a rok**
+  AI při zpracování článku. Aplikace pak ověří, že v textu první strany
+  doslova stojí; co nenajde, vypíše: *V textu první strany jsem nenašel:
+  rok – ověřte podle článku.* Údaje jsou předvyplněné ve formuláři
+  a **platí až po uložení**. Do té doby má článek prozatímní název
+  *Článek z PDF: jméno souboru*.
+- **Abstrakt** se vezme přímo z textu za nadpisem *Abstract* (*Abstrakt*,
+  *Summary*, *Souhrn*) – bez AI. Když článek nadpis nemá, vypíše abstrakt
+  AI a použije se, jen když jeho věty v PDF doslova stojí.
+- **Duplicity:** stejné DOI nebo PMID → aplikace otevře článek, který už
+  v knihovně je. Článek bez DOI pozná podle stejného názvu – nad formulářem
+  upozorní *Stejný název má článek, který už v knihovně je*.
+- **Identifikace** (krok 1 u článku): název, rok a DOI nebo PMID; článek
+  bez DOI identifikují autoři, časopis či sborník a rok.
+- **Co odchází ven:** do PubMedu a Crossrefu nanejvýš DOI, text PDF ne.
+  Sken bez textové vrstvy přečíst nejde. Bez zapnutého jazykového modelu
+  jde z PDF založit jen článek, který má DOI.
+
+### Zpracování pomocí AI (jedno tlačítko)
+
+V kroku *Co z článku dostane jazykový model* je **Uložit a zpracovat pomocí
+AI** (`apps/evidence/ai_draft.py`). Model článek zpracuje na pozadí ve
+**dvou krocích** a celý text článku dostane jen jednou:
+
+1. **Čtení článku** – z celého textu: hlavní zjištění, omezení, úroveň
+   evidence, populace (sport, pohlaví, věk, úroveň, velikost vzorku),
+   **měřené veličiny** (název, jak se jmenují v článku, jednotka, čím se
+   měřily, zda je lepší vyšší nebo nižší hodnota, doslovná věta z článku)
+   a u článku bez DOI i chybějící údaje článku.
+2. **Porovnání s katalogem** – model dostane **jen výsledek kroku 1**
+   (hlavní zjištění, abstrakt, seznam měřených veličin) a katalog
+   pracoviště. Vybere ukazatele, testy a pravidla, kterých se článek týká,
+   a veličiny, které v katalogu chybějí, vrátí jako **nové ukazatele** (níže).
+
+Na stránce běží stav *čte článek (krok 1 ze 2)* a *porovnává s katalogem
+(krok 2 ze 2)*; po dopsání se stránka obnoví sama. Když se nepovede krok 2,
+výsledek kroku 1 zůstane a stránka napíše proč.
 
 - **Z čeho:** z nahraného PDF (celý text včetně kapitoly o omezeních –
   nejlepší výsledek), jinak z PDF uloženého u článku, jinak z abstraktu.
@@ -100,37 +146,42 @@ Lokální model navrhne hlavní zjištění, omezení, úroveň evidence a popul
   modelu neposílají) – v LM Studiu nastavte Context Length aspoň 24576,
   u dlouhých článků (MDPI, Frontiers) 32768. Když se článek nevejde,
   aplikace napíše, kolik tokenů má a na kolik kontext zvýšit. Zaškrtnutím
-  *jen z abstraktu* jde návrh udělat i s menším kontextem (bez omezení
-  z textu článku). Návrh se píše na pozadí, stránka
-  se po dopsání obnoví sama.
+  *jen z abstraktu* jde článek zpracovat i s menším kontextem (bez omezení
+  z textu článku). Krok 2 je krátký – celý článek už nedostává.
 - **Návrh platí až po uložení.** Do té doby je jen předvyplněný ve
   formuláři a zprávy pracují s původním textem. *Zahodit návrh* vrátí
-  původní text.
+  původní text. Navržené ukazatele, testy a pravidla jsou zaškrtnuté
+  **k dosavadnímu výběru** (nic se neodškrtne) se značkou *AI* a jednou
+  větou proč; kódy, které v katalogu nejsou, aplikace vynechá a vypíše.
+  Vybírat smí model jen z katalogu pracoviště (vlastní testy jiného
+  pracoviště nedostane), u vypnutých pravidel s poznámkou.
 - **Kontrola čísel:** čísla v návrhu, která v textu článku nejsou (ani
-  číslicemi, ani anglicky slovy), aplikace vypíše k ověření.
+  číslicemi, ani anglicky slovy), aplikace vypíše k ověření. Věta z článku
+  u měřené veličiny se ukáže, jen když v textu doslova stojí.
 - Věk od–do model vyplní jen tehdy, když ho článek uvádí jako rozpětí;
   u průměru ± SD ho nechá prázdný.
 
-### Návrh ukazatelů, testů a pravidel pomocí AI
+### Ukazatele, které v katalogu nejsou
 
-V kroku *Kdy se článek použije* je **Uložit a navrhnout ukazatele, testy
-a pravidla** (`apps/evidence/ai_draft.py`, `write_topics`).
+Když článek měří něco, co pracoviště v katalogu nemá, ukáže krok *Kdy se
+článek použije* rámeček **V článku jsou ukazatele, které v katalogu nejsou**:
+název, jednotka, čím se měří, druh testu, zda je lepší vyšší nebo nižší
+hodnota a věta z článku. Model navíc upozorní, když veličina možná odpovídá
+ukazateli, který v katalogu už je (*Možná odpovídá ukazateli …*), aby
+nevznikla dvojice; veličinu se stejným názvem jako ukazatel v katalogu
+aplikace nenabídne vůbec.
 
-- **Model dostane** název článku, hlavní zjištění a abstrakt (když chybějí
-  oba, celý text z PDF) a **katalog pracoviště**: aktivní ukazatele (s testy,
-  ve kterých se měří), testy (s přístrojem) a pravidla (s podmínkou slovy,
-  u vypnutých poznámka). Vybírat smí jen z něj; vlastní testy jiného
-  pracoviště nedostane.
-- **Odpověď:** pro každou položku kód a jednou větou proč (co studie měřila
-  nebo z čeho vyvozuje závěr). Kódy, které v katalogu nejsou, aplikace
-  vynechá a vypíše.
-- **Ve formuláři** jsou navržené položky zaškrtnuté **k dosavadnímu výběru**
-  (nic se neodškrtne) a označené značkou *AI* s důvodem; nad seznamy je
-  přehled návrhu. **Platí až po uložení**, *Zahodit návrh* ho zruší.
-- Běží na pozadí jako návrh hlavního zjištění (jeden návrh u článku naráz).
-  Uložením formuláře se případný předchozí návrh z kroku 3 bere jako
-  zkontrolovaný. Text návrhu z kroku 3 se tím nepřepíše – návrh témat mění
-  jen zaškrtnutí v kroku 5.
+- **Doplnit do katalogu** otevře formulář testu: u nového testu s
+  předvyplněným názvem, druhem testu a řádkem nové metriky, u testu, který
+  už v katalogu je, s řádkem přidaným na konec. Ukazatel v aplikaci vždy
+  patří k testu – proto formulář testu, ne samostatný ukazatel.
+- Po uložení testu se článek na nový ukazatel a test **naváže sám**
+  a u návrhu se objeví *založeno: …*. Ostatní návrhy se uložením článku
+  zahodí (jako ostatní návrhy AI).
+- Smí to **správce nebo metodik odpovědný za daný druh testu** (stejně jako
+  zakládání testů); ostatní u návrhu vidí, kdo ho doplní.
+- Zakládejte jen to, co laboratoř měří nebo měřit bude – ukazatel bez
+  měření nic nepřinese.
 
 ### Nová pravidla z článku (AI)
 

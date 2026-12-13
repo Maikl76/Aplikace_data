@@ -9,19 +9,55 @@
 {% if steps %}{% steps steps heading="Stav článku" compact=True may_act=False %}{% endif %}
 
 {% if not article %}
-  <form method="get" class="card p-5 mb-5 max-w-4xl">
+  <section class="card p-5 mb-5 max-w-4xl" id="najit-clanek">
     <div class="flex items-start gap-3 mb-3">
       <span class="krok-cislo">1</span>
-      <div><h2 class="card-title">Najít podle DOI nebo PMID</h2>
-        <p class="text-sm text-muted">Název, autory, časopis, rok a abstrakt doplní aplikace z PubMedu (případně z Crossrefu).
-          Potřebuje k tomu internet – bez něj vyplňte údaje níže ručně.</p></div>
+      <div><h2 class="card-title">Najít článek</h2>
+        <p class="text-sm text-muted">Podle DOI nebo PMID doplní aplikace název, autory, časopis, rok a abstrakt z PubMedu
+          (případně z Crossrefu). Potřebuje k tomu internet. Článek bez DOI založíte z PDF.</p></div>
     </div>
-    <div class="flex flex-wrap gap-2">
-      <input name="hledat" value="{{ request.GET.hledat }}" class="input flex-1 min-w-[16rem]" placeholder="např. 10.3390/sports5040072, 29910432 nebo odkaz na PubMed" autofocus>
+    <form method="get" class="flex flex-wrap gap-2">
+      <input name="hledat" value="{{ request.GET.hledat }}" class="input flex-1 min-w-[16rem]" placeholder="např. 10.3390/sports5040072, 29910432 nebo odkaz na PubMed" autofocus aria-label="DOI nebo PMID">
       <button type="submit" class="btn btn-primary">{% icon "search" %}Doplnit údaje</button>
-    </div>
+    </form>
     {% if found %}<p class="text-sm mt-2" style="color: var(--good)">Nalezeno v {{ found.source }}u{% if found.evidence_level %} – podle typu publikace navržena úroveň evidence{% endif %}. Zkontrolujte údaje a doplňte krok 3.</p>{% endif %}
-  </form>
+
+    <form method="post" action="{% url 'article_from_pdf' %}" enctype="multipart/form-data" class="mt-4 pt-4" style="border-top: 1px solid var(--border)" id="z-pdf">
+      {% csrf_token %}
+      <div class="text-sm font-medium">Článek nemá DOI? Nahrajte PDF</div>
+      <p class="text-xs text-muted mb-2">Aplikace v PDF najde DOI sama (bývá na první straně) a údaje stáhne z PubMedu. Když ho článek nemá
+        (sborník, starší nebo český časopis), vypíše název, autory, zdroj a rok AI a aplikace ověří, že v textu stojí; abstrakt vezme
+        přímo z textu. Pak AI článek rovnou zpracuje (kroky 3 až 5). Do PubMedu ani Crossrefu nejde text PDF – nanejvýš DOI.</p>
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="block"><span class="text-xs text-2">PDF článku</span> <span class="text-xs text-muted">– nejvýš {{ max_pdf_mb }} MB</span>
+          <input type="file" name="pdf_soubor" accept=".pdf,application/pdf" required class="input mt-1"></label>
+        {% if llm_enabled and model_choices|length > 1 %}
+          <label class="block"><span class="text-xs text-2">Model</span>
+            <select name="model" class="input mt-1 w-auto">
+              {% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select></label>
+        {% endif %}
+        <button type="submit" class="btn">{% icon "upload" %}{% if llm_enabled %}Nahrát PDF a zpracovat pomocí AI{% else %}Nahrát PDF a doplnit údaje podle DOI{% endif %}</button>
+      </div>
+      <label class="flex items-start gap-2 text-sm mt-2"><input type="checkbox" name="ulozit_pdf" value="1" class="mt-1">
+        <span>Uložit PDF v aplikaci <span class="text-xs text-muted">(jen pro interní potřebu laboratoře – licence článků sdílení často nedovolují)</span></span></label>
+      {% if not llm_enabled %}<p class="text-xs mt-2" style="color: var(--warn)">Jazykový model není zapnutý – článek bez DOI v PDF z něj aplikace nevyplní.</p>{% endif %}
+    </form>
+  </section>
+{% endif %}
+
+{% if article.ai_writing %}
+  <div class="card p-4 mb-5 max-w-4xl text-sm" style="background: var(--accent-soft)" data-ai-zpracovava>
+    AI (model <strong>{{ article.ai_writing_model }}</strong>) zpracovává článek –
+    <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">{% if article.ai_writing_part == "katalog" %}porovnává s katalogem (krok 2 ze 2){% else %}čte článek (krok 1 ze 2){% endif %}</span>.
+    Výsledek se objeví ve formuláři ke kontrole; stránka se po dokončení obnoví sama, mezitím můžete odejít.
+  </div>
+{% endif %}
+{% if duplicate %}
+  <div class="card p-4 mb-5 max-w-4xl text-sm" style="border-color: var(--warn)" data-duplikat>
+    {% icon "alert" "w-4 h-4 inline" %} Stejný název má článek, který už v knihovně je:
+    <a class="link" href="{% url 'article_edit' duplicate.pk %}">{{ duplicate }}</a>. Nejde o tentýž článek?
+  </div>
 {% endif %}
 
 <form method="post" enctype="multipart/form-data" class="space-y-5 max-w-4xl pb-6">
@@ -32,8 +68,15 @@
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">{% if article %}1{% else %}2{% endif %}</span>
       <div><h2 class="card-title">Údaje článku</h2>
-        <p class="text-sm text-muted">Ve zprávě se vypíšou v seznamu citovaných zdrojů.</p></div>
+        <p class="text-sm text-muted">Ve zprávě se vypíšou v seznamu citovaných zdrojů. Článek bez DOI stačí identifikovat
+          autory, časopisem či sborníkem a rokem.</p></div>
     </div>
+    {% if article.ai_draft.udaje and not article.ai_writing %}
+      <p class="text-sm mb-4 px-3 py-2 rounded-lg" style="background: var(--warn-soft)" data-udaje-od-ai>
+        Údaje, které chyběly, vypsala AI z první strany PDF – jsou předvyplněné níže a platí až po uložení.
+        {% if biblio_check %}<span style="color: var(--warn)">V textu první strany jsem nenašel: <strong>{{ biblio_check|join:", " }}</strong> – ověřte podle článku.</span>{% else %}V textu PDF jsou ověřené.{% endif %}
+      </p>
+    {% endif %}
     <div class="grid sm:grid-cols-2 gap-4">
       {% include "evidence/_field.html" with f=form.title cls="sm:col-span-2" %}
       {% include "evidence/_field.html" with f=form.authors cls="sm:col-span-2" hint="Např. McMahon JJ, Jones PA, Comfort P" %}
@@ -57,12 +100,7 @@
           krátce a prakticky; čísla, která tu uvedete, smí model ve zprávě použít.</p></div>
     </div>
 
-    {% if article.ai_writing and article.ai_writing_part != "temata" %}
-      <div class="mb-4 px-3 py-2 rounded-lg text-sm" style="background: var(--accent-soft)">
-        Model <strong>{{ article.ai_writing_model }}</strong> píše návrh… už
-        <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">chvíli</span>.
-        Stránka se po dopsání obnoví sama; mezitím můžete odejít.
-      </div>
+    {% if article.ai_writing %}{# zpracování běží – pruh nad formulářem #}
     {% elif article.ai_draft.chyba %}
       <div class="mb-4 px-3 py-2 rounded-lg text-sm" style="background: var(--warn-soft); color: var(--warn)">
         Návrh od AI se nepovedl: {{ article.ai_draft.chyba }}
@@ -86,10 +124,11 @@
     </div>
 
     <div class="mt-5 p-4 rounded-lg" style="background: var(--surface-2)">
-      <div class="text-sm font-medium">Navrhnout pomocí AI</div>
-      <p class="text-xs text-muted mb-3">Lokální model navrhne hlavní zjištění, omezení, úroveň evidence a populaci studie.
-        Vychází z nahraného PDF (celý text včetně omezení – nejlepší výsledek), jinak z uloženého PDF, jinak z abstraktu.
-        Text z PDF se zpracuje jen v aplikaci, nikam se neposílá.</p>
+      <div class="text-sm font-medium">Zpracovat pomocí AI</div>
+      <p class="text-xs text-muted mb-3">AI přečte článek – nahrané PDF (celý text včetně omezení, nejlepší výsledek), jinak uložené PDF,
+        jinak abstrakt – a navrhne hlavní zjištění, omezení, úroveň evidence a populaci, u článku bez DOI i chybějící údaje.
+        Pak ho porovná s katalogem pracoviště: v kroku <em>Kdy se článek použije</em> zaškrtne ukazatele, testy a pravidla
+        a vypíše ukazatele, které v katalogu chybějí. Celý text dostane jen jednou; zpracuje se v aplikaci, nikam se neposílá.</p>
       <div class="grid sm:grid-cols-2 gap-3">
         <label class="block"><span class="text-xs text-2">PDF článku</span> <span class="text-xs text-muted">– nepovinné, nejvýš {{ max_pdf_mb }} MB</span>
           <input type="file" name="pdf_soubor" accept=".pdf,application/pdf" class="input mt-1"></label>
@@ -110,11 +149,11 @@
                 {% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
               </select></label>
           {% endif %}
-          <button type="submit" name="akce" value="ai" class="btn" {% if article.ai_writing %}disabled{% endif %}>Uložit a navrhnout pomocí AI</button>
+          <button type="submit" name="akce" value="ai" class="btn" {% if article.ai_writing %}disabled{% endif %}>{% icon "activity" %}Uložit a zpracovat pomocí AI</button>
           <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" name="jen_abstrakt" value="1">
             jen z abstraktu <span class="text-xs text-muted">(rychlé, ale bez omezení z textu)</span></label>
         </div>
-        <p class="text-xs text-muted mt-2">Celý článek trvá podle modelu desítky sekund až pár minut a běží na pozadí.
+        <p class="text-xs text-muted mt-2">Celý článek trvá podle modelu desítky sekund až několik minut (dva kroky za sebou) a běží na pozadí.
           Běžný článek má 7–20 tisíc tokenů – v LM Studiu nastavte Context Length aspoň 24576, u dlouhých článků 32768.</p>
       {% else %}
         <p class="text-xs mt-3" style="color: var(--warn)">Jazykový model není zapnutý (LLM_ENABLED) – návrh teď nejde. PDF jde uložit i tak.</p>
@@ -148,12 +187,7 @@
           ukazatel nebo test měřil (přednost mají ukazatele, které se skutečně změnily nebo mají stranový rozdíl).
           <strong>Pravidla</strong>: když pravidlo najde nález, článek se ve zprávě cituje vždy.</p></div>
     </div>
-    {% if article.ai_writing and article.ai_writing_part == "temata" %}
-      <div class="mb-4 px-3 py-2 rounded-lg text-sm" style="background: var(--accent-soft)">
-        Model <strong>{{ article.ai_writing_model }}</strong> vybírá ukazatele, testy a pravidla… už
-        <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">chvíli</span>.
-        Stránka se po dopsání obnoví sama; mezitím můžete odejít.
-      </div>
+    {% if article.ai_writing %}{# zpracování běží – pruh nad formulářem #}
     {% elif topics.chyba %}
       <div class="mb-4 px-3 py-2 rounded-lg text-sm" style="background: var(--warn-soft); color: var(--warn)">
         Návrh ukazatelů, testů a pravidel se nepovedl: {{ topics.chyba }}
@@ -162,7 +196,7 @@
     {% elif topics %}
       <div class="mb-4 px-3 py-2 rounded-lg text-sm" style="background: var(--warn-soft)">
         {% if filled_topics %}
-          <strong>Návrh od modelu {{ topics.model }}</strong> z {% if topics.zdroj == "abstrakt" %}abstraktu{% elif topics.zdroj == "hlavní zjištění" %}hlavního zjištění{% else %}celého textu článku{% endif %} ({{ topics.sekund }} s):
+          <strong>Návrh od modelu {{ topics.model }}</strong> (porovnání s katalogem, {{ topics.sekund }} s):
           {{ filled_topics|join:", " }} – zaškrtnuté níže se značkou <span class="badge badge-accent px-1 py-0">AI</span>, k tomu, co už bylo vybrané.
           Zkontrolujte je; <strong>platit začnou až po uložení</strong>.
           <ul class="mt-2 space-y-0.5 text-xs">
@@ -171,10 +205,33 @@
             {% for item in topics.pravidla %}<li><span class="text-muted">pravidlo</span> <strong>{{ item.nazev }}</strong>{% if item.proc %} – {{ item.proc }}{% endif %}</li>{% endfor %}
           </ul>
         {% else %}
-          Model <strong>{{ topics.model }}</strong> v katalogu pracoviště nenašel nic, k čemu by článek patřil.
+          Model <strong>{{ topics.model }}</strong> v katalogu pracoviště nenašel nic, k čemu by článek patřil{% if new_metrics %} – ukazatele, které v katalogu chybějí, jsou níže{% endif %}.
         {% endif %}
         {% if topics.nezname %}<div class="mt-1 text-xs text-muted">Navrhl i kódy, které v katalogu nejsou – vynechané: {{ topics.nezname|join:", " }}.</div>{% endif %}
         <div class="mt-1"><button type="submit" name="akce" value="zahodit" formnovalidate class="link">Zahodit návrh</button></div>
+      </div>
+    {% endif %}
+    {% if new_metrics %}
+      <div class="mb-4 p-3 rounded-lg text-sm" style="background: var(--surface-2)" id="nove-ukazatele">
+        <div class="font-medium">V článku jsou ukazatele, které v katalogu nejsou</div>
+        <p class="text-xs text-muted mt-0.5">Zakládejte jen to, co laboratoř měří nebo měřit bude. Ukazatel v aplikaci vždy patří k testu:
+          <em>Doplnit do katalogu</em> otevře formulář testu s předvyplněným řádkem a po uložení se na nový ukazatel článek naváže sám.
+          Ostatní návrhy se uložením článku zahodí.</p>
+        <ul class="mt-2 space-y-2">
+          {% for m in new_metrics %}
+            <li class="flex flex-wrap items-start justify-between gap-2" data-novy-ukazatel="{{ m.index }}">
+              <div class="min-w-0">
+                <strong>{{ m.nazev }}</strong>{% if m.jednotka %} [{{ m.jednotka }}]{% endif %}{% if m.v_clanku %} <span class="text-muted">– v článku „{{ m.v_clanku }}“</span>{% endif %}
+                <div class="text-xs text-2">{% if m.mereni %}měří se: {{ m.mereni }} · {% endif %}{% if m.test_nazev %}do testu {{ m.test_nazev }}{% else %}nový test{% endif %} · druh testu {{ m.druh_nazev|default:"—" }}{% if m.lepsi == "vyssi" %} · vyšší je lepší{% elif m.lepsi == "nizsi" %} · nižší je lepší{% endif %}</div>
+                {% if m.podobny_nazev %}<div class="text-xs" style="color: var(--warn)">Možná odpovídá ukazateli {{ m.podobny_nazev }} – nevznikla by dvojice?</div>{% endif %}
+                {% if m.citace %}<div class="text-xs text-muted mt-0.5">„{{ m.citace }}“</div>{% endif %}
+              </div>
+              {% if m.zalozeno %}<span class="badge">{% icon "check" "w-3.5 h-3.5" %}založeno: {{ m.zalozeno_nazev }}</span>
+              {% elif m.url %}<a class="btn btn-sm" href="{{ m.url }}">{% icon "plus" %}Doplnit do katalogu</a>
+              {% else %}<span class="text-xs text-muted">doplní správce nebo metodik odpovědný za {{ m.druh_nazev|default:"tento druh testu" }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
       </div>
     {% endif %}
     <div class="space-y-4">
@@ -184,25 +241,9 @@
       {% include "evidence/_field.html" with f=form.stitky %}
     </div>
 
-    <div class="mt-5 p-4 rounded-lg" style="background: var(--surface-2)">
-      <div class="text-sm font-medium">Navrhnout pomocí AI</div>
-      <p class="text-xs text-muted mb-3">Model dostane název, hlavní zjištění a abstrakt článku (bez nich celý text z PDF)
-        a seznam ukazatelů, testů a pravidel z katalogu pracoviště. Vybere jen z něj a u každé položky napíše proč.
-        Navržené položky zaškrtne k těm, které už jsou vybrané – nic neodškrtne – a platit začnou až po uložení.</p>
-      {% if llm_enabled %}
-        <div class="flex flex-wrap items-end gap-2">
-          {% if model_choices|length > 1 %}
-            <label class="block"><span class="text-xs text-2">Model</span>
-              <select name="model_temata" class="input mt-1 w-auto">
-                {% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-              </select></label>
-          {% endif %}
-          <button type="submit" name="akce" value="ai_temata" class="btn" {% if article.ai_writing %}disabled{% endif %}>Uložit a navrhnout ukazatele, testy a pravidla</button>
-        </div>
-      {% else %}
-        <p class="text-xs" style="color: var(--warn)">Jazykový model není zapnutý (LLM_ENABLED) – návrh teď nejde.</p>
-      {% endif %}
-    </div>
+    {% if llm_enabled %}<p class="text-xs text-muted mt-4">Ukazatele, testy a pravidla navrhne AI spolu se zbytkem článku – tlačítko
+      <em>Uložit a zpracovat pomocí AI</em> v kroku <em>Co z článku dostane jazykový model</em>. Navržené položky zaškrtne
+      k těm, které už jsou vybrané (nic neodškrtne), a platit začnou až po uložení.</p>{% endif %}
   </section>
 
   <section class="card p-5">

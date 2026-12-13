@@ -5,6 +5,7 @@ from . import insight_views, views
 urlpatterns = [
     path("", views.article_list, name="article_list"),
     path("novy/", views.article_new, name="article_new"),
+    path("z-pdf/", views.article_from_pdf, name="article_from_pdf"),
     path("poznatky/", insight_views.insight_list, name="insight_list"),
     path("poznatky/navrhy-ai/<int:pk>/stav/", insight_views.insight_ai_state,
          name="insight_ai_state"),

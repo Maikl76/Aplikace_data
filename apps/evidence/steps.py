@@ -19,7 +19,8 @@ def library_steps() -> list[dict]:
     return [
         step(1, "Přidat článek", total > 0,
              (f"{total} článků v knihovně." if total else
-              "Vložte DOI nebo PMID; název, autory a abstrakt doplní aplikace."),
+              "Vložte DOI nebo PMID, nebo nahrajte PDF; název, autory a abstrakt doplní "
+              "aplikace."),
              url=reverse("article_new"), button="Přidat článek"),
         step(2, "Co dostane model", no_finding == 0,
              (f"{no_finding} článků bez hlavního zjištění – model z nich nic nedostane."
@@ -41,7 +42,20 @@ def library_steps() -> list[dict]:
 
 
 def article_steps(article) -> list[dict]:
-    ident = bool(article.title) and bool(article.doi or article.pmid) and bool(article.year)
+    from .pdf_article import is_placeholder
+
+    # Článek bez DOI (sborník, starší nebo český časopis) identifikují autoři a zdroj.
+    titled = bool(article.title) and not is_placeholder(article.title)
+    ident = (titled and bool(article.year)
+             and bool(article.doi or article.pmid or (article.authors and article.journal)))
+    if ident:
+        ident_text = ("Název, rok a DOI nebo PMID." if article.doi or article.pmid
+                      else "Název, autoři, zdroj a rok (článek bez DOI).")
+    elif not titled:
+        ident_text = "Chybí název – vypíše ho AI z PDF, nebo ho napište."
+    else:
+        ident_text = ("Doplňte rok a DOI nebo PMID; článek bez DOI potřebuje autory "
+                      "a časopis či sborník.")
     model_missing = [label for label, value in (
         ("hlavní zjištění", article.key_finding), ("omezení", article.limitations),
         ("úroveň evidence", article.evidence_level)) if not value]
@@ -52,8 +66,7 @@ def article_steps(article) -> list[dict]:
               or article.rule_articles.exists() or article.gene_sources.exists()
               or article.gene_evidence.exists())
     return [
-        step(1, "Identifikace", ident,
-             "Název, DOI nebo PMID a rok." if ident else "Chybí DOI nebo PMID, nebo rok."),
+        step(1, "Identifikace", ident, ident_text),
         step(2, "Co dostane model", not model_missing,
              ("Chybí: " + ", ".join(model_missing) + "." if model_missing else
               "Hlavní zjištění, omezení a úroveň evidence jsou vyplněné.")),

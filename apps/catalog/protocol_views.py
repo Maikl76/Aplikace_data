@@ -62,7 +62,63 @@ def test_list(request):
         "steps": catalog_steps(request.user, status)})
 
 
-def _form(request, protocol, *, data, rows, battery_ids):
+# --- ukazatel z článku (Články → Doplnit do katalogu) ------------------------------------
+
+ARTICLE_ROW = "clanek"     # klíč řádku nového ukazatele předvyplněného z článku
+
+
+def _article_proposal(params):
+    """
+    (článek, index, návrh) z parametrů ``clanek`` a ``navrh`` – návrh nového
+    ukazatele, který AI našla v článku a který v katalogu chybí. Návrh nemusí už
+    existovat (článek mezitím uložili) – pak je návrh None a článek se jen naváže.
+    """
+    from apps.evidence.models import Article
+
+    try:
+        pk, index = int(params.get("clanek") or 0), int(params.get("navrh") or -1)
+    except ValueError:
+        return None
+    article = Article.objects.filter(pk=pk).first() if pk else None
+    if article is None:
+        return None
+    items = (((article.ai_draft or {}).get("temata") or {}).get("nove")) or []
+    item = items[index] if 0 <= index < len(items) else None
+    return article, index, item
+
+
+def _article_row(item: dict, *, primary: bool) -> dict:
+    """Řádek nové metriky formuláře testu předvyplněný z návrhu v článku."""
+    direction = {"vyssi": Direction.HIGHER, "nizsi": Direction.LOWER}.get(item.get("lepsi"),
+                                                                        Direction.NEUTRAL)
+    return {**setup._row_dict(ARTICLE_ROW), "metric": "nova", "primary": primary,
+            "new_name": (item.get("nazev") or "")[:120], "new_unit": (item.get("jednotka") or "")[:30],
+            "new_dir": direction}
+
+
+def _link_article(request, link, result) -> bool:
+    """Po uložení testu: článek se naváže na nový ukazatel z jeho návrhu a návrh se označí."""
+    from apps.evidence.views import can_edit as can_edit_articles
+
+    article, index, item = link
+    metric = result["metrics_by_key"].get(ARTICLE_ROW)
+    if metric is None or not can_edit_articles(request.user):
+        return False
+    article.metrics.add(metric)
+    article.protocols.add(result["protocol"])
+    draft = article.ai_draft or {}
+    items = (draft.get("temata") or {}).get("nove") or []
+    if item is not None and 0 <= index < len(items):
+        items[index] = {**items[index], "zalozeno": metric.pk, "zalozeno_nazev": metric.name}
+        type(article).objects.filter(pk=article.pk).update(ai_draft=draft)
+    record(request, AuditLog.Action.UPDATE, article, ukazatel_z_clanku=metric.name,
+           test=result["protocol"].name)
+    messages.success(request, f"Ukazatel „{metric.name}“ je v katalogu a článek je na něj "
+                              "navázaný.")
+    return True
+
+
+def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
     organization = request.user.organization
     labels = TestKind.labels()
     metrics = [{"id": str(m.pk), "label": f"{m.name} [{m.unit}]" if m.unit else m.name,
@@ -77,6 +133,8 @@ def _form(request, protocol, *, data, rows, battery_ids):
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
         "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
         "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
+        # nový ukazatel z článku: (článek, index návrhu, návrh) – banner a skrytá pole
+        "z_clanku": from_article,
     })
 
 
@@ -129,6 +187,7 @@ def _edit(request, protocol):
                                 f"{protocol.family_label}, za který neodpovídáte.")
         return redirect("test_list")
     all_batteries = list(_batteries(request.user))
+    link = _article_proposal(request.POST if request.method == "POST" else request.GET)
     if request.method == "POST":
         data = _posted_data(request.POST)
         if not TestKind.objects.filter(code=data["family"]).exists():
@@ -136,7 +195,7 @@ def _edit(request, protocol):
         if not access.family_allowed(request.user, data["family"]):
             messages.error(request, "Vyberte druh testu, za který odpovídáte.")
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
-                         battery_ids=set(request.POST.getlist("baterie")))
+                         battery_ids=set(request.POST.getlist("baterie")), from_article=link)
         chosen = set(request.POST.getlist("baterie"))
         try:
             rows = setup.read_rows(request.POST, request.user.organization)
@@ -147,7 +206,7 @@ def _edit(request, protocol):
         except setup.TestSetupError as exc:
             messages.error(request, str(exc))
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
-                         battery_ids=chosen)
+                         battery_ids=chosen, from_article=link)
         saved = result["protocol"]
         record(request, AuditLog.Action.CREATE if result["created"] else AuditLog.Action.UPDATE,
                saved, metrik=result["metrik"], novych_metrik=result["novych_metrik"])
@@ -163,11 +222,16 @@ def _edit(request, protocol):
             messages.warning(request, f"Test „{saved.name}“ nemá klíčový ukazatel – na kartě "
                                       "sportovce ani v týmovém přehledu se neukáže. Zaškrtněte "
                                       "„klíčová“ u metriky, která ho má zastupovat.")
+        linked = link is not None and _link_article(request, link, result)
         if device := _prepare_import(request, result):
             messages.info(request, f"Ještě import z přístroje „{device.name}“: sloupce s "
                                    "hodnotami jsou přiřazené a sloupec se jménem a datem měření "
                                    "aplikace navrhla – zkontrolujte je a uložte přístroj.")
             return redirect("device_edit", pk=device.pk)
+        if link is not None:
+            if not linked:
+                messages.info(request, "Ukazatel z článku nepřibyl – článek zůstal beze změny.")
+            return redirect("article_edit", pk=link[0].pk)
         return redirect("test_list")
 
     if protocol is None:
@@ -184,7 +248,22 @@ def _edit(request, protocol):
                 "active": protocol.is_active}
         rows = setup.rows_for(protocol)
         battery_ids = {b.battery_id for b in protocol.battery_items.all()}
-    return _form(request, protocol, data=data, rows=rows, battery_ids=battery_ids)
+    if link is not None:
+        article, index, item = link
+        if item is None or item.get("zalozeno"):
+            messages.info(request, "Návrh ukazatele z článku už není k dispozici (článek mezitím "
+                                   "uložili, nebo ukazatel už založili).")
+            link = None
+        elif protocol is None:
+            name = (item.get("mereni") or item.get("nazev") or "")[:200]
+            data["name"] = name[:1].upper() + name[1:]
+            if TestKind.objects.filter(code=item.get("druh")).exists():
+                data["family"] = item["druh"]
+            rows = [_article_row(item, primary=True)]
+        else:
+            rows = rows + [_article_row(item, primary=False)]
+    return _form(request, protocol, data=data, rows=rows, battery_ids=battery_ids,
+                 from_article=link)
 
 
 @login_required

@@ -1,18 +1,29 @@
 """
-Návrh hlavního zjištění, omezení a populace článku od jazykového modelu.
+Zpracování článku pomocí AI – jedno tlačítko „Uložit a zpracovat pomocí AI“.
 
-Model dostane celý text článku (z nahraného nebo uloženého PDF), jinak
-abstrakt. Návrh se uloží zvlášť (Article.ai_draft) a do polí článku se
-dostane, až ho kurátor zkontroluje a uloží – zprávy do té doby pracují
-s tím, co v článku bylo. Čísla, která v textu článku nejsou, se vypíšou
-k ověření.
+Běží na pozadí ve dvou krocích za sebou (celý článek trvá desítky sekund až minuty):
 
-Běží na pozadí (psaní celého článku trvá desítky sekund až minuty).
+1. **Čtení článku** – model dostane celý text (z nahraného nebo uloženého PDF),
+   jinak abstrakt, a to jen jednou. Navrhne hlavní zjištění, omezení, úroveň
+   evidence, populaci a seznam veličin, které studie měřila (s jednotkou, testem
+   a doslovnou větou z článku). Článku bez údajů (z PDF bez DOI) vypíše i název,
+   autory, zdroj a rok – aplikace ověří, že v textu první strany stojí
+   (apps/evidence/pdf_article.py).
+2. **Porovnání s katalogem** – model už nedostane celý článek, jen výsledek kroku 1
+   a katalog pracoviště. Vybere ukazatele, testy a pravidla, u kterých se má článek
+   použít, a veličiny, které v katalogu chybějí, vrátí jako návrh nového ukazatele
+   (s testem a druhem testu, do kterého by patřil).
+
+Návrh se uloží zvlášť (Article.ai_draft) a do polí článku se dostane, až ho
+kurátor zkontroluje a uloží – zprávy do té doby pracují s tím, co v článku
+bylo. Čísla, která v textu článku nejsou, se vypíšou k ověření. Když krok 2
+selže, výsledek kroku 1 zůstane.
 """
 
 import json
 import logging
 import re
+from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.conf import settings
@@ -43,6 +54,24 @@ omezení designu (velikost vzorku, populace, korelační design, způsob měřen
 ("M" muži, "F" ženy, "B" obě, "" neuvedeno), "vek_od" a "vek_do" (celá čísla \
 nebo null), "uroven" (česky, např. "výkonnostní junioři"), "velikost_vzorku" \
 (celé číslo nebo null).
+- "mereno": seznam (nejvýš 12) veličin, které studie měřila nebo vyhodnocovala \
+jako výsledek. Každá je objekt s klíči "nazev" (česky, krátce, např. "výška \
+výskoku"), "v_clanku" (jak ji nazývá článek), "jednotka" (např. "cm", "s", \
+"N/kg", nebo ""), "test" (čím a jak se měřila, česky, např. "countermovement \
+jump na silové plošině"), "lepsi" ("vyssi", když je u sportovce žádoucí vyšší \
+hodnota, "nizsi", když nižší, jinak "") a "citace" (jedna věta z textu článku \
+doslova, ve které se veličina měří nebo uvádí)."""
+
+PROMPT_BIBLIO = """
+- "udaje": údaje článku, jak stojí na jeho první straně – objekt s klíči \
+"nazev" (přesný název článku), "autori" (příjmení a iniciály, oddělené čárkou), \
+"zdroj" (časopis nebo sborník) a "rok" (rok vydání, celé číslo nebo null)\
+{abstrakt}."""
+
+PROMPT_BIBLIO_ABSTRACT = """, "abstrakt" (abstrakt doslovně, jak stojí v textu, \
+nebo "", když ho článek nemá)"""
+
+PROMPT_RULES = """
 
 Pravidla:
 1. Vycházej jen z dodaného textu. Nic nedomýšlej a nepřidávej znalosti odjinud.
@@ -52,7 +81,17 @@ tečku převeď na čárku.
 uvádí jen průměr ± SD, nech null.
 4. Doporučení autorů, která jdou nad rámec jejich dat, označ slovy „autoři \
 doporučují“.
-5. Piš věcně, bez úvodních frází („Tato studie…“)."""
+5. Piš věcně, bez úvodních frází („Tato studie…“).
+6. Do "mereno" nepatří charakteristiky vzorku (věk, výška, hmotnost), pokud je \
+studie nevyhodnocuje jako výsledek."""
+
+
+def prompt(*, biblio: bool = False, abstract: bool = False) -> str:
+    """Pokyny pro krok 1; s ``biblio`` model vypíše i údaje článku (PDF bez DOI)."""
+    extra = (PROMPT_BIBLIO.format(abstrakt=PROMPT_BIBLIO_ABSTRACT if abstract else "")
+             if biblio else "")
+    return PROMPT + extra + PROMPT_RULES
+
 
 SOURCE_PDF = "celý text článku (PDF)"
 SOURCE_ABSTRACT = "abstrakt"
@@ -66,8 +105,21 @@ class DraftError(Exception):
 # Zdrojový text
 # ---------------------------------------------------------------------------
 
-def pdf_text(file) -> str:
-    """Text z PDF. Sken bez textové vrstvy vrátí prázdný řetězec."""
+FIRST_PAGES = 2          # z kolika prvních stran se článek pozná (název, autoři, DOI, abstrakt)
+
+
+@dataclass
+class PdfContent:
+    """Co aplikace z PDF vytáhne sama, bez internetu."""
+
+    text: str                                   # celý text bez literatury a formalit – pro AI
+    first: str = ""                             # text prvních stran bez literatury – identifikace
+    meta: list = field(default_factory=list)    # hodnoty z metadat souboru (název, DOI…)
+    meta_title: str = ""                        # název z metadat souboru (bývá i nesmyslný)
+
+
+def read_pdf(file) -> PdfContent:
+    """Text, první strany a metadata PDF. Sken bez textové vrstvy má text prázdný."""
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
@@ -77,12 +129,42 @@ def pdf_text(file) -> str:
     try:
         file.seek(0)
         reader = PdfReader(file)
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        pages = [(page.extract_text() or "") for page in reader.pages]
     except (PdfReadError, ValueError, OSError) as exc:
         raise DraftError("PDF se nepodařilo přečíst – je soubor v pořádku?") from exc
     finally:
         file.seek(0)
-    return clean_text(text)
+    meta, title = _pdf_meta(reader)
+    first = "\n".join(pages[:FIRST_PAGES]).replace("\r", "")
+    if refs := REFERENCES.search(first):
+        # krátký příspěvek: literatura už na 2. straně – DOI a názvy citovaných článků
+        # by se pletly s článkem samotným
+        first = first[:refs.start()]
+    return PdfContent(text=clean_text("\n".join(pages)), first=first, meta=meta,
+                      meta_title=title)
+
+
+def _pdf_meta(reader) -> tuple[list[str], str]:
+    """Hodnoty z metadat souboru (Info i XMP). Bývají neúplná – nic se z nich nevyžaduje."""
+    values, title = [], ""
+    try:
+        info = reader.metadata or {}
+        values += [str(v).strip() for v in info.values() if isinstance(v, str) and v.strip()]
+        title = str(info.get("/Title") or "").strip()
+    except Exception:  # poškozená metadata nevadí – článek se přečte i bez nich
+        pass
+    try:
+        xmp = reader.xmp_metadata
+        if xmp is not None:
+            values.append(xmp.stream.get_data().decode("utf-8", "ignore"))
+    except Exception:
+        pass
+    return values, title
+
+
+def pdf_text(file) -> str:
+    """Text z PDF. Sken bez textové vrstvy vrátí prázdný řetězec."""
+    return read_pdf(file).text
 
 
 REFERENCES = re.compile(r"\n\s*(References|REFERENCES|Bibliography|Literature cited|Literatura|"
@@ -118,23 +200,32 @@ def check_pdf(upload) -> None:
         raise DraftError(f"PDF je větší než {MAX_PDF_MB} MB.")
 
 
-def source_for(article, uploaded=None, *, abstract_only=False) -> tuple[str, str]:
-    """Z čeho bude model vycházet: nahrané PDF → uložené PDF → abstrakt."""
-    files = () if abstract_only else (uploaded, article.pdf or None)
-    if abstract_only and not article.abstract.strip():
-        raise DraftError("Článek nemá abstrakt – vložte ho, nebo nechte model číst PDF.")
-    for file in files:
+MIN_PDF_TEXT = 500       # kratší text z PDF = sken bez textové vrstvy (nebo prázdná stránka)
+
+
+def pdf_source(article, uploaded=None) -> PdfContent | None:
+    """Obsah PDF článku s textem: nahrané PDF → uložené PDF; None, když žádné nemá text."""
+    for file in (uploaded, article.pdf or None):
         if file is None:
             continue
         if file is article.pdf:
             file.open("rb")
         try:
-            text = pdf_text(file)
+            content = read_pdf(file)
         finally:
             if file is article.pdf:
                 file.close()
-        if len(text) > 500:
-            return text, SOURCE_PDF
+        if len(content.text) > MIN_PDF_TEXT:
+            return content
+    return None
+
+
+def source_for(article, uploaded=None, *, abstract_only=False) -> tuple[str, str]:
+    """Z čeho bude model vycházet: nahrané PDF → uložené PDF → abstrakt."""
+    if abstract_only and not article.abstract.strip():
+        raise DraftError("Článek nemá abstrakt – vložte ho, nebo nechte model číst PDF.")
+    if not abstract_only and (content := pdf_source(article, uploaded)) is not None:
+        return content.text, SOURCE_PDF
     if article.abstract.strip():
         return article.abstract.strip(), SOURCE_ABSTRACT
     if uploaded is not None or article.pdf:
@@ -144,24 +235,38 @@ def source_for(article, uploaded=None, *, abstract_only=False) -> tuple[str, str
 
 
 # ---------------------------------------------------------------------------
-# Psaní návrhu
+# Zpracování: krok 1 čte článek, krok 2 ho porovná s katalogem
 # ---------------------------------------------------------------------------
 
-PART_TOPICS = "temata"   # Article.ai_writing_part: model vybírá ukazatele, testy a pravidla
+PART_READING = "cteni"    # Article.ai_writing_part: AI čte článek (krok 1 ze 2)
+PART_CATALOG = "katalog"  # AI porovnává článek s katalogem pracoviště (krok 2 ze 2)
+PART_TOPICS = "temata"    # klíč návrhu ukazatelů, testů a pravidel v Article.ai_draft
+STALL_FACTOR = 4          # nejvýš čtyři dotazy na model: dva kroky, u každého druhý pokus
+SOURCE_READING = "výsledek čtení článku"   # z čeho vybírá krok 2
 
 
-def _failed(part: str, message: str, model: str) -> dict:
-    """Návrh, který se nepovedl – u témat pod klíčem „temata“, ať ho ukáže krok 5."""
-    failed = {"chyba": message[:500], "model": model}
-    return {PART_TOPICS: failed} if part == PART_TOPICS else failed
-
-
-def start(article, *, model: str | None, text: str, source: str, part: str = "",
-          organization=None) -> None:
+def _store_failure(article_pk: int, message: str, model: str) -> None:
     """
-    Zahájí psaní návrhu – na pozadí, bez LLM_BACKGROUND (testy) hned. ``part``:
-    "" = hlavní zjištění, omezení a populace; PART_TOPICS = ukazatele, testy
-    a pravidla z katalogu ``organization`` (krok 5 formuláře).
+    Zpracování selhalo. V kroku 2 zůstane výsledek kroku 1 a chyba se ukáže
+    u témat (krok „Kdy se článek použije“), jinak chyba celého návrhu.
+    """
+    article = Article.objects.filter(pk=article_pk).first()
+    if article is None:
+        return
+    failed = {"chyba": message[:500], "model": model}
+    draft = article.ai_draft or {}
+    if article.ai_writing_part == PART_CATALOG and "hlavni_zjisteni" in draft:
+        failed = {**draft, PART_TOPICS: failed}
+    Article.objects.filter(pk=article_pk).update(ai_draft=failed, ai_writing_started_at=None,
+                                                 ai_writing_part="")
+
+
+def start(article, *, model: str | None, text: str, source: str, organization=None,
+          first: str = "") -> None:
+    """
+    Zahájí zpracování článku – na pozadí, bez LLM_BACKGROUND (testy) hned.
+    ``first`` = surový text prvních stran PDF, když článku chybějí údaje (název,
+    autoři, zdroj, rok): AI je při čtení vypíše a aplikace je ověří.
     """
     from apps.reports import llm
     from apps.reports.ai_models import default_model
@@ -169,16 +274,15 @@ def start(article, *, model: str | None, text: str, source: str, part: str = "",
     if not llm.is_enabled():
         raise DraftError("Jazykový model není zapnutý (LLM_ENABLED).")
     if article.ai_writing:
-        raise DraftError("Model už návrh píše – počkejte, až dopíše.")
+        raise DraftError("AI článek právě zpracovává – počkejte, až skončí.")
     model = model or default_model()
     Article.objects.filter(pk=article.pk).update(
-        ai_writing_model=model, ai_writing_started_at=timezone.now(), ai_writing_part=part)
+        ai_writing_model=model, ai_writing_started_at=timezone.now(),
+        ai_writing_part=PART_READING)
     organization_id = getattr(organization, "pk", None)
 
     def job():
-        if part == PART_TOPICS:
-            return write_topics(article.pk, model, text, source, organization_id)
-        return write(article.pk, model, text, source)
+        return process(article.pk, model, text, source, organization_id, first=first)
 
     if not settings.LLM_BACKGROUND:
         job()
@@ -190,58 +294,105 @@ def start(article, *, model: str | None, text: str, source: str, part: str = "",
 
         try:
             job()
-        except Exception as exc:  # nic nesmí nechat článek viset ve stavu „píše“
-            logger.exception("Návrh k článku %s selhal", article.pk)
-            Article.objects.filter(pk=article.pk).update(
-                ai_writing_started_at=None, ai_writing_part="",
-                ai_draft=_failed(part, str(exc), model))
+        except Exception as exc:  # nic nesmí nechat článek viset ve stavu „zpracovává“
+            logger.exception("Zpracování článku %s selhalo", article.pk)
+            _store_failure(article.pk, str(exc), model)
         finally:
             connection.close()
 
     transaction.on_commit(lambda: threading.Thread(target=run, daemon=True).start())
 
 
-def _header(article) -> str:
-    header = f"Název: {article.title}\n"
-    if article.authors:
-        header += f"Autoři: {article.authors}\n"
-    if article.journal or article.year:
-        header += f"Časopis: {article.journal} {article.year or ''}\n"
+def process(article_pk: int, model: str, text: str, source: str,
+            organization_id: int | None = None, *, first: str = "") -> dict:
+    """
+    Celé zpracování. Výsledek kroku 1 se uloží hned – když krok 2 selže nebo se
+    nedokončí, nepřijde se o něj.
+    """
+    draft = write(article_pk, model, text, source, first=first)
+    if "chyba" in draft:
+        Article.objects.filter(pk=article_pk).update(
+            ai_draft=draft, ai_writing_started_at=None, ai_writing_part="")
+        return draft
+    Article.objects.filter(pk=article_pk).update(ai_draft=draft, ai_writing_part=PART_CATALOG)
+    try:
+        topics = write_topics(article_pk, model, draft, organization_id)
+    except Exception as exc:  # krok 2 nesmí shodit výsledek kroku 1
+        logger.exception("Porovnání článku %s s katalogem selhalo", article_pk)
+        topics = {"chyba": str(exc)[:500], "model": model}
+    draft = {**draft, PART_TOPICS: topics}
+    Article.objects.filter(pk=article_pk).update(
+        ai_draft=draft, ai_writing_started_at=None, ai_writing_part="")
+    return draft
+
+
+def _header(article, draft: dict | None = None) -> str:
+    """Název, autoři a zdroj pro model – u článku z PDF bez DOI z údajů, které vypsala AI."""
+    from .pdf_article import is_placeholder
+
+    biblio = (draft or {}).get("udaje") or {}
+    title = "" if is_placeholder(article.title) else article.title
+    title = title or biblio.get("nazev") or ""
+    authors = article.authors or biblio.get("autori") or ""
+    journal = article.journal or biblio.get("zdroj") or ""
+    year = article.year or biblio.get("rok") or ""
+    header = f"Název: {title}\n" if title else ""
+    if authors:
+        header += f"Autoři: {authors}\n"
+    if journal or year:
+        header += f"Časopis: {journal} {year}".rstrip() + "\n"
     return header
 
 
-def write(article_pk: int, model: str, text: str, source: str) -> dict:
+def _chat(messages, model, parse, again: str):
+    """Dotaz na model; když neodpoví platným JSON, zeptá se napodruhé (menší modely to opraví)."""
     from apps.reports import llm
 
+    reply = llm.chat(messages, model=model, temperature=0.2)
+    try:
+        return reply, parse(reply.text)
+    except DraftError:
+        messages = messages + [{"role": "assistant", "content": reply.text},
+                               {"role": "user", "content": again}]
+        seconds = reply.seconds
+        reply = llm.chat(messages, model=model, temperature=0.2)
+        reply.seconds += seconds
+        return reply, parse(reply.text)
+
+
+def write(article_pk: int, model: str, text: str, source: str, *, first: str = "") -> dict:
+    """Krok 1: model přečte článek (celý text jen jednou). Chyba → {"chyba", "model"}."""
+    from apps.reports import llm
+
+    from . import pdf_article
+
     article = Article.objects.get(pk=article_pk)
+    biblio = bool(first)
+    found_abstract = pdf_article.heuristic_abstract(first) if biblio else ""
+    need_abstract = biblio and not article.abstract.strip() and not found_abstract
     header = _header(article)
     messages = [
-        {"role": "system", "content": PROMPT},
+        {"role": "system", "content": prompt(biblio=biblio, abstract=need_abstract)},
         {"role": "user", "content": f"{header}\nZdroj: {source}\n\n{text}"},
     ]
     try:
-        reply = llm.chat(messages, model=model, temperature=0.2)
-        try:
-            data = parse_reply(reply.text)
-        except DraftError:
-            # Menší modely občas přidají text okolo; napodruhé to obvykle opraví.
-            messages += [{"role": "assistant", "content": reply.text},
-                         {"role": "user", "content": "Odpověz znovu, POUZE platným objektem "
-                                                     "JSON se stejnými klíči, bez dalšího textu."}]
-            seconds = reply.seconds
-            reply = llm.chat(messages, model=model, temperature=0.2)
-            reply.seconds += seconds
-            data = parse_reply(reply.text)
+        reply, data = _chat(messages, model, lambda t: parse_reply(t, biblio=biblio),
+                            "Odpověz znovu, POUZE platným objektem JSON se stejnými klíči, "
+                            "bez dalšího textu.")
     except (llm.LLMError, DraftError) as exc:
-        draft = {"chyba": str(exc)[:500], "model": model}
-    else:
-        draft = {**data, "model": reply.model, "zdroj": source,
-                 "sekund": round(reply.seconds),
-                 "cisla_k_overeni": unsupported_numbers(
-                     f"{data['hlavni_zjisteni']}\n{data['omezeni']}", text + "\n" + header),
-                 "vytvoreno": timezone.now().isoformat()}
-    Article.objects.filter(pk=article_pk).update(ai_draft=draft, ai_writing_started_at=None,
-                                                 ai_writing_part="")
+        return {"chyba": str(exc)[:500], "model": model}
+    draft = {**data, "model": reply.model, "zdroj": source, "sekund": round(reply.seconds),
+             "cisla_k_overeni": unsupported_numbers(
+                 f"{data['hlavni_zjisteni']}\n{data['omezeni']}", text + "\n" + header),
+             "vytvoreno": timezone.now().isoformat()}
+    # Věta z článku u měřené veličiny platí, jen když v textu doslova stojí.
+    haystack = pdf_article.norm(text)
+    for item in draft["mereno"]:
+        if item["citace"] and pdf_article.norm(item["citace"]) not in haystack:
+            item["citace"] = ""
+    if biblio:
+        draft["udaje"], draft["udaje_k_overeni"] = pdf_article.verify_biblio(
+            data.get("udaje") or {}, first, found_abstract)
     return draft
 
 
@@ -256,15 +407,15 @@ def _json_value(text: str):
         raise DraftError("Model odpověděl neplatným JSON.") from exc
 
 
-def parse_reply(text: str) -> dict:
-    """Hlavní zjištění, omezení, úroveň evidence a populace z odpovědi modelu."""
+def parse_reply(text: str, *, biblio: bool = False) -> dict:
+    """Hlavní zjištění, omezení, úroveň evidence, populace, měřené veličiny (a údaje článku)."""
     data = _json_value(text)
     if not isinstance(data, dict) or not str(data.get("hlavni_zjisteni") or "").strip():
         raise DraftError("V odpovědi modelu chybí hlavní zjištění.")
     population = data.get("populace") if isinstance(data.get("populace"), dict) else {}
     level = str(data.get("uroven_dukazu") or "").strip().lower()
     sex = str(population.get("pohlavi") or "").strip().upper()[:1]
-    return {
+    out = {
         "hlavni_zjisteni": str(data["hlavni_zjisteni"]).strip(),
         "omezeni": str(data.get("omezeni") or "").strip(),
         "uroven_dukazu": level if level in EvidenceLevel.values else "",
@@ -276,7 +427,53 @@ def parse_reply(text: str) -> dict:
             "uroven": str(population.get("uroven") or "").strip()[:60],
             "velikost_vzorku": _whole(population.get("velikost_vzorku")),
         },
+        "mereno": _measured(data.get("mereno")),
     }
+    if biblio:
+        out["udaje"] = _biblio(data.get("udaje"))
+    return out
+
+
+MAX_MEASURED = 12
+
+
+def _text(value, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _measured(items) -> list[dict]:
+    """Veličiny, které studie měřila (krok 1) – jen s názvem, každá jednou."""
+    out, seen = [], set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name = _text(item.get("nazev") or item.get("název"), 120)
+        key = name.casefold()
+        if not name or key in seen:
+            continue
+        seen.add(key)
+        better = str(item.get("lepsi") or item.get("lepší") or "").strip().lower()
+        out.append({"nazev": name, "v_clanku": _text(item.get("v_clanku"), 160),
+                    "jednotka": _text(item.get("jednotka"), 30),
+                    "mereni": _text(item.get("test"), 200),
+                    "lepsi": {"vyšší": "vyssi", "nižší": "nizsi"}.get(better, better)
+                    if better in ("vyssi", "nizsi", "vyšší", "nižší") else "",
+                    "citace": _text(item.get("citace"), 600)})
+        if len(out) >= MAX_MEASURED:
+            break
+    return out
+
+
+def _biblio(data) -> dict:
+    """Údaje článku, které AI vypsala z první strany PDF (ověří je pdf_article.verify_biblio)."""
+    data = data if isinstance(data, dict) else {}
+    year = _whole(data.get("rok"))
+    current = timezone.now().year
+    return {"nazev": _text(data.get("nazev") or data.get("název"), 500).rstrip("."),
+            "autori": _text(data.get("autori") or data.get("autoři"), 2000),
+            "zdroj": _text(data.get("zdroj"), 300),
+            "rok": year if year and 1900 <= year <= current + 1 else None,
+            "abstrakt": " ".join(str(data.get("abstrakt") or "").split())[:6000]}
 
 
 def _whole(value):
@@ -311,20 +508,17 @@ def unsupported_numbers(draft: str, source: str) -> list[str]:
 
 
 def clear_stalled(article) -> bool:
-    """Psaní, které se nedokončilo (restart aplikace, model neodpověděl)."""
+    """Zpracování, které se nedokončilo (restart aplikace, model neodpověděl)."""
     from apps.reports.ai_models import timeout_for
 
     if not article.ai_writing:
         return False
-    limit = timedelta(seconds=2 * timeout_for(article.ai_writing_model) + 60)
+    limit = timedelta(seconds=STALL_FACTOR * timeout_for(article.ai_writing_model) + 60)
     if timezone.now() - article.ai_writing_started_at < limit:
         return False
-    article.ai_draft = _failed(article.ai_writing_part,
-                               "Psaní návrhu se nedokončilo (aplikace se mezitím restartovala "
+    _store_failure(article.pk, "Zpracování se nedokončilo (aplikace se mezitím restartovala "
                                "nebo model neodpověděl).", article.ai_writing_model)
-    article.ai_writing_started_at = None
-    article.ai_writing_part = ""
-    article.save(update_fields=["ai_writing_started_at", "ai_draft", "ai_writing_part"])
+    article.refresh_from_db()
     return True
 
 
@@ -332,17 +526,42 @@ def clear_stalled(article) -> bool:
 # Návrh → formulář
 # ---------------------------------------------------------------------------
 
+# údaje článku od AI (PDF bez DOI): pole formuláře, klíč v návrhu, popisek
+BIBLIO = (("title", "nazev", "název"), ("authors", "autori", "autoři"),
+          ("journal", "zdroj", "časopis"), ("year", "rok", "rok"),
+          ("abstract", "abstrakt", "abstrakt"))
+
+
+def biblio_initial(draft: dict, article) -> tuple[dict, list[str]]:
+    """
+    Údaje článku od AI → formulář: jen do prázdných polí (a místo prozatímního
+    názvu „Článek z PDF: …“) – co kurátor nebo PubMed vyplnil, AI nepřepíše.
+    """
+    from .pdf_article import is_placeholder
+
+    initial, filled = {}, []
+    for field_name, key, label in BIBLIO:
+        value = (draft.get("udaje") or {}).get(key)
+        current = getattr(article, field_name, "") if article.pk else ""
+        if value in (None, ""):
+            continue
+        if not current or (field_name == "title" and is_placeholder(current)):
+            initial[field_name] = value
+            filled.append(label)
+    return initial, filled
+
+
 def initial_from(draft: dict, article, organization) -> tuple[dict, list[str]]:
     """Předvyplnění formuláře návrhem a seznam polí, která návrh vyplnil."""
     from django.db.models import Q
 
     from apps.subjects.models import Sport
 
-    initial, filled = {}, []
+    initial, filled = biblio_initial(draft, article)
 
-    def put(field, value, label):
+    def put(field_name, value, label):
         if value not in (None, ""):
-            initial[field] = value
+            initial[field_name] = value
             filled.append(label)
 
     put("key_finding", draft.get("hlavni_zjisteni"), "hlavní zjištění")
@@ -372,58 +591,74 @@ def initial_from(draft: dict, article, organization) -> tuple[dict, list[str]]:
 
 TOPICS_PROMPT = """Jsi kurátor knihovny vědeckých článků laboratoře funkční diagnostiky \
 na fakultě tělesné výchovy a sportu. Podle článku vybereš, u kterých ukazatelů, testů \
-a pravidel laboratoře se má článek použít. Jazykový model, který píše zprávy z testování \
+a pravidel laboratoře se má článek použít, a najdeš veličiny ze studie, které \
+v katalogu laboratoře chybějí. Jazykový model, který píše zprávy z testování \
 sportovců, pak článek dostane u sportovce, kterému se vybraný ukazatel nebo test měřil, \
 a cituje ho, když vybrané pravidlo najde nález. Kurátor tvůj výběr zkontroluje.
 
-Dostaneš katalog laboratoře: ukazatele, testy a pravidla ve tvaru „kód – název“. \
-Vybírej JEN z něj.
+Dostaneš shrnutí článku, seznam MĚŘENO V ČLÁNKU (veličiny, které studie měřila) \
+a katalog laboratoře: ukazatele, testy, pravidla a druhy testů ve tvaru „kód – název“.
 
-Odpověz POUZE jedním objektem JSON, bez dalšího textu, s klíči "ukazatele", "testy" \
-a "pravidla". Každý je seznam objektů {"kod": "…", "proc": "…"}; "proc" je jedna krátká \
-věta česky, proč článek k položce patří (co studie měřila, zkoumala nebo z čeho vyvozuje závěr).
+Odpověz POUZE jedním objektem JSON, bez dalšího textu, s klíči "ukazatele", "testy", \
+"pravidla" a "nove".
+- "ukazatele", "testy" a "pravidla" jsou seznamy objektů {"kod": "…", "proc": "…"}; \
+"proc" je jedna krátká věta česky, proč článek k položce patří (co studie měřila, \
+zkoumala nebo z čeho vyvozuje závěr). Kódy jen z katalogu.
+- "nove" jsou veličiny z MĚŘENO V ČLÁNKU, které v katalogu NEJSOU – ani pod jiným \
+názvem nebo v jiném jazyce. Seznam objektů {"mereno": číslo veličiny ze seznamu, \
+"test": "kód testu z katalogu, ve kterém by se veličina měřila, nebo \"\"", \
+"druh": "kód druhu testu z katalogu", "podobny": "kód podobného ukazatele \
+z katalogu, nebo \"\""}.
 
 Pravidla:
 1. Vyber jen položky, se kterými studie opravdu pracuje. Obecná souvislost s tématem \
 nestačí – raději méně položek než nepřesné.
 2. Ukazatel vyber, když studie měří nebo vyhodnocuje tuto veličinu (např. výšku výskoku \
-z CMJ). Test vyber, když studie používá tento test nebo jeho obdobu se stejným pohybem \
-a měřením.
+z CMJ), i když ji článek nazývá jinak nebo anglicky. Test vyber, když studie používá \
+tento test nebo jeho obdobu se stejným pohybem a měřením.
 3. Pravidlo vyber jen tehdy, když článek přímo podporuje jeho podmínku nebo doporučení \
 (např. hranici asymetrie nebo poměru, se kterou pravidlo pracuje).
-4. Když nic nesedí, vrať prázdný seznam.
-5. Kódy opiš přesně z katalogu."""
-
-SOURCE_FINDING = "hlavní zjištění"
+4. Veličina, která v katalogu je, patří do "ukazatele", ne do "nove".
+5. Když nic nesedí, vrať prázdné seznamy.
+6. Kódy opiš přesně z katalogu."""
 
 # klíč v odpovědi modelu, pole formuláře, popisek
 TOPICS = (("ukazatele", "metrics", "ukazatele"), ("testy", "protocols", "testy"),
           ("pravidla", "rules", "pravidla"))
+MAX_NEW = 12
 
 
-def topics_source(article, uploaded=None) -> tuple[str, str]:
-    """K výběru témat stačí hlavní zjištění a abstrakt; bez nich celý text z PDF."""
+def topics_text(article, draft: dict) -> str:
+    """Co dostane krok 2: shrnutí z kroku 1, abstrakt a seznam měřených veličin – ne celý článek."""
     parts = []
-    if article.key_finding.strip():
-        parts.append(f"Hlavní zjištění (od kurátora): {article.key_finding.strip()}")
-    if article.abstract.strip():
-        parts.append(f"Abstrakt:\n{article.abstract.strip()}")
-    if parts:
-        return "\n\n".join(parts), (SOURCE_ABSTRACT if article.abstract.strip()
-                                    else SOURCE_FINDING)
-    return source_for(article, uploaded)
+    finding = (draft.get("hlavni_zjisteni") or article.key_finding or "").strip()
+    if finding:
+        parts.append(f"Hlavní zjištění: {finding}")
+    abstract = (article.abstract or (draft.get("udaje") or {}).get("abstrakt") or "").strip()
+    if abstract:
+        parts.append(f"Abstrakt:\n{abstract}")
+    lines = []
+    for number, item in enumerate(draft.get("mereno") or [], start=1):
+        line = f"{number}. {item['nazev']}" + (f" [{item['jednotka']}]" if item["jednotka"] else "")
+        if item["v_clanku"]:
+            line += f" – v článku „{item['v_clanku']}“"
+        if item["mereni"]:
+            line += f"; měřeno: {item['mereni']}"
+        lines.append(line)
+    parts.append("MĚŘENO V ČLÁNKU\n" + ("\n".join(lines) or "(nic)"))
+    return "\n\n".join(parts)
 
 
 def topics_catalog(organization) -> dict:
     """
     Z čeho jde vybírat (stejně jako ve formuláři): aktivní ukazatele a testy
-    a pravidla – sdílené z katalogu a vlastní pracoviště. Kód → záznam a text
-    katalogu pro model (u ukazatele i testy, ve kterých se měří, u pravidla
-    podmínka slovy).
+    a pravidla – sdílené z katalogu a vlastní pracoviště – a druhy testů. Kód →
+    záznam a text katalogu pro model (u ukazatele i testy, ve kterých se měří,
+    u pravidla podmínka slovy).
     """
     from django.db.models import Q
 
-    from apps.catalog.models import MetricDef, Protocol
+    from apps.catalog.models import MetricDef, Protocol, TestKind
     from apps.rules.models import Rule
     from apps.rules.steps import describe
 
@@ -437,9 +672,11 @@ def topics_catalog(organization) -> dict:
     rules = list(Rule.objects.filter(mine)
                  .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])
                  .order_by("code", "version"))
+    kinds = list(TestKind.objects.all())
     catalog = {"metrics": {m.code.lower(): m for m in metrics},
                "protocols": {p.code.lower(): p for p in protocols},
-               "rules": {r.code.lower(): r for r in rules}}   # nejvyšší verze pravidla
+               "rules": {r.code.lower(): r for r in rules},   # nejvyšší verze pravidla
+               "kinds": {k.code.lower(): k for k in kinds}}
 
     by_code = {m.code: m for m in metrics}
 
@@ -459,12 +696,14 @@ def topics_catalog(organization) -> dict:
         + "\n\nTESTY\n" + "\n".join(f"{p.code} – {p.name}" + (f" ({p.device})" if p.device else "")
                                     for p in catalog["protocols"].values())
         + "\n\nPRAVIDLA\n" + ("\n".join(rule_line(r) for r in catalog["rules"].values())
-                                or "(žádná)"))
+                                or "(žádná)")
+        + "\n\nDRUHY TESTŮ\n" + "\n".join(f"{k.code} – {k.name}" for k in kinds))
     return catalog
 
 
-def write_topics(article_pk: int, model: str, text: str, source: str,
+def write_topics(article_pk: int, model: str, draft: dict,
                  organization_id: int | None = None) -> dict:
+    """Krok 2: porovnání s katalogem z výsledku kroku 1. Chyba → {"chyba", "model"}."""
     from apps.core.models import Organization
     from apps.reports import llm
 
@@ -472,41 +711,34 @@ def write_topics(article_pk: int, model: str, text: str, source: str,
     organization = (Organization.objects.filter(pk=organization_id).first()
                     if organization_id else None)
     catalog = topics_catalog(organization)
+    measured = draft.get("mereno") or []
     messages = [
         {"role": "system", "content": TOPICS_PROMPT},
-        {"role": "user", "content": f"{_header(article)}\nZdroj: {source}\n\n{text}\n\n"
-                                    f"KATALOG LABORATOŘE – vybírej jen odtud\n\n{catalog['text']}"},
+        {"role": "user", "content": f"{_header(article, draft)}\n{topics_text(article, draft)}"
+                                    f"\n\nKATALOG LABORATOŘE – vybírej jen odtud\n\n"
+                                    f"{catalog['text']}"},
     ]
     try:
-        reply = llm.chat(messages, model=model, temperature=0.2)
-        try:
-            data = parse_topics(reply.text, catalog)
-        except DraftError:
-            messages += [{"role": "assistant", "content": reply.text},
-                         {"role": "user", "content": "Odpověz znovu, POUZE platným objektem "
-                                                     "JSON s klíči ukazatele, testy a pravidla, "
-                                                     "bez dalšího textu."}]
-            seconds = reply.seconds
-            reply = llm.chat(messages, model=model, temperature=0.2)
-            reply.seconds += seconds
-            data = parse_topics(reply.text, catalog)
+        reply, data = _chat(messages, model, lambda t: parse_topics(t, catalog, measured),
+                            "Odpověz znovu, POUZE platným objektem JSON s klíči ukazatele, "
+                            "testy, pravidla a nove, bez dalšího textu.")
     except (llm.LLMError, DraftError) as exc:
-        topics = {"chyba": str(exc)[:500], "model": model}
-    else:
-        topics = {**data, "model": reply.model, "zdroj": source,
-                  "sekund": round(reply.seconds), "vytvoreno": timezone.now().isoformat()}
-    Article.objects.filter(pk=article_pk).update(
-        ai_draft={PART_TOPICS: topics}, ai_writing_started_at=None, ai_writing_part="")
-    return topics
+        return {"chyba": str(exc)[:500], "model": model}
+    return {**data, "model": reply.model, "zdroj": SOURCE_READING,
+            "sekund": round(reply.seconds), "vytvoreno": timezone.now().isoformat()}
 
 
-def parse_topics(text: str, catalog: dict) -> dict:
+def _code(item: dict, *keys) -> str:
+    return str(next((item[k] for k in keys if item.get(k)), "") or "").strip().lower()
+
+
+def parse_topics(text: str, catalog: dict, measured: list | None = None) -> dict:
     """Výběr z odpovědi modelu – jen kódy, které v katalogu jsou; ostatní jmenuje."""
     data = _json_value(text)
     if not isinstance(data, dict) or not any(key in data for key, _, _ in TOPICS):
         raise DraftError("V odpovědi modelu chybí ukazatele, testy i pravidla.")
     out, unknown = {}, []
-    for key, field, _ in TOPICS:
+    for key, field_name, _ in TOPICS:
         items = data.get(key)
         picked, seen = [], set()
         for item in items if isinstance(items, list) else []:
@@ -516,7 +748,7 @@ def parse_topics(text: str, catalog: dict) -> dict:
             else:
                 code, why = item, ""
             code = str(code or "").strip()
-            found = catalog[field].get(code.lower())
+            found = catalog[field_name].get(code.lower())
             if found is None:
                 if code and code not in unknown:
                     unknown.append(code)
@@ -528,6 +760,52 @@ def parse_topics(text: str, catalog: dict) -> dict:
                            "proc": " ".join(str(why).split())[:300]})
         out[key] = picked
     out["nezname"] = unknown[:20]
+    out["nove"] = _new_metrics(data.get("nove"), catalog, measured or [])
+    return out
+
+
+def _new_metrics(items, catalog: dict, measured: list) -> list[dict]:
+    """
+    Veličiny z článku, které v katalogu nejsou (krok 2), s testem a druhem testu,
+    do kterého by patřily. Co se v katalogu jmenuje stejně, není nové.
+    """
+    from apps.catalog.models import TestFamily, TestKind
+
+    from .pdf_article import norm
+
+    known = {norm(m.name) for m in catalog["metrics"].values()}
+    known |= {norm(m.code.replace("_", " ")) for m in catalog["metrics"].values()}
+    kinds = catalog.get("kinds") or {}
+    out, used = [], set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            number = int(str(item.get("mereno") or item.get("měřeno") or "").strip())
+        except ValueError:
+            continue
+        if not 1 <= number <= len(measured) or number in used:
+            continue
+        quantity = measured[number - 1]
+        if norm(quantity["nazev"]) in known or (quantity["v_clanku"]
+                                                and norm(quantity["v_clanku"]) in known):
+            continue
+        used.add(number)
+        protocol = catalog["protocols"].get(_code(item, "test"))
+        kind = (kinds.get(protocol.family.lower()) if protocol is not None
+                else kinds.get(_code(item, "druh")))
+        if kind is None:
+            kind = kinds.get(TestKind.default_code(TestFamily.OTHER).lower())
+        similar = catalog["metrics"].get(_code(item, "podobny", "podobný"))
+        out.append({**quantity, "cislo": number,
+                    "test": protocol.code if protocol else "",
+                    "test_pk": protocol.pk if protocol else None,
+                    "test_nazev": protocol.name if protocol else "",
+                    "druh": kind.code if kind else "", "druh_nazev": kind.name if kind else "",
+                    "podobny": similar.code if similar else "",
+                    "podobny_nazev": similar.name if similar else ""})
+        if len(out) >= MAX_NEW:
+            break
     return out
 
 
@@ -543,10 +821,10 @@ def topics_initial(topics: dict, article) -> tuple[dict, dict, list[str]]:
         "rules": set(article.rule_articles.values_list("rule_id", flat=True)),
     }
     initial, suggested, filled = {}, {}, []
-    for key, field, label in TOPICS:
+    for key, field_name, label in TOPICS:
         items = topics.get(key) or []
-        suggested[field] = {item["pk"]: item.get("proc") or "navrženo AI" for item in items}
+        suggested[field_name] = {item["pk"]: item.get("proc") or "navrženo AI" for item in items}
         if items:
-            initial[field] = sorted(current[field] | set(suggested[field]))
+            initial[field_name] = sorted(current[field_name] | set(suggested[field_name]))
             filled.append(f"{label} {len(items)}")
     return initial, suggested, filled

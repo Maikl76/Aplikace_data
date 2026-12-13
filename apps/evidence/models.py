@@ -120,8 +120,12 @@ class Article(TimeStampedModel):
         ordering = ["-year", "title"]
 
     def __str__(self):
-        first_author = self.authors.split(",")[0] if self.authors else "?"
-        return f"{first_author} ({self.year}): {self.title[:70]}"
+        # „Novák J (2022): Název“; chybějící autor nebo rok se vynechá (článek z PDF bez údajů)
+        first_author = self.authors.split(",")[0].strip() if self.authors else ""
+        title = self.title[:70]
+        if first_author:
+            return f"{first_author} ({self.year}): {title}" if self.year else f"{first_author}: {title}"
+        return f"{title} ({self.year})" if self.year else title
 
     @property
     def card_genes(self) -> list[str]:

@@ -1,6 +1,8 @@
 """
-AI návrh u článku: hlavní zjištění, omezení, úroveň evidence a populace
-z nahraného PDF nebo z abstraktu. Návrh platí až po uložení kurátorem.
+Zpracování článku pomocí AI (jedno tlačítko), krok 1 – čtení článku: hlavní
+zjištění, omezení, úroveň evidence, populace a měřené veličiny z nahraného PDF
+nebo z abstraktu. Krok 2 (porovnání s katalogem) dostane jen výsledek kroku 1.
+Návrh platí až po uložení kurátorem.
 """
 
 import io
@@ -25,6 +27,9 @@ ODPOVED = {
     "populace": {"sport": "tenis", "pohlavi": "M", "vek_od": None, "vek_do": None,
                  "uroven": "výkonnostní junioři", "velikost_vzorku": 12},
 }
+
+# Krok 2 (porovnání s katalogem) – v testech kroku 1 nic nevybere.
+NIC = json.dumps({"ukazatele": [], "testy": [], "pravidla": [], "nove": []})
 
 TEXT = ["Twelve male competitive tennis players volunteered (age 17.2 years).",
         "Serve velocity correlated with shoulder internal rotation (r = 0.67).",
@@ -80,7 +85,8 @@ def _admin(session):
 
 def _form(article, **extra):
     data = {"title": article.title, "status": article.status, "abstract": article.abstract,
-            "key_finding": article.key_finding}
+            "key_finding": article.key_finding, "authors": article.authors,
+            "journal": article.journal, "year": article.year or "", "doi": article.doi}
     data.update(extra)
     return data
 
@@ -90,19 +96,26 @@ def test_navrh_z_pdf_az_po_ulozeni(mereni, model, media):  # noqa: F811
     tenis = Sport.objects.create(organization=session.organization, code="tenis",
                                  name="Tenis")
     article = Article.objects.create(title="Isometric strength and serve velocity",
+                                     authors="Baiget E", journal="J Sports Sci", year=2016,
                                      status=Article.Status.APPROVED,
                                      key_finding="Původní zjištění.")
     admin = _admin(session)
-    model.reply = "```json\n" + json.dumps(ODPOVED, ensure_ascii=False) + "\n```"
+    model.replies = ["```json\n" + json.dumps(ODPOVED, ensure_ascii=False) + "\n```", NIC]
     response = admin.post(f"/clanky/{article.pk}/", _form(
         article, akce="ai", pdf_soubor=_pdf(), ulozit_pdf="1"))
     assert response.url == f"/clanky/{article.pk}/"
 
-    sent = model.requests[-1]["body"]["messages"]
-    assert "kurátor knihovny" in sent[0]["content"]
+    # jedno tlačítko, dva kroky – celý text článku dostane model jen jednou
+    assert len(model.requests) == 2
+    sent = model.requests[0]["body"]["messages"]
+    assert "kurátor knihovny" in sent[0]["content"] and '"mereno"' in sent[0]["content"]
+    assert '"udaje"' not in sent[0]["content"]                # článek údaje má
     assert "internal rotation (r = 0.67)" in sent[1]["content"]
     assert "Smith J 2001" not in sent[1]["content"]          # bez seznamu literatury
-    assert model.requests[-1]["body"]["temperature"] == 0.2
+    assert model.requests[0]["body"]["temperature"] == 0.2
+    second = model.requests[1]["body"]["messages"][1]["content"]
+    assert "internal rotation" not in second and "Limitations: small sample" not in second
+    assert "Hlavní zjištění: Síla vnitřní rotace" in second and "KATALOG LABORATOŘE" in second
 
     article.refresh_from_db()
     assert article.pdf and not article.ai_writing
@@ -134,11 +147,11 @@ def test_navrh_z_pdf_az_po_ulozeni(mereni, model, media):  # noqa: F811
 def test_navrh_z_abstraktu_a_druhy_pokus(mereni, model):  # noqa: F811
     _, session = mereni
     article = Article.objects.create(title="T", abstract="Serve velocity r = 0.67 in 12 players.")
-    model.replies = ["Tady je shrnutí bez JSON.", json.dumps(ODPOVED)]
+    model.replies = ["Tady je shrnutí bez JSON.", json.dumps(ODPOVED), NIC]
     _admin(session).post(f"/clanky/{article.pk}/", _form(article, akce="ai"))
     article.refresh_from_db()
     assert article.ai_draft["zdroj"] == ai_draft.SOURCE_ABSTRACT
-    assert len(model.requests) == 2 and "POUZE platným" in str(model.requests[1]["body"])
+    assert len(model.requests) == 3 and "POUZE platným" in str(model.requests[1]["body"])
     assert not article.pdf
 
 
@@ -156,6 +169,7 @@ def test_bez_zdroje_a_chyba_modelu(mereni, model):  # noqa: F811
     admin.post(f"/clanky/{article.pk}/", _form(article, akce="ai"))
     article.refresh_from_db()
     assert "chyba" in article.ai_draft and not article.ai_writing
+    assert len(model.requests) == 1                          # krok 2 bez kroku 1 neběží
     html = admin.get(f"/clanky/{article.pk}/").content.decode()
     assert "Návrh od AI se nepovedl" in html
     admin.post(f"/clanky/{article.pk}/", {"akce": "zahodit"})
@@ -196,9 +210,15 @@ def test_psani_na_pozadi_a_zaseknute(mereni, model, settings):  # noqa: F811
         ai_draft.transaction.on_commit = orig
     article.refresh_from_db()
     assert article.ai_writing and calls and not model.requests
+    assert article.ai_writing_part == ai_draft.PART_READING
     admin = _admin(session)
-    assert "píše návrh" in admin.get(f"/clanky/{article.pk}/").content.decode()
-    assert admin.get(f"/clanky/{article.pk}/ai/").content.decode().endswith(" s")
+    html = admin.get(f"/clanky/{article.pk}/").content.decode()
+    assert "zpracovává článek" in html and "data-ai-zpracovava" in html
+    state = admin.get(f"/clanky/{article.pk}/ai/").content.decode()
+    assert state.startswith("čte článek (krok 1 ze 2)") and state.endswith(" s")
+    Article.objects.filter(pk=article.pk).update(ai_writing_part=ai_draft.PART_CATALOG)
+    state = admin.get(f"/clanky/{article.pk}/ai/").content.decode()
+    assert state.startswith("porovnává s katalogem (krok 2 ze 2)")
     with pytest.raises(ai_draft.DraftError):
         ai_draft.start(article, model=None, text="x", source="x")
 
@@ -215,6 +235,16 @@ def test_cteni_odpovedi_a_textu():
                                 '"velikost_vzorku": "12,0"}}')
     assert data["uroven_dukazu"] == "rct" and data["populace"]["pohlavi"] == "M"
     assert data["populace"]["vek_od"] == 16 and data["populace"]["velikost_vzorku"] == 12
+    assert data["mereno"] == [] and "udaje" not in data
+    data = ai_draft.parse_reply(json.dumps({
+        "hlavni_zjisteni": "X", "mereno": [
+            {"nazev": "Výška výskoku", "jednotka": "cm", "test": "CMJ", "lepsi": "vyšší",
+             "citace": "Jump height was 35 cm."},
+            {"nazev": "výška výskoku"}, {"jednotka": "bez názvu"}, "text"],
+        "udaje": {"nazev": "Title.", "rok": "2019", "autori": "Novák J"}}), biblio=True)
+    assert [m["nazev"] for m in data["mereno"]] == ["Výška výskoku"]   # dvojice a bez názvu pryč
+    assert data["mereno"][0]["lepsi"] == "vyssi" and data["mereno"][0]["mereni"] == "CMJ"
+    assert data["udaje"]["nazev"] == "Title" and data["udaje"]["rok"] == 2019
     for bad in ("nic", '{"omezeni": "jen omezení"}', "{rozbité"):
         with pytest.raises(ai_draft.DraftError):
             ai_draft.parse_reply(bad)
@@ -248,7 +278,7 @@ def test_dlouhe_jmeno_pdf(mereni, model, media):  # noqa: F811
     _, session = mereni
     name = ("Brito_et_al_tVCivYq._-_2024_-_The_Influence_of_Kinematics_on_Tennis_Serve_Speed_"
             "An_In-Depth_Analysis_Using_Xsens_MVN_Biomech_Link_Technology.pdf")
-    model.reply = json.dumps(ODPOVED)
+    model.replies = [json.dumps(ODPOVED), NIC]
     response = _admin(session).post("/clanky/novy/", {
         "title": "Kinematics and serve speed", "status": "suggested", "akce": "ai",
         "pdf_soubor": _pdf(name=name), "ulozit_pdf": "1"})
@@ -272,13 +302,13 @@ def test_dlouhy_clanek_a_kontext(mereni, model):  # noqa: F811
         llm.chat([{"role": "user", "content": "x"}])
 
     model.status = 200
-    model.reply = json.dumps(ODPOVED)
+    model.replies = [json.dumps(ODPOVED), NIC]
     admin = _admin(session)
     admin.post(f"/clanky/{article.pk}/", _form(
         article, akce="ai", pdf_soubor=_pdf(), jen_abstrakt="1"))
     article.refresh_from_db()
     assert article.ai_draft["zdroj"] == ai_draft.SOURCE_ABSTRACT
-    assert "internal rotation" not in model.requests[-1]["body"]["messages"][1]["content"]
+    assert "internal rotation" not in model.requests[-2]["body"]["messages"][1]["content"]
 
 
 def test_bez_zaverecnych_formalit():
