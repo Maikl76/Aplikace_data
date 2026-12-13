@@ -505,6 +505,31 @@ def test_zkouska_pusti_vnitrni_i_vnejsi_vchod():
     assert outer_env["OUTER_ENTRANCE"] == "True" and outer_env["DJANGO_DEBUG"] == "False"
 
 
+def test_vypis_s_neznamym_znakem_program_neshodi(tmp_path, monkeypatch):
+    """Okno nebo soubor ve starém kódování (cp1250) neumí třeba šipku – výpis ji nahradí."""
+    import io
+
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="cp1250"))
+    with pytest.raises(UnicodeEncodeError):
+        print("Můj účet → Kód z telefonu")
+    for module in (sprava, zkouska, balicek, web):
+        module._safe_output()
+    print("Můj účet → Kód z telefonu")
+    sys.stdout.flush()
+    assert raw.getvalue().decode("cp1250").strip().endswith("Můj účet ? Kód z telefonu")
+    monkeypatch.setattr(sys, "stdout", None)                       # bez okna: nic se nestane
+    sprava._safe_output()
+
+    # hlášení hlídače: i když výpis selže, hlídač běží dál a protokol řádek dostane
+    def broken(text):
+        raise UnicodeEncodeError("cp1250", text, 0, 1, "znak nejde zapsat")
+
+    supervisor = sprava.Supervisor(sprava.Server(tmp_path), [], "v1", out=broken)
+    supervisor.say("záloha → hotovo")
+    assert "záloha → hotovo" in (tmp_path / "protokoly" / "hlidac.log").read_text(encoding="utf-8")
+
+
 def test_zkouska_pozna_obsazenou_adresu(monkeypatch, capsys):
     """Běžící aplikace ze spustit.bat drží adresu 8000 – zkouška to řekne a nic nespustí."""
     import socket

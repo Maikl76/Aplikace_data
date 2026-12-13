@@ -267,7 +267,10 @@ class Supervisor:
     def say(self, text: str) -> None:
         """Hlášení hlídače: do okna a vždy i do protokoly/hlidac.log (bez okna by zmizelo)."""
         now = dt.datetime.now()
-        self.out(f"{now:%H:%M:%S} {text}")
+        try:
+            self.out(f"{now:%H:%M:%S} {text}")
+        except (UnicodeError, OSError, ValueError):
+            pass                      # okno zmizelo nebo neumí znak – hlídač běží dál
         try:
             self.server.logs.mkdir(parents=True, exist_ok=True)
             with open(self.server.logs / "hlidac.log", "a", encoding="utf-8") as log:
@@ -1014,5 +1017,15 @@ def main(argv=None) -> int:
     return 0
 
 
+def _safe_output() -> None:
+    """Výpis nesmí program shodit: znak, který okno nebo soubor neumí, se nahradí otazníkem."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError, OSError):    # proud chybí nebo je nahrazený
+            pass
+
+
 if __name__ == "__main__":
+    _safe_output()
     raise SystemExit(main())
