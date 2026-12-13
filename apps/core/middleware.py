@@ -68,6 +68,8 @@ SECTION_RULES = [
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
     (r"^/nastaveni/(pravidla|dotazniky|reference|naroky)/", WRITE, "settings_sports"),
+    # hodnocení sportu: číst může každý v laboratoři; návrhy z knihovny spouští metodik sportu
+    (r"^/nastaveni/hodnoceni/", WRITE, "settings_sports"),
     # šablony zpráv: sport metodik sportu, obecnou účet se všemi sporty (rozhoduje pohled)
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
     (r"^/sporty/testy/", WRITE, "settings_tests"),

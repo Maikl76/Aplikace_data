@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Hodnocení sportu{% if sport %} – {{ sport.name }}{% endif %} – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="hodnoceni" %}
+<div class="mb-4">
+  <h1 class="text-2xl font-semibold">Hodnocení sportu</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Zpráva o naměřené hodnotě odpovídá na pět otázek a na každou jedna část metodiky:
+    <strong>záleží na tom ve sportu</strong> (nároky), <strong>je to hodně, nebo málo</strong> (cílové pásmo nebo norma),
+    <strong>je změna skutečná</strong> (MDC), <strong>má zpráva na něco upozornit</strong> (pravidla) a <strong>proč a co s tím</strong> (poznatky).
+    Tady vidíte pro jeden sport, co platí, co čeká na schválení a co chybí – a co to udělá se zprávou.</p>
+</div>
+
+<nav class="card p-3 mb-4" aria-label="Sport" data-kontext>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-sm font-medium">Sport:</span>
+    {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{% url 'sport_chain' %}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% empty %}<span class="text-sm text-muted">Zatím žádný sport nebo zaměření – založte ho v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</span>{% endfor %}
+  </div>
+</nav>
+
+{% if data %}
+  {% steps chain_steps heading="Pořadí: nároky → postavení → změna → pravidla → poznatky" may_act=True done_label="hodnocení je úplné" %}
+
+  <section class="card p-4 mb-4" data-souhrn>
+    <h2 class="card-title">Co zpráva pro {{ sport.phrase }} teď umí</h2>
+    {% with s=data.summary %}
+      <ul class="text-sm mt-2 space-y-1">
+        <li>Postavení (je to hodně, nebo málo): <strong>{{ s.position }} z {{ s.metrics }}</strong> ukazatelů</li>
+        <li>Skutečná změna (MDC): <strong>{{ s.change }} z {{ s.metrics }}</strong> ukazatelů</li>
+        <li>Platná pravidla: <strong>{{ s.rules }}</strong>{% if s.warnings %} · <span style="color: var(--bad)">nesedne kvůli chybějící MDC nebo normě: {{ s.warnings }}</span>{% endif %}</li>
+        <li>Schopnosti s poznatkem z literatury: <strong>{{ s.abilities_with_insights }} z {{ s.abilities }}</strong></li>
+      </ul>
+    {% endwith %}
+    {% with p=data.pending %}{% if p.normy or p.mdc or p.pravidla %}
+      <p class="text-sm mt-2">Čeká na schválení: {% if p.normy %}normy {{ p.normy }}{% endif %}{% if p.mdc %}{% if p.normy %} · {% endif %}MDC/SWC {{ p.mdc }}{% endif %}{% if p.pravidla %}{% if p.normy or p.mdc %} · {% endif %}pravidla {{ p.pravidla }}{% endif %}.</p>
+    {% endif %}{% endwith %}
+    <p class="text-sm mt-3 px-3 py-2 rounded-lg" style="background: var(--accent-soft)" data-dalsi-krok>
+      <strong>Teď:</strong> {% if data.next.url %}<a class="link" href="{{ data.next.url }}">{{ data.next.text }}</a>{% else %}{{ data.next.text }}{% endif %}</p>
+    {% if try_metrics %}<p class="text-sm mt-2"><a class="link" href="#zkouska">Zkouška na hodnotě</a> – zadejte hodnotu ukazatele a uvidíte, co by z ní řekla zpráva.</p>{% endif %}
+    {% if not data.has_battery %}<p class="text-xs text-muted mt-2">Sport zatím nemá baterii testů – ukazatele se berou jen z nároků. Baterii sestavíte v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</p>{% endif %}
+  </section>
+
+  <section class="card p-4 mb-4" id="doplneni" data-doplneni>
+    <h2 class="card-title">Doplnit návrhy z knihovny</h2>
+    <p class="text-sm text-muted mt-1 max-w-3xl">AI projde, co ve sportu chybí, a připraví návrhy jeden po druhém: <strong>normy a MDC</strong>
+      (z knihovny článků – i z čísel, která vypsala z jejich celého textu – a z PubMedu), <strong>pravidla</strong> (ze zařazených článků sportu,
+      ve kterých našla hranici) a <strong>poznatky</strong> (ze zařazených článků sportu). Nic se samo neschvaluje – návrhy čekají ve frontách ke schválení.</p>
+    {% if fill and fill.running %}
+      <div class="mt-3 p-3 rounded-lg" style="background: var(--accent-soft)" hx-get="{% url 'sport_chain_fill_state' fill.fill.pk %}" hx-trigger="every 5s" hx-swap="innerHTML">
+        {% include "catalog/_chain_fill_progress.html" %}
+      </div>
+    {% elif not may_fill %}
+      <p class="text-sm mt-3 text-muted">Návrhy doplňuje správce nebo metodik tohoto sportu.</p>
+    {% elif not fill_ready %}
+      <p class="text-xs mt-3" style="color: var(--warn)">{{ fill_reason }}</p>
+    {% else %}
+      {% if fill_preview %}
+        <p class="text-sm mt-3" data-plan>AI teď zkusí: {% for label, n in fill_preview %}<strong>{{ label }}</strong> {{ n }}×{% if not forloop.last %} · {% endif %}{% endfor %}
+          <span class="text-xs text-muted">– podle důležitosti schopností, rozhodující první.</span></p>
+        <form method="post" action="{% url 'sport_chain_fill' %}" class="flex flex-wrap items-end gap-2 mt-2">{% csrf_token %}
+          <input type="hidden" name="pro" value="{{ sport.pk }}">
+          {% if model_choices|length > 1 %}<label class="block"><span class="text-xs text-2">Model</span>
+            <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
+          <button class="btn btn-primary">{% icon "search" %}Doplnit návrhy z knihovny</button>
+        </form>
+      {% else %}
+        <p class="text-sm mt-3" data-plan>Z knihovny teď není co doplnit{% if data.pending.normy or data.pending.mdc or data.pending.pravidla %} – návrhy čekají na schválení{% endif %}.</p>
+      {% endif %}
+      {% for note in fill_notes %}<p class="text-xs text-muted mt-1" data-poznamka>{{ note }}</p>{% endfor %}
+    {% endif %}
+    {% if fill and not fill.running %}
+      <details class="mt-3 text-sm" data-posledni-doplneni{% if fill.fill.status == "chyba" %} open{% endif %}>
+        <summary class="cursor-pointer">Poslední doplnění {{ fill.fill.created_at|date:"j. n. Y H:i" }}{% if fill.fill.started_by %} ({{ fill.fill.started_by }}){% endif %}:
+          {% if fill.fill.status == "chyba" %}<span style="color: var(--bad)">nedokončilo se</span>{% else %}úkolů {{ fill.total }}, s návrhem {{ fill.found }}{% endif %}</summary>
+        {% include "catalog/_chain_fill_tasks.html" %}
+        {% for note in fill.fill.notes %}<p class="text-xs text-muted mt-1">{{ note }}</p>{% endfor %}
+      </details>
+    {% endif %}
+  </section>
+
+  {% for a in data.abilities %}
+    <section class="card mb-4" data-schopnost="{{ a.demand.ability.code }}">
+      <div class="p-4 pb-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="card-title">{{ a.demand.ability.name }}</h2>
+          <span class="badge{% if a.demand.importance == 3 %} badge-good{% endif %}">{{ a.demand.get_importance_display }}</span>
+          {% if a.demand.status == "navrh" %}<span class="badge badge-warn">nárok je návrh – do zprávy jde až schválený</span>{% endif %}
+          <a class="text-xs link" href="{{ data.demands_url }}#narok-{{ a.demand.pk }}">nárok</a>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 mt-2 text-sm">
+          {% include "catalog/_chain_cell.html" with cell=a.insights key="poznatky" label="Poznatky" %}
+          {% if data.genetics_visible %}{% include "catalog/_chain_cell.html" with cell=a.genetics key="genetika" label="Genetika (kontext, hodnocení nemění)" %}{% endif %}
+        </div>
+      </div>
+      <div class="hs-tabulka">
+        <div class="hs-radek hs-hlavicka" aria-hidden="true"><span>Ukazatel</span><span>Postavení</span><span>Změna</span><span>Pravidla</span></div>
+        {% for r in a.rows %}{% include "catalog/_chain_row.html" with r=r %}{% empty %}<p class="text-sm text-muted px-4 pb-4">Schopnost zatím nemá ukazatel – doplníte ho v Nárocích sportu.</p>{% endfor %}
+      </div>
+    </section>
+  {% empty %}
+    <section class="card p-4 mb-4"><p class="text-sm">Sport zatím nemá nároky. Začněte v <a class="link" href="{{ data.demands_url }}">Nárocích sportu</a> – <em>Navrhnout podle baterie</em> je navrhne podle testů, které se ve sportu měří.</p></section>
+  {% endfor %}
+
+  {% if data.others %}
+    <section class="card mb-4" data-bez-naroku>
+      <div class="p-4 pb-2">
+        <h2 class="card-title">Ukazatele bez nároku</h2>
+        <p class="text-xs text-muted mt-1">Klíčové ukazatele z baterie, které nepatří k žádné schopnosti. Ve zprávě jsou v tabulce výsledků, ale ne v části <em>Co to znamená pro váš sport</em>.</p>
+      </div>
+      <div class="hs-tabulka">
+        <div class="hs-radek hs-hlavicka" aria-hidden="true"><span>Ukazatel</span><span>Postavení</span><span>Změna</span><span>Pravidla</span></div>
+        {% for r in data.others %}{% include "catalog/_chain_row.html" with r=r %}{% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if try_metrics %}{% include "catalog/_chain_try.html" %}{% endif %}
+{% endif %}
+{% endblock %}

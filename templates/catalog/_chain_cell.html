@@ -1,0 +1,9 @@
+{# Jedna buňka Hodnocení sportu: stav, co platí, podrobnost, dopad na zprávu, varování. #}
+<div class="hs-bunka" data-bunka="{{ key }}" data-stav="{{ cell.state|default:'nic' }}">
+  {% if label %}<span class="hs-popisek">{{ label }}</span>{% endif %}
+  <span class="badge {% if cell.state == 'ok' %}badge-good{% elif cell.state == 'navrh' or cell.state == 'castecne' %}badge-warn{% elif cell.state == 'chybi' %}badge-bad{% endif %}">{{ cell.label }}</span>
+  {% if cell.url %}<a class="link" href="{{ cell.url }}">{{ cell.text }}</a>{% else %}<span>{{ cell.text }}</span>{% endif %}
+  {% if cell.detail %}<span class="block text-xs text-muted">{{ cell.detail }}</span>{% endif %}
+  {% if cell.impact and cell.state != 'ok' %}<span class="block text-xs" style="color: var(--warn)">{{ cell.impact }}</span>{% endif %}
+  {% for w in cell.warnings %}<span class="block text-xs" style="color: var(--bad)">{{ w }}</span>{% endfor %}
+</div>

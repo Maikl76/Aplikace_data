@@ -859,6 +859,40 @@ class ThresholdSearch(TimeStampedModel):
         ordering = ["-created_at"]
 
 
+class SportFill(TimeStampedModel):
+    """
+    Jedno klepnutí na „Doplnit návrhy z knihovny“ v Hodnocení sportu
+    (apps.catalog.chain_fill): plán úkolů pro buňky, které ve sportu chybějí, a jak
+    který dopadl. Návrhy samy jsou normy, MDC, pravidla a poznatky ve svých frontách
+    ke schválení; tohle je jen provozní záznam (nepřenáší se s katalogem).
+    """
+
+    class Status(models.TextChoices):
+        RUNNING = "bezi", "doplňuje se"
+        DONE = "hotovo", "hotovo"
+        FAILED = "chyba", "nepodařilo se"
+
+    sport = models.ForeignKey("subjects.Sport", verbose_name="sport nebo zaměření",
+                              on_delete=models.CASCADE, related_name="fills")
+    status = models.CharField("stav", max_length=8, choices=Status.choices,
+                              default=Status.RUNNING)
+    model = models.CharField("model", max_length=120, blank=True)
+    tasks = models.JSONField("úkoly", default=list, blank=True)
+    notes = models.JSONField("poznámky", default=list, blank=True)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="spustil",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    finished_at = models.DateTimeField("dokončeno", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "doplnění návrhů pro sport"
+        verbose_name_plural = "doplnění návrhů pro sport"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Doplnění návrhů z knihovny – {self.sport}"
+
+
 class ImportProfile(CatalogModel):
     """
     Jak číst export z přístroje: který typ testu patří ke kterému

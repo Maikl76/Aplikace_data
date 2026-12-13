@@ -295,6 +295,20 @@
       {% elif not basis_whole %}
         <p class="text-xs mt-2" style="color: var(--warn)">Podklady jsou jen z abstraktu – s nahraným PDF najde AI v celém textu víc.</p>
       {% endif %}
+      {% if basis.spolehlivost or basis.referencni_hodnoty %}
+        <div class="text-xs text-2 mt-2">Pro MDC a normy{% if basis.spolehlivost %} · spolehlivost měření ({{ basis.spolehlivost|length }}){% endif %}{% if basis.referencni_hodnoty %} · referenční hodnoty ({{ basis.referencni_hodnoty|length }}){% endif %}</div>
+        <ul class="space-y-1.5 mt-1">
+          {% for r in basis.spolehlivost %}
+            <li data-spolehlivost><strong>{{ r.velicina|default:"veličina" }}</strong> {{ r.statistika }}&nbsp;{{ r.hodnota }}{% if r.jednotka %}&nbsp;{{ r.jednotka }}{% endif %}{% if r.populace %} <span class="text-xs text-muted">– {{ r.populace }}</span>{% endif %}
+              <div class="text-xs text-muted">„{{ r.citace }}“</div></li>
+          {% endfor %}
+          {% for r in basis.referencni_hodnoty %}
+            <li data-referencni-hodnota><strong>{{ r.velicina|default:"veličina" }}</strong> průměr&nbsp;{{ r.prumer }}{% if r.sd is not None %}&nbsp;±&nbsp;{{ r.sd }}{% endif %}{% if r.jednotka %}&nbsp;{{ r.jednotka }}{% endif %}{% if r.skupina %} <span class="text-xs text-muted">– {{ r.skupina }}</span>{% endif %}
+              <div class="text-xs text-muted">„{{ r.citace }}“</div></li>
+          {% endfor %}
+        </ul>
+        <p class="text-xs text-muted mt-1">Návrhy MDC a norem z nich vzniknou v <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a> (Doplnit návrhy z knihovny) nebo u ukazatele (Navrhnout z literatury).</p>
+      {% endif %}
       {% if basis.zahozeno %}
         <details class="text-xs mt-2"><summary class="cursor-pointer">Zahozeno kontrolou: {{ basis.zahozeno|length }}</summary>
           <ul class="mt-1 space-y-0.5">{% for d in basis.zahozeno %}<li>{{ d.co }} „{{ d.text }}“: {{ d.duvod }}</li>{% endfor %}</ul>

@@ -172,6 +172,7 @@ OUTER_TABLES = {
     "catalog_testbattery": WRITE,
     "catalog_testkind": WRITE,
     "catalog_thresholdsearch": WRITE,
+    "catalog_sportfill": WRITE,          # Doplnit návrhy z knihovny (Hodnocení sportu)
     "rules_rule": WRITE,
     "rules_rulearticle": WRITE,
     "rules_rulesuggestionrun": WRITE,

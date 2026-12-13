@@ -6,7 +6,10 @@ Jak to běží (na pozadí, jako návrhy AI v revizi genových karet):
 1. Model z popisu ukazatele, testu a skupiny napíše 1–2 anglické dotazy do
    PubMedu (bez modelu se použije dotaz z názvu testu).
 2. Kandidáti: nejdřív články z knihovny navázané na ukazatel nebo jeho testy,
-   pak PubMed (abstrakty).
+   pak PubMed (abstrakty). U článku z knihovny je za abstraktem i část
+   PODKLADY Z ČLÁNKU – čísla spolehlivosti (u norem referenční hodnoty), která
+   AI vypsala při zpracování článku z celého textu, s ověřenou větou
+   (Article.ai_podklady). Články s podklady jdou první.
 3. Model z abstraktů vypíše populaci, test a čísla reliability (MDC, SEM/TE,
    ICC, SD mezi osobami, SWC) – ke každému číslu doslovnou větu ze zdroje.
 4. Kontrola v kódu, modelu se nevěří: věta musí v abstraktu doslova stát
@@ -65,7 +68,9 @@ stanovit MDC nebo SWC pro skupinu sportovců. Návrh posoudí a přijme člověk
 nerozhoduješ.
 
 Dostaneš JSON: ukazatel (název, jednotka, testy, přístroj), skupinu (pro koho hodnotu \
-hledáme), co hledáme (MDC nebo SWC) a články A1… s abstrakty.
+hledáme), co hledáme (MDC nebo SWC) a články A1… s abstrakty. U článku z knihovny může \
+být za abstraktem i část SPOLEHLIVOST MĚŘENÍ Z ČLÁNKU – věty vypsané z celého textu; \
+čísla z nich platí stejně, citaci opiš z řádku „Věta“ přesně.
 
 Pravidla, která nesmíš porušit:
 1. Jen čísla, která v abstraktu doslova stojí. Ke každému číslu přidej celou větu \
@@ -147,8 +152,13 @@ def _scope_objects(metric, data: dict) -> dict:
             if data.get("protocol") else None}
 
 
-def start(metric, *, kind: str, scope: dict, user=None, model: str | None = None):
-    """Spustí hledání pro ukazatel a skupinu. Na pozadí; bez LLM_BACKGROUND (testy) hned."""
+def start(metric, *, kind: str, scope: dict, user=None, model: str | None = None,
+          defer: bool = False):
+    """
+    Spustí hledání pro ukazatel a skupinu. Na pozadí; bez LLM_BACKGROUND (testy) hned.
+    S ``defer`` jen založí hledání – spustí ho volající přes execute() (Doplnit návrhy
+    v Hodnocení sportu: jedno hledání po druhém).
+    """
     from apps.reports.ai_models import default_model
 
     if not available():
@@ -161,6 +171,8 @@ def start(metric, *, kind: str, scope: dict, user=None, model: str | None = None
     search = ThresholdSearch.objects.create(metric=metric, kind=kind, scope=_scope_dict(scope),
                                             scope_label=label, model=model or default_model(),
                                             started_by=user)
+    if defer:
+        return search
     if not settings.LLM_BACKGROUND:
         run(search.pk)
         search.refresh_from_db()
@@ -171,16 +183,22 @@ def start(metric, *, kind: str, scope: dict, user=None, model: str | None = None
         from django.db import connection
 
         try:
-            run(search.pk)
-        except Exception as exc:  # nic nesmí nechat hledání viset ve stavu „hledá se“
-            logger.exception("Hledání MDC/SWC %s selhalo", search.pk)
-            ThresholdSearch.objects.filter(pk=search.pk).update(
-                status=ThresholdSearch.Status.FAILED, note=f"Hledání selhalo: {exc}"[:500])
+            execute(search.pk)
         finally:
             connection.close()
 
     transaction.on_commit(lambda: threading.Thread(target=work, daemon=True).start())
     return search
+
+
+def execute(search_pk: int, runner=None) -> None:
+    """Celé hledání; nic nesmí nechat hledání viset ve stavu „hledá se“."""
+    try:
+        (runner or run)(search_pk)
+    except Exception as exc:
+        logger.exception("Hledání v literatuře %s selhalo", search_pk)
+        ThresholdSearch.objects.filter(pk=search_pk).update(
+            status=ThresholdSearch.Status.FAILED, note=f"Hledání selhalo: {exc}"[:500])
 
 
 def start_view(request, metric, sport=None):
@@ -294,24 +312,39 @@ def _queries(metric, facts, model, *, prompt=QUERY_PROMPT,
     return queries or [(fallback or _fallback_query)(metric, facts)], note
 
 
-def _library(metric, protocol=None) -> list[dict]:
+def _library(metric, protocol=None, *, part: str = "spolehlivost") -> list[dict]:
+    """
+    Články knihovny k ukazateli: abstrakt a za ním podklady z celého textu (``part``:
+    čísla spolehlivosti, nebo referenční hodnoty pro normy) – články s podklady první.
+    """
     from django.db.models import Q
 
+    from apps.evidence.ai_draft import basis_quotes, basis_text
     from apps.evidence.models import Article
 
     filters = Q(metrics=metric) | Q(protocols__protocol_metrics__metric=metric)
-    articles = (Article.objects.filter(filters).exclude(status=Article.Status.REJECTED)
-                .exclude(abstract="").distinct().order_by("-year")[:CANDIDATES])
-    return [{"pmid": a.pmid, "doi": a.doi, "title": a.title, "authors": a.authors,
-             "journal": a.journal, "year": a.year, "abstract": a.abstract, "url": a.url,
-             "article_id": a.pk} for a in articles]
+    rows = []
+    for a in (Article.objects.filter(filters).exclude(status=Article.Status.REJECTED)
+              .distinct().order_by("-year")[:CANDIDATES * 4]):
+        extra = basis_text(a, part)
+        text = "\n\n".join(t for t in (a.abstract.strip(), extra) if t)
+        if not text:
+            continue
+        # Citovat se smí jen abstrakt a doslovné věty z článku – ne souhrnné řádky,
+        # které k podkladům připsala AI.
+        quotes = "\n".join([a.abstract.strip(), *basis_quotes(a, part)])
+        rows.append({"pmid": a.pmid, "doi": a.doi, "title": a.title, "authors": a.authors,
+                     "journal": a.journal, "year": a.year, "abstract": text, "url": a.url,
+                     "article_id": a.pk, "podklady": bool(extra), "citovatelne": quotes})
+    rows.sort(key=lambda r: not r["podklady"])               # stabilní řazení: rok zůstane
+    return rows[:CANDIDATES]
 
 
-def _candidates(metric, queries: list[str]) -> tuple[list[dict], str]:
+def _candidates(metric, queries: list[str], *, part: str = "spolehlivost") -> tuple[list[dict], str]:
     """Knihovna a PubMed, bez dvojic; (seznam, poznámka pro uživatele)."""
     from apps.evidence import lookup
 
-    rows = _library(metric)
+    rows = _library(metric, part=part)
     seen_pmids = {r["pmid"] for r in rows if r.get("pmid")}
     seen_dois = {(r.get("doi") or "").lower() for r in rows if r.get("doi")}
     note = ""
@@ -369,7 +402,7 @@ def verify(finding: dict, candidates: dict, metric, kind: str) -> tuple[dict | N
     article = candidates.get(str(finding.get("clanek") or ""))
     if article is None:
         return None, ["Model odkázal na článek, který mezi podklady není."]
-    abstract = _norm_text(article.get("abstract") or "")
+    abstract = _norm_text(article.get("citovatelne") or article.get("abstract") or "")
     stats = {}
     for item in finding.get("statistiky") or []:
         if not isinstance(item, dict):

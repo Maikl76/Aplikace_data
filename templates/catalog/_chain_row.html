@@ -1,0 +1,6 @@
+<div class="hs-radek" data-ukazatel="{{ r.metric.code }}">
+  <div class="hs-bunka"><strong>{{ r.metric.name }}</strong>{% if r.metric.unit and r.metric.unit != "-" %} <span class="text-xs text-muted">[{{ r.metric.unit }}]</span>{% endif %}</div>
+  {% include "catalog/_chain_cell.html" with cell=r.position key="postaveni" label="Postavení" %}
+  {% include "catalog/_chain_cell.html" with cell=r.change key="zmena" label="Změna" %}
+  {% include "catalog/_chain_cell.html" with cell=r.rules key="pravidla" label="Pravidla" %}
+</div>

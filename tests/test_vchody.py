@@ -323,7 +323,8 @@ def test_uvnitr_se_nic_nemeni(lab, client):
 
 SETTINGS_PAGES = ["/nastaveni/", "/sporty/", "/sporty/testy/", "/sporty/testy/druhy/",
                   "/nastaveni/dotazniky/", "/nastaveni/mdc/", "/nastaveni/normy/",
-                  "/nastaveni/pravidla/", "/nastaveni/naroky/", "/nastaveni/popisy/",
+                  "/nastaveni/pravidla/", "/nastaveni/naroky/", "/nastaveni/hodnoceni/",
+                  "/nastaveni/popisy/",
                   "/nastaveni/sablony-zprav/", "/nastaveni/import/", "/clanky/",
                   "/clanky/poznatky/", "/clanky/novy/", "/genetika/", "/genetika/revize/",
                   "/genetika/interakce/", "/genetika/navod/", "/o-aplikaci/", "/ucet/",

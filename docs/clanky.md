@@ -124,8 +124,8 @@ AI** (`apps/evidence/ai_draft.py`). Model článek zpracuje na pozadí ve
    evidence, populace (sport, pohlaví, věk, úroveň, velikost vzorku),
    **měřené veličiny** (název, jak se jmenují v článku, jednotka, čím se
    měřily, zda je lepší vyšší nebo nižší hodnota, doslovná věta z článku),
-   **podklady pro pravidla a poznatky** (níže) a u článku bez DOI
-   i chybějící údaje článku.
+   **podklady pro pravidla a poznatky** a **pro MDC a normy** (níže) a u
+   článku bez DOI i chybějící údaje článku.
 2. **Porovnání s katalogem** – model dostane **jen výsledek kroku 1**
    (hlavní zjištění, abstrakt, seznam měřených veličin) a katalog
    pracoviště. Vybere ukazatele, testy a pravidla, kterých se článek týká,
@@ -212,6 +212,22 @@ až po schválení metodikem sportu nebo správcem.
   ta má odkaz **Zpět k článku** (zůstane i po schválení a uložení). Stejný
   odkaz má stránka poznatků článku.
 - Podrobně v `docs/pravidla.md` a `docs/naroky-sportu.md`.
+
+### Podklady pro MDC a normy
+
+Ve stejném kroku vypíše AI z celého textu i **spolehlivost měření** (ICC,
+SEM, MDC, TE, CV, SWC, SD – statistika, číslo, jednotka, na kom se měřilo)
+a **referenční hodnoty** (průměr ± SD skupiny sportovců a kdo to byl), vždy
+s doslovnou větou. Kontrola je stejná jako u hranic: věta musí v textu stát
+a čísla (statistika, průměr i SD) v ní; co neprojde, zahodí s důvodem
+(např. *SD 5,1 ve větě není*). Stránka článku je ukáže v podkladech.
+
+Použije je **návrh MDC a normy z literatury** (stránka ukazatele, nebo
+*Doplnit návrhy z knihovny* v Hodnocení sportu): článek knihovny dostane
+model i se svými podklady – i když nemá abstrakt – a články s podklady jdou
+první. Citovat smí jen abstrakt a doslovné věty z článku; souhrnný řádek,
+který k podkladům připsala AI, citovat nejde (`citovatelne` v
+`apps/catalog/threshold_ai.py`). Viz `docs/hodnoceni-sportu.md`.
 
 Dohledání potřebuje internet. Na offline serveru se údaje vyplní ručně,
 nebo články přijdou s katalogem: na počítači s internetem `ulozit-katalog.bat`,

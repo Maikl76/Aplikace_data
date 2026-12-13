@@ -1,0 +1,7 @@
+<ol class="mt-2 space-y-1.5 text-sm" data-ukoly>
+  {% for t in fill.tasks %}
+    <li data-ukol="{{ t.stav }}"><span class="badge{% if t.stav == 'navrh' %} badge-good{% elif t.stav == 'chyba' %} badge-bad{% elif t.stav == 'bezi' %} badge-accent{% endif %}">{{ t.stav_label }}</span>
+      <strong>{{ t.druh_label }}</strong>{% if t.nazev %} – {{ t.nazev }}{% endif %}{% if t.kde %} <span class="text-xs text-muted">({{ t.kde }})</span>{% endif %}
+      {% if t.vysledek %}<div class="text-xs text-2">{% if t.url %}<a class="link" href="{{ t.url }}">{{ t.vysledek }}</a>{% else %}{{ t.vysledek }}{% endif %}</div>{% endif %}</li>
+  {% endfor %}
+</ol>

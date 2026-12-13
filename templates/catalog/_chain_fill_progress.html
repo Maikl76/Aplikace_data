@@ -1,0 +1,3 @@
+<p class="text-sm" data-doplneni-bezi><strong>AI doplňuje návrhy:</strong> hotovo {{ fill.done }} z {{ fill.total }}{% if fill.current %} · právě {{ fill.current.druh_label }}{% if fill.current.nazev %} – {{ fill.current.nazev }}{% endif %}{% endif %}.</p>
+{% include "catalog/_chain_fill_tasks.html" %}
+<p class="text-xs text-muted mt-2">Úkoly běží jeden po druhém. Stránku můžete zavřít – doplňování poběží dál; po dokončení se obnoví sama.</p>

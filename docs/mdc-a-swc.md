@@ -126,7 +126,10 @@ Každá hodnota má **zdroj**:
 1. Jazykový model napíše 1–2 anglické dotazy do PubMedu. Když nepomůže,
    dotaz složí aplikace z kódu testu.
 2. Kandidáti: články z knihovny navázané na ukazatel nebo jeho testy,
-   pak PubMed (abstrakty, nejvýš 8 článků).
+   pak PubMed (abstrakty, nejvýš 8 článků). Článek z knihovny přijde
+   i s **čísly spolehlivosti**, která AI vypsala z jeho celého textu
+   (`docs/clanky.md`, Podklady pro MDC a normy) – takové články první;
+   citovat jde jen abstrakt a doslovné věty z článku.
 3. Model z abstraktů vypíše populaci (n, věk, pohlaví, sport, úroveň), test,
    odstup měření a čísla (MDC90/95, SEM/TE, ICC, SD mezi osobami, SWC).
    Ke každému číslu přidá doslovnou větu ze zdroje.
@@ -146,7 +149,8 @@ Každá hodnota má **zdroj**:
 
 Modelu odchází jen popis ukazatele, testu a skupiny a abstrakty článků –
 nic o sportovcích. Hledání běží na pozadí (minutu či dvě); stav je na
-stránce ukazatele. Bez jazykového modelu se tlačítko nenabízí a stránka
+stránce ukazatele. Pro všechny ukazatele sportu bez MDC najednou:
+*Hodnocení sportu → Doplnit návrhy z knihovny* (`docs/hodnoceni-sportu.md`). Bez jazykového modelu se tlačítko nenabízí a stránka
 řekne proč. Bez internetu (offline server) se projde jen knihovna článků.
 Cloudový model jde použít jen ve zkušebním provozu (DEMO_MODE), stejně jako
 u ostatních funkcí s AI.

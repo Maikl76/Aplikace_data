@@ -100,7 +100,11 @@ stejná cesta jako u MDC:
 1. Jazykový model napíše 1–2 anglické dotazy do PubMedu na normativní
    a referenční hodnoty (bez modelu dotaz složí aplikace z kódu testu).
 2. Kandidáti: články z knihovny navázané na ukazatel nebo jeho testy, pak
-   PubMed (abstrakty).
+   PubMed (abstrakty). Článek z knihovny přijde i s **referenčními
+   hodnotami** (průměr ± SD skupiny), které AI vypsala z jeho celého textu
+   – takové články první; citovat jde jen abstrakt a doslovné věty z článku.
+   Pro všechny ukazatele sportu bez normy najednou: *Hodnocení sportu →
+   Doplnit návrhy z knihovny* (`docs/hodnoceni-sportu.md`).
 3. Model z abstraktů vypíše populaci (n, věk, pohlaví, sport, úroveň), metodu
    a hodnoty (průměr, SD, percentily) – ke každému číslu doslovnou větu.
    Řekne, zda jde o normativní studii, nebo jen o popis vzorku v jiné studii.

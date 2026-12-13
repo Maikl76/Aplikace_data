@@ -12,6 +12,10 @@ a co příště ověřit. Na to potřebuje aplikace dvě věci, které jí dá l
 Z obojího zpráva sestaví část **Co to znamená pro váš sport** a jazykový
 model dostane podklad, ze kterého smí vykládat.
 
+Jak nároky souvisí s normami, MDC, pravidly a poznatky – co pro sport platí,
+co chybí a co to udělá se zprávou – ukazuje *Metodika testování → Hodnocení
+sportu* (`docs/hodnoceni-sportu.md`), i se *Zkouškou na hodnotě*.
+
 ## Nároky sportu
 
 *Metodika testování → Nároky sportu.* Nahoře se vybírá sport nebo zaměření;

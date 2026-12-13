@@ -155,6 +155,12 @@ LADICI = [
     ("stahnout pdf", [F + "Jak zprávu vytisknu", F + "Proč zpráva nemá soubor PDF"]),
     ("novy uzivatel", [F + "Jak založím účet kolegovi"]),
     ("zaloha", [F + "Kde jsou zálohy", "Provoz a zálohy", "Zálohy", "Záloha"]),
+    ("Co ve sportu chybí, aby zpráva uměla hodnotit?",
+     [F + "Jak zjistím, co ve sportu chybí, aby zpráva hodnotila", "Hodnocení sportu"]),
+    ("Jak doplním normy a MDC pro celý sport najednou?",
+     [F + "Jak nechám AI doplnit chybějící normy, MDC, pravidla a poznatky", "Hodnocení sportu"]),
+    ("Co by zpráva řekla o výskoku 24 cm?",
+     [F + "Jak vyzkoušet, co zpráva řekne o konkrétní hodnotě", "Hodnocení sportu"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

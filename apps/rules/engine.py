@@ -412,6 +412,23 @@ def evaluate(condition, context) -> list[dict]:
     return _evaluate(condition, context)
 
 
+def trial_context(day, subject, values: dict, previous: dict) -> dict:
+    """
+    Kontext pro zkoušku pravidel na zadané hodnotě (Hodnocení sportu → Zkouška na
+    hodnotě): jen zadané hodnoty smyšleného sportovce. Výchozí měření, stranové rozdíly,
+    dotazníky, semafor ani genotyp tu nejsou – nic se nečte z dat sportovců.
+    """
+    from types import SimpleNamespace
+
+    return _Context({
+        "session": SimpleNamespace(date=day, subject=subject,
+                                   organization_id=subject.organization_id),
+        "values": values, "previous": previous, "asymmetries": [], "subject": subject,
+        "norms": NormIndex(), "baseline": {}, "answers": [], "readiness": None,
+        "genotypes": {},
+    })
+
+
 class _Context(dict):
     """
     Kontext dne; výchozí měření, odpovědi a semafor se dopočítají, až když

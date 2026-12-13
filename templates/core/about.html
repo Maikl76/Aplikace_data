@@ -68,6 +68,7 @@
       <li><a href="#tym">Týmový přehled</a></li>
       <li><a href="#zpravy">Zprávy a AI</a></li>
       <li><a href="#naroky">Nároky sportu a poznatky z článků</a></li>
+      <li><a href="#hodnoceni">Hodnocení sportu</a></li>
       <li><a href="#objednavky">Objednávky od klientů</a></li>
       <li><a href="#genetika">Genetika</a></li>
       <li><a href="#katalog">Nastavení</a></li>
@@ -508,6 +509,23 @@
       <p>Poznatek navrhne model z textu článku (<em>Navrhnout poznatky modelem</em>, u jednoho článku <em>Navrhnout pravidla a poznatky</em> na stránce článku) – vychází z podkladů, které AI vypsala při zpracování celého textu, ke každému přidá doslovnou větu ze zdroje a aplikace ji v článku ověří; co neprojde kontrolou, zahodí a řekne proč. Poznatek jde zapsat i ručně. O poznatku pro sport rozhoduje metodik toho sportu, o obecném správce nebo metodik se všemi sporty. Schválit jde jen poznatek ze <strong>zařazeného</strong> článku; kdo smí upravovat knihovnu, zařadí článek jedním tlačítkem při schválení poznatku.</p>
     </section>
 
+    {# ================================================================== #}
+    <section id="hodnoceni" class="card p-5" data-kapitola>
+      <h2>Hodnocení sportu</h2>
+      <p>Zpráva o naměřené hodnotě odpovídá na pět otázek a na každou jedna část metodiky: <strong>záleží na tom ve sportu</strong> (nároky),
+        <strong>je to hodně, nebo málo</strong> (cílové pásmo nebo norma), <strong>je změna skutečná</strong> (MDC), <strong>má zpráva na něco upozornit</strong>
+        (pravidla) a <strong>proč a co s tím</strong> (poznatky). <a class="link" href="{% url 'sport_chain' %}">Metodika testování → Hodnocení sportu</a>
+        ukáže pro jeden sport, co z toho platí, co čeká na schválení a co chybí – a jednou větou, co to udělá se zprávou.</p>
+      <ol>
+        <li><strong>Pořadí:</strong> nároky → postavení → změna → pravidla → poznatky. Věta <em>Teď:</em> řekne první věc, která chybí – u rozhodujících schopností nejdřív – a odkaz vás vezme na stránku, kde se to dělá; odtud vede odkaz zpět na Hodnocení sportu.</li>
+        <li><strong>Závislosti:</strong> pravidlo na změnu bez MDC nesedne, pravidlo na z-skóre bez normy s průměrem a SD také ne, nárok bez cílového pásma i normy skončí „nelze posoudit“. Stránka to u ukazatele napíše.</li>
+        <li><strong>Doplnit návrhy z knihovny:</strong> AI projde, co chybí, a jeden po druhém připraví návrhy norem a MDC (z knihovny článků a z PubMedu), pravidel (ze zařazených článků sportu s hranicí) a poznatků. Průběh je na stránce; návrhy čekají ve frontách ke schválení – nic se samo neschvaluje. Co z knihovny nevznikne (chybí článek), stránka napíše.</li>
+        <li><strong>Zkouška na hodnotě:</strong> zadejte ukazatel, hodnotu (a minulou) a smyšleného sportovce – pohlaví, věk, úroveň. Uvidíte postavení, posouzení změny, která pravidla by dala nález (s textem) a co to znamená pro sport. Počítá se jako ve zprávě, jen z nastavení – bez dat sportovců.</li>
+      </ol>
+      <p><strong>Genetika</strong> je jen kontext (sloupec vidí účet s přístupem ke genetice): normy, MDC ani postavení nemění. Se schopností ji spojují společné ukazatele genetické oblasti; souvislost je pravidlo s genotypem, které zapíše metodik a schválí garant oblasti – AI ho nenavrhuje. Část zprávy <em>Co to znamená pro váš sport</em> je bez genetiky.</p>
+      <p><strong>Podklady z článků:</strong> při zpracování článku pomocí AI se z celého textu vypíše i spolehlivost měření (ICC, SEM, MDC…) a referenční hodnoty (průměr ± SD skupiny) s doslovnou větou. Návrhy MDC a norem z literatury je použijí – citovat smějí jen věty z článku.</p>
+    </section>
+
     <section id="objednavky" class="card p-5" data-kapitola>
       <h2>Objednávky od klientů</h2>
       <p>Klient (sportovec, rodič, nebo trenér za celý tým) si testování objedná sám na veřejné stránce
@@ -848,6 +866,12 @@
         <p>U zprávy, jejíž souhrn psal model, je na její stránce karta <em>Jak se modelu text povedl?</em> – označte hodnocení, napište stručně, co vadilo, a dejte <em>Uložit hodnocení</em>. Podle hodnocení správce ladí pokyny pro model (<em>Zprávy</em> → <em>AI zprávy</em>) a vybírá model.</p></details>
       <details data-slova="zpráva jen konstatuje shrnutí výsledků nic neříká co to znamená pro sport rozvoj sportovce interpretace výklad silné stránky slabiny rezervy priority lepší zpráva" data-cil="naroky zpravy"><summary>Zpráva jen shrnuje, co se naměřilo. Jak dosáhnu toho, aby řekla, co výsledky znamenají pro sport?</summary>
         <p>Nastavte <em>nároky sportu</em>: <em>Metodika testování → Nároky sportu</em> → vyberte sport → přidejte schopnosti, které sport vyžaduje, jejich důležitost, proč na nich záleží a čím se měří → schvalte je. Zprávy sportovců toho sportu pak mají část <em>Co to znamená pro váš sport</em>: silné stránky, rezervy, priority a co ověřit příště. Aby šlo postavení posoudit, potřebuje ukazatel cílové pásmo nebo normu.</p></details>
+      <details data-slova="co chybí metodika sport normy mdc pravidla poznatky souvisí přehled úplné hodnocení co doplnit dál" data-cil="hodnoceni"><summary>Jak zjistím, co ve sportu chybí, aby zpráva hodnotila?</summary>
+        <p><em>Metodika testování → Hodnocení sportu</em> → vyberte sport. U každé schopnosti a ukazatele uvidíte, zda platí cílové pásmo nebo norma, MDC, pravidla a poznatky, co čeká na schválení a co chybí – a co to udělá se zprávou. Věta <em>Teď:</em> řekne, co doplnit jako první (pořadí nároky → postavení → změna → pravidla → poznatky); odkaz vás vezme na správnou stránku a zpět.</p></details>
+      <details data-slova="doplnit návrhy z knihovny hromadně najednou ai normy mdc pravidla poznatky pro celý sport z článků" data-cil="hodnoceni"><summary>Jak nechám AI doplnit chybějící normy, MDC, pravidla a poznatky pro celý sport?</summary>
+        <p><em>Hodnocení sportu</em> → vyberte sport → <em>Doplnit návrhy z knihovny</em> (správce nebo metodik sportu, zapnutý jazykový model). AI úkoly projde jeden po druhém; průběh je na stránce a u každého úkolu odkaz tam, kde návrh čeká na schválení. Nic se samo neschvaluje. Co z knihovny nevznikne – třeba k ukazateli chybí zařazený článek – stránka napíše.</p></details>
+      <details data-slova="zkouška na hodnotě vyzkoušet hodnotu co řekne zpráva náhled pravidla nález postavení změna smyšlený sportovec" data-cil="hodnoceni"><summary>Jak vyzkoušet, co zpráva řekne o konkrétní hodnotě?</summary>
+        <p><em>Hodnocení sportu</em> → dole <em>Zkouška na hodnotě</em>: vyberte ukazatel, zadejte hodnotu (a minulou, chcete-li posouzení změny), pohlaví, věk a úroveň → <em>Vyzkoušet</em>. Uvidíte postavení proti pásmu nebo normě, zda je změna skutečná, která pravidla by dala nález (s textem) a proč ostatní ne, a co to znamená pro sport. Nepoužívá žádná data sportovců.</p></details>
       <details data-slova="závěr silné stránky rezervy priority upravit přepsat co to znamená pro váš sport diagnostik změnit text závěru sestavit znovu z dat" data-cil="zpravy"><summary>Kde upravím závěr „Co to znamená pro váš sport“?</summary>
         <p>Na stránce konceptu zprávy v kartě <em>Co to znamená pro sport</em>: čtyři pole (silné stránky, kde je rezerva, priority, co ověřit příště), každý řádek je jedna odrážka. Po úpravě platí vaše znění a změna dat ho už nepřepíše; <em>Sestavit znovu z dat</em> úpravu zahodí. Číslo, které není ve výsledcích, karta ohlásí. Celou část jde ve skladbě zprávy skrýt (s důvodem).</p></details>
       <details data-slova="zdroje citace hranaté závorky seznam literatury chybí ve zprávě pro sportovce trenéra proč nejsou citované zdroje" data-cil="zpravy clanky"><summary>Proč ve zprávě pro sportovce a trenéra nejsou zdroje?</summary>

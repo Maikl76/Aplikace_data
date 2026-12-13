@@ -1,0 +1,2 @@
+{# Cesta zpět na Hodnocení sportu – stránky metodiky ji ukážou, když na ně uživatel přišel z přehledu (?zpet=hodnoceni). #}
+{% if request.GET.zpet == "hodnoceni" %}<p class="mb-3"><a href="{% url 'sport_chain' %}{% if request.GET.pro %}?pro={{ request.GET.pro|urlencode }}{% elif request.GET.sport %}?pro={{ request.GET.sport|urlencode }}{% endif %}" class="text-sm link" data-zpet-hodnoceni>← Zpět na hodnocení sportu</a></p>{% endif %}

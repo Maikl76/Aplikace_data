@@ -923,3 +923,19 @@ tr.oprava-radek > td { background: var(--warn-soft); }
 /* Vnější vchod: odkaz, který vede jen do laboratoře (static/js/vnejsi-vchod.js). */
 a.jen-v-laboratori { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; cursor: help; }
 a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
+
+/* Hodnocení sportu (templates/catalog/chain.html): na telefonu buňky pod sebou s popiskem,
+   od 720 px tabulka se záhlavím */
+.hs-tabulka { border-top: 1px solid var(--border); }
+.hs-radek { display: grid; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border);
+            font-size: .875rem; }
+.hs-radek:last-child { border-bottom: 0; }
+.hs-hlavicka { display: none; }
+.hs-bunka { min-width: 0; overflow-wrap: anywhere; }
+.hs-popisek { display: block; font-size: .72rem; color: var(--muted); margin-bottom: .1rem; }
+@media (min-width: 720px) {
+  .hs-radek { grid-template-columns: minmax(0, 1.1fr) repeat(3, minmax(0, 1fr)); align-items: start; }
+  .hs-hlavicka { display: grid; font-size: .72rem; color: var(--muted); padding-top: .5rem;
+                 padding-bottom: .5rem; }
+  .hs-radek .hs-popisek { display: none; }
+}

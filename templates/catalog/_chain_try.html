@@ -1,0 +1,66 @@
+{% load ui %}
+<section class="card p-4 mb-4" id="zkouska" data-zkouska>
+  <h2 class="card-title">Zkouška na hodnotě</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Zadejte hodnotu ukazatele (a minulou, chcete-li vidět posouzení změny) pro smyšleného sportovce
+    sportu {{ sport.name }} – jen pohlaví, věk a úroveň. Uvidíte, co by z ní řekla zpráva: postavení, změnu, která pravidla by dala nález
+    a co to znamená pro sport. Počítá se stejně jako ve zprávě, jen z nastavení metodiky – žádná data sportovců.</p>
+  <form method="get" action="{% url 'sport_chain' %}#zkouska" class="grid gap-3 mt-3 sm:grid-cols-3 lg:grid-cols-6 items-end">
+    <input type="hidden" name="pro" value="{{ sport.pk }}">
+    <label class="block sm:col-span-3 lg:col-span-2"><span class="text-xs text-2">Ukazatel</span>
+      <select name="zk_ukazatel" class="input mt-1 w-full" required>
+        <option value="">– vyberte –</option>
+        {% for m in try_metrics %}<option value="{{ m.pk }}"{% if try_form.zk_ukazatel == m.pk|stringformat:"d" %} selected{% endif %}>{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}
+      </select></label>
+    <label class="block"><span class="text-xs text-2">Hodnota</span>
+      <input name="zk_hodnota" class="input mt-1 w-full" inputmode="decimal" value="{{ try_form.zk_hodnota }}" required></label>
+    <label class="block"><span class="text-xs text-2">Minulá hodnota (nepovinné)</span>
+      <input name="zk_minule" class="input mt-1 w-full" inputmode="decimal" value="{{ try_form.zk_minule }}"></label>
+    <label class="block"><span class="text-xs text-2">Pohlaví</span>
+      <select name="zk_pohlavi" class="input mt-1 w-full">
+        <option value="">neuvedeno</option>
+        <option value="F"{% if try_form.zk_pohlavi == "F" %} selected{% endif %}>žena</option>
+        <option value="M"{% if try_form.zk_pohlavi == "M" %} selected{% endif %}>muž</option>
+      </select></label>
+    <label class="block"><span class="text-xs text-2">Věk (let)</span>
+      <input name="zk_vek" class="input mt-1 w-full" inputmode="numeric" value="{{ try_form.zk_vek }}"></label>
+    <label class="block sm:col-span-2"><span class="text-xs text-2">Úroveň</span>
+      <select name="zk_uroven" class="input mt-1 w-full">
+        <option value="">neuvedena</option>
+        {% for value, label in try_levels %}<option value="{{ value }}"{% if try_form.zk_uroven == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <div><button class="btn btn-primary">{% icon "activity" %}Vyzkoušet</button></div>
+  </form>
+
+  {% if trial_error %}<p class="text-sm mt-3" style="color: var(--bad)" data-zkouska-chyba>{{ trial_error }}</p>{% endif %}
+  {% if trial %}
+    <div class="mt-4 p-3 rounded-lg text-sm" style="background: var(--surface-2)" data-zkouska-vysledek>
+      <p><strong>{{ trial.metric.name }} {{ trial.value_txt }}</strong> <span class="text-xs text-muted">– {{ trial.who }}</span></p>
+      <dl class="mt-2 space-y-2">
+        <div data-zk="postaveni"><dt class="text-xs text-2">Postavení – je to hodně, nebo málo?</dt>
+          <dd>{% if trial.position.known %}<strong>{{ trial.position.words }}</strong>{% else %}<span style="color: var(--warn)">{{ trial.position.words }}</span>{% endif %}
+            {% if trial.position.z or trial.position.pct %}<div class="text-xs">{% if trial.position.z %}{{ trial.position.z }}{% endif %}{% if trial.position.z and trial.position.pct %} · {% endif %}{{ trial.position.pct }}</div>{% endif %}
+            {% if trial.position.basis %}<div class="text-xs text-muted">{{ trial.position.basis }}</div>{% endif %}</dd></div>
+        <div data-zk="zmena"><dt class="text-xs text-2">Změna – je skutečná?</dt>
+          <dd>{% if trial.change %}<strong>{{ trial.change.text }}</strong>
+            <div class="text-xs text-muted">{% if trial.change.limits %}pro takového sportovce: {{ trial.change.limits }}{% else %}MDC pro takového sportovce není – zpráva změnu neposoudí{% endif %}</div>
+            {% else %}<span class="text-muted">Zadejte minulou hodnotu – uvidíte posouzení změny.</span>{% endif %}</dd></div>
+        <div data-zk="pravidla"><dt class="text-xs text-2">Pravidla – upozorní zpráva na něco?</dt>
+          <dd>
+            {% for f in trial.rules.fired %}
+              <div class="mt-1" data-pravidlo-sedi><span class="badge badge-warn">nález</span> <strong>{{ f.rule.name }}</strong>{% if f.proposal %} <span class="text-xs text-muted">(návrh – do zprávy po schválení)</span>{% endif %}
+                <div>„{{ f.finding }}“</div>{% if f.recommendation %}<div class="text-xs">Doporučení: {{ f.recommendation }}</div>{% endif %}</div>
+            {% endfor %}
+            {% for q in trial.rules.quiet %}<div class="text-xs text-muted mt-1" data-pravidlo-nesedi>{{ q.rule.name }}{% if q.proposal %} (návrh){% endif %}: {{ q.why }}</div>{% endfor %}
+            {% if not trial.rules.fired and not trial.rules.quiet %}<span class="text-muted">Na tento ukazatel pravidlo není – zpráva na nic neupozorní.</span>{% endif %}
+            {% if trial.rules.other %}<div class="text-xs text-muted mt-1">Pravidla, která kombinují víc ukazatelů, stranový rozdíl nebo genotyp ({{ trial.rules.other }}), tu nezkouším – vyzkoušíte je v Pravidlech (Vyzkoušet na datech).</div>{% endif %}
+          </dd></div>
+        <div data-zk="sport"><dt class="text-xs text-2">Co to znamená pro sport</dt>
+          <dd>{% if trial.meaning %}{{ trial.meaning.ability }} ({{ trial.meaning.importance }}): <strong>{{ trial.meaning.standing_label }}</strong> – {{ trial.meaning.text }}.
+              {% if trial.meaning.proposal %}<span class="badge badge-warn">nárok je návrh – do zprávy jde až schválený</span>{% endif %}
+              {% if trial.meaning.why %}<div class="text-xs">Proč na tom záleží: {{ trial.meaning.why }}</div>{% endif %}
+              {% for t in trial.meaning.training %}<div class="text-xs">Směr tréninku z literatury: {{ t }}</div>{% endfor %}
+            {% else %}<span class="text-muted">Ukazatel nepatří k žádné schopnosti v nárocích sportu – v části <em>Co to znamená pro váš sport</em> se neobjeví.</span>{% endif %}</dd></div>
+      </dl>
+    </div>
+  {% endif %}
+</section>

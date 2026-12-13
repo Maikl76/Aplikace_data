@@ -77,7 +77,16 @@ nebo ji lepší sportovci mají vyšší; "trenink" – určitý trénink schopn
 1–2 věty s čísly ze studie a s tím, kdo ve studii byl), "pro_klienta" (česky \
 jedna věta pro sportovce nebo trenéra, bez čísel a bez dávkování) a "citace" \
 (věta z textu článku doslova, která poznatek dokládá). Úvod, hypotézy ani obecná \
-tvrzení nestačí; když takový poznatek v článku není, je seznam prázdný."""
+tvrzení nestačí; když takový poznatek v článku není, je seznam prázdný.
+- "spolehlivost": seznam (nejvýš 6) čísel spolehlivosti měření, která článek uvádí. \
+Každé je objekt s klíči "velicina" (název z "mereno"), "statistika" ("MDC"; "SEM"; \
+"TE" – typická chyba; "ICC"; "CV"; "SWC"; "SD" – směrodatná odchylka mezi sportovci), \
+"hodnota" (číslo, jak stojí v článku), "jednotka", "populace" (kdo byl měřen: sport, \
+pohlaví, věk, n) a "citace" (věta z textu článku doslova, ve které číslo stojí).
+- "referencni_hodnoty": seznam (nejvýš 6) průměrů skupin sportovců, které mohou sloužit \
+jako norma. Každý je objekt s klíči "velicina" (název z "mereno"), "skupina" (kdo: sport, \
+pohlaví, věk, úroveň, n), "prumer" (číslo), "sd" (směrodatná odchylka, číslo nebo null), \
+"jednotka" a "citace" (věta nebo řádek tabulky z textu článku doslova, kde čísla stojí)."""
 
 PROMPT_BIBLIO = """
 - "udaje": údaje článku, jak stojí na jeho první straně – objekt s klíči \
@@ -101,8 +110,9 @@ doporučují“.
 5. Piš věcně, bez úvodních frází („Tato studie…“).
 6. Do "mereno" nepatří charakteristiky vzorku (věk, výška, hmotnost), pokud je \
 studie nevyhodnocuje jako výsledek.
-7. Věty v "citace" u "prahy" a "poznatky" opiš z textu přesně, v jazyce článku – \
-aplikace je v textu vyhledá a hranici či poznatek bez nalezené věty zahodí."""
+7. Věty v "citace" u "prahy", "poznatky", "spolehlivost" a "referencni_hodnoty" opiš \
+z textu přesně, v jazyce článku – aplikace je v textu vyhledá a položku bez nalezené \
+věty (nebo bez čísla ve větě) zahodí."""
 
 
 def prompt(*, biblio: bool = False, abstract: bool = False) -> str:
@@ -417,8 +427,9 @@ def write(article_pk: int, model: str, text: str, source: str, *, first: str = "
         if item["citace"] and pdf_article.norm(item["citace"]) not in haystack:
             item["citace"] = ""
     # Hranice a poznatky bez věty z článku (nebo hranice, která ve větě není) se zahodí.
-    draft["prahy"], draft["poznatky"], draft["podklady_zahozeno"] = verify_basis(
-        draft["prahy"], draft["poznatky"], haystack)
+    kept, draft["podklady_zahozeno"] = verify_basis({k: draft[k] for k in BASIS_PARTS},
+                                                    haystack)
+    draft.update(kept)
     if biblio:
         draft["udaje"], draft["udaje_k_overeni"] = pdf_article.verify_biblio(
             data.get("udaje") or {}, first, found_abstract)
@@ -459,6 +470,8 @@ def parse_reply(text: str, *, biblio: bool = False) -> dict:
         "mereno": _measured(data.get("mereno")),
         "prahy": _thresholds(data.get("prahy")),
         "poznatky": _insights(data.get("poznatky")),
+        "spolehlivost": _reliability(data.get("spolehlivost")),
+        "referencni_hodnoty": _reference_values(data.get("referencni_hodnoty")),
     }
     if biblio:
         out["udaje"] = _biblio(data.get("udaje"))
@@ -552,45 +565,122 @@ def _insights(items) -> list[dict]:
     return out
 
 
+MAX_RELIABILITY = 6
+MAX_REFERENCE = 6
+STATISTICS = ("MDC", "SEM", "TE", "ICC", "CV", "SWC", "SD")
+BASIS_PARTS = ("prahy", "poznatky", "spolehlivost", "referencni_hodnoty")
+
+
+def _number(value):
+    try:
+        number = float(str(value).replace(",", ".").strip())
+    except (TypeError, ValueError):
+        return None
+    if number != number:                                   # NaN
+        return None
+    return int(number) if number == int(number) else number
+
+
+def _reliability(items) -> list[dict]:
+    """Čísla spolehlivosti měření (krok 1) – statistika, číslo a věta z článku."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        stat = _text(item.get("statistika"), 10).upper().replace("SDC", "MDC")
+        value = _number(item.get("hodnota"))
+        quote = _text(item.get("citace"), 1200)
+        if stat not in STATISTICS or value is None or not quote:
+            continue
+        out.append({"velicina": _text(item.get("velicina") or item.get("veličina"), 120),
+                    "statistika": stat, "hodnota": value,
+                    "jednotka": _text(item.get("jednotka"), 30),
+                    "populace": _text(item.get("populace"), 300), "citace": quote})
+        if len(out) >= MAX_RELIABILITY:
+            break
+    return out
+
+
+def _reference_values(items) -> list[dict]:
+    """Průměry skupin sportovců použitelné jako norma (krok 1) – s větou z článku."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        mean, sd = _number(item.get("prumer")), _number(item.get("sd"))
+        quote = _text(item.get("citace"), 1200)
+        if mean is None or not quote:
+            continue
+        out.append({"velicina": _text(item.get("velicina") or item.get("veličina"), 120),
+                    "skupina": _text(item.get("skupina"), 300), "prumer": mean,
+                    "sd": sd if sd is not None and sd > 0 else None,
+                    "jednotka": _text(item.get("jednotka"), 30), "citace": quote})
+        if len(out) >= MAX_REFERENCE:
+            break
+    return out
+
+
 def threshold_in(value: float, sentence: str) -> bool:
     """Stojí hranice ve větě? I jako procenta nebo podíl (0,75 a 75 %)."""
     candidates = {round(value, 6), round(value * 100, 6), round(value / 100, 6)}
     return any(not unsupported_numbers(f"{abs(c):g}", sentence) for c in candidates if c)
 
 
-def verify_basis(thresholds: list, insights_: list, haystack: str) -> tuple[list, list, list]:
+def _numbers_of(part: str, item: dict) -> list[tuple[str, float]]:
+    """Čísla položky, která musí stát v citované větě: (popis, číslo)."""
+    if part == "prahy":
+        return [("hranice", float(item["prah"]))]
+    if part == "spolehlivost":
+        return [(item["statistika"], float(item["hodnota"]))]
+    if part == "referencni_hodnoty":
+        pairs = [("průměr", float(item["prumer"]))]
+        if item.get("sd") is not None:
+            pairs.append(("SD", float(item["sd"])))
+        return pairs
+    return []
+
+
+LABELS = {"prahy": "hranice", "poznatky": "poznatek", "spolehlivost": "spolehlivost",
+          "referencni_hodnoty": "referenční hodnota"}
+
+
+def verify_basis(parts: dict, haystack: str) -> tuple[dict, list]:
     """
-    Hranice a poznatky ověřené proti celému textu článku (``haystack`` už prošel
+    Podklady ověřené proti celému textu článku (``haystack`` už prošel
     pdf_article.norm): věta musí v textu stát (na rozdělení slov a interpunkci
-    nezáleží) a hranice v ní. Vrací (hranice, poznatky, zahozené s důvodem).
+    nezáleží) a čísla položky (hranice, statistika, průměr a SD) v ní.
+    Vrací (ponechané po druzích, zahozené s důvodem).
     """
     from .pdf_article import norm
 
-    kept_t, kept_i, dropped = [], [], []
-    for item in thresholds:
-        label = item["velicina"] or item["citace"][:80]
-        if norm(item["citace"]) not in haystack:
-            dropped.append({"co": "hranice", "text": label, "duvod": "věta v textu článku není"})
-        elif not threshold_in(float(item["prah"]), item["citace"]):
-            dropped.append({"co": "hranice", "text": label,
-                            "duvod": f"hranice {item['prah']:g} ve větě není"})
-        else:
-            kept_t.append(item)
-    for item in insights_:
-        if norm(item["citace"]) not in haystack:
-            dropped.append({"co": "poznatek", "text": item["pro_klienta"] or item["zjisteni"][:80],
-                            "duvod": "věta v textu článku není"})
-        else:
-            kept_i.append(item)
-    return kept_t, kept_i, dropped
+    kept, dropped = {}, []
+    for part, items in parts.items():
+        kept[part] = []
+        for item in items:
+            label = (item.get("velicina") or item.get("pro_klienta") or item.get("zjisteni")
+                     or item["citace"])[:80]
+            if norm(item["citace"]) not in haystack:
+                dropped.append({"co": LABELS[part], "text": label,
+                                "duvod": "věta v textu článku není"})
+                continue
+            missing = [(name, value) for name, value in _numbers_of(part, item)
+                       if not threshold_in(value, item["citace"])]
+            if missing:
+                name, value = missing[0]
+                dropped.append({"co": LABELS[part], "text": label,
+                                "duvod": f"{name} {value:g} ve větě není"})
+                continue
+            kept[part].append(item)
+    return kept, dropped
 
 
 def split_basis(draft: dict) -> tuple[dict, dict]:
     """Výsledek kroku 1 → (návrh do formuláře, podklady k článku)."""
     draft = dict(draft)
-    basis = {"prahy": draft.pop("prahy", []), "poznatky": draft.pop("poznatky", []),
-             "zahozeno": draft.pop("podklady_zahozeno", []), "model": draft.get("model", ""),
-             "zdroj": draft.get("zdroj", ""), "vytvoreno": draft.get("vytvoreno", "")}
+    basis = {part: draft.pop(part, []) for part in BASIS_PARTS}
+    basis.update({"zahozeno": draft.pop("podklady_zahozeno", []),
+                  "model": draft.get("model", ""), "zdroj": draft.get("zdroj", ""),
+                  "vytvoreno": draft.get("vytvoreno", "")})
     return draft, basis
 
 
@@ -601,15 +691,16 @@ def _better_basis(article_pk: int, basis: dict) -> str:
     """
     current = Article.objects.filter(pk=article_pk).values_list("ai_podklady", flat=True).first()
     if (current and current.get("zdroj") == SOURCE_PDF and basis.get("zdroj") != SOURCE_PDF
-            and (current.get("prahy") or current.get("poznatky"))):
+            and any(current.get(part) for part in BASIS_PARTS)):
         return current.get("vytvoreno") or "ano"
     return ""
 
 
 def basis_text(article, part: str) -> str:
     """
-    Podklady článku pro model, který navrhuje pravidla (``part="prahy"``) nebo poznatky
-    (``part="poznatky"``): co AI vypsala z textu článku, s doslovnými větami.
+    Podklady článku pro model, který navrhuje pravidla (``part="prahy"``), poznatky
+    (``part="poznatky"``), MDC a SWC (``part="spolehlivost"``) nebo normy
+    (``part="referencni_hodnoty"``): co AI vypsala z textu článku, s doslovnými větami.
     """
     basis = article.ai_podklady or {}
     # podklady mohou přijít i s katalogem z jiné verze – bez věty z článku se nepoužijí
@@ -627,6 +718,25 @@ def basis_text(article, part: str) -> str:
                          f"{t.get('prah', '')}{unit}"
                          + (f" – {t['vyznam']}" if t.get("vyznam") else ""))
             lines.append(f"  Věta: {t['citace']}")
+    elif part == "spolehlivost":
+        lines = [f"SPOLEHLIVOST MĚŘENÍ Z ČLÁNKU (vypsala ji AI {origin}; věty jsou z článku "
+                 "doslova):"]
+        for r in items:
+            unit = f" {r['jednotka']}" if r.get("jednotka") else ""
+            who = f"; populace: {r['populace']}" if r.get("populace") else ""
+            lines.append(f"- {r.get('velicina') or 'veličina'}: {r.get('statistika', '')} "
+                         f"{r.get('hodnota', '')}{unit}{who}")
+            lines.append(f"  Věta: {r['citace']}")
+    elif part == "referencni_hodnoty":
+        lines = [f"REFERENČNÍ HODNOTY Z ČLÁNKU (vypsala je AI {origin}; věty jsou z článku "
+                 "doslova):"]
+        for r in items:
+            unit = f" {r['jednotka']}" if r.get("jednotka") else ""
+            sd = f" ± {r['sd']}" if r.get("sd") is not None else ""
+            who = f"; skupina: {r['skupina']}" if r.get("skupina") else ""
+            lines.append(f"- {r.get('velicina') or 'veličina'}: průměr {r.get('prumer', '')}"
+                         f"{sd}{unit}{who}")
+            lines.append(f"  Věta: {r['citace']}")
     else:
         lines = [f"POZNATKY Z ČLÁNKU (vypsala je AI {origin}; věty jsou z článku doslova):"]
         for i in items:
@@ -635,6 +745,12 @@ def basis_text(article, part: str) -> str:
                          f"{i.get('zjisteni') or i.get('pro_klienta')}")
             lines.append(f"  Věta: {i['citace']}")
     return "\n".join(lines)
+
+
+def basis_quotes(article, part: str) -> list[str]:
+    """Doslovné věty z článku u podkladů daného druhu (jen ty se smějí citovat)."""
+    items = (article.ai_podklady or {}).get(part) or []
+    return [str(i["citace"]) for i in items if isinstance(i, dict) and i.get("citace")]
 
 
 def nothing_in_basis(article, part: str) -> bool:

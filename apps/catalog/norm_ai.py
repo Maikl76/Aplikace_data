@@ -59,7 +59,9 @@ Z abstraktů článků vypíšeš hodnoty ukazatele v populaci (průměr ± SD, 
 mohl stanovit normu pro skupinu sportovců. Návrh posoudí a přijme člověk; ty nic nerozhoduješ.
 
 Dostaneš JSON: ukazatel (název, jednotka, testy, přístroj), skupinu (pro koho normu hledáme) \
-a články A1… s abstrakty.
+a články A1… s abstrakty. U článku z knihovny může být za abstraktem i část REFERENČNÍ \
+HODNOTY Z ČLÁNKU – věty a řádky tabulek vypsané z celého textu; čísla z nich platí \
+stejně, citaci opiš z řádku „Věta“ přesně.
 
 Pravidla, která nesmíš porušit:
 1. Jen čísla, která v abstraktu doslova stojí. Ke každému číslu přidej celou větu \
@@ -92,8 +94,11 @@ def state(metric) -> dict:
     return base.state(metric, kinds=(KIND,))
 
 
-def start(metric, *, scope: dict, user=None, model: str | None = None):
-    """Spustí hledání normy pro ukazatel a skupinu. Na pozadí; bez LLM_BACKGROUND (testy) hned."""
+def start(metric, *, scope: dict, user=None, model: str | None = None, defer: bool = False):
+    """
+    Spustí hledání normy pro ukazatel a skupinu. Na pozadí; bez LLM_BACKGROUND (testy)
+    hned. S ``defer`` jen založí hledání – spustí ho volající přes execute().
+    """
     from apps.reports.ai_models import default_model
 
     if not base.available():
@@ -106,6 +111,8 @@ def start(metric, *, scope: dict, user=None, model: str | None = None):
     search = ThresholdSearch.objects.create(metric=metric, kind=KIND,
                                             scope=base._scope_dict(scope), scope_label=label,
                                             model=model or default_model(), started_by=user)
+    if defer:
+        return search
     if not settings.LLM_BACKGROUND:
         run(search.pk)
         search.refresh_from_db()
@@ -116,16 +123,17 @@ def start(metric, *, scope: dict, user=None, model: str | None = None):
         from django.db import connection
 
         try:
-            run(search.pk)
-        except Exception as exc:  # nic nesmí nechat hledání viset ve stavu „hledá se“
-            logger.exception("Hledání normy %s selhalo", search.pk)
-            ThresholdSearch.objects.filter(pk=search.pk).update(
-                status=ThresholdSearch.Status.FAILED, note=f"Hledání selhalo: {exc}"[:500])
+            execute(search.pk)
         finally:
             connection.close()
 
     transaction.on_commit(lambda: threading.Thread(target=work, daemon=True).start())
     return search
+
+
+def execute(search_pk: int) -> None:
+    """Celé hledání normy; nic nesmí nechat hledání viset ve stavu „hledá se“."""
+    base.execute(search_pk, runner=run)
 
 
 def start_view(request, metric, sport=None):
@@ -193,7 +201,7 @@ def verify(finding: dict, candidates: dict, metric) -> tuple[dict | None, list[s
     article = candidates.get(str(finding.get("clanek") or ""))
     if article is None:
         return None, ["Model odkázal na článek, který mezi podklady není."]
-    abstract = base._norm_text(article.get("abstract") or "")
+    abstract = base._norm_text(article.get("citovatelne") or article.get("abstract") or "")
     values = {}
     for item in finding.get("hodnoty") or []:
         if not isinstance(item, dict):
@@ -297,7 +305,7 @@ def run(search_pk: int) -> None:
     facts = _facts(metric, scope)
     queries, note = base._queries(metric, facts, search.model, prompt=QUERY_PROMPT,
                                   fallback=_fallback_query)
-    candidates, pubmed_note = base._candidates(metric, queries)
+    candidates, pubmed_note = base._candidates(metric, queries, part="referencni_hodnoty")
     search.queries, search.candidates = queries, len(candidates)
     notes = [n for n in (note, pubmed_note) if n]
     if not candidates:
