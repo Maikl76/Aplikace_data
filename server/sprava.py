@@ -722,8 +722,10 @@ def update(server: Server, package: Path, *, online: bool = False, run=subproces
         raise ServerError(f"Aktualizace na {version} se nepovedla, běží dál verze "
                           f"{old or '—'}. Příčina: {exc}") from exc
     removed = cleanup(server)
-    out(f"Hotovo – běží verze {version}." + (f" Smazané staré verze: {', '.join(removed)}."
-                                             if removed else ""))
+    done = (f"Hotovo – běží verze {version}." if was_running else
+            f"Hotovo – verze {version} je připravená. Server předtím neběžel: spusťte "
+            "spustit-server.bat (se samočinným spouštěním naběhne po zapnutí počítače).")
+    out(done + (f" Smazané staré verze: {', '.join(removed)}." if removed else ""))
     return version
 
 

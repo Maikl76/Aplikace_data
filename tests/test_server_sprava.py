@@ -419,6 +419,8 @@ def test_aktualizace_prepne_verzi_a_starou_necha(tmp_path):
         "check", "zajisti_klic", "migrate", "seed_catalog", "nacist_navrhy_karet", "nacist_clanky",
         "seed_roles", "prepocitat_odvozene", "collectstatic"]
     assert all(str(server.code(version)) in s for s in steps)       # kroky běží z NOVÉ verze
+    # server předtím stál: hlášení neříká „běží“, ale že je verze připravená a jak ji spustit
+    assert f"verze {version} je připravená" in notes[-1] and "spustit-server.bat" in notes[-1]
     backups = sorted(p.name for p in server.backups.iterdir())
     assert any(name.endswith("pred-aktualizaci.sqlite3") for name in backups)
     assert any(name.endswith("pred-aktualizaci-server.env") for name in backups)
