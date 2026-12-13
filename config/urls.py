@@ -2,15 +2,17 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
+from apps.core import two_factor_views
 from apps.core import views as core_views
-from apps.core.forms import LoginForm
 from apps.measurements import views as measurement_views
 from apps.portal import views as portal_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("ucet/prihlaseni/", auth_views.LoginView.as_view(
-        template_name="registration/login.html", authentication_form=LoginForm), name="login"),
+    # Přihlášení heslem; kde se chce kód z telefonu (vnější vchod), následuje druhý krok.
+    path("ucet/prihlaseni/", two_factor_views.LoginView.as_view(), name="login"),
+    path("ucet/overeni/", two_factor_views.verify, name="two_factor_verify"),
+    path("ucet/dvoufaktor/", two_factor_views.setup, name="two_factor_setup"),
     path("ucet/odhlaseni/", auth_views.LogoutView.as_view(), name="logout"),
     # Můj účet: změna vlastního hesla (laboratoř; sportovec a trenér mají Účet v portálu).
     path("ucet/", core_views.my_account, name="my_account"),

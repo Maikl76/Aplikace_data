@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Kód z telefonu – FTVS{% endblock %}
+{% block content_anon %}
+<div class="card p-6">
+  <h1 class="text-lg font-semibold mb-1">Kód z telefonu</h1>
+  <p class="text-sm text-muted mb-5">Heslo sedí. Teď zadejte šestimístný kód, který pro účet <strong>{{ account.get_username }}</strong> ukazuje aplikace pro kódy v telefonu.</p>
+
+  {% if error %}<div class="mb-4 px-3 py-2 rounded-lg text-sm badge-bad" style="display:block" role="alert">{{ error }}</div>{% endif %}
+
+  <form method="post" class="space-y-4" autocomplete="off">
+    {% csrf_token %}
+    <label class="block">
+      <span class="text-sm text-2">Kód</span>
+      <input type="text" name="kod" class="input mt-1 text-center text-lg" inputmode="numeric" pattern="[0-9 ]*"
+             maxlength="7" autocomplete="one-time-code" autofocus required placeholder="000000"
+             style="letter-spacing: .3em">
+    </label>
+    <button type="submit" class="btn btn-primary w-full">Přihlásit</button>
+  </form>
+  <p class="text-xs text-muted mt-4">Kód se mění každých 30 sekund a jde použít jen jednou. Nemáte telefon u sebe? Kód zruší správce z laboratoře (Kolegové), pak si ho tam nastavíte znovu.
+    <a class="link" href="{% url 'login' %}">Zpět na heslo</a>.</p>
+</div>
+{% endblock %}

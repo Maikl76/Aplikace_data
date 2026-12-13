@@ -6,7 +6,8 @@
     {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="mdc" adresa="mdc_settings" nazev="MDC" ikona="gauge" skupina="hodnotime" %}
     {% include "catalog/_tab.html" with kod="normy" adresa="norms_settings" nazev="Normy" ikona="chart" skupina="hodnotime" %}
-    {% include "catalog/_tab.html" with kod="reference" adresa="reference_settings" nazev="Interní reference" ikona="users" skupina="hodnotime" %}
+    {# interní reference se počítají z vlastních měření – z vnějšího vchodu nejsou #}
+    {% if not vnejsi_vchod %}{% include "catalog/_tab.html" with kod="reference" adresa="reference_settings" nazev="Interní reference" ikona="users" skupina="hodnotime" %}{% endif %}
     {% include "catalog/_tab.html" with kod="pravidla" adresa="rules_settings" nazev="Pravidla" ikona="check" skupina="hodnotime" %}
     {% include "catalog/_tab.html" with kod="naroky" adresa="sport_demands" nazev="Nároky sportu" ikona="activity" skupina="hodnotime" %}
     {% include "catalog/_tab.html" with kod="popisy" adresa="client_texts" nazev="Popisy pro klienta" ikona="info" skupina="vysvetlujeme" %}

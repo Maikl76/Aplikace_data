@@ -8,7 +8,7 @@
 #
 # Celé prostředí má s touhle sadou zhruba 275 MB.
 
-Django>=5.1,<5.2
+Django>=5.2,<5.3
 django-environ>=0.11
 cryptography>=42
 django-axes>=7.0

@@ -14,8 +14,13 @@ import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+# Soubor s nastavením a klíči. Na serveru (server/sprava.py) leží mimo složku verze,
+# aby přežil aktualizaci (FTVS_ENV_FILE); všude jinde je to .env ve složce aplikace
+# (prázdná hodnota – viz apps/core/envfile.py).
+ENV_FILE = os.environ.get("FTVS_ENV_FILE", "")
+
 env = environ.Env()
-environ.Env.read_env(BASE_DIR / ".env")
+environ.Env.read_env(ENV_FILE or BASE_DIR / ".env")
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="pouze-pro-vyvoj-nikdy-v-produkci")
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
@@ -64,6 +69,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.middleware.EntranceMiddleware",     # vnější vchod: jen nastavení, kód z telefonu
     "apps.core.middleware.RoleAccessMiddleware",   # trenér/sportovec zatím ne, výzkumník jen čte
     "axes.middleware.AxesMiddleware",
 ]
@@ -97,6 +103,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.demo_mode",
+                "apps.core.context_processors.entrance",
                 "apps.core.context_processors.read_only",
                 "apps.core.context_processors.booking_counts",
                 "apps.core.context_processors.remark_counts",
@@ -161,7 +168,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Na serveru leží nahrané soubory mimo složku verze (MEDIA_ROOT v nastavení serveru).
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 
 # Nahrané soubory (exporty z přístrojů, PDF zpráv, dokumenty souhlasů) jsou
 # na disku ve složce media – zálohuje ji zalohovat.bat / deploy/backup.sh.
@@ -178,6 +186,27 @@ STORAGES = {
 # a odmítne nahrávání souborů – aby se do ukázky omylem nedostala reálná
 # data sportovců. Do ostrého provozu patří False.
 DEMO_MODE = env.bool("DEMO_MODE", default=False)
+
+# Dva vchody jednoho serveru (docs/server.md, apps/core/entrance.py). Server v laboratoři
+# pouští dva procesy téže aplikace: vnitřní vchod pro počítače v laboratoři (celá aplikace)
+# a vnější vchod z internetu, který obslouží jen přihlášení a nastavení – Metodiku
+# testování, genové karty a články – a k datům sportovců se nedostane.
+#   OUTER_ENTRANCE    – tenhle proces JE vnější vchod (nastavuje hlídač serveru; na
+#                       PythonAnywhere tím jde na zkoušku přepnout celou ukázku)
+#   OUTER_URL         – adresa vnějšího vchodu, kterou zná vnitřní vchod (ukáže ji lidem
+#                       a nabídne nastavení kódu z telefonu), např. https://ftvs.example.cz
+#   TWO_FACTOR_INSIDE – kód z telefonu chtít i při přihlášení v laboratoři
+# Na vnějším vchodu je kód z telefonu povinný vždy. Bez těchto řádků se nic nemění.
+OUTER_ENTRANCE = env.bool("OUTER_ENTRANCE", default=False)
+OUTER_URL = env("OUTER_URL", default="").strip().strip("\"'").rstrip("/")
+TWO_FACTOR_INSIDE = env.bool("TWO_FACTOR_INSIDE", default=False)
+if OUTER_ENTRANCE:
+    # Vlastní přihlášení: jiné cookies a jiná tabulka relací než laboratoř. Přihlášení
+    # z laboratoře tak na vnějším vchodu neplatí (a naopak), ani když běží na téže adrese.
+    SESSION_ENGINE = "apps.core.outer_sessions"
+    SESSION_COOKIE_NAME = "sessionid_vnejsi"
+    CSRF_COOKIE_NAME = "csrftoken_vnejsi"
+    LOGIN_REDIRECT_URL = "workplace"
 
 # Jazykový model pro text zprávy. Vypnutý = text se skládá ze šablon.
 # Rozhraní je kompatibilní s OpenAI, takže funguje s Ollamou, LM Studiem

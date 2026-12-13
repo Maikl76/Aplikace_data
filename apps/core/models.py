@@ -9,6 +9,7 @@ dotaz v kódu – proto je tady od začátku.
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.contrib.sessions.base_session import AbstractBaseSession
 from django.db import models
 
 
@@ -292,3 +293,45 @@ class Remark(TimeStampedModel):
 
     def __str__(self):
         return f"{self.context or self.page}: {self.text[:50]}"
+
+
+class OuterSession(AbstractBaseSession):
+    """
+    Přihlášení vnějšího vchodu (apps/core/entrance.py). Vlastní tabulka: vnější vchod
+    k přihlášením laboratoře (django_session) nemá přístup a přihlášení z laboratoře
+    u něj neplatí.
+    """
+
+    class Meta(AbstractBaseSession.Meta):
+        db_table = "core_outersession"
+        verbose_name = "přihlášení vnějšího vchodu"
+        verbose_name_plural = "přihlášení vnějšího vchodu"
+
+    @classmethod
+    def get_session_store_class(cls):
+        from .outer_sessions import SessionStore
+
+        return SessionStore
+
+
+class TwoFactor(TimeStampedModel):
+    """
+    Kód z telefonu k účtu (druhý krok přihlášení, apps/core/two_factor.py). Tajemství je
+    uložené šifrovaně; platí až po potvrzení prvním kódem. Poslední použitý krok brání
+    použít tentýž kód dvakrát, počet chyb a zámek brání kód hádat.
+    """
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name="účet",
+                                on_delete=models.CASCADE, related_name="two_factor")
+    secret = models.TextField("tajemství (šifrované)")
+    confirmed_at = models.DateTimeField("potvrzeno", null=True, blank=True)
+    last_step = models.BigIntegerField("poslední použitý krok", default=0)
+    failures = models.PositiveSmallIntegerField("chybné kódy v řadě", default=0)
+    locked_until = models.DateTimeField("zamčeno do", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "kód z telefonu"
+        verbose_name_plural = "kódy z telefonu"
+
+    def __str__(self):
+        return f"{self.user} – {'nastaveno' if self.confirmed_at else 'čeká na potvrzení'}"

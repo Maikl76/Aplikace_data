@@ -24,6 +24,8 @@ db.sqlite3-*
 
 # kopie celé aplikace z PythonAnywhere (nacist-z-pythonanywhere.bat) – nese šifrovací klíče
 ftvs-kopie-*.zip
+# balíček verze pro server (vytvorit-balicek.bat) – vzniká z gitu, do gitu nepatří
+ftvs-verze-*.zip
 /media-pred-kopii/
 
 # data – reálná data sportovců nikdy nepatří do repozitáře

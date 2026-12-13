@@ -37,17 +37,25 @@ def workplace_steps(user) -> list[dict]:
     keys = key_metric_step(user, c)
     key_metrics, no_mdc = c["key_metrics"], c["no_mdc"]
 
+    from . import entrance
+
+    # Import, objednávky, provoz a přístupy kolegů se z vnějšího vchodu nevidí ani nepočítají
+    # (kroky, které tam nevedou, se na konci vynechají).
     devices = DeviceFormat.objects.filter(shared, is_active=True).count()
-    imported = ImportBatch.objects.for_user(user).filter(status=ImportBatch.Status.COMMITTED).exists()
+    imported = entrance.lab(lambda: ImportBatch.objects.for_user(user).filter(
+        status=ImportBatch.Status.COMMITTED).exists(), False)
     norms, rules = c["norms"], c["rules"]
-    offers = Offer.objects.for_user(user).filter(is_active=True).exists()
-    slots = Slot.objects.for_user(user).filter(is_active=True, start__gte=timezone.now()).exists()
+    offers = entrance.lab(lambda: Offer.objects.for_user(user).filter(is_active=True).exists(),
+                          False)
+    slots = entrance.lab(lambda: Slot.objects.for_user(user).filter(
+        is_active=True, start__gte=timezone.now()).exists(), False)
     genetics = [g for g in genetics_steps(user) if not g.get("optional")]
     genetics_done = sum(1 for g in genetics if g["done"])
     keys_ok = bool(settings.IDENTITY_ENCRYPTION_KEY) and genetics_crypto.configured()
     from . import access, maintenance
 
-    provoz = maintenance.status(org) if org is not None else {"warnings": ["Účet bez pracoviště."]}
+    provoz = (entrance.lab(lambda: maintenance.status(org), {"warnings": []})
+              if org is not None else {"warnings": ["Účet bez pracoviště."]})
     pending_access = access.unconfigured(org) if org is not None else []
     model = llm.describe()
     model_text = (model["blocked"] if model["blocked"] else
@@ -56,7 +64,7 @@ def workplace_steps(user) -> list[dict]:
                   "Jazykový model je zapnutý (lokální)." if model["enabled"] else
                   "Jazykový model je vypnutý, souhrny píše šablona.")
 
-    return [
+    return _for_entrance([
         step(1, "Kolegové", colleagues > 0,
              (f"{colleagues} účtů kolegů." if colleagues else
               "Zatím jen vy. Každý kolega má mít vlastní účet s rolí."),
@@ -100,7 +108,8 @@ def workplace_steps(user) -> list[dict]:
                "Chybí šifrovací klíč – jména nebo genotypy se neuloží. ") + model_text),
              url=reverse("about") + "#technika", button="Jak nastavit", admin_only=True),
         step(10, "Provoz a zálohy", not provoz["warnings"],
-             (" ".join(provoz["warnings"]) if provoz["warnings"] else operations_text(provoz)),
+             (" ".join(provoz["warnings"]) if provoz["warnings"]
+              else entrance.lab(lambda: operations_text(provoz), "")),
              url=reverse("operations"), button="Provoz a zálohy",
              count=len(provoz["warnings"]) or None, admin_only=True),
         step(11, "Přístupy kolegů", not pending_access,
@@ -109,7 +118,19 @@ def workplace_steps(user) -> list[dict]:
               "Každý účet kolegy má přístup nastavený správcem: na co vidí a co smí."),
              url=reverse("colleagues"), button="Kolegové", admin_only=True,
              count=len(pending_access) or None),
-    ]
+    ])
+
+
+def _for_entrance(steps: list[dict]) -> list[dict]:
+    """Vnější vchod: jen kroky, které vedou na stránku dostupnou zvenku, přečíslované."""
+    from . import entrance
+
+    if not entrance.is_outer():
+        return steps
+    kept = [s for s in steps if entrance.url_visible(s["url"])]
+    for number, item in enumerate(kept, start=1):
+        item["n"] = number
+    return kept
 
 
 def operations_text(info: dict) -> str:
@@ -150,11 +171,14 @@ def settings_sections(user) -> list[dict]:
     c = catalog_status(user)
     colleagues = (User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES, is_active=True)
                   .exclude(pk=user.pk).count())
+    from . import entrance
+
     teams = Team.objects.filter(organization=org).count()
     profiles = ImportProfile.objects.filter(shared, is_active=True).count()
     questionnaires = Questionnaire.objects.filter(shared).count()
     articles = Article.objects.filter(status=Article.Status.APPROVED).count()
-    remarks = Remark.objects.filter(organization=org, status=Remark.Status.OPEN).count()
+    remarks = entrance.lab(lambda: Remark.objects.filter(
+        organization=org, status=Remark.Status.OPEN).count(), 0)
     genetics = [g for g in genetics_steps(user) if not g.get("optional")]
     from apps.catalog.models import SportDemand
     from apps.evidence import insights
@@ -173,7 +197,7 @@ def settings_sections(user) -> list[dict]:
     may_import = access.can(user, "measure")           # import nahrává jen účet, který smí měřit
     may_book = access.can(user, "bookings")
 
-    return [
+    return _sections_for_entrance([
         section("Pracoviště a kolegové",
                 f"{org.name if org else 'bez pracoviště'}; {colleagues} účtů kolegů, {teams} týmů. "
                 "U každého účtu správce nastaví, na co vidí (sporty, jména, genetika) a co smí.",
@@ -233,4 +257,25 @@ def settings_sections(user) -> list[dict]:
                 "sporty, nabídka): stáhnout tady a nahrát v druhé instanci, nebo naopak. "
                 "Bez sportovců a měření.",
                 url=reverse("transfer_settings"), button="Přenos nastavení", admin_only=True),
-    ]
+    ])
+
+
+def _sections_for_entrance(sections: list[dict]) -> list[dict]:
+    """
+    Vnější vchod: jen kategorie a odkazy, které vedou na stránku dostupnou zvenku. Když
+    hlavní tlačítko vede jen do laboratoře, ale některý z odkazů ne, stane se hlavním on.
+    """
+    from . import entrance
+
+    if not entrance.is_outer():
+        return sections
+    kept = []
+    for item in sections:
+        links = [(label, url) for label, url in item["links"] if entrance.url_visible(url)]
+        if not entrance.url_visible(item["url"]):
+            if not links:
+                continue
+            (item["button"], item["url"]), links = links[0], links[1:]
+        item["links"] = links
+        kept.append(item)
+    return kept

@@ -286,11 +286,18 @@ def _scenario_rows(card, original, metrics=None):
     return rows
 
 
+def _variant_used(variant) -> bool:
+    """Má varianta schválenou kartu nebo výsledky sportovců? (zvenku se bere, že ano)"""
+    from apps.core import entrance
+
+    return (variant.cards.filter(status=GeneCard.Status.APPROVED).exists()
+            or entrance.in_use(lambda: variant.subject_genotypes.exists()))
+
+
 def _context_varianta(card, request, original):
     variant = card.variant
-    locked = (variant.cards.filter(status=GeneCard.Status.APPROVED).exists()
-              or variant.subject_genotypes.exists())
-    return {"form": _variant_form(variant), "domains": _domains(request.user), "locked": locked}
+    return {"form": _variant_form(variant), "domains": _domains(request.user),
+            "locked": _variant_used(variant)}
 
 
 def _context_gen(card, request, original):
@@ -434,8 +441,7 @@ def _control_action(request, card, action):
 def _save_varianta(card, request) -> list[str]:
     variant = card.variant
     form = {k: request.POST.get(k, "").strip() for k in VARIANT_FIELDS}
-    if (variant.cards.filter(status=GeneCard.Status.APPROVED).exists()
-            or variant.subject_genotypes.exists()):
+    if _variant_used(variant):
         form["genotypes"] = ", ".join(variant.genotypes)  # genotypy se u používané varianty nemění
     values, errors = _variant_values(form, _domains(request.user), request.user, variant)
     if errors:

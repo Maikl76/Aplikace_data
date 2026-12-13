@@ -232,11 +232,17 @@ def questionnaire_status(user) -> dict:
     from .models import Questionnaire
 
     shared = Q(organization__isnull=True) | Q(organization=user.organization)
-    rows = list(Questionnaire.objects.filter(shared).prefetch_related("questions")
-                .annotate(vyplneni=Count("responses", distinct=True,
-                                         filter=Q(responses__subject__organization=user.organization)))
-                .order_by("-is_active", "name"))
+    from apps.core import entrance
+
+    rows = Questionnaire.objects.filter(shared).prefetch_related("questions")
+    if not entrance.is_outer():            # vyplněné dotazníky jsou data sportovců
+        rows = rows.annotate(vyplneni=Count(
+            "responses", distinct=True,
+            filter=Q(responses__subject__organization=user.organization)))
+    rows = list(rows.order_by("-is_active", "name"))
     for q in rows:
+        if entrance.is_outer():
+            q.vyplneni = 0
         q.problems = questionnaire_problems(q)
         q.question_count = len(q.questions.all())
     active = [q for q in rows if q.is_active]
@@ -245,6 +251,7 @@ def questionnaire_status(user) -> dict:
         "invalid": [q for q in rows if q.is_active and q.problems],
         "custom": [q for q in rows if q.code not in (RPE, *STANDALONE)],
         "responses": sum(q.vyplneni for q in rows),
+        "responses_hidden": entrance.is_outer(),
     }
 
 

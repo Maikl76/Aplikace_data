@@ -13,6 +13,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 BATS = sorted(ROOT.glob("*.bat"))
+# dávkové soubory pro server jdou do balíčku verze (server/); běží ze složky nad sebou
+SERVER_BATS = sorted((ROOT / "server").glob("*.bat"))
 
 
 def test_davkove_soubory_existuji():
@@ -20,7 +22,7 @@ def test_davkove_soubory_existuji():
                                        "ulozit-katalog.bat", "nacist-katalog.bat"}
 
 
-@pytest.mark.parametrize("path", BATS, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", BATS + SERVER_BATS, ids=lambda p: p.name)
 def test_jen_ascii_a_crlf(path):
     data = path.read_bytes()
     assert data.isascii()
@@ -31,6 +33,11 @@ def test_jen_ascii_a_crlf(path):
 def test_bezi_ze_sve_slozky(path):
     """Dvojklik z Průzkumníka nemusí začít ve složce aplikace."""
     assert 'cd /d "%~dp0"' in path.read_text()
+
+
+@pytest.mark.parametrize("path", SERVER_BATS, ids=lambda p: p.name)
+def test_serverove_bezi_ze_slozky_verze(path):
+    assert 'cd /d "%~dp0.."' in path.read_text()
 
 
 # --- aktualizace přes git pull -------------------------------------------------------

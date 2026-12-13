@@ -100,7 +100,9 @@
   </div>
 </form>
 {% if question %}
-  {% if answers or scenarios %}
+  {% if vnejsi_vchod %}
+    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Smazat otázku jde jen z počítače v laboratoři (odsud není vidět, zda už má odpovědi). Zrušit u ní povinnost můžete i odsud.</p>
+  {% elif answers or scenarios %}
     <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Otázku používají odpovědi nebo scénáře, proto nejde smazat; zrušte u ní povinnost, aby ji sportovec mohl přeskočit.</p>
   {% else %}
     <form method="post" action="{% url 'question_delete' questionnaire.pk question.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat otázku?')">{% csrf_token %}

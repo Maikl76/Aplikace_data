@@ -918,3 +918,8 @@ tr.oprava-radek > td { background: var(--warn-soft); }
 .napoveda-klient ul { list-style: disc; padding-left: 1.25rem; }
 .napoveda-klient li { margin: .3rem 0; }
 .napoveda-klient section > :last-child { margin-bottom: 0; }
+
+
+/* Vnější vchod: odkaz, který vede jen do laboratoře (static/js/vnejsi-vchod.js). */
+a.jen-v-laboratori { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; cursor: help; }
+a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }

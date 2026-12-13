@@ -24,6 +24,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.assistant import voice
+from apps.core import envfile
 
 CARD = ["Zpět", "Další", "Ukončit průvodce"]
 # co hlas řekne → v jaké situaci → jaký výklad má vyjít
@@ -55,7 +56,7 @@ class Command(BaseCommand):
             self._whisper()
             self._piper()
         if options["zapnout"]:
-            self._enable(Path(settings.BASE_DIR) / ".env")
+            self._enable(envfile.path())
         if not options["bez_zkousky"]:
             self._trial()
 

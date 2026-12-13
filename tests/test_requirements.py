@@ -38,3 +38,21 @@ def test_nepouzivane_sluzby_nejsou_v_knihovnach():
     """Celery, Redis a S3 se nepoužívají – nesmí se vracet potichu."""
     base = _packages(REQ / "base.txt")
     assert not base & {"celery", "redis", "boto3", "django-storages"}
+
+
+def _pin(path: Path, package: str) -> str:
+    for line in path.read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line.lower().startswith(package.lower()):
+            return line.replace(" ", "")
+    return ""
+
+
+def test_django_je_v_base_i_demo_stejna_podporovana_rada():
+    """
+    Server, ukázka i laboratorní počítač běží na téže řadě Djanga – a na takové,
+    která dostává bezpečnostní opravy. Řada 5.1 je přestala dostávat v prosinci 2025;
+    5.2 je řada s dlouhou podporou.
+    """
+    base, demo = _pin(REQ / "base.txt", "Django"), _pin(REQ / "demo.txt", "Django")
+    assert base == demo == "Django>=5.2,<5.3"

@@ -36,6 +36,11 @@ class LoginForm(AuthenticationForm):
         # Trenér: vlastní omezený pohled ještě není, účet by viděl všechno.
         if user.role in NOT_READY and not user.is_superuser:
             raise forms.ValidationError(NOT_READY_MESSAGE, code="role_not_ready")
+        # Vnější vchod (z internetu) je jen pro nastavení: portál sportovce a trenéra tam není.
+        from . import entrance, two_factor
+
+        if entrance.is_outer() and two_factor.exempt(user):
+            raise forms.ValidationError(two_factor.PORTAL_OUTSIDE, code="portal_outside")
 
 
 class ColleagueForm(forms.Form):

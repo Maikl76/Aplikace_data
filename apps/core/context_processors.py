@@ -7,6 +7,20 @@ def demo_mode(request):
     return {"demo_mode": settings.DEMO_MODE}
 
 
+def entrance(request):
+    """Kterým vchodem člověk přišel (apps/core/entrance.py) a zda se nabízí kód z telefonu."""
+    from . import entrance as vchod
+    from . import two_factor
+
+    values = {"vnejsi_vchod": vchod.is_outer(), "vnejsi_adresa": settings.OUTER_URL,
+              "kod_z_telefonu": two_factor.offered()}
+    if values["vnejsi_vchod"]:
+        # pro static/js/vnejsi-vchod.js: odkazy mimo povolené adresy na stránce zešednou
+        values["vnejsi_pravidla"] = {"povolene": list(vchod.ALLOWED_PATHS),
+                                     "laborator": list(vchod.LAB_ONLY_PATHS)}
+    return values
+
+
 def read_only(request):
     """Výzkumník jen čte – stránky to řeknou předem, ne až po pokusu uložit."""
     from .middleware import PORTAL_HOME, READ_ONLY
@@ -23,6 +37,10 @@ def booking_counts(request):
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated or not user.sees_identity:
         return {}
+    from . import entrance as vchod
+
+    if vchod.is_outer():                   # objednávky jsou data klientů – jen v laboratoři
+        return {}
     from apps.booking.models import BookingRequest
 
     return {"nove_objednavky": BookingRequest.objects.for_user(user)
@@ -35,6 +53,10 @@ def remark_counts(request):
 
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated or not (user.is_superuser or user.role == Role.ADMIN):
+        return {}
+    from . import entrance as vchod
+
+    if vchod.is_outer():                   # připomínky zvenku jen přibývají, čtou se v laboratoři
         return {}
     return {"nove_pripominky": Remark.objects.filter(organization=user.organization,
                                                      status=Remark.Status.OPEN).count()}

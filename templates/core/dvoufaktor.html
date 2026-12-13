@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Kód z telefonu – FTVS{% endblock %}
+{% block content %}
+<div class="mb-5">
+  <h1 class="text-2xl font-semibold">Kód z telefonu</h1>
+  <p class="text-sm text-muted mt-1 max-w-2xl">Druhý krok přihlášení: k heslu ještě šestimístný kód z aplikace v telefonu. Kdo by vaše heslo získal, bez telefonu se nepřihlásí.{% if vnejsi_adresa or outer %} Z internetu ho aplikace chce vždy{% if required and not outer %}, v laboratoři také{% elif not outer %}; v laboratoři stačí heslo{% endif %}.{% endif %}</p>
+</div>
+
+{% if must %}
+<div class="card p-4 mb-5 text-sm border-l-4" style="border-left-color: var(--warn)" role="status">
+  Než budete pokračovat, nastavte si kód z telefonu. Bez něj vás tenhle vchod dál nepustí.
+</div>
+{% endif %}
+{% if error %}<div class="card p-4 mb-5 text-sm border-l-4" style="border-left-color: var(--bad)" role="alert">{{ error }}</div>{% endif %}
+
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+  <div class="lg:col-span-2 space-y-6 max-w-xl">
+  {% if device %}
+    <section class="card p-5 space-y-3" data-kod="nastaven">
+      <h2 class="card-title">{% icon "check" %} Kód je nastavený</h2>
+      <p class="text-sm text-2">Nastaveno {{ device.confirmed_at|date:"j. n. Y" }}. Při přihlášení zadáte heslo a potom kód, který telefon právě ukazuje.</p>
+      {% if here %}
+      <form method="post" class="space-y-3 pt-3 border-t" style="border-color: var(--border)" data-jednou="Ruším…">{% csrf_token %}
+        <input type="hidden" name="akce" value="zrusit">
+        <p class="text-sm text-muted">Nový telefon, nebo o telefon nemáte přístup? Kód zrušte a nastavte znovu.{% if required %} Dokud nebude nastavený nový, tenhle vchod vás dál nepustí.{% endif %}</p>
+        <label class="block"><span class="text-sm text-2">Heslo k účtu</span>
+          <input type="password" name="heslo" class="input mt-1" autocomplete="current-password" required></label>
+        <button type="submit" class="btn">Zrušit kód z telefonu</button>
+      </form>
+      {% else %}
+      <p class="text-sm text-muted pt-3 border-t" style="border-color: var(--border)">Zrušit nebo nastavit znovu jde jen z počítače v laboratoři.</p>
+      {% endif %}
+    </section>
+  {% elif waiting %}
+    <section class="card p-5 space-y-4" data-kod="ceka">
+      <h2 class="card-title">Nastavení ve třech krocích</h2>
+      <ol class="text-sm text-2 space-y-4 list-decimal pl-5">
+        <li>V telefonu otevřete aplikaci pro přihlašovací kódy. Pokud žádnou nemáte, nainstalujte si zdarma Google Authenticator, Microsoft Authenticator nebo Aegis.</li>
+        <li>V aplikaci zvolte přidání účtu a načtěte tento QR kód:
+          <div class="mt-3 p-3 rounded-lg inline-block" style="background: #fff" data-qr>{{ qr|safe }}</div>
+          <p class="text-xs text-muted mt-2">Nejde načíst? Zadejte do aplikace ručně klíč <code class="select-all">{{ secret }}</code> (časový kód, 6 číslic, 30 sekund).</p>
+        </li>
+        <li>Opište kód, který aplikace ukazuje. Tím se nastavení potvrdí.
+          <form method="post" class="flex flex-wrap items-end gap-3 mt-3" autocomplete="off" data-jednou="Ověřuji…">{% csrf_token %}
+            <input type="hidden" name="akce" value="potvrdit">
+            <label class="block"><span class="text-sm text-2">Kód z telefonu</span>
+              <input type="text" name="kod" class="input mt-1 text-center" inputmode="numeric" pattern="[0-9 ]*" maxlength="7"
+                     autocomplete="one-time-code" required placeholder="000000" style="letter-spacing: .25em; width: 11rem"></label>
+            <button type="submit" class="btn btn-primary">Potvrdit</button>
+          </form>
+        </li>
+      </ol>
+      <form method="post" class="pt-3 border-t" style="border-color: var(--border)">{% csrf_token %}
+        <input type="hidden" name="akce" value="zahodit">
+        <button type="submit" class="btn btn-sm">Zahodit a začít znovu</button>
+        <span class="text-xs text-muted ml-2">QR kód nikomu neposílejte ani nefoťte – kdo ho má, má i vaše kódy.</span>
+      </form>
+    </section>
+  {% else %}
+    <section class="card p-5 space-y-3" data-kod="neni">
+      <h2 class="card-title">Kód zatím není nastavený</h2>
+      {% if here %}
+      <p class="text-sm text-2">Budete potřebovat telefon s aplikací pro přihlašovací kódy (Google Authenticator, Microsoft Authenticator, Aegis – jsou zdarma a fungují bez internetu).</p>
+      <form method="post" class="space-y-3" data-jednou="Připravuji…">{% csrf_token %}
+        <input type="hidden" name="akce" value="zacit">
+        <label class="block"><span class="text-sm text-2">Heslo k účtu</span>
+          <input type="password" name="heslo" class="input mt-1" autocomplete="current-password" required></label>
+        <button type="submit" class="btn btn-primary">{% icon "key" %}Nastavit kód z telefonu</button>
+      </form>
+      {% else %}
+      <p class="text-sm text-2">Kód z telefonu se nastavuje z počítače v laboratoři: Můj účet → Kód z telefonu.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+  </div>
+
+  <section class="card p-5 text-sm space-y-2">
+    <h2 class="card-title">Jak to funguje</h2>
+    <p class="text-2">Aplikace v telefonu ukazuje každých 30 sekund nový kód. Funguje bez internetu a bez signálu.</p>
+    <p class="text-2">Kód jde použít jen jednou. Po {{ max_failures }} chybných kódech se přihlášení na {{ lock_minutes }} minut zamkne.</p>
+    <p class="text-2">Ztracený nebo nový telefon: kód zruší správce v laboratoři (Kolegové) a nastavíte si ho znovu. Záložní kódy nejsou.</p>
+    {% if vnejsi_adresa and not outer %}<p class="text-xs text-muted pt-2 border-t" style="border-color: var(--border)">K nastavení aplikace se z internetu přihlásíte na adrese <a class="link" href="{{ vnejsi_adresa }}">{{ vnejsi_adresa }}</a>.</p>{% endif %}
+    <p class="text-xs text-muted"><a class="link" href="{% url 'my_account' %}">Zpět na Můj účet</a></p>
+  </section>
+</div>
+{% endblock %}

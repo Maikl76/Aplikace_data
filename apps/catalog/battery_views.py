@@ -72,8 +72,11 @@ def sport_list(request):
                 messages.info(request, f"{sport.kind_label} „{sport.name}“ už existuje.")
         return redirect("sport_list")
 
-    sports = (Sport.objects.for_user(request.user)
-              .annotate(pocet_sportovcu=Count("subjects", distinct=True)).order_by("name"))
+    from apps.core import entrance
+
+    sports = Sport.objects.for_user(request.user).order_by("name")
+    if not entrance.is_outer():            # počet sportovců je údaj z dat – jen v laboratoři
+        sports = sports.annotate(pocet_sportovcu=Count("subjects", distinct=True))
     batteries = (_batteries(request.user).select_related("sport")
                  .prefetch_related("items__protocol"))
     protocols = list(_catalog_protocols(request.user).filter(is_active=True).order_by("name"))

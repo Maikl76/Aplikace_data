@@ -24,7 +24,7 @@
           <td class="font-medium">{{ q.name }}<div class="text-xs text-muted font-normal">{{ q.code }}</div></td>
           <td class="max-md:hidden tabular-nums">{{ q.question_count }}</td>
           <td class="text-2 max-w-md">{{ q.used }}</td>
-          <td class="max-md:hidden tabular-nums">{{ q.vyplneni }}</td>
+          <td class="max-md:hidden tabular-nums">{% if vnejsi_vchod %}<span class="text-muted" title="Počet vyplnění je vidět jen v laboratoři.">—</span>{% else %}{{ q.vyplneni }}{% endif %}</td>
           <td class="whitespace-nowrap">
             {% if q.is_active %}<span class="badge badge-good">aktivní</span>{% else %}<span class="badge">vypnutý</span>{% endif %}
             {% if q.problems %}<span class="badge badge-warn" title="{{ q.problems|join:'; ' }}">doplnit</span>{% endif %}

@@ -100,7 +100,11 @@ def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_m
     return count
 
 
-def _fits(user, norm) -> int:
+def _fits(user, norm) -> int | None:
+    from apps.core import entrance
+
+    if entrance.is_outer():                # počet sportovců je údaj z dat – jen v laboratoři
+        return None
     return matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
                              age_min=norm.age_min, age_max=norm.age_max)
 
@@ -478,6 +482,7 @@ def _save(request, values, data, sport_ctx, replace):
     reason = data.get("reason", "")[:2000]
     norm = rules.propose(metric, user=user, organization=user.organization, **values)
     fits = _fits(user, norm)
+    fits_now = "" if fits is None else f" Z aktivních sportovců pracoviště dnes sedí na {fits}."
     if request.POST.get("platna") and rules.may_decide(user, metric, norm.sport_id):
         try:
             if replace is not None and not reason.strip():
@@ -492,13 +497,11 @@ def _save(request, values, data, sport_ctx, replace):
             return redirect(_url(metric, "navrhy", sport_ctx))
         record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="platí",
                nahrazuje=replace.pk if replace else "", odůvodnění=reason[:200])
-        messages.success(request, f"Norma {metric.name} ({norm.scope_label}) platí; z aktivních "
-                                  f"sportovců pracoviště dnes sedí na {fits}.")
+        messages.success(request, f"Norma {metric.name} ({norm.scope_label}) platí." + fits_now)
         return redirect(_url(metric, "platne", sport_ctx))
     record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="návrh")
     messages.success(request, f"Návrh normy {metric.name} pro „{norm.scope_label}“ uložen – "
-                              f"rozhodne {_who_decides(norm)}. Z aktivních sportovců pracoviště "
-                              f"dnes sedí na {fits}.")
+                              f"rozhodne {_who_decides(norm)}." + fits_now)
     return redirect(_url(metric, "navrhy", sport_ctx))
 
 

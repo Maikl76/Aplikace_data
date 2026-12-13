@@ -748,6 +748,12 @@ def rule_delete(request, pk):
     if not access.sport_allowed(request.user, rule.applies_to_sport_id):
         return _denied(request, "Tohle pravidlo maže správce nebo metodik jeho sportu.")
     label = rule.name
+    from apps.core import entrance
+
+    if entrance.is_outer():
+        messages.error(request, f"Smazat pravidlo {entrance.LAB_ONLY_DELETE} "
+                                "Vyřadit ho můžete i odsud.")
+        return redirect("rule_edit", pk=pk)
     if versions.has_findings(rule):
         messages.error(request, "Pravidlo má nálezy ve zprávách, proto nejde smazat. Vyřaďte "
                                 "ho – nálezy i historie zůstanou dohledatelné.")

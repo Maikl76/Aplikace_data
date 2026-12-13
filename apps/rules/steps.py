@@ -223,12 +223,20 @@ def rule_status(user) -> dict:
     with_norm = set(Norm.objects.filter(shared, status=Norm.Status.ACTIVE)
                     .values_list("metric_id", flat=True))
     # jen aktuální verze; starší (nahrazené) jsou v historii pravidla, odmítnuté návrhy zvlášť
-    rules = list(Rule.objects.filter(shared)
-                 .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])
-                 .select_related("applies_to_sport")
-                 .prefetch_related("rule_articles__article")
-                 .annotate(nalezu=Count("findings", distinct=True,
-                                        filter=Q(findings__session__organization=user.organization))))
+    from apps.core import entrance
+
+    rules = (Rule.objects.filter(shared)
+             .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])
+             .select_related("applies_to_sport")
+             .prefetch_related("rule_articles__article"))
+    if not entrance.is_outer():            # nálezy patří k testovacím dnům – jen v laboratoři
+        rules = rules.annotate(nalezu=Count(
+            "findings", distinct=True,
+            filter=Q(findings__session__organization=user.organization)))
+    rules = list(rules)
+    if entrance.is_outer():
+        for rule in rules:
+            rule.nalezu = None
     rules.sort(key=lambda r: (not r.is_active, r.status != Rule.Status.PROPOSED, r.name))
     older = Counter(Rule.objects.filter(shared, status=Rule.Status.REPLACED)
                     .values_list("organization_id", "code"))
@@ -251,8 +259,9 @@ def rule_status(user) -> dict:
         "rules": rules, "active": active,
         "invalid": [r for r in rules if r.errors],
         "no_source": [r for r in active if not r.article_count],
-        "findings": Finding.objects.filter(session__organization=user.organization,
-                                           rule__in=active).count() if active else 0,
+        "findings": entrance.lab(lambda: Finding.objects.filter(
+            session__organization=user.organization, rule__in=active).count(), None)
+        if active else 0,
     }
 
 
@@ -295,10 +304,11 @@ def rule_steps(user, status: dict | None = None) -> list[dict]:
               else "Každé platné pravidlo má připojený článek." if active
               else "Článek z knihovny se připojuje u pravidla; zpráva ho pak cituje u nálezu."),
              url="#pravidla", button="K pravidlům", count=len(no_source) or None),
-        step(4, "Zkouška na datech", s["findings"] > 0,
-             (f"{s['findings']} nálezů platných pravidel v testovacích dnech pracoviště."
-              if s["findings"] else
-              "Platná pravidla zatím nedala žádný nález – vyzkoušejte je na posledních "
-              "testovacích dnech, uvidíte, kde sedí a proč ne."),
-             url=reverse("rules_test"), button="Vyzkoušet", optional=True, admin_only=True),
+        *([] if s["findings"] is None else [     # zkouška na datech je jen v laboratoři
+            step(4, "Zkouška na datech", s["findings"] > 0,
+                 (f"{s['findings']} nálezů platných pravidel v testovacích dnech pracoviště."
+                  if s["findings"] else
+                  "Platná pravidla zatím nedala žádný nález – vyzkoušejte je na posledních "
+                  "testovacích dnech, uvidíte, kde sedí a proč ne."),
+                 url=reverse("rules_test"), button="Vyzkoušet", optional=True, admin_only=True)]),
     ]

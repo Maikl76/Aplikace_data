@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from apps.core import entrance
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.measurements import questionnaires
@@ -77,6 +78,10 @@ def questionnaire_list(request):
 # --- dotazník --------------------------------------------------------------------------------
 
 def _questionnaire(user, pk):
+    if entrance.is_outer():                # vyplnění jsou data sportovců – jen v laboratoři
+        questionnaire = get_object_or_404(Questionnaire.objects.filter(_shared(user)), pk=pk)
+        questionnaire.vyplneni = None
+        return questionnaire
     return get_object_or_404(
         Questionnaire.objects.filter(_shared(user)).annotate(
             vyplneni=Count("responses", distinct=True,
@@ -85,11 +90,14 @@ def _questionnaire(user, pk):
 
 
 def _questions(questionnaire) -> list:
-    rows = list(questionnaire.questions.annotate(
-        odpovedi=Count("answers", distinct=True),
-        scenaru=Count("gene_scenarios", distinct=True)).order_by("order", "pk"))
+    rows = questionnaire.questions.annotate(scenaru=Count("gene_scenarios", distinct=True))
+    if not entrance.is_outer():            # odpovědi jsou data sportovců – jen v laboratoři
+        rows = rows.annotate(odpovedi=Count("answers", distinct=True))
+    rows = list(rows.order_by("order", "pk"))
     for q in rows:
         q.problems = question_problems(q)
+        if entrance.is_outer():
+            q.odpovedi = None
     return rows
 
 
@@ -167,6 +175,10 @@ def questionnaire_delete(request, pk):
     if questionnaire.code in (questionnaires.RPE, *questionnaires.STANDALONE):
         messages.error(request, f"Dotazník {questionnaire.name} aplikace potřebuje (RPE a genetika); "
                                 "nejde smazat, jen vypnout.")
+        return redirect("questionnaire_edit", pk=pk)
+    if entrance.is_outer():
+        messages.error(request, f"Smazat dotazník {entrance.LAB_ONLY_DELETE} "
+                                "Vypnout ho můžete i odsud.")
         return redirect("questionnaire_edit", pk=pk)
     if questionnaire.responses.exists():
         messages.error(request, f"Dotazník {questionnaire.name} má vyplnění, proto nejde smazat. "
@@ -345,7 +357,7 @@ def question_edit(request, pk, qpk=None):
     else:
         data = _question_data(question)
     sections = sorted({q.section for q in questionnaire.questions.all() if q.section})
-    answers = question.answers.count() if question else 0
+    answers = entrance.lab(lambda: question.answers.count(), None) if question else 0
     scenarios = question.gene_scenarios.count() if question else 0
     return render(request, "catalog/question_form.html", {
         "questionnaire": questionnaire, "question": question, "data": data, "kinds": KIND_HELP,
@@ -363,6 +375,10 @@ def question_delete(request, pk, qpk):
         return _denied(request, "Otázky dotazníků maže správce nebo metodik sportu.")
     questionnaire = _questionnaire(user, pk)
     question = get_object_or_404(questionnaire.questions, pk=qpk)
+    if entrance.is_outer():
+        messages.error(request, f"Smazat otázku {entrance.LAB_ONLY_DELETE} "
+                                "Zrušit u ní povinnost můžete i odsud.")
+        return redirect("question_edit", pk=pk, qpk=qpk)
     if question.answers.exists() or question.gene_scenarios.exists():
         messages.error(request, f"Otázku „{question.text}“ používají odpovědi nebo scénáře genových "
                                 "karet, proto nejde smazat. Zrušte u ní povinnost, nebo ji nechte.")

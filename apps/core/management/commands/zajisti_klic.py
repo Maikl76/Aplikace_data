@@ -7,10 +7,10 @@ jména nejdou přečíst. Proto ho příkaz nikdy nepřepíše, jen doplní chyb
 """
 
 import re
-from pathlib import Path
 
-from django.conf import settings
 from django.core.management.base import BaseCommand
+
+from apps.core import envfile
 
 
 class Command(BaseCommand):
@@ -25,7 +25,7 @@ class Command(BaseCommand):
 
         from cryptography.fernet import Fernet
 
-        env_file = Path(settings.BASE_DIR) / ".env"
+        env_file = envfile.path()
         if not env_file.exists():
             self.stdout.write("Soubor .env neexistuje – nic nedělám.")
             return

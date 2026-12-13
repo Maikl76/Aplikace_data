@@ -213,7 +213,9 @@
   </div>
 </form>
 {% if rule %}
-  {% if findings %}
+  {% if vnejsi_vchod %}
+    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Smazat pravidlo jde jen z počítače v laboratoři (odsud není vidět, zda už dalo nálezy). Vyřadit ho můžete i odsud.</p>
+  {% elif findings %}
     <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Pravidlo má nálezy ve zprávách, proto nejde smazat – vyřaďte ho (nálezy i historie zůstanou dohledatelné).</p>
   {% else %}
     <form method="post" action="{% url 'rule_delete' rule.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat pravidlo?')">{% csrf_token %}

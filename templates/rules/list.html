@@ -121,7 +121,7 @@
             {% if r.cross %}<div class="text-xs mt-0.5"><span class="badge" title="Ve zprávě kapitola Souvislosti mezi metodikami">napříč metodikami</span> <span class="text-muted">{{ r.methodologies|join:" + " }}</span></div>{% endif %}</td>
           <td class="max-md:hidden">{{ r.get_severity_display|lower }}</td>
           <td class="max-md:hidden tabular-nums">{% if r.article_count %}{{ r.article_count }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-          <td class="max-md:hidden tabular-nums">{% if r.count_hidden %}<span class="text-muted" title="Počet nálezů pravidla s genotypem vidí jen účet s přístupem ke genetice.">—</span>{% else %}{{ r.nalezu }}{% endif %}</td>
+          <td class="max-md:hidden tabular-nums">{% if r.count_hidden %}<span class="text-muted" title="Počet nálezů pravidla s genotypem vidí jen účet s přístupem ke genetice.">—</span>{% elif r.nalezu is None %}<span class="text-muted" title="Počet nálezů je vidět jen v laboratoři.">—</span>{% else %}{{ r.nalezu }}{% endif %}</td>
           <td class="whitespace-nowrap">
             <span class="badge{% if r.is_active %} badge-good{% elif r.status == 'vyrazena' %} badge-warn{% endif %}">{{ r.status_label }}</span>
             {% if r.errors %}<span class="badge badge-bad" title="{{ r.errors|join:' ' }}">špatný zápis</span>{% endif %}

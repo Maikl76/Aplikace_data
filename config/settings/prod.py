@@ -32,6 +32,8 @@ SECURE_HSTS_PRELOAD = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 
-# Odhlášení po nečinnosti – aplikace běží na tabletu v laboratoři.
-SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=8 * 60 * 60)
+# Odhlášení po nečinnosti – aplikace běží na tabletu v laboratoři. Vnější vchod
+# (z internetu) odhlašuje dřív.
+SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE",
+                             default=(2 if OUTER_ENTRANCE else 8) * 60 * 60)  # noqa: F405
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True

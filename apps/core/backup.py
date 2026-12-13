@@ -22,6 +22,8 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.text import slugify
 
+from . import envfile
+
 PREFIX = "ftvs-zaloha-"
 
 
@@ -96,7 +98,7 @@ def backup_sqlite(*, root=None, keep: int = 10, label: str = "", database=None) 
         raise BackupError(f"Kopie databáze se nepovedla: {exc}") from exc
     size_mb = (target / "db.sqlite3").stat().st_size / 1_000_000
 
-    env_file = Path(settings.BASE_DIR) / ".env"
+    env_file = envfile.path()
     has_env = env_file.exists()
     if has_env:
         shutil.copy2(env_file, target / ".env")

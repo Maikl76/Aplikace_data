@@ -131,7 +131,16 @@ def profile(user):
         return None
     cached = getattr(user, "_access_profile", None)
     if cached is None:
-        cached, _ = Access.objects.get_or_create(user=user, defaults=preset(user.role))
+        from . import entrance
+
+        if entrance.is_outer():
+            # Vnější vchod přístupy nezakládá ani nemění: účet bez záznamu tu nesmí nic,
+            # dokud mu ho správce v laboratoři nenastaví (Kolegové → Přístup).
+            cached = Access.objects.filter(user=user).first()
+            if cached is None:
+                return None
+        else:
+            cached, _ = Access.objects.get_or_create(user=user, defaults=preset(user.role))
         user._access_profile = cached
     return cached
 

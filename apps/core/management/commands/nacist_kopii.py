@@ -19,7 +19,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection
 
-from apps.core import backup, kopie
+from apps.core import backup, envfile, kopie
 
 
 class Command(BaseCommand):
@@ -78,7 +78,7 @@ class Command(BaseCommand):
             try:
                 files = kopie.install(copy, database=database,
                                       media_dir=Path(settings.MEDIA_ROOT),
-                                      env_file=Path(settings.BASE_DIR) / ".env")
+                                      env_file=envfile.path())
             except kopie.CopyError as exc:
                 raise CommandError(f"{exc} Původní stav je v záloze {saved.path}.") from exc
 

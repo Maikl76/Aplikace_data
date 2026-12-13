@@ -52,9 +52,11 @@ def current(rule) -> Rule:
 
 
 def has_findings(rule) -> bool:
-    """Dala některá verze pravidla nález?"""
-    return Finding.objects.filter(rule__organization_id=rule.organization_id,
-                                  rule__code=rule.code).exists()
+    """Dala některá verze pravidla nález? (z vnějšího vchodu to nejde zjistit – bere se, že ano)"""
+    from apps.core import entrance
+
+    return entrance.in_use(lambda: Finding.objects.filter(
+        rule__organization_id=rule.organization_id, rule__code=rule.code).exists())
 
 
 def substantive_change(rule, values: dict) -> bool:

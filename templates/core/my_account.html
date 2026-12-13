@@ -8,6 +8,12 @@
 </div>
 
 <div class="grid lg:grid-cols-3 gap-6 items-start">
+  {% if not form %}
+  <section class="card p-5 space-y-2 lg:col-span-2 max-w-xl text-sm" data-heslo="jen-v-laboratori">
+    <h2 class="card-title">Změnit heslo</h2>
+    <p class="text-2">Heslo se mění z počítače v laboratoři (Můj účet). Vnější vchod účty neupravuje.</p>
+  </section>
+  {% else %}
   <form method="post" class="card p-5 space-y-4 lg:col-span-2 max-w-xl" data-jednou="Ukládám…">{% csrf_token %}
     <h2 class="card-title">Změnit heslo</h2>
     {% if form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ form.non_field_errors|join:" " }}</p>{% endif %}
@@ -19,6 +25,7 @@
     {% endfor %}
     <button type="submit" class="btn btn-primary">{% icon "key" %}Změnit heslo</button>
   </form>
+  {% endif %}
 
   <section class="card p-5 text-sm space-y-2">
     <h2 class="card-title">Účet</h2>
@@ -26,6 +33,12 @@
     <p><span class="text-muted">Přihlašovací jméno:</span> <strong>{{ user.get_username }}</strong></p>
     <p><span class="text-muted">Role:</span> {{ user.get_role_display }}</p>
     {% if user.organization %}<p><span class="text-muted">Pracoviště:</span> {{ user.organization }}</p>{% endif %}
+    {% if kod_z_telefonu %}
+    <p class="pt-2 border-t" style="border-color: var(--border)" data-kod-z-telefonu><span class="text-muted">Kód z telefonu:</span>
+      {% if kod_nastaven %}<strong>nastavený</strong>{% else %}není nastavený{% endif %} ·
+      <a class="link" href="{% url 'two_factor_setup' %}">{% if kod_nastaven %}Spravovat{% else %}Nastavit{% endif %}</a></p>
+    {% if vnejsi_adresa and not vnejsi_vchod %}<p class="text-xs text-muted">K nastavení aplikace se z internetu přihlásíte na <a class="link" href="{{ vnejsi_adresa }}">{{ vnejsi_adresa }}</a> – heslem a kódem z telefonu.</p>{% endif %}
+    {% endif %}
     <p class="text-xs text-muted pt-2 border-t" style="border-color: var(--border)">Zapomenuté heslo? Požádejte správce o nový jednorázový odkaz (Kolegové → Odkaz). Jméno, roli a přístup mění správce.</p>
   </section>
 </div>

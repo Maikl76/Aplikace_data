@@ -31,14 +31,20 @@
   <script src="{% static 'vendor/plotly-basic.min.js' %}" defer></script>
   <script src="{% static_v 'js/grafy.js' %}" defer></script>
   {# Asistentka (jen laboratoř): panel, zvýraznění místa a průvodce krok za krokem. #}
-  {% if user.is_authenticated and not portal %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>
+  {% if user.is_authenticated and not portal and not vnejsi_vchod %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>
     {% hlas as hlas %}{% if hlas %}<script src="{% static_v 'js/asistentka-hlas.js' %}" defer></script>{% endif %}{% endif %}
+  {% if vnejsi_vchod %}{{ vnejsi_pravidla|json_script:"vnejsi-pravidla" }}<script src="{% static_v 'js/vnejsi-vchod.js' %}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="overflow-x-hidden" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% if demo_mode %}
   <div class="bg-amber-500 text-black text-sm font-medium px-4 py-2 text-center">
     ZKUŠEBNÍ PROVOZ — data jsou smyšlená. Nevkládejte sem reálná data sportovců.
+  </div>
+{% endif %}
+{% if vnejsi_vchod %}
+  <div class="text-sm px-4 py-2 text-center" style="background: var(--surface-2); color: var(--text-2)" data-vnejsi-vchod>
+    Vnější vchod: odsud jde upravovat jen nastavení. Sportovci, měření a zprávy jsou dostupné z počítačů v laboratoři.
   </div>
 {% endif %}
 {% if read_only %}
@@ -74,6 +80,17 @@
       {% nav_link "portal_account" "Účet" "settings" "/muj/ucet/" %}
       <div class="pt-3 mt-3 border-t" style="border-color: var(--border)">
         {% nav_link "about" "Nápověda" "info" %}
+      </div>
+      {% elif vnejsi_vchod %}
+      {# vnější vchod (z internetu): jen nastavení – Metodika testování, genové karty, články #}
+      <div class="nav-skupina">
+        {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" css="nav-hlavni" %}
+        {% nav_link "sport_list" "Metodika testování" "target" "metodika" %}
+        {% nav_link "genetics_home" "Genové karty" "dna" %}
+        {% nav_link "article_list" "Články" "book" %}
+      </div>
+      <div class="nav-skupina">
+        {% nav_link "about" "O aplikaci" "info" %}
       </div>
       {% else %}
       {# skupiny oddělené čarou: přehledy · testování a zprávy · podklady · nastavení #}
@@ -115,7 +132,7 @@
           <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
         </span>
         {# Můj účet (změna hesla) – sportovec a trenér mají Účet v portálu #}
-        <a href="{% if portal %}{% url 'portal_account' %}{% else %}{% url 'my_account' %}{% endif %}" class="text-muted hover:opacity-80" title="Můj účet – změna hesla" aria-label="Můj účet – změna hesla">
+        <a href="{% if portal %}{% url 'portal_account' %}{% else %}{% url 'my_account' %}{% endif %}" class="text-muted hover:opacity-80" title="Můj účet – heslo{% if kod_z_telefonu %} a kód z telefonu{% endif %}" aria-label="Můj účet – heslo{% if kod_z_telefonu %} a kód z telefonu{% endif %}">
           {% icon "key" "w-5 h-5" %}
         </a>
         <form method="post" action="{% url 'logout' %}">
@@ -136,7 +153,7 @@
         <button type="button" class="md:hidden btn px-2" @click="menu = true" aria-label="Menu">
           {% icon "menu" %}
         </button>
-        {% if not portal %}
+        {% if not portal and not vnejsi_vchod %}
         <div class="relative w-full max-w-[16rem]" x-data="{ open: false }" @click.outside="open = false"
              @keydown.escape.window="open = false">
           <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted">{% icon "search" "w-4 h-4" %}</span>
@@ -152,7 +169,7 @@
         {% endif %}
         <div class="ml-auto flex items-center gap-2">
           {% block topbar_actions %}
-            {% if not portal and pristup.measure %}<a href="{% url 'session_create' %}" class="btn btn-primary btn-sm" title="Založit testovací den jednoho sportovce">{% icon "plus" %}<span class="hidden sm:inline">Individuální testování</span></a>{% endif %}
+            {% if not portal and not vnejsi_vchod and pristup.measure %}<a href="{% url 'session_create' %}" class="btn btn-primary btn-sm" title="Založit testovací den jednoho sportovce">{% icon "plus" %}<span class="hidden sm:inline">Individuální testování</span></a>{% endif %}
           {% endblock %}
         </div>
       </div>
@@ -174,7 +191,7 @@
     </main>
   </div>
 </div>
-{% if not portal %}{% include "assistant/_button.html" %}{% endif %}
+{% if not portal and not vnejsi_vchod %}{% include "assistant/_button.html" %}{% endif %}
 
 {% else %}
   <main class="min-h-screen flex items-center justify-center px-4 py-10">

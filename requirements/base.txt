@@ -1,5 +1,5 @@
 # --- jádro -------------------------------------------------------------
-Django>=5.1,<5.2
+Django>=5.2,<5.3                # řada s dlouhou podporou (bezpečnostní opravy do dubna 2028)
 django-environ>=0.11            # konfigurace z proměnných prostředí
 psycopg[binary]>=3.2            # PostgreSQL
 cryptography>=42                # šifrování oddělené identity

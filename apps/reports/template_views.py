@@ -20,7 +20,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from apps.core import access
+from apps.core import access, entrance
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.subjects.models import Sport
@@ -156,7 +156,8 @@ def template_edit(request, kind, audience, sport_key):
         "library": [(g, items) for g, items in library if items],
         "presets": blocks.presets(kind),
         "preview_url": reverse("report_template_preview", args=[kind, audience, sport_id or "vse"]),
-        "sample": _sample_session(request.user, sport) is not None,
+        "sample": entrance.lab(lambda: _sample_session(request.user, sport) is not None, False),
+        "preview_lab_only": entrance.is_outer(),
     })
 
 

@@ -47,6 +47,17 @@ def qualifier_options(metric) -> dict:
     Režim a rychlost ve formuláři skupiny – jen u ukazatelů, které se v nich měří
     (izokinetika); nabídnou se naměřené rychlosti.
     """
+    from apps.core import entrance
+
+    if entrance.is_outer():
+        # Vnější vchod naměřené hodnoty nevidí – nabídne režimy a rychlosti z definic testů.
+        from .models import ProtocolMetric
+
+        declared = list(ProtocolMetric.objects.filter(metric=metric).values_list("modes", "speeds"))
+        speeds = sorted({float(s) for _, values in declared for s in (values or [])
+                         if isinstance(s, (int, float))})
+        has_mode = any(modes for modes, _ in declared)
+        return {"modes": MODES, "speeds": speeds, "show_mode_speed": bool(speeds or has_mode)}
     measured = Measurement.objects.filter(metric=metric)
     speeds = sorted({s for s in measured.exclude(speed=None)
                      .values_list("speed", flat=True).distinct()[:30]})

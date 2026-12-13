@@ -74,13 +74,15 @@ def home(request):
     review = [v for v in variants if v.working and v.working.status == GeneCard.Status.REVIEW]
     domains = list(_catalog(Domain, user).filter(is_active=True).prefetch_related("guarantors"))
     panels = list(_catalog(GenePanel, user).filter(is_active=True).prefetch_related("items"))
+    from apps.core import entrance
+
     samples = None
-    if services.may_view_genotypes(user):
+    if services.may_view_genotypes(user) and not entrance.is_outer():
         rows = GeneticSample.objects.filter(subject__organization=user.organization)
         samples = {"celkem": rows.count(),
                    "neovereno": rows.filter(status=GeneticSample.Status.RECEIVED).count()}
     vyzkum = None
-    if _may_research(user) and user.organization_id:
+    if _may_research(user) and user.organization_id and not entrance.is_outer():
         try:
             eligible = len(research.eligible_subjects(user.organization, user))
             vyzkum = {"osob": eligible, "minimum": research.MIN_SUBJECTS,

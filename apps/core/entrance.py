@@ -1,0 +1,381 @@
+"""
+Dva vchody jednoho serveru (docs/server.md).
+
+Vnitřní vchod – počítače v laboratoři – je celá aplikace. Vnější vchod – internet – pouští
+jen přihlášení a nastavení: Metodiku testování, genové karty a články. Sportovci, měření,
+zprávy, genetické výsledky, zálohy ani účty kolegů z něj dostupné nejsou, a to žádnému
+účtu včetně správce.
+
+Vnější vchod je samostatný proces téže aplikace spuštěný s OUTER_ENTRANCE=True. Hlídá se
+na třech místech, aby jedna chyba nestačila:
+
+1. adresy – co není na seznamu povolených, vnější vchod odmítne (EntranceMiddleware),
+2. dotazy – tabulky mimo seznam povolených se z něj nedají číst ani měnit (strážce dotazů;
+   platí i pro úlohy na pozadí),
+3. databáze – na serveru s PostgreSQL se vnější vchod připojuje účtem, který na tabulky
+   s daty sportovců nemá žádná práva (příkaz vnejsi_prava).
+
+Seznamy platí obráceně, než je zvykem: vyjmenované je to, co vnější vchod smí. Nová stránka
+i nová tabulka je tak zvenku nedostupná, dokud ji sem někdo vědomě nezapíše – test
+tests/test_vchody.py hlídá, že je každá tabulka zařazená.
+"""
+
+import re
+import sys
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+
+LAB_ONLY_TEXT = ("Tato část je dostupná jen z počítačů v laboratoři. Z internetu se dá "
+                 "upravovat jen nastavení: Metodika testování, genové karty a články.")
+
+
+def is_outer() -> bool:
+    """Běží tenhle proces jako vnější vchod (z internetu)?"""
+    return bool(settings.OUTER_ENTRANCE)
+
+
+def has_outer() -> bool:
+    """Ví tahle instalace o vnějším vchodu? (vnější vchod sám, nebo vnitřní s jeho adresou)"""
+    return is_outer() or bool(settings.OUTER_URL)
+
+
+class LabOnly(PermissionDenied):
+    """Pokus vnějšího vchodu sáhnout na data, která patří jen do laboratoře."""
+
+    def __init__(self, table: str = ""):
+        self.table = table
+        super().__init__(LAB_ONLY_TEXT)
+
+
+# --- 1. adresy --------------------------------------------------------------------------
+
+# Co vnější vchod pouští. Všechno ostatní – sportovci, měření, zprávy, import, objednávky,
+# portál sportovce a trenéra, účty kolegů, administrace – je jen pro laboratoř.
+ALLOWED_PATHS = (
+    r"^/$",                              # úvodní adresa vede na Nastavení
+    r"^/static/",
+    r"^/zdravi/$",                       # kontrola, že vchod běží (hlídač serveru)
+    r"^/o-aplikaci/",                    # nápověda
+    r"^/ucet/$",                         # Můj účet
+    r"^/ucet/prihlaseni/$",
+    r"^/ucet/odhlaseni/$",
+    r"^/ucet/overeni/",                  # kód z telefonu při přihlášení
+    r"^/ucet/dvoufaktor/",               # nastavení kódu z telefonu
+    r"^/nastaveni/",                     # Nastavení a Metodika testování
+    r"^/sporty/",                        # zaměření, baterie, testy
+    r"^/clanky/",                        # knihovna článků a poznatky
+    r"^/genetika/",                      # genové karty, revize, oblasti
+    r"^/pripominky/nova/$",              # připomínka k aplikaci
+)
+
+# Uvnitř povolených sekcí: části, které pracují s daty sportovců nebo se serverem samotným.
+LAB_ONLY_PATHS = (
+    r"^/nastaveni/provoz/",              # provoz, zálohy, klíče
+    r"^/nastaveni/prenos/",              # balíčky nastavení a kopie aplikace
+    r"^/nastaveni/pracoviste/",          # pracoviště a týmy
+    r"^/nastaveni/mdc/\d+/z-dat/",       # odhad MDC z vlastních měření
+    r"^/nastaveni/pravidla/(\d+/)?zkouska/",   # zkouška pravidla na skutečných testovacích dnech
+    r"^/nastaveni/reference/",           # interní reference se počítají z vlastních měření
+    r"^/sporty/\d+/smazat/",             # smazání zaměření se týká jeho sportovců
+    r"^/nastaveni/sablony-zprav/.+/nahled/",   # náhled šablony na zprávě sportovce
+    r"^/sporty/testy/z-exportu/",        # export z přístroje nese hodnoty sportovců
+    r"^/genetika/sportovec/",            # genetické výsledky sportovců
+    r"^/genetika/vyzkum/",               # výzkumný export
+)
+
+_ALLOWED = tuple(re.compile(p) for p in ALLOWED_PATHS)
+_LAB_ONLY = tuple(re.compile(p) for p in LAB_ONLY_PATHS)
+
+
+def path_allowed(path: str) -> bool:
+    """Smí vnější vchod tuhle adresu vůbec obsloužit?"""
+    return (any(p.match(path) for p in _ALLOWED)
+            and not any(p.match(path) for p in _LAB_ONLY))
+
+
+def lab(compute, default=None):
+    """
+    Hodnota počítaná z dat sportovců (počty, náhledy na skutečných měřeních): v laboratoři
+    se spočítá, vnější vchod dostane náhradu a stránka nastavení funguje dál bez ní.
+    """
+    return default if is_outer() else compute()
+
+
+LAB_ONLY_DELETE = ("jde jen z počítače v laboratoři – odsud není vidět, zda už na tom "
+                   "nevisí data sportovců.")
+
+
+def in_use(check) -> bool:
+    """
+    Visí už na nastavení data sportovců (vyplnění, nálezy, výsledky)? V laboratoři se to
+    zjistí; vnější vchod to zjistit nemůže, a tak platí opatrnější odpověď: ano. Co se
+    smí jen s nepoužitým záznamem (smazat, změnit jeho podstatu), jde proto jen z laboratoře.
+    """
+    return True if is_outer() else bool(check())
+
+
+def url_visible(url: str) -> bool:
+    """Má se odkaz na adresu ukázat? Uvnitř vždy, zvenku jen na povolené adresy."""
+    return not is_outer() or path_allowed(url.split("?", 1)[0].split("#", 1)[0])
+
+
+# --- 2. tabulky -------------------------------------------------------------------------
+
+READ, WRITE, INSERT = "číst", "měnit", "přidávat"
+
+# Co smí vnější vchod v databázi. READ = jen číst, WRITE = číst i měnit, INSERT = jen
+# přidat řádek (nic nepřečte ani nezmění), n‑tice = číst a měnit jen vyjmenované sloupce.
+OUTER_TABLES = {
+    # přihlášení: účty a přístupy jen ke čtení (zapisuje se jen čas posledního přihlášení)
+    "core_user": ("last_login",),
+    "core_user_groups": READ,
+    "core_user_user_permissions": READ,
+    "auth_group": READ,
+    "auth_group_permissions": READ,
+    "auth_permission": READ,
+    "django_content_type": READ,
+    "core_organization": READ,
+    "core_access": READ,
+    "core_access_sports": READ,
+    "core_access_teams": READ,
+    "core_twofactor": WRITE,             # kód z telefonu: poslední použitý krok, chybné pokusy
+    "core_outersession": WRITE,          # přihlášení vnějšího vchodu (vlastní, ne laboratorní)
+    "axes_accessattempt": WRITE,         # zámek po špatných heslech
+    "axes_accessattemptexpiration": WRITE,
+    "axes_accessfailurelog": WRITE,
+    "axes_accesslog": WRITE,
+    "core_auditlog": INSERT,             # záznam, kdo co změnil – zvenku jen přibývá
+    "core_remark": INSERT,               # připomínka k aplikaci
+    # sporty a zaměření se upravují v Metodice; týmy jen jako číselník
+    "subjects_sport": WRITE,
+    "subjects_team": READ,
+    # Metodika testování
+    "catalog_ability": WRITE,
+    "catalog_batteryitem": WRITE,
+    "catalog_changethreshold": WRITE,
+    "catalog_demandindicator": WRITE,
+    "catalog_deviceformat": WRITE,
+    "catalog_importcolumn": WRITE,
+    "catalog_importprofile": WRITE,
+    "catalog_metricdef": WRITE,
+    "catalog_norm": WRITE,
+    "catalog_protocol": WRITE,
+    "catalog_protocolmetric": WRITE,
+    "catalog_question": WRITE,
+    "catalog_questionnaire": WRITE,
+    "catalog_referencerule": READ,       # pravidla interních referencí se mění v laboratoři
+    "catalog_sportdemand": WRITE,
+    "catalog_testbattery": WRITE,
+    "catalog_testkind": WRITE,
+    "catalog_thresholdsearch": WRITE,
+    "rules_rule": WRITE,
+    "rules_rulearticle": WRITE,
+    "rules_rulesuggestionrun": WRITE,
+    "reports_reportstyle": WRITE,        # pokyny pro model
+    "reports_reporttemplate": WRITE,     # šablony zpráv
+    "reports_aimodel": READ,             # který jazykový model se používá
+    # články a poznatky
+    "evidence_article": WRITE,
+    "evidence_article_metrics": WRITE,
+    "evidence_article_protocols": WRITE,
+    "evidence_article_sports": WRITE,
+    "evidence_insight": WRITE,
+    "evidence_insightrun": WRITE,
+    # genové karty (znalosti, ne výsledky sportovců)
+    "genetics_cardevidence": WRITE,
+    "genetics_cardrevision": WRITE,
+    "genetics_cardsource": WRITE,
+    "genetics_contextscenario": WRITE,
+    "genetics_domain": WRITE,
+    "genetics_domain_card_editors": WRITE,
+    "genetics_domain_guarantors": WRITE,
+    "genetics_domain_metrics": WRITE,
+    "genetics_forbiddenstatement": WRITE,
+    "genetics_genecard": WRITE,
+    "genetics_geneinteraction": WRITE,
+    "genetics_genepanel": WRITE,
+    "genetics_genevariant": WRITE,
+    "genetics_genotypetext": WRITE,
+    "genetics_panelitem": WRITE,
+    "genetics_recommendation": WRITE,
+    "genetics_reviewproposal": WRITE,
+    "genetics_scenariotext": WRITE,
+}
+
+# Co vnější vchod nesmí vůbec. Vyjmenované proto, aby se u nové tabulky muselo rozhodnout.
+LAB_ONLY_TABLES = frozenset({
+    # sportovci: identita, souhlasy, cíle, zástupci, sdílení, pozvánky
+    "subjects_subject", "subjects_subjectidentity", "subjects_subjectexternalid",
+    "subjects_consent", "subjects_goal", "subjects_guardian", "subjects_retestreminder",
+    "subjects_sharing", "subjects_accountinvitation",
+    # měření a import
+    "measurements_testsession", "measurements_protocolrun", "measurements_trial",
+    "measurements_measurement", "measurements_rawfile", "measurements_questionnaireresponse",
+    "measurements_answer",
+    "ingest_importbatch", "ingest_stagedmeasurement", "ingest_watchedfile",
+    # nálezy, zprávy a jejich předání
+    "rules_finding",
+    "reports_report", "reports_reportdelivery", "reports_reportseries",
+    "reports_recommendationreview", "reports_teamreport", "reports_teamreport_subjects",
+    "reports_modeltrial",
+    # vyšetření, objednávky, genetické výsledky
+    "external_externalexam",
+    "booking_bookingrequest", "booking_bookingrequest_offers", "booking_participant",
+    "booking_slot", "booking_offer", "booking_offer_protocols",
+    "genetics_geneticsample", "genetics_genotype",
+    # provoz: přihlášení laboratoře, balíčky nastavení, administrace, dotazy asistentce
+    "django_session", "django_admin_log", "catalog_settingstransfer",
+    "assistant_assistantquestion",
+})
+
+
+def model_tables() -> set[str]:
+    """Všechny tabulky modelů aplikace (i spojovací tabulky vazeb M:N)."""
+    from django.apps import apps
+
+    return {model._meta.db_table for model in apps.get_models(include_auto_created=True)}
+
+
+def unclassified() -> set[str]:
+    """Tabulky, o kterých se ještě nerozhodlo – zvenku jsou nedostupné, test na ně upozorní."""
+    return model_tables() - set(OUTER_TABLES) - LAB_ONLY_TABLES
+
+
+def protected_tables() -> set[str]:
+    """Tabulky, na které vnější vchod nesmí: všechno, co není vyjmenované jako povolené."""
+    return model_tables() - set(OUTER_TABLES)
+
+
+# --- strážce dotazů -----------------------------------------------------------------------
+
+_WORD = r"[A-Za-z0-9_]"
+_TARGET = re.compile(r'^\s*(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"?(' + _WORD + r'+)"?',
+                     re.IGNORECASE)
+_SET = re.compile(r"\bSET\b(.*?)(\bWHERE\b|$)", re.IGNORECASE | re.DOTALL)
+_COLUMN = re.compile(r'"?(' + _WORD + r'+)"?\s*=')
+_names = None
+
+
+def _table_names():
+    """Vzor, který v dotazu najde jména tabulek aplikace (delší jméno má přednost)."""
+    global _names
+    if _names is None:
+        tables = sorted(model_tables(), key=len, reverse=True)
+        _names = re.compile(r"(?<!" + _WORD + r")(" + "|".join(map(re.escape, tables))
+                            + r")(?!" + _WORD + r")")
+    return _names
+
+
+def check_sql(sql) -> None:
+    """Vyhodí LabOnly, když dotaz sahá na něco, co vnější vchod nesmí."""
+    sql = sql if isinstance(sql, str) else str(sql)
+    mentioned = set(_table_names().findall(sql))
+    if not mentioned:
+        return
+    target = _TARGET.match(sql)
+    kind, written = (target.group(1).split()[0].upper(), target.group(2)) if target else ("", "")
+    for table in mentioned:
+        level = OUTER_TABLES.get(table)
+        if level is None:
+            raise LabOnly(table)
+        if level == WRITE:
+            continue
+        if table != written:
+            if level == INSERT:
+                raise LabOnly(table)        # tabulka „jen přidávat“ se nesmí ani číst
+            continue                         # ostatní se číst smějí
+        if level == READ or (level == INSERT and kind != "INSERT"):
+            raise LabOnly(table)
+        if isinstance(level, tuple):
+            if kind != "UPDATE":
+                raise LabOnly(table)
+            clause = _SET.search(sql)
+            columns = set(_COLUMN.findall(clause.group(1))) if clause else {""}
+            if not columns or not columns <= set(level):
+                raise LabOnly(table)
+
+
+def guard(execute, sql, params, many, context):
+    """Obálka každého dotazu vnějšího vchodu (connection.execute_wrappers)."""
+    if is_outer():
+        check_sql(sql)
+    return execute(sql, params, many, context)
+
+
+def serves_web() -> bool:
+    """
+    Obsluhuje tenhle proces stránky? Příkazy správy (migrate, záloha, údržba) běží i na
+    instalaci přepnuté na vnější vchod celé – a ty na všechny tabulky musí.
+    """
+    argv = sys.argv
+    if len(argv) > 1 and argv[0].replace("\\", "/").endswith("manage.py"):
+        return argv[1] == "runserver"
+    return True
+
+
+def install(connection) -> None:
+    """Nasadí strážce na připojení k databázi (jednou)."""
+    if guard not in connection.execute_wrappers:
+        connection.execute_wrappers.append(guard)
+
+
+def on_connection_created(sender, connection, **kwargs):
+    """Každé nové připojení vnějšího vchodu dostane strážce – i ve vláknech úloh na pozadí."""
+    if is_outer() and serves_web():
+        install(connection)
+
+
+# --- 3. práva v databázi ---------------------------------------------------------------
+
+def grants(role: str) -> list[str]:
+    """
+    Příkazy pro PostgreSQL: účet vnějšího vchodu dostane práva jen na vyjmenované tabulky.
+    Nejdřív se mu všechno odebere, takže po přidání tabulky stačí příkaz spustit znovu
+    a na nic nezařazeného práva nezbydou.
+    """
+    from django.db import connection
+
+    name = connection.ops.quote_name(role)
+    quote = connection.ops.quote_name
+    existing = model_tables()
+    sql = [
+        f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {name}",
+        f"REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {name}",
+        f"GRANT USAGE ON SCHEMA public TO {name}",
+    ]
+    for table, level in sorted(OUTER_TABLES.items()):
+        if table not in existing:
+            continue
+        if level == WRITE:
+            sql.append(f"GRANT SELECT, INSERT, UPDATE, DELETE ON {quote(table)} TO {name}")
+        elif level == READ:
+            sql.append(f"GRANT SELECT ON {quote(table)} TO {name}")
+        elif level == INSERT:
+            # INSERT … RETURNING id potřebuje smět přečíst právě ten sloupec id
+            sql.append(f"GRANT INSERT, SELECT (id) ON {quote(table)} TO {name}")
+        else:
+            columns = ", ".join(quote(column) for column in level)
+            sql.append(f"GRANT SELECT, UPDATE ({columns}) ON {quote(table)} TO {name}")
+    return sql
+
+
+def sequence_grants(role: str, cursor) -> list[str]:
+    """Práva na číselné řady tabulek, do kterých vnější vchod přidává řádky."""
+    from django.db import connection
+
+    name = connection.ops.quote_name(role)
+    sql = []
+    for table, level in sorted(OUTER_TABLES.items()):
+        if level == READ or isinstance(level, tuple):
+            continue
+        # číselné řady sloupců tabulky (id); tabulka bez vlastního id žádnou nemá
+        cursor.execute(
+            "SELECT pg_get_serial_sequence(format('%%I', c.table_name), c.column_name) "
+            "FROM information_schema.columns c "
+            "WHERE c.table_schema = current_schema() AND c.table_name = %s "
+            "AND (c.is_identity = 'YES' OR c.column_default LIKE 'nextval%%')", [table])
+        for (sequence,) in cursor.fetchall():
+            if sequence:
+                sql.append(f"GRANT USAGE, SELECT ON SEQUENCE {sequence} TO {name}")
+    return sql

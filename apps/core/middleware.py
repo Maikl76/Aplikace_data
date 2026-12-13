@@ -125,3 +125,58 @@ class RoleAccessMiddleware:
                     return render(request, "core/odepreno.html", {"duvod": access.reason(key)},
                                   status=403)
         return self.get_response(request)
+
+
+class EntranceMiddleware:
+    """
+    Vnější vchod a druhý krok přihlášení (apps/core/entrance.py, apps/core/two_factor.py).
+
+    Na vnějším vchodu obslouží jen povolené adresy; všechno ostatní končí stránkou „jen
+    z laboratoře“ – přihlášenému i nepřihlášenému a bez ohledu na roli. Kde se chce kód
+    z telefonu, nepustí dál přihlášení, které kódem neprošlo: takový účet si smí kód jen
+    nastavit (kde to jde), jinak je odhlášen.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from . import entrance, two_factor
+
+        outer = entrance.is_outer()
+        path = request.path
+        if outer and not entrance.path_allowed(path):
+            return lab_only(request)
+        user = getattr(request, "user", None)
+        if (user is not None and user.is_authenticated and two_factor.enforced()
+                and not two_factor.exempt(user) and not two_factor.verified(request)
+                and not path.startswith(two_factor.OPEN_PATHS)):
+            if not two_factor.is_set(user) and two_factor.may_set_up_here():
+                return redirect("two_factor_setup")
+            logout(request)
+            messages.warning(request, two_factor.NO_DEVICE_OUTSIDE if outer
+                             else "Přihlaste se znovu a zadejte kód z telefonu.")
+            return redirect("login")
+        if outer and path == "/":
+            return redirect("workplace")
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        from . import entrance
+
+        if isinstance(exception, entrance.LabOnly):
+            return lab_only(request)
+        return None
+
+
+def lab_only(request):
+    """Stránka „tohle jde jen z počítačů v laboratoři“ (vnější vchod)."""
+    from . import entrance
+
+    if request.headers.get("HX-Request"):
+        from django.http import HttpResponse
+
+        return HttpResponse(f'<p class="text-sm" style="color: var(--bad)">'
+                            f'{entrance.LAB_ONLY_TEXT}</p>', status=403)
+    return render(request, "core/jen_v_laboratori.html", {"duvod": entrance.LAB_ONLY_TEXT},
+                  status=403)

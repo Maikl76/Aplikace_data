@@ -1,0 +1,8 @@
+# Server v laboratoři (docs/server.md): celá aplikace, PDF zpráv a provozní webový server.
+#
+# cheroot je webový server v čistém Pythonu: běží i na Windows (gunicorn ne) a umí
+# šifrované spojení bez dalšího programu.
+-r base.txt
+-r pdf.txt
+
+cheroot>=10.0

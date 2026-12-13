@@ -44,7 +44,7 @@
                 {% if q.problems %}<span class="badge badge-warn" title="{{ q.problems|join:', ' }}">doplnit</span>{% endif %}
                 {% if q.scenaru %}<span class="badge" title="Otázku používají scénáře genových karet.">{{ q.scenaru }} scénářů</span>{% endif %}</td>
               <td class="max-md:hidden text-2">{{ q.get_kind_display|lower }}{% if q.kind == "scale" %} {{ q.scale_min }}–{{ q.scale_max }}{% endif %}{% if q.allow_unknown or q.allow_na %} <span class="text-xs text-muted">+ nevím/netýká se</span>{% endif %}</td>
-              <td class="max-md:hidden tabular-nums">{{ q.odpovedi }}</td>
+              <td class="max-md:hidden tabular-nums">{% if vnejsi_vchod %}<span class="text-muted" title="Počet odpovědí je vidět jen v laboratoři.">—</span>{% else %}{{ q.odpovedi }}{% endif %}</td>
               <td class="text-right whitespace-nowrap"><a class="btn btn-sm" href="{% url 'question_edit' questionnaire.pk q.pk %}">{% icon "edit" %}Upravit</a></td>
             </tr>
           {% endfor %}
@@ -82,7 +82,9 @@
   </div>
 </form>
 {% if questionnaire and not protected %}
-  {% if responses %}
+  {% if vnejsi_vchod %}
+    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Smazat dotazník jde jen z počítače v laboratoři (odsud není vidět, zda už má vyplnění). Vypnout ho můžete i odsud.</p>
+  {% elif responses %}
     <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Dotazník má {{ responses }} vyplnění, proto nejde smazat – vypněte ho.</p>
   {% else %}
     <form method="post" action="{% url 'questionnaire_delete' questionnaire.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat dotazník i s otázkami?')">{% csrf_token %}

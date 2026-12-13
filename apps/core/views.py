@@ -226,6 +226,18 @@ def colleagues(request):
                 request.session["odkaz_pro"] = target.pk
                 record(request, AuditLog.Action.UPDATE, target, kolega=target.get_username(),
                        akce="odkaz na heslo")
+            elif action == "kod":
+                # kolega přišel o telefon: správce kód zruší, kolega si v laboratoři nastaví nový
+                from apps.core import two_factor
+
+                if two_factor.cancel(target):
+                    record(request, AuditLog.Action.UPDATE, target, kolega=target.get_username(),
+                           akce="kód z telefonu zrušen správcem")
+                    messages.info(request, f"Kód z telefonu účtu {target.get_username()} je "
+                                           "zrušený. Kolega si ho nastaví znovu v Můj účet.")
+                else:
+                    messages.info(request, f"Účet {target.get_username()} kód z telefonu "
+                                           "nastavený nemá.")
             elif action in ("vypnout", "zapnout"):
                 target.is_active = action == "zapnout"
                 target.save(update_fields=["is_active"])
@@ -243,10 +255,14 @@ def colleagues(request):
             link = request.build_absolute_uri(
                 reverse("password_setup", args=[service.password_link_token(link_for)]))
     from apps.core import access
+    from apps.core.models import TwoFactor
 
     rows = list(people.select_related("access")
                 .order_by("-is_active", "last_name", "first_name", "username"))
+    with_code = set(TwoFactor.objects.filter(user__in=rows, confirmed_at__isnull=False)
+                    .values_list("user_id", flat=True))
     for person in rows:
+        person.ma_kod = person.pk in with_code
         # řádek tabulky: rozsah, jména a oprávnění po oblastech (sloupce access.COLUMNS)
         person.prehled = access.overview(person)
         person.bunky = [(person.prehled.get(code) or [], empty)
@@ -434,6 +450,12 @@ def my_account(request):
 
     if request.user.role in (Role.ATHLETE, Role.COACH):
         return redirect("portal_account")
+    from apps.core import entrance, two_factor
+
+    if entrance.is_outer():
+        # Vnější vchod účty neupravuje (ani vlastní heslo) – heslo se mění v laboratoři.
+        return render(request, "core/my_account.html", {
+            "form": None, "kod_nastaven": two_factor.is_set(request.user)})
     form = PasswordChangeForm(request.user, request.POST or None)
     for name, field in form.fields.items():
         field.widget.attrs.update({"class": FIELD_CSS, "autocomplete": (
@@ -451,7 +473,8 @@ def my_account(request):
     min_length = next((getattr(v, "min_length", 0) for v in
                        password_validation.get_default_password_validators()
                        if hasattr(v, "min_length")), 8)
-    return render(request, "core/my_account.html", {"form": form, "min_length": min_length})
+    return render(request, "core/my_account.html", {
+        "form": form, "min_length": min_length, "kod_nastaven": two_factor.is_set(request.user)})
 
 
 def password_setup(request, token):
