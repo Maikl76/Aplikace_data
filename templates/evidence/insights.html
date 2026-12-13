@@ -5,6 +5,7 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
     <div class="eyebrow">Knihovna literatury</div>
+    {% if article %}<a href="{% url 'article_edit' article.pk %}#pravidla-poznatky" class="text-sm link" data-zpet-k-clanku>← Zpět k článku</a>{% endif %}
     <h1 class="text-2xl font-semibold">Poznatky z článků{% if article %} – {{ article }}{% endif %}</h1>
     <p class="text-sm text-muted mt-1 max-w-3xl">Článek sám do zprávy nejde. Do zprávy jde <strong>poznatek</strong>, který z něj někdo vytáhl a který schválil metodik sportu:
       <strong>co ve sportu rozhoduje</strong> (věta, proč na schopnosti záleží) a <strong>co funguje v tréninku</strong> (směr tréninku tam, kde má sportovec rezervu).

@@ -105,6 +105,11 @@ class Article(TimeStampedModel):
     # Do polí článku se dostane až tím, že ho kurátor zkontroluje a uloží –
     # do té doby ho zprávy nevidí.
     ai_draft = models.JSONField("návrh od AI", null=True, blank=True)
+    # Hranice pro rozhodnutí a poznatky, které AI vypsala při zpracování článku z jeho
+    # textu – s doslovnou větou ověřenou proti celému textu (apps/evidence/ai_draft.py).
+    # Uložením formuláře nezmizí: jsou z nich návrhy pravidel a poznatků po zařazení
+    # článku, i když PDF v aplikaci uložené není.
+    ai_podklady = models.JSONField("podklady AI pro pravidla a poznatky", null=True, blank=True)
     ai_writing_model = models.CharField("návrh píše model", max_length=120, blank=True)
     ai_writing_started_at = models.DateTimeField("návrh se začal psát", null=True, blank=True)
     # Co model právě navrhuje: "" = hlavní zjištění, omezení a populaci (krok 3),

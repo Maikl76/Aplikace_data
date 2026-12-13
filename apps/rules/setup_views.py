@@ -549,9 +549,23 @@ def _save_articles(rule, post, new_articles, links=None) -> None:
                                               defaults={"relevance_note": item["note"]})
 
 
+def _back_article(request):
+    """Článek, ze kterého uživatel přišel (?clanek=) – stránka pravidla nabídne cestu zpět."""
+    raw = (request.GET.get("clanek") or request.POST.get("clanek") or "").strip()
+    return Article.objects.filter(pk=raw).first() if raw.isdigit() else None
+
+
+def _rule_url(rule, back_article, anchor="") -> str:
+    url = reverse("rule_edit", args=[rule.pk])
+    if back_article is not None:
+        url += f"?clanek={back_article.pk}"
+    return url + (f"#{anchor}" if anchor else "")
+
+
 def _decide(request, rule):
     """Zapnout / vyřadit aktuální verzi – rozhodnutí s odůvodněním do historie."""
     action, reason = request.POST.get("akce"), request.POST.get("duvod", "")
+    back_article = _back_article(request)
     try:
         if action == "zapnout":
             if rule.ai and rule.status == Rule.Status.PROPOSED and not reason.strip():
@@ -567,11 +581,11 @@ def _decide(request, rule):
             text = f"Pravidlo {rule.name} je vyřazené – nálezy už nedává; historie zůstává."
     except versions.VersionError as exc:
         messages.error(request, str(exc))
-        return redirect("rule_edit", pk=rule.pk)
+        return redirect(_rule_url(rule, back_article))
     record(request, AuditLog.Action.UPDATE, rule, pravidlo=rule.code, verze=rule.version,
            stav=rule.status, duvod=rule.decision_reason)
     messages.success(request, text)
-    return redirect(reverse("rule_edit", args=[rule.pk]) + "#stav")
+    return redirect(_rule_url(rule, back_article, "stav"))
 
 
 @login_required
@@ -580,11 +594,12 @@ def rule_edit(request, pk=None):
     if not setup.can_edit_sports(user):
         return _denied(request, "Pravidla zapisuje správce nebo metodik sportu.")
     rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk) if pk else None
+    back_article = _back_article(request)
     if rule is not None and not rule.is_current:
         latest = versions.current(rule)
         messages.info(request, f"Verze {rule.version} je starší a nahrazená – otevírá se aktuální "
                                f"verze {latest.version}; starší najdete v historii.")
-        return redirect(reverse("rule_edit", args=[latest.pk]) + "#historie")
+        return redirect(_rule_url(latest, back_article, "historie"))
     if rule is not None and not access.sport_allowed(user, rule.applies_to_sport_id):
         return _denied(request, "Tohle pravidlo upravuje správce nebo metodik jeho sportu – "
                                 "váš rozsah ho nezahrnuje.")
@@ -627,6 +642,8 @@ def rule_edit(request, pk=None):
             saved = next((r for r in status["rules"] if r.pk == rule.pk), None)
             for warning in (saved.warnings if saved else []):
                 messages.warning(request, warning)
+            if back_article is not None:        # přišel od článku – zůstane u pravidla s cestou zpět
+                return redirect(_rule_url(rule, back_article, "stav"))
             return redirect(reverse("rules_settings") + f"#pravidlo-{rule.pk}")
         for error in errors:
             messages.error(request, error)
@@ -652,6 +669,7 @@ def rule_edit(request, pk=None):
         "methodologies": souvislosti.methodologies(rule.condition) if rule else [],
         "genetics": genetics_state(rule, user) if rule else None,
         "empty_row": dict(EMPTY_ROW), "max_window": MAX_WINDOW,
+        "back_article": back_article,
     })
 
 

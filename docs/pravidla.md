@@ -65,10 +65,17 @@ schválí, nebo odmítne.
 - **Kde se spouští:**
   - stránka Pravidla → část **Návrhy AI** – pro ukazatel a/nebo sport; AI
     projde nejvýš 5 zařazených článků k tématu (navázaných na ukazatel přímo
-    nebo přes test, ve kterém se měří, a na sport), nejsilnější důkaz
-    a nejnovější první; z každého hlavní zjištění a abstrakt,
-  - článek v knihovně → **Nová pravidla z článku** – celý text z uloženého
-    PDF, jinak abstrakt, vždy i hlavní zjištění.
+    nebo přes test, ve kterém se měří, a na sport): nejdřív ty, ve kterých
+    AI při zpracování našla hranici pro rozhodnutí, pak nejsilnější důkaz
+    a nejnovější; z každého hlavní zjištění, hranice z podkladů a abstrakt,
+  - článek v knihovně → **Pravidla a poznatky z článku** → *Navrhnout
+    pravidla a poznatky* – hranice z podkladů, celý text z uloženého PDF,
+    jinak abstrakt, vždy i hlavní zjištění.
+- **Podklady článku:** při *Uložit a zpracovat pomocí AI* vypíše AI z celého
+  textu článku hranice pro rozhodnutí s doslovnou větou (aplikace ji hned
+  ověří v textu) a uloží je k článku. Návrhy pravidel z nich vycházejí, i když
+  PDF v aplikaci uložené není. Když AI v celém textu hranici nenašla a PDF
+  uložené není, článek se přeskočí – z abstraktu by nic nového nevzniklo.
 - **Podklady jsou jen zařazené články** (kurátor je ověřil). Model dostane
   text článku, katalog pracoviště (ukazatele s jednotkou a směrem, testy,
   sporty, pole textů) a existující pravidla – **nic o sportovcích**.
@@ -78,7 +85,8 @@ schválí, nebo odmítne.
   AI nenavrhuje. Když článek práh pro rozhodnutí nemá, nenavrhne nic.
 - **Kontrola v kódu – návrh se zahodí** (důvod je v přehledu běhu), když:
   zápis podmínky neprojde kontrolou jako u ručního pravidla; citovaná věta
-  v článku doslova není; práh ve větě není (poměr a procenta se berou jako
+  v článku doslova není (na rozdělení slov na konci řádku, interpunkci,
+  velikosti písmen a diakritice nezáleží); práh ve větě není (poměr a procenta se berou jako
   totéž, 0,66 = 66 %); text nálezu či doporučení používá pole, která podmínka
   nenabízí, nebo obsahuje čísla mimo pole (ve zprávě by neprošla kontrolou
   čísel); stejný návrh už byl odmítnut, čeká ve frontě, nebo pravidlo už

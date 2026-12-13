@@ -181,19 +181,20 @@ def _new_metrics(request, article, proposal) -> list[dict]:
 
 def _form_page(request, form, article=None, found=None, filled=None, topics=None):
     """``topics`` = návrh ukazatelů, testů a pravidel od AI: (návrh, navržené po polích, popis)."""
-    from apps.catalog import protocol_setup
     from apps.reports import ai_models, llm
 
     from .steps import article_steps
 
     draft_topics, suggested, filled_topics = topics or (None, {}, [])
     saved = article is not None and article.pk
+    rule_run, insight_run, running = (_proposal_runs(article, request.user) if saved
+                                      else (None, None, []))
     draft = (article.ai_draft or {}) if saved else {}
     proposed_title = ((draft.get("udaje") or {}).get("nazev", "")
                       if saved and not article.ai_writing else "")
     return render(request, "evidence/article_form.html", {
         # návrhy nových pravidel z článku (apps.rules.ai) – správce a metodik sportu
-        "can_rules": protocol_setup.can_edit_sports(request.user),
+        "can_rules": _may_propose(request.user),
         "steps": article_steps(article) if saved else None,
         # poznatky z článku (obecné a pro sporty pracoviště) – rozhoduje se o nich ve frontě
         "insights": (insights.visible(request.user).filter(article=article)
@@ -204,6 +205,12 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
         "new_metrics": (_new_metrics(request, article, draft_topics)
                         if saved and draft_topics and "chyba" not in draft_topics else []),
         "biblio_check": draft.get("udaje_k_overeni") or [],
+        # pravidla a poznatky z článku: podklady z textu, poslední běh návrhů, co vzniklo
+        "basis": (article.ai_podklady or None) if saved else None,
+        "basis_whole": saved and (article.ai_podklady or {}).get("zdroj") == ai_draft.SOURCE_PDF,
+        "rule_run": rule_run, "insight_run": insight_run, "proposals_running": running,
+        "rule_result": _run_result(rule_run), "insight_result": _run_result(insight_run),
+        "article_rules": _article_rules(article, request.user) if saved else [],
         "duplicate": pdf_article.duplicate_of(article, proposed_title) if saved else None,
         "evidence_levels": form.fields["evidence_level"].choices,
         "llm_enabled": llm.is_enabled(),
@@ -432,6 +439,145 @@ def article_ai_state(request, pk):
     step = ("porovnává s katalogem (krok 2 ze 2)"
             if article.ai_writing_part == ai_draft.PART_CATALOG else "čte článek (krok 1 ze 2)")
     return HttpResponse(f"{step} · {seconds // 60} min {seconds % 60:02d} s")
+
+
+# --- pravidla a poznatky z článku -------------------------------------------------------------
+
+def _proposal_runs(article, user):
+    """Poslední běh návrhů pravidel a poznatků z článku a které z nich ještě běží."""
+    from apps.rules import ai as rules_ai
+    from apps.rules.models import RuleSuggestionRun
+
+    from . import insight_ai
+    from .models import InsightRun
+
+    org = user.organization_id
+    rule_run = (RuleSuggestionRun.objects.filter(article=article, organization_id=org)
+                .order_by("-created_at", "-pk").first())
+    insight_run = (InsightRun.objects.filter(article=article, organization_id=org)
+                   .order_by("-created_at", "-pk").first())
+    running = [run for run, stalled in ((rule_run, rules_ai.stalled),
+                                        (insight_run, insight_ai.stalled))
+               if run is not None and run.status == run.Status.RUNNING and not stalled(run)]
+    return rule_run, insight_run, running
+
+
+def _run_result(run) -> str:
+    """Výsledek běhu návrhů jednou větou pro stránku článku („2 návrhy, 1 zahozený kontrolou“)."""
+    from apps.reports.narrative import plural
+
+    if run is None or run.status == run.Status.RUNNING:
+        return ""
+    if run.status == run.Status.FAILED:
+        return run.error or "Běh selhal."
+    text = f"{run.proposed} {plural(run.proposed, 'návrh', 'návrhy', 'návrhů')}"
+    if n := len(run.discarded or []):
+        text += f", {n} {plural(n, 'zahozený', 'zahozené', 'zahozených')} kontrolou"
+    return text
+
+
+def _article_rules(article, user):
+    """Pravidla, která z článku vznikla nebo se o něj opírají (aktuální verze, pracoviště)."""
+    from apps.rules.models import Rule
+
+    return list(Rule.objects.filter(rule_articles__article=article)
+                .filter(Q(organization__isnull=True) | Q(organization=user.organization))
+                .exclude(status=Rule.Status.REPLACED).select_related("applies_to_sport")
+                .distinct().order_by("status", "name"))
+
+
+def _may_propose(user) -> bool:
+    from apps.catalog import protocol_setup
+    from apps.core import access
+
+    return access.manage(user) or protocol_setup.can_edit_sports(user)
+
+
+@login_required
+@require_POST
+def article_proposals(request, pk):
+    """
+    Navrhnout pravidla a poznatky z článku – jedním tlačítkem: nejdřív pravidla, pak
+    poznatky (jeden po druhém, lokální model zvládá jeden dotaz naráz). Oba běhy čtou
+    podklady, které AI vypsala při zpracování článku z celého textu.
+    """
+    from django.conf import settings
+    from django.db import transaction
+
+    from apps.rules import ai as rules_ai
+
+    from . import insight_ai
+
+    article = get_object_or_404(Article, pk=pk)
+    back = reverse("article_edit", args=[article.pk]) + "#pravidla-poznatky"
+    if not _may_propose(request.user):
+        messages.error(request, "Pravidla a poznatky z článku navrhuje správce nebo metodik "
+                                "sportu.")
+        return redirect(back)
+    if article.status != Article.Status.APPROVED:
+        messages.error(request, "Pravidla a poznatky jde navrhovat jen ze zařazeného článku – "
+                                "nejdřív ho zařaďte (krok Zařazení).")
+        return redirect(back)
+    model = _model(request)
+    runs, problems = [], []
+    for module in (rules_ai, insight_ai):
+        try:
+            runs.append((module, module.start(user=request.user, article=article, model=model,
+                                              defer=True)))
+        except module.SuggestError as exc:
+            problems.append(str(exc))
+    for text in dict.fromkeys(problems):
+        messages.error(request, text)
+    if not runs:
+        return redirect(back)
+    for _, run in runs:
+        record(request, AuditLog.Action.CREATE, run, z_clanku=article.pk, model=run.model)
+
+    def work():
+        from django.db import connection
+
+        try:
+            for module, run in runs:
+                module.execute(run.pk)
+        finally:
+            if settings.LLM_BACKGROUND:
+                connection.close()
+
+    if not settings.LLM_BACKGROUND:
+        work()
+        texts = []
+        for module, run in runs:
+            run.refresh_from_db()
+            label = "Pravidla" if module is rules_ai else "Poznatky"
+            texts.append(f"{label}: {module.summary(run)}")
+        messages.info(request, " ".join(texts))
+    else:
+        import threading
+
+        transaction.on_commit(lambda: threading.Thread(target=work, daemon=True).start())
+        messages.info(request, "AI navrhuje pravidla a poznatky z článku – výsledek se objeví "
+                               "níže, stránka se po dokončení obnoví sama.")
+    return redirect(back)
+
+
+@login_required
+def article_proposals_state(request, pk):
+    """Stav návrhů pravidel a poznatků z článku (HTMX dotaz); hotovo → obnovit stránku."""
+    from django.http import HttpResponse
+    from django.utils import timezone
+
+    from apps.rules.models import RuleSuggestionRun
+
+    article = get_object_or_404(Article, pk=pk)
+    running = _proposal_runs(article, request.user)[2]
+    if not running:
+        response = HttpResponse("")
+        response["HX-Refresh"] = "true"
+        return response
+    run = running[0]          # pravidla běží první, poznatky po nich
+    what = "pravidla" if isinstance(run, RuleSuggestionRun) else "poznatky"
+    seconds = int((timezone.now() - run.created_at).total_seconds())
+    return HttpResponse(f"navrhuje {what} · {seconds // 60} min {seconds % 60:02d} s")
 
 
 @login_required

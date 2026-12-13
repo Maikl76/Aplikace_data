@@ -256,40 +256,132 @@
   </div>
 </form>
 
-{% if article and article.status == "approved" and can_rules %}
-<section class="card p-5 mt-5" id="pravidla-ai">
-  <h2 class="card-title">Nová pravidla z článku (AI)</h2>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Model z článku (celý text z uloženého PDF, jinak abstrakt, a hlavní zjištění) navrhne pravidla s doslovnou větou, ve které stojí práh. Aplikace návrhy zkontroluje a vyzkouší na posledních testovacích dnech; čekají na stránce Pravidla v části Návrhy AI, dokud je metodik sportu nebo správce neschválí. Neuložené úpravy článku se tím neuloží.</p>
-  {% if llm_enabled %}
-    <form method="post" action="{% url 'rules_ai_start' %}" class="flex flex-wrap items-end gap-2 mt-3">{% csrf_token %}
-      <input type="hidden" name="clanek" value="{{ article.pk }}">
+{% if article %}
+<section class="card p-5 mt-5 max-w-4xl" id="pravidla-poznatky">
+  <h2 class="card-title">Pravidla a poznatky z článku</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl"><strong>Pravidlo</strong> dá ve zprávě nález a doporučení, když hodnota sportovce
+    překročí hranici z článku. <strong>Poznatek</strong> je věta pro sportovce a trenéra – proč na schopnosti ve sportu záleží a jaký
+    směr tréninku pomáhá. AI je navrhne z podkladů, které vypsala při zpracování článku; do zpráv jdou až po schválení metodikem sportu
+    nebo správcem.</p>
+
+  <div class="mt-4 p-3 rounded-lg text-sm" style="background: var(--surface-2)" data-podklady>
+    {% if basis %}
+      <div class="font-medium">Podklady z {% if basis_whole %}celého textu článku{% else %}abstraktu{% endif %}
+        <span class="text-xs text-muted font-normal">– vypsala AI ({{ basis.model }}); věty jsou ověřené v textu článku</span></div>
+      {% if basis.prahy %}
+        <div class="text-xs text-2 mt-2">Hranice pro rozhodnutí ({{ basis.prahy|length }})</div>
+        <ul class="space-y-1.5 mt-1">
+          {% for t in basis.prahy %}
+            <li data-hranice><strong>{{ t.velicina|default:"veličina" }}</strong>{% if t.druh == "asymetrie" %} (stranový rozdíl){% elif t.druh == "zmena" %} (změna){% endif %}
+              {{ t.operator }}&nbsp;{{ t.prah }}{% if t.jednotka %}&nbsp;{{ t.jednotka }}{% endif %}{% if t.vyznam %} – {{ t.vyznam }}{% endif %}
+              <div class="text-xs text-muted">„{{ t.citace }}“</div></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if basis.poznatky %}
+        <div class="text-xs text-2 mt-2">Poznatky ({{ basis.poznatky|length }})</div>
+        <ul class="space-y-1.5 mt-1">
+          {% for i in basis.poznatky %}
+            <li data-poznatek-podklad><span class="badge">{% if i.druh == "naroky" %}co ve sportu rozhoduje{% else %}co funguje v tréninku{% endif %}</span>
+              {% if i.schopnost %}<span class="text-xs text-2">{{ i.schopnost }}</span> – {% endif %}{{ i.pro_klienta|default:i.zjisteni }}
+              <div class="text-xs text-muted">„{{ i.citace }}“</div></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if not basis.prahy and not basis.poznatky %}
+        <p class="mt-1">AI v {% if basis_whole %}celém textu článku{% else %}abstraktu{% endif %} nenašla hranici pro rozhodnutí ani poznatek, který by výsledky
+          dokládaly{% if basis_whole %} – pravidlo ani poznatek z článku samy nevzniknou; můžete je zapsat ručně.{% else %}. Zpracujte článek znovu s nahraným PDF –
+          z celého textu najde víc.{% endif %}</p>
+      {% elif not basis_whole %}
+        <p class="text-xs mt-2" style="color: var(--warn)">Podklady jsou jen z abstraktu – s nahraným PDF najde AI v celém textu víc.</p>
+      {% endif %}
+      {% if basis.zahozeno %}
+        <details class="text-xs mt-2"><summary class="cursor-pointer">Zahozeno kontrolou: {{ basis.zahozeno|length }}</summary>
+          <ul class="mt-1 space-y-0.5">{% for d in basis.zahozeno %}<li>{{ d.co }} „{{ d.text }}“: {{ d.duvod }}</li>{% endfor %}</ul>
+        </details>
+      {% endif %}
+    {% else %}
+      <p>Podklady zatím nejsou. Vzniknou při <em>Uložit a zpracovat pomocí AI</em> v kroku <em>Co z článku dostane jazykový model</em> –
+        nejlépe s nahraným PDF, AI pak čte celý text článku.</p>
+    {% endif %}
+  </div>
+
+  {% if proposals_running %}
+    <div class="mt-4 p-3 rounded-lg text-sm" style="background: var(--accent-soft)" data-navrhy-bezi>
+      AI <span hx-get="{% url 'article_proposals_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">navrhuje pravidla a poznatky</span>.
+      Výsledek se objeví níže; stránka se po dokončení obnoví sama.
+    </div>
+  {% elif article.status != "approved" %}
+    <p class="text-sm mt-4">Navrhnout pravidla a poznatky půjde po zařazení článku (krok <em>Zařazení</em>) – do zpráv jdou jen zařazené články.</p>
+  {% elif not can_rules %}
+    <p class="text-sm mt-4 text-muted">Pravidla a poznatky z článku navrhuje správce nebo metodik sportu.</p>
+  {% elif not llm_enabled %}
+    <p class="text-xs mt-4" style="color: var(--warn)">Jazykový model není zapnutý – návrh teď nejde. Pravidlo i poznatek můžete zapsat ručně.</p>
+  {% else %}
+    <form method="post" action="{% url 'article_proposals' article.pk %}" class="flex flex-wrap items-end gap-2 mt-4">{% csrf_token %}
       {% if model_choices|length > 1 %}<label class="block"><span class="text-xs text-2">Model</span>
         <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
-      <button class="btn">{% icon "search" %}Navrhnout pravidla z článku</button>
+      <button class="btn">{% icon "search" %}Navrhnout pravidla a poznatky</button>
+      <span class="text-xs text-muted pb-2">Neuložené úpravy článku se tím neuloží.</span>
     </form>
-  {% else %}
-    <p class="text-xs mt-2" style="color: var(--warn)">Jazykový model není zapnutý (LLM_ENABLED) – návrh teď nejde.</p>
   {% endif %}
-</section>
-{% endif %}
 
-{% if article %}
-<section class="card p-5 mt-5 max-w-4xl" id="poznatky">
-  <h2 class="card-title">Poznatky z článku pro zprávy</h2>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Sportovci a trenérovi zpráva neukazuje článek, ale <strong>poznatek</strong> z něj, který schválil metodik sportu: proč na schopnosti ve sportu záleží a jaký směr tréninku pomáhá tam, kde má sportovec rezervu. Poznatek navrhne model (s doslovnou větou z článku), nebo ho zapíšete ručně.</p>
-  {% if insights %}
-    <ul class="text-sm mt-3 space-y-2">
-      {% for p in insights %}
-        <li><span class="badge {% if p.status == 'schvaleno' %}badge-good{% elif p.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ p.get_status_display }}</span>
-          <span class="badge">{{ p.get_kind_display }}</span>
-          <span class="text-xs text-muted">{% if p.sport_id %}{{ p.sport.name }}{% else %}obecný{% endif %}{% if p.ability_id %} · {{ p.ability.name }}{% endif %}</span>
-          <span class="block mt-0.5">{{ p.client_text }}</span></li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="text-sm mt-3 text-muted">Z tohoto článku zatím žádný poznatek není.</p>
+  {% if not proposals_running and rule_run or not proposals_running and insight_run %}
+    <div class="mt-4 text-sm" data-vysledek-navrhu>
+      <div class="font-medium">Poslední návrh</div>
+      {% if rule_run %}
+        <div class="mt-1"><span class="text-2">Pravidla</span> ({{ rule_run.created_at|date:"j. n. Y H:i" }}): {{ rule_result }}</div>
+        {% if rule_run.discarded or rule_run.notes %}
+          <ul class="text-xs text-muted mt-0.5 space-y-0.5">
+            {% for d in rule_run.discarded %}<li>Zahozeno{% if d.nazev %} „{{ d.nazev }}“{% endif %}: {{ d.duvod }}</li>{% endfor %}
+            {% for n in rule_run.notes %}<li>{{ n.text }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
+      {% if insight_run %}
+        <div class="mt-1"><span class="text-2">Poznatky</span> ({{ insight_run.created_at|date:"j. n. Y H:i" }}): {{ insight_result }}</div>
+        {% if insight_run.discarded or insight_run.notes %}
+          <ul class="text-xs text-muted mt-0.5 space-y-0.5">
+            {% for d in insight_run.discarded %}<li>Zahozeno{% if d.text %} „{{ d.text }}“{% endif %}: {{ d.duvod }}</li>{% endfor %}
+            {% for n in insight_run.notes %}<li>{{ n.text }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      {% endif %}
+    </div>
   {% endif %}
-  <a class="btn btn-sm mt-3" href="{% url 'insight_list' %}?clanek={{ article.pk }}&amp;stav=vse">{% icon "list" %}Poznatky článku – navrhnout, zapsat, schválit</a>
+
+  <div class="grid sm:grid-cols-2 gap-4 mt-4">
+    <div>
+      <div class="text-xs text-2">Pravidla z článku</div>
+      {% if article_rules %}
+        <ul class="text-sm mt-1 space-y-1.5">
+          {% for r in article_rules %}
+            <li data-pravidlo-z-clanku><span class="badge {% if r.is_active %}badge-good{% elif r.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ r.status_label }}</span>
+              <a class="link" href="{% url 'rule_edit' r.pk %}?clanek={{ article.pk }}">{{ r.name }}</a>{% if r.applies_to_sport %} <span class="text-xs text-muted">· {{ r.applies_to_sport.name }}</span>{% endif %}
+              {% if r.status == 'navrh' %}<span class="block text-xs text-muted">otevřete a schvalte nebo odmítněte</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm mt-1 text-muted">Zatím žádné.</p>
+      {% endif %}
+    </div>
+    <div id="poznatky">
+      <div class="text-xs text-2">Poznatky z článku</div>
+      {% if insights %}
+        <ul class="text-sm mt-1 space-y-2">
+          {% for p in insights %}
+            <li><span class="badge {% if p.status == 'schvaleno' %}badge-good{% elif p.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ p.get_status_display }}</span>
+              <span class="badge">{{ p.get_kind_display }}</span>
+              <span class="text-xs text-muted">{% if p.sport_id %}{{ p.sport.name }}{% else %}obecný{% endif %}{% if p.ability_id %} · {{ p.ability.name }}{% endif %}</span>
+              <span class="block mt-0.5">{{ p.client_text }}</span></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm mt-1 text-muted">Zatím žádné.</p>
+      {% endif %}
+      <a class="btn btn-sm mt-2" href="{% url 'insight_list' %}?clanek={{ article.pk }}&amp;stav=vse">{% icon "list" %}Poznatky článku – schválit, upravit, zapsat</a>
+    </div>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

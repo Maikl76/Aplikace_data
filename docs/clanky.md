@@ -123,8 +123,9 @@ AI** (`apps/evidence/ai_draft.py`). Model článek zpracuje na pozadí ve
 1. **Čtení článku** – z celého textu: hlavní zjištění, omezení, úroveň
    evidence, populace (sport, pohlaví, věk, úroveň, velikost vzorku),
    **měřené veličiny** (název, jak se jmenují v článku, jednotka, čím se
-   měřily, zda je lepší vyšší nebo nižší hodnota, doslovná věta z článku)
-   a u článku bez DOI i chybějící údaje článku.
+   měřily, zda je lepší vyšší nebo nižší hodnota, doslovná věta z článku),
+   **podklady pro pravidla a poznatky** (níže) a u článku bez DOI
+   i chybějící údaje článku.
 2. **Porovnání s katalogem** – model dostane **jen výsledek kroku 1**
    (hlavní zjištění, abstrakt, seznam měřených veličin) a katalog
    pracoviště. Vybere ukazatele, testy a pravidla, kterých se článek týká,
@@ -183,13 +184,34 @@ aplikace nenabídne vůbec.
 - Zakládejte jen to, co laboratoř měří nebo měřit bude – ukazatel bez
   měření nic nepřinese.
 
-### Nová pravidla z článku (AI)
+### Pravidla a poznatky z článku
 
-U zařazeného článku je pod formulářem **Nová pravidla z článku**: model
-z celého textu (uložené PDF, jinak abstrakt) navrhne pravidla s doslovnou
-větou, ve které stojí práh. Návrhy čekají na stránce Pravidla v části
-*Návrhy AI*, dokud je metodik sportu nebo správce neschválí, neupraví nebo
-neodmítne. Podrobně v `docs/pravidla.md`.
+**Pravidlo** dá ve zprávě nález a doporučení, když hodnota sportovce překročí
+hranici z článku. **Poznatek** je věta pro sportovce a trenéra – proč na
+schopnosti ve sportu záleží a jaký směr tréninku pomáhá. Obojí jde do zpráv
+až po schválení metodikem sportu nebo správcem.
+
+- **Podklady.** Při *Uložit a zpracovat pomocí AI* vypíše AI z celého textu
+  článku (krok 1) i **hranice pro rozhodnutí** (veličina, hranice, co
+  překročení znamená, doslovná věta) a **poznatky** (co ve sportu rozhoduje,
+  co funguje v tréninku, doslovná věta). Aplikace věty hned ověří proti
+  celému textu – na rozdělení slov na konci řádku, interpunkci a velikosti
+  písmen nezáleží – a hranici ve větě. Co neprojde, zahodí (počet a důvody
+  jsou u podkladů). Podklady se uloží k článku (`Article.ai_podklady`):
+  uložením formuláře nezmizí a přenášejí se s katalogem. Nové zpracování jen
+  z abstraktu podklady z celého textu nepřepíše.
+- **Návrh.** Na stránce článku v části **Pravidla a poznatky z článku** je
+  po zařazení článku tlačítko **Navrhnout pravidla a poznatky** (správce nebo
+  metodik sportu). AI navrhne nejdřív pravidla, pak poznatky – z podkladů,
+  takže PDF nemusí být v aplikaci uložené. Průběh i výsledek (kolik návrhů,
+  co se zahodilo a proč) jsou na stránce článku. Když AI v celém textu
+  hranici ani poznatek nenašla, model se znovu nevolá – z abstraktu by nic
+  nového nevzniklo.
+- **Co z článku vzniklo:** seznam pravidel (se stavem) a poznatků. Návrh
+  pravidla se otevře, schválí s odůvodněním nebo odmítne na stránce pravidla;
+  ta má odkaz **Zpět k článku** (zůstane i po schválení a uložení). Stejný
+  odkaz má stránka poznatků článku.
+- Podrobně v `docs/pravidla.md` a `docs/naroky-sportu.md`.
 
 Dohledání potřebuje internet. Na offline serveru se údaje vyplní ručně,
 nebo články přijdou s katalogem: na počítači s internetem `ulozit-katalog.bat`,

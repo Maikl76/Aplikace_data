@@ -150,12 +150,17 @@ slova „týdně“, „denně“, „sérií“, „opakování“.
 Odkud poznatek je:
 
 - **návrh modelu** – *Navrhnout poznatky modelem* projde zařazené články
-  sportu, které ještě žádný poznatek nemají (nejvýš 10 najednou), nebo jeden
-  článek (ze stránky článku). Z každého navrhne nejvýš čtyři poznatky.
-  Aplikace návrh zkontroluje v kódu: druh a schopnost ze seznamu, **doslovná
-  věta musí být v textu článku** (hlavní zjištění, abstrakt nebo text PDF),
-  nic zdvojeného ani dřív zamítnutého. Co neprojde, zahodí a u běhu napíše
-  proč. Běží na pozadí, stránka se po dokončení obnoví;
+  sportu, které ještě žádný poznatek nemají (nejvýš 10 najednou; nejdřív ty
+  s poznatky v podkladech, bez těch, ve kterých AI v celém textu poznatek
+  nenašla), nebo jeden článek – na stránce článku tlačítkem *Navrhnout
+  pravidla a poznatky*. Z každého navrhne nejvýš čtyři poznatky. Model
+  dostane i **podklady článku**: poznatky, které AI vypsala při zpracování
+  článku z celého textu, s větou ověřenou v textu – PDF proto nemusí být
+  v aplikaci uložené. Aplikace návrh zkontroluje v kódu: druh a schopnost ze
+  seznamu, **doslovná věta musí být v textu článku** (hlavní zjištění,
+  podklady, abstrakt nebo text PDF; na rozdělení slov a interpunkci
+  nezáleží), nic zdvojeného ani dřív zamítnutého. Co neprojde, zahodí a u běhu
+  napíše proč. Běží na pozadí, stránka se po dokončení obnoví;
 - **návrh z podkladů aplikace** – viz tenis výše;
 - **zapsáno ručně** – formulář pod frontou; doslovnou větu aplikace v článku
   vyhledá a u poznatku napíše, zda ji našla.

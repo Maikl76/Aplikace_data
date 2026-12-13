@@ -4,6 +4,7 @@
 {% block content %}
 <div class="mb-5">
   <a href="{% url 'rules_settings' %}" class="text-sm link">← Pravidla</a>
+  {% if back_article %}<a href="{% url 'article_edit' back_article.pk %}#pravidla-poznatky" class="text-sm link ml-3" data-zpet-k-clanku>← Zpět k článku {{ back_article.title|truncatechars:70 }}</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{% if rule %}Pravidlo: {{ rule.name }} <span class="text-muted font-normal text-base">v{{ rule.version }}</span>{% else %}Nové pravidlo{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: název a kdy platí, podmínka, texty nálezu a doporučení, kontraindikace, zdroje. Nálezy dává jen platné pravidlo; zapněte ho, až práh ověříte a připojíte článek.{% if rule %} Změna podmínky, textů, závažnosti, kontraindikace nebo sportu založí novou verzi – dosavadní zůstane v historii i s nálezy, které vytvořila.{% endif %}</p>
   {% if condition_text %}<p class="text-sm mt-2"><span class="text-muted">Teď zapsáno:</span> {{ condition_text }}{% if rule.window_days %} <span class="text-muted">· hodnoty za posledních {{ rule.window_days }} dní</span>{% endif %}</p>{% endif %}
@@ -21,7 +22,7 @@
     {% if rule.is_active %}
       <details class="text-sm">
         <summary class="btn btn-sm cursor-pointer">Vyřadit…</summary>
-        <form method="post" class="mt-2 space-y-2" style="min-width: 18rem">{% csrf_token %}
+        <form method="post" class="mt-2 space-y-2" style="min-width: 18rem">{% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}
           <input type="hidden" name="akce" value="vyradit">
           <label class="block"><span class="text-xs text-2">Proč pravidlo vyřazujete (povinné, uloží se do historie)</span>
             <textarea name="duvod" rows="2" required class="input mt-1 w-full" placeholder="např. práh se v praxi neosvědčil"></textarea></label>
@@ -29,7 +30,7 @@
         </form>
       </details>
     {% else %}
-      <form method="post" class="text-sm space-y-2" style="min-width: 18rem">{% csrf_token %}
+      <form method="post" class="text-sm space-y-2" style="min-width: 18rem">{% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}
         <input type="hidden" name="akce" value="zapnout">
         <label class="block"><span class="text-xs text-2">Proč pravidlo zapínáte {% if rule.ai and rule.status == 'navrh' %}(povinné u návrhu AI){% else %}(doporučeno – např. ověřený práh a zdroj){% endif %}</span>
           <textarea name="duvod" rows="2" class="input mt-1 w-full"{% if rule.ai and rule.status == 'navrh' %} required{% endif %}></textarea></label>
@@ -38,7 +39,7 @@
       {% if rule.status == 'navrh' %}
         <details class="text-sm">
           <summary class="btn btn-sm cursor-pointer">Odmítnout návrh…</summary>
-          <form method="post" class="mt-2 space-y-2" style="min-width: 16rem">{% csrf_token %}
+          <form method="post" class="mt-2 space-y-2" style="min-width: 16rem">{% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}
             <input type="hidden" name="akce" value="odmitnout">
             <input name="duvod" class="input text-sm py-1 w-full" placeholder="proč (zůstane v historii)">
             <button class="btn btn-sm">Odmítnout</button>
@@ -64,7 +65,7 @@
   </ul>
   {% for hit in genetics.forbidden %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--bad)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}Text nálezu nebo doporučení obsahuje nepřípustný výrok „{{ hit }}“ – garant ho neschválí a zpráva se s ním nevydá.</p>{% endfor %}
   <div class="flex flex-wrap gap-2 mt-3">
-    {% if genetics.mine %}<form method="post" action="{% url 'rule_genetics' rule.pk %}">{% csrf_token %}<input type="hidden" name="akce" value="schvalit"><button class="btn btn-primary btn-sm"{% if genetics.forbidden %} disabled{% endif %}>{% icon "check" %}Schválit za {% for d in genetics.mine %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</button></form>{% endif %}
+    {% if genetics.mine %}<form method="post" action="{% url 'rule_genetics' rule.pk %}">{% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}<input type="hidden" name="akce" value="schvalit"><button class="btn btn-primary btn-sm"{% if genetics.forbidden %} disabled{% endif %}>{% icon "check" %}Schválit za {% for d in genetics.mine %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</button></form>{% endif %}
     <a class="btn btn-sm" href="{% url 'rule_genetics' rule.pk %}">Stránka pro garanta</a>
   </div>
 </section>
@@ -82,7 +83,7 @@
 {% endif %}
 
 <form method="post" class="space-y-5 max-w-4xl pb-6" id="pravidlo">
-  {% csrf_token %}
+  {% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}
 
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
@@ -218,7 +219,7 @@
   {% elif findings %}
     <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Pravidlo má nálezy ve zprávách, proto nejde smazat – vyřaďte ho (nálezy i historie zůstanou dohledatelné).</p>
   {% else %}
-    <form method="post" action="{% url 'rule_delete' rule.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat pravidlo?')">{% csrf_token %}
+    <form method="post" action="{% url 'rule_delete' rule.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat pravidlo?')">{% csrf_token %}{% if back_article %}<input type="hidden" name="clanek" value="{{ back_article.pk }}">{% endif %}
       <button class="text-xs text-muted link">Smazat pravidlo</button>
     </form>
   {% endif %}

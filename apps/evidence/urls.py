@@ -13,4 +13,7 @@ urlpatterns = [
     path("<int:pk>/stav/", views.article_status, name="article_status"),
     path("<int:pk>/ai/", views.article_ai_state, name="article_ai_state"),
     path("<int:pk>/pdf/", views.article_pdf, name="article_pdf"),
+    path("<int:pk>/pravidla-a-poznatky/", views.article_proposals, name="article_proposals"),
+    path("<int:pk>/pravidla-a-poznatky/stav/", views.article_proposals_state,
+         name="article_proposals_state"),
 ]

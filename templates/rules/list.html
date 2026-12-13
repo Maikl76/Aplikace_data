@@ -33,7 +33,7 @@
           <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
         <button class="btn btn-primary btn-sm"{% if running %} disabled{% endif %}>{% icon "search" %}Navrhnout pravidla</button>
       </form>
-      <p class="text-xs text-muted mt-1">Z jednoho článku jde návrh spustit i u článku v knihovně (Články → článek → Nová pravidla z článku). Na jeden běh nejvýš 5 článků – nejsilnější důkaz a nejnovější první.</p>
+      <p class="text-xs text-muted mt-1">Z jednoho článku jde návrh spustit přímo u článku (Články → článek → Pravidla a poznatky z článku). Na jeden běh nejvýš 5 článků – nejdřív ty, ve kterých AI při zpracování našla hranici pro rozhodnutí, pak nejsilnější důkaz a nejnovější; články, ve kterých AI v celém textu hranici nenašla, se přeskočí.</p>
     {% else %}
       <p class="text-xs mt-2" style="color: var(--warn)">{{ ai_reason }}</p>
     {% endif %}

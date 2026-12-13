@@ -108,6 +108,7 @@ LADICI = [
     ("Jak se článek dostane do zprávy?", ["Jak se článek dostane do zprávy", "Vědecké články"]),
     ("Článek nemá DOI, jak ho přidám?", [F + "Článek nemá DOI – jak ho přidám", "Článek bez DOI"]),
     ("AI navrhla ukazatel, který v katalogu chybí", [F + "AI navrhla ukazatel, který v katalogu není", "Ukazatele, které v katalogu nejsou", "Ukazatel, který v katalogu není"]),
+    ("Proč AI navrhla nula pravidel z článku?", [F + "AI z článku nenavrhla žádné pravidlo ani poznatek", "Pravidla a poznatky z článku"]),
     ("Co je DSI?", ["Dynamic Strength Index", "Jak aplikace vyhodnocuje"]),
     ("Co je EUR?", ["Eccentric Utilization Ratio", "Jak aplikace vyhodnocuje"]),
     ("Jak se počítá stranový rozdíl?", ["Stranové rozdíly"]),

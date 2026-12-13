@@ -8,7 +8,12 @@ Jak to běží (na pozadí, jako návrhy MDC a norem z literatury):
      vždy i hlavní zjištění;
    - „pro ukazatel nebo sport“ – nejvýš MAX_ARTICLES článků navázaných na
      ukazatel (přímo, nebo přes test, ve kterém se měří) a/nebo na sport,
-     nejsilnější důkaz a nejnovější první; hlavní zjištění a abstrakt.
+     nejdřív články s hranicemi v podkladech, pak nejsilnější důkaz a nejnovější;
+     hlavní zjištění a abstrakt;
+   - vždy i HRANICE z podkladů článku (Article.ai_podklady): vypsala je AI při
+     zpracování článku z celého textu, s větou ověřenou proti textu – PDF proto
+     nemusí být v aplikaci uložené. Když AI v celém textu hranici nenašla a PDF
+     uložené není, článek se přeskočí (z abstraktu by nic nového nevzniklo).
 2. Model dostane článek, katalog pracoviště (ukazatele, druhy podmínek, pole
    textů, sporty) a existující pravidla. Vrátí pravidla s doslovnou větou
    z článku, ve které práh stojí; když článek práh pro rozhodnutí nemá,
@@ -93,6 +98,8 @@ složených závorkách, která druh podmínky nabízí; jiná čísla text obsa
 5. Doporučení formuluj opatrně („zvážit…“, „ověřit…“), bez diagnóz a bez léčby.
 6. Nenavrhuj pravidlo, které už v seznamu existujících pravidel je.
 7. Nejvýš tři pravidla.
+8. Když text obsahuje HRANICE Z ČLÁNKU, vycházej hlavně z nich – vypsala je AI \
+z celého textu článku. Citaci pak opiš z řádku „Věta“ přesně, jak tam stojí.
 
 Druhy podmínek ("druh"):
 - "hodnota": naměřená hodnota ukazatele proti prahu
@@ -145,7 +152,10 @@ def _shared(organization):
     return Q(organization__isnull=True) | Q(organization=organization)
 
 
-def topic_articles(metric=None, sport=None) -> list[Article]:
+MAX_CANDIDATES = 300      # zařazených článků k ukazateli či sportu, ze kterých se vybírá
+
+
+def _candidates(metric=None, sport=None) -> list[Article]:
     """Zařazené články k ukazateli (přímo nebo přes test) a/nebo sportu, nejsilnější důkaz první."""
     articles = Article.objects.filter(status=Article.Status.APPROVED)
     if metric is not None:
@@ -157,16 +167,34 @@ def topic_articles(metric=None, sport=None) -> list[Article]:
                    for i, value in enumerate(EvidenceLevel.values)],
                  default=Value(99), output_field=IntegerField())
     return list(articles.distinct().annotate(evidence_order=order)
-                .order_by("evidence_order", "-year", "pk")[:MAX_ARTICLES])
+                .order_by("evidence_order", "-year", "pk")[:MAX_CANDIDATES])
 
 
-def article_text(article, *, full: bool) -> tuple[str, str]:
-    """Text pro model a kontrolu citací: hlavní zjištění + celý text (PDF) nebo abstrakt."""
+def topic_articles(metric=None, sport=None) -> list[Article]:
+    """
+    Články pro běh „pro ukazatel nebo sport“: nejdřív ty s hranicemi v podkladech; bez
+    ty, ve kterých AI v celém textu hranici nenašla (a PDF uložené nemají).
+    """
+    from apps.evidence import ai_draft
+
+    usable = [a for a in _candidates(metric, sport)
+              if not ai_draft.nothing_in_basis(a, "prahy")]
+    usable.sort(key=lambda a: not (a.ai_podklady or {}).get("prahy"))     # stabilní řazení
+    return usable[:MAX_ARTICLES]
+
+
+def article_text(article, *, full: bool, basis: str = "prahy") -> tuple[str, str]:
+    """
+    Text pro model a kontrolu citací: hlavní zjištění, podklady článku (hranice nebo
+    poznatky s větami z celého textu) a celý text (uložené PDF) nebo abstrakt.
+    """
     from apps.evidence import ai_draft
 
     parts, source = [], "abstrakt"
     if article.key_finding.strip():
         parts.append(f"Hlavní zjištění (kurátor): {article.key_finding.strip()}")
+    if extra := ai_draft.basis_text(article, basis):
+        parts.append(extra)
     body = article.abstract.strip()
     if full:
         try:
@@ -177,6 +205,8 @@ def article_text(article, *, full: bool) -> tuple[str, str]:
         parts.append(body)
     if not parts:
         raise SuggestError("Článek nemá hlavní zjištění, abstrakt ani PDF s textem.")
+    if extra:
+        source = f"podklady z textu článku + {source}"
     return "\n\n".join(parts), source
 
 
@@ -213,8 +243,12 @@ def catalog_text(organization, sport=None) -> tuple[str, dict]:
 
 # --- spuštění ---------------------------------------------------------------------------------
 
-def start(*, user, article=None, metric=None, sport=None, model: str | None = None):
-    """Spustí návrhy pravidel. Na pozadí; bez LLM_BACKGROUND (testy) hned."""
+def start(*, user, article=None, metric=None, sport=None, model: str | None = None,
+          defer: bool = False):
+    """
+    Spustí návrhy pravidel. Na pozadí; bez LLM_BACKGROUND (testy) hned. S ``defer``
+    jen založí běh – spustí ho volající (stránka článku: pravidla, pak poznatky).
+    """
     from apps.reports.ai_models import default_model
 
     if not available():
@@ -224,6 +258,10 @@ def start(*, user, article=None, metric=None, sport=None, model: str | None = No
     if article is None and metric is None and sport is None:
         raise SuggestError("Vyberte ukazatel nebo sport, pro který má AI pravidla navrhnout.")
     if article is None and not topic_articles(metric, sport):
+        if _candidates(metric, sport):
+            raise SuggestError("Zařazené články k tomuto ukazateli a sportu hranici pro "
+                               "rozhodnutí neuvádějí (AI ji v jejich celém textu nenašla) – "
+                               "pravidlo z nich nevznikne.")
         raise SuggestError("K tomuto ukazateli a sportu není v knihovně žádný zařazený článek.")
     organization = user.organization
     running = RuleSuggestionRun.objects.filter(organization=organization, article=article,
@@ -234,6 +272,8 @@ def start(*, user, article=None, metric=None, sport=None, model: str | None = No
     run = RuleSuggestionRun.objects.create(organization=organization, started_by=user,
                                            article=article, metric=metric, sport=sport,
                                            model=model or default_model())
+    if defer:
+        return run
     if not settings.LLM_BACKGROUND:
         execute(run.pk)
         run.refresh_from_db()
@@ -271,9 +311,15 @@ def _run(run_pk: int) -> None:
         "organization", "started_by", "article", "metric", "sport").get(pk=run_pk)
     articles = [run.article] if run.article_id else topic_articles(run.metric, run.sport)
     catalog, lookup = catalog_text(run.organization, run.sport)
+    from apps.evidence.ai_draft import nothing_in_basis
+
     for article in articles:
         run.articles += 1
         label = str(article)
+        if nothing_in_basis(article, "prahy"):
+            run.notes.append({"clanek": label, "text": "AI při zpracování celého textu článku "
+                                                       "žádnou hranici pro rozhodnutí nenašla."})
+            continue
         try:
             text, source = article_text(article, full=run.article_id is not None)
         except SuggestError as exc:
@@ -374,16 +420,17 @@ def _numbers_outside_fields(template: str) -> list[str]:
 
 
 def _threshold_in(value: float, quote: str) -> bool:
-    from apps.catalog.threshold_ai import _number_in
+    from apps.evidence.ai_draft import threshold_in
 
-    candidates = {round(value, 6), round(value * 100, 6), round(value / 100, 6)}
-    return any(_number_in(abs(c), quote) for c in candidates if c)
+    return threshold_in(value, quote)
 
 
 def _quote_in(quote: str, text: str) -> bool:
-    from apps.catalog.threshold_ai import _norm_text
+    """Stojí věta v textu? Na rozdělení slov na konci řádku, interpunkci a diakritice nezáleží."""
+    from apps.evidence.pdf_article import norm
 
-    return _norm_text(quote) in _norm_text(text)
+    quote = norm(quote)
+    return bool(quote) and quote in norm(text)
 
 
 def _target(condition: dict) -> tuple:

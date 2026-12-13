@@ -60,7 +60,24 @@ výskoku"), "v_clanku" (jak ji nazývá článek), "jednotka" (např. "cm", "s",
 "N/kg", nebo ""), "test" (čím a jak se měřila, česky, např. "countermovement \
 jump na silové plošině"), "lepsi" ("vyssi", když je u sportovce žádoucí vyšší \
 hodnota, "nizsi", když nižší, jinak "") a "citace" (jedna věta z textu článku \
-doslova, ve které se veličina měří nebo uvádí)."""
+doslova, ve které se veličina měří nebo uvádí).
+- "prahy": seznam (nejvýš 5) HRANIC PRO ROZHODNUTÍ, které článek uvádí – hodnota \
+nebo stranový rozdíl, od kterého autoři spojují výsledek s rizikem, výkonem nebo \
+doporučením (např. „poměr pod 0,75 souvisel s vyšším rizikem zranění“). Každá je \
+objekt s klíči "velicina" (název z "mereno"), "druh" ("hodnota"; "asymetrie" – \
+rozdíl stran v %; "zmena" – změna mezi dvěma měřeními), "operator" ("<", "<=", \
+">", ">="), "prah" (číslo, jak stojí v článku), "jednotka", "vyznam" (česky \
+jednou větou, co překročení hranice znamená) a "citace" (věta z textu článku \
+doslova, ve které hranice stojí). Průměry skupin ani výsledky bez hranice sem \
+nepatří; když článek hranici neuvádí, je seznam prázdný.
+- "poznatky": seznam (nejvýš 4) poznatků, které článek svými výsledky dokládá. \
+Každý je objekt s klíči "druh" ("naroky" – schopnost souvisí s výkonem ve sportu \
+nebo ji lepší sportovci mají vyšší; "trenink" – určitý trénink schopnost zlepšil), \
+"schopnost" (česky, např. „výbušná síla dolních končetin“), "zjisteni" (česky \
+1–2 věty s čísly ze studie a s tím, kdo ve studii byl), "pro_klienta" (česky \
+jedna věta pro sportovce nebo trenéra, bez čísel a bez dávkování) a "citace" \
+(věta z textu článku doslova, která poznatek dokládá). Úvod, hypotézy ani obecná \
+tvrzení nestačí; když takový poznatek v článku není, je seznam prázdný."""
 
 PROMPT_BIBLIO = """
 - "udaje": údaje článku, jak stojí na jeho první straně – objekt s klíči \
@@ -83,7 +100,9 @@ uvádí jen průměr ± SD, nech null.
 doporučují“.
 5. Piš věcně, bez úvodních frází („Tato studie…“).
 6. Do "mereno" nepatří charakteristiky vzorku (věk, výška, hmotnost), pokud je \
-studie nevyhodnocuje jako výsledek."""
+studie nevyhodnocuje jako výsledek.
+7. Věty v "citace" u "prahy" a "poznatky" opiš z textu přesně, v jazyce článku – \
+aplikace je v textu vyhledá a hranici či poznatek bez nalezené věty zahodí."""
 
 
 def prompt(*, biblio: bool = False, abstract: bool = False) -> str:
@@ -314,7 +333,14 @@ def process(article_pk: int, model: str, text: str, source: str,
         Article.objects.filter(pk=article_pk).update(
             ai_draft=draft, ai_writing_started_at=None, ai_writing_part="")
         return draft
-    Article.objects.filter(pk=article_pk).update(ai_draft=draft, ai_writing_part=PART_CATALOG)
+    draft, basis = split_basis(draft)
+    updates = {"ai_draft": draft, "ai_writing_part": PART_CATALOG}
+    if keep := _better_basis(article_pk, basis):
+        draft = {**draft, "podklady_ponechany": keep}
+        updates["ai_draft"] = draft
+    else:
+        updates["ai_podklady"] = basis
+    Article.objects.filter(pk=article_pk).update(**updates)
     try:
         topics = write_topics(article_pk, model, draft, organization_id)
     except Exception as exc:  # krok 2 nesmí shodit výsledek kroku 1
@@ -390,6 +416,9 @@ def write(article_pk: int, model: str, text: str, source: str, *, first: str = "
     for item in draft["mereno"]:
         if item["citace"] and pdf_article.norm(item["citace"]) not in haystack:
             item["citace"] = ""
+    # Hranice a poznatky bez věty z článku (nebo hranice, která ve větě není) se zahodí.
+    draft["prahy"], draft["poznatky"], draft["podklady_zahozeno"] = verify_basis(
+        draft["prahy"], draft["poznatky"], haystack)
     if biblio:
         draft["udaje"], draft["udaje_k_overeni"] = pdf_article.verify_biblio(
             data.get("udaje") or {}, first, found_abstract)
@@ -428,6 +457,8 @@ def parse_reply(text: str, *, biblio: bool = False) -> dict:
             "velikost_vzorku": _whole(population.get("velikost_vzorku")),
         },
         "mereno": _measured(data.get("mereno")),
+        "prahy": _thresholds(data.get("prahy")),
+        "poznatky": _insights(data.get("poznatky")),
     }
     if biblio:
         out["udaje"] = _biblio(data.get("udaje"))
@@ -462,6 +493,158 @@ def _measured(items) -> list[dict]:
         if len(out) >= MAX_MEASURED:
             break
     return out
+
+
+# --- podklady pro pravidla a poznatky (hranice a poznatky z celého textu článku) ---------------
+
+MAX_THRESHOLDS = 5
+MAX_INSIGHTS = 4
+OPERATORS = ("<", "<=", ">", ">=")
+THRESHOLD_KINDS = ("hodnota", "asymetrie", "zmena")
+INSIGHT_KINDS = {"naroky": "naroky", "nároky": "naroky", "trenink": "trenink",
+                 "trénink": "trenink"}
+
+
+def _thresholds(items) -> list[dict]:
+    """Hranice pro rozhodnutí, které článek uvádí (krok 1) – jen s číslem a větou z článku."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        op = str(item.get("operator") or "").strip().replace("≤", "<=").replace("≥", ">=")
+        try:
+            value = float(str(item.get("prah")).replace(",", ".").strip())
+        except (TypeError, ValueError):
+            continue
+        quote = _text(item.get("citace"), 1200)
+        if op not in OPERATORS or not quote or value != value:     # NaN
+            continue
+        kind = _text(item.get("druh"), 20).lower().replace("ě", "e")
+        out.append({"velicina": _text(item.get("velicina") or item.get("veličina"), 120),
+                    "druh": kind if kind in THRESHOLD_KINDS else "hodnota",
+                    "operator": op, "prah": int(value) if value == int(value) else value,
+                    "jednotka": _text(item.get("jednotka"), 30),
+                    "vyznam": _text(item.get("vyznam") or item.get("význam"), 300),
+                    "citace": quote})
+        if len(out) >= MAX_THRESHOLDS:
+            break
+    return out
+
+
+def _insights(items) -> list[dict]:
+    """Poznatky, které článek svými výsledky dokládá (krok 1) – jen s větou z článku."""
+    from .insights import MAX_CLIENT, MAX_QUOTE, MAX_STATEMENT
+
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = INSIGHT_KINDS.get(_text(item.get("druh"), 20).lower())
+        quote = _text(item.get("citace"), MAX_QUOTE)
+        statement = _text(item.get("zjisteni") or item.get("zjištění"), MAX_STATEMENT)
+        client = _text(item.get("pro_klienta"), MAX_CLIENT)
+        if kind is None or not quote or not (statement or client):
+            continue
+        out.append({"druh": kind, "schopnost": _text(item.get("schopnost"), 120),
+                    "zjisteni": statement, "pro_klienta": client, "citace": quote})
+        if len(out) >= MAX_INSIGHTS:
+            break
+    return out
+
+
+def threshold_in(value: float, sentence: str) -> bool:
+    """Stojí hranice ve větě? I jako procenta nebo podíl (0,75 a 75 %)."""
+    candidates = {round(value, 6), round(value * 100, 6), round(value / 100, 6)}
+    return any(not unsupported_numbers(f"{abs(c):g}", sentence) for c in candidates if c)
+
+
+def verify_basis(thresholds: list, insights_: list, haystack: str) -> tuple[list, list, list]:
+    """
+    Hranice a poznatky ověřené proti celému textu článku (``haystack`` už prošel
+    pdf_article.norm): věta musí v textu stát (na rozdělení slov a interpunkci
+    nezáleží) a hranice v ní. Vrací (hranice, poznatky, zahozené s důvodem).
+    """
+    from .pdf_article import norm
+
+    kept_t, kept_i, dropped = [], [], []
+    for item in thresholds:
+        label = item["velicina"] or item["citace"][:80]
+        if norm(item["citace"]) not in haystack:
+            dropped.append({"co": "hranice", "text": label, "duvod": "věta v textu článku není"})
+        elif not threshold_in(float(item["prah"]), item["citace"]):
+            dropped.append({"co": "hranice", "text": label,
+                            "duvod": f"hranice {item['prah']:g} ve větě není"})
+        else:
+            kept_t.append(item)
+    for item in insights_:
+        if norm(item["citace"]) not in haystack:
+            dropped.append({"co": "poznatek", "text": item["pro_klienta"] or item["zjisteni"][:80],
+                            "duvod": "věta v textu článku není"})
+        else:
+            kept_i.append(item)
+    return kept_t, kept_i, dropped
+
+
+def split_basis(draft: dict) -> tuple[dict, dict]:
+    """Výsledek kroku 1 → (návrh do formuláře, podklady k článku)."""
+    draft = dict(draft)
+    basis = {"prahy": draft.pop("prahy", []), "poznatky": draft.pop("poznatky", []),
+             "zahozeno": draft.pop("podklady_zahozeno", []), "model": draft.get("model", ""),
+             "zdroj": draft.get("zdroj", ""), "vytvoreno": draft.get("vytvoreno", "")}
+    return draft, basis
+
+
+def _better_basis(article_pk: int, basis: dict) -> str:
+    """
+    Podklady z celého textu se nepřepíšou podklady jen z abstraktu (kurátor třeba
+    zaškrtl „jen z abstraktu“ kvůli malému kontextu). Vrací popis ponechaných, nebo "".
+    """
+    current = Article.objects.filter(pk=article_pk).values_list("ai_podklady", flat=True).first()
+    if (current and current.get("zdroj") == SOURCE_PDF and basis.get("zdroj") != SOURCE_PDF
+            and (current.get("prahy") or current.get("poznatky"))):
+        return current.get("vytvoreno") or "ano"
+    return ""
+
+
+def basis_text(article, part: str) -> str:
+    """
+    Podklady článku pro model, který navrhuje pravidla (``part="prahy"``) nebo poznatky
+    (``part="poznatky"``): co AI vypsala z textu článku, s doslovnými větami.
+    """
+    basis = article.ai_podklady or {}
+    # podklady mohou přijít i s katalogem z jiné verze – bez věty z článku se nepoužijí
+    items = [i for i in (basis.get(part) or []) if isinstance(i, dict) and i.get("citace")]
+    if not items:
+        return ""
+    whole = basis.get("zdroj") == SOURCE_PDF
+    origin = "z celého textu článku" if whole else "z abstraktu"
+    if part == "prahy":
+        lines = [f"HRANICE Z ČLÁNKU (vypsala je AI {origin}; věty jsou z článku doslova):"]
+        for t in items:
+            unit = f" {t['jednotka']}" if t.get("jednotka") else ""
+            kind = "" if t.get("druh", "hodnota") == "hodnota" else f" ({t['druh']})"
+            lines.append(f"- {t.get('velicina') or 'veličina'}{kind} {t.get('operator', '')} "
+                         f"{t.get('prah', '')}{unit}"
+                         + (f" – {t['vyznam']}" if t.get("vyznam") else ""))
+            lines.append(f"  Věta: {t['citace']}")
+    else:
+        lines = [f"POZNATKY Z ČLÁNKU (vypsala je AI {origin}; věty jsou z článku doslova):"]
+        for i in items:
+            kind = "co ve sportu rozhoduje" if i.get("druh") == "naroky" else "co funguje v tréninku"
+            lines.append(f"- {kind}: {i.get('schopnost') or 'schopnost'} – "
+                         f"{i.get('zjisteni') or i.get('pro_klienta')}")
+            lines.append(f"  Věta: {i['citace']}")
+    return "\n".join(lines)
+
+
+def nothing_in_basis(article, part: str) -> bool:
+    """
+    AI při zpracování CELÉHO textu v článku hranici (poznatek) nenašla a PDF v aplikaci
+    uložené není – návrh z abstraktu by nic nového nepřinesl.
+    """
+    basis = article.ai_podklady or {}
+    return bool(basis) and basis.get("zdroj") == SOURCE_PDF and not basis.get(part) \
+        and not article.pdf
 
 
 def _biblio(data) -> dict:

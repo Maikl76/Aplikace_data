@@ -1,9 +1,11 @@
 """
 Návrhy poznatků z článků pomocí jazykového modelu.
 
-Model z textu článku (hlavní zjištění, abstrakt nebo text PDF) navrhne nejvýš čtyři
-poznatky dvou druhů – co ve sportu rozhoduje a co funguje v tréninku – každý s doslovnou
-větou z článku. Aplikace návrh **zkontroluje v kódu** (schopnost a sport ze seznamu,
+Model z textu článku (hlavní zjištění, poznatky z podkladů článku, abstrakt nebo text
+PDF) navrhne nejvýš čtyři poznatky dvou druhů – co ve sportu rozhoduje a co funguje
+v tréninku – každý s doslovnou větou z článku. Podklady (Article.ai_podklady) vypsala AI
+při zpracování článku z celého textu, s větou ověřenou proti textu – PDF proto nemusí
+být v aplikaci uložené. Aplikace návrh **zkontroluje v kódu** (schopnost a sport ze seznamu,
 věta opravdu v textu, nic zdvojeného ani dřív zamítnutého) a uloží ho jako **návrh**:
 do zpráv jde až po schválení metodikem sportu (apps.evidence.insights).
 
@@ -58,6 +60,8 @@ kolikrát týdně.
 7. Neslibuj výsledek a nepiš diagnózy. Kde měla studie malý vzorek nebo jinou \
 populaci, formuluj opatrně.
 8. Nejvýš čtyři poznatky.
+9. Když text obsahuje POZNATKY Z ČLÁNKU, vycházej hlavně z nich – vypsala je AI \
+z celého textu článku. Citaci pak opiš z řádku „Věta“ přesně, jak tam stojí.
 
 Odpověz POUZE objektem JSON v tomto tvaru:
 {"poznatky": [{"druh": "naroky|trenink", "schopnost": "kód", "sport": "kód nebo prázdné",
@@ -98,9 +102,17 @@ def recent_runs(organization, limit=3) -> list:
 
 
 def waiting_articles(sport) -> list[Article]:
-    """Zařazené články sportu, ze kterých ještě žádný poznatek není."""
-    return list(Article.objects.filter(status=Article.Status.APPROVED, sports=sport)
-                .filter(insights__isnull=True).distinct().order_by("-year", "title"))
+    """
+    Zařazené články sportu, ze kterých ještě žádný poznatek není – nejdřív ty s poznatky
+    v podkladech; bez těch, ve kterých AI v celém textu poznatek nenašla.
+    """
+    from .ai_draft import nothing_in_basis
+
+    articles = [a for a in Article.objects.filter(status=Article.Status.APPROVED, sports=sport)
+                .filter(insights__isnull=True).distinct().order_by("-year", "title")
+                if not nothing_in_basis(a, "poznatky")]
+    articles.sort(key=lambda a: not (a.ai_podklady or {}).get("poznatky"))
+    return articles
 
 
 def catalog_text(organization, sport=None) -> tuple[str, dict]:
@@ -118,8 +130,11 @@ def catalog_text(organization, sport=None) -> tuple[str, dict]:
     return "\n".join(lines), {"abilities": abilities, "sports": sports}
 
 
-def start(*, user, article=None, sport=None, model: str | None = None):
-    """Spustí návrhy poznatků: z jednoho článku, nebo z článků sportu bez poznatků."""
+def start(*, user, article=None, sport=None, model: str | None = None, defer: bool = False):
+    """
+    Spustí návrhy poznatků: z jednoho článku, nebo z článků sportu bez poznatků. S ``defer``
+    jen založí běh – spustí ho volající (stránka článku: pravidla, pak poznatky).
+    """
     from apps.reports.ai_models import default_model
 
     if not available():
@@ -129,8 +144,8 @@ def start(*, user, article=None, sport=None, model: str | None = None):
     if article is None and sport is None:
         raise SuggestError("Vyberte sport, z jehož článků má AI poznatky navrhnout.")
     if article is None and not waiting_articles(sport):
-        raise SuggestError(f"Všechny zařazené články pro {sport.phrase} už poznatky mají "
-                           "(nebo žádný zařazený článek není).")
+        raise SuggestError(f"Všechny zařazené články pro {sport.phrase} už poznatky mají, "
+                           "nebo v nich AI poznatek nenašla (nebo žádný zařazený článek není).")
     organization = user.organization
     running = InsightRun.objects.filter(organization=organization, article=article, sport=sport,
                                         status=InsightRun.Status.RUNNING)
@@ -138,6 +153,8 @@ def start(*, user, article=None, sport=None, model: str | None = None):
         raise SuggestError("Návrh poznatků pro tento článek nebo sport už běží.")
     run = InsightRun.objects.create(organization=organization, started_by=user, article=article,
                                     sport=sport, model=model or default_model())
+    if defer:
+        return run
     if not settings.LLM_BACKGROUND:
         execute(run.pk)
         run.refresh_from_db()
@@ -171,7 +188,7 @@ def _run(run_pk: int) -> None:
     from apps.reports import llm
     from apps.rules import ai as rules_ai
 
-    from .ai_draft import DraftError, _json_value
+    from .ai_draft import DraftError, _json_value, nothing_in_basis
 
     run = InsightRun.objects.select_related("organization", "started_by", "article",
                                             "sport").get(pk=run_pk)
@@ -180,8 +197,12 @@ def _run(run_pk: int) -> None:
     for article in articles:
         run.articles += 1
         label = str(article)
+        if nothing_in_basis(article, "poznatky"):
+            run.notes.append({"clanek": label, "text": "AI při zpracování celého textu článku "
+                                                       "žádný poznatek nenašla."})
+            continue
         try:
-            text, source = rules_ai.article_text(article, full=True)
+            text, source = rules_ai.article_text(article, full=True, basis="poznatky")
         except rules_ai.SuggestError as exc:
             run.notes.append({"clanek": label, "text": str(exc)})
             continue

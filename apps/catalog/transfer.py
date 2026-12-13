@@ -752,8 +752,11 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
     for item in data.get("clanky", []):
         key = _article_key(Article(**{k: item.get(k) for k in ("doi", "pmid", "title",
                                                                   "year")}))
-        article = imp.upsert("články", Article, key,
-                             _data_fields(item, *key, "metriky", "testy", "sporty"))
+        fields = _data_fields(item, *key, "metriky", "testy", "sporty")
+        if not fields.get("ai_podklady"):
+            # soubor bez podkladů (nebo ze starší verze) podklady článku nesmaže
+            fields.pop("ai_podklady", None)
+        article = imp.upsert("články", Article, key, fields)
         changed = False
         if "metriky" in item:
             changed |= _set_related(article.metrics,
