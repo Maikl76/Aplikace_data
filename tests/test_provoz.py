@@ -127,6 +127,43 @@ def test_stranka_provoz_a_prikaz_udrzba(org):
     assert len(mail.outbox) == 2 and "odeslán (1 adres)" in out.getvalue()
 
 
+def test_server_s_postgresql_hlida_denni_zalohy_hlidace(org, settings, tmp_path, monkeypatch):
+    """Na serveru v laboratoři zálohuje PostgreSQL hlídač; aplikace hlídá, že je záloha čerstvá."""
+    import os
+    import time
+
+    assert maintenance.server_backups() is None                    # mimo server se nic nehlídá
+    root = tmp_path / "FTVS-server"
+    (root / "zalohy").mkdir(parents=True)
+    settings.ENV_FILE = str(root / "server.env")
+    monkeypatch.setattr(maintenance, "_sqlite", lambda: False)
+    _, admin = _user(org, Role.ADMIN, "spravce", "spravce@example.cz")
+
+    info = maintenance.status(org)
+    assert info["backup"]["server"]["count"] == 0 and not info["backup"]["ok"]
+    assert any("Denní záloha databáze ještě neproběhla" in w for w in info["warnings"])
+    page = admin.get(reverse("operations")).content.decode()
+    assert "data-zaloha-serveru" in page and "Naposledy: <strong>nikdy</strong>" in page
+
+    old = root / "zalohy" / "20260101-020000-denni.dump"
+    old.write_bytes(b"PGDMP")
+    stale = time.time() - 5 * 86400
+    os.utime(old, (stale, stale))
+    (root / "zalohy" / "20260101-090000-pred-aktualizaci.dump").write_bytes(b"PGDMP")  # nepočítá se
+    info = maintenance.status(org)
+    assert info["backup"]["server"]["count"] == 1 and info["backup"]["server"]["age_days"] == 5
+    assert any("stará 5 dní" in w and "hlidac.log" in w for w in info["warnings"])
+
+    (root / "zalohy" / "20260106-020000-denni.dump").write_bytes(b"PGDMP")
+    info = maintenance.status(org)
+    assert info["backup"]["ok"] and info["backup"]["server"]["age_text"] == "dnes"
+    assert not [w for w in info["warnings"] if "záloha databáze" in w.lower()]
+    page = admin.get(reverse("operations")).content.decode()
+    assert "denních záloh je tam 2" in page and str(root / "zalohy") in page
+    _, body = maintenance.status_message(org, info)
+    assert "Záloha databáze (hlídač serveru): naposledy" in body and "denních záloh ve složce: 2" in body
+
+
 def test_prehled_spusti_udrzbu_jako_pojistku(org, settings):
     _, lab = _user(org, Role.LAB, "laborant")
     lab.get(reverse("dashboard"))

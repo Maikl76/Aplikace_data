@@ -2,7 +2,9 @@
 Denní údržba pracoviště.
 
 Jednou denně: záloha (jen SQLite – laboratorní počítač, PythonAnywhere;
-server zálohuje deploy/backup.sh), úklid starých nedokončených importů,
+PostgreSQL na serveru v laboratoři zálohuje hlídač serveru a tady se jen
+hlídá, že záloha je čerstvá; linuxový server zálohuje deploy/backup.sh),
+úklid starých nedokončených importů,
 připomínky dalšího měření a v nastavený den v týdnu e-mail správci se
 stavem pracoviště (zálohy, místo na disku, co čeká, chyby, model).
 
@@ -168,7 +170,7 @@ def status(organization, *, today=None) -> dict:
     org = organization
     warnings = []
 
-    sqlite = connection.vendor == "sqlite"
+    sqlite = _sqlite()
     backup_age = ((today - timezone.localtime(org.backup_at).date()).days
                   if org.backup_at else None)
     backup_ok = (not sqlite) or (backup_age is not None and backup_age <= BACKUP_MAX_AGE_DAYS)
@@ -176,6 +178,17 @@ def status(organization, *, today=None) -> dict:
         warnings.append("Denní záloha ještě neproběhla.")
     elif sqlite and not backup_ok:
         warnings.append(f"Poslední záloha je stará {backup_age} dní.")
+    server = None if sqlite else server_backups()
+    if server is not None:                 # server v laboratoři: zálohuje hlídač serveru
+        age = (today - timezone.localtime(server["at"]).date()).days if server["at"] else None
+        backup_ok = age is not None and age <= BACKUP_MAX_AGE_DAYS
+        server.update(age_days=age, age_text=age_text(age), ok=backup_ok)
+        if age is None:
+            warnings.append("Denní záloha databáze ještě neproběhla – dělá ji hlídač serveru, "
+                            "důvod je v souboru protokoly/hlidac.log ve složce serveru.")
+        elif not backup_ok:
+            warnings.append(f"Poslední záloha databáze je stará {age} dní – důvod je v souboru "
+                            "protokoly/hlidac.log ve složce serveru.")
     backup_failed = (org.maintenance_log or {}).get("zaloha", {}).get("ok") is False
     if backup_failed:
         warnings.append("Poslední záloha selhala: "
@@ -252,7 +265,8 @@ def status(organization, *, today=None) -> dict:
         "week_text": week_text, "waiting_text": waiting_text,
         "backup_age_text": age_text(backup_age), "maintenance_age_text": age_text(maintenance_age),
         "backup": {"at": org.backup_at, "note": org.backup_note, "age_days": backup_age,
-                   "ok": backup_ok, "dir": str(daily_backup_dir()), "failed": backup_failed},
+                   "ok": backup_ok, "dir": str(daily_backup_dir()), "failed": backup_failed,
+                   "server": server},
         "disk": disk,
         "maintenance": {"at": org.maintenance_at, "log": org.maintenance_log or {},
                         "age_days": maintenance_age},
@@ -262,6 +276,29 @@ def status(organization, *, today=None) -> dict:
                         "last": org.status_mailed_on, "recipients": admins(org)},
         "warnings": warnings,
     }
+
+
+def _sqlite() -> bool:
+    return connection.vendor == "sqlite"
+
+
+def server_backups() -> dict | None:
+    """
+    Denní zálohy PostgreSQL na serveru v laboratoři (dělá je hlídač, server/sprava.py):
+    kdy vznikla poslední a kolik jich je. None tam, kde aplikace jako server neběží.
+    """
+    from datetime import datetime
+
+    if not settings.ENV_FILE:
+        return None
+    folder = Path(settings.ENV_FILE).parent / "zalohy"
+    try:
+        files = sorted(folder.glob("*-denni.dump")) if folder.is_dir() else []
+        at = (datetime.fromtimestamp(files[-1].stat().st_mtime,
+                                     tz=timezone.get_current_timezone()) if files else None)
+    except OSError:
+        files, at = [], None
+    return {"dir": str(folder), "count": len(files), "at": at}
 
 
 def age_text(days) -> str:
@@ -293,6 +330,9 @@ def status_message(organization, info: dict, *, base_url: str = "") -> tuple[str
     if info["sqlite"]:
         lines.append(f"Záloha: naposledy {_when(b['at'])}"
                      + (f" – {b['note']}" if b["note"] else "") + ".")
+    elif b.get("server") is not None:
+        lines.append(f"Záloha databáze (hlídač serveru): naposledy {_when(b['server']['at'])}, "
+                     f"denních záloh ve složce: {b['server']['count']}.")
     else:
         lines.append("Záloha: databáze běží na serveru, zálohuje ji deploy/backup.sh.")
     if d["free_gb"] is not None:

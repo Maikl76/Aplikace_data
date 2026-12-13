@@ -154,10 +154,15 @@ def test_komentar_diagnostika_je_v_doporucenich(lab):
     assert html.index("5. Doporučení") < html.index("Pokračovat v současném tréninku.")
 
 
-def test_vydana_zprava_se_uz_neprepocitava(lab):
+def test_vydana_zprava_se_uz_neprepocitava(lab, monkeypatch):
+    from django.utils import timezone
+
     session = mereni(lab, date(2026, 3, 1), [41.0])
     report = services.release(services.build_draft(session, user=lab["user"]),
                               user=lab["user"])
+    # doložka zprávy nese čas vytvoření – obě vykreslení ho musí mít stejný i přes hranici minuty
+    moment = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: moment)
     pred = services.render_html(report)
     assert "41,0" in pred
 

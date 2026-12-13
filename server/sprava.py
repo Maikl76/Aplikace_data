@@ -37,6 +37,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -234,6 +235,7 @@ class Supervisor:
         self.started = dt.datetime.now().isoformat(timespec="seconds")
         self._backed_up = ""
         self._backup_retry = 0.0
+        self._backup_thread = None
 
     def _start(self, proc: Process) -> None:
         self.server.logs.mkdir(parents=True, exist_ok=True)
@@ -262,6 +264,17 @@ class Supervisor:
         temporary.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
         os.replace(temporary, self.server.state_file)
 
+    def say(self, text: str) -> None:
+        """Hlášení hlídače: do okna a vždy i do protokoly/hlidac.log (bez okna by zmizelo)."""
+        now = dt.datetime.now()
+        self.out(f"{now:%H:%M:%S} {text}")
+        try:
+            self.server.logs.mkdir(parents=True, exist_ok=True)
+            with open(self.server.logs / "hlidac.log", "a", encoding="utf-8") as log:
+                log.write(f"{now:%Y-%m-%d %H:%M:%S} {text}\n")
+        except OSError:
+            pass                      # protokol je pomůcka – hlídače kvůli němu nezastavit
+
     def daily_backup(self) -> None:
         """
         Jednou denně záloha databáze PostgreSQL do zalohy/ (posledních 14). Databázi SQLite
@@ -277,16 +290,25 @@ class Supervisor:
             return
         try:
             saved = backup(self.server, "denni")
-        except ServerError as exc:
+            self.say(f"denní záloha: {saved.name}")
+            old = sorted(self.server.backups.glob("*-denni.dump"))[:-KEEP_DAILY]
+            for path in old:
+                path.unlink(missing_ok=True)
+                Path(str(path)[:-len(".dump")] + "-server.env").unlink(missing_ok=True)
+        except Exception as exc:      # záloha nesmí hlídače shodit, ať selže čímkoli
             self._backed_up, self._backup_retry = "", time.time() + BACKUP_RETRY_SECONDS
-            self.out(f"{dt.datetime.now():%H:%M:%S} denní záloha se nepovedla (další pokus "
-                     f"za hodinu): {exc}")
+            self.say(f"denní záloha se nepovedla (další pokus za hodinu): {exc}")
+
+    def backup_in_background(self) -> None:
+        """Denní záloha běží ve vlastním vlákně – hlídání procesů na ni nečeká."""
+        if self._backup_thread is not None and self._backup_thread.is_alive():
             return
-        self.out(f"{dt.datetime.now():%H:%M:%S} denní záloha: {saved.name}")
-        old = sorted(self.server.backups.glob("*-denni.dump"))[:-KEEP_DAILY]
-        for path in old:
-            path.unlink(missing_ok=True)
-            Path(str(path)[:-len(".dump")] + "-server.env").unlink(missing_ok=True)
+        if (self._backed_up == dt.date.today().strftime("%Y%m%d")
+                or time.time() < self._backup_retry):
+            return                    # dnes hotovo nebo se čeká na další pokus
+        self._backup_thread = threading.Thread(target=self.daily_backup, daemon=True,
+                                               name="denni-zaloha")
+        self._backup_thread.start()
 
     def stop_all(self) -> None:
         for proc in self.procs:
@@ -310,6 +332,8 @@ class Supervisor:
                 except ValueError:      # mimo hlavní vlákno (testy)
                     pass
         begun = time.time()
+        self.say(f"hlídač spuštěn, verze {self.version}: "
+                 + (", ".join(proc.name for proc in self.procs) or "bez procesů"))
         try:
             for proc in self.procs:
                 self._start(proc)
@@ -324,19 +348,19 @@ class Supervisor:
                     if proc.next_start == 0.0:      # právě spadl: naplánovat nový start
                         proc.restarts += 1
                         proc.next_start = now + min(60, 2 ** min(proc.restarts, 6))
-                        self.out(f"{dt.datetime.now():%H:%M:%S} {proc.name} skončil – "
-                                 f"znovu za {int(proc.next_start - now)} s "
-                                 f"(viz protokoly/{proc.name}.log)")
+                        self.say(f"{proc.name} skončil – znovu za "
+                                 f"{int(proc.next_start - now)} s (viz protokoly/{proc.name}.log)")
                     elif now >= proc.next_start:
                         proc.next_start = 0.0
                         self._start(proc)
                 self.write_state()
-                self.daily_backup()
+                self.backup_in_background()
                 time.sleep(poll)
         finally:
             self.stop_all()
             self.write_state(running=False)
             self.server.stop_flag.unlink(missing_ok=True)
+            self.say("hlídač zastaven")
 
 
 def read_state(server: Server) -> dict:
@@ -383,8 +407,9 @@ def start_detached(server: Server, out=print) -> None:
               if WINDOWS else {"start_new_session": True})
     server.logs.mkdir(parents=True, exist_ok=True)
     with open(server.logs / "hlidac.log", "a", encoding="utf-8") as log:
+        # hlídač si do protokolu zapisuje sám (Supervisor.say); sem jdou jen jeho chyby
         subprocess.Popen([sys.executable, str(script), "--slozka", str(server.root), "spustit"],
-                         stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kwargs)
+                         stdout=subprocess.DEVNULL, stderr=log, stdin=subprocess.DEVNULL, **kwargs)
 
 
 def health_url(server: Server) -> str:
@@ -450,7 +475,7 @@ def _pg(url: str) -> tuple[dict, list[str], str]:
     parts = urlsplit(url)
     env = dict(os.environ, PGPASSWORD=unquote(parts.password or ""))
     args = ["-h", parts.hostname or "127.0.0.1", "-p", str(parts.port or 5432),
-            "-U", unquote(parts.username or "")]
+            "-U", unquote(parts.username or ""), "-w"]     # -w: na heslo se nikdy neptat
     return env, args, parts.path.lstrip("/")
 
 
@@ -470,10 +495,13 @@ def backup(server: Server, label: str = "zaloha", run=subprocess.run) -> Path:
     elif url.startswith("postgres"):
         env, args, name = _pg(url)
         target = base.with_suffix(".dump")
-        done = run([pg_tool(server, "pg_dump"), *args, "-Fc", "-f", str(target), name],
+        partial = Path(str(target) + ".cast")     # nedokončená záloha se za zálohu nepočítá
+        done = run([pg_tool(server, "pg_dump"), *args, "-Fc", "-f", str(partial), name],
                    env=env, capture_output=True, text=True)
         if done.returncode != 0:
+            partial.unlink(missing_ok=True)
             raise ServerError("Záloha databáze se nepovedla: " + (done.stderr or "").strip()[-400:])
+        os.replace(partial, target)
     else:
         raise ServerError("V server.env chybí DATABASE_URL – nevím, kterou databázi zálohovat.")
     if server.env_file.exists():

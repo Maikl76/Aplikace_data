@@ -14,6 +14,7 @@ from datetime import date
 
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.models import AuditLog, Role, User
 from apps.reports import blocks, services
@@ -73,9 +74,12 @@ def _entry(composition, key):
     return next(e for e in composition if e["blok"] == key)
 
 
-def test_vychozi_skladba_je_dosavadni_podoba(lab):  # noqa: F811
+def test_vychozi_skladba_je_dosavadni_podoba(lab, monkeypatch):  # noqa: F811
     report = _draft(lab)
     assert [e["blok"] for e in report.composition] == list(blocks.DEFAULTS[blocks.TESTING])
+    # doložka zprávy nese čas vytvoření – obě vykreslení ho musí mít stejný i přes hranici minuty
+    moment = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: moment)
     html = services.render_html(report)
     assert _headings(html) == ["1. Souhrn", "2. Výsledky testů", "3. Vývoj v čase",
                                "4. Postava a stranové rozdíly", "5. Nálezy", "6. Doporučení"]

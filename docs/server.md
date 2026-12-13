@@ -152,7 +152,7 @@ Postup:
 | `aktualni.txt`, `predchozi.txt` | která verze běží a ke které se jde vrátit |
 | `data\` | nahrané soubory (a databáze, pokud běží na SQLite) |
 | `zalohy\` | záloha před každou aktualizací a denní zálohy |
-| `protokoly\` | výpisy procesů: `vnitrni.log`, `vnejsi.log`, `udrzba.log`, `stav.json` |
+| `protokoly\` | výpisy procesů: `vnitrni.log`, `vnejsi.log`, `udrzba.log`, `stav.json`; `hlidac.log` – kdy hlídač startoval, který proces spadl, jak dopadla denní záloha |
 | `spustit-server.bat`, `zastavit-server.bat`, `stav-serveru.bat` | spuštění v okně, zastavení, co běží |
 | `aktualizovat-server.bat`, `vratit-verzi.bat`, `zalohovat-server.bat` | nová verze z balíčku, návrat, záloha |
 | `zapnout-samocinne-spousteni.bat`, `vypnout-samocinne-spousteni.bat` | spouštění po zapnutí počítače (jako správce) |
@@ -163,8 +163,13 @@ jména ani genetické výsledky.
 **Zálohy.** Databázi PostgreSQL zálohuje hlídač jednou denně do `zalohy\` (nechává
 posledních 14) a před každou aktualizací zvlášť; databázi SQLite zálohuje denní údržba
 aplikace. Záloha na vyžádání: `zalohovat-server.bat`. Složku `zalohy` kopírujte i mimo
-server – na síťový disk nebo jiný stroj. Stav je vidět v aplikaci v *Nastavení → Provoz
-a zálohy*, kde je i přehled, kolik účtů má nastavený kód z telefonu.
+server – na síťový disk nebo jiný stroj.
+
+Jestli zálohy opravdu vznikají, je vidět v aplikaci: *Nastavení → Provoz a zálohy* ukazuje,
+kdy vznikla poslední denní záloha a kolik jich je, a když je poslední starší než dva dny,
+objeví se tam (a v týdenním e‑mailu správci) upozornění. Nepovedenou zálohu zkusí hlídač za
+hodinu znovu a důvod zapíše do `protokoly\hlidac.log`; server kvůli ní běžet nepřestane.
+Na téže stránce je i přehled, kolik účtů má nastavený kód z telefonu.
 
 ### Zapnutí vnějšího vchodu
 

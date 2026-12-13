@@ -40,7 +40,7 @@ def test_adresa_databaze(tmp_path):
     assert sprava.sqlite_path("postgres://ftvs:x@127.0.0.1:5432/ftvs") is None
     env, args, name = sprava._pg("postgres://ftvs:he%40slo@db.example:5433/ftvs")
     assert env["PGPASSWORD"] == "he@slo" and name == "ftvs"
-    assert args == ["-h", "db.example", "-p", "5433", "-U", "ftvs"]
+    assert args == ["-h", "db.example", "-p", "5433", "-U", "ftvs", "-w"]   # na heslo se neptá
 
 
 # --- co má běžet ----------------------------------------------------------------------------
@@ -168,6 +168,10 @@ def test_hlidac_spusti_hlida_a_zastavi(tmp_path):
     assert steady.handle.poll() is not None, pid           # děti hlídač ukončil
     assert (tmp_path / "protokoly" / "stale.log").exists()
     assert sprava.stop(server, out=notes.append) is False  # podruhé už nic neběží
+    # hlídač si píše vlastní protokol – pod naplánovanou úlohou není okno, kde by to bylo vidět
+    log = (tmp_path / "protokoly" / "hlidac.log").read_text(encoding="utf-8")
+    assert "hlídač spuštěn, verze v1: stale, pada" in log and "pada skončil" in log
+    assert log.rstrip().endswith("hlídač zastaven")
 
 
 def test_hlidac_zalohuje_postgresql_jednou_denne(tmp_path, monkeypatch):
@@ -227,6 +231,68 @@ def test_nepovedenou_denni_zalohu_zkusi_hlidac_znovu(tmp_path, monkeypatch):
     assert attempts == ["denni", "denni"] and "denní záloha: " in notes[-1]
     supervisor.daily_backup()                                      # povedená se ten den neopakuje
     assert len(attempts) == 2
+
+
+def test_denni_zaloha_hlidace_nikdy_neshodi_a_nezdrzi(tmp_path, monkeypatch):
+    """Záloha běží ve vlastním vlákně; ať selže čímkoli, hlídač procesů běží dál."""
+    import threading
+
+    server = _server(tmp_path, DATABASE_URL="postgres://ftvs:x@127.0.0.1:5432/ftvs")
+    server.backups.mkdir(parents=True)
+    gate, calls = threading.Event(), []
+
+    def slow_and_broken(srv, label="zaloha", run=None):
+        calls.append(label)
+        gate.wait(5)                                              # záloha trvá…
+        raise PermissionError("do složky zalohy nejde zapisovat")  # …a selže nečekaně
+
+    monkeypatch.setattr(sprava, "backup", slow_and_broken)
+    notes = []
+    supervisor = sprava.Supervisor(server, [], "v1", out=notes.append)
+    supervisor.backup_in_background()                             # nečeká na dokončení
+    thread = supervisor._backup_thread
+    assert thread is not None and thread.is_alive() and thread.daemon
+    supervisor.backup_in_background()                             # druhá se vedle první nespustí
+    assert supervisor._backup_thread is thread
+    gate.set()
+    thread.join(5)
+    assert not thread.is_alive() and calls == ["denni"]
+    assert "nepovedla" in notes[-1] and "nejde zapisovat" in notes[-1]
+    supervisor.backup_in_background()                             # další pokus až za hodinu
+    assert supervisor._backup_thread is thread and calls == ["denni"]
+    # celý hlídač s takovou zálohou doběhne v klidu
+    supervisor = sprava.Supervisor(server, [], "v1", out=notes.append)
+    supervisor.run(poll=0.05, max_seconds=0.3)
+    assert calls == ["denni", "denni"]
+
+
+def test_nedokoncena_zaloha_postgresql_se_za_zalohu_nepocita(tmp_path, monkeypatch):
+    server = _server(tmp_path, DATABASE_URL="postgres://ftvs:x@127.0.0.1:5432/ftvs")
+    monkeypatch.setattr(sprava, "pg_tool", lambda srv, name: name)
+    seen = []
+
+    class Done:
+        def __init__(self, code, stderr=""):
+            self.returncode, self.stderr = code, stderr
+
+    def dump(command, **kwargs):
+        target = Path(command[command.index("-f") + 1])
+        seen.append(target.name)
+        target.write_text("záloha")
+        return Done(0)
+
+    saved = sprava.backup(server, "denni", run=dump)
+    assert saved.suffix == ".dump" and saved.read_text() == "záloha"
+    assert seen[0].endswith(".dump.cast") and not list(server.backups.glob("*.cast"))
+
+    def broken(command, **kwargs):
+        Path(command[command.index("-f") + 1]).write_text("půlka")
+        return Done(1, "connection refused")
+
+    with pytest.raises(sprava.ServerError, match="connection refused"):
+        sprava.backup(server, "denni", run=broken)
+    assert len(list(server.backups.glob("*.dump"))) == 1          # jen ta povedená
+    assert not list(server.backups.glob("*.cast"))
 
 
 # --- balíček verze --------------------------------------------------------------------------
