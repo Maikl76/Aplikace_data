@@ -6,6 +6,7 @@ Pustí vedle sebe dvě kopie aplikace nad stejnou místní databází:
     http://localhost:8000   vnitřní vchod – celá aplikace, jako v laboratoři
     http://localhost:8001   vnější vchod – jen nastavení, přihlášení heslem a kódem z telefonu
 
+Aplikace spuštěná přes spustit.bat musí být zavřená (používá stejnou adresu).
 Postup zkoušky: 1) ve vnitřním vchodu se přihlaste a v Můj účet → Kód z telefonu si kód
 nastavte, 2) ve vnějším vchodu se přihlaste heslem a kódem – uvidíte jen nastavení a adresy
 se sportovci odmítne. Nic se neinstaluje ani nemění; po zavření okna je vše jako dřív.
@@ -23,6 +24,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INNER, OUTER = 8000, 8001
+BUSY = 2          # návratový kód: adresa je obsazená (dávka pak jen počká na klávesu)
+
+
+def busy(port: int, host: str = "127.0.0.1") -> bool:
+    """Poslouchá už na adrese něco? Nejčastěji aplikace spuštěná přes spustit.bat."""
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.settimeout(0.5)
+        return probe.connect_ex((host, port)) == 0
 
 
 def commands(host: str, inner: int = INNER, outer: int = OUTER) -> list[tuple[str, list[str], dict]]:
@@ -47,6 +58,15 @@ def main(argv=None) -> int:
     parser.add_argument("--bez-prohlizece", action="store_true")
     args = parser.parse_args(argv)
     host = "0.0.0.0" if args.sit else "127.0.0.1"
+    taken = [port for port in (INNER, OUTER) if busy(port)]
+    if taken:
+        print("\n" + "=" * 72)
+        addresses = " a ".join(f"http://localhost:{port}" for port in taken)
+        print(f"  Zkouška se nespustila: adresa {addresses} je obsazená.")
+        print("  Nejspíš ještě běží aplikace spuštěná přes spustit.bat. Zavřete její okno")
+        print("  a spusťte vyzkouset-vchody.bat znovu.")
+        print("=" * 72 + "\n", flush=True)
+        return BUSY
     running = []
     try:
         for label, command, env in commands(host):

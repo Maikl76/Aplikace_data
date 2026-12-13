@@ -87,3 +87,18 @@ def test_zacatek_az_po_git_pull_se_nemeni(name):
     assert hashlib.sha256(prefix).hexdigest()[:16] == FROZEN[name], (
         f"{name}: řádky až po git pull nemeňte – soubor, který git pull za běhu přepíše, "
         "by cmd četl od staré pozice. Nové příkazy patří až za git pull.")
+
+
+def test_zkouska_vchodu_necha_okno_otevrene_kdyz_je_adresa_obsazena():
+    """Kód 2 ze server/zkouska.py = adresa obsazená: okno počká na klávesu, ať je důvod vidět."""
+    text = (ROOT / "vyzkouset-vchody.bat").read_bytes().decode("ascii")
+    lines = [line.strip() for line in text.split("\r\n")]
+    run = lines.index("python server\\zkouska.py %VCHODY_SIT%")
+    after = [line for line in lines[run + 1:] if line and not line.startswith("rem ")]
+    assert after[:3] == ["if errorlevel 2 goto obsazeno", "if errorlevel 1 goto chyba", "exit /b 0"]
+    label = lines.index(":obsazeno")
+    assert lines[label + 1] == "pause" and lines[label + 2] == "exit /b 1"
+    from server import zkouska
+
+    assert zkouska.BUSY == 2
+

@@ -439,6 +439,25 @@ def test_zkouska_pusti_vnitrni_i_vnejsi_vchod():
     assert outer_env["OUTER_ENTRANCE"] == "True" and outer_env["DJANGO_DEBUG"] == "False"
 
 
+def test_zkouska_pozna_obsazenou_adresu(monkeypatch, capsys):
+    """Běžící aplikace ze spustit.bat drží adresu 8000 – zkouška to řekne a nic nespustí."""
+    import socket
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        port = listener.getsockname()[1]
+        assert zkouska.busy(port)
+    assert not zkouska.busy(port)                                # po zavření je adresa volná
+    started = []
+    monkeypatch.setattr(zkouska, "busy", lambda port, host="127.0.0.1": port == zkouska.INNER)
+    monkeypatch.setattr(zkouska.subprocess, "Popen", lambda *a, **k: started.append(a))
+    assert zkouska.main(["--bez-prohlizece"]) == zkouska.BUSY
+    out = capsys.readouterr().out
+    assert "http://localhost:8000 je obsazená" in out and "spustit.bat" in out
+    assert "8001" not in out and started == []
+
+
 def test_prikazy_pro_zalozeni_databaze():
     from server import databaze
 

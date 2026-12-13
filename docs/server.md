@@ -83,8 +83,10 @@ Microsoft Authenticator, Aegis – zdarma, fungují bez internetu). Mění se ka
 
 ## Vyzkoušení bez serveru
 
-**Na vlastním počítači.** Po `spustit.bat` (stáhne novou verzi) spusťte
-`vyzkouset-vchody.bat`. Pustí vedle sebe oba vchody nad vaší místní databází:
+**Na vlastním počítači.** Spusťte `spustit.bat` (stáhne novou verzi), **okno aplikace pak
+zavřete** a spusťte `vyzkouset-vchody.bat`. Pustí vedle sebe oba vchody nad vaší místní
+databází (používá stejnou adresu jako `spustit.bat`, proto nemohou běžet zároveň – kdyby
+aplikace ještě běžela, zkouška to napíše):
 
 - `http://localhost:8000` – vnitřní vchod: přihlaste se a v *Můj účet → Kód z telefonu* si
   kód nastavte,

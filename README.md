@@ -64,7 +64,7 @@ aplikace poběží i v ostrém nasazení. Reálná data sem nepatří.
 | `ulozit-katalog.bat` | po změně katalogu v administraci: uloží ho do repozitáře a nahraje |
 | `nacist-katalog.bat` | na druhém počítači: načte uložený katalog |
 | `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
-| `vyzkouset-vchody.bat` | zkouška serveru se dvěma vchody na vlastním počítači: `localhost:8000` celá aplikace, `localhost:8001` vnější vchod jen pro nastavení (heslo a kód z telefonu) – viz [docs/server.md](docs/server.md) |
+| `vyzkouset-vchody.bat` | zkouška serveru se dvěma vchody na vlastním počítači: `localhost:8000` celá aplikace, `localhost:8001` vnější vchod jen pro nastavení (heslo a kód z telefonu); aplikace spuštěná přes `spustit.bat` musí být zavřená – viz [docs/server.md](docs/server.md) |
 | `vytvorit-balicek.bat` | balíček vyzkoušené verze pro server (`ftvs-verze-….zip`, i s knihovnami); na server se přenese na flash disku |
 
 Postup pro práci na víc počítačích a přenos nastavení mezi instancemi je v [docs/vice-pocitacu.md](docs/vice-pocitacu.md),
