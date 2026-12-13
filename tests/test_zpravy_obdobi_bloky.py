@@ -64,7 +64,8 @@ def test_vychozi_skladba_je_dosavadni_podoba_souhrnu(org):  # noqa: F811
     assert "Cíle</h2>" not in html and "5. Doporučení v období a jejich plnění" in html
     # na stránce zprávy je skladba a tlačítko na skladatele
     page = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "Upravit skladbu" in page and "Klíčové ukazatele za období" in page
+    assert "Skladba a úpravy zprávy" in page and "Klíčové ukazatele za období" in page
+    assert reverse("report_compose", args=[report.pk]) in page
 
 
 def test_sablona_souhrnu_pro_sport_a_hlavni_zpravy_za_obdobi(org):  # noqa: F811

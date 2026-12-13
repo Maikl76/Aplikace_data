@@ -213,6 +213,46 @@ def test_pridat_a_odebrat_blok(lab):  # noqa: F811
     assert [e["blok"] for e in report.composition] == list(blocks.DEFAULTS[blocks.TESTING])
 
 
+def test_nova_cast_se_zaradi_tam_kam_ve_zprave_patri(lab):  # noqa: F811
+    """3 hlavní zprávy hned za hlavičku, kvalita za výsledky, akční plán za doporučení."""
+    report = _draft(lab)
+    client = _client(lab["user"])
+    url = reverse("report_compose", args=[report.pk])
+    for key in ("hlavni_zpravy", "kvalita", "akcni_plan", "vlastni_graf"):
+        client.post(url, _form(report, akce="pridat", novy=key))
+        report.refresh_from_db()
+    order = [e["blok"] for e in report.composition]
+    assert order[:3] == ["hlavicka", "hlavni_zpravy", "souhrn"]
+    assert order.index("kvalita") == order.index("vysledky") + 1
+    assert order.index("akcni_plan") == order.index("doporuceni") + 1
+    # vlastní graf (patří kamkoli) přijde před citované zdroje
+    assert order.index("vlastni_graf") == order.index("citace") - 1
+    # když metodik bloky přeházel, nová část se nezatoulá na konec: profil patří za souhrn,
+    # ne za „3 hlavní zprávy“ posunuté až za doporučení
+    messy = blocks.normalize([blocks.item(k) for k in (
+        "hlavicka", "souhrn", "vysledky", "nalezy", "doporuceni", "hlavni_zpravy", "citace",
+        "dolozka")], blocks.TESTING)
+    order = [e["blok"] for e in blocks.add(messy, "profil", blocks.TESTING)]
+    assert order.index("profil") == order.index("souhrn") + 1
+
+
+def test_skladba_a_upravy_v_jedne_karte(lab):  # noqa: F811
+    """Skladba i úpravy textu se dělají na jedné stránce – na stránce zprávy je jedna karta."""
+    report = _draft(lab)
+    page = _client(lab["user"]).get(reverse("report_detail", args=[report.pk])).content.decode()
+    card = page.split('id="skladba-zpravy"')[1].split("</section>")[0]
+    assert page.count('id="skladba-zpravy"') == 1 and "Skladba a úpravy zprávy" in card
+    assert card.count(reverse("report_compose", args=[report.pk])) == 1
+    assert "Části zprávy" in card and "Úpravy ve zprávě" in card and 'id="upravy-zpravy"' in card
+    assert "Upravit v náhledu" not in page and 'id="upravy-zpravy">' not in page.split(card)[1]
+    # výzkumník (bez práva na koncepty) skladbu jen vidí
+    viewer = User.objects.create(username="vyzkumnik", organization=report.organization,
+                                 role=Role.RESEARCHER)
+    page = _client(viewer).get(reverse("report_detail", args=[report.pk])).content.decode()
+    card = page.split('id="skladba-zpravy"')[1].split("</section>")[0]
+    assert "Zobrazit skladbu" in card and "Obojí na jedné stránce" not in card
+
+
 def test_vydana_zprava_skladbu_nemeni_nova_verze_ji_prevezme(lab):  # noqa: F811
     report = _draft(lab)
     client = _client(lab["user"])

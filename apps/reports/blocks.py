@@ -750,8 +750,41 @@ def reasons_error(missing: list[dict]) -> str:
             "u bloku. Důvod zůstane v historii zprávy.")
 
 
+# Kam která část ve zprávě patří – podle toho se nově přidaná část zařadí (3 hlavní zprávy
+# hned za hlavičku, akční plán za doporučení…). Vlastní graf a vlastní text tu nejsou: ty
+# přijdou na konec (před citace a doložku) a metodik je posune šipkami, kam potřebuje.
+NATURAL_ORDER = {
+    TESTING: ("hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
+              "vysledky", "kvalita", "vyvoj", "postava", "skupina", "nalezy", "souvislosti",
+              "doporuceni", "akcni_plan", "genetika", "jak_test_probiha", "qr", "citace",
+              "dolozka"),
+    PERIOD: ("obdobi_hlavicka", "hlavni_zpravy", "souhrn", "obdobi_prehled", "obdobi_hodnoty",
+             "obdobi_vyvoj", "obdobi_cile", "obdobi_doporuceni", "dolozka"),
+    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_tabulka", "tym_rozlozeni",
+           "tym_pozor", "tym_plan", "dolozka"),
+}
+
+
+def _natural_position(composition: list[dict], key: str, kind: str) -> int:
+    """
+    Kam nový blok vložit: za poslední blok, který mu podle NATURAL_ORDER předchází, ale ne
+    za první, který po něm následuje (když metodik bloky přeházel, nový se nezatoulá na konec).
+    """
+    order = NATURAL_ORDER.get(kind, ())
+    if key not in order:
+        tail = [i for i, e in enumerate(composition) if e["blok"] in ("citace", "dolozka")]
+        return tail[0] if tail else len(composition)
+    index = order.index(key)
+    before, after = set(order[:index]), set(order[index + 1:])
+    after_predecessor = max((i + 1 for i, e in enumerate(composition) if e["blok"] in before),
+                            default=0)
+    first_successor = min((i for i, e in enumerate(composition) if e["blok"] in after),
+                          default=len(composition))
+    return min(after_predecessor, first_successor)
+
+
 def add(composition: list[dict], key: str, kind: str) -> list[dict]:
-    """Přidá blok na konec (před citace a doložku); jednorázový blok, který už je, jen zapne."""
+    """Přidá blok tam, kam ve zprávě patří; jednorázový blok, který už je, jen zapne."""
     block = BLOCKS.get(key)
     if block is None or kind not in block.kinds:
         return composition
@@ -759,10 +792,8 @@ def add(composition: list[dict], key: str, kind: str) -> list[dict]:
     if existing is not None and not block.multiple:
         existing["zap"] = True
         return normalize(composition, kind)
-    tail = [i for i, e in enumerate(composition) if e["blok"] in ("citace", "dolozka")]
-    position = tail[0] if tail else len(composition)
     composition = list(composition)
-    composition.insert(position, item(key))
+    composition.insert(_natural_position(composition, key, kind), item(key))
     return normalize(composition, kind)
 
 

@@ -364,52 +364,57 @@
   </div>
 
   <div class="space-y-4">
-    {% if composition_text %}
+    {% if composition_text or adjustments or may_adjust %}
+      {% comment %}
+        Jedna karta: skladba (které části zpráva má) i úpravy textů z pravidel a katalogu se dělají
+        na téže stránce – vlevo části, vpravo náhled s odkazy „upravit“ (report_compose).
+      {% endcomment %}
       <section class="card p-4" id="skladba-zpravy">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-          <h2 class="card-title">Skladba zprávy</h2>
-          <a href="{% url 'report_compose' report.pk %}" class="btn btn-sm{% if report.is_editable %} btn-primary{% endif %}">{% if report.is_editable %}Upravit skladbu{% else %}Zobrazit skladbu{% endif %}</a>
+          <h2 class="card-title">Skladba a úpravy zprávy</h2>
+          <a href="{% url 'report_compose' report.pk %}" class="btn btn-sm{% if may_adjust %} btn-primary{% endif %}">{% if may_adjust %}{% icon "edit" %}Upravit{% else %}Zobrazit skladbu{% endif %}</a>
         </div>
-        <p class="text-sm text-2">{{ composition_text }}</p>
-        {% for h in hidden_parts %}<p class="text-xs mt-1" style="color: var(--warn)">Skryto: {{ h.nazev }} – {{ h.duvod }}</p>{% endfor %}
-      </section>
-    {% endif %}
-    {% if adjustments or may_adjust %}
-      <section class="card p-4" id="upravy-zpravy">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-          <h2 class="card-title">Úpravy ve zprávě{% if adjustments %} ({{ adjustments|length }}){% endif %}</h2>
-          {% if may_adjust %}<a href="{% url 'report_compose' report.pk %}" class="btn btn-sm">Upravit v náhledu</a>{% endif %}
-        </div>
-        {% if adjustments %}
-          <ul class="space-y-3 mt-2">
-            {% for u in adjustments %}
-              <li class="text-sm">
-                <div class="flex flex-wrap items-baseline gap-x-2">
-                  <span class="font-medium">{{ u.druh_nazev }}: {{ u.nazev }}</span>
-                  <span class="badge">{{ u.akce_nazev }}</span>
-                  {% if not u.uplatneno %}<span class="badge badge-warn" title="{{ u.proc }}">neuplatněno</span>{% endif %}
-                </div>
-                {% if u.akce == "prepsat" %}
-                  <div class="text-xs text-2 mt-0.5"><span class="text-muted">původně:</span> {{ u.puvodni|truncatechars:220 }}</div>
-                  <div class="text-xs mt-0.5"><span class="text-muted">nově:</span> {{ u.text|truncatechars:220 }}</div>
-                {% endif %}
-                <div class="text-xs text-muted mt-0.5">{% if u.duvod %}Důvod: {{ u.duvod }}{% else %}bez důvodu{% endif %} · {{ u.kdo }}{% if u.kdy %} · {{ u.kdy|slice:"8:10" }}. {{ u.kdy|slice:"5:7" }}. {{ u.kdy|slice:":4" }}{% endif %}</div>
-                {% if not u.uplatneno %}<div class="text-xs mt-0.5" style="color: var(--warn)">Neuplatnilo se: {{ u.proc }}.</div>{% endif %}
-                {% if may_adjust %}
-                  <form method="post" action="{% url 'report_adjust' report.pk %}" class="mt-1">{% csrf_token %}
-                    <input type="hidden" name="druh" value="{{ u.druh }}"><input type="hidden" name="klic" value="{{ u.klic }}">
-                    <input type="hidden" name="zpet" value="detail">
-                    <a class="link text-xs" href="{% url 'report_adjust' report.pk %}?druh={{ u.druh }}&amp;klic={{ u.klic|urlencode }}&amp;zpet=detail">změnit</a>
-                    <button class="link text-xs ml-2" name="akce" value="vratit" onclick="return confirm('Vrátit do zprávy znění z pravidla nebo katalogu?')">vrátit</button>
-                  </form>
-                {% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-          <p class="text-xs text-muted mt-3">Ve zprávě je jen poznámka, že části upravil diagnostik; seznam s důvody je tady, v auditu a ve strojově čitelné příloze.{% if not report.is_editable %} Stav úprav je z doby vydání.{% endif %}</p>
-        {% else %}
-          <p class="text-sm text-2">Nálezy a doporučení z pravidel, popisy a ukazatele jsou, jak je vyrobila aplikace. Upravit je jde v náhledu ve skladateli (odkazy „upravit“) – jen pro tuto zprávu a s důvodem; chybnou hodnotu opravte u zdroje („opravit hodnotu“).</p>
+        {% if may_adjust %}
+          <p class="text-xs text-muted">Obojí na jedné stránce: vlevo části zprávy (zapnout, seřadit, nastavit), vpravo náhled s odkazy <em>upravit</em> u nálezů, doporučení, popisů a řádků výsledků – jen pro tuto zprávu, s důvodem. Souhrn, závěr a komentář upravujete tady vlevo.</p>
         {% endif %}
+        {% if composition_text %}
+          <h3 class="eyebrow mt-3">Části zprávy</h3>
+          <p class="text-sm text-2 mt-0.5">{{ composition_text }}</p>
+          {% for h in hidden_parts %}<p class="text-xs mt-1" style="color: var(--warn)">Skryto: {{ h.nazev }} – {{ h.duvod }}</p>{% endfor %}
+        {% endif %}
+        <div id="upravy-zpravy" class="mt-3">
+          <h3 class="eyebrow">Úpravy ve zprávě{% if adjustments %} ({{ adjustments|length }}){% endif %}</h3>
+          {% if adjustments %}
+            <ul class="space-y-3 mt-2">
+              {% for u in adjustments %}
+                <li class="text-sm">
+                  <div class="flex flex-wrap items-baseline gap-x-2">
+                    <span class="font-medium">{{ u.druh_nazev }}: {{ u.nazev }}</span>
+                    <span class="badge">{{ u.akce_nazev }}</span>
+                    {% if not u.uplatneno %}<span class="badge badge-warn" title="{{ u.proc }}">neuplatněno</span>{% endif %}
+                  </div>
+                  {% if u.akce == "prepsat" %}
+                    <div class="text-xs text-2 mt-0.5"><span class="text-muted">původně:</span> {{ u.puvodni|truncatechars:220 }}</div>
+                    <div class="text-xs mt-0.5"><span class="text-muted">nově:</span> {{ u.text|truncatechars:220 }}</div>
+                  {% endif %}
+                  <div class="text-xs text-muted mt-0.5">{% if u.duvod %}Důvod: {{ u.duvod }}{% else %}bez důvodu{% endif %} · {{ u.kdo }}{% if u.kdy %} · {{ u.kdy|slice:"8:10" }}. {{ u.kdy|slice:"5:7" }}. {{ u.kdy|slice:":4" }}{% endif %}</div>
+                  {% if not u.uplatneno %}<div class="text-xs mt-0.5" style="color: var(--warn)">Neuplatnilo se: {{ u.proc }}.</div>{% endif %}
+                  {% if may_adjust %}
+                    <form method="post" action="{% url 'report_adjust' report.pk %}" class="mt-1">{% csrf_token %}
+                      <input type="hidden" name="druh" value="{{ u.druh }}"><input type="hidden" name="klic" value="{{ u.klic }}">
+                      <input type="hidden" name="zpet" value="detail">
+                      <a class="link text-xs" href="{% url 'report_adjust' report.pk %}?druh={{ u.druh }}&amp;klic={{ u.klic|urlencode }}&amp;zpet=detail">změnit</a>
+                      <button class="link text-xs ml-2" name="akce" value="vratit" onclick="return confirm('Vrátit do zprávy znění z pravidla nebo katalogu?')">vrátit</button>
+                    </form>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+            <p class="text-xs text-muted mt-3">Ve zprávě je jen poznámka, že části upravil diagnostik; seznam s důvody je tady, v auditu a ve strojově čitelné příloze.{% if not report.is_editable %} Stav úprav je z doby vydání.{% endif %}</p>
+          {% else %}
+            <p class="text-sm text-2 mt-0.5">Žádné – nálezy, doporučení, popisy a ukazatele jsou, jak je vyrobila aplikace.</p>
+          {% endif %}
+        </div>
       </section>
     {% endif %}
     {% if report.pdf and may_open %}

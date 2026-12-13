@@ -68,6 +68,6 @@
       {% for group, items in library %}<optgroup label="{{ group }}">{% for b in items %}<option value="{{ b.key }}">{{ b.label }}{% if b.is_new %} (nové){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
     <button class="btn btn-sm" name="akce" value="pridat">{% icon "plus" %}Přidat</button>
-    <span class="text-xs text-muted">Přidá se před citované zdroje; posunete ho šipkami.</span>
+    <span class="text-xs text-muted">Zařadí se tam, kam ve zprávě patří (3 hlavní zprávy hned za hlavičku, akční plán za doporučení…); vlastní graf a text před citované zdroje. Posunete ho šipkami.</span>
   </div>
 {% endif %}

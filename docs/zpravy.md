@@ -112,10 +112,19 @@ když se souhrn sestaví znovu, nebo když ho metodik sám upraví a uloží.
 
 ## Skladba u konkrétní zprávy
 
-Na stránce zprávy je karta **Skladba zprávy** (co ve zprávě bude) a tlačítko
-**Upravit skladbu**. Skladatel má vlevo bloky – zapnout, vypnout, posunout
-šipkami, nastavit, přidat z knihovny, odebrat – a vpravo náhled zprávy, který
-se po uložení obnoví. **Vrátit skladbu ze šablony** zahodí úpravy u zprávy.
+Na stránce zprávy je vpravo jedna karta **Skladba a úpravy zprávy**: části,
+které ve zprávě budou, skryté povinné části s důvodem a seznam úprav textu
+(viz níže), s tlačítkem **Upravit**. Obojí se dělá na jedné stránce –
+skladatel má vlevo bloky (zapnout, vypnout, posunout šipkami, nastavit,
+přidat z knihovny, odebrat) a vpravo náhled zprávy s odkazy *upravit*, který
+se po uložení obnoví. **Vrátit skladbu ze šablony** zahodí úpravy skladby
+u zprávy.
+
+**Nová část se zařadí tam, kam ve zprávě patří** (`blocks.NATURAL_ORDER`):
+3 hlavní zprávy hned za hlavičku, profil a nároky sportu za souhrn, kvalita
+měření za výsledky, akční plán za doporučení… – za poslední blok, který jí
+předchází, ale ne za první, který po ní následuje (i když metodik bloky
+přeházel). Vlastní graf a vlastní text přijdou před citované zdroje.
 
 Pojistky:
 
@@ -167,8 +176,8 @@ i skladatel ukážou „Souhrn je ze starších dat“ s tlačítkem *Napsat zno
 **Pravidla úprav:**
 
 - Důvod je povinný u nálezů, doporučení a skrytých ukazatelů; u popisů
-  nepovinný. Úpravu jde kdykoli **vrátit** (stránka úpravy nebo karta
-  *Úpravy ve zprávě*); v auditu zůstane.
+  nepovinný. Úpravu jde kdykoli **vrátit** (stránka úpravy nebo seznam
+  *Úpravy ve zprávě* v kartě *Skladba a úpravy zprávy*); v auditu zůstane.
 - Skrytý nález nevydá ani své doporučení (pokud stejné doporučení nevydá jiný
   nález) a jeho články se necitují. Skryté a přeformulované části dostane
   jazykový model tak, jak jsou ve zprávě – o skrytém nic nenapíše.
@@ -185,7 +194,7 @@ i skladatel ukážou „Souhrn je ze starších dat“ s tlačítkem *Napsat zno
   v souhrnu, komentáři nebo znění souvislosti nevydá.
 - Ve zprávě je jen nenápadná poznámka v patičce („části zprávy upravil
   diagnostik“). Celý seznam – co, původně → nově, důvod, kdo a kdy, zda se
-  uplatnilo – je na stránce zprávy v kartě **Úpravy ve zprávě**, v auditu
+  uplatnilo – je na stránce zprávy v kartě **Skladba a úpravy zprávy**, v auditu
   a ve strojově čitelné příloze (`upravy`). Vydání stav úprav zmrazí.
 - **Nová verze** zprávy úpravy převezme; uplatní se tam, kde položka a její
   původní znění sedí.
