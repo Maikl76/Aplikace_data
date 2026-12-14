@@ -141,7 +141,7 @@ def test_stav_pracoviste_pocita_z_dat(org):
     assert page.status_code == 200
     steps = {s["title"]: s for s in page.context["steps"]}
     assert not steps["Kolegové"]["done"] and steps["Kolegové"]["admin_only"]
-    assert not steps["Zaměření a baterie"]["done"]
+    assert not steps["Postup metodika sportu"]["done"]
     assert steps["Přístroje a import"]["optional"] and steps["Objednávky"]["optional"]
     assert page.context["next_step"]["title"] == "Kolegové"
     assert "Nastavení pracoviště" in page.content.decode()
@@ -154,20 +154,22 @@ def test_stav_pracoviste_pocita_z_dat(org):
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["Kolegové"]["done"] and steps["Zaměření a baterie"]["done"]
-    assert steps["Testy a klíčové ukazatele"]["done"]
-    assert not steps["MDC u klíčových ukazatelů"]["done"] and "1 z 1" in steps["MDC u klíčových ukazatelů"]["text"]
+    # bez metodiků nastavuje druhy testů i sporty správce – „nikdo neodpovídá“ není úkol
+    assert steps["Kolegové"]["done"] and steps["Kdo za co odpovídá"]["done"]
+    lane = steps["Postup metodika testu"]
+    assert not lane["done"] and "Další: MDC – 1 z 1 klíčových ukazatelů nemá MDC" in lane["text"]
     metric.mdc = 1.5
     metric.save()
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["MDC u klíčových ukazatelů"]["done"]
+    assert steps["Postup metodika testu"]["done"]                   # popisy jsou volitelné
 
     # bez klíčového ukazatele
     ProtocolMetric.objects.update(is_primary=False)
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    step = steps["Testy a klíčové ukazatele"]
-    assert not step["done"] and "Bez klíčového ukazatele: „CMJ“" in step["text"]
-    assert step["url"] == reverse("test_edit", args=[protocol.pk]) and step["button"] == "Upravit test"
+    lane = steps["Postup metodika testu"]
+    assert not lane["done"] and "Testy bez klíčového ukazatele: „CMJ“" in lane["text"]
+    assert lane["url"] == reverse("test_edit", args=[protocol.pk])
+    assert lane["button"] == "Doplnit ukazatele"
 
 
 def test_stav_pracoviste_vidi_i_laborant_a_vyzkumnik(org):

@@ -11,7 +11,6 @@ from django.urls import reverse
 
 from apps.analytics.services import find_norm
 from apps.catalog.models import MetricDef, Norm, Protocol, ProtocolMetric, TestBattery, TestFamily
-from apps.catalog.steps import catalog_steps
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
 from apps.subjects.models import Sport, Subject
@@ -71,10 +70,7 @@ def test_prehled_norem_s_kroky(org):
     assert steps["Pravidla"]["optional"] and steps["Pravidla"]["url"] == reverse("rules_settings")
     text = lab.get(url).content.decode()
     assert "Nová norma" not in text and "Normy podle ukazatele" in text
-    # kroky nastavení vedou sem místo do administrace
-    assert catalog_steps(client.get(url).context["request"].user)[4]["url"] == url
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["Normy a pravidla"]["url"] == url
+    # nastavení vede sem místo do administrace
     sections = {s["title"]: s for s in client.get(reverse("workplace")).context["sections"]}
     assert sections["Normy a pravidla"]["url"] == url
     assert "/admin/catalog/norm/" not in client.get(reverse("workplace")).content.decode()

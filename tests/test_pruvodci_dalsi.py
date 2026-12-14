@@ -117,33 +117,43 @@ def test_import_vede_kroky(org):
 # --- sporty a testy ---------------------------------------------------------------------------
 
 def test_sporty_a_testy_vedou_kroky(org):
+    """Dva postupy: metodik sportu na stránce sportů, metodik testu na stránce testů."""
     admin, client = _user(org, Role.ADMIN, "spravce")
     steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert list(steps) == ["Sporty a zaměření", "Baterie testů", "Klíčové ukazatele",
-                           "MDC u klíčových ukazatelů", "Normy a pravidla", "Popisy pro klienta"]
-    assert nxt["title"] == "Sporty a zaměření"
+    assert list(steps) == ["Zaměření", "Baterie", "Nároky sportu", "Postavení",
+                           "MDC pro sport", "Pravidla a poznatky"]
+    assert nxt["title"] == "Zaměření"
 
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert nxt["title"] == "Baterie testů" and nxt["count"] == 1
+    assert nxt["title"] == "Baterie" and nxt["count"] == 1
+    # bez baterie není co posoudit – pozdější kroky nejsou hotové, čekají na baterii
+    assert not steps["Postavení"]["done"] and steps["Postavení"]["text"].startswith("Nejdřív baterie")
+    assert not steps["MDC pro sport"]["done"] and not steps["Pravidla a poznatky"]["done"]
 
     protocol, metric = _protocol(org, mdc=None)
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
+    steps, nxt = _steps(client.get(reverse("sport_list")))
+    assert steps["Baterie"]["done"] and nxt["title"] == "Nároky sportu"
     steps, nxt = _steps(client.get(reverse("test_list")))
-    assert steps["Baterie testů"]["done"] and steps["Klíčové ukazatele"]["done"]
-    assert nxt["title"] == "MDC u klíčových ukazatelů" and not nxt["admin_only"]
-    # laborant vidí totéž, ale MDC „doplní správce nebo metodik“ (tlačítko nemá)
+    assert list(steps) == ["Druh testu", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
+    assert steps["Druh testu"]["done"] and steps["Ukazatele"]["done"]   # bez metodiků vše správce
+    assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "správce"
+    # laborant vidí totéž, ale MDC na něj nečeká – „čeká na“ správce, tlačítko nemá hlavní
     _, lab_client = _user(org, Role.LAB, "laborant")
-    html = lab_client.get(reverse("sport_list")).content.decode()
-    assert "Další krok: MDC u klíčových ukazatelů – doplní správce nebo metodik" in html
-    assert 'id="pridat-sport"' in html
-    # metodik sportu MDC pro svůj sport přijme – krok mu nabídne tlačítko
-    _, methodologist = _user(org, Role.METHODOLOGIST, "metodik")
-    steps, nxt = _steps(methodologist.get(reverse("sport_list")))
-    assert nxt["title"] == "MDC u klíčových ukazatelů" and not nxt["admin_only"]
-    assert "Další krok: MDC u klíčových ukazatelů</a>" in methodologist.get(
-        reverse("sport_list")).content.decode().replace("\n", "")
+    html = lab_client.get(reverse("test_list")).content.decode()
+    assert "Další krok: MDC – čeká na: správce" in html and "data-ceka-na" in html
+    assert 'id="pridat-sport"' in lab_client.get(reverse("sport_list")).content.decode()
+    # metodik (šablona role: všechny druhy i sporty) za MDC odpovídá – krok mu nabídne tlačítko
+    methodologist_user, methodologist = _user(org, Role.METHODOLOGIST, "metodik")
+    steps, nxt = _steps(methodologist.get(reverse("test_list")))
+    assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "metodik"
+    assert "Další krok: MDC</a>" in methodologist.get(
+        reverse("test_list")).content.decode().replace("\n", "")
+    # laborant teď čeká na metodika
+    assert "Další krok: MDC – čeká na: metodik" in lab_client.get(
+        reverse("test_list")).content.decode()
 
 
 # --- objednávky -----------------------------------------------------------------------------------

@@ -23,10 +23,15 @@ def step(n, title, done, text="", *, url="", button="", optional=False, admin_on
 
 
 def next_step(steps):
-    """První nehotový povinný krok; když jsou všechny povinné hotové, první nehotový volitelný."""
+    """
+    První nehotový povinný krok; když jsou všechny povinné hotové, první nehotový volitelný.
+    Mezi povinnými má přednost krok přihlášeného: krok, za který odpovídá někdo jiný
+    (``mine`` je False – „čeká na“), je další jen tehdy, když vlastní povinný krok nezbývá.
+    """
     pending = [s for s in steps if not s["done"]]
     required = [s for s in pending if not s.get("optional")]
-    return (required or pending or [None])[0]
+    own = [s for s in required if s.get("mine") is not False]
+    return (own or required or pending or [None])[0]
 
 
 def arrow_class(count: int) -> str:

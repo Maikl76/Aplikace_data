@@ -98,8 +98,8 @@ def test_kinds(request):
     counts = dict(Protocol.objects.values_list("family").annotate(n=Count("pk")))
     metric_counts = dict(MetricDef.objects.values_list("family").annotate(n=Count("pk")))
     methodologists = _methodologists(org)
-    everywhere = [_name(u) for u in methodologists
-                  if getattr(u, "access", None) is None or u.access.all_families]
+    # za všechny druhy: metodici s nastavením testů a „všemi druhy“ (jedna pravda: Responsibility)
+    everywhere = access.Responsibility(org).all_families
     kinds = list(TestKind.objects.all())
     for kind in kinds:
         kind.testu = counts.get(kind.code, 0)
@@ -111,8 +111,11 @@ def test_kinds(request):
                           and kind.code not in (u.access.families or [])]
     outer = entrance.is_outer()
     may_create = setup.can_edit(request.user)
+    from .responsibility import test_lane
+
     return render(request, "catalog/test_kinds.html", {
         "kinds": kinds, "everywhere": everywhere, "is_admin": access.manage(request.user),
+        "steps": test_lane(request.user),
         "may_create": may_create and not (outer and _gets_kind(request.user)),
         "novy_jen_v_laboratori": may_create and outer and _gets_kind(request.user),
         "pristupy_jen_v_laboratori": outer})

@@ -10,6 +10,10 @@
       (florbal, tenis), nebo <strong>jiné zaměření</strong> bez sportu – třeba kondice a zdraví
       pro rekreanty. Baterie určuje, které testy se podle zaměření (a kategorie) předvyplní při
       novém testovacím dni. Úpravy nemění nic z toho, co už je naměřené.</p>
+    <p class="text-sm mt-1 max-w-2xl" data-poradi>Pořadí: <strong>zaměření → baterie</strong> (vybírá hotové testy
+      z katalogu – ty zakládá metodik testu) → nároky sportu → postavení → MDC pro sport → pravidla a poznatky;
+      od nároků dál ukazuje vše <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a>. Kdo za který
+      sport odpovídá, je u sportu a v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
   </div>
   {% if may_add_sport %}
   <form method="post" class="flex flex-wrap gap-2" id="pridat-sport">
@@ -21,7 +25,7 @@
   {% else %}<p class="text-xs text-muted" id="pridat-sport">Nový sport nebo zaměření zakládá správce nebo účet se všemi sporty a zaměřeními.</p>{% endif %}
 </div>
 
-{% steps steps heading="Postup nastavení testování" may_act=read_only|yesno:"False,True" %}
+{% steps steps heading="Postup metodika sportu" may_act=read_only|yesno:"False,True" %}
 
 {% for skupina in skupiny %}
 <section class="mb-8" id="{{ skupina.kod }}" aria-labelledby="{{ skupina.kod }}-nadpis">

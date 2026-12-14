@@ -161,6 +161,11 @@ LADICI = [
      [F + "Jak nechám AI doplnit chybějící normy, MDC, pravidla a poznatky", "Hodnocení sportu"]),
     ("Co by zpráva řekla o výskoku 24 cm?",
      [F + "Jak vyzkoušet, co zpráva řekne o konkrétní hodnotě", "Hodnocení sportu"]),
+    ("Kdo za co v metodice odpovídá?",
+     [F + "Kdo za co v metodice odpovídá a co mám udělat já", "Kdo za co odpovídá"]),
+    ("Musím nejdřív založit druh testu, nebo test?",
+     [F + "V jakém pořadí se nastavují testy", "Kdo za co odpovídá"]),
+    ("Proč u kroku stojí čeká na?", [F + "Proč u kroku stojí „Čeká na“"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

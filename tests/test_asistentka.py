@@ -85,7 +85,7 @@ def test_co_ted_podle_role(org):
     admin, _ = _user(org, Role.ADMIN, "spravce")
     data = todo.overview(admin)
     groups = {g["key"]: g for g in data["groups"]}
-    assert "pracoviste" in groups and "metodika" not in groups
+    assert "pracoviste" in groups and not {"metodika", "testy", "sporty"} & set(groups)
     items = groups["pracoviste"]["required"]
     assert items and all(i["why"] and i["url"] for i in items)
     # normy, pravidla a genetiku má správce podrobně ve vlastních částech – ne dvakrát
@@ -101,7 +101,8 @@ def test_co_ted_podle_role(org):
 
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
     met = {g["key"]: g for g in todo.overview(metodik)["groups"]}
-    assert "metodika" in met and "pracoviste" not in met and "pravidla" in met
+    # metodik má dva postupy podle toho, za co odpovídá (metodik testu, metodik sportu)
+    assert {"testy", "sporty", "pravidla"} <= set(met) and "pracoviste" not in met
     # krok, který nastavuje správce, metodik vidí bez tlačítka
     blocked = [i for g in met.values() for i in g["required"] + g["optional"] if i["blocked"]]
     assert blocked and all(not i["url"] for i in blocked)

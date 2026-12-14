@@ -38,7 +38,8 @@ from .models import (
 
 @login_required
 def test_list(request):
-    from .steps import catalog_status, catalog_steps
+    from .responsibility import test_lane
+    from .steps import catalog_status
 
     protocols = (Protocol.objects.annotate(pocet_metrik=Count("protocol_metrics", distinct=True))
                  .prefetch_related("battery_items__battery__sport", "protocol_metrics__metric")
@@ -59,7 +60,7 @@ def test_list(request):
 
     return render(request, "catalog/tests.html", {
         "protocols": protocols, "can_edit": can_edit,
-        "steps": catalog_steps(request.user, status)})
+        "steps": test_lane(request.user)})
 
 
 # --- ukazatel z článku (Články → Doplnit do katalogu) ------------------------------------

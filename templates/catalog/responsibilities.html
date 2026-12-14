@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Kdo za co odpovídá – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="odpovednosti" %}
+<div class="mb-4">
+  <h1 class="text-2xl font-semibold">Kdo za co odpovídá</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Metodiku testování nastavují dvě odpovědnosti, každá v pevném pořadí – další krok stojí na předchozím.
+    <strong>Metodik testu</strong> odpovídá za druhy testů: druh testu → testy → ukazatele → MDC → popisy pro klienta.
+    <strong>Metodik sportu</strong> odpovídá za sporty a zaměření: zaměření → baterie (vybírá hotové testy) → nároky sportu → postavení → MDC pro sport → pravidla a poznatky.
+    Správce smí všechno a určuje, kdo za co odpovídá; za co nikdo neodpovídá, nastavuje jen on.</p>
+</div>
+
+<section class="card p-4 mb-4" data-vy>
+  {% if is_admin %}
+    <p class="text-sm">Jako správce smíte všechno.
+      {% if nobody %}Bez odpovědného metodika – nastavujete jen vy: <strong>{% for r in nobody %}{{ r.title }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>.
+        {% if may_colleagues %}Odpovědné určíte v <a class="link" href="{% url 'colleagues' %}">Kolegové → Přístup</a> (u druhů testů i v <a class="link" href="{% url 'test_kinds' %}">Druzích testů</a>).{% endif %}
+      {% elif data.has_methodologists %}Každý druh testu v bateriích i každý sport má odpovědného metodika.
+      {% else %}Pracoviště zatím nemá metodiky s nastavením testů nebo sportů – metodiku nastavujete vy.{% if may_colleagues %} Kolegu metodika přidáte v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>.{% endif %}{% endif %}</p>
+  {% else %}
+    <p class="text-sm">Odpovídáte za
+      druhy testů: <strong>{{ data.my_kinds|join:", "|default:"žádné" }}</strong> ·
+      sporty a zaměření: <strong>{{ data.my_sports|join:", "|default:"žádné" }}</strong>.
+      {% if not data.my_kinds and not data.my_sports %}Za co odpovídáte, určuje správce v Kolegové → Přístup.{% endif %}</p>
+  {% endif %}
+  <div class="flex flex-wrap items-center gap-2 mt-3">
+    <a class="btn btn-sm{% if not mine %} btn-primary{% endif %}" href="{% url 'responsibilities' %}"{% if not mine %} aria-current="true"{% endif %}>Vše</a>
+    <a class="btn btn-sm{% if mine %} btn-primary{% endif %}" href="{% url 'responsibilities' %}?moje=1"{% if mine %} aria-current="true"{% endif %} data-jen-moje>Jen moje</a>
+    <span class="text-xs text-muted">{% if todo %}Na vás čeká: {{ todo|length }} {% if todo|length == 1 %}řádek{% elif todo|length < 5 %}řádky{% else %}řádků{% endif %}{% else %}Na vás teď nic nečeká.{% endif %}{% if is_admin %} („Jen moje“ = za co nikdo neodpovídá){% endif %}</span>
+  </div>
+</section>
+
+<section class="card mb-4" data-odpovednost="druhy">
+  <div class="p-4 pb-3">
+    <h2 class="card-title">Druhy testů – metodik testu</h2>
+    {% include "catalog/_lane_chips.html" with steps=test_steps label="Postup metodika testu" %}
+  </div>
+  <div class="od-tabulka">
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Druh testu</span><span>Odpovídá</span><span>Stav</span><span>Co chybí</span></div>
+    {% for r in data.kinds %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný druh testu teď neodpovídáte.{% else %}Zatím žádný druh testu – založíte ho v <a class="link" href="{% url 'test_kinds' %}">Druzích testů</a>.{% endif %}</p>{% endfor %}
+  </div>
+</section>
+
+<section class="card mb-4" data-odpovednost="sporty">
+  <div class="p-4 pb-3">
+    <h2 class="card-title">Sporty a zaměření – metodik sportu</h2>
+    {% include "catalog/_lane_chips.html" with steps=sport_steps label="Postup metodika sportu" %}
+  </div>
+  <div class="od-tabulka">
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Sport</span><span>Odpovídá</span><span>Stav</span><span>Co chybí</span></div>
+    {% for r in data.sports %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný sport teď neodpovídáte.{% else %}Zatím žádný sport ani zaměření – založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.{% endif %}</p>{% endfor %}
+  </div>
+</section>
+
+{% if data.domains %}
+<section class="card mb-4" data-odpovednost="genetika">
+  <div class="p-4 pb-3">
+    <h2 class="card-title">Genetické oblasti – garant oblasti</h2>
+    <p class="text-xs text-muted mt-1">Garant ručí za texty genových karet a schvaluje je i souvislosti s genotypem; karty upravují určení metodici.</p>
+  </div>
+  <div class="od-tabulka">
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Oblast</span><span>Garant</span><span>Stav</span><span>Co chybí</span></div>
+    {% for r in data.domains %}{% include "catalog/_responsibility_row.html" with who_label="Garant" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if data.library %}
+<section class="card mb-4" data-odpovednost="knihovna">
+  <div class="p-4 pb-3"><h2 class="card-title">Knihovna článků</h2>
+    <p class="text-xs text-muted mt-1">Do zpráv, pravidel a poznatků jdou jen zařazené články; zařazuje je, kdo smí knihovnu upravovat (a správce).</p></div>
+  <div class="od-tabulka">
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Knihovna</span><span>Upravují</span><span>Stav</span><span>Co chybí</span></div>
+    {% include "catalog/_responsibility_row.html" with r=data.library who_label="Upravují" %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

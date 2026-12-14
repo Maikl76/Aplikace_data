@@ -14,7 +14,10 @@ nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungu
 dynamometrie, spiroergometrie, složení těla, terénní test, jiné a další)
 třídí testy – i v testovacím dni, když se přidávají testy mimo baterii –
 a určuje, **kdo testy nastavuje**: metodik upravuje testy, ukazatele, MDC
-a popisy jen u druhů, za které odpovídá.
+a popisy jen u druhů, za které odpovídá. Druh testu je první krok postupu
+metodika testu (druh testu → testy → ukazatele → MDC → popisy pro klienta);
+kdo za který druh odpovídá a co u něj chybí, ukáže *Metodika testování →
+Kdo za co odpovídá* (`docs/odpovednosti.md`).
 
 - **Nový druh** založí kterýkoli metodik s nastavením testů (nebo správce)
   a rovnou za něj odpovídá, takže do něj hned přidá test.

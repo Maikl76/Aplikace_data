@@ -98,6 +98,12 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     assert page.context["rows"][0]["key"] and "klíčový" in text and "CMJ" in text
     assert [r["metric"].name for r in page.context["others"]] == ["Jiný ukazatel"]
     assert "1 klíčových, 1 bez MDC" in text
+    # postup metodika testu i stav pracoviště vedou k ukazateli, kterému MDC chybí
+    steps = {s["title"]: s for s in page.context["steps"]}
+    assert not steps["MDC"]["done"] and steps["MDC"]["url"] == reverse("mdc_metric", args=[key.pk])
+    lane = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}[
+        "Postup metodika testu"]
+    assert "Další: MDC" in lane["text"] and lane["url"] == steps["MDC"]["url"]
 
     # hodnota bez zdroje se neuloží, s čárkou ano; ostatní řádky se uloží
     text = client.post(url, {f"mdc_{key.pk}": "1,5", f"zdroj_{key.pk}": "",
@@ -115,9 +121,8 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
                       f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"})
     key.refresh_from_db()
     assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
-    steps = {s["title"]: s for s in client.get(url).context["steps"]}
-    assert steps["MDC u klíčových ukazatelů"]["done"]
-    assert steps["MDC u klíčových ukazatelů"]["url"] == url
+    steps = {s["title"]: s for s in client.get(url).context["steps"]}     # postup metodika testu
+    assert steps["MDC"]["done"] and steps["MDC"]["url"] == url
     assert "0 bez MDC" in client.get(url).content.decode()
 
     # nesmysl se nahlásí; platná hodnota se tady nepřepíše (mění se u ukazatele s odůvodněním)
@@ -134,9 +139,6 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     lab_page = lab.get(url)
     assert lab_page.status_code == 200 and f'name="mdc_{jiny.pk}"' not in lab_page.content.decode()
     assert lab.post(url, {f"mdc_{key.pk}": "9", f"zdroj_{key.pk}": "x"}).status_code == 403
-    # stav pracoviště vede na tuhle stránku
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["MDC u klíčových ukazatelů"]["url"] == url
 
 
 # --- sloupce exportů (profily importu) ------------------------------------------------------------

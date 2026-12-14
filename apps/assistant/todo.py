@@ -43,10 +43,17 @@ def _workplace(user):
     return workplace_steps(user)
 
 
-def _catalog(user):
-    from apps.catalog.steps import catalog_steps
+def _test_lane(user):
+    from apps.catalog.responsibility import test_lane
 
-    return catalog_steps(user)
+    return test_lane(user)
+
+
+def _sport_lane(user):
+    from apps.catalog.responsibility import sport_lane
+    from apps.core import entrance
+
+    return sport_lane(user, outer=entrance.is_outer())
 
 
 def _norms(user):
@@ -93,12 +100,14 @@ def _genetics_allowed(user) -> bool:
 SECTIONS = (
     Section("dnes", "Dnes v laboratoři", "dashboard",
             lambda u: access.can(u, "measure") or access.can(u, "reports_draft"), _daily),
-    # správce má metodiku ve stavu pracoviště; normy, pravidla a genetiku podrobně níž
+    # správce má oba postupy metodiky ve stavu pracoviště (jako dva kroky); genetiku níž
     Section("pracoviste", "Nastavení pracoviště", "workplace", access.manage, _workplace,
-            skip=("Normy a pravidla", "Genetika")),
-    Section("metodika", "Metodika testování", "sport_list",
-            lambda u: not access.manage(u) and _sets_up(u), _catalog,
-            skip=("Normy a pravidla",)),
+            skip=("Genetika",)),
+    # metodik: postup podle toho, za co odpovídá (apps/catalog/responsibility.py)
+    Section("testy", "Postup metodika testu", "test_list",
+            lambda u: not access.manage(u) and access.can(u, "settings_tests"), _test_lane),
+    Section("sporty", "Postup metodika sportu", "sport_list",
+            lambda u: not access.manage(u) and access.can(u, "settings_sports"), _sport_lane),
     Section("normy", "Normy", "norms_settings", _sets_up, _norms, skip=("Pravidla",)),
     Section("pravidla", "Pravidla", "rules_settings",
             lambda u: access.can(u, "settings_sports"), _rules),
@@ -116,8 +125,12 @@ _KEY = ("Klíčový ukazatel je hlavní číslo testu – ukazuje se ve zprávě
         "a hlídají se u něj změny.")
 _MDC = ("MDC je nejmenší změna, kterou jde odlišit od chyby měření; bez ní zpráva neřekne, "
         "jestli jde o skutečné zlepšení.")
-_NORMS = ("Norma řekne, jak si sportovec stojí vůči srovnatelné skupině; pravidlo z čísel "
-          "udělá nález a doporučení.")
+_TEXTS = ("Popis vysvětlí sportovci ve zprávě a v portálu, co číslo znamená; bez něj uvidí "
+          "jen hodnotu.")
+_TEST_LANE = ("Metodik testu staví v pořadí druh testu → testy → ukazatele → MDC → popisy; "
+              "na hotových testech pak stojí baterie sportů.")
+_SPORT_LANE = ("Metodik sportu staví v pořadí zaměření → baterie → nároky → postavení → MDC "
+               "pro sport → pravidla a poznatky; z toho zpráva říká, co výsledky znamenají.")
 
 WHY = {
     ("dnes", "Kdo dnes přijde"): "Testovací den je místo, kam se zapisují hodnoty; bez něj "
@@ -134,13 +147,12 @@ WHY = {
                          "projevil.",
     ("pracoviste", "Kolegové"): "Každý má pracovat pod vlastním účtem – podle něj se řídí, "
                                 "co vidí, a v historii je, kdo co udělal.",
-    ("pracoviste", "Zaměření a baterie"): _BATTERY,
-    ("pracoviste", "Testy a klíčové ukazatele"): _KEY,
-    ("pracoviste", "Klíčové ukazatele"): _KEY,
-    ("pracoviste", "MDC u klíčových ukazatelů"): _MDC,
+    ("pracoviste", "Kdo za co odpovídá"): "Za co nikdo neodpovídá, nastavuje jen správce – "
+                                         "metodik to ani neuvidí jako svůj úkol.",
+    ("pracoviste", "Postup metodika testu"): _TEST_LANE,
+    ("pracoviste", "Postup metodika sportu"): _SPORT_LANE,
     ("pracoviste", "Přístroje a import"): "Import z exportu přístroje ušetří ruční "
                                           "přepisování a chyby při něm.",
-    ("pracoviste", "Normy a pravidla"): _NORMS,
     ("pracoviste", "Objednávky"): "Klienti si o testování řeknou formulářem a termíny máte "
                                   "na jednom místě.",
     ("pracoviste", "Genetika"): "Do genetické zprávy smí jen schválené genové karty; bez "
@@ -151,15 +163,23 @@ WHY = {
                                        "někdo něco omylem smaže.",
     ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "
                                        "na co má vidět a co smí.",
-    ("metodika", "Sporty a zaměření"): "Sport nebo zaměření určuje baterii testů, normy "
-                                       "a pravidla, které se u sportovce použijí.",
-    ("metodika", "Baterie testů"): _BATTERY,
-    ("metodika", "Klíčové ukazatele"): _KEY,
-    ("metodika", "Testy a klíčové ukazatele"): _KEY,
-    ("metodika", "MDC u klíčových ukazatelů"): _MDC,
-    ("metodika", "Normy a pravidla"): _NORMS,
-    ("metodika", "Popisy pro klienta"): "Popis vysvětlí sportovci ve zprávě a v portálu, co "
-                                        "číslo znamená; bez něj uvidí jen hodnotu.",
+    ("testy", "Druh testu"): "Druh testu určuje, kdo test nastavuje – metodik upravuje "
+                             "testy, ukazatele a MDC jen u druhů, za které odpovídá.",
+    ("testy", "Testy"): "Test říká, co se měří (pokusy, přístroj); baterie sportů z testů "
+                        "vybírají.",
+    ("testy", "Ukazatele"): _KEY,
+    ("testy", "MDC"): _MDC,
+    ("testy", "Popisy pro klienta"): _TEXTS,
+    ("sporty", "Zaměření"): "Sport nebo zaměření určuje baterii testů, normy a pravidla, "
+                            "které se u sportovce použijí.",
+    ("sporty", "Baterie"): _BATTERY,
+    ("sporty", "Nároky sportu"): "Bez nároků sportu zpráva jen konstatuje, co se naměřilo; "
+                                 "s nimi řekne, co je silná stránka a kde rezerva.",
+    ("sporty", "Postavení"): "Norma nebo cílové pásmo řekne, jestli je hodnota hodně, nebo "
+                             "málo – bez nich zpráva postavení neposoudí.",
+    ("sporty", "MDC pro sport"): _MDC,
+    ("sporty", "Pravidla a poznatky"): "Pravidla dávají nálezy a doporučení, poznatky směr "
+                                       "tréninku z literatury.",
     ("normy", "Normy u klíčových ukazatelů"): "S normou zpráva ukáže, kde sportovec leží vůči "
                                               "referenční skupině; bez ní jen samotné číslo.",
     ("normy", "Hodnoty"): "Norma bez průměru a směrodatné odchylky (nebo percentilů) se "
@@ -268,14 +288,18 @@ def overview(user) -> dict:
         for step in section.steps(user):
             if step["done"] or step["title"] in section.skip:
                 continue
-            blocked = bool(step.get("admin_only")) and not is_admin
+            # krok, za který odpovídá někdo jiný: „čeká na“ místo tlačítka
+            waits = step.get("mine") is False and not step["done"]
+            blocked = (bool(step.get("admin_only")) and not is_admin) or waits
             url, selector = _target(step.get("url") or page_url, page_url)
             item = {
                 "title": step["title"], "text": step["text"],
                 "why": why(section.key, step["title"]), "count": step.get("count"),
                 "url": "" if blocked else url, "selector": selector,
                 "button": step.get("button") or "Otevřít",
-                "blocked": step.get("who") or "nastavuje správce" if blocked else "",
+                "blocked": (f"čeká na: {step.get('owner') or 'správce'}" if waits else
+                            step.get("who") or "nastavuje správce") if blocked else "",
+                "owner": "" if blocked else step.get("owner", ""),
             }
             (optional if step.get("optional") else required).append(item)
         if required or optional:

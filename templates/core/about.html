@@ -55,6 +55,7 @@
     <ol class="napoveda-obsah">
       <li><a href="#umi">Co aplikace umí</a></li>
       <li><a href="#role">Role a oprávnění</a></li>
+      <li><a href="#odpovednosti">Kdo za co odpovídá</a></li>
       <li><a href="#start">Rychlý start</a></li>
       <li><a href="#pruvodci">Průvodci a připomínky</a></li>
       <li><a href="#asistentka-kapitola">Asistentka</a></li>
@@ -157,7 +158,7 @@
             <tr>
               <td class="font-medium whitespace-nowrap">Metodik</td>
               <td><span class="badge">jen kódy</span> (správce může zapnout)</td>
-              <td>Odpovídá za přidělené sporty a druhy testů: baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Genové karty připravuje a upravuje v oblastech, které mu správce určí (Kolegové → Přístup). Měření nezadává.</td>
+              <td>Odpovídá za přidělené sporty a druhy testů (přehled v <a class="link" href="#odpovednosti">Kdo za co odpovídá</a>): baterie, normy, pravidla, dotazníky, testy, ukazatele a MDC, přístroje; vydává zprávy pro své sporty, upravuje knihovnu článků. Genové karty připravuje a upravuje v oblastech, které mu správce určí (Kolegové → Přístup). Měření nezadává.</td>
               <td>nastavuje pro své sporty a metodiky</td>
             </tr>
             <tr>
@@ -210,6 +211,19 @@
     </section>
 
     {# ================================================================== #}
+    <section id="odpovednosti" class="card p-5" data-kapitola>
+      <h2>Kdo za co odpovídá</h2>
+      <p>Metodiku testování nastavují dvě odpovědnosti a každá má pevné pořadí kroků – další krok stojí na předchozím. Kdo za co odpovídá, určuje správce. Souhrnný seznam je v <a class="link" href="{% url 'responsibilities' %}">Metodika testování → Kdo za co odpovídá</a> (první záložka).</p>
+      <ol class="napoveda-kroky">
+        <li><strong>Správce určí odpovědné:</strong> v <em>Kolegové → Přístup</em> vybere metodikovi sporty a druhy testů a zapne mu nastavení testů nebo sportů (u druhů testů to jde i v <em>Testy → Druhy testů</em>). Za co nikdo neodpovídá, nastavuje jen správce – na stránce je to zvýrazněné jako jeho první úkol.</li>
+        <li><strong>Metodik testu</strong> (za své druhy testů): druh testu → testy v něm → ukazatele (u každého testu v baterii jeden klíčový) → MDC klíčových ukazatelů → popisy pro klienta (volitelné). Postup je nahoře na stránkách Testy, Druhy testů, MDC a Popisy pro klienta.</li>
+        <li><strong>Metodik sportu</strong> (za své sporty a zaměření): zaměření → baterie (vybírá hotové testy) → nároky sportu → postavení (normy, cílová pásma) → MDC pro sport, jen když se pro sport liší (volitelné) → pravidla a poznatky (volitelné). Postup je nahoře na stránce Zaměření a baterie; jeden sport podrobně rozebere <a class="link" href="#hodnoceni">Hodnocení sportu</a>.</li>
+      </ol>
+      <p>U každého kroku je, <strong>kdo za něj odpovídá</strong>. Když to nejste vy, krok ukáže <em>Čeká na:</em> a jméno a hlavní tlačítko nenabídne. Na stránce Kdo za co odpovídá je u každého druhu testu a sportu, co chybí – testy bez klíčového ukazatele, ukazatele bez MDC, sport bez baterie nebo nároků, chybějící normy – s odkazem tam, kde se to doplní. <em>Jen moje</em> ukáže metodikovi jeho seznam úkolů a správci řádky, za které nikdo neodpovídá. Ze stejného seznamu berou úkoly <em>Stav pracoviště</em> (Nastavení) i Asistentka (<em>Co teď</em>).</p>
+      <p class="text-sm text-muted">Genetické oblasti (garanti) a knihovna článků jsou na stránce také – vidí je jen ten, kdo do nich smí. Podrobně <code>docs/odpovednosti.md</code>.</p>
+    </section>
+
+    {# ================================================================== #}
     <section id="start" class="card p-5" data-kapitola>
       <h2>Rychlý start – typický den v laboratoři</h2>
       <ol class="napoveda-kroky">
@@ -227,18 +241,18 @@
     {# ================================================================== #}
     <section id="pruvodci" class="card p-5" data-kapitola>
       <h2>Průvodci a připomínky</h2>
-      <p>Každá část aplikace vás vede <strong>kroky</strong>: číslo nebo fajfka, název, jedna věta co chybí, tlačítko, a vpravo nahoře <em>Další krok</em>. Kroky se <strong>nikdy neodškrtávají ručně</strong> – stav plyne z dat. Volitelný krok je označený a nebrání tomu, aby postup hlásil „vše hotovo“; krok, který nastavuje správce, ostatním jen říká, že čeká na něj.</p>
+      <p>Každá část aplikace vás vede <strong>kroky</strong>: číslo nebo fajfka, název, jedna věta co chybí, tlačítko, a vpravo nahoře <em>Další krok</em>. Kroky se <strong>nikdy neodškrtávají ručně</strong> – stav plyne z dat. Volitelný krok je označený a nebrání tomu, aby postup hlásil „vše hotovo“; krok, za který odpovídá někdo jiný (správce nebo jiný metodik), ukáže <em>Čeká na:</em> a jméno – viz <a class="link" href="#odpovednosti">Kdo za co odpovídá</a>.</p>
       <div class="overflow-x-auto mt-3">
         <table class="table napoveda-tabulka">
           <thead><tr><th>Kde</th><th>Kroky</th></tr></thead>
           <tbody>
             <tr><td class="font-medium whitespace-nowrap"><a class="link" href="{% url 'dashboard' %}">Přehled</a></td><td>dnes: kdo přijde, hodnoty, kontrola, zprávy, předání</td></tr>
-            <tr><td class="font-medium whitespace-nowrap"><a class="link" href="{% url 'workplace' %}">Nastavení</a></td><td>nastavení všech částí: kolegové, sporty a baterie, testy a klíčové ukazatele, MDC, přístroje, normy a pravidla, objednávky, genetika, klíče a model</td></tr>
+            <tr><td class="font-medium whitespace-nowrap"><a class="link" href="{% url 'workplace' %}">Nastavení</a></td><td>nastavení všech částí: kolegové, kdo za co odpovídá, postup metodika testu a postup metodika sportu, přístroje, objednávky, genetika, klíče a model, provoz a zálohy</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Karta sportovce</td><td>údaje a souhlasy, účet v portálu, měření, zpráva, předání nebo sdílení, externí vyšetření, cíle</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Testovací den</td><td>testy podle baterie, prostředí a únava, hodnoty, RPE, kontrola, zpráva</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Zpráva</td><td>koncept, souhrn, doporučení, kontrola, vydání, předání</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Import</td><td>přístroje, nahrát, zkontrolovat a uložit, výsledky v testovacích dnech; u souboru nahráno, sportovci rozpoznáni, vyžaduje pozornost, uložit, kam se zapsalo</td></tr>
-            <tr><td class="font-medium whitespace-nowrap">Metodika testování</td><td>zaměření a baterie, testy, dotazníky, MDC, normy, interní reference, pravidla, popisy pro klienta</td></tr>
+            <tr><td class="font-medium whitespace-nowrap">Metodika testování</td><td>kdo za co odpovídá; postup metodika testu (druh testu, testy, ukazatele, MDC, popisy pro klienta) a postup metodika sportu (zaměření, baterie, nároky sportu, postavení, MDC pro sport, pravidla a poznatky); dotazníky, normy, interní reference, pravidla</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Objednávky</td><td>nabídka a ceny, volné termíny, odkaz pro klienty, žádosti, po schválení</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Články</td><td>přidat článek, co dostane model, témata, zařazení; u článku identifikace, co dostane model, populace a témata, zařazení</td></tr>
             <tr><td class="font-medium whitespace-nowrap">AI zprávy</td><td>model běží, pokyny, vzorové zprávy, hodnocení textů, zkušební sada</td></tr>
@@ -569,7 +583,7 @@
     {# ================================================================== #}
     <section id="katalog" class="card p-5" data-kapitola>
       <h2>Nastavení</h2>
-      <p>Stránka <a class="link" href="{% url 'workplace' %}">Nastavení</a> má nahoře stav pracoviště (kroky všech částí, každý říká, co chybí) a dole kategorie: pracoviště a kolegové, sporty a baterie, testy a ukazatele (včetně MDC se zdrojem), přístroje a import (sloupce exportů), normy a pravidla, dotazníky, objednávky, články, genetika, připomínky, klíče a model. Vše, co se tu nastaví, jsou data – nic se neprogramuje. Administrace Djanga je jen pro pokročilé (odkaz dole na stránce Nastavení): audit, identity sportovců, zákonní zástupci, externí vyšetření, technické záznamy. Normy, pravidla i dotazníky mají vlastní stránky s kroky (Nastavení → Normy / Pravidla / Dotazníky); externí vyšetření a účty zástupců se řeší na kartě sportovce, interakce variant a scénáře s měřením v Genetice.</p>
+      <p>Stránka <a class="link" href="{% url 'workplace' %}">Nastavení</a> má nahoře stav pracoviště (kroky všech částí, každý říká, co chybí; metodiku shrnují kroky <em>Kdo za co odpovídá</em>, <em>Postup metodika testu</em> a <em>Postup metodika sportu</em>) a dole kategorie: pracoviště a kolegové, sporty a baterie, testy a ukazatele (včetně MDC se zdrojem), přístroje a import (sloupce exportů), normy a pravidla, dotazníky, objednávky, články, genetika, připomínky, klíče a model. Vše, co se tu nastaví, jsou data – nic se neprogramuje. Administrace Djanga je jen pro pokročilé (odkaz dole na stránce Nastavení): audit, identity sportovců, zákonní zástupci, externí vyšetření, technické záznamy. Normy, pravidla i dotazníky mají vlastní stránky s kroky (Nastavení → Normy / Pravidla / Dotazníky); externí vyšetření a účty zástupců se řeší na kartě sportovce, interakce variant a scénáře s měřením v Genetice.</p>
       <div class="overflow-x-auto">
         <table class="table napoveda-tabulka">
           <thead><tr><th>Položka</th><th>K čemu</th></tr></thead>
@@ -877,6 +891,12 @@
       <details data-slova="zdroje citace hranaté závorky seznam literatury chybí ve zprávě pro sportovce trenéra proč nejsou citované zdroje" data-cil="zpravy clanky"><summary>Proč ve zprávě pro sportovce a trenéra nejsou zdroje?</summary>
         <p>Čísla zdrojů [n] a seznam citovaných zdrojů má jen zpráva pro lékaře nebo fyzioterapeuta. Sportovec a trenér dostanou z článků jen schválené poznatky jako věty (proč na schopnosti záleží, směr tréninku). Článek zůstává podkladem pro model a v laboratoři je dohledatelný.</p></details>
       <h3 class="faq-skupina">Metodika testování</h3>
+      <details data-slova="kdo za co odpovídá odpovědnost odpovědný metodik co mám udělat moje úkoly seznam úkolů co chybí kdo má na starosti jen moje rozdělení práce" data-cil="odpovednosti"><summary>Kdo za co v metodice odpovídá a co mám udělat já?</summary>
+        <p><em>Metodika testování → Kdo za co odpovídá</em> (první záložka). U každého druhu testu a sportu je, který metodik za něj odpovídá a co chybí, aby zpráva hodnotila; řádek bez odpovědného je zvýrazněný – nastavuje ho jen správce. <em>Jen moje</em> ukáže jen vaše řádky: metodikovi jeho seznam úkolů, správci to, za co nikdo neodpovídá. Odpovědné určuje správce v <em>Kolegové → Přístup</em> (sporty, druhy testů, nastavení testů a sportů), u druhů testů i v <em>Druzích testů</em>.</p></details>
+      <details data-slova="pořadí kroků postup metodika testu druh testu nejdřív založit druh potom test ukazatele kde začít nový druh testu k čemu jsou druhy testů" data-cil="druhy testy"><summary>V jakém pořadí se nastavují testy – druh testu, test, ukazatele?</summary>
+        <p>Postup metodika testu: <strong>druh testu</strong> (<em>Testy → Druhy testů</em>; správce u něj určí odpovědného metodika) → <strong>testy</strong> v tom druhu → <strong>ukazatele</strong>, u každého testu v baterii jeden klíčový → <strong>MDC</strong> klíčových ukazatelů → <strong>popisy pro klienta</strong> (volitelné). Postup je nahoře na stránkách Testy, Druhy testů a MDC; další krok stojí na předchozím. Sport pak hotové testy jen vybírá do baterie – to je postup metodika sportu: zaměření → baterie → nároky sportu → postavení → MDC pro sport → pravidla a poznatky.</p></details>
+      <details data-slova="čeká na krok nejde kliknout chybí tlačítko další krok čeká na správce jiný metodik proč nemůžu doplnit" data-cil="odpovednosti"><summary>Proč u kroku stojí „Čeká na“?</summary>
+        <p>Krok doplňuje ten, kdo za danou část odpovídá – u kroku je jeho jméno. Když to nejste vy, postup ukáže <em>Čeká na:</em> a jméno a hlavní tlačítko nenabídne. Za co nikdo neodpovídá, čeká na správce. Kdo za co odpovídá, ukáže <em>Metodika testování → Kdo za co odpovídá</em>; změnit to může správce v <em>Kolegové → Přístup</em>.</p></details>
       <details data-slova="nový sport rekreanti kondice a zdraví založit sport zaměření" data-cil="metodika"><summary>Jak přidám nový sport nebo zaměření?</summary>
         <p><em>Metodika testování</em> → záložka <em>Zaměření a baterie</em> → přidejte sport nebo jiné zaměření (například kondice a zdraví pro rekreanty) a sestavte mu baterii testů. Smí to správce a metodik s nastavením sportů.</p></details>
       <details data-slova="baterie testy sportu sada testů přidat test do baterie kategorie dorost junioři" data-cil="metodika"><summary>Jak sestavím baterii testů?</summary>

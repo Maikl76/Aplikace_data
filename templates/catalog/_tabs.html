@@ -1,6 +1,7 @@
 {# Metodika testování: lišta záložek. Barva podle skupiny – co měříme, jak hodnotíme, jak to vysvětlujeme. #}
 <nav class="ml-lista" aria-label="Metodika testování">
   <div class="ml-mrizka">
+    {% include "catalog/_tab.html" with kod="odpovednosti" adresa="responsibilities" nazev="Kdo za co odpovídá" ikona="users" skupina="odpovednosti" %}
     {% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="testy" adresa="test_list" nazev="Testy" ikona="timer" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
@@ -15,6 +16,7 @@
     {% include "catalog/_tab.html" with kod="sablony" adresa="report_templates" nazev="Šablony zpráv" ikona="file" skupina="vysvetlujeme" %}
   </div>
   <p class="ml-legenda" aria-hidden="true">
+    <span><i class="ml-bod ml-odpovednosti"></i>kdo za co</span>
     <span><i class="ml-bod ml-merime"></i>co měříme</span>
     <span><i class="ml-bod ml-hodnotime"></i>jak hodnotíme</span>
     <span><i class="ml-bod ml-vysvetlujeme"></i>jak to vysvětlujeme</span>

@@ -163,14 +163,14 @@ def test_test_bez_klicoveho_ukazatele_je_videt_i_s_nazvem(lab):
     protocol = Protocol.objects.get(name="Sprint 20 m")
     page = client.get("/sporty/testy/")
     assert ">bez klíčového ukazatele</span>" in page.content.decode()
-    step = {s["title"]: s for s in page.context["steps"]}["Klíčové ukazatele"]
-    assert not step["done"] and "Bez klíčového ukazatele: „Sprint 20 m“" in step["text"]
-    assert (step["url"], step["button"]) == (f"/sporty/testy/{protocol.pk}/", "Upravit test")
+    step = {s["title"]: s for s in page.context["steps"]}["Ukazatele"]
+    assert not step["done"] and "Testy bez klíčového ukazatele: „Sprint 20 m“" in step["text"]
+    assert (step["url"], step["button"]) == (f"/sporty/testy/{protocol.pk}/", "Doplnit ukazatele")
 
     client.post(f"/sporty/testy/{protocol.pk}/", novy(
         battery, m1_metric=str(MetricDef.objects.get(code="cas_na_20_m").pk)))
     page = client.get("/sporty/testy/")
     html = page.content.decode()
     assert ">bez klíčového ukazatele</span>" not in html and "klíčová: Čas na 20 m" in html
-    step = {s["title"]: s for s in page.context["steps"]}["Klíčové ukazatele"]
-    assert step["done"] and step["text"] == "1 test v bateriích – má klíčový ukazatel."
+    step = {s["title"]: s for s in page.context["steps"]}["Ukazatele"]
+    assert step["done"] and step["text"] == "Každý test v bateriích má klíčový ukazatel (1)."

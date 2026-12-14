@@ -6,12 +6,15 @@
   <div>
     <div class="eyebrow"><a href="{% url 'test_list' %}" class="hover:underline">Metodika testování · Testy</a></div>
     <h1 class="text-2xl font-semibold">Druhy testů</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Druh testu třídí testy (i v testovacím dni) a určuje,
+    <p class="text-sm text-muted mt-1 max-w-2xl">Druh testu je <strong>první krok postupu metodika testu</strong>:
+      druh testu → testy → ukazatele → MDC → popisy pro klienta. Druh třídí testy (i v testovacím dni) a určuje,
       <strong>kdo je nastavuje</strong>: metodik upravuje testy, ukazatele, MDC a popisy jen u druhů, za
       které odpovídá. Nový druh založí kterýkoli metodik a rovnou za něj odpovídá; další metodiky přidá
-      on nebo správce. Smazat jde jen druh, který žádný test nepoužívá.</p>
+      on nebo správce. Smazat jde jen druh, který žádný test nepoužívá. Kdo za co odpovídá v celé metodice,
+      je v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
   </div>
 </div>
+{% steps steps heading="Postup metodika testu" may_act=True %}
 {% if may_create %}
 <form method="post" class="flex flex-wrap items-center gap-2 mb-5" id="novy-druh">
   {% csrf_token %}

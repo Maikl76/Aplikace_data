@@ -14,7 +14,7 @@
 
 {% include "catalog/_mdc_context.html" with url_base=request.path %}
 
-{% steps steps heading="Postup nastavení testování" may_act=can_edit %}
+{% steps steps heading="Postup metodika testu" may_act=can_edit %}
 
 <form method="post">{% csrf_token %}<input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
   <div class="card overflow-x-auto mb-4">

@@ -197,6 +197,13 @@ metodiky přidá on nebo správce (*Metodika testování → Testy → Druhy
 testů*, nebo u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
 správce nezapne; měření nezadává.
 
+Odpovídá jen s oprávněním: za druh testu metodik s druhem v rozsahu
+a zapnutým *nastavením testů*, za sport metodik se sportem v rozsahu
+a zapnutým *nastavením sportů* – bez nastavení jen čte. Za co nikdo
+neodpovídá, nastavuje jen správce. Souhrnný seznam s tím, co u kterého
+druhu testu a sportu chybí, je v *Metodika testování → Kdo za co odpovídá*
+(`docs/odpovednosti.md`).
+
 Co to znamená uvnitř stránek nastavení:
 
 - **Zaměření a baterie**: vidí a upravuje jen přidělené sporty a zaměření; u sportu

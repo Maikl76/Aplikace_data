@@ -18,6 +18,11 @@ chybí – a **co to udělá se zprávou**. Nic se tu nevyplňuje navíc: odkazy
 na stránky, kde se to dělá (s vybraným sportem a s odkazem *zpět na Hodnocení
 sportu*).
 
+Hodnocení sportu je podrobný pohled na kroky 3–6 **postupu metodika sportu**
+(zaměření → baterie → nároky sportu → postavení → MDC pro sport → pravidla
+a poznatky). Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
+*Metodika testování → Kdo za co odpovídá* (`docs/odpovednosti.md`).
+
 ## Co na stránce je
 
 - **Kroky** nároky → postavení → změna → pravidla → poznatky a věta **Teď:**

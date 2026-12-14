@@ -8,6 +8,9 @@
     <h1 class="text-2xl font-semibold">Testy</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Co se v laboratoři měří: počet pokusů, pauza,
       RPE a metriky. Zadávací formulář vznikne z nastavení sám. Úpravy nemění nic z toho, co už je naměřené.</p>
+    <p class="text-sm mt-1 max-w-2xl" data-poradi>Pořadí: <strong>druh testu → test → ukazatele</strong> (klíčový je hlavní
+      číslo do zprávy) → MDC → popisy pro klienta. Test zakládáte v druhu, za který odpovídáte; kdo za který druh
+      odpovídá, je u testu a v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
     <p class="text-sm text-muted mt-1 max-w-2xl"><strong>Baterie</strong> (které testy se u sportu
       nebo zaměření měří a v jakém pořadí) se skládají v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>
       na kartě sportu nebo zaměření. Sloupec <em>V bateriích</em> ukazuje, kde už test je; zařadit ho jde
@@ -19,7 +22,7 @@
   </div>
 </div>
 
-{% steps steps heading="Postup nastavení testování" may_act=read_only|yesno:"False,True" %}
+{% steps steps heading="Postup metodika testu" may_act=read_only|yesno:"False,True" %}
 
 <div class="card overflow-x-auto">
   <table class="table">

@@ -1,4 +1,7 @@
-"""Kroky nastavení testování: sporty, baterie, klíčové ukazatele, MDC, normy, dotazníky (a jejich kroky)."""
+"""
+Stav katalogu (testy v bateriích, klíčové ukazatele, MDC, popisy) a kroky normy
+a dotazníků. Postupy metodika testu a metodika sportu jsou v apps/catalog/responsibility.py.
+"""
 
 from django.db.models import Q
 
@@ -45,46 +48,6 @@ def catalog_status(user) -> dict:
     }
 
 
-def _names(protocols, limit: int = 3) -> str:
-    """Názvy testů pro text kroku: první tři a kolik dalších."""
-    from apps.reports.narrative import plural
-
-    rest = len(protocols) - limit
-    return (", ".join(f"„{p.name}“" for p in protocols[:limit])
-            + (f" a {plural(rest, 'další', 'další', 'dalších')} {rest}" if rest > 0 else ""))
-
-
-def key_metric_step(user, c: dict) -> dict:
-    """
-    Krok „klíčové ukazatele“ (tady i ve Stavu pracoviště): jmenuje testy
-    v bateriích, kterým ukazatel chybí, a u jediného vede rovnou do jeho úpravy.
-    """
-    from django.urls import reverse
-
-    from apps.reports.narrative import plural
-
-    from . import protocol_setup
-
-    protocols, no_metrics, no_key = c["protocols"], c["no_metrics"], c["no_key"]
-    parts = []
-    if no_metrics:
-        parts.append(f"Bez ukazatelů: {_names(no_metrics)}.")
-    if no_key:
-        parts.append(f"Bez klíčového ukazatele: {_names(no_key)} – u testu zaškrtněte "
-                     "„klíčová“ u metriky, která se má ukázat na kartě sportovce a v týmovém "
-                     "přehledu.")
-    n = len(protocols)
-    text = " ".join(parts) or (
-        f"{n} {plural(n, 'test', 'testy', 'testů')} v bateriích – "
-        f"{'má' if n == 1 else 'každý má'} klíčový ukazatel." if protocols
-        else "Testy přibudou s bateriemi.")
-    problems = no_metrics + no_key
-    direct = len(problems) == 1 and protocol_setup.can_edit(user)
-    return {"done": bool(protocols) and not problems, "text": text,
-            "url": reverse("test_edit", args=[problems[0].pk]) if direct else reverse("test_list"),
-            "button": "Upravit test" if direct else "Testy", "count": len(problems) or None}
-
-
 def sports_count(sports) -> str:
     """„5 sportů, 1 jiné zaměření“ – jiná zaměření jen, když nějaká jsou."""
     from apps.reports.narrative import plural
@@ -95,67 +58,6 @@ def sports_count(sports) -> str:
     if other:
         text += f", {other} {plural(other, 'jiné zaměření', 'jiná zaměření', 'jiných zaměření')}"
     return text
-
-
-def catalog_steps(user, status: dict | None = None) -> list[dict]:
-    from django.urls import reverse
-
-    from apps.core import access
-
-    from . import thresholds
-
-    c = status or catalog_status(user)
-    sports, without = c["sports"], c["sports_without"]
-    key_metrics, no_mdc = c["key_metrics"], c["no_mdc"]
-    keys = key_metric_step(user, c)
-    may_add = access.may_add_sport(user)
-    return [
-        step(1, "Sporty a zaměření", bool(sports),
-             sports_count(sports) + "." if sports else
-             "Založte sport nebo jiné zaměření (např. kondice a zdraví), které v laboratoři "
-             "testujete.",
-             url=reverse("sport_list") + ("#pridat-sport" if may_add else ""),
-             button="Přidat" if may_add else "Zaměření"),
-        # Baterie vzniká na stejné stránce jako zaměření: přidáním testů na jeho kartě.
-        # Tlačítko proto skočí rovnou na první kartu bez testů (a ta se zvýrazní).
-        step(2, "Baterie testů", bool(sports) and not without,
-             (f"Bez testů: {_names(without)}. Testy přidáte na kartě sportu nebo zaměření "
-              "(Přidat test…) – bez nich se testovací den nepředvyplní." if without else
-              "Každý sport i zaměření má v baterii testy." if sports else
-              "Ke každému sportu a zaměření přidáte testy – tím vznikne jeho baterie."),
-             url=(reverse("sport_list") + (f"#zamereni-{without[0].code}" if without
-                                           else "#sporty")) if sports else "",
-             button="Přidat testy" if without else "Upravit baterie",
-             count=len(without) or None),
-        step(3, "Klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],
-             button=keys["button"], count=keys["count"]),
-        step(4, "MDC u klíčových ukazatelů", bool(key_metrics) and not no_mdc,
-             (f"{len(no_mdc)} z {len(key_metrics)} klíčových ukazatelů nemá MDC – bez něj zpráva "
-              "neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření."
-              if no_mdc else (f"Všech {len(key_metrics)} klíčových ukazatelů má MDC."
-                              if key_metrics else "Nejdřív klíčové ukazatele.")),
-             # MDC navrhne každý s nastavením testů nebo sportů, metodik sportu ho pro
-             # svůj sport přijme (thresholds.may_decide) – „nastavuje správce“ jen ostatním
-             url=reverse("mdc_settings"), button="Doplnit MDC",
-             admin_only=not thresholds.may_propose(user), count=len(no_mdc) or None)
-        | {"who": "doplní správce nebo metodik"},
-        step(5, "Normy a pravidla", c["norms"] > 0 or c["rules"] > 0,
-             (f"{c['norms']} norem, {c['rules']} aktivních pravidel." if c["norms"] or c["rules"]
-              else "Bez norem zpráva neukáže postavení vůči referenci; pravidla dávají nálezy "
-                   "a doporučení. Zapíná je ten, kdo za práh ručí."),
-             url=reverse("norms_settings"), button="Normy a pravidla", optional=True),
-        # popisy doplní každý metodik, kterého se týkají (settings_views.client_texts)
-        {**step(6, "Popisy pro klienta", bool(key_metrics) and not c["no_text"],
-                (f"{len(c['no_text'])} z {len(key_metrics)} klíčových ukazatelů nemá popis pro "
-                 "sportovce – portál ukáže jen číslo." if c["no_text"] else
-                 (f"Všech {len(key_metrics)} klíčových ukazatelů má popis pro sportovce."
-                  if key_metrics else "Nejdřív klíčové ukazatele.")),
-                url=reverse("client_texts"), button="Doplnit popisy",
-                admin_only=not (access.can(user, "settings_tests")
-                                or access.can(user, "settings_sports")),
-                optional=True, count=len(c["no_text"]) or None),
-         "who": "doplní správce nebo metodik"},
-    ]
 
 
 def norm_status(user, status: dict | None = None) -> dict:

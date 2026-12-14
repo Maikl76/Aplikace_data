@@ -173,7 +173,7 @@ def test_laborant_jen_cte_spravce_upravi_vse(lab):
     page = laborant.get(url).content.decode()
     assert not _editable(page) and "Uložit popisy" not in page and "jen čtení" not in page
     assert "Popisy doplňuje správce nebo metodik" in page
-    assert "doplní správce nebo metodik" in page          # krok v postupu nastavení
+    assert "Čeká na: správce" in page                    # krok v postupu metodika testu
     response = laborant.post(url, {"akce": "ulozit", f"s_{lab['vyska'].pk}": "Ne."})
     assert response.status_code == 403
     assert "Popisy pro klienta doplňuje správce nebo metodik" in response.content.decode()

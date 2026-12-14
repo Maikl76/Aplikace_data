@@ -29,7 +29,8 @@ from .models import (
     MetricDef,
     Protocol,
 )
-from .steps import catalog_status, catalog_steps
+from .responsibility import test_lane
+from .steps import catalog_status
 
 BLANK_ROWS = 2
 
@@ -163,7 +164,7 @@ def mdc_settings(request):
     return render(request, "catalog/mdc.html", {
         "rows": in_batteries, "others": others, "can_edit": can_edit, **context,
         "any_editable": any(r["editable"] for r in in_batteries + others),
-        "steps": catalog_steps(request.user, status),
+        "steps": test_lane(request.user),
         "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
     })
 
@@ -459,7 +460,7 @@ def client_texts(request):
     return render(request, "catalog/client_texts.html", {
         "rows": in_batteries, "others": others, "protocols": protocols, "can_edit": can_edit,
         "drafts": drafts, "llm_on": llm.is_enabled(),
-        "steps": catalog_steps(user, status),
+        "steps": test_lane(user),
         "key_total": len(key), "key_missing": sum(1 for m in key if not m.athlete_text),
         "edits_any": bool(n_metrics or n_tests), "edits_all": edits_all,
         "edit_scope": _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all),

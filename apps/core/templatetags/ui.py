@@ -78,7 +78,7 @@ SECTION_PATHS = {
     # záložky (MDC, normy, …) historicky pod /nastaveni/.
     "metodika": ("/sporty/", "/nastaveni/mdc/", "/nastaveni/normy/", "/nastaveni/pravidla/",
                  "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/naroky/",
-                 "/nastaveni/popisy/",
+                 "/nastaveni/popisy/", "/nastaveni/odpovednosti/", "/nastaveni/hodnoceni/",
                  "/nastaveni/sablony-zprav/"),
 }
 

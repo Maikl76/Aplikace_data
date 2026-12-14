@@ -6,9 +6,10 @@ Kroky postupu (součástka {% steps %}): šipky mezi kroky a tlačítka kroků.
   od které šířky jsou kroky vedle sebe, sedí s mřížkou podle počtu kroků;
 - tlačítko kroku, které vede na právě otevřenou stránku, ji znovu nenačítá,
   ale skočí na obsah pod postupem;
-- v Metodice testování krok Baterie testů (Přidat testy) skočí na kartu prvního
+- v postupu metodika sportu krok Baterie (Přidat testy) skočí na kartu prvního
   sportu nebo zaměření bez testů – baterie vzniká na stejné stránce přidáním
-  testů; když testy mají všechny, Upravit baterie vede na sporty.
+  testů; když testy mají všechny, Upravit baterie vede na sporty. Stránka Testy
+  má postup metodika testu (bez baterie).
 """
 
 import re
@@ -45,13 +46,15 @@ def test_postup_ma_sipky_a_baterie_se_skladaji_u_zamereni(lab):  # noqa: F811
     sports_url = reverse("sport_list")
     assert _button(page, "Přidat testy") == sports_url + "#zamereni-florbal"
     assert 'id="zamereni-florbal"' in page
-    assert "Bez testů: „Florbal“, „Hokej“" in page
+    assert "Bez testů: Florbal, Hokej." in page
     assert _button(page, "Přidat") == sports_url + "#pridat-sport"     # kotva zůstává kotvou
 
-    # na stránce Testy: krok Testy by stránku jen znovu načetl – skočí pod postup
+    # na stránce Testy postup metodika testu: krok Testy by stránku jen znovu načetl –
+    # skočí pod postup; baterie tu krokem není (vybírá je metodik sportu)
     page = admin.get(reverse("test_list")).content.decode()
-    assert _button(page, "Přidat testy") == sports_url + "#zamereni-florbal"
+    assert _button(page, "Druhy testů") == reverse("test_kinds")
     assert _button(page, "Testy") == "#za-postupem" and 'id="za-postupem"' in page
+    assert ">Přidat testy</a>" not in page
     assert "Do kterých baterií" in page
 
     # když mají testy všechny, krok je hotový a vede na sporty

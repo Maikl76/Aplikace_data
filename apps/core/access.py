@@ -300,7 +300,14 @@ def scope_text(user) -> str:
 
 
 class Responsibility:
-    """Kdo (metodik) odpovídá za které zaměření a metodiku – pro stránky Zaměření a baterie a Testy."""
+    """
+    Kdo (metodik) odpovídá za který sport a druh testu – jedna pravda pro stránky Zaměření
+    a baterie, Testy, Druhy testů, Kdo za co odpovídá a pro postupy metodiky.
+
+    Za druh testu odpovídá metodik s nastavením testů, za sport metodik s nastavením
+    sportů (v rozsahu svého přístupu). Účet bez záznamu přístupu má šablonu role –
+    metodik všechny sporty i druhy. Správce smí vše, mezi odpovědnými se neuvádí.
+    """
 
     def __init__(self, organization):
         from .models import User
@@ -309,6 +316,11 @@ class Responsibility:
         self.all_sports: list[str] = []
         self.by_family: dict = {}
         self.all_families: list[str] = []
+        self._sport_ids: dict = {}                # totéž podle účtů (kdo je „já“)
+        self._all_sport_ids: set = set()
+        self._family_ids: dict = {}
+        self._all_family_ids: set = set()
+        preset_ = PRESETS[Role.METHODOLOGIST]
         users = (User.objects.filter(organization=organization, role=Role.METHODOLOGIST,
                                      is_active=True)
                  .select_related("access").prefetch_related("access__sports")
@@ -316,22 +328,43 @@ class Responsibility:
         for user in users:
             access = getattr(user, "access", None)
             name = user.get_full_name() or user.get_username()
-            if access is None or access.all_sports:
-                self.all_sports.append(name)
-            else:
-                for sport in access.sports.all():
-                    self.by_sport.setdefault(sport.pk, []).append(name)
-            if access is None or access.all_families:
-                self.all_families.append(name)
-            else:
-                for family in access.families or []:
-                    self.by_family.setdefault(family, []).append(name)
+            sports_ok = access.settings_sports if access is not None else preset_["settings_sports"]
+            tests_ok = access.settings_tests if access is not None else preset_["settings_tests"]
+            if sports_ok:
+                if access is None or access.all_sports:
+                    self.all_sports.append(name)
+                    self._all_sport_ids.add(user.pk)
+                else:
+                    for sport in access.sports.all():
+                        self.by_sport.setdefault(sport.pk, []).append(name)
+                        self._sport_ids.setdefault(sport.pk, set()).add(user.pk)
+            if tests_ok:
+                if access is None or access.all_families:
+                    self.all_families.append(name)
+                    self._all_family_ids.add(user.pk)
+                else:
+                    for family in access.families or []:
+                        self.by_family.setdefault(family, []).append(name)
+                        self._family_ids.setdefault(family, set()).add(user.pk)
 
     def for_sport(self, sport_id) -> list[str]:
         return self.all_sports + self.by_sport.get(sport_id, [])
 
     def for_family(self, family: str) -> list[str]:
         return self.all_families + self.by_family.get(family, [])
+
+    @property
+    def active(self) -> bool:
+        """Odpovídá vůbec některý metodik za něco? (Bez metodiků nastavuje všechno správce.)"""
+        return bool(self.all_sports or self.by_sport or self.all_families or self.by_family)
+
+    def sport_is_mine(self, user, sport_id) -> bool:
+        """Odpovídá přihlášený metodik za sport? (podle účtu, ne jména)"""
+        return user.pk in self._all_sport_ids or user.pk in self._sport_ids.get(sport_id, ())
+
+    def family_is_mine(self, user, family: str) -> bool:
+        """Odpovídá přihlášený metodik za druh testu?"""
+        return user.pk in self._all_family_ids or user.pk in self._family_ids.get(family, ())
 
 
 def scope_queryset(model, qs, user):

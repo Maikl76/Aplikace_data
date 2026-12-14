@@ -15,9 +15,7 @@ from .steps import step
 
 def workplace_steps(user) -> list[dict]:
     from apps.booking.models import Offer, Slot
-    from apps.catalog import thresholds
     from apps.catalog.models import DeviceFormat
-    from apps.catalog.steps import catalog_status, key_metric_step
     from apps.genetics import crypto as genetics_crypto
     from apps.genetics.setup_views import setup_steps as genetics_steps
     from apps.ingest.models import ImportBatch
@@ -32,11 +30,6 @@ def workplace_steps(user) -> list[dict]:
     colleagues = (User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES, is_active=True)
                   .exclude(pk=user.pk).count())
 
-    c = catalog_status(user)
-    sports, sports_without = c["sports"], c["sports_without"]
-    keys = key_metric_step(user, c)
-    key_metrics, no_mdc = c["key_metrics"], c["no_mdc"]
-
     from . import entrance
 
     # Import, objednávky, provoz a přístupy kolegů se z vnějšího vchodu nevidí ani nepočítají
@@ -44,7 +37,6 @@ def workplace_steps(user) -> list[dict]:
     devices = DeviceFormat.objects.filter(shared, is_active=True).count()
     imported = entrance.lab(lambda: ImportBatch.objects.for_user(user).filter(
         status=ImportBatch.Status.COMMITTED).exists(), False)
-    norms, rules = c["norms"], c["rules"]
     offers = entrance.lab(lambda: Offer.objects.for_user(user).filter(is_active=True).exists(),
                           False)
     slots = entrance.lab(lambda: Slot.objects.for_user(user).filter(
@@ -58,6 +50,10 @@ def workplace_steps(user) -> list[dict]:
               if org is not None else {"warnings": ["Účet bez pracoviště."]})
     pending_access = access.unconfigured(org) if org is not None else []
     model = llm.describe()
+    # seznam Kdo za co odpovídá jednou – z něj krok odpovědností i oba postupy
+    from apps.catalog import responsibility
+
+    metodika = responsibility.overview(user, outer=entrance.is_outer())
     model_text = (model["blocked"] if model["blocked"] else
                   f"Jazykový model: cloudový ({model['host']}), jen pro zkušební provoz "
                   "se smyšlenými daty." if model["remote"] and model["enabled"] else
@@ -69,32 +65,14 @@ def workplace_steps(user) -> list[dict]:
              (f"{colleagues} účtů kolegů." if colleagues else
               "Zatím jen vy. Každý kolega má mít vlastní účet s rolí."),
              url=reverse("colleagues"), button="Kolegové", admin_only=True),
-        step(2, "Zaměření a baterie", bool(sports) and not sports_without,
-             (f"{len(sports) - len(sports_without)} z {len(sports)} sportů a zaměření má baterii "
-              "testů." + (" Bez baterie se testovací den nepředvyplní." if sports_without else "")
-              if sports else "Založte sport nebo jiné zaměření a jeho baterii: které testy se "
-                             "měří a v jakém pořadí."),
-             url=reverse("sport_list"), button="Metodika testování"),
-        step(3, "Testy a klíčové ukazatele", keys["done"], keys["text"], url=keys["url"],
-             button=keys["button"]),
-        step(4, "MDC u klíčových ukazatelů", bool(key_metrics) and not no_mdc,
-             (f"{len(no_mdc)} z {len(key_metrics)} klíčových ukazatelů nemá MDC – bez něj zpráva "
-              "neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření."
-              if no_mdc else (f"Všech {len(key_metrics)} klíčových ukazatelů má MDC."
-                              if key_metrics else "Nejdřív klíčové ukazatele.")),
-             url=reverse("mdc_settings"), button="Doplnit MDC",
-             admin_only=not thresholds.may_propose(user)) | {"who": "doplní správce nebo metodik"},
+        responsibility_step(user, data=metodika),
+        *lane_summaries(user, data=metodika),
         step(5, "Přístroje a import", devices > 0 or imported,
              (f"{devices} přístrojů s profilem" + (", import už proběhl." if imported else ".")
               if devices or imported else
               "Exporty z VALD aplikace pozná sama; další přístroj přidáte průvodcem v Importu."),
              url=reverse("import_list"), button="Import", optional=True,
              admin_only=not access.can(user, "measure")) | {"who": "importuje účet s oprávněním k měření"},
-        step(6, "Normy a pravidla", norms > 0 or rules > 0,
-             (f"{norms} norem, {rules} aktivních pravidel." if norms or rules else
-              "Bez norem zpráva neukáže postavení vůči referenci; pravidla dávají nálezy "
-              "a doporučení. Zapíná je ten, kdo za práh ručí."),
-             url=reverse("norms_settings"), button="Normy a pravidla", optional=True),
         step(7, "Objednávky", offers and slots,
              ("Nabídka i volné termíny jsou vypsané." if offers and slots else
               "Klienti se objednávají sami, když je nabídka a volné termíny."),
@@ -122,15 +100,63 @@ def workplace_steps(user) -> list[dict]:
 
 
 def _for_entrance(steps: list[dict]) -> list[dict]:
-    """Vnější vchod: jen kroky, které vedou na stránku dostupnou zvenku, přečíslované."""
+    """Vnější vchod: jen kroky, které vedou na stránku dostupnou zvenku; čísla podle pořadí."""
     from . import entrance
 
-    if not entrance.is_outer():
-        return steps
-    kept = [s for s in steps if entrance.url_visible(s["url"])]
+    kept = [s for s in steps if not entrance.is_outer() or entrance.url_visible(s["url"])]
     for number, item in enumerate(kept, start=1):
         item["n"] = number
     return kept
+
+
+def responsibility_step(user, *, outer: bool = False, data: dict | None = None) -> dict:
+    """Krok „Kdo za co odpovídá“: druhy testů a sporty bez odpovědného metodika."""
+    from apps.catalog import responsibility
+
+    data = data if data is not None else responsibility.overview(user, outer=outer)
+    nobody = data["nobody"]
+    names = ", ".join(r.title for r in nobody[:4]) + (" …" if len(nobody) > 4 else "")
+    text = (f"Bez odpovědného metodika: {names} – nastavuje je jen správce. Odpovědné určíte "
+            "v Kolegové → Přístup (druhy testů i v Druzích testů)." if nobody else
+            "Každý druh testu v bateriích i každý sport má odpovědného metodika."
+            if data["has_methodologists"] else
+            "Pracoviště zatím nemá metodiky – druhy testů i sporty nastavuje správce.")
+    return step(0, "Kdo za co odpovídá", not nobody, text, url=reverse("responsibilities"),
+                button="Kdo za co odpovídá", count=len(nobody) or None, admin_only=True)
+
+
+def lane_summaries(user, *, outer: bool = False, data: dict | None = None) -> list[dict]:
+    """
+    Postup metodika testu a metodika sportu jako dva kroky: první věc, která v postupu
+    chybí, a kdo za ni odpovídá (apps/catalog/responsibility.py).
+    """
+    from apps.catalog import responsibility
+
+    from .steps import next_step
+
+    data = data if data is not None else responsibility.overview(user, outer=outer)
+    out = []
+    for title, lane, default in (
+            ("Postup metodika testu", responsibility.test_lane(user, data["kinds"]),
+             "test_list"),
+            ("Postup metodika sportu", responsibility.sport_lane(user, data["sports"]),
+             "sport_list")):
+        upcoming = next_step(lane)
+        required = [s for s in lane if not s.get("optional")]
+        done = sum(1 for s in required if s["done"])
+        if upcoming is None:
+            text = "Všechny kroky jsou hotové."
+        else:
+            # kdo za další krok odpovídá, ukáže krok sám (owner) – ne věta navíc
+            text = (f"Hotovo {done} z {len(required)} kroků. Další: {upcoming['title']} – "
+                    f"{upcoming['text']}")
+        out.append(step(0, title, not any(not s["done"] for s in required), text,
+                        url=(upcoming or {}).get("url") or reverse(default),
+                        button=(upcoming or {}).get("button") or "Otevřít",
+                        count=(upcoming or {}).get("count"))
+                   | {"owner": (upcoming or {}).get("owner", ""),
+                      "mine": (upcoming or {}).get("mine", True)})
+    return out
 
 
 def operations_text(info: dict) -> str:

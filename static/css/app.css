@@ -522,6 +522,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
   --ml-merime: #0f74c2;
   --ml-hodnotime: #5468c9;
   --ml-vysvetlujeme: #0e7689;
+  --ml-odpovednosti: #4f5d75;
   position: relative; overflow: hidden;
   margin: 0 0 1.5rem; padding: .75rem .75rem .5rem; border-radius: 1.25rem;
   background:
@@ -939,3 +940,30 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
                  padding-bottom: .5rem; }
   .hs-radek .hs-popisek { display: none; }
 }
+
+/* Kdo za co odpovídá (Metodika testování): řádky druhů testů, sportů, oblastí */
+.od-tabulka { border-top: 1px solid var(--border); }
+.od-radek { display: grid; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border);
+            font-size: .875rem; }
+.od-radek:last-child { border-bottom: 0; }
+.od-hlavicka { display: none; }
+.od-bunka { min-width: 0; overflow-wrap: anywhere; }
+.od-popisek { display: block; font-size: .72rem; color: var(--muted); margin-bottom: .1rem; }
+.od-nikdo { box-shadow: inset 3px 0 0 var(--warn); background: var(--warn-soft); }
+@media (min-width: 820px) {
+  .od-radek { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2fr);
+              align-items: start; }
+  .od-hlavicka { display: grid; font-size: .72rem; color: var(--muted); padding-top: .5rem;
+                 padding-bottom: .5rem; }
+  .od-radek .od-popisek { display: none; }
+}
+.od-postup { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .8rem; }
+.od-krok { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .55rem;
+           border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.od-krok a { color: inherit; text-decoration: none; }
+.od-krok a:hover { text-decoration: underline; }
+.od-krok.od-hotovo { background: var(--good-soft); border-color: transparent; }
+.od-cislo { font-weight: 600; }
+.od-sipka { color: var(--muted); }
+.ml-tab.ml-odpovednosti { --ml: var(--ml-odpovednosti); }
+.ml-bod.ml-odpovednosti { background: var(--ml-odpovednosti); }

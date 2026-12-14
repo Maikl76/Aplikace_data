@@ -91,8 +91,9 @@ def sport_list(request):
         sport.ma_obecnou = any(not b.category for b in sport.baterie)
         sport.metodici = ", ".join(responsible.for_sport(sport.pk))
     from apps.analytics.compare import MONTHS_LOCATIVE
+    from apps.core import entrance
 
-    from .steps import catalog_steps
+    from .responsibility import sport_lane
 
     others = [sport for sport in sports if not sport.is_sport]
     groups = [{"kod": "sporty", "nazev": "Sporty", "popis": "baterie podle sportu a kategorie",
@@ -107,7 +108,8 @@ def sport_list(request):
             "prazdne": "Zatím žádné. Přidejte nahoře název a druh „Jiné zaměření“ – dostane "
                        "vlastní baterii testů, normy i pravidla jako sport."})
     return render(request, "catalog/sports.html", {
-        "sports": sports, "skupiny": groups, "steps": catalog_steps(request.user),
+        "sports": sports, "skupiny": groups,
+        "steps": sport_lane(request.user, outer=entrance.is_outer()),
         "kinds": Sport.Kind.choices, "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
         "may_add_sport": access.may_add_sport(request.user)})
 

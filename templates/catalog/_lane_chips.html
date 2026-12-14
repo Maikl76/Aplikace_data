@@ -1,0 +1,10 @@
+<ol class="od-postup mt-2" aria-label="{{ label }}">
+  {% for s in steps %}
+    <li class="od-krok{% if s.done %} od-hotovo{% endif %}" data-krok-postupu="{{ s.title }}">
+      {% if s.url %}<a href="{{ s.url }}">{% endif %}<span class="od-cislo">{% if s.done %}✓{% else %}{{ s.n }}{% endif %}</span> {{ s.title }}{% if s.url %}</a>{% endif %}
+      {% if s.optional %}<span class="text-xs text-muted">volitelné</span>{% endif %}
+      {% if s.count %}<span class="badge badge-warn">{{ s.count }}</span>{% endif %}
+    </li>
+    {% if not forloop.last %}<li class="od-sipka" aria-hidden="true">→</li>{% endif %}
+  {% endfor %}
+</ol>
