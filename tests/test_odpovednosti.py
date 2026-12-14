@@ -6,6 +6,8 @@ odpovídá; kdo neodpovídá, vidí „Čeká na“. Za co nikdo neodpovídá, n
 Smyšlená data.
 """
 
+import re
+
 import pytest
 from django.core.management import call_command
 from django.test import Client
@@ -164,6 +166,9 @@ def test_stranka_kdo_za_co_odpovida(lab):
     html = page.content.decode()
     assert page.status_code == 200 and 'data-zalozka="odpovednosti"' in html
     assert 'aria-current="page"' in html and "Kdo za co odpovídá" in html
+    # pořadí záložek: kdo za co, pak co měříme – testy, dotazníky, zaměření a baterie
+    assert re.findall(r'data-zalozka="([^"]+)"', html)[:5] == [
+        "odpovednosti", "testy", "dotazniky", "sporty", "hodnoceni"]
     assert 'data-odpovednost="druhy"' in html and 'data-odpovednost="sporty"' in html
     assert 'data-krok-postupu="Druh testu"' in html and 'data-krok-postupu="Pravidla a poznatky"' in html
     # bez odpovědného: terénní test, hokej a golf – zvýrazněné, úkol správce

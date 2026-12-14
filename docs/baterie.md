@@ -2,8 +2,8 @@
 
 ## Metodika testování
 
-Sekce v menu (dřív *Sporty a testy*) sdružuje, **co měříme** (zaměření
-a baterie, testy, dotazníky), **jak hodnotíme** (MDC, normy, interní
+Sekce v menu (dřív *Sporty a testy*) sdružuje, **co měříme** (testy,
+dotazníky, zaměření a baterie), **jak hodnotíme** (MDC, normy, interní
 reference, pravidla) a **jak to vysvětlujeme** (popisy pro klienta). Lišta
 záložek nahoře má barvu podle těchto tří skupin. Adresy stránek se
 nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungují.
