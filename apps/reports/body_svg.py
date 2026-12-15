@@ -32,6 +32,7 @@ COLORS = {
     "pair": ("#e2e5ea", "#8d939e"),
     "noise": ("#e2e5ea", "#8d939e"),
     "unknown": ("#f1f2f4", "#a5aab3"),
+    "plain": ("#e2e5ea", "#8d939e"),
     "better": ("#cdeedb", "#1f8a4c"),
     "shift": ("#dbe8fb", "#2a78d6"),
     "warn": ("#fde6b5", "#b7791f"),
@@ -259,7 +260,7 @@ def body_svg(layer: dict | None, *, labels: bool = True, caption: bool = True,
 IMG_WIDTH, IMG_TOP, IMG_SCALE = 400, 12, 0.4      # obrázek 1000 px → 400 jednotek
 IMG_LEFT_EDGE, IMG_RIGHT_EDGE = 104, 296
 CENTER_PARTS = ("hlava", "trup", "zada")
-FAINT = ("pair", "noise", "unknown", "older")     # neutrální stavy jen naznačit
+FAINT = ("pair", "noise", "unknown", "plain", "older")     # neutrální stavy jen naznačit
 
 FIGURES = {
     "M": {

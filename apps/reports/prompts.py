@@ -32,8 +32,8 @@ Nic nepočítej, nezaokrouhluj jinak, nepřidávej odhady ani rozsahy.
 ně jejich číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber \
 jen z jejího pole hlavni_zjisteni; když je populace_odpovida false, napiš, \
 že studie byla na jiné populaci.
-5. Když je u změny uvedeno, že je „v pásmu chyby měření“, nepiš o ní jako \
-o zlepšení ani zhoršení.
+5. Když je u změny uvedeno, že je „v pásmu chyby měření“, nebo že jde o „jen změnu, \
+bez posouzení“, nepiš o ní jako o zlepšení ani zhoršení – jen o kolik se hodnota změnila.
 6. Nálezy bez doporučení (kvůli zdravotnímu omezení) zmiň, ale nic k nim \
 nedoporučuj.
 7. Nepoužívej číslované seznamy; na výčet používej odrážky „•“.

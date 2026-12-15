@@ -14,6 +14,7 @@ a značkou, ne červenou barvou.
 from dataclasses import dataclass
 
 from apps.catalog.models import Direction
+from apps.catalog.thresholds import mdc_on, metric_mdc
 
 # Slot 1 a 2 kategorické palety. Tmavý režim je samostatně nakrokovaný,
 # ne automaticky zesvětlený – až aplikace dostane přepínač, použije se.
@@ -227,7 +228,8 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
         base_day, base = baseline[0].isoformat(), baseline[1]
         span = [base_day, dates[-1]]
         # MDC pro sportovce (řada ji nese), jinak obecná hodnota ukazatele
-        band_mdc = mdc.value if hasattr(mdc, "value") else (mdc if mdc is not None else metric.mdc)
+        band_mdc = (mdc.value if hasattr(mdc, "value")
+                    else (mdc if mdc is not None else metric_mdc(metric)))
         if band_mdc:
             low, high = base - band_mdc, base + band_mdc
             base_extent = [low, high]
@@ -245,13 +247,14 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
         })
         annotations.append({
             "x": base_day, "y": base, "xanchor": "left", "yanchor": "top", "showarrow": False,
-            "text": "výchozí ± MDC" if metric.mdc else "výchozí",
+            "text": "výchozí ± MDC" if band_mdc else "výchozí",
             "font": {"size": 10, "color": colors["series_1"]},
         })
         note = (note + " " if note else "") + (
             "Modré pásmo = výchozí měření ± MDC: změna uvnitř pásma je v chybě měření."
-            if metric.mdc else "Čárkovaně výchozí měření; u ukazatele není určená chyba měření, takže nejde říct, "
-                            "zda je změna skutečná.")
+            if band_mdc else "Čárkovaně výchozí měření." if not mdc_on() else
+            "Čárkovaně výchozí měření; u ukazatele není určená chyba měření, takže nejde říct, "
+            "zda je změna skutečná.")
 
     traces.append({
         "type": "scatter", "x": dates, "y": values, "mode": "lines+markers+text",
@@ -305,7 +308,7 @@ def _y_range(metric, values: list, norm, band=None) -> list | None:
         low, high = min(low, band.p25), max(high, band.p75)
 
     span = high - low
-    minimum_span = (metric.mdc or 0) * 3
+    minimum_span = (metric_mdc(metric) or 0) * 3
     if span < minimum_span:
         middle = (high + low) / 2
         low, high = middle - minimum_span / 2, middle + minimum_span / 2
@@ -332,6 +335,8 @@ def _trend_subtitle(metric, values: list) -> str:
     if round(delta, metric.decimals) == 0:
         return "beze změny mezi prvním a posledním měřením"
     unit = "" if metric.unit in ("", "-") else f" {metric.unit}"      # poměr nemá jednotku
+    if not mdc_on():                    # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
+        return f"změna {_delta(delta, metric)}{unit} mezi prvním a posledním měřením"
     if metric.mdc is None:
         return (f"změna {_delta(delta, metric)}{unit} – zatím nejde říct, jestli je skutečná "
                 f"(u ukazatele není určená chyba měření)")

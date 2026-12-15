@@ -7,6 +7,16 @@ def demo_mode(request):
     return {"demo_mode": settings.DEMO_MODE}
 
 
+def modules(request):
+    """Co aplikace ukazuje (apps/core/modules.py): {"moduly": {"mdc": True, …}}."""
+    from . import modules as parts
+
+    user = getattr(request, "user", None)
+    if not user or not user.is_authenticated:
+        return {"moduly": {m.key: True for m in parts.MODULES}}
+    return {"moduly": parts.flags(user)}
+
+
 def entrance(request):
     """Kterým vchodem člověk přišel (apps/core/entrance.py) a zda se nabízí kód z telefonu."""
     from . import entrance as vchod

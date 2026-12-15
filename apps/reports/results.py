@@ -19,7 +19,7 @@ from apps.analytics.charts import cz, qualifier_label
 from apps.analytics.queries import _combo_order
 from apps.analytics.services import NEED_PERCENTILES, NEED_SD, NormIndex, find_norm
 from apps.catalog.models import Direction
-from apps.catalog.thresholds import UNSET, resolve, swc_value
+from apps.catalog.thresholds import UNSET, mdc_on, resolve, swc_value
 from apps.measurements.models import Measurement, canonical_side
 
 ASYMMETRY_THRESHOLD_PCT = 10.0
@@ -41,6 +41,9 @@ def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]
     """
     if round(delta, metric.decimals) == 0:
         return "beze změny", "noise"
+    if not mdc_on():
+        # MDC vypnuté (Co aplikace ukazuje): jen o kolik a kterým směrem, bez posouzení
+        return ("vyšší" if delta > 0 else "nižší"), "plain"
     mdc = resolve(metric, mdc)
     if mdc is None:
         return "nelze posoudit (není určená chyba měření)", "unknown"

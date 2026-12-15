@@ -9,7 +9,7 @@
           <div class="zz-karta-nazev">{{ i.name }}</div>
           <div class="zz-hodnota">{{ i.value_txt }}{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</div>
           {% if i.verdict %}
-            <div class="zz-chip {{ i.verdict_kind }}">{% if i.verdict_kind == "better" %}↑{% elif i.verdict_kind == "worse" %}↓{% elif i.verdict_kind == "shift" %}↕{% elif i.verdict_kind == "unknown" %}?{% else %}≈{% endif %} {{ i.delta_txt }}{% if i.unit %} {{ i.unit }}{% endif %} · {{ i.verdict }}</div>
+            <div class="zz-chip {{ i.verdict_kind }}">{% if i.verdict_kind == "better" %}↑{% elif i.verdict_kind == "worse" %}↓{% elif i.verdict_kind == "shift" %}↕{% elif i.verdict_kind == "unknown" %}?{% elif i.verdict_kind == "noise" %}≈{% endif %} {{ i.delta_txt }}{% if i.unit %} {{ i.unit }}{% endif %} · {{ i.verdict }}</div>
             <div class="zz-pokus">minule {{ i.previous_txt }}{% if i.unit %} {{ i.unit }}{% endif %}{% if i.previous_date %} ({{ i.previous_date|date:"j. n. Y" }}){% endif %}</div>
           {% else %}
             <div class="zz-pokus">první měření – změna bude vidět příště</div>

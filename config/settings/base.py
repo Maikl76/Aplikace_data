@@ -71,6 +71,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.core.middleware.EntranceMiddleware",     # vnější vchod: jen nastavení, kód z telefonu
     "apps.core.middleware.RoleAccessMiddleware",   # trenér/sportovec zatím ne, výzkumník jen čte
+    "apps.core.middleware.ModuleMiddleware",       # vypnuté části (Co aplikace ukazuje)
     "axes.middleware.AxesMiddleware",
 ]
 
@@ -103,6 +104,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.demo_mode",
+                "apps.core.context_processors.modules",
                 "apps.core.context_processors.entrance",
                 "apps.core.context_processors.read_only",
                 "apps.core.context_processors.booking_counts",

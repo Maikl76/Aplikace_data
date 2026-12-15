@@ -39,5 +39,19 @@
     </section>
     <button class="btn btn-primary">{% icon "check" %}Uložit</button>
   </form>
+
+  <form method="post" class="card p-4 mt-6" id="moduly" data-moduly>{% csrf_token %}
+    <input type="hidden" name="akce" value="moduly">
+    <h2 class="card-title">Co aplikace ukazuje</h2>
+    <p class="text-sm text-2 mt-1 mb-3">Části, které pracoviště nepoužívá, vypněte – zmizí z menu, z postupů i z nápovědy a zprávy je nepoužijí.
+      Data zůstanou; po zapnutí je vše zpátky.</p>
+    <div class="space-y-3 text-sm">
+      {% for m in modules %}
+        <label class="flex items-start gap-2"><input type="checkbox" name="{{ m.key }}" class="mt-1"{% if m.on %} checked{% endif %}>
+          <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Vypnuto: {{ m.off_text }}</span></span></label>
+      {% endfor %}
+    </div>
+    <button class="btn btn-primary btn-sm mt-4">{% icon "check" %}Uložit, co aplikace ukazuje</button>
+  </form>
 </div>
 {% endblock %}

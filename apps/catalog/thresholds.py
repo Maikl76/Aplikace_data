@@ -99,6 +99,8 @@ class ThresholdIndex:
 
     def pick(self, metric, kind: str, subject=None, *, side: str = "", mode: str = "",
              speed=None, protocol=None, day=None) -> Threshold | None:
+        if not mdc_on():
+            return None             # MDC a SWC vypnuté (Co aplikace ukazuje)
         records = self._by.get((metric.pk, kind), [])
         if subject is not None and records:
             age = subject.age_on(day)
@@ -133,6 +135,21 @@ def value(threshold: Threshold | None) -> float | None:
 UNSET = object()
 
 
+def mdc_on() -> bool:
+    """
+    Ukazuje pracoviště MDC (Nastavení → Co aplikace ukazuje)? Vypnuté = jako by MDC ani SWC
+    nebyla, a zprávy u změny napíšou jen, o kolik se hodnota změnila (bez vět o chybě měření).
+    """
+    from apps.core import modules
+
+    return modules.enabled("mdc")
+
+
+def metric_mdc(metric) -> float | None:
+    """Obecná MDC ukazatele pro výpočet – při vypnutém MDC žádná."""
+    return metric.mdc if mdc_on() else None
+
+
 def swc_value(swc) -> float | None:
     """SWC pro výpočet: Threshold nebo číslo; None = SWC se neposuzuje."""
     if isinstance(swc, Threshold):
@@ -145,6 +162,8 @@ def resolve(metric, mdc=UNSET) -> float | None:
     MDC pro výpočet: hodnota pro sportovce, když ji volající zná (číslo nebo
     Threshold; None = žádná), jinak obecná hodnota ukazatele.
     """
+    if not mdc_on():
+        return None
     if mdc is UNSET:
         return metric.mdc
     if isinstance(mdc, Threshold):

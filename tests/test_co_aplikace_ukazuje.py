@@ -1,0 +1,190 @@
+"""
+Co aplikace ukazuje (Nastavení → Pracoviště a týmy; apps/core/modules.py) a sbalené postupy:
+
+- postup (kroky průvodce) je na stránce jeden řádek – název, kolik je hotovo, další krok;
+  karty se ukážou po rozkliknutí;
+- správce vypne Hodnocení sportu, MDC, Nároky sportu a Zaměření a baterie; vypnutá část
+  zmizí ze záložek Metodiky, z postupů, z Kdo za co odpovídá, z asistentky a z nápovědy,
+  její stránky se neotevřou a zprávy ji nepoužijí (bez MDC jen o kolik se hodnota změnila);
+- data zůstanou a po zapnutí je vše zpátky; přepínače se přenášejí s nastavením.
+"""
+
+import json
+
+import pytest
+from django.urls import reverse
+
+from apps.assistant import targets, tours
+from apps.catalog import responsibility, thresholds, transfer
+from apps.core import modules
+from apps.core.models import AuditLog
+from apps.reports import facts, results
+from apps.reports.narrative import _metric_line
+from tests.test_odpovednosti import _client, lab  # noqa: F401  (fixtura)
+
+
+@pytest.fixture(autouse=True)
+def _fresh():
+    modules.forget()
+    yield
+    modules.forget()
+
+
+def _off(org, *keys):
+    for key in keys:
+        setattr(org, modules.BY_KEY[key].field, False)
+    org.save()
+
+
+# --- sbalený postup --------------------------------------------------------------------------
+
+def test_postup_je_jeden_radek_a_karty_po_rozkliknuti(lab):  # noqa: F811
+    html = _client(lab["admin"]).get(reverse("test_list")).content.decode()
+    assert '<details class="card px-4 py-3 mb-5 postup" id="pruvodce"' in html
+    assert 'data-asist-postup="Postup metodika testu"' in html
+    assert "z 5 hotovo" in html and "· další krok:" in html
+    assert "<details open" not in html.split('id="pruvodce"')[0][-200:]
+    # karty jsou v rozbalovací části (asistentka je umí ukázat – sbalené rozbalí)
+    assert html.index('id="pruvodce"') < html.index("data-asist-krok")
+
+
+# --- nastavení -------------------------------------------------------------------------------
+
+def test_spravce_vypne_casti(lab):  # noqa: F811
+    org, client = lab["org"], _client(lab["admin"])
+    url = reverse("workplace_org")
+    html = client.get(url).content.decode()
+    assert 'id="moduly"' in html and html.count('name="hodnoceni"') == 1
+    assert all(f'name="{m.key}" class="mt-1" checked' in html for m in modules.MODULES)
+
+    response = client.post(url, {"akce": "moduly", "mdc": "on", "sporty": "on"}, follow=True)
+    assert response.redirect_chain[-1][0].endswith("#moduly")
+    org.refresh_from_db()
+    assert (org.show_sport_chain, org.show_mdc, org.show_demands, org.show_sports) == (
+        False, True, False, True)
+    assert any("Vypnuto: Hodnocení sportu, Nároky sportu" in str(m)
+               for m in response.context["messages"])
+    log = AuditLog.objects.filter(action=AuditLog.Action.UPDATE).latest("pk")
+    assert "co aplikace ukazuje" in json.dumps(log.detail, ensure_ascii=False)
+    # metodik pracoviště nenastavuje
+    assert _client(lab["eva"]).post(url, {"akce": "moduly"}).status_code == 403
+    org.refresh_from_db()
+    assert org.show_mdc
+
+
+def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
+    _off(lab["org"], "hodnoceni", "mdc", "naroky", "sporty")
+    client = _client(lab["admin"])
+    html = client.get(reverse("test_list")).content.decode()
+    for name in ("sport_chain", "mdc_settings", "sport_demands", "sport_list"):
+        assert f'href="{reverse(name)}"' not in html.split("ml-lista")[1].split("</nav>")[0], name
+    assert f'href="{reverse("norms_settings")}"' in html          # ostatní záložky zůstaly
+    for name in ("sport_chain", "mdc_settings", "sport_demands"):
+        response = client.get(reverse(name))
+        assert response.status_code == 404 and b"data-vypnuta-cast" in response.content
+    assert "je vypnuté" in client.get(reverse("mdc_settings")).content.decode()
+    # seznam sportů zůstává (sport sportovce určuje normy), baterie ne
+    html = client.get(reverse("sport_list")).content.decode()
+    assert "Sporty sportovců" in html and "data-bez-bateri" in html
+    assert "Založit baterii" not in html and 'data-asist-postup="Postup metodika sportu"' not in html
+    battery = lab["tenis"].batteries.first()
+    assert client.post(reverse("battery_interval", args=[battery.pk])).status_code == 404
+    # po zapnutí je vše zpátky
+    for key in ("hodnoceni", "mdc", "naroky", "sporty"):
+        setattr(lab["org"], modules.BY_KEY[key].field, True)
+    lab["org"].save()
+    assert client.get(reverse("mdc_settings")).status_code == 200
+
+
+def test_postupy_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
+    eva = lab["eva"]
+    titles = [s["title"] for s in responsibility.test_lane(eva)]
+    assert "MDC" in titles and len(responsibility.sport_lane(eva)) == 6
+    _off(lab["org"], "mdc", "naroky")
+    lane = responsibility.test_lane(eva)
+    assert [s["title"] for s in lane] == [t for t in titles if t != "MDC"]
+    assert [s["n"] for s in lane] == list(range(1, len(lane) + 1))
+    sport = responsibility.sport_lane(eva)
+    assert [s["title"] for s in sport] == ["Zaměření", "Baterie", "Postavení",
+                                           "Pravidla a poznatky"]
+    rows = responsibility.kind_rows(eva)
+    assert not any(g.text.startswith("Klíčové ukazatele bez MDC") for r in rows for g in r.gaps)
+    assert not any("Nároky" in g.text or "MDC" in g.text
+                   for r in responsibility.sport_rows(eva) for g in r.gaps)
+    # bez Hodnocení sportu vedou kroky na Normy a Pravidla
+    _off(lab["org"], "hodnoceni")
+    urls = {s["title"]: s["url"] for s in responsibility.sport_lane(eva)}
+    assert urls["Postavení"] == reverse("norms_settings")
+    assert urls["Pravidla a poznatky"] == reverse("rules_settings")
+    # bez Zaměření a baterie není postup metodika sportu ani řádky sportů
+    _off(lab["org"], "sporty")
+    assert responsibility.sport_lane(eva) == [] and responsibility.sport_rows(eva) == []
+    html = _client(lab["admin"]).get(reverse("responsibilities")).content.decode()
+    assert 'data-odpovednost="sporty"' not in html
+
+
+def test_asistentka_a_napoveda_bez_vypnutych_casti(lab):  # noqa: F811
+    admin = lab["admin"]
+    assert "mdc" in targets.for_user(admin) and "naroky" in targets.for_user(admin)
+    setup = next(t for t in tours.TOURS if t.key == "pracoviste")
+    assert "MDC" in [s.title for s in tours.steps_of(setup, admin)]
+    _off(lab["org"], "mdc", "naroky", "hodnoceni", "sporty")
+    allowed = targets.for_user(admin)
+    assert not {"mdc", "naroky", "hodnoceni"} & set(allowed)
+    assert "MDC" not in [s.title for s in tours.steps_of(setup, admin)]
+    html = _client(admin).get(reverse("about")).content.decode()
+    for anchor in ("naroky", "hodnoceni", "baterie"):
+        assert f'id="{anchor}"' not in html and f'href="#{anchor}"' not in html
+    assert "Jak nastavím MDC a SWC?" not in html and "Jak přidám normu?" in html
+
+
+# --- zprávy a výpočty ------------------------------------------------------------------------
+
+def test_bez_mdc_jen_o_kolik(lab):  # noqa: F811
+    metric = lab["grip_m"]                     # MDC 2,0
+    assert results.change_verdict(metric, 3.0) == ("zlepšení", "better")
+    assert results.change_verdict(metric, 1.0)[1] == "noise"
+    _off(lab["org"], "mdc")
+    assert results.change_verdict(metric, 3.0) == ("vyšší", "plain")
+    assert results.change_verdict(metric, -1.0) == ("nižší", "plain")
+    assert results.change_verdict(metric, 0.0) == ("beze změny", "noise")
+    assert thresholds.resolve(metric) is None and thresholds.metric_mdc(metric) is None
+    assert thresholds.ThresholdIndex().mdc(metric) is None
+    text = facts._assessment(metric, 3.0)
+    assert text == facts.PLAIN_CHANGE and "chyb" not in text.replace("chybu měření nepoužívá", "")
+    line = _metric_line({"metrika": "Stisk", "upresneni": "", "jednotka": "kg", "hodnota": 40,
+                         "predchozi_hodnota": 37, "zmena": 3, "zmena_posouzeni": text},
+                        judged=False)
+    assert line == "• Stisk: 40 kg; minule 37 kg, změna +3 kg"
+    # data zůstala
+    metric.refresh_from_db()
+    assert metric.mdc == 2.0
+
+
+def test_bez_naroku_zprava_bez_casti_pro_sport(lab):  # noqa: F811
+    from datetime import date
+
+    from apps.measurements.models import TestSession
+    from apps.reports import sport_profile
+    from apps.subjects.models import Subject
+
+    subject = Subject.objects.create(organization=lab["org"], code="FTVS-0009",
+                                     sport=lab["tenis"])
+    session = TestSession.objects.create(organization=lab["org"], subject=subject,
+                                         date=date(2026, 12, 1))
+    _off(lab["org"], "naroky")
+    assert sport_profile.build(session) is None
+
+
+def test_instalace_bez_uctu_a_prenos(lab):  # noqa: F811
+    assert modules.enabled("mdc")
+    _off(lab["org"], "mdc")
+    assert not modules.enabled("mdc")              # výpočty bez účtu (jediné pracoviště)
+    data = transfer.export_catalog()
+    item = next(i for i in data["pracoviste"] if i["organizace"] == "ftvs")
+    assert item["show_mdc"] is False and item["show_sports"] is True
+    lab["org"].show_mdc = True
+    lab["org"].save()
+    transfer.import_catalog(data, default_org=lab["org"])
+    lab["org"].refresh_from_db()
+    assert lab["org"].show_mdc is False

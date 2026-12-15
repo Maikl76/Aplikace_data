@@ -71,6 +71,7 @@ TARGETS = (
 
 # Dokument nápovědy → stránky, kde se to dělá (nabídnou se u pasáže i bez modelu).
 DOC_TARGETS = {
+    "moduly.md": ("pracoviste",),
     "pravidla.md": ("pravidla", "nove_pravidlo"),
     "normy.md": ("normy",),
     "mdc-a-swc.md": ("mdc",),
@@ -132,6 +133,8 @@ ABOUT_TARGETS = {
 
 def for_user(user) -> dict[str, dict]:
     """Cíle, na které účet smí: klíč → {title, url, selector}."""
+    from apps.core import modules
+
     if not access.is_lab(user):
         return {}
     out = {}
@@ -142,6 +145,9 @@ def for_user(user) -> dict[str, dict]:
             url = reverse(target.url_name)
         except NoReverseMatch:
             continue
+        part = modules.for_path(url)
+        if part is not None and modules.off_for(user, part.key):
+            continue            # vypnutá část (Co aplikace ukazuje) – na ni asistentka neposílá
         out[target.key] = {"key": target.key, "title": target.title, "url": url,
                            "selector": target.selector}
     return out

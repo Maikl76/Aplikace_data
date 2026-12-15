@@ -58,8 +58,11 @@ def battery_options(subject, user) -> dict:
     ostatních sportů v rozsahu účtu – třeba pro hosta z jiného sportu.
     """
     from apps.catalog.models import TestBattery
+    from apps.core import modules
     from apps.subjects.models import Sport
 
+    if modules.off_for(user, "sporty"):         # Zaměření a baterie vypnuté
+        return {"default": None, "own": [], "other": []}
     batteries = list(TestBattery.objects.filter(sport__in=Sport.objects.for_user(user))
                      .select_related("sport").prefetch_related("items__protocol"))
     default = battery_for(subject) if subject is not None else None

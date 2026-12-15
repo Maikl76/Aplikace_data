@@ -42,6 +42,7 @@
   </div>
 </section>
 
+{% if moduly.sporty %}
 <section class="card mb-4" data-odpovednost="sporty">
   <div class="p-4 pb-3">
     <h2 class="card-title">Sporty a zaměření – metodik sportu</h2>
@@ -52,6 +53,7 @@
     {% for r in data.sports %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný sport teď neodpovídáte.{% else %}Zatím žádný sport ani zaměření – založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.{% endif %}</p>{% endfor %}
   </div>
 </section>
+{% endif %}
 
 {% if data.domains %}
 <section class="card mb-4" data-odpovednost="genetika">

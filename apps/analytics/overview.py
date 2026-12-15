@@ -21,6 +21,7 @@ VERDICTS = {
     "shift": ("badge-accent", "activity", "skutečný posun"),
     "noise": ("", "minus", "v pásmu chyby"),
     "unknown": ("", "minus", "nelze posoudit"),
+    "plain": ("", "activity", "změna"),          # MDC vypnuté – bez posouzení
 }
 
 

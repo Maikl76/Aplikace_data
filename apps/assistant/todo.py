@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from django.urls import reverse
 
-from apps.core import access
+from apps.core import access, modules
 
 
 @dataclass(frozen=True)
@@ -107,12 +107,14 @@ SECTIONS = (
     Section("testy", "Postup metodika testu", "test_list",
             lambda u: not access.manage(u) and access.can(u, "settings_tests"), _test_lane),
     Section("sporty", "Postup metodika sportu", "sport_list",
-            lambda u: not access.manage(u) and access.can(u, "settings_sports"), _sport_lane),
+            lambda u: (not access.manage(u) and access.can(u, "settings_sports")
+                       and not modules.off_for(u, "sporty")), _sport_lane),
     Section("normy", "Normy", "norms_settings", _sets_up, _norms, skip=("Pravidla",)),
     Section("pravidla", "Pravidla", "rules_settings",
             lambda u: access.can(u, "settings_sports"), _rules),
     Section("naroky", "Nároky sportu", "sport_demands",
-            lambda u: access.can(u, "settings_sports"), _demands),
+            lambda u: access.can(u, "settings_sports") and not modules.off_for(u, "naroky"),
+            _demands),
     Section("dotazniky", "Dotazníky", "questionnaires_settings",
             lambda u: access.can(u, "settings_sports"), _questionnaires),
     Section("genetika", "Genetika", "genetics_home", _genetics_allowed, _genetics),

@@ -30,6 +30,9 @@ ABOUT = Path(settings.BASE_DIR) / "templates" / "core" / "about.html"
 GUIDE = Path(settings.BASE_DIR) / "apps" / "genetics" / "navod"
 # vnitřní dokument (soulad s podklady) uživateli s aplikací neporadí
 SKIP_DOCS = {"genetika-soulad-s-podklady.md"}
+# dokumenty vypínatelných částí (Co aplikace ukazuje) – vypnuté asistentka nečte
+DOC_MODULES = {"baterie.md": "sporty", "hodnoceni-sportu.md": "hodnoceni",
+               "mdc-a-swc.md": "mdc", "naroky-sportu.md": "naroky"}
 SKIP_HEADINGS = ("pro programátora", "jak přidat kroky do nové části")
 MAX_CHARS = 1600            # delší pasáž se rozdělí po odstavcích
 # kapitoly stránky O aplikaci, které se nedělí po odrážkách (přehled dlaždic „Co aplikace umí“)
@@ -185,12 +188,15 @@ def _labelled(text: str) -> tuple[str, list[tuple[str, str]]]:
 
 def _about_state() -> dict:
     """
-    Stav, podle kterého stránka O aplikaci volí větu: běží jazykový model a kde. Oprávnění
-    se nepředávají – pasáž pak říká „vidí jen správce“, což platí pro každého tazatele.
+    Stav, podle kterého stránka O aplikaci volí větu: běží jazykový model a kde, a které
+    části pracoviště ukazuje (vypnuté kapitoly asistentka nečte). Oprávnění se nepředávají –
+    pasáž pak říká „vidí jen správce“, což platí pro každého tazatele.
     """
+    from apps.core import modules
     from apps.reports import llm
 
-    return {"llm_enabled": llm.is_enabled(), "llm_model": getattr(settings, "LLM_MODEL", ""),
+    return {"moduly": {m.key: modules.enabled(m.key) for m in modules.MODULES},
+            "llm_enabled": llm.is_enabled(), "llm_model": getattr(settings, "LLM_MODEL", ""),
             "llm_info": {"enabled": llm.is_enabled(), "remote": llm.is_remote(),
                          "host": llm.host_of(), "blocked": llm.blocked_reason()}}
 
@@ -487,8 +493,9 @@ def index() -> Index:
     stamp = _stamp()
     if _INDEX is None or _INDEX[0] != stamp:
         passages = []
+        on = _about_state()["moduly"]
         for path in sorted(DOCS.glob("*.md")):
-            if path.name not in SKIP_DOCS:
+            if path.name not in SKIP_DOCS and on.get(DOC_MODULES.get(path.name), True):
                 passages.extend(_markdown(path))
         passages.extend(_about())
         passages.extend(_guide())

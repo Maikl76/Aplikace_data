@@ -967,3 +967,11 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .od-sipka { color: var(--muted); }
 .ml-tab.ml-odpovednosti { --ml: var(--ml-odpovednosti); }
 .ml-bod.ml-odpovednosti { background: var(--ml-odpovednosti); }
+
+/* Postup (kroky průvodce) sbalený do jednoho řádku – karty po rozkliknutí (core/_steps.html) */
+.postup > summary.postup-radek { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem;
+  cursor: pointer; list-style: none; }
+.postup > summary.postup-radek::-webkit-details-marker { display: none; }
+.postup-sipka { display: inline-flex; align-self: center; color: var(--muted); transition: transform .15s ease; }
+.postup-sipka svg { width: 1rem; height: 1rem; }
+.postup[open] .postup-sipka { transform: rotate(90deg); }

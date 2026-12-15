@@ -5,6 +5,11 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
     <div class="eyebrow">Metodika testování</div>
+    {% if not moduly.sporty %}
+    <h1 class="text-2xl font-semibold">Sporty sportovců</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl" data-bez-bateri>Sport u sportovce určuje, které normy a interní reference platí.
+      Baterie testů pracoviště nepoužívá (Nastavení → Pracoviště a týmy → Co aplikace ukazuje) – testuje se podle produktů nebo vlastní sady testů.</p>
+    {% else %}
     <h1 class="text-2xl font-semibold">Zaměření a baterie testů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Zaměření sportovce je <strong>sport</strong>
       (florbal, tenis), nebo <strong>jiné zaměření</strong> bez sportu – třeba kondice a zdraví
@@ -14,6 +19,7 @@
       z katalogu – ty zakládá metodik testu) → nároky sportu → postavení → MDC pro sport → pravidla a poznatky;
       od nároků dál ukazuje vše <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a>. Kdo za který
       sport odpovídá, je u sportu a v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
+    {% endif %}
   </div>
   {% if may_add_sport %}
   <form method="post" class="flex flex-wrap gap-2" id="pridat-sport">
@@ -25,7 +31,7 @@
   {% else %}<p class="text-xs text-muted" id="pridat-sport">Nový sport nebo zaměření zakládá správce nebo účet se všemi sporty a zaměřeními.</p>{% endif %}
 </div>
 
-{% steps steps heading="Postup metodika sportu" may_act=read_only|yesno:"False,True" %}
+{% if moduly.sporty %}{% steps steps heading="Postup metodika sportu" may_act=read_only|yesno:"False,True" %}{% endif %}
 
 {% for skupina in skupiny %}
 <section class="mb-8" id="{{ skupina.kod }}" aria-labelledby="{{ skupina.kod }}-nadpis">
@@ -61,6 +67,7 @@
         {% else %}<span class="text-muted" data-bez-sezony title="Rekreanti a skupiny bez sportu sezónu nemají – na kartě, v portálu ani ve zprávě se srovnání od začátku sezóny neukazuje.">bez sezóny</span>{% endif %}
         <button type="submit" class="btn btn-sm">Uložit</button>
       </form>
+      {% if moduly.sporty %}
       <div class="space-y-3">
         {% for battery in sport.baterie %}{% include "catalog/_battery.html" %}{% endfor %}
         {% if not sport.ma_obecnou %}
@@ -81,6 +88,7 @@
         </form>
         <p class="text-xs text-muted mt-1">Sportovec s touto kategorií dostane tuto baterii; ostatní baterii celého {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}.</p>
       </details>
+      {% endif %}
     </section>
   {% empty %}
     <div class="card p-6 text-sm text-muted lg:col-span-2">{{ skupina.prazdne }}</div>

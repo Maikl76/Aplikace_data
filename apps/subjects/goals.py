@@ -56,7 +56,9 @@ def meets(metric, value: float, target: float, mdc=None) -> bool:
         return value >= target
     if metric.direction == Direction.LOWER:
         return value <= target
-    mdc = metric.mdc if mdc is None else mdc
+    from apps.catalog.thresholds import metric_mdc
+
+    mdc = metric_mdc(metric) if mdc is None else mdc
     return abs(value - target) <= (mdc or 0)
 
 
@@ -145,6 +147,10 @@ class Progress:
             return "splněno"
         if self.status == "near":
             return "zbývá méně než chyba měření – cíl je prakticky splněn"
+        from apps.catalog.thresholds import mdc_on
+
+        if not mdc_on():            # MDC vypnuté (Co aplikace ukazuje)
+            return "zbývá"
         if self.mdc is None:
             return "zbývá; u ukazatele není určená chyba měření, takže nejde říct, zda je rozdíl skutečný"
         return "zbývá více než chyba měření"

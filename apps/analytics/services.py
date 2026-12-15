@@ -29,7 +29,12 @@ def compare_to_previous(metric, current: float, previous: float) -> ChangeResult
     Nahrazuje interpretuj_graf() z původní aplikace. Rozdíl: bez MDC
     neřekne "zlepšení", ale "v pásmu chyby měření" – což je poctivější.
     """
+    from apps.catalog.thresholds import mdc_on
+
     delta = current - previous
+    if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
+        return ChangeResult(delta, False, False, None,
+                            f"{metric.name}: změna {delta:+.{metric.decimals}f} {metric.unit}.")
     is_real = metric.change_is_real(delta)
     is_worthwhile = metric.change_is_worthwhile(delta)
 

@@ -544,6 +544,24 @@ def organization_settings(request):
     sports = list(Sport.objects.for_user(user).order_by("name"))
     teams = list(Team.objects.filter(organization=org).select_related("sport")
                  .annotate(sportovcu=Count("subjects")).order_by("name"))
+    from . import modules
+
+    if request.method == "POST" and request.POST.get("akce") == "moduly":
+        # Co aplikace ukazuje: zaškrtnuté části zůstanou, ostatní se vypnou
+        changed = {}
+        for m in modules.MODULES:
+            on = m.key in request.POST
+            if getattr(org, m.field) != on:
+                setattr(org, m.field, on)
+                changed[m.label] = "zapnuto" if on else "vypnuto"
+        if changed:
+            org.save(update_fields=[m.field for m in modules.MODULES] + ["updated_at"])
+            record(request, AuditLog.Action.UPDATE, org, nastaveni="co aplikace ukazuje",
+                   **{k.replace(" ", "_"): v for k, v in changed.items()})
+        off = [m.label for m in modules.MODULES if not getattr(org, m.field)]
+        messages.success(request, "Uloženo. " + (f"Vypnuto: {', '.join(off)}." if off
+                                                 else "Aplikace ukazuje všechny části."))
+        return redirect(reverse("workplace_org") + "#moduly")
     if request.method == "POST":
         post = request.POST
         problems = []
@@ -580,7 +598,10 @@ def organization_settings(request):
             messages.warning(request, problem)
         messages.success(request, "Pracoviště a týmy jsou uložené.")
         return redirect("workplace_org")
-    return render(request, "core/organization.html", {"org": org, "sports": sports, "teams": teams})
+    return render(request, "core/organization.html", {
+        "org": org, "sports": sports, "teams": teams,
+        "modules": [{"key": m.key, "label": m.label, "off_text": m.off_text,
+                     "on": getattr(org, m.field)} for m in modules.MODULES]})
 
 
 @login_required

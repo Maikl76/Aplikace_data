@@ -202,10 +202,11 @@ def steps(context, steps, heading, may_act=True, compact=False, done_label="vše
           intro="", remark=True, fold_done=False):
     """
     Kroky průvodce – stejná součástka pro celou aplikaci (apps/core/steps.py).
+    Postup je sbalený do jednoho řádku (název, kolik je hotovo, další krok) – karty
+    se ukážou po rozkliknutí, aby stránka nepůsobila zmateně.
     ``may_act``: smí uživatel klikat na tlačítka; ``compact``: menší karty
     s názvem jako odkazem (kotvy na stránce); ``remark``: odkaz Připomínka;
-    ``fold_done``: když je vše hotovo, zůstane jen řádek a kroky se rozbalí
-    kliknutím (portál klienta – hotový seznam nemá zabrat celou obrazovku telefonu).
+    ``fold_done``: dřívější volba portálu (sbalit hotový postup) – sbalené je teď vše.
     """
     from django.urls import reverse
     from django.utils.http import urlencode
@@ -227,7 +228,7 @@ def steps(context, steps, heading, may_act=True, compact=False, done_label="vše
               and s["url"].split("?")[0] == path} for s in steps]
     upcoming = next_step(shown)
     return {"steps": shown, "next_step": upcoming, "heading": heading,
-            "folded": bool(fold_done and shown and upcoming is None),
+            "done_count": sum(1 for s in shown if s.get("done")),
             "may_act": may_act, "compact": compact, "done_label": done_label, "intro": intro,
             "is_admin": is_admin, "grid": grid_class(len(steps)),
             "arrows": arrow_class(len(steps)), "remark_url": remark_url}

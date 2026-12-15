@@ -141,6 +141,8 @@ def lane_summaries(user, *, outer: bool = False, data: dict | None = None) -> li
              "test_list"),
             ("Postup metodika sportu", responsibility.sport_lane(user, data["sports"]),
              "sport_list")):
+        if not lane:                # postup vypnuté části (Zaměření a baterie) není
+            continue
         upcoming = next_step(lane)
         required = [s for s in lane if not s.get("optional")]
         done = sum(1 for s in required if s["done"])
@@ -218,6 +220,10 @@ def settings_sections(user) -> list[dict]:
         return {"title": title, "text": text, "url": url, "button": button,
                 "admin_only": admin_only, "later": later, "links": list(links), "who": who}
 
+    from . import modules
+
+    on = modules.flags(user)            # Co aplikace ukazuje – vypnuté části se nenabízejí
+
     from . import access
 
     may_import = access.can(user, "measure")           # import nahrává jen účet, který smí měřit
@@ -232,13 +238,18 @@ def settings_sections(user) -> list[dict]:
         section("Zaměření a baterie testů",
                 f"{sports_count(c['sports'])}; {len(c['sports']) - len(c['sports_without'])} "
                 "s baterií testů.",
-                url=reverse("sport_list"), button="Zaměření a baterie"),
+                url=reverse("sport_list"), button="Zaměření a baterie") if on["sporty"] else
+        section("Sporty sportovců",
+                f"{sports_count(c['sports'])}. Sport u sportovce určuje, které normy platí.",
+                url=reverse("sport_list"), button="Sporty"),
         section("Testy a ukazatele",
-                f"{len(c['protocols'])} testů v bateriích; {len(c['key_metrics']) - len(c['no_mdc'])} "
-                f"z {len(c['key_metrics'])} klíčových ukazatelů má MDC.",
+                f"{len(c['protocols'])} testů v bateriích; "
+                + (f"{len(c['key_metrics']) - len(c['no_mdc'])} z {len(c['key_metrics'])} "
+                   "klíčových ukazatelů má MDC." if on["mdc"] else
+                   f"{len(c['key_metrics'])} klíčových ukazatelů."),
                 url=reverse("test_list"), button="Testy",
-                links=[("MDC u ukazatelů", reverse("mdc_settings")),
-                       ("Popisy pro klienta", reverse("client_texts"))]),
+                links=([("MDC u ukazatelů", reverse("mdc_settings"))] if on["mdc"] else [])
+                + [("Popisy pro klienta", reverse("client_texts"))]),
         section("Přístroje a import",
                 f"{profiles} profilů importu (které sloupce exportu jsou které ukazatele).",
                 url=reverse("import_list") if may_import else reverse("import_profiles"),
@@ -250,12 +261,14 @@ def settings_sections(user) -> list[dict]:
                 url=reverse("norms_settings"), button="Normy",
                 links=[("Pravidla", reverse("rules_settings")),
                        ("Interní reference", reverse("reference_settings"))]),
-        section("Nároky sportu",
-                f"{demand_sports} z {len(c['sports'])} sportů a zaměření má schválené nároky – "
-                "zprávy jejich sportovců říkají, co výsledky znamenají pro sport (silné stránky, "
-                f"rezervy, priority). Poznatků z článků čeká na schválení: {insights_pending}.",
-                url=reverse("sport_demands"), button="Nároky sportu",
-                links=[("Poznatky z článků", reverse("insight_list"))]),
+        *([section("Nároky sportu",
+                   f"{demand_sports} z {len(c['sports'])} sportů a zaměření má schválené nároky – "
+                   "zprávy jejich sportovců říkají, co výsledky znamenají pro sport (silné "
+                   f"stránky, rezervy, priority). Poznatků z článků čeká na schválení: "
+                   f"{insights_pending}.",
+                   url=reverse("sport_demands"), button="Nároky sportu",
+                   links=[("Poznatky z článků", reverse("insight_list"))])]
+          if on["naroky"] else []),
         section("Dotazníky",
                 f"{questionnaires} dotazníků: RPE po testu, dotazník genetiky, vlastní dotazníky "
                 "k testovacímu dni.",

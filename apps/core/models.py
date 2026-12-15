@@ -53,6 +53,22 @@ class Organization(TimeStampedModel):
         "z koho se reference počítají", max_length=10, choices=ReferenceSource.choices,
         default=ReferenceSource.RESEARCH)
 
+    # Co aplikace ukazuje (apps.core.modules, docs/moduly.md): části Metodiky testování,
+    # které jde vypnout – zmizí z menu, postupů a nápovědy a zprávy je nepoužijí.
+    show_sport_chain = models.BooleanField(
+        "ukazovat Hodnocení sportu", default=True,
+        help_text="Stránka, co ve sportu chybí, aby zpráva hodnotila.")
+    show_mdc = models.BooleanField(
+        "ukazovat MDC a SWC", default=True,
+        help_text="Vypnuto: změna se ve zprávách jen popíše (o kolik), bez posouzení, "
+                  "zda je skutečná.")
+    show_demands = models.BooleanField(
+        "ukazovat Nároky sportu", default=True,
+        help_text="Vypnuto: zpráva bez části „Co to znamená pro váš sport“.")
+    show_sports = models.BooleanField(
+        "ukazovat Zaměření a baterie", default=True,
+        help_text="Vypnuto: testuje se podle produktů nebo vlastní sady testů.")
+
     # Denní údržba (záloha, úklid, připomínky, týdenní stav správci) – co
     # a kdy naposledy proběhlo; ukazuje to Nastavení → Provoz a zálohy.
     maintenance_at = models.DateTimeField("denní údržba naposledy", null=True, blank=True)
@@ -68,6 +84,12 @@ class Organization(TimeStampedModel):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from . import modules
+
+        modules.forget()            # Co aplikace ukazuje – výpočty načtou nový stav
 
 
 class Role(models.TextChoices):

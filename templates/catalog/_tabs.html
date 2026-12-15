@@ -1,17 +1,18 @@
 {# Metodika testování: lišta záložek. Barva podle skupiny – co měříme, jak hodnotíme, jak to vysvětlujeme. #}
+{# Vypnuté části (Nastavení → Co aplikace ukazuje, apps/core/modules.py) se nezobrazují. #}
 <nav class="ml-lista" aria-label="Metodika testování">
   <div class="ml-mrizka">
     {% include "catalog/_tab.html" with kod="odpovednosti" adresa="responsibilities" nazev="Kdo za co odpovídá" ikona="users" skupina="odpovednosti" %}
     {% include "catalog/_tab.html" with kod="testy" adresa="test_list" nazev="Testy" ikona="timer" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
-    {% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}
-    {% include "catalog/_tab.html" with kod="hodnoceni" adresa="sport_chain" nazev="Hodnocení sportu" ikona="list" skupina="hodnotime" %}
-    {% include "catalog/_tab.html" with kod="mdc" adresa="mdc_settings" nazev="MDC" ikona="gauge" skupina="hodnotime" %}
+    {% if moduly.sporty %}{% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}{% endif %}
+    {% if moduly.hodnoceni %}{% include "catalog/_tab.html" with kod="hodnoceni" adresa="sport_chain" nazev="Hodnocení sportu" ikona="list" skupina="hodnotime" %}{% endif %}
+    {% if moduly.mdc %}{% include "catalog/_tab.html" with kod="mdc" adresa="mdc_settings" nazev="MDC" ikona="gauge" skupina="hodnotime" %}{% endif %}
     {% include "catalog/_tab.html" with kod="normy" adresa="norms_settings" nazev="Normy" ikona="chart" skupina="hodnotime" %}
     {# interní reference se počítají z vlastních měření – z vnějšího vchodu nejsou #}
     {% if not vnejsi_vchod %}{% include "catalog/_tab.html" with kod="reference" adresa="reference_settings" nazev="Interní reference" ikona="users" skupina="hodnotime" %}{% endif %}
     {% include "catalog/_tab.html" with kod="pravidla" adresa="rules_settings" nazev="Pravidla" ikona="check" skupina="hodnotime" %}
-    {% include "catalog/_tab.html" with kod="naroky" adresa="sport_demands" nazev="Nároky sportu" ikona="activity" skupina="hodnotime" %}
+    {% if moduly.naroky %}{% include "catalog/_tab.html" with kod="naroky" adresa="sport_demands" nazev="Nároky sportu" ikona="activity" skupina="hodnotime" %}{% endif %}
     {% include "catalog/_tab.html" with kod="popisy" adresa="client_texts" nazev="Popisy pro klienta" ikona="info" skupina="vysvetlujeme" %}
     {% include "catalog/_tab.html" with kod="sablony" adresa="report_templates" nazev="Šablony zpráv" ikona="file" skupina="vysvetlujeme" %}
   </div>

@@ -173,6 +173,8 @@ LADICI = [
      [F + "Jak dostanu normu z článku – i z grafu", "Normy z článku"]),
     ("Kde doložím, proč používáme test CMJ?",
      [F + "Jak doložím z článků, proč a jak test měříme", "Zdůvodnění metodiky"]),
+    ("Jak vypnu MDC, když ho nepoužíváme?",
+     [F + "Jak skryji části, které nepoužíváme", "Co aplikace ukazuje"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

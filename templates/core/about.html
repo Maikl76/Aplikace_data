@@ -60,7 +60,7 @@
       <li><a href="#pruvodci">Průvodci a připomínky</a></li>
       <li><a href="#asistentka-kapitola">Asistentka</a></li>
       <li><a href="#sportovci">Sportovci</a></li>
-      <li><a href="#baterie">Zaměření a baterie testů</a></li>
+{% if moduly.sporty %}      <li><a href="#baterie">Zaměření a baterie testů</a></li>{% endif %}
       <li><a href="#den">Testovací den</a></li>
       <li><a href="#dnes">Týmové testování</a></li>
       <li><a href="#zadavani">Zadávání hodnot</a></li>
@@ -68,8 +68,8 @@
       <li><a href="#import">Import z přístrojů</a></li>
       <li><a href="#tym">Týmový přehled</a></li>
       <li><a href="#zpravy">Zprávy a AI</a></li>
-      <li><a href="#naroky">Nároky sportu a poznatky z článků</a></li>
-      <li><a href="#hodnoceni">Hodnocení sportu</a></li>
+{% if moduly.naroky %}      <li><a href="#naroky">Nároky sportu a poznatky z článků</a></li>{% endif %}
+{% if moduly.hodnoceni %}      <li><a href="#hodnoceni">Hodnocení sportu</a></li>{% endif %}
       <li><a href="#objednavky">Objednávky od klientů</a></li>
       <li><a href="#genetika">Genetika</a></li>
       <li><a href="#katalog">Nastavení</a></li>
@@ -217,7 +217,7 @@
       <ol class="napoveda-kroky">
         <li><strong>Správce určí odpovědné:</strong> v <em>Kolegové → Přístup</em> vybere metodikovi sporty a druhy testů a zapne mu nastavení testů nebo sportů (u druhů testů to jde i v <em>Testy → Druhy testů</em>). Za co nikdo neodpovídá, nastavuje jen správce – na stránce je to zvýrazněné jako jeho první úkol.</li>
         <li><strong>Metodik testu</strong> (za své druhy testů): druh testu → testy v něm → ukazatele (u každého testu v baterii jeden klíčový) → MDC klíčových ukazatelů → popisy pro klienta (volitelné). Postup je nahoře na stránkách Testy, Druhy testů, MDC a Popisy pro klienta.</li>
-        <li><strong>Metodik sportu</strong> (za své sporty a zaměření): zaměření → baterie (vybírá hotové testy) → nároky sportu → postavení (normy, cílová pásma) → MDC pro sport, jen když se pro sport liší (volitelné) → pravidla a poznatky (volitelné). Postup je nahoře na stránce Zaměření a baterie; jeden sport podrobně rozebere <a class="link" href="#hodnoceni">Hodnocení sportu</a>.</li>
+        <li><strong>Metodik sportu</strong> (za své sporty a zaměření): zaměření → baterie (vybírá hotové testy) → nároky sportu → postavení (normy, cílová pásma) → MDC pro sport, jen když se pro sport liší (volitelné) → pravidla a poznatky (volitelné). Postup je nahoře na stránce Zaměření a baterie; jeden sport podrobně rozebere {% if moduly.hodnoceni %}<a class="link" href="#hodnoceni">Hodnocení sportu</a>{% else %}Hodnocení sportu{% endif %}.</li>
       </ol>
       <p>U každého kroku je, <strong>kdo za něj odpovídá</strong>. Když to nejste vy, krok ukáže <em>Čeká na:</em> a jméno a hlavní tlačítko nenabídne. Na stránce Kdo za co odpovídá je u každého druhu testu a sportu, co chybí – testy bez klíčového ukazatele, ukazatele bez MDC, sport bez baterie nebo nároků, chybějící normy – s odkazem tam, kde se to doplní. <em>Jen moje</em> ukáže metodikovi jeho seznam úkolů a správci řádky, za které nikdo neodpovídá. Ze stejného seznamu berou úkoly <em>Stav pracoviště</em> (Nastavení) i Asistentka (<em>Co teď</em>).</p>
       <p class="text-sm text-muted">Genetické oblasti (garanti) a knihovna článků jsou na stránce také – vidí je jen ten, kdo do nich smí. Podrobně <code>docs/odpovednosti.md</code>.</p>
@@ -303,6 +303,7 @@
     </section>
 
     {# ================================================================== #}
+    {% if moduly.sporty %}
     <section id="baterie" class="card p-5" data-kapitola>
       <h2>Zaměření a baterie testů</h2>
       <p>Baterie = seznam testů, které se u sportu měří, v pořadí, v jakém se měří.</p>
@@ -315,6 +316,7 @@
         <li>Odvozené ukazatele (DSI, EUR) se do baterie nepřidávají – dopočítají se samy z CMJ, IMTP a SJ.</li>
       </ul>
     </section>
+    {% endif %}
 
     {# ================================================================== #}
     <section id="den" class="card p-5" data-kapitola>
@@ -446,7 +448,7 @@
         <li><strong>Koncept vzniká sám:</strong> až jsou všechny testy dne vyplněné – hodnotu má každý ukazatel (u přístroje nebo z importu), vznikne koncept pro trenéra (při sdílení s trenérem), jinak pro sportovce, a čeká ve Zprávách ke kontrole. Vypíná se v Nastavení → Pracoviště a týmy.</li>
         <li>V testovacím dni vyberte, <strong>pro koho</strong> zpráva je (sportovec / trenér / lékař), a <em>Vytvořit zprávu</em> → vznikne <span class="badge badge-accent">koncept</span>. Pro sportovce píše model srozumitelně a motivačně, pro trenéra prakticky k tréninku, pro lékaře odborně a bez tréninkových rad. Další variantu ze stejného dne vytvoříte v detailu zprávy (<em>Další varianty</em>). Zprávu pro lékaře lze vydat jen se souhlasem s předáním zprávy. Pro jeden testovací den a jednoho čtenáře je jedna zpráva: existuje-li už koncept nebo vydaná zpráva, <em>Vytvořit zprávu</em> ji jen otevře.</li>
         <li><strong>Souhrn</strong> napíše {% if llm_enabled %}lokální model{% if llm_model %} ({{ llm_model }}){% endif %}{% else %}šablona (AI je vypnutá){% endif %}. Model dostává jen kódy a čísla, nikdy jméno. Text můžete libovolně opravit; číslo, které není ve výsledcích, aplikace po uložení ohlásí.</li>
-        <li><strong>Co to znamená pro váš sport:</strong> má-li sport sportovce schválené <a class="link" href="#naroky">nároky sportu</a>, zpráva dostane část se silnými stránkami, rezervami, prioritami na další období a tím, co ověřit příště. Závěr se sestaví z výsledků sám; na stránce konceptu ho v kartě <em>Co to znamená pro sport</em> upravíte (věta na řádek) a <em>Sestavit znovu z dat</em> úpravu zahodí. Bez nároků sportu zpráva tuhle část nemá.</li>
+        {% if moduly.naroky %}<li><strong>Co to znamená pro váš sport:</strong> má-li sport sportovce schválené <a class="link" href="#naroky">nároky sportu</a>, zpráva dostane část se silnými stránkami, rezervami, prioritami na další období a tím, co ověřit příště. Závěr se sestaví z výsledků sám; na stránce konceptu ho v kartě <em>Co to znamená pro sport</em> upravíte (věta na řádek) a <em>Sestavit znovu z dat</em> úpravu zahodí. Bez nároků sportu zpráva tuhle část nemá.</li>{% endif %}
         <li><strong>Doporučení z pravidel</strong> vznikají z aktivních pravidel laboratoře. Vlastní doporučení napište do <em>Komentáře diagnostika</em>{% if llm_enabled %}, nebo si nechte navrhnout koncept tlačítkem <em>Navrhnout doporučení (AI)</em>{% endif %}.</li>
         <li>Návrh od AI musíte projít a uložit – do té doby zprávu nejde vydat.</li>
         <li><strong>Skladba a úpravy zprávy:</strong> z čeho se zpráva skládá a v jakém pořadí, určuje šablona sportu a čtenáře (<em>Metodika testování → Šablony zpráv</em>). U jednoho konceptu to změníte v kartě <em>Skladba a úpravy zprávy</em> (vpravo na stránce zprávy) → <em>Upravit</em>. Otevře se jedna stránka na obojí: vlevo části zprávy – přidat, skrýt, přesunout šipkami (nová část se zařadí tam, kam ve zprávě patří) – a vpravo náhled, ve kterém jde u nálezu, doporučení, popisu nebo řádku výsledků odkazem <em>upravit</em> text přeformulovat nebo skrýt – vždy s důvodem a jen pro tuto zprávu. Chybnou hodnotu neskrývejte; opravte ji u zdroje odkazem <em>opravit hodnotu</em>. Část bez obsahu (stranové rozdíly, které se neměřily; postava bez ukazatele s místem na těle) se do zprávy nedává. Souhrn, závěr pro sport a komentář se upravují přímo na stránce zprávy.</li>
@@ -483,7 +485,7 @@
       <ul>
         <li><strong>Přes pravidlo</strong> – když pravidlo, ke kterému je článek připojený, u měření najde nález. Takový článek je ve zprávě v citovaných zdrojích vždy.</li>
         <li><strong>Přes téma</strong> – článek se vztahuje k ukazateli nebo testu (např. DSI, CMJ), který se u sportovce měřil. Model ho dostane jako podklad; přednost mají ukazatele se změnou nad chybou měření nebo se stranovým rozdílem, nejvýš 8 článků. Do seznamu zdrojů ve zprávě pro lékaře se dostane, jen když na něj souhrn nebo doporučení odkazuje číslem [n].</li>
-        <li><strong>Přes poznatek</strong> – z článku někdo vytáhne <a class="link" href="#naroky">poznatek</a> (proč na schopnosti ve sportu záleží, jaký směr tréninku pomáhá) a metodik sportu ho schválí. Tak se článek dostane i do zprávy pro sportovce a trenéra – jako věta, ne jako citace.</li>
+        <li><strong>Přes poznatek</strong> – z článku někdo vytáhne {% if moduly.naroky %}<a class="link" href="#naroky">poznatek</a>{% else %}poznatek{% endif %} (proč na schopnosti ve sportu záleží, jaký směr tréninku pomáhá) a metodik sportu ho schválí. Tak se článek dostane i do zprávy pro sportovce a trenéra – jako věta, ne jako citace.</li>
         <li><strong>Články ke genetice:</strong> studie citované v genových kartách se při aktualizaci založí samy jako navržené (štítky <em>genetika</em>, gen, rsID) a připojí ke zdrojům karet; správce je po kontrole zařadí.</li>
       </ul>
       <p><strong>Zdroje jen ve zprávě pro lékaře:</strong> čísla zdrojů [n] a seznam citovaných zdrojů má jen zpráva pro lékaře nebo fyzioterapeuta. Ve zprávě pro sportovce a trenéra zdroje nejsou – článek zůstává podkladem pro model a v laboratoři je dohledatelný.</p>
@@ -497,6 +499,7 @@
     </section>
 
     {# ================================================================== #}
+    {% if moduly.naroky %}
     <section id="naroky" class="card p-5" data-kapitola>
       <h2>Nároky sportu a poznatky z článků</h2>
       <p>Samotné výsledky říkají, co se naměřilo. Aby zpráva řekla, <strong>co z toho plyne pro sport</strong>, potřebuje vědět, které schopnosti v daném sportu rozhodují. To jsou <strong>nároky sportu</strong> – nastavuje je metodik sportu (nebo správce) v <a class="link" href="{% url 'sport_demands' %}">Metodika testování → Nároky sportu</a>.</p>
@@ -521,8 +524,10 @@
       </ul>
       <p>Poznatek navrhne model z textu článku (<em>Navrhnout poznatky modelem</em>, u jednoho článku <em>Navrhnout pravidla a poznatky</em> na stránce článku) – vychází z podkladů, které AI vypsala při zpracování celého textu, ke každému přidá doslovnou větu ze zdroje a aplikace ji v článku ověří; co neprojde kontrolou, zahodí a řekne proč. Poznatek jde zapsat i ručně. O poznatku pro sport rozhoduje metodik toho sportu, o obecném správce nebo metodik se všemi sporty. Schválit jde jen poznatek ze <strong>zařazeného</strong> článku; kdo smí upravovat knihovnu, zařadí článek jedním tlačítkem při schválení poznatku.</p>
     </section>
+    {% endif %}
 
     {# ================================================================== #}
+    {% if moduly.hodnoceni %}
     <section id="hodnoceni" class="card p-5" data-kapitola>
       <h2>Hodnocení sportu</h2>
       <p>Zpráva o naměřené hodnotě odpovídá na pět otázek a na každou jedna část metodiky: <strong>záleží na tom ve sportu</strong> (nároky),
@@ -542,6 +547,7 @@
         na stránce článku v části <em>Zdůvodnění metodiky</em> vyberete test a uložíte. Platí, když ho uloží nebo schválí metodik odpovědný za druh testu (nebo správce), a ukáže se u testu
         (Metodika testování → Testy → test). Do zpráv pro klienty nejde.</p>
     </section>
+    {% endif %}
 
     <section id="objednavky" class="card p-5" data-kapitola>
       <h2>Objednávky od klientů</h2>
@@ -875,22 +881,22 @@
         <p>U vydané zprávy v části <em>Předání</em>: komu a jak byla předána. Jde to jen u sportovce s platným souhlasem s předáním zprávy poskytovateli zdravotních služeb.</p></details>
       <details data-slova="sezóna souhrn za období týmová zpráva pro tým rok roční za rok shrnutí sezóny" data-cil="sportovci tym"><summary>Jak udělám souhrnnou zprávu za období nebo zprávu pro celý tým?</summary>
         <p>Za období: na kartě sportovce v části Zprávy → <em>Souhrnná zpráva za období</em>, vyberte od–do a pro koho (potřebuje aspoň dvě měření s hodnotami). Pro tým: v <em>Týmovém přehledu</em> dole <em>Týmová zpráva pro trenéra</em> – vyberte trenéra a období; obsahuje jen sportovce, kteří s ním výsledky sdílejí.</p></details>
-      <details data-slova="šum chyba měření MDC beze změny malá změna nepíše zlepšení skočil víc lepší výsledek" data-cil="mdc"><summary>Proč aplikace píše „v pásmu chyby měření“, i když se hodnota změnila?</summary>
-        <p>Změna je menší než MDC daného ukazatele – nejmenší změna, kterou měření odliší od vlastní nepřesnosti. Mohla vzniknout jen nepřesností měření, proto se o zlepšení ani zhoršení nemluví.</p></details>
-      <details data-slova="chybí MDC není určená chyba měření bez MDC" data-cil="mdc"><summary>Proč je u změny „nelze posoudit“?</summary>
-        <p>U ukazatele není určená chyba měření (MDC), takže nejde říct, jestli je změna skutečná. MDC doplní metodik v <em>Metodika testování</em> → <em>MDC</em> – z literatury, z vlastní reliability studie, nebo tlačítkem <em>spočítat z dat</em>.</p></details>
+      {% if moduly.mdc %}<details data-slova="šum chyba měření MDC beze změny malá změna nepíše zlepšení skočil víc lepší výsledek" data-cil="mdc"><summary>Proč aplikace píše „v pásmu chyby měření“, i když se hodnota změnila?</summary>
+        <p>Změna je menší než MDC daného ukazatele – nejmenší změna, kterou měření odliší od vlastní nepřesnosti. Mohla vzniknout jen nepřesností měření, proto se o zlepšení ani zhoršení nemluví.</p></details>{% endif %}
+      {% if moduly.mdc %}<details data-slova="chybí MDC není určená chyba měření bez MDC" data-cil="mdc"><summary>Proč je u změny „nelze posoudit“?</summary>
+        <p>U ukazatele není určená chyba měření (MDC), takže nejde říct, jestli je změna skutečná. MDC doplní metodik v <em>Metodika testování</em> → <em>MDC</em> – z literatury, z vlastní reliability studie, nebo tlačítkem <em>spočítat z dat</em>.</p></details>{% endif %}
       <details data-slova="živá verze tisková podoba telefon interaktivní" data-cil="zpravy"><summary>Co je živá verze zprávy a tisková podoba?</summary>
         <p>Živá verze je zpráva udělaná pro telefon: karty ukazatelů s vysvětlením, grafy na dotek, nálezy a doporučení – vidí ji sportovec a trenér v portálu a vy ji otevřete tlačítkem <em>Živá verze</em> na stránce zprávy. Tisková podoba (<em>Otevřít celou zprávu</em>) je táž zpráva jako dokument pro tisk, PDF a předání. Obě se při vydání uloží a už se nemění.</p></details>
       <details data-slova="hodnocení textu od AI kvalita souhrnu zpětná vazba modelu ohodnotit" data-cil="zpravy"><summary>Jak ohodnotím text, který napsala AI?</summary>
         <p>U zprávy, jejíž souhrn psal model, je na její stránce karta <em>Jak se modelu text povedl?</em> – označte hodnocení, napište stručně, co vadilo, a dejte <em>Uložit hodnocení</em>. Podle hodnocení správce ladí pokyny pro model (<em>Zprávy</em> → <em>AI zprávy</em>) a vybírá model.</p></details>
       <details data-slova="zpráva jen konstatuje shrnutí výsledků nic neříká co to znamená pro sport rozvoj sportovce interpretace výklad silné stránky slabiny rezervy priority lepší zpráva" data-cil="naroky zpravy"><summary>Zpráva jen shrnuje, co se naměřilo. Jak dosáhnu toho, aby řekla, co výsledky znamenají pro sport?</summary>
         <p>Nastavte <em>nároky sportu</em>: <em>Metodika testování → Nároky sportu</em> → vyberte sport → přidejte schopnosti, které sport vyžaduje, jejich důležitost, proč na nich záleží a čím se měří → schvalte je. Zprávy sportovců toho sportu pak mají část <em>Co to znamená pro váš sport</em>: silné stránky, rezervy, priority a co ověřit příště. Aby šlo postavení posoudit, potřebuje ukazatel cílové pásmo nebo normu.</p></details>
-      <details data-slova="co chybí metodika sport normy mdc pravidla poznatky souvisí přehled úplné hodnocení co doplnit dál" data-cil="hodnoceni"><summary>Jak zjistím, co ve sportu chybí, aby zpráva hodnotila?</summary>
-        <p><em>Metodika testování → Hodnocení sportu</em> → vyberte sport. U každé schopnosti a ukazatele uvidíte, zda platí cílové pásmo nebo norma, MDC, pravidla a poznatky, co čeká na schválení a co chybí – a co to udělá se zprávou. Věta <em>Teď:</em> řekne, co doplnit jako první (pořadí nároky → postavení → změna → pravidla → poznatky); odkaz vás vezme na správnou stránku a zpět.</p></details>
-      <details data-slova="doplnit návrhy z knihovny hromadně najednou ai normy mdc pravidla poznatky pro celý sport z článků" data-cil="hodnoceni"><summary>Jak nechám AI doplnit chybějící normy, MDC, pravidla a poznatky pro celý sport?</summary>
-        <p><em>Hodnocení sportu</em> → vyberte sport → <em>Doplnit návrhy z knihovny</em> (správce nebo metodik sportu, zapnutý jazykový model). AI úkoly projde jeden po druhém; průběh je na stránce a u každého úkolu odkaz tam, kde návrh čeká na schválení. Nic se samo neschvaluje. Co z knihovny nevznikne – třeba k ukazateli chybí zařazený článek – stránka napíše.</p></details>
-      <details data-slova="zkouška na hodnotě vyzkoušet hodnotu co řekne zpráva náhled pravidla nález postavení změna smyšlený sportovec" data-cil="hodnoceni"><summary>Jak vyzkoušet, co zpráva řekne o konkrétní hodnotě?</summary>
-        <p><em>Hodnocení sportu</em> → dole <em>Zkouška na hodnotě</em>: vyberte ukazatel, zadejte hodnotu (a minulou, chcete-li posouzení změny), pohlaví, věk a úroveň → <em>Vyzkoušet</em>. Uvidíte postavení proti pásmu nebo normě, zda je změna skutečná, která pravidla by dala nález (s textem) a proč ostatní ne, a co to znamená pro sport. Nepoužívá žádná data sportovců.</p></details>
+      {% if moduly.hodnoceni %}<details data-slova="co chybí metodika sport normy mdc pravidla poznatky souvisí přehled úplné hodnocení co doplnit dál" data-cil="hodnoceni"><summary>Jak zjistím, co ve sportu chybí, aby zpráva hodnotila?</summary>
+        <p><em>Metodika testování → Hodnocení sportu</em> → vyberte sport. U každé schopnosti a ukazatele uvidíte, zda platí cílové pásmo nebo norma, MDC, pravidla a poznatky, co čeká na schválení a co chybí – a co to udělá se zprávou. Věta <em>Teď:</em> řekne, co doplnit jako první (pořadí nároky → postavení → změna → pravidla → poznatky); odkaz vás vezme na správnou stránku a zpět.</p></details>{% endif %}
+      {% if moduly.hodnoceni %}<details data-slova="doplnit návrhy z knihovny hromadně najednou ai normy mdc pravidla poznatky pro celý sport z článků" data-cil="hodnoceni"><summary>Jak nechám AI doplnit chybějící normy, MDC, pravidla a poznatky pro celý sport?</summary>
+        <p><em>Hodnocení sportu</em> → vyberte sport → <em>Doplnit návrhy z knihovny</em> (správce nebo metodik sportu, zapnutý jazykový model). AI úkoly projde jeden po druhém; průběh je na stránce a u každého úkolu odkaz tam, kde návrh čeká na schválení. Nic se samo neschvaluje. Co z knihovny nevznikne – třeba k ukazateli chybí zařazený článek – stránka napíše.</p></details>{% endif %}
+      {% if moduly.hodnoceni %}<details data-slova="zkouška na hodnotě vyzkoušet hodnotu co řekne zpráva náhled pravidla nález postavení změna smyšlený sportovec" data-cil="hodnoceni"><summary>Jak vyzkoušet, co zpráva řekne o konkrétní hodnotě?</summary>
+        <p><em>Hodnocení sportu</em> → dole <em>Zkouška na hodnotě</em>: vyberte ukazatel, zadejte hodnotu (a minulou, chcete-li posouzení změny), pohlaví, věk a úroveň → <em>Vyzkoušet</em>. Uvidíte postavení proti pásmu nebo normě, zda je změna skutečná, která pravidla by dala nález (s textem) a proč ostatní ne, a co to znamená pro sport. Nepoužívá žádná data sportovců.</p></details>{% endif %}
       <details data-slova="závěr silné stránky rezervy priority upravit přepsat co to znamená pro váš sport diagnostik změnit text závěru sestavit znovu z dat" data-cil="zpravy"><summary>Kde upravím závěr „Co to znamená pro váš sport“?</summary>
         <p>Na stránce konceptu zprávy v kartě <em>Co to znamená pro sport</em>: čtyři pole (silné stránky, kde je rezerva, priority, co ověřit příště), každý řádek je jedna odrážka. Po úpravě platí vaše znění a změna dat ho už nepřepíše; <em>Sestavit znovu z dat</em> úpravu zahodí. Číslo, které není ve výsledcích, karta ohlásí. Celou část jde ve skladbě zprávy skrýt (s důvodem).</p></details>
       <details data-slova="zdroje citace hranaté závorky seznam literatury chybí ve zprávě pro sportovce trenéra proč nejsou citované zdroje" data-cil="zpravy clanky"><summary>Proč ve zprávě pro sportovce a trenéra nejsou zdroje?</summary>
@@ -914,14 +920,16 @@
         <p><em>Metodika testování → Testy → Nový test</em> (správce nebo metodik odpovědný za druh testu; chybí-li vhodný druh, metodik ho založí v <em>Testy → Druhy testů</em> a rovnou za něj odpovídá). Vyplníte název a průběh, přidáte metriky – existující z katalogu, nebo novou s jednotkou a směrem „co je lepší“ – a zaškrtnete strany (levá/pravá) či části těla. Každá kombinace je pak při zadávání vlastní řádek. Měří-li test přístroj, který ukládá tabulku, nechte metriky navrhnout z jeho exportu (<em>Načíst z exportu přístroje</em>) – po uložení testu se rovnou nastaví i import. Test se přenáší s katalogem.</p></details>
       <details data-slova="klíčová metrika dlaždice hlavní ukazatel testu který ukazatel se ukáže na kartě sportovce" data-cil="testy"><summary>Co je klíčový ukazatel a jak ho nastavím?</summary>
         <p>Klíčový ukazatel testu jde na dlaždice karty sportovce, do Týmového přehledu, do portálu a do souhrnu zprávy. Nastaví se u testu (<em>Metodika testování</em> → <em>Testy</em> → <em>upravit</em>) zaškrtnutím <em>klíčová</em> u metriky; první metrika nového testu je klíčová předem. Test v baterii bez klíčového ukazatele má v seznamu štítek.</p></details>
-      <details data-slova="chyba měření nejmenší detekovatelná změna prakticky významná změna kde vezmu hodnotu zjistit" data-cil="mdc"><summary>Jak nastavím MDC a SWC?</summary>
-        <p><em>Metodika testování</em> → <em>MDC</em>: u ukazatele zadejte hodnotu a zdroj, nebo v <em>skupiny a návrhy</em> hodnotu pro skupinu (sport, pohlaví, věk, úroveň). Návrh jde spočítat z vlastních dat (<em>spočítat z dat</em>) nebo z literatury (<em>Navrhnout z literatury</em>). Bez MDC aplikace o zlepšení ani zhoršení nemluví; SWC k tomu říká, jestli je změna prakticky významná.</p></details>
+      {% if moduly.mdc %}<details data-slova="chyba měření nejmenší detekovatelná změna prakticky významná změna kde vezmu hodnotu zjistit" data-cil="mdc"><summary>Jak nastavím MDC a SWC?</summary>
+        <p><em>Metodika testování</em> → <em>MDC</em>: u ukazatele zadejte hodnotu a zdroj, nebo v <em>skupiny a návrhy</em> hodnotu pro skupinu (sport, pohlaví, věk, úroveň). Návrh jde spočítat z vlastních dat (<em>spočítat z dat</em>) nebo z literatury (<em>Navrhnout z literatury</em>). Bez MDC aplikace o zlepšení ani zhoršení nemluví; SWC k tomu říká, jestli je změna prakticky významná.</p></details>{% endif %}
       <details data-slova="referenční hodnoty percentily norma pro sport tabulka norem porovnávat s normou pro ženy muže juniory srovnání" data-cil="normy"><summary>Jak přidám normu?</summary>
         <p><em>Metodika testování</em> → <em>Normy</em>: nahoře zvolte, pro koho pracujete, u ukazatele přidejte normu (průměr ± SD nebo percentily) vždy s citací zdroje a určete, pro koho platí (sport, pohlaví, věk, úroveň, strana, test). Pro jednu skupinu platí jedna norma; ostatní jsou návrhy.</p></details>
       <details data-slova="norma z článku ze studie z tabulky z grafu odečíst z grafu hodnoty jen v grafu obrázek sloupcový graf chybové úsečky referenční hodnoty článku" data-cil="clanky normy"><summary>Jak dostanu normu z článku – i z grafu?</summary>
         <p>Otevřete článek v <em>Článcích</em>, část <em>Normy z článku</em>. Hodnoty z textu a tabulek vypíše AI při <em>Uložit a zpracovat pomocí AI</em> (nejlépe s PDF): zkontrolujte ukazatel a podmínky platnosti a dejte <em>Navrhnout normu</em>. Když jsou hodnoty jen v grafu, dejte <em>Odečíst z grafu</em>: vložte snímek grafu (Ctrl+V), klikněte na ose na dvě místa se známou hodnotou, pak u každé skupiny na průměr a na konec chybové úsečky. Návrh jde do Norem ke schválení; norma z grafu je označená jako přibližná.</p></details>
       <details data-slova="zdůvodnění metodiky proč tento test jak se měří postup testu spolehlivost přesnost testu doložit literaturou článek k testu metodika testu obhájit" data-cil="clanky testy"><summary>Jak doložím z článků, proč a jak test měříme?</summary>
         <p>Otevřete článek v <em>Článcích</em>, část <em>Zdůvodnění metodiky</em>. AI při <em>Uložit a zpracovat pomocí AI</em> vypíše, co článek o testu dokládá – proč tento test, jak se měří, jak přesně měří – s doslovnou větou. Vyberte test (nebo jeho ukazatel), zkontrolujte větu a dejte <em>Uložit zdůvodnění</em>; zapsat jde i ručně. Platí, když ho uloží nebo schválí metodik odpovědný za druh testu, a ukáže se u testu v <em>Metodice testování → Testy</em>.</p></details>
+      <details data-slova="skrýt vypnout nepoužíváme schovat záložku méně složité jednodušší hodnocení sportu MDC nároky sportu zaměření baterie" data-cil="pracoviste"><summary>Jak skryji části, které nepoužíváme?</summary>
+        <p><em>Nastavení → Pracoviště a týmy → Co aplikace ukazuje</em> (správce, v laboratoři): odškrtněte Hodnocení sportu, MDC, Nároky sportu nebo Zaměření a baterie a uložte. Vypnutá část zmizí z menu, z postupů i z nápovědy a zprávy ji nepoužijí – bez MDC napíšou u změny jen, o kolik se hodnota změnila. Data zůstanou; po zapnutí je vše zpátky.</p></details>
       <details data-slova="nové pravidlo doporučení z pravidel neaktivní zkouška na datech podmínka nedalo nedal žádný nález nesedí nefunguje zapnout aktivovat aktivní pravidlo zapnu doporučení se má objevit při asymetrii nad procent práh automatické" data-cil="pravidla nove_pravidlo"><summary>Jak vytvořím pravidlo a proč nedává nález?</summary>
         <p><em>Metodika testování</em> → <em>Pravidla</em> → nové pravidlo: podmínka z řádků (hodnota, stranový rozdíl, změna proti minule, z‑skóre), text nálezu a doporučení. Pravidlo vzniká jako neaktivní – do zpráv jde, až ho zapne ten, kdo za práh ručí. Proč nesedí, ukáže <em>zkouška na datech</em> u posledních testovacích dnů; nejčastěji chybí MDC nebo norma, na kterou se podmínka ptá, nebo sportovec nemá měřený ukazatel.</p></details>
       <details data-slova="ranní dotazník únava spánek vlastní otázky vyplnit spánek bolest" data-cil="dotazniky"><summary>Jak přidám vlastní dotazník?</summary>
@@ -944,8 +952,8 @@
         <p>V <em>Týmovém přehledu</em> tlačítkem <em>CSV pro Excel</em> – stáhne tabulku skupiny (poslední hodnoty klíčových ukazatelů a změny). Tlačítko vidí účet s oprávněním Exporty. Anonymizovaný export genetiky pro výzkum je zvlášť v Genetice.</p></details>
       <details data-slova="interní referenční hodnoty pásmo vlastní data laboratoře P25 P75 medián" data-cil="reference"><summary>Co jsou interní reference?</summary>
         <p>Pásmo z vlastních měření laboratoře (vlastní data): 25.–75. percentil a medián pro skupinu sportovců stejného sportu, pohlaví a věku. O postavení hodnoty rozhoduje jako první – ve zprávě v tabulce výsledků (sloupec <em>Srovnání</em>) i v části <em>Co to znamená pro váš sport</em>, má-li skupina aspoň minimum sportovců; jinak rozhodne norma a nakonec cílové pásmo. Ukazuje se i na kartě sportovce a v Týmovém přehledu; pravidla skupin a minimum se nastavují v <em>Metodika testování</em> → <em>Interní reference</em>.</p></details>
-      <details data-slova="nároky sportu schopnosti důležitost rozhodující důležitá doplňková profil sportu co sport vyžaduje nastavit navrhnout podle baterie" data-cil="naroky"><summary>Jak nastavím nároky sportu?</summary>
-        <p><em>Metodika testování → Nároky sportu</em> → vyberte sport. <em>Navrhnout podle baterie</em> přidá schopnosti, jejichž ukazatele se ve sportu měří; další přidáte po jedné. U každé zvolte důležitost, napište, proč na ní ve sportu záleží, zkontrolujte ukazatele a dejte <em>Uložit a schválit</em>. Smí to metodik sportu a správce. Do zpráv jdou jen schválené nároky.</p></details>
+      {% if moduly.naroky %}<details data-slova="nároky sportu schopnosti důležitost rozhodující důležitá doplňková profil sportu co sport vyžaduje nastavit navrhnout podle baterie" data-cil="naroky"><summary>Jak nastavím nároky sportu?</summary>
+        <p><em>Metodika testování → Nároky sportu</em> → vyberte sport. <em>Navrhnout podle baterie</em> přidá schopnosti, jejichž ukazatele se ve sportu měří; další přidáte po jedné. U každé zvolte důležitost, napište, proč na ní ve sportu záleží, zkontrolujte ukazatele a dejte <em>Uložit a schválit</em>. Smí to metodik sportu a správce. Do zpráv jdou jen schválené nároky.</p></details>{% endif %}
       <details data-slova="cílové pásmo od do hranice kdy vyplnit pásmo nebo norma postavení ukazatele" data-cil="naroky normy"><summary>Co je cílové pásmo a kdy ho vyplnit?</summary>
         <p>Rozmezí, ve kterém má ukazatel u sportovců daného sportu být. Vyplňte ho tam, kde platí pro všechny (poměry a indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je lepší norma – ta se nastavuje v <em>Normách</em>. Cílové pásmo má před normou přednost. Odkud pásmo je (citace, dohoda pracoviště), vidí ve zprávě jen lékař.</p></details>
       <details data-slova="nelze posoudit postavení chybí norma cílové pásmo schopnost prázdný závěr část nic neříká" data-cil="naroky normy"><summary>U schopnosti je ve zprávě „nelze posoudit“.</summary>

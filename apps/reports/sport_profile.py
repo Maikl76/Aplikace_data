@@ -219,9 +219,11 @@ def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
     pracoviště); bez nich se spočítají (bez ukazatelů ``hidden``, které jsou v této zprávě
     skryté).
     """
+    from apps.core import modules
+
     subject = session.subject
-    if not subject.sport_id:
-        return None
+    if not subject.sport_id or not modules.enabled("naroky", session.organization):
+        return None                 # bez sportu, nebo Nároky sportu vypnuté (Co aplikace ukazuje)
     demands = list(SportDemand.objects.filter(sport_id=subject.sport_id,
                                               status=SportDemand.Status.ACTIVE)
                    .select_related("ability", "sport")

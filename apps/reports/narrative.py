@@ -84,6 +84,9 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
     if bez_mdc := _names(m for m in klicove if "nelze posoudit" in m.get("zmena_posouzeni", "")):
         parts.append("Změnu zatím nelze posoudit, protože laboratoř u ukazatele nemá určenou "
                      f"chybu měření: {bez_mdc}.")
+    if jen := [m for m in klicove if m.get("zmena_posouzeni", "").startswith("jen změna")]:
+        parts.append("Změny proti minulému měření:\n"
+                     + "\n".join(_metric_line(m, judged=False) for m in jen))
     if nove := _names(m for m in klicove if "zmena" not in m):
         parts.append(f"Poprvé měřeno: {nove}.")
 
@@ -167,13 +170,13 @@ def _lower_first(name: str) -> str:
     return name[0].lower() + name[1:]
 
 
-def _metric_line(m: dict) -> str:
+def _metric_line(m: dict, *, judged: bool = True) -> str:
     unit = f" {m['jednotka']}" if m["jednotka"] and m["jednotka"] != "-" else ""
     name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
     zmena = m["zmena"]
     sign = "+" if zmena > 0 else ""
     return (f"• {name}: {_cz(m['hodnota'])}{unit}; minule {_cz(m['predchozi_hodnota'])}{unit}, "
-            f"změna {sign}{_cz(zmena)}{unit} – {m['zmena_posouzeni']}")
+            f"změna {sign}{_cz(zmena)}{unit}" + (f" – {m['zmena_posouzeni']}" if judged else ""))
 
 
 def _season_line(m: dict) -> str:

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ cast.label }} je vypnuté – FTVS{% endblock %}
+{% block content %}
+<div class="card p-5 max-w-2xl" data-vypnuta-cast="{{ cast.key }}">
+  <h1 class="text-xl font-semibold">{{ cast.label }} je vypnuté</h1>
+  <p class="text-sm text-2 mt-2">Pracoviště tuto část nepoužívá. {{ cast.off_text }}</p>
+  <p class="text-sm mt-3">Zapnout ji jde v <em>Nastavení → Pracoviště a týmy → Co aplikace ukazuje</em>{% if user.role == "admin" or user.is_superuser %}: <a class="link" href="{% url 'workplace_org' %}#moduly">otevřít</a>{% else %} – zapíná správce{% endif %}.</p>
+</div>
+{% endblock %}

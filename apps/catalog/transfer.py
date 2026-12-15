@@ -60,7 +60,9 @@ FORMAT_VERSION = 1
 SKIP = {"id", "created_at", "updated_at", "organization"}
 # Nastavení pracoviště, které má smysl přenášet (ne stav údržby ani název).
 ORGANIZATION_SETTINGS = ("auto_draft", "reference_enabled", "reference_min_subjects",
-                         "reference_source")
+                         "reference_source",
+                         # Co aplikace ukazuje (apps/core/modules.py)
+                         "show_sport_chain", "show_mdc", "show_demands", "show_sports")
 
 
 def instance_label() -> str:

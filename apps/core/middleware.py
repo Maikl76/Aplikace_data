@@ -105,6 +105,26 @@ def section_rule(path: str, method: str) -> str | None:
     return None
 
 
+class ModuleMiddleware:
+    """
+    Stránka části, kterou pracoviště vypnulo (Nastavení → Pracoviště a týmy → Co aplikace
+    ukazuje), se neotevře – místo ní věta, kde se zapíná (apps/core/modules.py).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from . import modules
+
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            part = modules.for_path(request.path)
+            if part is not None and modules.off_for(user, part.key):
+                return render(request, "core/vypnuto.html", {"cast": part}, status=404)
+        return self.get_response(request)
+
+
 class RoleAccessMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

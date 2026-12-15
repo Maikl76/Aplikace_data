@@ -55,12 +55,13 @@ KINDS = {
     "shift": "posun nad chybu měření (ukazatel bez žádoucího směru)",
     "noise": "v pásmu chyby měření",
     "unknown": "nelze posoudit – není určená chyba měření",
+    "plain": "změna (bez posouzení – MDC je vypnuté)",
     "value": "naměřená hodnota",
     "restriction": "platí omezení zátěže",
 }
 # Pořadí důležitosti, když na jedno místo připadne víc stavů (první vyhrává).
 PRECEDENCE = ["restriction", "warn", "worse", "better", "shift", "value", "recent", "pair",
-              "noise", "unknown", "older"]
+              "plain", "noise", "unknown", "older"]
 
 
 def _plain(text: str) -> str:
@@ -360,16 +361,25 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
     summary = ", ".join(f"{n} {word}" for n, word in (
         (counts["better"], "zlepšení"), (counts["worse"], "zhoršení"),
         (counts["shift"], "posun")) if n) or "žádná změna nad chybu měření"
+    from apps.catalog.thresholds import mdc_on
+
+    if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
+        changed = sum(1 for r in rows if r["kind"] == "plain")
+        summary = f"změněno {changed}" if changed else "beze změny"
     if basis == "vychozi":
         title, intro = "Proti výchozímu", (
-            f"Poslední hodnota proti výchozímu měření ({day_text(baseline)}). Zlepšení a zhoršení "
-            "jen tam, kde změna přesahuje chybu měření (MDC).")
+            f"Poslední hodnota proti výchozímu měření ({day_text(baseline)}). "
+            + ("Zlepšení a zhoršení jen tam, kde změna přesahuje chybu měření (MDC)."
+               if mdc_on() else "Ukazuje se jen, o kolik se hodnota změnila."))
     else:
         title, intro = "Změny", (
-            "Poslední hodnota proti minulému měření téhož ukazatele. Zlepšení a zhoršení jen "
-            "tam, kde změna přesahuje chybu měření (MDC); bez MDC se o změně nemluví.")
+            "Poslední hodnota proti minulému měření téhož ukazatele. "
+            + ("Zlepšení a zhoršení jen tam, kde změna přesahuje chybu měření (MDC); bez MDC "
+               "se o změně nemluví." if mdc_on() else
+               "Ukazuje se jen, o kolik se hodnota změnila."))
     return _layer("vychozi" if basis == "vychozi" else "zmeny", title, intro, states, rows,
-                  kinds=("worse", "better", "shift", "noise", "unknown"),
+                  kinds=("worse", "better", "shift", "noise", "unknown") if mdc_on()
+                  else ("plain", "noise"),
                   summary=f"{summary} (z {len(rows)} ukazatelů)")
 
 

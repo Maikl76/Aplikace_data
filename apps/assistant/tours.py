@@ -290,8 +290,23 @@ def _step(step: Step) -> dict:
 
 
 def steps_of(tour: Tour, user) -> tuple:
-    """Kroky průvodce pro účet (u některých průvodců závisejí na tom, co účet má a smí)."""
-    return tour.steps(user) if callable(tour.steps) else tour.steps
+    """
+    Kroky průvodce pro účet (u některých průvodců závisejí na tom, co účet má a smí). Kroky
+    na stránky vypnutých částí (Co aplikace ukazuje) se vynechají.
+    """
+    from apps.core import modules
+
+    steps = tour.steps(user) if callable(tour.steps) else tour.steps
+    kept = []
+    for item in steps:
+        try:
+            part = (None if item.page.startswith("^")
+                    else modules.for_path(reverse(item.page.partition("?")[0])))
+        except NoReverseMatch:
+            part = None
+        if part is None or not modules.off_for(user, part.key):
+            kept.append(item)
+    return tuple(kept)
 
 
 def _allowed(user) -> list[Tour]:

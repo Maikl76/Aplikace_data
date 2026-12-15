@@ -12,7 +12,7 @@ Sportovec vystupuje pod pseudonymním kódem. Jméno model nikdy nedostane.
 from apps.analytics import queries
 from apps.analytics.services import NEED_PERCENTILES, NEED_SD, NormIndex, find_norm
 from apps.catalog.models import ProtocolMetric
-from apps.catalog.thresholds import UNSET, resolve, swc_value
+from apps.catalog.thresholds import UNSET, mdc_on, resolve, swc_value
 
 from . import followup, narrative
 from .results import change_verdict
@@ -229,12 +229,17 @@ def _rpe(session) -> list[dict]:
     return out
 
 
+PLAIN_CHANGE = "jen změna, bez posouzení (laboratoř chybu měření nepoužívá)"
+
+
 def _assessment(metric, delta: float, mdc=UNSET, swc=None) -> str:
     """
     Slovní posouzení změny proti MDC – stejná slova pro minule, sezónu i období.
     ``mdc`` = hodnota pro sportovce (skupina); bez ní obecná hodnota ukazatele.
     ``swc`` (pro sportovce) doplní u skutečné změny praktickou významnost.
     """
+    if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje)
+        return PLAIN_CHANGE
     mdc = resolve(metric, mdc)
     if mdc is None:
         return "nelze posoudit, metrika nemá stanovenou MDC"

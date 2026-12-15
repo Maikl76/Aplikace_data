@@ -1,21 +1,23 @@
 {% load ui %}
-{% if folded %}
-{# vše hotovo: v portálu klienta zůstane jen řádek, kroky se rozbalí kliknutím #}
-<details class="card px-4 py-3 mb-5" id="pruvodce">
-  <summary class="cursor-pointer"><span class="card-title">{{ heading }}</span> <span class="badge badge-good ml-1">{{ done_label }}</span></summary>
-  <div class="mt-3">
-{% else %}
-<section class="card p-4 mb-5" id="pruvodce" data-asist-postup="{{ heading }}">
-  <div class="flex flex-wrap items-center gap-2 mb-3">
-    <h2 class="card-title flex-1">{{ heading }}</h2>
+{# Postup (kroky průvodce): sbalený do jednoho řádku – název, kolik je hotovo a další krok. #}
+{# Karty se ukážou až po rozkliknutí; asistentka sbalený postup při ukazování rozbalí sama. #}
+<details class="card px-4 py-3 mb-5 postup" id="pruvodce" data-asist-postup="{{ heading }}">
+  <summary class="postup-radek">
+    <span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+    <span class="font-medium">{{ heading }}</span>
+    <span class="text-xs text-muted">{{ done_count }} z {{ steps|length }} hotovo</span>
     {% if not next_step %}<span class="badge badge-good">{{ done_label }}</span>
+    {% else %}<span class="text-xs text-2">· další krok: {{ next_step.title }}</span>{% endif %}
+  </summary>
+  <div class="mt-3">
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    {% if not next_step %}
     {% elif next_step.admin_only and not is_admin %}<span class="badge badge-warn">Další krok: {{ next_step.title }} – {{ next_step.who|default:"nastavuje správce" }}</span>
     {% elif next_step.mine == False %}<span class="badge badge-warn" data-ceka-na>Další krok: {{ next_step.title }} – čeká na: {{ next_step.owner }}</span>
     {% elif next_step.url and may_act %}<a href="{% if next_step.here %}#za-postupem{% else %}{{ next_step.url }}{% endif %}" class="btn btn-primary btn-sm">{% icon "chevron-right" %}Další krok: {{ next_step.title }}</a>
     {% else %}<span class="badge badge-warn">Další krok: {{ next_step.title }}</span>{% endif %}
     {% if remark_url %}<a href="{{ remark_url }}" class="text-xs text-muted" title="Co vám na tomhle postupu nesedí? Správce připomínky sbírá.">Připomínka</a>{% endif %}
   </div>
-{% endif %}
   {% if intro %}<p class="text-sm text-2 mb-3">{{ intro }}</p>{% endif %}
   <ol class="postup-kroky grid {{ grid }} {{ arrows }} gap-3">
     {% for s in steps %}
@@ -34,8 +36,6 @@
       </li>
     {% endfor %}
   </ol>
-{% if folded %}  </div>
+  </div>
 </details>
-{% else %}</section>
-{% endif %}
 <span id="za-postupem" aria-hidden="true"></span>

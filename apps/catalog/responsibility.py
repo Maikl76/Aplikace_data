@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from django.db.models import Q
 from django.urls import reverse
 
-from apps.core import access
+from apps.core import access, modules
 from apps.core.steps import step
 
 from .steps import sports_count
@@ -115,6 +115,7 @@ def kind_rows(user, resp=None) -> list[Row]:
     group_mdc = set(ChangeThreshold.objects.filter(
         kind=ChangeThreshold.Kind.MDC, status=ChangeThreshold.Status.ACTIVE)
         .values_list("metric_id", flat=True))
+    mdc_on = modules.enabled("mdc", user.organization)   # Co aplikace ukazuje
     rows = []
     for kind in TestKind.objects.all():
         tests = [p for p in protocols if p.family == kind.code]
@@ -124,7 +125,8 @@ def kind_rows(user, resp=None) -> list[Row]:
                   and not any(pm.is_primary for pm in p.protocol_metrics.all())]
         key_metrics = list({pm.metric.pk: pm.metric for p in in_use
                             for pm in p.protocol_metrics.all() if pm.is_primary}.values())
-        no_mdc = [m for m in key_metrics if m.mdc is None and m.pk not in group_mdc]
+        no_mdc = [m for m in key_metrics if m.mdc is None and m.pk not in group_mdc] \
+            if mdc_on else []
         no_text = [m for m in key_metrics if not m.athlete_text]
         people = resp.for_family(kind.code)
         # správci patří druh bez odpovědného, jehož testy jdou do zpráv (jsou v bateriích)
@@ -181,6 +183,9 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
 
     from . import chain
 
+    on = modules.flags(user)
+    if not on["sporty"]:
+        return []
     resp = resp or access.Responsibility(user.organization)
     is_admin = access.manage(user)
     rows = []
@@ -190,7 +195,8 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         people = resp.for_sport(sport.pk)
         row = Row("sport", str(sport.pk), sport.name, people=people,
                   mine=resp.sport_is_mine(user, sport.pk) if not is_admin else not people,
-                  url=reverse("sport_chain") + f"?pro={sport.pk}", obj=sport)
+                  url=(reverse("sport_chain") if on["hodnoceni"] else reverse("norms_settings"))
+                  + f"?pro={sport.pk}", obj=sport)
         if not people and resp.active:
             row.gaps.append(Gap("Nikdo za sport neodpovídá – nastavuje ho jen správce. "
                                 "Odpovědného metodika určí správce v Kolegové → Přístup.",
@@ -198,7 +204,7 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         if not data["has_battery"]:
             row.gaps.append(Gap("Bez baterie testů – testovací den se nepředvyplní.",
                                 reverse("sport_list") + f"#zamereni-{sport.code}"))
-        if not s["demands"]:
+        if not s["demands"] and on["naroky"]:
             row.gaps.append(Gap(("Nároky sportu čekají na schválení." if s["demands_proposed"]
                                  else "Bez nároků sportu – zpráva neřekne, co ve sportu "
                                       "rozhoduje."), data["demands_url"]))
@@ -206,7 +212,7 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         if n and s["position"] < n:
             row.gaps.append(Gap(f"Postavení zpráva posoudí jen u {s['position']} z {n} "
                                 "ukazatelů – chybí norma nebo cílové pásmo.", row.url))
-        if n and s["change"] < n:
+        if n and s["change"] < n and on["mdc"]:
             row.gaps.append(Gap(f"Skutečnou změnu pozná zpráva jen u {s['change']} z {n} "
                                 "ukazatelů – obecnou MDC doplní metodik testu, pro sport ji "
                                 "zapíše metodik sportu.", row.url, optional=True))
@@ -216,10 +222,10 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         pending = data["pending"]
         waiting = [f"{label} {pending[key]}" for key, label in
                    (("normy", "normy"), ("mdc", "MDC"), ("pravidla", "pravidla"))
-                   if pending.get(key)]
+                   if pending.get(key) and (key != "mdc" or on["mdc"])]
         if waiting:
             row.gaps.append(Gap("Čeká na schválení: " + ", ".join(waiting) + ".", row.url))
-        if s["abilities"] and s["abilities_with_insights"] < s["abilities"]:
+        if s["abilities"] and s["abilities_with_insights"] < s["abilities"] and on["naroky"]:
             row.gaps.append(Gap(f"Poznatek z literatury má {s['abilities_with_insights']} "
                                 f"z {s['abilities']} schopností.", row.url, optional=True))
         row.cells = {"battery": data["has_battery"], "demands": s["demands"],
@@ -374,7 +380,7 @@ def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
     def gap_text(found, marker):
         return " ".join(g.text for r in found for g in r.gaps if g.text.startswith(marker))
 
-    return [
+    lane = [
         _lane_step(1, "Druh testu", bool(rows) and not nobody,
                    (f"Bez odpovědného metodika: {_names(r.title for r in nobody)} – jejich "
                     "testy a MDC nastavuje jen správce, odpovědného určí v Druzích testů."
@@ -422,6 +428,8 @@ def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
                    user=user, optional=True,
                    count=sum(r.cells["no_text"] for r in no_text) or None),
     ]
+    return _numbered([s for s in lane if s["title"] != "MDC"
+                      or modules.enabled("mdc", user.organization)])
 
 
 def sport_lane(user, rows: list[Row] | None = None, *, outer: bool = False) -> list[dict]:
@@ -429,6 +437,9 @@ def sport_lane(user, rows: list[Row] | None = None, *, outer: bool = False) -> l
     Postup metodika sportu: zaměření → baterie → nároky → postavení → MDC pro sport →
     pravidla a poznatky. Odkazy vedou do Hodnocení sportu prvního sportu, kde to chybí.
     """
+    on = modules.flags(user)
+    if not on["sporty"]:
+        return []                   # Zaměření a baterie vypnuté – postup metodika sportu není
     rows = rows if rows is not None else sport_rows(user, outer=outer)
     may_add = access.may_add_sport(user)
     no_battery = [r for r in rows if not r.cells["battery"]]
@@ -449,11 +460,16 @@ def sport_lane(user, rows: list[Row] | None = None, *, outer: bool = False) -> l
         return _names(f"{r.title} ({r.cells['metrics'] - r.cells[cell]})" for r in found)
 
     def chain_url(found, default=""):
-        return found[0].url if found else (default or reverse("sport_chain"))
+        """Hodnocení sportu prvního sportu, kde to chybí – bez něj stránka dané části."""
+        if on["hodnoceni"]:
+            return found[0].url if found else reverse("sport_chain")
+        return default or reverse("norms_settings")
+
+    chain_button = "Hodnocení sportu" if on["hodnoceni"] else ""
 
     from apps.core.models import Role
 
-    return [
+    lane = [
         _lane_step(1, "Zaměření", bool(rows),
                    (sports_count([r.obj for r in rows]) + "." if rows else
                     "Založte sport nebo jiné zaměření (např. kondice a zdraví), které "
@@ -483,24 +499,35 @@ def sport_lane(user, rows: list[Row] | None = None, *, outer: bool = False) -> l
                     "zpráva neřekne, jestli je hodnota hodně, nebo málo." if no_position else
                     "U všech ukazatelů sportů zpráva posoudí postavení." if measured else
                     first),
-                   rows=no_position, url=chain_url(no_position), button="Hodnocení sportu",
-                   user=user, count=len(no_position) or None),
+                   rows=no_position, url=chain_url(no_position),
+                   button=chain_button or "Normy", user=user, count=len(no_position) or None),
         _lane_step(5, "MDC pro sport", bool(measured) and not no_change,
                    (f"Bez MDC: {where(no_change, 'change')}. Obecnou MDC doplní metodik "
                     "testu; když se pro sport liší, zapíšete ji pro sport." if no_change else
                     "U všech ukazatelů sportů zpráva pozná skutečnou změnu." if measured else
                     first),
-                   rows=no_change, url=chain_url(no_change), button="Hodnocení sportu",
-                   user=user, optional=True, count=len(no_change) or None),
+                   rows=no_change, url=chain_url(no_change, reverse("mdc_settings")),
+                   button=chain_button or "MDC", user=user, optional=True,
+                   count=len(no_change) or None),
         _lane_step(6, "Pravidla a poznatky", bool(measured) and not rules_insights,
                    (f"Co dořešit: {where(rules_insights)} – pravidla, která nesednou, návrhy "
                     "ke schválení nebo poznatky pro schopnosti." if rules_insights else
                     "Pravidla sedí a poznatky mají všechny schopnosti." if measured else
                     first),
-                   rows=rules_insights, url=chain_url(rules_insights),
-                   button="Hodnocení sportu", user=user, optional=True,
+                   rows=rules_insights, url=chain_url(rules_insights,
+                                                      reverse("rules_settings")),
+                   button=chain_button or "Pravidla", user=user, optional=True,
                    count=len(rules_insights) or None),
     ]
+    hidden = {"Nároky sportu": not on["naroky"], "MDC pro sport": not on["mdc"]}
+    return _numbered([s for s in lane if not hidden.get(s["title"])])
+
+
+def _numbered(steps: list[dict]) -> list[dict]:
+    """Kroky po vypnutí části (Co aplikace ukazuje) číslované znovu od 1."""
+    for number, item in enumerate(steps, start=1):
+        item["n"] = number
+    return steps
 
 
 def _count(n: int, one: str, few: str, many: str) -> str:

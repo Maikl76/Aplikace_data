@@ -65,7 +65,10 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
     assert data["nabidka"][0]["name"] == "Silová diagnostika" and data["nabidka"][0]["testy"] == ["cmj"]
     assert data["pracoviste"] == [{"organizace": "ftvs", "auto_draft": False,
                                    "reference_enabled": True, "reference_min_subjects": 10,
-                                   "reference_source": "vyzkum"}]
+                                   "reference_source": "vyzkum",
+                                   # Co aplikace ukazuje – vše zapnuté
+                                   "show_sport_chain": True, "show_mdc": True,
+                                   "show_demands": True, "show_sports": True}]
 
     _druha_instance(org)
     counts = transfer.import_catalog(data, default_org=org)
