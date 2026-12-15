@@ -188,9 +188,17 @@ def period_system_prompt(organization, audience: str) -> str:
                          PERIOD_NOTE])
 
 
+# Produkty dne (Co budete měřit): zpráva je má na začátku zvlášť – souhrn je neopakuje.
+PRODUCT_RULE = """Pole produkty říká, co klient absolvoval a co dostává (diagnostika, kterou \
+laboratoř nabízí). Zpráva to má na začátku zvlášť – v souhrnu to neopakuj; když je produktů \
+víc, piš o výsledcích každého produktu zvlášť, v pořadí pole produkty."""
+
+
 def system_prompt(session, audience: str, *, exclude_report=None) -> str:
-    parts = [fixed_rules(audience, profile=has_profile(session)),
-             "Styl a struktura textu:\n" + style_for(session.organization, audience)]
+    rules = fixed_rules(audience, profile=has_profile(session))
+    if session is not None and session.products.exists():
+        rules += "\n" + PRODUCT_RULE
+    parts = [rules, "Styl a struktura textu:\n" + style_for(session.organization, audience)]
     examples = examples_for(session, audience, exclude=exclude_report)
     if examples:
         shown = "\n\n".join(f"--- Ukázka {i} ---\n{r.summary.strip()}"

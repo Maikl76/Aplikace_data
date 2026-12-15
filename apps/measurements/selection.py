@@ -156,3 +156,23 @@ def group_subjects(user, value: str) -> tuple[list, str, object]:
                 found = subjects.filter(team_id=int(rest))
             return list(found.order_by("code")), option["label"], group["sport"]
     return [], "", None
+
+
+def session_products(session) -> list:
+    """Produkty dne v pořadí, v jakém se ukazují (produkt, pod ním jeho moduly)."""
+    chosen = set(session.products.all())
+    return [k for k in _active_kinds() if k in chosen]
+
+
+def report_products(session) -> list[dict]:
+    """
+    Produkty dne pro zprávu: název, co klient absolvoval, co dostává, modul k produktu
+    a kódy testů (podle nich se výsledky dělí na kapitoly). Jde i do snímku vydané zprávy.
+    """
+    kinds = session_products(session)
+    allowed = {p.pk: p for p in planning.protocol_choices(session.organization)}
+    measured = set(session.protocol_runs.values_list("protocol__code", flat=True))
+    return [{"nazev": k.name, "absolvuje": k.description, "dostane": k.output,
+             "modul_k": k.parent.name if k.parent_id else "",
+             "testy": [p.code for p in product_tests(k, allowed) if p.code in measured]}
+            for k in kinds]

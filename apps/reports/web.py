@@ -75,7 +75,8 @@ def result_cards(context, volby) -> list[dict]:
                 "own_n": r["own"].n if r.get("own") is not None else None,
                 "text": texts.get(metric.name, ""),
             })
-        tests.append({"protocol": block["protocol"], "items": items})
+        tests.append({"protocol": block["protocol"], "items": items,
+                      "kapitola": block.get("kapitola", "")})
     return tests
 
 

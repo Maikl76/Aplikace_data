@@ -70,7 +70,9 @@ SECTION_RULES = [
     (r"^/nastaveni/(pravidla|dotazniky|reference|naroky)/", WRITE, "settings_sports"),
     # hodnocení sportu: číst může každý v laboratoři; návrhy z knihovny spouští metodik sportu
     (r"^/nastaveni/hodnoceni/", WRITE, "settings_sports"),
-    # šablony zpráv: sport metodik sportu, obecnou účet se všemi sporty (rozhoduje pohled)
+    # šablony zpráv: produkt metodik produktu (nastavení testů), sport metodik sportu,
+    # obecnou účet se všemi sporty (rozhoduje pohled)
+    (r"^/nastaveni/sablony-zprav/[^/]+/[^/]+/p-", WRITE, "settings_tests"),
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
     # produkty a testy: metodik testů (za který produkt odpovídá, hlídá pohled)
     (r"^/sporty/(testy|produkty)/", WRITE, "settings_tests"),

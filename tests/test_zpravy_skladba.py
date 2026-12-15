@@ -114,7 +114,9 @@ def test_vypnuti_poradi_a_volby_bloku(lab):  # noqa: F811
     results = html.split("Výsledky testů</h2>")[1].split("<h2>")[0]
     assert "Výška výskoku" in results and "Síla stisku" not in results
     log = AuditLog.objects.filter(object_type="Report", action=AuditLog.Action.UPDATE).latest("pk")
-    assert "Postava a stranové rozdíly, Souhrn" in log.detail["skladba"]
+    # část o produktech je ve skladbě vždy (den bez produktů ji ve zprávě nemá)
+    assert "Postava a stranové rozdíly, Co klient absolvoval a co dostává, Souhrn" in \
+        log.detail["skladba"]
 
 
 def test_hlavicka_dolozka_a_citace_vypnout_nejde(lab):  # noqa: F811
@@ -218,7 +220,7 @@ def test_pridat_a_odebrat_blok(lab):  # noqa: F811
 
 
 def test_nova_cast_se_zaradi_tam_kam_ve_zprave_patri(lab):  # noqa: F811
-    """3 hlavní zprávy hned za hlavičku, kvalita za výsledky, akční plán za doporučení."""
+    """3 hlavní zprávy za hlavičku a produkty, kvalita za výsledky, akční plán za doporučení."""
     report = _draft(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
@@ -226,7 +228,7 @@ def test_nova_cast_se_zaradi_tam_kam_ve_zprave_patri(lab):  # noqa: F811
         client.post(url, _form(report, akce="pridat", novy=key))
         report.refresh_from_db()
     order = [e["blok"] for e in report.composition]
-    assert order[:3] == ["hlavicka", "hlavni_zpravy", "souhrn"]
+    assert order[:4] == ["hlavicka", "produkty", "hlavni_zpravy", "souhrn"]
     assert order.index("kvalita") == order.index("vysledky") + 1
     assert order.index("akcni_plan") == order.index("doporuceni") + 1
     # vlastní graf (patří kamkoli) přijde před citované zdroje

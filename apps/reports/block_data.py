@@ -603,3 +603,9 @@ def team_distribution(report, context, volby) -> dict | None:
     from . import team
 
     return team.distribution(context, volby)
+
+
+def products(report, context, volby):
+    """Co klient absolvoval a co dostává – produkty dne (ze snímku u vydané zprávy)."""
+    items = context.get("produkty") or []
+    return {"items": items} if items else None

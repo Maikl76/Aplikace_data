@@ -95,8 +95,11 @@ def build_draft(session, *, user, supersedes: Report | None = None,
         skladba = blocks.normalize(supersedes.composition)
         skladba_podle = supersedes.composition_source
     else:
+        from apps.measurements import selection
+
         skladba, skladba_podle = blocks.composition_for(
-            session.organization, blocks.TESTING, audience, session.subject.sport)
+            session.organization, blocks.TESTING, audience, session.subject.sport,
+            products=selection.session_products(session))
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         from . import facts as facts_module
@@ -478,6 +481,9 @@ def report_context(report) -> dict:
         "asymmetry_threshold": results.ASYMMETRY_THRESHOLD_PCT,
     }
     context["hidden_parts"] = blocks.hidden_with_reason(report)
+    # produkty dne: co klient absolvoval a co dostává (vydaná zpráva ze snímku)
+    context["produkty"] = (report.snapshot.get("produkty") if report.snapshot
+                           else _products(session))
     if session is None:
         context["blocks"] = blocks.instances(report, context)
         return context
@@ -493,7 +499,8 @@ def report_context(report) -> dict:
     # ukazatele skryté v této zprávě (úpravy) – data zůstávají, jen se neukazují
     hidden = adjust.hidden_metrics(report.adjustments)
     context["hidden_metrics"] = hidden
-    context["results"] = results.protocol_results(session, norms=norms, hidden=hidden)
+    context["results"] = _product_chapters(
+        results.protocol_results(session, norms=norms, hidden=hidden), context["produkty"])
     context["conditions"] = results.session_conditions(session)
     context["metric_texts"] = _metric_texts(report, context["results"])
     # dlouhodobě: od začátku sezóny, osobní maximum, za 12 měsíců; cíle k datu měření
@@ -557,6 +564,34 @@ def report_context(report) -> dict:
     return context
 
 
+def _products(session) -> list[dict]:
+    """Produkty dne pro zprávu (apps/measurements/selection.py: report_products)."""
+    if session is None:
+        return []
+    from apps.measurements import selection
+
+    return selection.report_products(session)
+
+
+def _product_chapters(blocks_, products) -> list:
+    """
+    Výsledky testů po kapitolách za produkt: víc produktů v jednom dni = jedna společná
+    zpráva, testy každého produktu pod jeho názvem (``kapitola``), ostatní testy na konci.
+    S jedním produktem (nebo bez produktů) zůstane pořadí i podoba beze změny.
+    """
+    if not products or len(products) < 2:
+        return blocks_
+    owner = {}
+    for index, product in enumerate(products):
+        for code in product.get("testy") or []:
+            owner.setdefault(code, (index, product["nazev"]))
+    other = (len(products), "Další testy")
+    ordered = sorted(enumerate(blocks_), key=lambda pair: (
+        owner.get(pair[1]["protocol"].code, other)[0], pair[0]))
+    return [{**block, "kapitola": owner.get(block["protocol"].code, other)[1]}
+            for _, block in ordered]
+
+
 def _measurement_note() -> str:
     """„Měření má přednost před genotypem…“ – u souvislosti s genetikou, jako v genetické zprávě."""
     from apps.genetics.report import MEASUREMENT_NOTE
@@ -596,6 +631,8 @@ def _snapshot(context: dict) -> dict:
         "profil_sportu": context.get("sport_profile"),
         # položky kapitoly Souvislosti mezi metodikami (JSON už jsou)
         "connections": list(context.get("connections") or []),
+        # co klient absolvoval a co dostává – texty produktů, jak byly při vydání
+        "produkty": list(context.get("produkty") or []),
     }
 
 

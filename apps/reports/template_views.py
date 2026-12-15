@@ -1,12 +1,13 @@
 """
 Šablony zpráv (Metodika testování → Šablony zpráv): výchozí skladba zprávy
-pro sport nebo zaměření (či obecně) a pro čtenáře.
+pro produkt, pro sport nebo zaměření (či obecně) a pro čtenáře.
 
-- Šablonu sportu upravuje metodik toho sportu (nastavení sportů a sport
-  v rozsahu účtu), obecnou správce nebo účet se všemi sporty – stejně jako
-  pravidla a normy. Ostatní šablony jen čtou.
-- Koncept zprávy vznikne podle nejkonkrétnější šablony (sport → obecná →
-  výchozí skladba); metodik pak skladbu u zprávy upraví. Změna šablony už
+- Šablonu produktu (jen zpráva z testovacího dne) upravuje metodik produktu
+  (nastavení testů, produkt v rozsahu) nebo správce; šablonu sportu metodik toho
+  sportu (nastavení sportů a sport v rozsahu účtu), obecnou správce nebo účet se
+  všemi sporty – stejně jako pravidla a normy. Ostatní šablony jen čtou.
+- Koncept zprávy vznikne podle nejkonkrétnější šablony (produkt dne → sport →
+  obecná → výchozí skladba); metodik pak skladbu u zprávy upraví. Změna šablony už
   vzniklé ani vydané zprávy nemění.
 - Šablona nálezy ani doporučení z pravidel skrýt nesmí – skrýt je jde jen
   u konkrétní zprávy s důvodem.
@@ -28,10 +29,38 @@ from apps.subjects.models import Sport
 from . import blocks
 from .models import AUDIENCE_FOR, Audience, Report, ReportTemplate
 
+PRODUCT_KEY = "p-"          # klíč šablony produktu v adrese: p-<kód produktu>
 
-def may_edit(user, sport_id) -> bool:
-    """Šablonu sportu metodik sportu, obecnou (sport_id None) jen účet se všemi sporty."""
+
+def may_edit(user, sport_id, product=None) -> bool:
+    """
+    Šablonu produktu metodik produktu (nastavení testů) nebo správce; šablonu sportu
+    metodik sportu, obecnou (sport_id None) jen účet se všemi sporty.
+    """
+    if product is not None:
+        from apps.catalog import protocol_setup
+
+        return access.manage(user) or (protocol_setup.can_edit(user)
+                                       and access.family_allowed(user, product.code))
     return access.can(user, "settings_sports") and access.sport_allowed(user, sport_id)
+
+
+def _target(request, key, kind):
+    """(sport, produkt) podle klíče v adrese: „vse“ obecná, číslo sport, „p-<kód>“ produkt."""
+    if str(key).startswith(PRODUCT_KEY):
+        from apps.catalog.models import TestKind
+
+        product = TestKind.objects.filter(code=str(key)[len(PRODUCT_KEY):]).first()
+        if product is None or kind != blocks.TESTING:
+            raise Http404("Šablonu produktu má jen zpráva z testovacího dne.")
+        return None, product
+    return _sport(request, key), None
+
+
+def _key(sport, product) -> str:
+    if product is not None:
+        return PRODUCT_KEY + product.code
+    return str(sport.pk) if sport is not None else "vse"
 
 
 def _sport(request, sport_key):
@@ -59,22 +88,35 @@ def _audience(audience, kind=None):
 @login_required
 def template_list(request):
     """Přehled: druh zprávy × (obecná + sporty účtu) × čtenář; šablona, nebo výchozí skladba."""
+    from apps.measurements import selection
+
     sports = list(Sport.objects.for_user(request.user).order_by("name"))
-    templates = {(t.kind, t.sport_id, t.audience): t
+    products = [row["kind"] for row in selection.products(request.user)]
+    templates = {(t.kind, t.sport_id, t.product_id, t.audience): t
                  for t in ReportTemplate.objects.filter(organization=request.user.organization)
-                 .select_related("sport")}
+                 .select_related("sport", "product")}
     sections = []
     for kind in blocks.TEMPLATE_KINDS:
+        audiences = [(a, label) for a, label in Audience.choices
+                     if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)]
         rows = []
+        # šablony produktů jen u zprávy z testovacího dne (produkty dne)
+        for product in products if kind == blocks.TESTING else []:
+            rows.append({
+                "sport": None, "product": product, "key": _key(None, product),
+                "editable": may_edit(request.user, None, product),
+                "cells": [{"audience": a, "label": label,
+                           "template": templates.get((kind, None, product.pk, a))}
+                          for a, label in audiences],
+            })
         for sport in [None, *sports]:
             sport_id = getattr(sport, "pk", None)
             rows.append({
-                "sport": sport, "key": sport_id or "vse",
+                "sport": sport, "product": None, "key": _key(sport, None),
                 "editable": may_edit(request.user, sport_id),
                 "cells": [{"audience": a, "label": label,
-                           "template": templates.get((kind, sport_id, a))}
-                          for a, label in Audience.choices
-                          if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)],
+                           "template": templates.get((kind, sport_id, None, a))}
+                          for a, label in audiences],
             })
         sections.append({"kind": kind, "label": blocks.KIND_LABELS[kind], "rows": rows,
                          "audiences": [(a, label) for a, label in Audience.choices
@@ -101,22 +143,25 @@ def _composer_rows(composition):
 def template_edit(request, kind, audience, sport_key):
     kind = _kind(kind)
     audience = _audience(audience, kind)
-    sport = _sport(request, sport_key)
+    sport, product = _target(request, sport_key, kind)
     sport_id = getattr(sport, "pk", None)
     org = request.user.organization
     template = ReportTemplate.objects.filter(organization=org, kind=kind, audience=audience,
-                                             sport=sport).first()
-    editable = may_edit(request.user, sport_id)
-    inherited, source = blocks.composition_for(org, kind, audience, sport, skip_own=True)
+                                             sport=sport, product=product).first()
+    editable = may_edit(request.user, sport_id, product)
+    inherited, source = blocks.composition_for(org, kind, audience, sport,
+                                               products=[product] if product else (),
+                                               skip_own=True)
     composition = (blocks.normalize_template(template.composition, kind) if template
                    else inherited)
-    url = reverse("report_template_edit", args=[kind, audience, sport_id or "vse"])
+    url = reverse("report_template_edit", args=[kind, audience, _key(sport, product)])
 
     if request.method == "POST":
         if not editable:
             return render(request, "core/odepreno.html", {
-                "duvod": ("Šablonu sportu upravuje metodik toho sportu, obecnou správce nebo "
-                          "účet se všemi sporty." + access.HINT)}, status=403)
+                "duvod": ("Šablonu produktu upravuje metodik produktu, šablonu sportu metodik "
+                          "toho sportu, obecnou správce nebo účet se všemi sporty."
+                          + access.HINT)}, status=403)
         action = request.POST.get("akce", "ulozit")
         if action == "smazat":
             if template is not None:
@@ -136,7 +181,7 @@ def template_edit(request, kind, audience, sport_key):
         name = request.user.get_full_name() or request.user.get_username()
         created = template is None
         template, _ = ReportTemplate.objects.update_or_create(
-            organization=org, kind=kind, audience=audience, sport=sport,
+            organization=org, kind=kind, audience=audience, sport=sport, product=product,
             defaults={"composition": new, "changed_by": request.user, "changed_by_name": name,
                       "note": " ".join(request.POST.get("poznamka", "").split())[:300]})
         record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, template,
@@ -150,13 +195,15 @@ def template_edit(request, kind, audience, sport_key):
                for group, items in blocks.library(kind)]
     return render(request, "reports/template_edit.html", {
         "kind": kind, "kind_label": blocks.KIND_LABELS[kind], "audience": audience,
-        "audience_for": AUDIENCE_FOR[audience], "sport": sport, "template": template,
-        "source": source, "editable": editable,
+        "audience_for": AUDIENCE_FOR[audience], "sport": sport, "product": product,
+        "template": template, "source": source, "editable": editable,
         "rows": _composer_rows(composition),
         "library": [(g, items) for g, items in library if items],
         "presets": blocks.presets(kind),
-        "preview_url": reverse("report_template_preview", args=[kind, audience, sport_id or "vse"]),
-        "sample": entrance.lab(lambda: _sample_session(request.user, sport) is not None, False),
+        "preview_url": reverse("report_template_preview",
+                               args=[kind, audience, _key(sport, product)]),
+        "sample": entrance.lab(lambda: _sample_session(request.user, sport, product)
+                               is not None, False),
         "preview_lab_only": entrance.is_outer(),
     })
 
@@ -178,7 +225,8 @@ def _team_preview(request, audience, sport):
         raise Http404("Pro náhled chybí skupina (baterie testů).")
     org = request.user.organization
     template = ReportTemplate.objects.filter(organization=org, kind=blocks.TEAM,
-                                             audience=audience, sport=sport).first()
+                                             audience=audience, sport=sport,
+                                             product=None).first()
     composition = (blocks.normalize_template(template.composition, blocks.TEAM) if template
                    else blocks.composition_for(org, blocks.TEAM, audience, sport)[0])
     date_from, date_to = default_period()
@@ -195,12 +243,17 @@ def _team_preview(request, audience, sport):
     return HttpResponse(render_to_string("reports/report.html", context))
 
 
-def _sample_session(user, sport):
-    """Poslední testovací den sportu (u obecné šablony jakýkoli) – na náhled šablony."""
+def _sample_session(user, sport, product=None):
+    """
+    Poslední testovací den sportu, nebo produktu (u obecné šablony jakýkoli) – na náhled
+    šablony.
+    """
     from apps.measurements.models import TestSession
 
     sessions = TestSession.objects.for_user(user).select_related("subject__sport")
-    if sport is not None:
+    if product is not None:
+        sessions = sessions.filter(products=product)
+    elif sport is not None:
         sessions = sessions.filter(subject__sport=sport)
     return sessions.order_by("-date", "-pk").first()
 
@@ -213,17 +266,18 @@ def template_preview(request, kind, audience, sport_key):
 
     kind = _kind(kind)
     audience = _audience(audience, kind)
-    sport = _sport(request, sport_key)
+    sport, product = _target(request, sport_key, kind)
     if kind == blocks.TEAM:
         return _team_preview(request, audience, sport)
-    session = _sample_session(request.user, sport)
+    session = _sample_session(request.user, sport, product)
     if session is None:
         raise Http404("Pro náhled chybí testovací den.")
     org = request.user.organization
     template = ReportTemplate.objects.filter(organization=org, kind=kind, audience=audience,
-                                             sport=sport).first()
+                                             sport=sport, product=product).first()
     composition = (blocks.normalize_template(template.composition, kind) if template
-                   else blocks.composition_for(org, kind, audience, sport)[0])
+                   else blocks.composition_for(org, kind, audience, sport,
+                                               products=[product] if product else ())[0])
     if kind == blocks.PERIOD:
         # souhrn za posledních 12 měsíců do posledního testovacího dne sportu
         from datetime import timedelta

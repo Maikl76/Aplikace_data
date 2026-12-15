@@ -335,9 +335,13 @@ def _report_templates() -> list[dict]:
 
     return [{"organizace": _org(t), "sport": _sport(t.sport), "kind": t.kind,
              "audience": t.audience, "composition": t.composition, "note": t.note,
-             "changed_by_name": t.changed_by_name}
-            for t in ReportTemplate.objects.select_related("organization", "sport__organization")
-            .order_by("organization__short_name", "kind", "sport__code", "audience")]
+             "changed_by_name": t.changed_by_name,
+             # šablona produktu (kód produktu); starší soubory klíč nemají
+             **({"produkt": t.product.code} if t.product_id else {})}
+            for t in ReportTemplate.objects.select_related("organization", "sport__organization",
+                                                           "product")
+            .order_by("organization__short_name", "kind", "sport__code", "product__code",
+                      "audience")]
 
 
 def _report_styles() -> list[dict]:
@@ -805,9 +809,13 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
                 or item.get("audience") not in Audience.values):
             continue
         sport = imp.sport(item["sport"]) if item.get("sport") else None
+        product = (TestKind.objects.filter(code=item["produkt"]).first()
+                   if item.get("produkt") else None)
+        if item.get("produkt") and product is None:
+            continue                           # produkt v databázi není – šablona nemá kam
         imp.upsert("šablony zpráv", ReportTemplate,
                    {"organization": org, "kind": kind, "audience": item["audience"],
-                    "sport": sport},
+                    "sport": sport, "product": product},
                    {"composition": report_blocks.normalize_template(item.get("composition"), kind),
                     "note": item.get("note", ""), "changed_by_name": item.get("changed_by_name", "")})
 

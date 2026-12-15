@@ -61,6 +61,12 @@ def build(session, findings, citations, *, audience=None, composition=None,
     # jen když nějaké jsou – fakta (a otisk souhrnu) zpráv bez souvislostí se nemění
     if linked := souvislosti.facts(findings, adjustments):
         facts["souvislosti"] = linked
+    # produkty dne: co klient absolvoval a co dostává (jen den s produkty)
+    from apps.measurements import selection
+
+    if products := selection.report_products(session):
+        facts["produkty"] = [{"nazev": p["nazev"], "co_absolvoval": p["absolvuje"],
+                              "co_dostane": p["dostane"]} for p in products]
     facts |= {
         "doporuceni_z_pravidel": narrative.recommendations(findings, adjustments),
         "klicove_metriky": _key_metrics(session),

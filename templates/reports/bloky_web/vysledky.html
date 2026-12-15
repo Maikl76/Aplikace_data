@@ -2,6 +2,7 @@
 <section class="zz-blok zz-vysledky">
   <h2>{{ b.cislo }}. Výsledky testů</h2>
   {% for t in b.web %}
+    {% ifchanged t.kapitola %}{% if t.kapitola %}<h3 class="zz-kapitola-produktu" data-kapitola-produktu>{{ t.kapitola }}</h3>{% endif %}{% endifchanged %}
     <h3 class="zz-test">{{ t.protocol.name }}</h3>
     <div class="zz-karty">
       {% for i in t.items %}

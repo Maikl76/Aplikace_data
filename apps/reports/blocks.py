@@ -150,6 +150,11 @@ register(BlockType(
     _t("hlavicka"), numbered=False, mandatory=ALWAYS, fixed="prvni",
     options=(Option("podminky", "Podmínky dne (fáze sezóny, únava, prostředí, dotazníky)"),)))
 register(BlockType(
+    "produkty", "Co klient absolvoval a co dostává", "Přehled",
+    "Produkty dne (Metodika testování → Produkty): co klient absolvoval a co dostává. "
+    "Zpráva jimi začíná; den bez produktů část nemá.",
+    _t("produkty"), numbered=False, mandatory=ALWAYS, new=True))
+register(BlockType(
     "souhrn", "Souhrn", "Přehled",
     "Souvislý text o výsledcích – napíše ho model nebo šablona a upravíte ho v konceptu.",
     _t("souhrn"), kinds=ALL))
@@ -357,8 +362,8 @@ CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skup
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
-    TESTING: ("hlavicka", "souhrn", "naroky", "vysledky", "vyvoj", "postava", "nalezy",
-              "souvislosti", "doporuceni", "genetika", "citace", "dolozka"),
+    TESTING: ("hlavicka", "produkty", "souhrn", "naroky", "vysledky", "vyvoj", "postava",
+              "nalezy", "souvislosti", "doporuceni", "genetika", "citace", "dolozka"),
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
              "obdobi_cile", "obdobi_doporuceni", "dolozka"),
@@ -388,7 +393,7 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
         ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
-            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky",
+            "hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky",
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
             ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
             ("postava", {"asymetrie_tabulka": False}),
@@ -396,13 +401,13 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
             "jak_test_probiha",
             "qr", "citace", "dolozka")),
         ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
-            "hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
+            "hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
             "vysledky",
             "vyvoj", "postava", "skupina", "nalezy", "souvislosti", "doporuceni", "akcni_plan",
             "qr",
             "citace", "dolozka")),
         ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
-            "hlavicka", "souhrn", "nalezy", "souvislosti", "doporuceni", "naroky",
+            "hlavicka", "produkty", "souhrn", "nalezy", "souvislosti", "doporuceni", "naroky",
             ("vysledky", {"co_znamenaji": False}), "kvalita",
             "vyvoj", "postava", "pripravenost", "genetika", "citace", "dolozka")),
     ]
@@ -457,17 +462,27 @@ def normalize_template(items, kind: str = TESTING) -> list[dict]:
     return composition
 
 
-def composition_for(organization, kind: str, audience: str, sport=None, *,
+def composition_for(organization, kind: str, audience: str, sport=None, *, products=(),
                     skip_own: bool = False) -> tuple[list[dict], str]:
     """
-    Skladba pro nový koncept: šablona sportu → obecná šablona → výchozí skladba.
-    Vrací (skladba, odkud je). ``skip_own`` = bez šablony téhož sportu (editor
-    šablony ukazuje, co by platilo bez ní).
+    Skladba pro nový koncept: šablona produktu dne (u víc produktů první v pořadí, který
+    šablonu má) → šablona sportu → obecná šablona → výchozí skladba. Vrací (skladba,
+    odkud je). ``skip_own`` = bez nejkonkrétnější vlastní šablony – produktu, nebo
+    sportu (editor šablony ukazuje, co by platilo bez ní).
     """
     from .models import AUDIENCE_FOR, ReportTemplate
 
     templates = ReportTemplate.objects.filter(organization=organization, kind=kind,
-                                              audience=audience).select_related("sport")
+                                              audience=audience).select_related("sport",
+                                                                                "product")
+    if products:
+        if not skip_own:
+            by_product = {t.product_id: t for t in templates.filter(product__in=list(products))}
+            for product in products:
+                if (own := by_product.get(product.pk)) is not None:
+                    return normalize_template(own.composition, kind), f"šablona {own.label}"
+        skip_own = False                      # bez šablony produktu platí sport a obecná
+    templates = templates.filter(product__isnull=True)
     if sport is not None and not skip_own:
         own = templates.filter(sport=sport).first()
         if own is not None:
@@ -629,7 +644,7 @@ def _data_functions() -> dict:
             "akcni_plan": block_data.action_plan, "jak_test_probiha": block_data.test_descriptions,
             "qr": block_data.qr, "text": block_data.free_text,
             "tym_rozlozeni": block_data.team_distribution,
-            "naroky": block_data.sport_demands}
+            "naroky": block_data.sport_demands, "produkty": block_data.products}
 
 
 # proč nový blok v této zprávě nemá obsah – do skladatele
@@ -645,6 +660,8 @@ EMPTY_NOTES = {
     "qr": "Jen zpráva pro sportovce nebo trenéra a jen s veřejnou adresou aplikace "
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
+    "produkty": "Den nemá produkty – vybírají se při zakládání testovacího dne (Co budete "
+                "měřit?), nebo v testovacím dni tlačítkem Přidat produkt.",
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
     "naroky": "Sport nebo zaměření sportovce nemá platné nároky sportu (Metodika testování → "
               "Nároky sportu).",
@@ -750,10 +767,10 @@ def reasons_error(missing: list[dict]) -> str:
 # hned za hlavičku, akční plán za doporučení…). Vlastní graf a vlastní text tu nejsou: ty
 # přijdou na konec (před citace a doložku) a metodik je posune šipkami, kam potřebuje.
 NATURAL_ORDER = {
-    TESTING: ("hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
-              "vysledky", "kvalita", "vyvoj", "postava", "skupina", "nalezy", "souvislosti",
-              "doporuceni", "akcni_plan", "genetika", "jak_test_probiha", "qr", "citace",
-              "dolozka"),
+    TESTING: ("hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky",
+              "pripravenost", "vysledky", "kvalita", "vyvoj", "postava", "skupina", "nalezy",
+              "souvislosti", "doporuceni", "akcni_plan", "genetika", "jak_test_probiha", "qr",
+              "citace", "dolozka"),
     PERIOD: ("obdobi_hlavicka", "hlavni_zpravy", "souhrn", "obdobi_prehled", "obdobi_hodnoty",
              "obdobi_vyvoj", "obdobi_cile", "obdobi_doporuceni", "dolozka"),
     TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_tabulka", "tym_rozlozeni",

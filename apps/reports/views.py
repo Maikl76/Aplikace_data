@@ -333,8 +333,14 @@ def compose_page(request, report, context, *, urls: dict, audit: dict):
         if action == "vychozi":
             sport = (report.battery.sport if getattr(report, "is_team", False) and report.battery
                      else getattr(getattr(report, "subject", None), "sport", None))
+            session = getattr(report, "session", None)
+            products = []
+            if session is not None and kind == blocks.TESTING:
+                from apps.measurements import selection
+
+                products = selection.session_products(session)
             new, source = blocks.composition_for(report.organization, kind, report.audience,
-                                                 sport)
+                                                 sport, products=products)
         else:
             new = blocks.from_post(request.POST, kind)
             if action == "pridat":

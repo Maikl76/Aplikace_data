@@ -992,3 +992,5 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 /* Co budete měřit – zaškrtávací štítky produktů (Týmové testování) */
 .vyber-cip { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border: 1px solid var(--border); border-radius: 999px; font-size: .875rem; cursor: pointer; background: var(--surface); }
 .vyber-cip.je-vybrany { border-color: var(--accent); background: var(--accent-soft); }
+/* Zpráva: kapitola výsledků za produkt (živá verze v portálu) */
+.zz-kapitola-produktu { font-size: 1.05rem; font-weight: 700; margin: 1.4rem 0 .4rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); }

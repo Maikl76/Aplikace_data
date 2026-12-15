@@ -6,15 +6,15 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
     <div class="eyebrow">Šablona zprávy · {{ kind_label }}</div>
-    <h1 class="text-2xl font-semibold">{% if sport %}{{ sport.name }}{% else %}Všechny sporty{% endif %} – {{ audience_for }}</h1>
+    <h1 class="text-2xl font-semibold">{% if product %}Produkt {{ product.name }}{% elif sport %}{{ sport.name }}{% else %}Všechny sporty{% endif %} – {{ audience_for }}</h1>
     <p class="text-sm mt-1">{% if template %}Vlastní šablona{% if template.changed_by_name %} · upravil {{ template.changed_by_name }}{% endif %} · {{ template.updated_at|date:"j. n. Y H:i" }}{% else %}Zatím bez vlastní šablony – nové zprávy vznikají podle: <strong>{{ source }}</strong>.{% endif %}</p>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Koncepty zpráv {{ audience_for }}{% if sport %} (sport nebo zaměření {{ sport.name }}){% endif %} vzniknou s touto skladbou; u konkrétní zprávy ji metodik ještě upraví. Nálezy a doporučení z pravidel jsou v šabloně vždy – skrýt je jde jen u konkrétní zprávy s důvodem.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Koncepty zpráv {{ audience_for }}{% if product %} z dne, kdy se měřil produkt {{ product.name }},{% elif sport %} (sport nebo zaměření {{ sport.name }}){% endif %} vzniknou s touto skladbou; u konkrétní zprávy ji metodik ještě upraví. Nálezy a doporučení z pravidel jsou v šabloně vždy – skrýt je jde jen u konkrétní zprávy s důvodem.</p>
   </div>
   <a href="{% url 'report_templates' %}" class="btn">Všechny šablony</a>
 </div>
 
 {% if not editable %}
-  <div class="card px-4 py-3 mb-4 text-sm">Šablonu {% if sport %}sportu upravuje metodik toho sportu{% else %}pro všechny sporty upravuje správce nebo účet se všemi sporty{% endif %}. Vy ji jen čtete.</div>
+  <div class="card px-4 py-3 mb-4 text-sm">Šablonu {% if product %}produktu upravuje metodik produktu nebo správce{% elif sport %}sportu upravuje metodik toho sportu{% else %}pro všechny sporty upravuje správce nebo účet se všemi sporty{% endif %}. Vy ji jen čtete.</div>
 {% endif %}
 
 <div class="skladba-mrizka">
@@ -44,10 +44,10 @@
   {% if sample %}
     <div class="skladba-nahled">
       <iframe src="{{ preview_url }}" title="Náhled šablony na posledním testovacím dni" class="card" loading="lazy"></iframe>
-      <p class="text-xs text-muted mt-1">{% if kind == "obdobi" %}Náhled na souhrnu za posledních 12 měsíců do posledního testovacího dne{% elif kind == "tym" %}Náhled na první skupině za posledních 90 dnů (všichni sportovci skupiny, ne jen sdílející){% else %}Náhled na posledním testovacím dni{% endif %}{% if sport %} sportu{% endif %}; souhrn napíše model až u skutečné zprávy. Náhled ukazuje uloženou šablonu.</p>
+      <p class="text-xs text-muted mt-1">{% if kind == "obdobi" %}Náhled na souhrnu za posledních 12 měsíců do posledního testovacího dne{% elif kind == "tym" %}Náhled na první skupině za posledních 90 dnů (všichni sportovci skupiny, ne jen sdílející){% else %}Náhled na posledním testovacím dni{% endif %}{% if product %} s produktem{% elif sport %} sportu{% endif %}; souhrn napíše model až u skutečné zprávy. Náhled ukazuje uloženou šablonu.</p>
     </div>
   {% else %}
-    <p class="text-sm text-muted">Náhled se ukáže, až bude {% if sport %}u sportu{% endif %} první testovací den.</p>
+    <p class="text-sm text-muted">Náhled se ukáže, až bude {% if product %}s produktem{% elif sport %}u sportu{% endif %} první testovací den.</p>
   {% endif %}
 </div>
 <script src="{% static_v 'js/skladba.js' %}" defer></script>

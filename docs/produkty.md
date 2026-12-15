@@ -80,6 +80,30 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
   podle baterie.
 - **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.
 
+## Zprávy podle produktů
+
+- Zpráva z testovacího dne s produkty **začíná tím, co klient absolvoval a co
+  dostává** – blok *Co klient absolvoval a co dostává* (texty produktů, modul
+  s poznámkou „volitelný modul k produktu …“). Pro sportovce „Co jste
+  absolvovali a co dostáváte“ a „Dostáváte:“, pro trenéra a lékaře ve třetí
+  osobě a „Výstup:“. Den bez produktů tuto část nemá.
+- **Víc produktů v jednom dni = jedna společná zpráva**: výsledky testů jsou po
+  kapitolách za produkt (v pořadí produktů; test ve více produktech jen pod
+  prvním), testy mimo produkty na konci pod *Další testy*. S jedním produktem
+  zůstávají výsledky bez kapitol. Totéž v živé verzi v portálu.
+- **Šablona produktu** (*Metodika testování → Šablony zpráv*, řádek produktu,
+  jen zpráva z testovacího dne): má přednost před šablonou sportu a obecnou;
+  u víc produktů platí první v pořadí, který šablonu má. Upravuje ji správce
+  a metodik produktu (*nastavení testů* a produkt v rozsahu). Náhled ukáže
+  poslední testovací den s produktem.
+- Jazykový model dostane produkty dne ve faktech (`produkty`: název, co klient
+  absolvoval, co dostane) s pokynem, ať je v souhrnu neopakuje a u víc
+  produktů píše o výsledcích každého zvlášť.
+- Vydaná zpráva si texty produktů pamatuje (snímek `produkty`) – pozdější úprava
+  produktu ji nezmění.
+
+Podrobně v [zprávách](zpravy.md#šablony-zpráv).
+
 ## Kdo co smí
 
 - **Nový produkt** založí kterýkoli metodik s nastavením testů (nebo správce)
@@ -115,3 +139,6 @@ platily i starší soubory): kód, název, pořadí, co klient absolvuje a dosta
 produktů (`shared_tests`: organizace, kód a verze testu). Vazby se nahrávají
 až po testech. Starší soubor bez popisu a vazeb nechá ty v databázi, jak
 jsou. Kdo za produkt odpovídá, je přístup účtu a do katalogu nepatří.
+Šablony zpráv produktů jdou se šablonami zpráv (`sablony_zprav`, klíč
+`produkt` = kód produktu); šablona produktu, který v cílové databázi není,
+se přeskočí.

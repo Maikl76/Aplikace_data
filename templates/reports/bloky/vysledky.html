@@ -2,6 +2,7 @@
 <h2>{{ b.cislo }}. Výsledky testů</h2>
 {% load bloky %}
 {% for block in results|klicove:b.volby.jen_klicove %}
+  {% ifchanged block.kapitola %}{% if block.kapitola %}<h3 class="kapitola-produktu" data-kapitola-produktu>{{ block.kapitola }}</h3>{% endif %}{% endifchanged %}
   <div class="protokol">{{ block.protocol.name }}
     <span class="protokol-meta">
       {% if block.repeats and block.time %} · 1. měření {{ block.time }}{% endif %}

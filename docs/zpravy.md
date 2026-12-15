@@ -13,6 +13,7 @@ dne má tyto bloky:
 | Blok | Co ukazuje | Volby |
 |---|---|---|
 | **Hlavička** (vždy první) | číslo zprávy, sportovec, sport, věk v den měření, datum, podmínky dne | podmínky dne |
+| **Co klient absolvoval a co dostává** (vždy; jen den s [produkty](produkty.md#zprávy-podle-produktů)) | za každý produkt dne název, co klient absolvoval a co dostává; modul s poznámkou, ke kterému produktu patří | – |
 | **Souhrn** | souvislý text – napíše ho model nebo šablona, metodik ho upraví | – |
 | **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md); závěr si diagnostik u konceptu upraví | tabulka schopností; srovnat se sportovci pracoviště tam, kde chybí cílové pásmo i norma |
 | **Výsledky testů** | tabulky všech testů: hodnota, minule, změna proti MDC, norma | jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky |
@@ -28,7 +29,10 @@ dne má tyto bloky:
 Kapitoly se číslují průběžně – vypnutý blok číslo nezabere. Výchozí skladba
 odpovídá dosavadní pevné podobě zprávy (kapitoly 1–6, genetika jako 7.);
 Souvislosti mezi metodikami se do ní (i do uložených šablon a konceptů) zařadí
-samy za Nálezy a ve zprávě se ukážou, jen když nějaká souvislost je.
+samy za Nálezy a ve zprávě se ukážou, jen když nějaká souvislost je. Stejně tak
+*Co klient absolvoval a co dostává* – zařadí se samo hned za hlavičku a ukáže
+se jen u dne s produkty. Měřilo-li se víc produktů, jsou výsledky testů po
+kapitolách za produkt (viz Šablony zpráv).
 
 ### Nové bloky
 
@@ -243,20 +247,29 @@ Věta je v tiskové zprávě, v PDF i v živé verzi.
 
 ## Šablony zpráv
 
-**Metodika testování → Šablony zpráv**: výchozí skladba pro sport nebo
-zaměření (či obecně) a pro čtenáře – sportovec, trenér, lékař. Koncept zprávy
-vznikne podle nejkonkrétnější šablony:
+**Metodika testování → Šablony zpráv**: výchozí skladba pro produkt, pro
+sport nebo zaměření (či obecně) a pro čtenáře – sportovec, trenér, lékař.
+Koncept zprávy vznikne podle nejkonkrétnější šablony:
 
-1. šablona sportu sportovce pro daného čtenáře,
-2. jinak obecná šablona pro čtenáře,
-3. jinak výchozí skladba.
+1. šablona produktu, který se v den měřil (jen zpráva z testovacího dne; u víc
+   produktů první v pořadí, který šablonu má),
+2. jinak šablona sportu sportovce pro daného čtenáře,
+3. jinak obecná šablona pro čtenáře,
+4. jinak výchozí skladba.
+
+**Víc produktů v jednom dni = jedna společná zpráva.** Začíná tím, co klient
+absolvoval a co dostává (za každý produkt), a výsledky testů jsou po
+kapitolách za produkt v pořadí produktů (test ve více produktech jen pod
+prvním); testy mimo produkty jsou na konci pod *Další testy*. S jedním
+produktem jsou výsledky bez kapitol.
 
 U zprávy je vidět, podle čeho skladba vznikla („Skladba podle: šablona
 Florbal – pro trenéra (upraveno u zprávy)“).
 
-- **Kdo:** šablonu sportu upravuje metodik toho sportu (*nastavení sportů*
-  a sport v rozsahu účtu), obecnou správce nebo účet se všemi sporty – stejně
-  jako pravidla a normy. Ostatní šablony jen čtou.
+- **Kdo:** šablonu produktu upravuje metodik produktu (*nastavení testů*
+  a produkt v rozsahu účtu) nebo správce; šablonu sportu metodik toho sportu
+  (*nastavení sportů* a sport v rozsahu účtu), obecnou správce nebo účet se
+  všemi sporty – stejně jako pravidla a normy. Ostatní šablony jen čtou.
 - **Dva druhy:** zpráva z testovacího dne a souhrn za období – každý má své
   šablony (přehled je ukazuje pod sebou).
 - **Předvolby:** dosavadní podoba zprávy; pro sportovce (hlavní zprávy, profil,
@@ -268,14 +281,14 @@ Florbal – pro trenéra (upraveno u zprávy)“).
   pro lékaře (podrobné hodnoty).
 - Šablona **nálezy ani doporučení z pravidel skrýt nesmí** – to jde jen
   u konkrétní zprávy s důvodem.
-- **Náhled** šablony ukáže poslední testovací den sportu, u souhrnu za
-  období posledních 12 měsíců do něj (souhrn napíše model až u skutečné
-  zprávy).
+- **Náhled** šablony ukáže poslední testovací den sportu (u šablony produktu
+  poslední den s produktem), u souhrnu za období posledních 12 měsíců do něj
+  (souhrn napíše model až u skutečné zprávy).
 - **Smazání** šablony: nové zprávy pak vzniknou podle obecné šablony nebo
   výchozí skladby. Změna ani smazání šablony už vzniklé zprávy nemění.
 - Šablony se **přenášejí s nastavením** (Nastavení → Přenos) – kdo upravil,
-  jen celé jméno. Smazání sportu smaže i jeho šablony (stránka to řekne
-  předem).
+  jen celé jméno; šablona produktu s kódem produktu (`produkt`). Smazání
+  sportu smaže i jeho šablony (stránka to řekne předem).
 
 ## Živá verze v portálu
 
@@ -375,8 +388,14 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
   `normalize_template`, `presets` / `preset`.
 - Model `Report.composition` (skladba), `Report.composition_source`
   (podle čeho vznikla), `ReportTemplate` (organizace, druh zprávy, čtenář,
-  sport nebo obecná, skladba, kdo upravil). Migrace `0015_skladba_zpravy`,
-  `0016_sablony_zprav`.
+  produkt, sport nebo obecná, skladba, kdo upravil). Migrace
+  `0015_skladba_zpravy`, `0016_sablony_zprav`, `0022_sablona_produktu`
+  (`ReportTemplate.product`; v adrese šablony klíč `p-<kód produktu>`).
+- Produkty dne ve zprávě: `apps/measurements/selection.py` (`session_products`,
+  `report_products`), blok `produkty` (`block_data.products`, šablona
+  `reports/bloky/produkty.html`), kapitoly výsledků `services._product_chapters`
+  (klíč `kapitola` u výsledků testu), ve snímku vydané zprávy `produkty`, ve
+  faktech pro model `produkty` a pokyn `prompts.PRODUCT_RULE`.
 - Šablony bloků `templates/reports/bloky/*.html`; `templates/reports/report.html`
   je jen obal, který bloky vykreslí v pořadí skladby. Filtry `klicove`
   a `prvnich` v `apps/reports/templatetags/bloky.py`.

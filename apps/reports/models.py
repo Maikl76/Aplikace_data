@@ -468,11 +468,12 @@ TEMPLATE_KIND_CHOICES = [
 
 class ReportTemplate(TimeStampedModel):
     """
-    Šablona skladby zprávy pro sport nebo zaměření (bez sportu = obecná) a pro
-    čtenáře. Koncept zprávy vznikne podle nejkonkrétnější šablony (sport →
-    obecná → výchozí skladba); metodik pak skladbu u zprávy upraví. Změna
-    šablony už vzniklé ani vydané zprávy nemění. Šablona nálezy ani doporučení
-    z pravidel skrýt nesmí – to jde jen u konkrétní zprávy s důvodem.
+    Šablona skladby zprávy pro produkt, pro sport nebo zaměření (bez obou = obecná)
+    a pro čtenáře. Koncept zprávy vznikne podle nejkonkrétnější šablony (produkt dne
+    – u víc produktů první v pořadí, který šablonu má → sport → obecná → výchozí
+    skladba); metodik pak skladbu u zprávy upraví. Změna šablony už vzniklé ani
+    vydané zprávy nemění. Šablona nálezy ani doporučení z pravidel skrýt nesmí – to
+    jde jen u konkrétní zprávy s důvodem.
     """
 
     organization = models.ForeignKey("core.Organization", verbose_name="organizace",
@@ -484,6 +485,10 @@ class ReportTemplate(TimeStampedModel):
                               on_delete=models.CASCADE, null=True, blank=True,
                               related_name="report_templates",
                               help_text="Prázdné = obecná šablona pro všechny sporty.")
+    product = models.ForeignKey("catalog.TestKind", verbose_name="produkt",
+                                on_delete=models.CASCADE, null=True, blank=True,
+                                related_name="report_templates",
+                                help_text="Šablona zprávy z dne, kdy se měřil tento produkt.")
     composition = models.JSONField("skladba", default=list)
     note = models.CharField("poznámka", max_length=300, blank=True)
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="upravil",
@@ -500,8 +505,11 @@ class ReportTemplate(TimeStampedModel):
                                     condition=models.Q(sport__isnull=False),
                                     name="uniq_report_template_sport"),
             models.UniqueConstraint(fields=["organization", "kind", "audience"],
-                                    condition=models.Q(sport__isnull=True),
+                                    condition=models.Q(sport__isnull=True, product__isnull=True),
                                     name="uniq_report_template_general"),
+            models.UniqueConstraint(fields=["organization", "kind", "audience", "product"],
+                                    condition=models.Q(product__isnull=False),
+                                    name="uniq_report_template_product"),
         ]
 
     def __str__(self):
@@ -509,6 +517,8 @@ class ReportTemplate(TimeStampedModel):
 
     @property
     def label(self) -> str:
+        if self.product_id:
+            return f"produkt {self.product.name} – {AUDIENCE_FOR[self.audience]}"
         return f"{self.sport.name if self.sport_id else 'všechny sporty'} – {AUDIENCE_FOR[self.audience]}"
 
 

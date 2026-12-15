@@ -273,9 +273,12 @@ def test_predvolby_pouzivaji_nove_bloky():
     athlete = [e["blok"] for e in blocks.preset(blocks.TESTING, "sportovec")]
     coach = [e["blok"] for e in blocks.preset(blocks.TESTING, "trener")]
     clinician = [e["blok"] for e in blocks.preset(blocks.TESTING, "lekar")]
-    # obrázek profilu, hned za ním, co výsledky znamenají pro sport
-    assert athlete[:5] == ["hlavicka", "hlavni_zpravy", "souhrn", "profil", "naroky"]
-    assert coach[:5] == athlete[:5]
+    # za hlavičkou co klient absolvoval a co dostává (produkty), pak obrázek profilu
+    # a hned za ním, co výsledky znamenají pro sport
+    assert athlete[:6] == ["hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil",
+                           "naroky"]
+    assert coach[:6] == athlete[:6]
+    assert clinician[:2] == ["hlavicka", "produkty"]
     assert {"akcni_plan", "jak_test_probiha", "qr"} <= set(athlete)
     assert {"pripravenost", "skupina", "akcni_plan"} <= set(coach)
     assert "kvalita" in clinician
