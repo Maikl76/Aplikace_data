@@ -238,6 +238,34 @@ ke schválení. Hodnoty, které článek ukazuje jen v grafu, odečtete klikán�
 (*Odečíst z grafu*); taková norma je označená jako přibližná. Podrobně
 v `docs/normy.md` (Normy z článku).
 
+### Zdůvodnění metodiky
+
+Článek může doložit, proč laboratoř test používá a jak ho provádí. Stránka
+článku má část **Zdůvodnění metodiky** se třemi otázkami o testu:
+
+- **Proč tento test** – co test měří a proč na tom záleží (platnost,
+  souvislost s výkonem nebo se zraněním);
+- **Jak se měří** – postup: rozcvičení, poloha, počet pokusů, pauzy, který
+  pokus se bere;
+- **Jak přesně měří** – opakovatelnost a chyba měření (ICC, SEM…).
+
+Při *Uložit a zpracovat pomocí AI* vypíše AI, co článek o testu dokládá
+(proč a jak), s doslovnou větou; aplikace ověří, že věta v textu stojí
+a čísla tvrzení v ní. Přesnost vznikne z čísel spolehlivosti se stejnou
+větou. Každé místo je předvyplněný návrh: vyberte test (nebo jeden jeho
+ukazatel), zkontrolujte větu česky a dejte *Uložit zdůvodnění*. Zapsat jde
+i ručně – s větou z článku, kterou aplikace v textu vyhledá (když ji
+nenajde, napíše to).
+
+Kdo o testu rozhoduje (správce, metodik odpovědný za druh testu), uloží
+zdůvodnění rovnou platné. Od ostatních je to návrh: odpovědný metodik ho
+schválí na stránce článku nebo u testu (Metodika testování → Testy → test,
+část *Zdůvodnění z článků*) a vidí ho i v *Kdo za co odpovídá*. Platné
+zdůvodnění jde vyřadit (a vrátit). U testu jsou platná zdůvodnění po třech
+otázkách s odkazem na článek. Do zpráv pro klienty nejde – je to podklad
+metodiky. Přenáší se s katalogem (kdo navrhl a rozhodl, je jen celé jméno).
+Článek zpracovaný dřív zdůvodnění nemá – zpracujte ho znovu pomocí AI.
+
 Dohledání potřebuje internet. Na offline serveru se údaje vyplní ručně,
 nebo články přijdou s katalogem: na počítači s internetem `ulozit-katalog.bat`,
 na druhém počítači `nacist-katalog.bat` (na serveru `python manage.py

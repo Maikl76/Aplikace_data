@@ -1,0 +1,75 @@
+{% load ui %}
+{# Články → článek → Zdůvodnění metodiky: co článek dokládá o testu (apps/evidence/justification_views.py). #}
+<section class="card p-5 mt-5 max-w-4xl" id="zduvodneni" data-zduvodneni>
+  <h2 class="card-title">Zdůvodnění metodiky</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Co článek dokládá o testu laboratoře: <strong>proč tento test</strong>, <strong>jak se měří</strong>
+    a <strong>jak přesně měří</strong>. Zdůvodnění se ukáže u testu v Metodice testování (do zpráv pro klienty nejde). Platí, když ho uloží
+    nebo schválí metodik odpovědný za druh testu nebo správce; od ostatních je to návrh.</p>
+  {% if not may_justify %}
+    <p class="text-sm text-muted mt-3">Zdůvodnění zapisuje, kdo upravuje knihovnu článků.</p>
+  {% else %}
+    {% if article_justifications %}
+      <ul class="mt-3 space-y-2 text-sm">
+        {% for j in article_justifications %}
+          <li class="rounded-lg border p-3" data-zduvodneni-zaznam="{{ j.pk }}">
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span class="badge{% if j.is_approved %} badge-good{% elif j.is_proposed %} badge-warn{% endif %}">{{ j.get_status_display }}</span>
+              <strong>{{ j.subject_label }}</strong> <span class="text-xs text-2">{{ j.get_kind_display }}</span>
+            </div>
+            <p class="mt-1">{{ j.statement }}</p>
+            {% if j.quote %}<div class="text-xs text-muted mt-1">„{{ j.quote }}“{% if not j.quote_verified %} <span style="color: var(--warn)">– věta v textu článku nenalezena</span>{% endif %}</div>{% endif %}
+            {% if j.may_decide %}
+              <form method="post" action="{% url 'justification_decide' j.pk %}" class="flex flex-wrap gap-2 mt-2">{% csrf_token %}
+                <input type="hidden" name="zpet" value="{% url 'article_edit' article.pk %}#zduvodneni">
+                {% if j.is_proposed %}<button name="akce" value="schvalit" class="btn btn-sm btn-primary">{% icon "check" %}Schválit</button>
+                  <button name="akce" value="zamitnout" class="btn btn-sm">Zamítnout</button>
+                {% elif j.is_approved %}<button name="akce" value="vyradit" class="btn btn-sm">Vyřadit</button>
+                {% else %}<button name="akce" value="vratit" class="btn btn-sm">Vrátit</button>{% endif %}
+              </form>
+            {% elif j.is_proposed %}<p class="text-xs text-muted mt-1">Schválí metodik odpovědný za druh testu {{ j.protocol.family_label }} nebo správce.</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    {% for c in justification_candidates %}
+      <details class="mt-3 rounded-lg border p-3" id="zduvodneni-{{ c.id }}" data-zduvodneni-navrh open>
+        <summary class="cursor-pointer text-sm"><span class="badge">{{ c.kind_label }}</span> {{ c.statement }}{% if c.about %} <span class="text-xs text-muted">– {{ c.about }}</span>{% endif %}</summary>
+        <div class="text-xs text-muted mt-2">„{{ c.quote }}“</div>
+        <form method="post" action="{% url 'article_justification' article.pk %}" class="mt-3">{% csrf_token %}
+          <input type="hidden" name="polozka" value="{{ c.id }}">
+          <div class="grid sm:grid-cols-3 gap-3">
+            <label class="block sm:col-span-2"><span class="text-xs text-2">Čeho se týká</span>
+              {% include "evidence/_justification_subject.html" with selected=c.subject %}</label>
+            <label class="block"><span class="text-xs text-2">Otázka</span>
+              <select name="druh" class="input mt-1">{% for value, label in justification_kinds %}<option value="{{ value }}"{% if c.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+            <label class="block sm:col-span-3"><span class="text-xs text-2">Co článek dokládá (česky, zkontrolujte)</span>
+              <textarea name="tvrzeni" rows="2" maxlength="600" class="input mt-1" required>{{ c.statement }}</textarea></label>
+          </div>
+          <button class="btn btn-primary btn-sm mt-3">{% icon "check" %}Uložit zdůvodnění</button>
+        </form>
+      </details>
+    {% empty %}
+      {% if not article_justifications %}
+        <p class="text-sm mt-3">{% if justification_old_basis %}Článek byl zpracovaný dřív, než AI zdůvodnění hledala – zpracujte ho znovu pomocí AI (nejlépe s PDF).{% elif basis %}AI v článku nenašla nic, co by dokládalo metodiku testu.{% else %}Zdůvodnění vypíše AI při <em>Uložit a zpracovat pomocí AI</em> – nejlépe s nahraným PDF.{% endif %}
+          Zapsat ho můžete i ručně.</p>
+      {% endif %}
+    {% endfor %}
+
+    <details class="mt-4 text-sm" data-zduvodneni-rucne><summary class="cursor-pointer link">Zapsat zdůvodnění ručně</summary>
+      <form method="post" action="{% url 'article_justification' article.pk %}" class="mt-3">{% csrf_token %}
+        <div class="grid sm:grid-cols-3 gap-3">
+          <label class="block sm:col-span-2"><span class="text-xs text-2">Čeho se týká</span>
+            {% include "evidence/_justification_subject.html" with selected="" %}</label>
+          <label class="block"><span class="text-xs text-2">Otázka</span>
+            <select name="druh" class="input mt-1">{% for value, label in justification_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+          <label class="block sm:col-span-3"><span class="text-xs text-2">Co článek dokládá (česky)</span>
+            <textarea name="tvrzeni" rows="2" maxlength="600" class="input mt-1" required></textarea></label>
+          <label class="block sm:col-span-3"><span class="text-xs text-2">Věta z článku doslova (nepovinné – aplikace ji v textu článku vyhledá)</span>
+            <textarea name="citace" rows="2" maxlength="1200" class="input mt-1"></textarea></label>
+        </div>
+        <button class="btn btn-sm mt-3">{% icon "plus" %}Uložit zdůvodnění</button>
+      </form>
+    </details>
+  {% endif %}
+</section>

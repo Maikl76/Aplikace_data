@@ -29,7 +29,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.core.models import Organization
-from apps.evidence.models import Article, Insight
+from apps.evidence.models import Article, Insight, Justification
 from apps.rules import versions as rule_versions
 from apps.rules.models import Rule, RuleArticle
 from apps.subjects.models import Sport, Team
@@ -251,6 +251,9 @@ def export_catalog() -> dict:
                        .order_by("order", "code")],
         "naroky_sportu": _demands(),
         "poznatky": _insights(),
+        # Zdůvodnění metodiky z článků (proč test, jak se měří, jak přesně měří) i s návrhy;
+        # kdo navrhl a rozhodl, je jen celé jméno.
+        "zduvodneni": _justifications(),
         "genetika": _genetics_export(),
         # Pravidla se všemi verzemi (nahrazené zůstávají kvůli vydaným zprávám) a stavem;
         # kdo verzi založil a kdo rozhodl, je jen celé jméno.
@@ -287,6 +290,15 @@ def _insights() -> list[dict]:
          "schopnost": p.ability.code if p.ability_id else None, **_plain(p)}
         for p in Insight.objects.select_related("article", "sport__organization", "ability")
         .order_by("article__year", "article__title", "kind", "created_at", "pk")
+    ]
+
+
+def _justifications() -> list[dict]:
+    return [
+        {"clanek": _article_key(j.article), "test": j.protocol.code,
+         "metrika": j.metric.code if j.metric_id else None, **_plain(j)}
+        for j in Justification.objects.select_related("article", "protocol", "metric")
+        .order_by("article__year", "article__title", "protocol__code", "kind", "created_at", "pk")
     ]
 
 
@@ -603,6 +615,24 @@ def _import_insights(data: dict, imp) -> None:
             "article": article, "sport": sport, "ability": ability})
 
 
+def _import_justifications(data: dict, imp) -> None:
+    """Zdůvodnění metodiky podle stálého klíče (uid); článek a test musí být v souboru."""
+    for item in data.get("zduvodneni", []):
+        article = Article.objects.filter(**item["clanek"]).first()
+        if article is None:
+            raise ImportError_(f"Zdůvodnění odkazuje na článek, který v souboru není: "
+                               f"{item['clanek']}.")
+        protocol = Protocol.objects.filter(code=item["test"]).order_by("-version").first()
+        if protocol is None:
+            raise ImportError_(f"Zdůvodnění odkazuje na test „{item['test']}“, který v souboru "
+                               "není.")
+        metric = (MetricDef.objects.filter(code=item["metrika"]).first()
+                  if item.get("metrika") else None)
+        imp.upsert("zdůvodnění metodiky", Justification, {"uid": item["uid"]}, {
+            **_data_fields(item, "uid", "clanek", "test", "metrika"),
+            "article": article, "protocol": protocol, "metric": metric})
+
+
 @transaction.atomic
 def import_catalog(data: dict, *, default_org: Organization | None = None) -> dict:
     if data.get("format") != FORMAT_VERSION:
@@ -773,6 +803,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
     _import_reference_rules(data, imp)
     _import_demands(data, imp)
     _import_insights(data, imp)          # po článcích a schopnostech
+    _import_justifications(data, imp)    # po článcích a testech
 
     replaced, codes = [], set()
     for item in data.get("pravidla", []):
@@ -902,6 +933,7 @@ def inventory() -> dict:
         ("baterie testů", TestBattery), ("normy", Norm),
         ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),
         ("nároky sportu", SportDemand), ("poznatky z článků", Insight),
+        ("zdůvodnění metodiky", Justification),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
         ("pokyny pro model", ReportStyle), ("šablony zpráv", ReportTemplate),

@@ -1,0 +1,10 @@
+{# Výběr „Čeho se zdůvodnění týká“: celý test, nebo jeden jeho ukazatel (apps/evidence/justifications.subjects). #}
+<select name="predmet" class="input mt-1" required>
+  <option value="">vyberte test</option>
+  {% for s in justification_subjects %}
+    <optgroup label="{{ s.protocol.name }}">
+      <option value="{{ s.value }}"{% if selected == s.value %} selected{% endif %}>{{ s.protocol.name }}{% if s.metrics %} – celý test{% endif %}</option>
+      {% for m in s.metrics %}<option value="{{ m.value }}"{% if selected == m.value %} selected{% endif %}>{{ s.protocol.name }} – {{ m.metric.name }}</option>{% endfor %}
+    </optgroup>
+  {% endfor %}
+</select>

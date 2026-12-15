@@ -93,7 +93,16 @@ vymezená hmotností, jinak null), "n" (počet sportovců ve skupině, nebo null
 (číslo, nebo null), "sd" (směrodatná odchylka, číslo nebo null), "percentily" (objekt \
 percentil → hodnota, např. {"25": 31.2, "50": 35.0, "75": 38.9}, když je článek uvádí, \
 jinak {}), "jednotka", "zdroj" ("tabulka", když čísla stojí v tabulce, jinak "text") \
-a "citace" (věta nebo řádek tabulky z textu článku doslova, kde čísla stojí)."""
+a "citace" (věta nebo řádek tabulky z textu článku doslova, kde čísla stojí).
+- "zduvodneni": seznam (nejvýš 6) míst, kde článek dokládá METODIKU testu, který \
+studie použila – podklad, proč laboratoř test používá a jak ho provádí. Každé je \
+objekt s klíči "test" (čím se měřilo, česky, jako "test" u "mereno"), "velicina" \
+(název z "mereno", nebo ""), "druh" ("proc" – co test měří a proč na tom záleží: \
+platnost testu, souvislost s výkonem nebo se zraněním; "postup" – jak se test \
+provádí: rozcvičení, poloha, počet pokusů, pauzy, který pokus se bere), "tvrzeni" \
+(česky jedna věta, co článek o testu dokládá; čísla jen ta, která stojí ve větě \
+z článku) a "citace" (věta z textu článku doslova). Spolehlivost měření sem nepatří \
+(je v "spolehlivost"); když článek metodiku testu nedokládá, je seznam prázdný."""
 
 PROMPT_BIBLIO = """
 - "udaje": údaje článku, jak stojí na jeho první straně – objekt s klíči \
@@ -117,9 +126,9 @@ doporučují“.
 5. Piš věcně, bez úvodních frází („Tato studie…“).
 6. Do "mereno" nepatří charakteristiky vzorku (věk, výška, hmotnost), pokud je \
 studie nevyhodnocuje jako výsledek.
-7. Věty v "citace" u "prahy", "poznatky", "spolehlivost" a "referencni_hodnoty" opiš \
-z textu přesně, v jazyce článku – aplikace je v textu vyhledá a položku bez nalezené \
-věty (nebo bez čísla ve větě) zahodí."""
+7. Věty v "citace" u "prahy", "poznatky", "spolehlivost", "referencni_hodnoty" \
+a "zduvodneni" opiš z textu přesně, v jazyce článku – aplikace je v textu vyhledá \
+a položku bez nalezené věty (nebo bez čísla ve větě) zahodí."""
 
 
 def prompt(*, biblio: bool = False, abstract: bool = False) -> str:
@@ -479,6 +488,7 @@ def parse_reply(text: str, *, biblio: bool = False) -> dict:
         "poznatky": _insights(data.get("poznatky")),
         "spolehlivost": _reliability(data.get("spolehlivost")),
         "referencni_hodnoty": _reference_values(data.get("referencni_hodnoty")),
+        "zduvodneni": _justifications(data.get("zduvodneni")),
     }
     if biblio:
         out["udaje"] = _biblio(data.get("udaje"))
@@ -576,7 +586,12 @@ MAX_RELIABILITY = 6
 MAX_REFERENCE = 10
 PERCENTILES = ("5", "10", "25", "50", "75", "90", "95")
 STATISTICS = ("MDC", "SEM", "TE", "ICC", "CV", "SWC", "SD")
-BASIS_PARTS = ("prahy", "poznatky", "spolehlivost", "referencni_hodnoty")
+BASIS_PARTS = ("prahy", "poznatky", "spolehlivost", "referencni_hodnoty", "zduvodneni")
+MAX_JUSTIFICATIONS = 6
+# druh zdůvodnění metodiky (Justification.Kind) – i jak ho model napíše jinak
+JUSTIFICATION_KINDS = {"proc": "proc", "proč": "proc", "platnost": "proc", "validita": "proc",
+                       "postup": "postup", "protokol": "postup", "presnost": "presnost",
+                       "přesnost": "presnost", "spolehlivost": "presnost"}
 
 
 def _number(value):
@@ -660,6 +675,25 @@ def threshold_in(value: float, sentence: str) -> bool:
     return any(not unsupported_numbers(f"{abs(c):g}", sentence) for c in candidates if c)
 
 
+def _justifications(items) -> list[dict]:
+    """Zdůvodnění metodiky testu z článku (krok 1) – druh, tvrzení česky a věta z článku."""
+    out = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = JUSTIFICATION_KINDS.get(str(item.get("druh") or "").strip().lower())
+        statement = _text(item.get("tvrzeni") or item.get("tvrzení"), 400)
+        quote = _text(item.get("citace"), 1200)
+        if not kind or not statement or not quote:
+            continue
+        out.append({"test": _text(item.get("test"), 160),
+                    "velicina": _text(item.get("velicina") or item.get("veličina"), 120),
+                    "druh": kind, "tvrzeni": statement, "citace": quote})
+        if len(out) >= MAX_JUSTIFICATIONS:
+            break
+    return out
+
+
 def _numbers_of(part: str, item: dict) -> list[tuple[str, float]]:
     """Čísla položky, která musí stát v citované větě: (popis, číslo)."""
     if part == "prahy":
@@ -677,7 +711,7 @@ def _numbers_of(part: str, item: dict) -> list[tuple[str, float]]:
 
 
 LABELS = {"prahy": "hranice", "poznatky": "poznatek", "spolehlivost": "spolehlivost",
-          "referencni_hodnoty": "referenční hodnota"}
+          "referencni_hodnoty": "referenční hodnota", "zduvodneni": "zdůvodnění metodiky"}
 
 
 def verify_basis(parts: dict, haystack: str) -> tuple[dict, list]:
@@ -694,10 +728,15 @@ def verify_basis(parts: dict, haystack: str) -> tuple[dict, list]:
         kept[part] = []
         for item in items:
             label = (item.get("velicina") or item.get("pro_klienta") or item.get("zjisteni")
-                     or item["citace"])[:80]
+                     or item.get("tvrzeni") or item["citace"])[:80]
             if norm(item["citace"]) not in haystack:
                 dropped.append({"co": LABELS[part], "text": label,
                                 "duvod": "věta v textu článku není"})
+                continue
+            if part == "zduvodneni" and (extra := unsupported_numbers(item["tvrzeni"],
+                                                                      item["citace"])):
+                dropped.append({"co": LABELS[part], "text": label,
+                                "duvod": f"číslo {extra[0]} ve větě není"})
                 continue
             missing = [(name, value) for name, value in _numbers_of(part, item)
                        if not threshold_in(value, item["citace"])]

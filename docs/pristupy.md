@@ -93,6 +93,12 @@ stejný metodik – i bez oprávnění k úpravám knihovny článků; obecný p
 článek při schválení poznatku smí jen účet s úpravami knihovny. Číst smí
 každý z laboratoře. Viz *docs/naroky-sportu.md*.
 
+**Zdůvodnění metodiky z článků:** zapisuje, kdo upravuje knihovnu článků
+(Články → článek → Zdůvodnění metodiky). Platné je hned, když ho zapíše
+správce nebo metodik odpovědný za druh testu; od ostatních je to návrh, který
+tento metodik schválí – i bez oprávnění k úpravám knihovny (na stránce testu).
+Viz *docs/clanky.md*.
+
 **MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
 toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;
 obecnou hodnotu pro všechny sporty správce nebo metodik se všemi sporty

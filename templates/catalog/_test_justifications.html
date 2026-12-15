@@ -1,0 +1,44 @@
+{% load ui %}
+{# Testy → test: zdůvodnění metodiky z článků – proč tento test, jak se měří, jak přesně měří (apps/evidence/justifications.py). #}
+<section class="card p-5 max-w-4xl mb-6" id="zduvodneni" data-zduvodneni-testu>
+  <h2 class="card-title">Zdůvodnění z článků</h2>
+  <p class="text-sm text-muted mt-1">Proč laboratoř test používá, jak se měří a jak přesně měří – doložené články z knihovny.
+    Zdůvodnění přidáte na stránce článku v části <em>Zdůvodnění metodiky</em>.</p>
+  {% for q in justification.questions %}
+    <div class="mt-4">
+      <h3 class="text-sm font-semibold">{{ q.label }}</h3>
+      {% if q.items %}
+        <ul class="mt-1 space-y-2 text-sm">
+          {% for j in q.items %}
+            <li data-zduvodneni-testu-zaznam="{{ j.pk }}">{{ j.statement }}{% if j.metric_label %} <span class="text-xs text-2">({{ j.metric_label }})</span>{% endif %}
+              <a class="link text-xs" href="{% url 'article_edit' j.article_id %}#zduvodneni">{{ j.article.short_cite }}</a>
+              {% if j.quote %}<details class="text-xs text-muted"><summary class="cursor-pointer">věta z článku</summary>„{{ j.quote }}“</details>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-xs text-muted mt-1">Zatím bez zdůvodnění z článku.</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+  {% if justification.proposals %}
+    <div class="mt-4 border-t pt-3" data-zduvodneni-navrhy>
+      <h3 class="text-sm font-semibold">Návrhy ke schválení <span class="badge badge-warn">{{ justification.proposals|length }}</span></h3>
+      <ul class="mt-2 space-y-3 text-sm">
+        {% for j in justification.proposals %}
+          <li><span class="text-xs text-2">{{ j.get_kind_display }}{% if j.metric_label %} · {{ j.metric_label }}{% endif %}</span><br>{{ j.statement }}
+            <a class="link text-xs" href="{% url 'article_edit' j.article_id %}#zduvodneni">{{ j.article.short_cite }}</a>
+            {% if j.quote %}<div class="text-xs text-muted">„{{ j.quote }}“</div>{% endif %}
+            <form method="post" action="{% url 'justification_decide' j.pk %}" class="flex flex-wrap gap-2 mt-1">{% csrf_token %}
+              <input type="hidden" name="zpet" value="{% url 'test_edit' protocol.pk %}#zduvodneni">
+              <button name="akce" value="schvalit" class="btn btn-sm btn-primary">{% icon "check" %}Schválit</button>
+              <button name="akce" value="zamitnout" class="btn btn-sm">Zamítnout</button>
+            </form></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if justification.articles %}
+    <p class="text-xs text-muted mt-4">Články k testu v knihovně:
+      {% for a in justification.articles %}<a class="link" href="{% url 'article_edit' a.pk %}#zduvodneni">{{ a.short_cite }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+</section>

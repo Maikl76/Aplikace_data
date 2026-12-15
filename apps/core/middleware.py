@@ -89,6 +89,9 @@ SECTION_RULES = [
     # poznatky z článků schvaluje metodik sportu (i bez úprav knihovny článků); kdo o kterém
     # rozhoduje, hlídá pohled (apps.evidence.insights.may_decide)
     (r"^/clanky/poznatky/", WRITE, "settings_sports"),
+    # zdůvodnění metodiky schvaluje metodik odpovědný za druh testu (i bez úprav knihovny);
+    # o kterém testu rozhoduje, hlídá pohled (apps.evidence.justifications.may_decide)
+    (r"^/clanky/zduvodneni/", WRITE, "settings_tests"),
     (r"^/clanky/", WRITE, "articles"),
 ]
 _COMPILED = [(re.compile(pattern), methods, key) for pattern, methods, key in SECTION_RULES]

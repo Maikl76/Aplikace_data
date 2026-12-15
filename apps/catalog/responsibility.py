@@ -99,10 +99,15 @@ def kind_rows(user, resp=None) -> list[Row]:
     Druhy testů: kdo odpovídá a co chybí u testů v bateriích pracoviště (ty jdou do zpráv).
     Test mimo baterie se jen počítá – do zprávy nejde, nic u něj nechybí.
     """
+    from apps.evidence.models import Justification
+
     from .models import ChangeThreshold, Protocol, TestBattery, TestKind
 
     resp = resp or access.Responsibility(user.organization)
     is_admin = access.manage(user)
+    # návrhy zdůvodnění metodiky z článků čekají na metodika druhu testu
+    proposals = set(Justification.objects.filter(status=Justification.Status.PROPOSED)
+                    .values_list("protocol_id", flat=True))
     protocols = list(Protocol.objects.filter(_shared(user)).filter(is_active=True)
                      .prefetch_related("protocol_metrics__metric").order_by("name"))
     used = set(TestBattery.objects.filter(organization=user.organization)
@@ -146,6 +151,11 @@ def kind_rows(user, resp=None) -> list[Row]:
             row.gaps.append(Gap("Klíčové ukazatele bez popisu pro klienta: "
                                 f"{_names(m.name for m in no_text)}.",
                                 reverse("client_texts"), optional=True))
+        if justify := [p for p in tests if p.pk in proposals]:
+            row.gaps.append(Gap("Zdůvodnění z článků ke schválení u testu "
+                                f"{_names(f'„{p.name}“' for p in justify)}.",
+                                _test_url(justify) + ("#zduvodneni" if len(justify) == 1
+                                                      else ""), optional=True))
         row.cells = {"tests": len(tests), "in_use": len(in_use),
                      "no_key": len(no_metrics) + len(no_key), "key": len(key_metrics),
                      "no_mdc": len(no_mdc), "no_text": len(no_text)}

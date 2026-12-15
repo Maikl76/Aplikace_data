@@ -133,6 +133,13 @@ class Article(TimeStampedModel):
         return f"{title} ({self.year})" if self.year else title
 
     @property
+    def short_cite(self) -> str:
+        """„Novák J (2022)“ – krátký odkaz na článek (u zdůvodnění testu)."""
+        first_author = self.authors.split(",")[0].strip() if self.authors else ""
+        name = first_author or self.title[:40]
+        return f"{name} ({self.year})" if self.year else name
+
+    @property
     def card_genes(self) -> list[str]:
         """Geny karet, které článek citují jako zdroj nebo důkaz (vazba na kartu je téma)."""
         genes = {s.card.variant.gene for s in self.gene_sources.all()}
@@ -344,3 +351,97 @@ class InsightRun(TimeStampedModel):
     @property
     def is_running(self) -> bool:
         return self.status == self.Status.RUNNING
+
+
+class Justification(TimeStampedModel):
+    """
+    Zdůvodnění metodiky z článku – co článek dokládá o testu laboratoře (Články → článek
+    → Zdůvodnění metodiky; u testu v Metodice testování → Testy).
+
+    Tři otázky, na které metodik testu odpovídá literaturou: **proč tento test** (co
+    měří a proč na tom záleží), **jak se měří** (postup) a **jak přesně měří**
+    (opakovatelnost, chyba měření). Vždy s doslovnou větou z článku. Navrhne ho AI při
+    zpracování článku nebo člověk; platí po schválení metodikem odpovědným za druh testu
+    (nebo správcem). Do zpráv pro klienty nejde – je to podklad metodiky.
+    """
+
+    class Kind(models.TextChoices):
+        PURPOSE = "proc", "Proč tento test"
+        PROCEDURE = "postup", "Jak se měří"
+        PRECISION = "presnost", "Jak přesně měří"
+
+    class Status(models.TextChoices):
+        PROPOSED = "navrh", "návrh"
+        APPROVED = "schvaleno", "platí"
+        REJECTED = "zamitnuto", "vyřazeno"
+
+    class Source(models.TextChoices):
+        AI = "ai", "vypsala AI z článku"
+        MANUAL = "rucne", "zapsáno ručně"
+
+    uid = models.UUIDField("identifikátor", default=uuid.uuid4, unique=True, editable=False,
+                           help_text="Stálý klíč pro přenos katalogu mezi počítači.")
+    article = models.ForeignKey(Article, verbose_name="článek", on_delete=models.CASCADE,
+                                related_name="justifications")
+    protocol = models.ForeignKey("catalog.Protocol", verbose_name="test",
+                                 on_delete=models.CASCADE, related_name="justifications")
+    metric = models.ForeignKey("catalog.MetricDef", verbose_name="ukazatel",
+                               on_delete=models.CASCADE, null=True, blank=True,
+                               related_name="justifications",
+                               help_text="Prázdné = týká se celého testu.")
+    kind = models.CharField("otázka", max_length=10, choices=Kind.choices)
+    statement = models.TextField("co článek dokládá",
+                                 help_text="Česky jednou až dvěma větami; čísla jen ta, "
+                                           "která stojí ve větě z článku.")
+    quote = models.TextField("doslovná věta z článku", blank=True)
+    quote_verified = models.BooleanField(
+        "věta nalezena v textu článku", default=False,
+        help_text="Aplikace větu našla v abstraktu nebo v textu PDF.")
+    status = models.CharField("stav", max_length=10, choices=Status.choices,
+                              default=Status.PROPOSED, db_index=True)
+    reason = models.TextField("poznámka k rozhodnutí", blank=True)
+    source = models.CharField("původ", max_length=10, choices=Source.choices,
+                              default=Source.MANUAL)
+    ai_model = models.CharField("model", max_length=120, blank=True)
+    proposed_by_name = models.CharField("navrhl (jméno)", max_length=150, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="rozhodl",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+    decided_by_name = models.CharField("rozhodl (jméno)", max_length=150, blank=True)
+    decided_at = models.DateTimeField("rozhodnuto", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "zdůvodnění metodiky"
+        verbose_name_plural = "zdůvodnění metodiky"
+        ordering = ["status", "kind", "-created_at"]
+
+    def __str__(self):
+        return f"{self.protocol.name} – {self.get_kind_display()}: {self.statement[:60]}"
+
+    @property
+    def is_approved(self) -> bool:
+        return self.status == self.Status.APPROVED
+
+    @property
+    def is_proposed(self) -> bool:
+        return self.status == self.Status.PROPOSED
+
+    @property
+    def subject_label(self) -> str:
+        """„CMJ – Výška výskoku“, nebo jen název testu (i když se ukazatel jmenuje stejně)."""
+        if self.metric_id and self.metric.name.lower() != self.protocol.name.lower():
+            return f"{self.protocol.name} – {self.metric.name}"
+        return self.protocol.name
+
+    @property
+    def metric_label(self) -> str:
+        """Ukazatel u zdůvodnění na stránce testu – jen když není totéž co test."""
+        if self.metric_id and self.metric.name.lower() != self.protocol.name.lower():
+            return self.metric.name
+        return ""
+
+    @property
+    def decider_label(self) -> str:
+        if self.decided_by_name:
+            return self.decided_by_name
+        return self.decided_by.get_username() if self.decided_by_id else ""

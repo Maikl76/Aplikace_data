@@ -171,6 +171,8 @@ LADICI = [
       "Postavení – podle čeho se rozhoduje"]),
     ("Jak odečtu normu z grafu v článku?",
      [F + "Jak dostanu normu z článku – i z grafu", "Normy z článku"]),
+    ("Kde doložím, proč používáme test CMJ?",
+     [F + "Jak doložím z článků, proč a jak test měříme", "Zdůvodnění metodiky"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

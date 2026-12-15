@@ -186,6 +186,7 @@ OUTER_TABLES = {
     "evidence_article_sports": WRITE,
     "evidence_insight": WRITE,
     "evidence_insightrun": WRITE,
+    "evidence_justification": WRITE,     # zdůvodnění metodiky z článků
     # genové karty (znalosti, ne výsledky sportovců)
     "genetics_cardevidence": WRITE,
     "genetics_cardrevision": WRITE,

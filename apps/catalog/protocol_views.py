@@ -136,7 +136,15 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
         "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
         # nový ukazatel z článku: (článek, index návrhu, návrh) – banner a skrytá pole
         "z_clanku": from_article,
+        # zdůvodnění metodiky z článků: proč tento test, jak se měří, jak přesně měří
+        "justification": _justification(protocol),
     })
+
+
+def _justification(protocol):
+    from apps.evidence.justifications import for_protocol
+
+    return for_protocol(protocol) if protocol is not None and protocol.pk else None
 
 
 def _imports(user, protocol) -> list[dict]:

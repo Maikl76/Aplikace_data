@@ -238,6 +238,8 @@
   </div>
 </form>
 
+{% if justification %}{% include "catalog/_test_justifications.html" %}{% endif %}
+
 <script>
 function novyTest() {
   const metriky = JSON.parse(document.getElementById("metriky-data").textContent);
