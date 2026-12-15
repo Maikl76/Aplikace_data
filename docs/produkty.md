@@ -53,6 +53,33 @@ moduly nemá a produkt, který moduly má, modulem být nemůže (jedna úroveň
 Na stránce je modul odsazený pod svým produktem s odkazem a produkt ukazuje
 své *Volitelné moduly*.
 
+## Testování podle produktů
+
+*Co budete měřit?* (`apps/measurements/selection.py`) je stejné v Individuálním
+i Týmovém testování:
+
+- **Produkt** – jeden nebo víc. Testy vybraných produktů se zaškrtnou v pořadí
+  produktů (v produktu podle názvu); co se neměří, operátor odškrtne. Vybraný modul
+  přidá i svůj produkt (a řekne to). Nabízejí se jen produkty, které mají aktivní
+  test z katalogu pracoviště.
+- **Sada testů** – baterie (jen se zapnutým *Zaměřením a bateriemi*), stejné testy
+  jako minule, nebo vlastní výběr.
+
+Testovací den si pamatuje, které produkty se měřily (`TestSession.products`) –
+podle nich vzniká zpráva. Na stránce dne jsou produkty vidět v záhlaví, testy jsou
+seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
+
+- **Individuální testování**: bez výběru se předvyplní produkty z posledního dne;
+  když poslední den produkty neměl, platí dřívější chování – baterie sportu, jinak
+  stejné testy jako minule; nový sportovec bez baterie začne výběrem produktu.
+- **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
+  nebo tým (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`) – a den; pak Co budete
+  měřit. Tabulka je sportovci skupiny × vybrané testy; *Založit testování pro
+  vybrané* založí dny s těmito testy a produkty. Export za skupinu i koncepty zpráv
+  pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
+  podle baterie.
+- **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.
+
 ## Kdo co smí
 
 - **Nový produkt** založí kterýkoli metodik s nastavením testů (nebo správce)

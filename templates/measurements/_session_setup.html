@@ -17,32 +17,58 @@
     {% endfor %}
   {% endif %}
 
-  <div>
-    <label class="block">
-      <span class="text-sm text-2">Sada testů</span>
-      <select name="sada" class="input mt-1"
-              hx-get="{% url 'session_battery' %}" hx-include="[name=subject],[name=date]"
-              hx-target="#sestava" hx-swap="outerHTML" hx-trigger="change">
-        {% if setup.sady_own %}
-          <optgroup label="Baterie sportu {{ setup.sport_name }}">
-            {% for o in setup.sady_own %}<option value="{{ o.value }}"{% if o.value == setup.sada %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
-          </optgroup>
-        {% endif %}
-        {% if setup.minule %}<option value="{{ setup.minule.value }}"{% if setup.minule.value == setup.sada %} selected{% endif %}>{{ setup.minule.label }}</option>{% endif %}
-        <option value="rucne"{% if setup.sada == "rucne" %} selected{% endif %}>Bez předvyplnění – testy vyberu sám</option>
-        {% if setup.sady_other %}
-          <optgroup label="Baterie jiných sportů">
-            {% for o in setup.sady_other %}<option value="{{ o.value }}"{% if o.value == setup.sada %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
-          </optgroup>
-        {% endif %}
-      </select>
-    </label>
-    <p class="text-xs text-muted mt-1">Sada předvyplní testy a jejich pořadí, zaškrtnutí jde pak libovolně upravit. Baterie sportů a zaměření se nastavují v <a class="link" href="{% url 'sport_list' %}">Metodice testování</a>.</p>
-    {% if setup.subject and setup.sport_name and not setup.sady_own %}
-      <p class="text-xs mt-1" style="color: var(--warn)">„{{ setup.sport_name }}“ zatím nemá baterii testů – <a class="link" href="{% url 'sport_list' %}">nastavit</a>.</p>
+  {# Co budete měřit: produkt (i víc), nebo sada testů – apps/measurements/selection.py #}
+  <fieldset data-co-merit>
+    <legend class="text-sm text-2">Co budete měřit?</legend>
+    <div class="flex flex-wrap gap-x-5 gap-y-1 mt-1">
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="produkt"{% if setup.co == "produkt" %} checked{% endif %}{% if not setup.products %} disabled{% endif %}
+        hx-get="{% url 'session_battery' %}" hx-include="[name=subject],[name=date]" hx-target="#sestava" hx-swap="outerHTML" hx-trigger="change"> Produkt</label>
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="sada"{% if setup.co == "sada" %} checked{% endif %}
+        hx-get="{% url 'session_battery' %}" hx-include="[name=subject],[name=date]" hx-target="#sestava" hx-swap="outerHTML" hx-trigger="change"> Sada testů</label>
+    </div>
+    {% if setup.co == "produkt" %}
+      <input type="hidden" name="produkty_vybrano" value="1">
+      <div class="grid sm:grid-cols-2 gap-1.5 mt-2" data-produkty>
+        {% for p in setup.products %}
+          <label class="flex items-start gap-2 text-sm px-2 py-1.5 rounded cursor-pointer{% if p.module %} vyber-modul{% endif %}" style="background: var(--surface-2)">
+            <input type="checkbox" name="produkty" value="{{ p.code }}"{% if p.checked %} checked{% endif %} class="mt-0.5 shrink-0"
+                   hx-get="{% url 'session_battery' %}" hx-include="[name=subject],[name=date],[name=co],[name=produkty],[name=produkty_vybrano]"
+                   hx-target="#sestava" hx-swap="outerHTML" hx-trigger="change">
+            <span class="min-w-0">
+              <span class="font-medium">{{ p.name }}</span>{% if p.module %} <span class="text-xs text-muted">volitelný modul k produktu {{ p.parent }}</span>{% endif %}
+              <span class="block text-xs text-muted">{{ p.count }} {% if p.count == 1 %}test{% elif p.count <= 4 %}testy{% else %}testů{% endif %}{% if p.output %} · dostane: {{ p.output|truncatechars:70 }}{% endif %}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="text-xs text-muted mt-1">Testy vybraných produktů se zaškrtnou níže – co se neměří, odškrtněte. Den si zapamatuje, které produkty se měřily. Produkty se nastavují v <a class="link" href="{% url 'products' %}">Metodice testování → Produkty</a>.</p>
+    {% else %}
+      <label class="block mt-2">
+        <span class="sr-only">Sada testů</span>
+        <select name="sada" class="input"
+                hx-get="{% url 'session_battery' %}" hx-include="[name=subject],[name=date],[name=co]"
+                hx-target="#sestava" hx-swap="outerHTML" hx-trigger="change">
+          {% if setup.sady_own %}
+            <optgroup label="Baterie sportu {{ setup.sport_name }}">
+              {% for o in setup.sady_own %}<option value="{{ o.value }}"{% if o.value == setup.sada %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+            </optgroup>
+          {% endif %}
+          {% if setup.minule %}<option value="{{ setup.minule.value }}"{% if setup.minule.value == setup.sada %} selected{% endif %}>{{ setup.minule.label }}</option>{% endif %}
+          <option value="rucne"{% if setup.sada == "rucne" %} selected{% endif %}>Bez předvyplnění – testy vyberu sám</option>
+          {% if setup.sady_other %}
+            <optgroup label="Baterie jiných sportů">
+              {% for o in setup.sady_other %}<option value="{{ o.value }}"{% if o.value == setup.sada %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+            </optgroup>
+          {% endif %}
+        </select>
+      </label>
+      <p class="text-xs text-muted mt-1">Sada předvyplní testy a jejich pořadí, zaškrtnutí jde pak libovolně upravit.{% if moduly.sporty %} Baterie sportů a zaměření se nastavují v <a class="link" href="{% url 'sport_list' %}">Metodice testování</a>.{% endif %}</p>
+      {% if moduly.sporty and setup.subject and setup.sport_name and not setup.sady_own %}
+        <p class="text-xs mt-1" style="color: var(--warn)">„{{ setup.sport_name }}“ zatím nemá baterii testů – <a class="link" href="{% url 'sport_list' %}">nastavit</a>.</p>
+      {% endif %}
     {% endif %}
     {% for note in setup.notes %}<p class="text-xs text-muted mt-1">{{ note }}</p>{% endfor %}
-  </div>
+  </fieldset>
 
   <div class="space-y-3" id="testy-dne">
     {% for group in setup.groups %}

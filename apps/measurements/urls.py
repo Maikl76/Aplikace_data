@@ -8,6 +8,7 @@ urlpatterns = [
     path("novy/baterie/", views.session_battery, name="session_battery"),
     path("<int:pk>/", views.session_detail, name="session_detail"),
     path("<int:pk>/protokol/", views.session_add_protocol, name="session_add_protocol"),
+    path("<int:pk>/produkt/", views.session_add_product, name="session_add_product"),
     path("<int:pk>/prostredi/", views.session_conditions, name="session_conditions"),
     path("<int:pk>/doporuceni-minule/", views.session_followup, name="session_followup"),
     path("<int:pk>/zopakovat/", views.session_repeat, name="session_repeat"),

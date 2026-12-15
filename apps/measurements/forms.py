@@ -66,7 +66,8 @@ class TestSessionForm(forms.ModelForm):
 
         self.fields["date"].widget.attrs.update({
             "hx-get": reverse("session_battery"), "hx-trigger": "change",
-            "hx-include": "[name=subject],[name=sada],[name=protocols]",
+            "hx-include": "[name=subject],[name=sada],[name=protocols],[name=co],[name=produkty],"
+                          "[name=produkty_vybrano]",
             "hx-vals": '{"zachovat": "1"}', "hx-target": "#sestava", "hx-swap": "outerHTML"})
 
     def clean(self):

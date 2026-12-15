@@ -1,7 +1,7 @@
 {% load ui %}
 {% comment %}Nahrání exportu z přístroje přímo z testu (run_pk + protocol_pk: hodnoty do tohoto provedení,
 řádky bez typu testu jako tento test), z testovacího dne (session_pk) nebo z Týmového testování
-(skupina_datum + skupina_baterie): náhled předvybere sportovce, po uložení se sem aplikace vrátí.{% endcomment %}
+(skupina_datum + skupina a skupina_baterie): náhled předvybere sportovce, po uložení se sem aplikace vrátí.{% endcomment %}
 <form method="post" action="{% url 'import_upload' %}" enctype="multipart/form-data" class="inline-flex">
   {% csrf_token %}
   {% if run_pk %}<input type="hidden" name="provedeni" value="{{ run_pk }}"><input type="hidden" name="protocol" value="{{ protocol_pk }}">
@@ -9,6 +9,7 @@
   {% if skupina_datum %}
     <input type="hidden" name="testovani_datum" value="{{ skupina_datum|date:'Y-m-d' }}">
     <input type="hidden" name="testovani_baterie" value="{{ skupina_baterie }}">
+    {% if skupina %}<input type="hidden" name="testovani_skupina" value="{{ skupina }}"><input type="hidden" name="testovani_dotaz" value="{{ skupina_dotaz }}">{% endif %}
   {% endif %}
   <input type="hidden" name="adapter" value="auto">
   <label class="btn {{ css|default:'' }} cursor-pointer" title="{{ title|default:'Export z VALD (xlsx, csv) – po nahrání se ukáže náhled ke kontrole' }}">

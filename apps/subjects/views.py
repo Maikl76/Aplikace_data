@@ -184,26 +184,36 @@ def team_qr(request):
 def subject_today(request, pk):
     """
     Cíl QR kódu z kartičky: dnešní testovací den sportovce. Když ještě
-    neexistuje, nabídne ho založit podle baterie jeho sportu.
+    neexistuje, nabídne ho založit – s produkty z minula, jinak podle baterie
+    jeho sportu (se zapnutým Zaměřením a bateriemi).
     """
     from django.utils import timezone
 
-    from apps.measurements import planning
+    from apps.core import modules
+    from apps.measurements import planning, selection
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
     today = timezone.localdate()
     session = TestSession.objects.filter(subject=subject, date=today).first()
     if session:
         return redirect("session_detail", pk=session.pk)
+    kinds = selection.last_products(subject, before=today)
+    if kinds:
+        protocols = selection.product_protocols(kinds, subject.organization)
+    elif modules.enabled("sporty", subject.organization):
+        protocols = planning.battery_protocols(subject)
+    else:
+        protocols = []
     if request.method == "POST":
         session = TestSession.objects.create(organization=subject.organization,
                                              subject=subject, date=today,
                                              operator=request.user)
-        planning.ensure_runs(session, planning.battery_protocols(subject))
+        session.products.set(kinds)
+        planning.ensure_runs(session, protocols)
         return redirect("session_detail", pk=session.pk)
     search.label([subject], request.user, subject=lambda s: s)
     return render(request, "subjects/today_confirm.html", {
-        "subject": subject, "today": today, "protocols": planning.battery_protocols(subject)})
+        "subject": subject, "today": today, "protocols": protocols, "products": kinds})
 
 
 # --- ruční založení a úprava -------------------------------------------------------

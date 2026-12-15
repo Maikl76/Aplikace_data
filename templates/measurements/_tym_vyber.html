@@ -1,0 +1,5 @@
+{# Týmové testování: co je vybrané (skupina, produkty, sada) – skrytě do formulářů pod tabulkou. #}
+<input type="hidden" name="skupina" value="{{ group }}">
+<input type="hidden" name="co" value="{{ co }}">
+{% for k in kinds %}<input type="hidden" name="produkty" value="{{ k.code }}">{% endfor %}
+{% if co == "sada" %}<input type="hidden" name="sada" value="{{ sada }}">{% if sada == "rucne" %}{% for p in protocols %}<input type="hidden" name="testy" value="{{ p.pk }}">{% endfor %}{% endif %}{% endif %}

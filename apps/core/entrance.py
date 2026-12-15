@@ -216,7 +216,8 @@ LAB_ONLY_TABLES = frozenset({
     "subjects_consent", "subjects_goal", "subjects_guardian", "subjects_retestreminder",
     "subjects_sharing", "subjects_accountinvitation",
     # měření a import
-    "measurements_testsession", "measurements_protocolrun", "measurements_trial",
+    "measurements_testsession", "measurements_testsession_products",
+    "measurements_protocolrun", "measurements_trial",
     "measurements_measurement", "measurements_rawfile", "measurements_questionnaireresponse",
     "measurements_answer",
     "ingest_importbatch", "ingest_stagedmeasurement", "ingest_watchedfile",

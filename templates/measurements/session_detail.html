@@ -10,7 +10,7 @@
         <a href="{% url 'subject_detail' session.subject.pk %}" class="hover:underline">{{ session.jmeno }}</a>
       </h1>
       <p class="text-sm text-muted">
-        {{ session.subject.sport|default:"bez sportu" }}{% if battery_note %} · baterie {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
+        {{ session.subject.sport|default:"bez sportu" }}{% if products %} · <span data-produkty-dne>{% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if battery_note %} · baterie {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
       </p>
     </div>
   </div>
@@ -144,6 +144,18 @@
         <input type="checkbox" name="repeat" value="1"> opakované měření</label>
       <button type="submit" class="btn">{% icon "plus" %}Přidat</button>
     </form>
+    {% if products_to_add %}
+    <form method="post" action="{% url 'session_add_product' session.pk %}" id="pridat-produkt"
+          class="flex flex-wrap gap-2 items-center px-4 py-3 border-t" style="border-color: var(--border)">
+      {% csrf_token %}
+      <label class="text-sm text-2" for="id_produkt">Přidat produkt</label>
+      <select name="produkt" id="id_produkt" class="input w-auto flex-1 min-w-[12rem]" required>
+        <option value="">vyberte produkt…</option>
+        {% for p in products_to_add %}<option value="{{ p.code }}">{{ p.name }}{% if p.module %} (modul k produktu {{ p.parent }}){% endif %}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn" title="Přidá všechny testy produktu a den si produkt zapamatuje (podle něj vznikne zpráva)">{% icon "plus" %}Přidat</button>
+    </form>
+    {% endif %}
   </section>
 
   <div class="space-y-4 min-w-0">

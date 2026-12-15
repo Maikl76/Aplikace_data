@@ -110,7 +110,7 @@ def ensure_runs(session, protocols) -> int:
 def repeat_session(source, *, day, user):
     """
     Zopakovat testovací den: pro téhož sportovce vznikne den ``day`` se
-    stejnými testy (místo a fáze sezóny se přenesou; hodnoty ne). Když den
+    stejnými testy a produkty (místo a fáze sezóny se přenesou; hodnoty ne). Když den
     už existuje, jen se do něj doplní chybějící testy.
     Vrací (den, nový?, počet přidaných testů).
     """
@@ -119,6 +119,7 @@ def repeat_session(source, *, day, user):
         organization=source.organization, subject=source.subject, date=day,
         defaults={"operator": user, "location": source.location,
                   "season_phase": source.season_phase, "battery": source.battery})
+    session.products.add(*source.products.all())      # i produkty, podle kterých vznikne zpráva
     return session, created, ensure_runs(session, protocols)
 
 

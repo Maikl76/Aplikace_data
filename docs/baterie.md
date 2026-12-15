@@ -67,6 +67,9 @@ Baterie se přenáší s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`)
 V menu nad Týmovým testováním, tlačítkem vpravo nahoře, nebo *Nové měření*
 na kartě sportovce (`apps/measurements/session_setup.py`).
 
+Co se bude měřit, se vybírá v *Co budete měřit?* – produkt, nebo sada testů
+(`docs/produkty.md`, část *Testování podle produktů*). Baterie je jedna ze sad.
+
 Po výběru sportovce se ukáže:
 
 - **kdo to je:** sport, kategorie, tým; poslední testovací den a jeho testy,
@@ -116,8 +119,9 @@ odstranit jen správce v administraci.
 
 ## Týmové testování
 
-Vyberete baterii a datum a vidíte všechny sportovce daného sportu
-(a kategorie) proti testům baterie:
+Vyberete skupinu (sport, kategorii, nebo tým), den a co se bude měřit – produkty,
+nebo sadu testů (baterii sportu skupiny, nebo testy ručně; `docs/produkty.md`).
+Vidíte všechny sportovce skupiny proti vybraným testům:
 
 - **hotovo** – hodnotu má každý ukazatel testu (vypočtené ukazatele se
   nepočítají, volitelné taky ne, hodnota z neplatného pokusu taky ne),

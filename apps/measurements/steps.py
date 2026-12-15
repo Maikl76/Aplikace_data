@@ -1,4 +1,4 @@
-"""Kroky testovacího dne: testy podle baterie, prostředí, hodnoty, RPE, kontrola, zpráva, doporučení z minula."""
+"""Kroky testovacího dne: testy (produkty, baterie), prostředí, hodnoty, RPE, kontrola, zpráva, doporučení z minula."""
 
 from django.urls import reverse
 
@@ -28,10 +28,16 @@ def _values_text(empty, partial) -> str:
 
 def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]:
     """``runs`` jsou měřené testy dne s anotací ``hodnot`` (počet hodnot)."""
+    from apps.core import modules
     from apps.reports.models import Report
 
     runs = [r for r in runs if r.protocol.code not in planning.DERIVED_PROTOCOLS]
-    battery = planning.battery_for(session.subject)
+    # den podle produktů: testy vybrané při zakládání (co se neměří, operátor odškrtl);
+    # jinak baterie dne nebo sportu sportovce (jen se zapnutým Zaměřením a bateriemi)
+    kinds = list(session.products.all())
+    battery = None
+    if not kinds and modules.enabled("sporty", session.organization):
+        battery = session.battery if session.battery_id else planning.battery_for(session.subject)
     wanted = ([p for p in battery.protocols() if p.code not in planning.DERIVED_PROTOCOLS]
               if battery else [])
     have = {r.protocol_id for r in runs}
@@ -60,11 +66,14 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
     if suspicious:
         checks.append(f"{suspicious}× hodnota mimo věrohodný rozsah")
     return [
-        step(1, "Testy podle baterie", bool(runs) and not missing,
+        step(1, "Testy podle baterie" if battery is not None else "Testy",
+             bool(runs) and not missing,
              (f"{len(runs)} testů" + (f"; z baterie chybí {', '.join(p.name for p in missing)}."
-                                     if missing else ".") if runs else
+                                     if missing else
+                                     " – " + ", ".join(k.name for k in kinds) + "."
+                                     if kinds else ".") if runs else
               ("Z baterie chybí " + ", ".join(p.name for p in missing) + "." if missing else
-               "Sportovec nemá baterii testů (sport bez baterie) – testy přidejte ručně.")),
+               "Den zatím nemá testy – přidejte produkt nebo test.")),
              url="#nahrat", button="Přidat test"),
         step(2, "Prostředí a únava", conditions,
              ("Vyplněno." if conditions else "Teplota, vlhkost a subjektivní únava – objeví se "

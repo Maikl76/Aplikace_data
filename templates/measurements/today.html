@@ -1,36 +1,76 @@
 {% extends "base.html" %}
 {% load ui %}
 {% block content %}
-<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
     <div class="eyebrow">Týmové testování</div>
     <h1 class="text-2xl font-semibold">Testování {{ day|date:"j. n. Y" }}</h1>
   </div>
-  <div class="flex flex-wrap gap-2 items-center justify-end">
-    <form method="get" class="flex flex-wrap gap-2 items-center">
-      <select name="baterie" class="input w-auto" onchange="this.form.submit()">
-        {% for b in batteries %}<option value="{{ b.pk }}" {% if b == battery %}selected{% endif %}>{{ b.label }}</option>{% endfor %}
-      </select>
-      <input type="date" name="datum" value="{{ day|date:'Y-m-d' }}" class="input w-auto" onchange="this.form.submit()">
-    </form>
-    <a href="{% url 'week' %}?od={{ day|date:'Y-m-d' }}" class="btn" title="Celý týden den po dni: testovací dny, objednávky, kdo je na řadě, zprávy">{% icon "calendar" %}Přehled na týden</a>
-  </div>
+  <a href="{% url 'week' %}?od={{ day|date:'Y-m-d' }}" class="btn" title="Celý týden den po dni: testovací dny, objednávky, kdo je na řadě, zprávy">{% icon "calendar" %}Přehled na týden</a>
 </div>
 
-{% if not battery %}
+{% if not groups %}
   <div class="card p-6 text-sm">
-    Zatím nemáte žádnou baterii testů. Nastavte ji v
-    <a class="link" href="{% url 'sport_list' %}">Metodika testování</a> – určí, které testy se u sportu nebo zaměření měří.
+    Zatím tu nejsou aktivní sportovci se sportem nebo zaměřením, které váš účet vidí. Skupinu tvoří sport,
+    jeho kategorie nebo tým – nastavíte je u sportovce (úprava údajů).
+  </div>
+{% else %}
+{# U koho a co se měří: skupina + Co budete měřit (apps/measurements/views.py: _team_choice) #}
+<form method="get" class="card p-4 mb-5 space-y-3" id="tymovy-vyber">
+  <div class="flex flex-wrap gap-3 items-end">
+    <label class="block"><span class="text-sm text-2">Skupina</span>
+      <select name="skupina" class="input mt-1 w-auto" onchange="this.form.submit()" data-skupina>
+        {% for g in groups %}<optgroup label="{{ g.sport.name }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.value == group %} selected{% endif %}>{{ o.label }} ({{ o.count }})</option>{% endfor %}</optgroup>{% endfor %}
+      </select></label>
+    <label class="block"><span class="text-sm text-2">Den</span>
+      <input type="date" name="datum" value="{{ day|date:'Y-m-d' }}" class="input mt-1 w-auto" onchange="this.form.submit()"></label>
+  </div>
+  <fieldset data-co-merit>
+    <legend class="text-sm text-2">Co budete měřit?</legend>
+    <div class="flex flex-wrap gap-x-5 gap-y-1 mt-1">
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="produkt"{% if co == "produkt" %} checked{% endif %}{% if not products %} disabled{% endif %} onchange="this.form.submit()"> Produkt</label>
+      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="sada"{% if co == "sada" %} checked{% endif %} onchange="this.form.submit()"> Sada testů</label>
+    </div>
+    {% if co == "produkt" %}
+      <div class="flex flex-wrap gap-2 mt-2" data-produkty>
+        {% for p in products %}<label class="vyber-cip{% if p.checked %} je-vybrany{% endif %}"><input type="checkbox" name="produkty" value="{{ p.code }}"{% if p.checked %} checked{% endif %} onchange="this.form.submit()"> {{ p.name }}{% if p.module %} <span class="text-xs text-muted">modul</span>{% endif %}</label>{% endfor %}
+      </div>
+      <p class="text-xs text-muted mt-1">Testy vybraných produktů budou sloupce tabulky; vybraným sportovcům se den založí s nimi a zapamatuje si produkty.</p>
+    {% else %}
+      <label class="block mt-2"><span class="sr-only">Sada testů</span>
+        <select name="sada" class="input w-auto" onchange="this.form.submit()" data-sada>
+          {% for b in batteries %}<option value="{{ b.pk }}"{% if b == battery %} selected{% endif %}>Baterie {{ b.label }}</option>{% endfor %}
+          <option value="rucne"{% if sada == "rucne" %} selected{% endif %}>Vybrat testy ručně</option>
+        </select></label>
+      {% if sada == "rucne" %}
+        <details class="mt-2"{% if not protocols %} open{% endif %} data-testy-rucne>
+          <summary class="text-sm link cursor-pointer">Testy ({{ protocols|length }} vybráno)</summary>
+          <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-2 text-sm">
+            {% for label, items in tests_by_kind %}
+              <div class="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted mt-1">{{ label }}</div>
+              {% for t in items %}<label class="flex items-center gap-2"><input type="checkbox" name="testy" value="{{ t.protocol.pk }}"{% if t.checked %} checked{% endif %}> {{ t.protocol.name }}</label>{% endfor %}
+            {% endfor %}
+          </div>
+          <button type="submit" class="btn btn-sm mt-2">Použít vybrané testy</button>
+        </details>
+      {% endif %}
+    {% endif %}
+    {% for note in notes %}<p class="text-xs text-muted mt-1">{{ note }}</p>{% endfor %}
+  </fieldset>
+</form>
+
+{% if not protocols %}
+  <div class="card p-6 text-sm text-2" data-vyberte>
+    {% if co == "produkt" %}Vyberte produkt – jeho testy budou sloupce tabulky.{% else %}Vyberte sadu testů – testy budou sloupce tabulky.{% endif %}
   </div>
 {% elif not rows %}
   <div class="card p-6 text-sm text-2">
-    U sportu {{ battery.sport.name }}{% if battery.category %} v kategorii „{{ battery.category }}“{% endif %}
-    zatím nejsou žádní aktivní sportovci. Kategorii nastavíte u sportovce (úprava údajů).
+    Ve skupině {{ group_label }} zatím nejsou žádní aktivní sportovci.
   </div>
 {% else %}
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">sportovců</div></div>
-    <div class="card p-4"><div class="kpi-value tabular-nums">{{ protocols|length }}</div><div class="text-sm text-muted">testů v baterii</div></div>
+    <div class="card p-4"><div class="kpi-value tabular-nums">{{ protocols|length }}</div><div class="text-sm text-muted">{% if protocols|length == 1 %}test{% elif protocols|length <= 4 %}testy{% else %}testů{% endif %}</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ hotovo }} <span class="kpi-unit">/ {{ celkem }}</span></div><div class="text-sm text-muted">změřeno</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ bez_zpravy|length }}</div><div class="text-sm text-muted">hotových dnů bez zprávy</div></div>
   </div>
@@ -38,7 +78,7 @@
   <form method="post" x-data="{ vse: false }">
     {% csrf_token %}
     <input type="hidden" name="datum" value="{{ day|date:'Y-m-d' }}">
-    <input type="hidden" name="baterie" value="{{ battery.pk }}">
+    {% include "measurements/_tym_vyber.html" %}
     <div class="card overflow-x-auto">
       <table class="table">
         <thead>
@@ -83,9 +123,9 @@
     </div>
     <div class="flex flex-wrap items-center gap-3 mt-4">
       <button type="submit" class="btn btn-primary">{% icon "plus" %}Založit testování pro vybrané</button>
-      <span class="text-sm text-muted">Vybraným se založí testovací den {{ day|date:"j. n." }} se všemi testy baterie
-        (co už existuje, zůstane). Výsledky pak zadáte ručně nebo nahrajete export – import je doplní
-        do založených testů.</span>
+      <span class="text-sm text-muted">Vybraným se založí testovací den {{ day|date:"j. n." }} se všemi testy
+        z tabulky{% if kinds %} a zapamatuje si produkty{% endif %} (co už existuje, zůstane). Výsledky pak zadáte
+        ručně nebo nahrajete export – import je doplní do založených testů.</span>
     </div>
   </form>
 
@@ -97,7 +137,7 @@
         <p class="text-sm text-2 mb-3">Jeden export z přístroje pro všechny: v náhledu se sportovci
           skupiny nabídnou první, řádky bez data se zapíší k {{ day|date:"j. n." }} a hodnoty se doplní
           do založených testů. Po uložení se vrátíte sem.</p>
-        {% include "measurements/_upload_export.html" with skupina_datum=day skupina_baterie=battery.pk label="Nahrát export za skupinu" %}
+        {% include "measurements/_upload_export.html" with skupina_datum=day skupina_baterie=battery.pk|default:"" skupina=group skupina_dotaz=query label="Nahrát export za skupinu" %}
       </section>
     {% endif %}
     {% if may_draft %}
@@ -111,7 +151,7 @@
         <form method="post" action="{% url 'today_drafts' %}" class="flex flex-wrap gap-2 items-center" data-jednou="Zakládám koncepty…">
           {% csrf_token %}
           <input type="hidden" name="datum" value="{{ day|date:'Y-m-d' }}">
-          <input type="hidden" name="baterie" value="{{ battery.pk }}">
+          {% include "measurements/_tym_vyber.html" %}
           <select name="pro" class="input w-auto" title="Pro koho jsou zprávy">
             <option value="">podle sdílení (trenér, jinak sportovec)</option>
             <option value="sportovec">pro sportovce</option>
@@ -124,5 +164,6 @@
       </section>
     {% endif %}
   </div>
+{% endif %}
 {% endif %}
 {% endblock %}

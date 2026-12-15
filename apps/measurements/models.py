@@ -70,6 +70,10 @@ class TestSession(OrgScopedModel):
     battery = models.ForeignKey("catalog.TestBattery", verbose_name="baterie testů",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="sessions")
+    # Které produkty se v den měřily (Co budete měřit? – apps/measurements/selection.py).
+    # Podle nich vzniká zpráva: co klient absolvoval a co dostává, kapitola za produkt.
+    products = models.ManyToManyField("catalog.TestKind", verbose_name="produkty", blank=True,
+                                      related_name="sessions")
     # Koncept zprávy k tomuto dni někdo smazal ručně: sám už nevznikne
     # (jinak by se po dalším uložení hodnoty nebo importu založil znovu).
     # Ručně ho založit jde dál.

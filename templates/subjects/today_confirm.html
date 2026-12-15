@@ -11,10 +11,10 @@
   </div>
   <p class="text-2 mb-3">Dnes zatím nemá založený testovací den.</p>
   {% if protocols %}
-    <p class="text-sm text-muted mb-2">Založí se s testy baterie sportu:</p>
+    <p class="text-sm text-muted mb-2">{% if products %}Založí se s produkty jako minule – {% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}:{% else %}Založí se s testy baterie sportu:{% endif %}</p>
     <div class="flex flex-wrap gap-1 mb-5">{% for p in protocols %}<span class="badge">{{ p.name }}</span>{% endfor %}</div>
   {% else %}
-    <p class="text-sm text-muted mb-5">Sport ani zaměření nemá baterii testů – testy přidáte v testovacím dni.</p>
+    <p class="text-sm text-muted mb-5">Testy (nebo produkt) přidáte v testovacím dni.</p>
   {% endif %}
   <form method="post" class="flex flex-wrap gap-2">
     {% csrf_token %}

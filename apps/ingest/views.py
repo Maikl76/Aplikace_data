@@ -99,6 +99,7 @@ def upload_target(request) -> dict:
     po uložení vrátit.
     """
     from datetime import date
+    from urllib.parse import parse_qsl, urlencode
 
     from django.urls import reverse
 
@@ -127,21 +128,29 @@ def upload_target(request) -> dict:
         except ValueError:
             return {}
         from apps.catalog.models import TestBattery
+        from apps.measurements import selection
         from apps.subjects.models import Sport, Subject
 
         battery = (TestBattery.objects.filter(pk=request.POST.get("testovani_baterie") or None,
                                               sport__in=Sport.objects.for_user(request.user))
                    .select_related("sport").first())
-        subjects = Subject.objects.for_user(request.user).filter(is_active=True)
-        if battery is not None:
-            subjects = subjects.filter(sport=battery.sport)
-            if battery.category:
-                subjects = subjects.filter(category__iexact=battery.category)
-        back = reverse("today") + f"?datum={day.isoformat()}"
-        if battery is not None:
-            back += f"&baterie={battery.pk}"
-        return {"den": day.isoformat(), "skupina": battery.label if battery else "",
-                "subjects": list(subjects.values_list("pk", flat=True)), "zpet": back}
+        # skupina z Týmového testování (sport, kategorie, tým); starší formulář jen baterii
+        explicit = request.POST.get("testovani_skupina", "")
+        group = explicit or selection.group_value(battery)
+        found, label, _ = selection.group_subjects(request.user, group)
+        subjects = ([s.pk for s in found] if group else
+                    list(Subject.objects.for_user(request.user).filter(is_active=True)
+                         .values_list("pk", flat=True)))
+        back = [("datum", day.isoformat())]
+        if explicit:      # zpět na tentýž výběr: skupina a co se měří
+            back += [(key, value) for key, value
+                     in parse_qsl(request.POST.get("testovani_dotaz", ""))
+                     if key in ("skupina", "co", "produkty", "sada", "testy")]
+        elif battery is not None:
+            back.append(("baterie", battery.pk))
+        return {"den": day.isoformat(),
+                "skupina": label if explicit else (battery.label if battery else ""),
+                "subjects": subjects, "zpet": reverse("today") + "?" + urlencode(back)}
     return {}
 
 
