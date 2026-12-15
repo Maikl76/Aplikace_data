@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import insight_views, views
+from . import insight_views, norm_views, views
 
 urlpatterns = [
     path("", views.article_list, name="article_list"),
@@ -14,6 +14,8 @@ urlpatterns = [
     path("<int:pk>/ai/", views.article_ai_state, name="article_ai_state"),
     path("<int:pk>/pdf/", views.article_pdf, name="article_pdf"),
     path("<int:pk>/pravidla-a-poznatky/", views.article_proposals, name="article_proposals"),
+    path("<int:pk>/normy/", norm_views.article_norm, name="article_norm"),
+    path("<int:pk>/normy/graf/", norm_views.article_graph, name="article_graph"),
     path("<int:pk>/pravidla-a-poznatky/stav/", views.article_proposals_state,
          name="article_proposals_state"),
 ]

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Odečíst normu z grafu – FTVS{% endblock %}
+{% block content %}
+<div class="mb-4 max-w-4xl">
+  <a href="{% url 'article_edit' article.pk %}#normy-z-clanku" class="text-sm link">← {{ article.title|truncatechars:90 }}</a>
+  <h1 class="text-2xl font-semibold mt-1">Odečíst normu z grafu</h1>
+  <p class="text-sm text-muted mt-1">Když článek ukazuje průměry skupin jen v grafu (sloupce nebo body s chybovými úsečkami), odečtete je tady.
+    Obrázek grafu se nikam neukládá – čísla se spočítají ze dvou hodnot na ose a z vašich kliknutí. Odečtená hodnota je přibližná a norma bude
+    označená „odečteno z grafu“; návrhy jdou do Norem ke schválení.</p>
+</div>
+
+<div class="card p-5 max-w-4xl" data-odecet>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="body" value="{{ posted.body|default:'[]' }}">
+    <input type="hidden" name="kalibrace" value="{{ posted.kalibrace|default:'{}' }}">
+    <ol class="space-y-4 text-sm">
+      <li><strong>1. Obrázek grafu</strong> – udělejte snímek grafu (Windows: Win+Shift+S) a vložte ho sem klávesami Ctrl+V, nebo vyberte soubor.
+        <div class="mt-2"><input type="file" accept="image/*" data-obrazek></div></li>
+      <li><strong>2. Měřítko</strong> – klikněte na svislé ose na dvě místa, jejichž hodnoty znáte, a napište je:
+        <span class="flex flex-wrap gap-2 mt-2 items-center">
+          <label>1. místo <input name="osa1" value="{{ posted.osa1 }}" inputmode="decimal" class="input inline-block" style="width: 6rem"></label>
+          <label>2. místo <input name="osa2" value="{{ posted.osa2 }}" inputmode="decimal" class="input inline-block" style="width: 6rem"></label>
+          <button type="button" class="btn btn-sm" data-znovu-osa>Nastavit osu znovu</button></span></li>
+      <li><strong>3. Skupiny</strong> – klikněte na průměr skupiny (vrchol sloupce, značka), pak na konec její chybové úsečky (průměr + SD).
+        Norma potřebuje průměr i SD – graf bez chybových úseček na normu nestačí.</li>
+    </ol>
+    <p class="mt-4 p-3 rounded-lg text-sm" style="background: var(--accent-soft)" data-pokyn aria-live="polite"></p>
+    <div class="mt-3 overflow-auto rounded-lg border" style="max-height: 70vh" data-platno hidden>
+      <canvas style="max-width: 100%; height: auto; cursor: crosshair; display: block"></canvas>
+    </div>
+
+    <div class="mt-4" data-skupiny></div>
+    <template data-skupina-vzor>
+      <div class="grid sm:grid-cols-3 gap-2 items-end border-t pt-3 mt-3 text-sm" data-skupina>
+        <div><span data-cislo class="font-semibold"></span> průměr <strong data-prumer>–</strong>, SD <strong data-sd>–</strong></div>
+        <label class="block sm:col-span-2"><span class="text-xs text-2">Kdo ve skupině (jak ji článek popisuje)</span><input name="popis" class="input mt-1" placeholder="např. hokejisté U18"></label>
+        <label class="block"><span class="text-xs text-2">Pohlaví</span><select name="pohlavi" class="input mt-1">{% for value, label in sexes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-xs text-2">Věk od – do</span><span class="flex gap-2 mt-1"><input name="vek_od" inputmode="numeric" class="input" aria-label="Věk od"><input name="vek_do" inputmode="numeric" class="input" aria-label="Věk do"></span></label>
+        <label class="block"><span class="text-xs text-2">Počet (n)</span><input name="n" inputmode="numeric" class="input mt-1"></label>
+        <div><button type="button" class="btn btn-sm" data-smazat>Smazat skupinu</button></div>
+      </div>
+    </template>
+
+    <div class="grid sm:grid-cols-3 gap-3 mt-5 border-t pt-4">
+      <p class="sm:col-span-3 text-sm"><strong>4. Pro všechny skupiny grafu</strong></p>
+      <label class="block sm:col-span-2"><span class="text-xs text-2">Ukazatel v katalogu</span>
+        <select name="metric" class="input mt-1" required><option value="">vyberte ukazatel</option>{% for m in metrics %}<option value="{{ m.pk }}"{% if posted.metric == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}</select></label>
+      <label class="block"><span class="text-xs text-2">Kde v článku graf je</span>
+        <input name="kde" value="{{ posted.kde }}" class="input mt-1" placeholder="např. Obr. 2, str. 5" required></label>
+      <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
+        <select name="sport" class="input mt-1"><option value="">všechna (obecná norma)</option>{% for s in sports %}<option value="{{ s.pk }}"{% if posted.sport == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      <label class="block"><span class="text-xs text-2">Úroveň</span>
+        <select name="level" class="input mt-1"><option value="">všechny úrovně</option>{% for value, label in levels %}<option value="{{ value }}"{% if posted.level == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-5">
+      <button class="btn btn-primary">{% icon "plus" %}Navrhnout normy</button>
+      <a href="{% url 'article_edit' article.pk %}#normy-z-clanku" class="btn">Zpět na článek</a>
+      <span class="text-xs text-muted self-center">Nejvýš {{ max_groups }} skupin z jednoho grafu.</span>
+    </div>
+  </form>
+</div>
+<script src="{% static_v 'js/odecet-grafu.js' %}" defer></script>
+{% endblock %}

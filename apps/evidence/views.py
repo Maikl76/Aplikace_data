@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
-from . import ai_draft, insights, lookup, pdf_article
+from . import ai_draft, insights, lookup, norm_views, pdf_article
 from .forms import ArticleForm
 from .models import Article
 
@@ -216,6 +216,8 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
         "llm_enabled": llm.is_enabled(),
         "model_choices": ai_models.choices() if llm.is_enabled() else [],
         "max_pdf_mb": ai_draft.MAX_PDF_MB,
+        # normy z článku: hodnoty skupin z textu a tabulek (AI), odečet z grafu
+        **(norm_views.context(request, article) if saved else {}),
     })
 
 

@@ -169,6 +169,8 @@ LADICI = [
     ("Má přednost norma, nebo vlastní data laboratoře?",
      [F + "Podle čeho zpráva rozhoduje, jestli je hodnota hodně, nebo málo",
       "Postavení – podle čeho se rozhoduje"]),
+    ("Jak odečtu normu z grafu v článku?",
+     [F + "Jak dostanu normu z článku – i z grafu", "Normy z článku"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

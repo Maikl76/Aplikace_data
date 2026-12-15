@@ -1,7 +1,7 @@
 {# Řádek platné normy na stránce ukazatele: pro koho, hodnoty, zdroj, kolika sedí, kdo rozhodl, akce. #}
 <tr data-skupina="{{ n.pk }}"{% if sport and n.sport_id == sport.pk %} style="background: var(--accent-soft)"{% endif %}>
   <td class="font-medium">{{ n.scope_label }}{% if not n.sport_id %} <span class="block text-xs text-muted font-normal">obecná – když norma sportu nesedí</span>{% endif %}</td>
-  <td class="tabular-nums">{{ n.values_text }}{% if n.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
+  <td class="tabular-nums">{{ n.values_text }}{% if n.from_graph %} <span class="badge" title="Hodnotu odečetl člověk z grafu v článku – je přibližná." data-z-clanku>odečteno z grafu</span>{% endif %}{% if n.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
   <td class="text-2">{% include "catalog/_norm_source.html" %}</td>
   <td class="tabular-nums max-md:hidden">{% if n.fits is None %}<span class="text-muted" title="Kolika sportovcům norma sedí, je vidět jen v laboratoři.">—</span>{% else %}{{ n.fits }}{% endif %}</td>
   <td class="text-xs text-muted max-md:hidden">{{ n.decider_label|default:"—" }}{% if n.decided_at %}<br>{{ n.decided_at|date:"j. n. Y" }}{% endif %}</td>

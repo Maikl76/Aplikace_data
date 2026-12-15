@@ -229,6 +229,15 @@ první. Citovat smí jen abstrakt a doslovné věty z článku; souhrnný řáde
 který k podkladům připsala AI, citovat nejde (`citovatelne` v
 `apps/catalog/threshold_ai.py`). Viz `docs/hodnoceni-sportu.md`.
 
+### Normy z článku
+
+Referenční hodnoty jsou na stránce článku v části **Normy z článku** jako
+předvyplněné návrhy normy (ukazatel, podmínky platnosti, průměr ± SD nebo
+percentily). Zkontrolujete a dáte *Navrhnout normu* – návrh jde do Norem
+ke schválení. Hodnoty, které článek ukazuje jen v grafu, odečtete klikáním
+(*Odečíst z grafu*); taková norma je označená jako přibližná. Podrobně
+v `docs/normy.md` (Normy z článku).
+
 Dohledání potřebuje internet. Na offline serveru se údaje vyplní ručně,
 nebo články přijdou s katalogem: na počítači s internetem `ulozit-katalog.bat`,
 na druhém počítači `nacist-katalog.bat` (na serveru `python manage.py

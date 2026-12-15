@@ -83,10 +83,17 @@ Každé je objekt s klíči "velicina" (název z "mereno"), "statistika" ("MDC";
 "TE" – typická chyba; "ICC"; "CV"; "SWC"; "SD" – směrodatná odchylka mezi sportovci), \
 "hodnota" (číslo, jak stojí v článku), "jednotka", "populace" (kdo byl měřen: sport, \
 pohlaví, věk, n) a "citace" (věta z textu článku doslova, ve které číslo stojí).
-- "referencni_hodnoty": seznam (nejvýš 6) průměrů skupin sportovců, které mohou sloužit \
-jako norma. Každý je objekt s klíči "velicina" (název z "mereno"), "skupina" (kdo: sport, \
-pohlaví, věk, úroveň, n), "prumer" (číslo), "sd" (směrodatná odchylka, číslo nebo null), \
-"jednotka" a "citace" (věta nebo řádek tabulky z textu článku doslova, kde čísla stojí)."""
+- "referencni_hodnoty": seznam (nejvýš 10) hodnot skupin sportovců z textu i z tabulek, \
+které mohou sloužit jako norma (průměr ± SD nebo percentily skupiny). Každá je objekt \
+s klíči "velicina" (název z "mereno"), "skupina" (kdo: sport, pohlaví, věk, úroveň, n – \
+slovy), "sport" (sport skupiny česky, nebo ""), "pohlavi" ("M", "F", nebo ""), "vek_od" \
+a "vek_do" (celá čísla, jen když text uvádí rozpětí nebo kategorii, jinak null), "uroven" \
+(úroveň sportovců slovy, nebo ""), "hmotnost_od" a "hmotnost_do" (kg, jen když je skupina \
+vymezená hmotností, jinak null), "n" (počet sportovců ve skupině, nebo null), "prumer" \
+(číslo, nebo null), "sd" (směrodatná odchylka, číslo nebo null), "percentily" (objekt \
+percentil → hodnota, např. {"25": 31.2, "50": 35.0, "75": 38.9}, když je článek uvádí, \
+jinak {}), "jednotka", "zdroj" ("tabulka", když čísla stojí v tabulce, jinak "text") \
+a "citace" (věta nebo řádek tabulky z textu článku doslova, kde čísla stojí)."""
 
 PROMPT_BIBLIO = """
 - "udaje": údaje článku, jak stojí na jeho první straně – objekt s klíči \
@@ -566,7 +573,8 @@ def _insights(items) -> list[dict]:
 
 
 MAX_RELIABILITY = 6
-MAX_REFERENCE = 6
+MAX_REFERENCE = 10
+PERCENTILES = ("5", "10", "25", "50", "75", "90", "95")
 STATISTICS = ("MDC", "SEM", "TE", "ICC", "CV", "SWC", "SD")
 BASIS_PARTS = ("prahy", "poznatky", "spolehlivost", "referencni_hodnoty")
 
@@ -601,19 +609,45 @@ def _reliability(items) -> list[dict]:
     return out
 
 
+def _percentiles(value) -> dict:
+    """Percentily skupiny {"25": 31.2, …} – jen známé percentily s číslem."""
+    out = {}
+    for key, number in (value.items() if isinstance(value, dict) else []):
+        key = str(key).strip().upper().removeprefix("P")
+        number = _number(number)
+        if key in PERCENTILES and number is not None:
+            out[key] = number
+    return out
+
+
 def _reference_values(items) -> list[dict]:
-    """Průměry skupin sportovců použitelné jako norma (krok 1) – s větou z článku."""
+    """
+    Hodnoty skupin sportovců použitelné jako norma (krok 1) – průměr ± SD nebo percentily,
+    podmínky skupiny (sport, pohlaví, věk, úroveň, hmotnost, n) a věta nebo řádek tabulky.
+    """
     out = []
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
         mean, sd = _number(item.get("prumer")), _number(item.get("sd"))
+        percentiles = _percentiles(item.get("percentily"))
         quote = _text(item.get("citace"), 1200)
-        if mean is None or not quote:
+        if (mean is None and not percentiles) or not quote:
             continue
+        sex = str(item.get("pohlavi") or "").strip().upper()[:1]
+        source = str(item.get("zdroj") or "").strip().lower()
         out.append({"velicina": _text(item.get("velicina") or item.get("veličina"), 120),
                     "skupina": _text(item.get("skupina"), 300), "prumer": mean,
                     "sd": sd if sd is not None and sd > 0 else None,
+                    "percentily": percentiles,
+                    "sport": _text(item.get("sport"), 80),
+                    "pohlavi": sex if sex in ("M", "F") else "",
+                    "vek_od": _whole(item.get("vek_od")), "vek_do": _whole(item.get("vek_do")),
+                    "uroven": _text(item.get("uroven") or item.get("úroveň"), 60),
+                    "hmotnost_od": _number(item.get("hmotnost_od")),
+                    "hmotnost_do": _number(item.get("hmotnost_do")),
+                    "n": _whole(item.get("n")),
+                    "zdroj": "tabulka" if source.startswith("tab") else "text",
                     "jednotka": _text(item.get("jednotka"), 30), "citace": quote})
         if len(out) >= MAX_REFERENCE:
             break
@@ -633,9 +667,11 @@ def _numbers_of(part: str, item: dict) -> list[tuple[str, float]]:
     if part == "spolehlivost":
         return [(item["statistika"], float(item["hodnota"]))]
     if part == "referencni_hodnoty":
-        pairs = [("průměr", float(item["prumer"]))]
+        pairs = [("průměr", float(item["prumer"]))] if item.get("prumer") is not None else []
         if item.get("sd") is not None:
             pairs.append(("SD", float(item["sd"])))
+        pairs.extend((f"P{key}", float(value))
+                     for key, value in (item.get("percentily") or {}).items())
         return pairs
     return []
 
@@ -734,8 +770,13 @@ def basis_text(article, part: str) -> str:
             unit = f" {r['jednotka']}" if r.get("jednotka") else ""
             sd = f" ± {r['sd']}" if r.get("sd") is not None else ""
             who = f"; skupina: {r['skupina']}" if r.get("skupina") else ""
-            lines.append(f"- {r.get('velicina') or 'veličina'}: průměr {r.get('prumer', '')}"
-                         f"{sd}{unit}{who}")
+            values = []
+            if r.get("prumer") is not None:
+                values.append(f"průměr {r['prumer']}{sd}{unit}")
+            if r.get("percentily"):
+                values.append("percentily " + ", ".join(
+                    f"P{k} {v}" for k, v in r["percentily"].items()) + unit)
+            lines.append(f"- {r.get('velicina') or 'veličina'}: {'; '.join(values)}{who}")
             lines.append(f"  Věta: {r['citace']}")
     else:
         lines = [f"POZNATKY Z ČLÁNKU (vypsala je AI {origin}; věty jsou z článku doslova):"]

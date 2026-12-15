@@ -66,7 +66,8 @@
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <strong class="tabular-nums">{{ n.values_text }}</strong>
         <span>pro <strong>{{ n.scope_label }}</strong></span>
-        {% if n.ai %}<span class="badge badge-accent" title="Navrhl jazykový model z literatury – čísla aplikace ověřila ve větách ze zdroje">AI z literatury</span>{% endif %}
+        {% if n.article_origin %}<span class="badge{% if n.from_graph %} badge-warn{% endif %}" title="{% if n.from_graph %}Hodnotu odečetl člověk z grafu v článku – je přibližná.{% else %}Hodnotu vypsala AI z článku, aplikace ji ověřila ve větě z článku a návrh uložil člověk.{% endif %}" data-z-clanku>{{ n.article_origin }}</span>
+        {% elif n.ai %}<span class="badge badge-accent" title="Navrhl jazykový model z literatury – čísla aplikace ověřila ve větách ze zdroje">AI z literatury</span>{% endif %}
         {% if n.current %}<span class="text-xs text-muted">teď platí {{ n.current.values_text }} ({{ n.current.short_source }})</span>{% endif %}
         <span class="text-xs text-muted">{{ n.proposer_label|default:"—" }} · {{ n.created_at|date:"j. n. Y" }}</span>
       </div>

@@ -129,6 +129,32 @@ vzorek odpovídá skupině, je dost velký a měřil se stejnou metodou – prot
 u návrhu shoda a výhrady. Modelu odchází jen popis ukazatele, testu a skupiny
 a abstrakty článků – nic o sportovcích.
 
+## Normy z článku – z textu, z tabulek a z grafů
+
+Článek v knihovně má na své stránce (Články → článek) část **Normy z článku**:
+
+- **Z textu a z tabulek.** Při *Uložit a zpracovat pomocí AI* (nejlépe
+  s nahraným PDF) vypíše AI hodnoty skupin sportovců – průměr ± SD nebo
+  percentily – a podmínky skupiny: sport, pohlaví, věk, úroveň, hmotnost,
+  počet. Ke každé hodnotě doslovnou větu nebo řádek tabulky; aplikace ověří,
+  že v textu článku stojí a čísla v ní. Každá hodnota je předvyplněný
+  formulář: zkontrolujte ukazatel a podmínky platnosti a dejte *Navrhnout
+  normu*. U hodnoty je pak odkaz na návrh.
+- **Z grafu.** Když článek ukazuje průměry jen v grafu (sloupce nebo body
+  s chybovými úsečkami), dejte *Odečíst z grafu*: vložte snímek grafu
+  (Ctrl+V) nebo soubor, klikněte na svislé ose na dvě místa se známou hodnotou
+  a napište je, pak u každé skupiny klikněte na průměr a na konec chybové
+  úsečky (průměr + SD). Napište, kde v článku graf je (např. *Obr. 2,
+  str. 5*), a pro koho skupiny jsou. Obrázek se nikam neukládá – uloží se
+  jen čísla, místo v článku a body osy. Norma je označená **odečteno
+  z grafu**: hodnota je přibližná.
+
+Návrh jde do Norem ke schválení jako každý jiný: zdrojem je článek, věta
+z článku (u grafu místo v článku) je v *jak norma vznikla*. Rozhoduje, kdo za
+skupinu odpovídá; kdo rozhoduje, vidí u návrhu, odkud hodnota je. Navrhovat
+smí správce a metodik s nastavením testů nebo sportů (metodik s výběrem sportů
+jen pro své sporty). Jde to i vnějším vchodem.
+
 ## Přenos a převod
 
 - Normy se přenášejí s katalogem i s návrhy a historií – podle stálého
@@ -145,4 +171,6 @@ a abstrakty článků – nic o sportovcích.
 ## Co zatím není
 
 - Pásmo v grafu je jen průměr ± SD; norma jen s percentily pásmo nekreslí.
+- Odečet z grafu umí svislou lineární osu (sloupce, body s chybovými úsečkami).
+  Krabicové grafy a logaritmickou osu ne – tam hodnoty opište z textu ručně.
 - Pravidla nemají podmínku „percentil vůči normě“ (jen z-skóre).

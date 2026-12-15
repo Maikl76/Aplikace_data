@@ -1,0 +1,68 @@
+{% load ui %}
+{# Články → článek → Normy z článku: hodnoty skupin z textu a tabulek (AI) a odečet z grafu (apps/evidence/norm_views.py). #}
+<section class="card p-5 mt-5 max-w-4xl" id="normy-z-clanku" data-normy-z-clanku>
+  <h2 class="card-title">Normy z článku</h2>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Norma je průměr ± SD nebo percentily skupiny sportovců. O postavení hodnoty rozhoduje až po vlastních datech
+    pracoviště. Hodnoty z textu a z tabulek vypíše AI při zpracování článku (věta nebo řádek tabulky je ověřený v textu článku); hodnoty, které jsou
+    jen v grafu, odečtete klikáním. Zkontrolujte ukazatel a podmínky platnosti a dejte <em>Navrhnout normu</em> – návrh jde do Norem ke schválení.</p>
+  {% if not may_norms %}
+    <p class="text-sm text-muted mt-3">Normy z článku navrhuje správce nebo metodik s nastavením testů nebo sportů.</p>
+  {% else %}
+    {% for c in norm_candidates %}
+      <details class="mt-3 rounded-lg border p-3" id="norma-{{ c.index }}" data-norma-z-clanku{% if not c.norm %} open{% endif %}>
+        <summary class="cursor-pointer text-sm">
+          <strong>{{ c.item.velicina|default:"veličina" }}</strong>
+          {% if c.item.prumer is not None %}průměr&nbsp;{{ c.item.prumer }}{% if c.item.sd is not None %}&nbsp;±&nbsp;{{ c.item.sd }}{% endif %}{% endif %}{% if c.item.percentily %}{% if c.item.prumer is not None %} · {% endif %}percentily{% endif %}{% if c.item.jednotka %}&nbsp;{{ c.item.jednotka }}{% endif %}
+          {% if c.item.skupina %}<span class="text-xs text-muted">– {{ c.item.skupina }}</span>{% endif %}
+          <span class="badge">{% if c.origin == "tabulka" %}z tabulky{% else %}z textu{% endif %}</span>
+          {% if c.norm %}<span class="badge badge-good">návrh uložen</span>{% endif %}
+        </summary>
+        <div class="text-xs text-muted mt-2">„{{ c.item.citace }}“</div>
+        {% if c.norm %}
+          <p class="text-sm mt-2">Norma <a class="link" href="{% url 'norm_metric' c.norm.metric_id %}">{{ c.norm.metric.name }} – {{ c.norm.scope_label }}</a>
+            ({{ c.norm.get_status_display }}).</p>
+        {% else %}
+          <form method="post" action="{% url 'article_norm' article.pk %}" class="mt-3">{% csrf_token %}
+            <input type="hidden" name="polozka" value="{{ c.index }}">
+            <div class="grid sm:grid-cols-3 gap-3">
+              <label class="block sm:col-span-2"><span class="text-xs text-2">Ukazatel v katalogu</span>
+                <select name="metric" class="input mt-1" required><option value="">vyberte ukazatel</option>{% for m in norm_metrics %}<option value="{{ m.pk }}"{% if c.data.metric == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}</select></label>
+              <label class="block"><span class="text-xs text-2">Sport / zaměření</span>
+                <select name="sport" class="input mt-1"><option value="">všechna (obecná norma)</option>{% for s in norm_sports %}<option value="{{ s.pk }}"{% if c.data.sport == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+              <label class="block"><span class="text-xs text-2">Pohlaví</span>
+                <select name="sex" class="input mt-1">{% for value, label in norm_sexes %}<option value="{{ value }}"{% if c.data.sex == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label class="block"><span class="text-xs text-2">Úroveň</span>
+                <select name="level" class="input mt-1"><option value="">všechny úrovně</option>{% for value, label in norm_levels %}<option value="{{ value }}"{% if c.data.level == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label class="block"><span class="text-xs text-2">Počet ve skupině (n)</span>
+                <input name="sample_size" value="{{ c.data.sample_size }}" inputmode="numeric" class="input mt-1"></label>
+              <label class="block"><span class="text-xs text-2">Věk od – do</span>
+                <span class="flex gap-2 mt-1"><input name="age_min" value="{{ c.data.age_min }}" inputmode="numeric" class="input" aria-label="Věk od"><input name="age_max" value="{{ c.data.age_max }}" inputmode="numeric" class="input" aria-label="Věk do"></span></label>
+              <label class="block"><span class="text-xs text-2">Hmotnost od – do (kg)</span>
+                <span class="flex gap-2 mt-1"><input name="mass_min" value="{{ c.data.mass_min }}" inputmode="decimal" class="input" aria-label="Hmotnost od"><input name="mass_max" value="{{ c.data.mass_max }}" inputmode="decimal" class="input" aria-label="Hmotnost do"></span></label>
+              <label class="block"><span class="text-xs text-2">Průměr ± SD</span>
+                <span class="flex gap-2 mt-1"><input name="mean" value="{{ c.data.mean }}" inputmode="decimal" class="input" aria-label="Průměr"><input name="sd" value="{{ c.data.sd }}" inputmode="decimal" class="input" aria-label="SD"></span></label>
+            </div>
+            <details class="mt-2 text-sm"{% if c.item.percentily %} open{% endif %}><summary class="cursor-pointer link">Percentily</summary>
+              <div class="flex flex-wrap gap-2 mt-2">{% for p, value in c.percentiles %}<label class="block"><span class="text-xs text-2">P{{ p }}</span><input name="p{{ p }}" value="{{ value }}" inputmode="decimal" class="input mt-1" style="width: 5.5rem"></label>{% endfor %}</div>
+            </details>
+            <div class="flex flex-wrap items-center gap-2 mt-3">
+              <button class="btn btn-primary btn-sm">{% icon "plus" %}Navrhnout normu</button>
+              <span class="text-xs text-muted">Zdroj normy bude tento článek; věta z článku se uloží k normě.</span>
+            </div>
+          </form>
+        {% endif %}
+      </details>
+    {% empty %}
+      <p class="text-sm mt-3">{% if basis %}AI v {% if basis_whole %}celém textu článku{% else %}abstraktu{% endif %} hodnoty skupin, které by mohly být normou, nenašla.{% else %}Hodnoty skupin vypíše AI při <em>Uložit a zpracovat pomocí AI</em> – nejlépe s nahraným PDF.{% endif %}
+        Když jsou jen v grafu, odečtěte je.</p>
+    {% endfor %}
+    <div class="flex flex-wrap items-center gap-2 mt-4">
+      <a class="btn btn-sm" href="{% url 'article_graph' article.pk %}" data-odecist-z-grafu>{% icon "chart" %}Odečíst z grafu</a>
+      <span class="text-xs text-muted">Pro hodnoty, které článek ukazuje jen v grafu (sloupce s chybovými úsečkami).</span>
+    </div>
+    {% if graph_norms %}
+      <div class="text-xs text-2 mt-3">Odečteno z grafu</div>
+      <ul class="text-sm mt-1 space-y-0.5">{% for n in graph_norms %}<li><a class="link" href="{% url 'norm_metric' n.metric_id %}">{{ n.metric.name }} – {{ n.scope_label }}</a>: {{ n.values_text }} <span class="badge">odečteno z grafu</span> ({{ n.get_status_display }})</li>{% endfor %}</ul>
+    {% endif %}
+  {% endif %}
+</section>

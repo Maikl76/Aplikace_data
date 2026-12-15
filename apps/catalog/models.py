@@ -488,6 +488,10 @@ class ReviewedMixin:
 
 
 PERCENTILE_KEYS = ("5", "10", "25", "50", "75", "90", "95")
+# Norma z článku v knihovně (Články → Normy z článku): odkud hodnota v článku je
+# (Norm.ai["z_clanku"]); z grafu je přibližná – odečetl ji člověk klikáním.
+ARTICLE_ORIGINS = {"text": "z textu článku", "tabulka": "z tabulky článku",
+                   "graf": "odečteno z grafu"}
 
 
 class Norm(GroupScope, ReviewedMixin, CatalogModel):
@@ -585,6 +589,16 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     @property
     def has_mass(self) -> bool:
         return self.mass_min is not None or self.mass_max is not None
+
+    @property
+    def article_origin(self) -> str:
+        """„z textu článku“, „z tabulky článku“, „odečteno z grafu“ – nebo "" (jiný původ)."""
+        origin = self.ai.get("z_clanku") if isinstance(self.ai, dict) else None
+        return ARTICLE_ORIGINS.get(origin, "")
+
+    @property
+    def from_graph(self) -> bool:
+        return isinstance(self.ai, dict) and self.ai.get("z_clanku") == "graf"
 
     @property
     def mass_label(self) -> str:

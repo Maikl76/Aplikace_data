@@ -307,7 +307,7 @@
               <div class="text-xs text-muted">„{{ r.citace }}“</div></li>
           {% endfor %}
         </ul>
-        <p class="text-xs text-muted mt-1">Návrhy MDC a norem z nich vzniknou v <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a> (Doplnit návrhy z knihovny) nebo u ukazatele (Navrhnout z literatury).</p>
+        <p class="text-xs text-muted mt-1">Normu z referenční hodnoty navrhnete níže v části <a class="link" href="#normy-z-clanku">Normy z článku</a>; MDC u ukazatele (Navrhnout z literatury) nebo v <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a> (Doplnit návrhy z knihovny).</p>
       {% endif %}
       {% if basis.zahozeno %}
         <details class="text-xs mt-2"><summary class="cursor-pointer">Zahozeno kontrolou: {{ basis.zahozeno|length }}</summary>
@@ -397,5 +397,6 @@
     </div>
   </div>
 </section>
+{% include "evidence/_article_norms.html" %}
 {% endif %}
 {% endblock %}
