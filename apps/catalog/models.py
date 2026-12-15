@@ -520,6 +520,9 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
                              choices=Subject.Level.choices,
                              help_text="Prázdné = všechny úrovně. Vyplněná norma platí jen "
                                        "pro sportovce s touž úrovní.")
+    mass_min = models.FloatField("hmotnost od (kg)", null=True, blank=True,
+                                 help_text="Hmotnost sportovce v den měření.")
+    mass_max = models.FloatField("hmotnost do (kg)", null=True, blank=True)
 
     # Kvalifikátory – norma pro 210°/s je jiná než pro 300°/s a norma pro
     # dominantní stranu se nesmí použít na druhou.
@@ -570,6 +573,54 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     replaced_by = models.ForeignKey("self", verbose_name="nahrazena normou",
                                     on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="+")
+
+    # Podmínky platnosti normy = kritéria skupiny (GroupScope) a navíc hmotnost
+    # sportovce v den měření (MDC a SWC skupiny hmotnost nemají).
+    SCOPE_FIELDS = GroupScope.SCOPE_FIELDS + ("mass_min", "mass_max")
+
+    @property
+    def specificity(self) -> int:
+        return super().specificity + bool(self.mass_min is not None or self.mass_max is not None)
+
+    @property
+    def has_mass(self) -> bool:
+        return self.mass_min is not None or self.mass_max is not None
+
+    @property
+    def mass_label(self) -> str:
+        def kg(value):
+            return f"{value:g}".replace(".", ",")
+
+        if self.mass_min is not None and self.mass_max is not None:
+            return f"hmotnost {kg(self.mass_min)}–{kg(self.mass_max)} kg"
+        if self.mass_min is not None:
+            return f"hmotnost od {kg(self.mass_min)} kg"
+        if self.mass_max is not None:
+            return f"hmotnost do {kg(self.mass_max)} kg"
+        return ""
+
+    @property
+    def scope_label(self) -> str:
+        label = super().scope_label
+        if not self.has_mass:
+            return label
+        return self.mass_label if label == self.GENERAL_LABEL else f"{label} · {self.mass_label}"
+
+    def matches(self, subject, *, mass=None, **where) -> bool:
+        """
+        Sedí norma na sportovce a měření? Navíc proti kritériím skupiny hmotnost v den
+        měření: norma s hmotností se nepoužije na sportovce, jehož hmotnost ten den
+        neznáme (jako norma pro juniory na neznámý věk).
+        """
+        if not super().matches(subject, **where):
+            return False
+        if not self.has_mass:
+            return True
+        if mass is None:
+            return False
+        if self.mass_min is not None and mass < self.mass_min:
+            return False
+        return not (self.mass_max is not None and mass > self.mass_max)
 
     class Meta:
         verbose_name = "norma"

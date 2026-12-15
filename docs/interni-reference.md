@@ -7,10 +7,12 @@ má přitom vlastní měření stovek sportovců – a právě z nich vznikají
 **interní referenční hodnoty**: pásmo P25–P75 a medián pro skupinu
 sportovců stejného sportu, pohlaví a věku (podle pravidel sportu i úrovně).
 
-Je to orientace laboratoře, ne norma: nemá zdroj a nejde citovat. Vidí ji
-laboratoř – na kartě sportovce a v týmovém přehledu. **Do zprávy sama
-nejde**: jen tam, kde to metodik ve skladbě zprávy výslovně zapne (viz
-*Kde se ukazuje*).
+Nemá zdroj a nejde citovat jako norma z literatury, ale **o postavení hodnoty
+rozhoduje jako první** (docs/postaveni.md): vlastní data → norma → cílové
+pásmo metodika. Ve zprávě se proto ukáže sama – v tabulce výsledků (sloupec
+*Srovnání*) i v části *Co to znamená pro váš sport* – kdykoli má skupina
+sportovce aspoň minimum sportovců; jinak rozhodne norma. V laboratoři ji
+vidíte i na kartě sportovce a v týmovém přehledu.
 
 ## Co se počítá
 

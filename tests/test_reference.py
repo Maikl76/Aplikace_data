@@ -99,7 +99,7 @@ def test_pasmo_podle_skupiny_souhlasu_a_minima(lab):
     assert reference.ReferenceIndex(org).band_for(women[1], metric, Q) is None
 
 
-def test_pasmo_jen_v_laboratori_ne_v_portalu_ani_ve_zprave(lab):
+def test_pasmo_v_laboratori_a_ve_zprave_ne_v_portalu(lab):
     org, _, battery, women = lab
     lab_user, client = _user(org, Role.LAB, "laborant")
     best = women[8]                                                   # 28 cm → nad P75
@@ -118,11 +118,13 @@ def test_pasmo_jen_v_laboratori_ne_v_portalu_ani_ve_zprave(lab):
     portal = athlete_client.get(reverse("portal_subject", args=[best.pk])).content.decode()
     assert portal and "interní" not in portal.lower()
 
-    # zpráva (šablona i text) o interní referenci mlčí
+    # ve zprávě vlastní data rozhodují první (docs/postaveni.md) – srovnání se sportovci
+    # pracoviště místo normy, bez laboratorního slova „interní“
     session = TestSession.objects.get(subject=best)
     report = report_services.build_draft(session, user=lab_user, audience=Audience.ATHLETE)
     html = report_services.render_html(report).lower()
-    assert "interní" not in html and "p25" not in html
+    assert "p25–p75 22,0–26,0" in html and "nad p75 · sportovci pracoviště (n = 9)" in html
+    assert "interní" not in html
     assert "interní" not in (report.summary or "").lower()
 
 

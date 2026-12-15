@@ -39,7 +39,11 @@ def _demand(data, ability, importance, metrics, *, status=ACTIVE, why="", target
 
 
 def _profile(data):
-    """Florbal: síla rozhoduje (pod normou), výbušnost důležitá (nad), stisk s cílovým pásmem."""
+    """
+    Florbal: síla rozhoduje (pod normou), výbušnost důležitá (nad), stisk s cílovým pásmem.
+    Stisk normu nemá – pásmo metodika rozhoduje až po vlastních datech a normě.
+    """
+    Norm.objects.filter(metric__code="grip_strength").delete()
     _demand(data, "max-sila", KEY, ["imtp_peak_force"],
             why="Síla nohou je základ pro souboje a rychlé změny směru.")
     _demand(data, "vybusna-sila", IMPORTANT, ["cmj_height"])
@@ -95,8 +99,8 @@ def test_postaveni_schopnosti_priority_a_zaver(lab):  # noqa: F811
     assert sila["standing"] == "rezerva" and vybusnost["standing"] == "silna"
     assert sila["indicators"][0]["words"] == "pod úrovní srovnávací skupiny"
     assert "norma:" in sila["indicators"][0]["basis"]
-    # stisk 41 kg je nad normou, ale rozhoduje cílové pásmo nároku (45–55)
-    assert stisk["standing"] == "rezerva"
+    # stisk 41 kg: vlastní data ani norma nejsou – rozhoduje cílové pásmo nároku (45–55)
+    assert stisk["standing"] == "rezerva" and stisk["indicators"][0]["kind"] == "pasmo"
     assert stisk["indicators"][0]["words"] == "pod cílovým pásmem (45,0–55,0 kg)"
     assert vytrvalost["standing"] == "nemereno" and vytrvalost["not_measured"]
     # priority: rezervy podle důležitosti (rozhodující síla před doplňkovým stiskem)
@@ -152,16 +156,16 @@ def test_bez_normy_a_pasma_postaveni_posoudit_nejde(lab):  # noqa: F811
     assert "Silné stránky" not in html
 
 
-def test_skupina_pracoviste_jen_kdyz_ji_metodik_zapne(lab):  # noqa: F811
+def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     """
-    Interní reference není norma a do zprávy sama nejde. Kde chybí cílové pásmo i norma,
-    porovná se hodnota se sportovci pracoviště jen s volbou „skupina“ u části zprávy.
+    Pořadí rozhodování (docs/postaveni.md): vlastní data pracoviště → norma → cílové pásmo.
+    Vlastní data rozhodnou sama, bez volby ve skladbě zprávy – když je pracoviště má zapnutá
+    a skupina má aspoň minimum sportovců.
     """
     from apps.catalog.models import BatteryItem, Protocol, TestBattery
     from apps.subjects.models import Sex, Subject
     from tests.test_zpravy_nove_bloky import DAY2, zmer
 
-    Norm.objects.all().delete()
     battery = TestBattery.objects.create(organization=lab["org"], sport=lab["sport"])
     BatteryItem.objects.create(battery=battery, protocol=Protocol.objects.get(code="cmj"), order=1)
     for i in range(8):                                  # skupina: výskok 36 … 43 cm
@@ -170,27 +174,47 @@ def test_skupina_pracoviste_jen_kdyz_ji_metodik_zapne(lab):  # noqa: F811
         zmer(other, DAY2, "cmj", "cmj_height", [36.0 + i])
         Consent.objects.create(subject=other, scope=Consent.Scope.RESEARCH,
                                granted_on=date(2026, 1, 1))
-    _demand(lab, "vybusna-sila", KEY, ["cmj_height"])
+    _demand(lab, "vybusna-sila", KEY, ["cmj_height"], targets={"cmj_height": (30, 34)})
     report = _report(lab)                               # sportovkyně: 34,2 cm
-    assert not sport_profile.uses_group(blocks.composition_of(report))
-    profile = services.report_context(report)["sport_profile"]
-    assert profile["abilities"][0]["standing"] == "nelze"
-    assert "skupiny pracoviště" not in services.render_html(report)
-
-    report.composition = [
-        {**e, "volby": {**e["volby"], "skupina": True}} if e["blok"] == "naroky" else e
-        for e in blocks.composition_of(report)]
-    report.save()
+    # norma (30 ± 4) by řekla „nad“, pásmo metodika „nad“ – vlastní data rozhodnou první
     row = services.report_context(report)["sport_profile"]["abilities"][0]
     assert row["standing"] == "rezerva"
-    assert row["indicators"][0]["words"] == "pod úrovní skupiny pracoviště"
-    assert row["indicators"][0]["basis"].startswith("sportovci pracoviště: Florbal · ženy")
+    indicator = row["indicators"][0]
+    assert (indicator["kind"], indicator["words"]) == ("vlastni_data",
+                                                       "pod úrovní skupiny pracoviště")
+    assert indicator["basis"].startswith("sportovci pracoviště: Florbal · ženy")
     # skupina: osm sportovkyň se souhlasem (měřená sportovkyně souhlas s výzkumem nemá)
-    assert "n = 8" in row["indicators"][0]["basis"]
-    assert "pod úrovní skupiny pracoviště" in services.render_html(report)
-    # model dostane totéž co zpráva
+    assert "n = 8" in indicator["basis"]
+    html = services.render_html(report)
+    assert "pod úrovní skupiny pracoviště" in html and "data-vlastni-data" in html
+    # tabulka výsledků: srovnání s vlastními daty místo normy, norma se neuvádí ve zdrojích
+    cmj = next(r for b in services.report_context(report)["results"] for r in b["rows"]
+               if r["metric"].code == "cmj_height")
+    assert cmj["own"].n == 8 and cmj["own_pos"] == "pod P25" and cmj["norm_ref"] is None
+    # model dostane totéž co zpráva – i to, podle čeho se rozhodlo
     _, data = narrative.report_facts(report)
     assert data["profil_sportu"]["schopnosti"][0]["postaveni"] == "rezerva"
+    fact = next(m for m in data["klicove_metriky"] if m["metrika"] == "Výška výskoku (CMJ)")
+    assert fact["postaveni_podle"] == "vlastní data"
+    assert fact["vuci_vlastnim_datum"] == "pod P25 skupiny sportovců pracoviště"
+    assert "postaveni_podle" in prompts.system_prompt(report.session, report.audience)
+
+    # bez vlastních dat rozhoduje norma (30 ± 4 → nad), bez normy pásmo metodika
+    lab["org"].reference_enabled = False
+    lab["org"].save()
+
+    def judged():
+        fresh = type(report).objects.get(pk=report.pk)
+        return services.report_context(fresh)["sport_profile"]["abilities"][0]["indicators"][0]
+
+    assert (judged()["kind"], judged()["standing"]) == ("norma", "nad")
+    Norm.objects.filter(metric__code="cmj_height").delete()
+    assert (judged()["kind"], judged()["standing"]) == ("pasmo", "nad")
+    DemandIndicator.objects.filter(metric__code="cmj_height").update(target_low=None,
+                                                                     target_high=None)
+    indicator = judged()
+    assert indicator["standing"] == "nelze" and indicator["kind"] == ""
+    assert "chybí vlastní data, norma i cílové pásmo" in indicator["words"]
 
 
 # --- směr tréninku jen ze schválených poznatků ---------------------------------------

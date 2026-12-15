@@ -83,6 +83,7 @@ DOC_TARGETS = {
     "naroky-sportu.md": ("naroky", "poznatky"),
     "hodnoceni-sportu.md": ("hodnoceni", "naroky"),
     "odpovednosti.md": ("odpovednosti", "druhy"),
+    "postaveni.md": ("reference", "normy"),
     "baterie.md": ("metodika", "testy"),
     "import-vald.md": ("import",),
     "novy-pristroj.md": ("import",),

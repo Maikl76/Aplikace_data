@@ -77,8 +77,7 @@ def build(session, findings, citations, *, audience=None, composition=None,
     # souhrnu zpráv jiných sportů se nemění)
     from . import sport_profile
 
-    if profile := sport_profile.build(session, hidden=adjust.hidden_metrics(adjustments),
-                                      group=sport_profile.uses_group(composition)):
+    if profile := sport_profile.build(session, hidden=adjust.hidden_metrics(adjustments)):
         from . import prompts
 
         facts["profil_sportu"] = sport_profile.facts(profile,
@@ -335,7 +334,7 @@ def _key_metrics(session) -> list[dict]:
     current = queries.session_metric_values(session)
     previous = queries.previous_session_values(session)
     series = _series_of_day(session)
-    norms = NormIndex()
+    norms = NormIndex(own_data=session.organization)
 
     out = []
     for key, entry in sorted(current.items(), key=lambda kv: kv[1]["metric"].name):
@@ -395,6 +394,19 @@ def _key_metrics(session) -> list[dict]:
                 item["percentily_zdroj"] = pct.short_source
                 if not pct.is_general:
                     item["percentily_plati_pro"] = pct.scope_label
+        # pořadí rozhodování (docs/postaveni.md): vlastní data pracoviště mají přednost
+        qualifiers = {"side": entry["side"], "mode": entry.get("mode", ""),
+                      "speed": entry.get("speed"), "segment": entry.get("segment", "")}
+        band = (norms.own.band_for(session.subject, metric, qualifiers, day=session.date)
+                if norms.own is not None else None)
+        if band is not None:
+            item["vuci_vlastnim_datum"] = (f"{band.position(entry['value'])['text']} "
+                                           "skupiny sportovců pracoviště")
+            item["vlastni_data_pasmo"] = f"P25–P75 {band.range_txt} {metric.unit}".strip()
+            item["vlastni_data_skupina"] = f"{band.group_text}, n = {band.n}"
+            item["postaveni_podle"] = "vlastní data"
+        elif "vuci_norme" in item or "postaveni_v_percentilech" in item:
+            item["postaveni_podle"] = "norma"
 
         out.append(item)
         if len(out) >= MAX_METRICS:

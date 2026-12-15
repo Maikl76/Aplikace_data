@@ -12,11 +12,13 @@ Zpráva z ní spočítá:
 Normy fungují stejně jako MDC a SWC (*docs/mdc-a-swc.md*): stejná kritéria
 skupiny, stejné rozhodování, návrhy, historie a návrh z literatury.
 
-## Pro koho norma platí
+## Podmínky platnosti – pro koho norma platí
 
-Kritéria skupiny (prázdné = bez omezení):
+Za jakých podmínek norma platí (prázdné = bez omezení):
 
 - sport nebo zaměření, pohlaví, věk od–do (věk v den měření), úroveň,
+- hmotnost od–do v kg (hmotnost v den měření – tělesná hmotnost zvážená ten
+  den; bez vážení ten den se norma s hmotností nepoužije),
 - strana, režim a rychlost (izokinetika),
 - test (přístroj) – norma změřená jiným přístrojem nebo výpočtem nemusí být
   srovnatelná (výška výskoku z doby letu a z impulzu síly se systematicky
@@ -25,8 +27,11 @@ Kritéria skupiny (prázdné = bez omezení):
 **Pro sportovce platí nejkonkrétnější platná norma, která na něj sedí.**
 Vyplněné kritérium platí jen tam, kde sedí: norma pro národní úroveň se
 nepoužije na rekreačního sportovce ani na sportovce bez úrovně, norma pro
-juniory ne na sportovce, jehož věk neznáme. Ze stejně konkrétních platí
-novější.
+juniory ne na sportovce, jehož věk neznáme, a norma s hmotností ne na
+sportovce, který se ten den nevážil. Ze stejně konkrétních platí novější.
+
+O postavení hodnoty rozhoduje norma až po vlastních datech pracoviště
+(docs/postaveni.md): vlastní data → norma → cílové pásmo.
 
 **Každé srovnání bere nejkonkrétnější normu, která pro ně má hodnoty:**
 z-skóre (a pásmo v grafu, pravidla, genetická zpráva) normu s průměrem ± SD,
@@ -61,7 +66,7 @@ návrh)“). Laborant normy jen čte.
 
 ## Jedna platná norma pro skupinu
 
-- **Nová norma**: formulář v pěti částech (ukazatel, pro koho platí, hodnoty,
+- **Nová norma**: formulář v pěti částech (ukazatel, podmínky platnosti, hodnoty,
   zdroj, poznámka). „Uložit a platí“ ji použije u skupiny, za kterou
   odpovídáte; „Uložit jako návrh“ ji nechá k rozhodnutí.
 - **Návrh** nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá.

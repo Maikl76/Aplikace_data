@@ -178,8 +178,8 @@ def test_retez_pro_sport(lab):
     assert data["pending"] == {"normy": 1, "mdc": 1, "pravidla": 0}
     # další krok: první nevyřešené postavení podle důležitosti schopnosti
     assert data["next"]["step"] == "postaveni"
-    assert data["next"]["text"] == ("Doplňte postavení (normu nebo cílové pásmo) u ukazatele "
-                                    "Síla stisku (Síla stisku, doplňková).")
+    assert data["next"]["text"] == ("Doplňte postavení (vlastní data, normu nebo cílové pásmo) "
+                                    "u ukazatele Síla stisku (Síla stisku, doplňková).")
 
 
 def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):

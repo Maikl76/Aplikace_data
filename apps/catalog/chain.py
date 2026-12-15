@@ -5,15 +5,16 @@ Hodnocení sportu – jak spolu souvisí nastavení metodiky pro jeden sport
 Zpráva o naměřené hodnotě odpovídá na pět otázek; na každou jedna část metodiky:
 
 1. **Nároky sportu** – záleží na tom v tomto sportu? (schopnost, důležitost, ukazatele)
-2. **Postavení** – je to hodně, nebo málo? Cílové pásmo z nároků, jinak norma, která
-   na sportovce sedí. Interní reference (sportovci pracoviště) je jen srovnání se
-   skupinou – do zprávy jde, když ji metodik ve skladbě zprávy zapne.
+2. **Postavení** – je to hodně, nebo málo? V pořadí rozhodování (docs/postaveni.md):
+   vlastní data (sportovci pracoviště ve stejné skupině), pak norma, která na sportovce
+   sedí, a nakonec cílové pásmo z nároků (hranice metodika).
 3. **Změna** – je skutečná? MDC; prakticky významná: SWC.
 4. **Pravidla** – má zpráva na něco upozornit? Nález a doporučení u hranice.
 5. **Poznatky** – proč a co s tím? Věta pro sportovce a trenéra.
 
 Části na sobě závisejí: pravidlo na změnu bez MDC nesedne, pravidlo na z-skóre bez
-normy s průměrem a SD také ne, nárok bez pásma i normy skončí „nelze posoudit“.
+normy s průměrem a SD také ne, ukazatel bez vlastních dat, normy i pásma skončí
+„nelze posoudit“.
 
 **Genetika** je kontext: nemění normy, MDC ani postavení. Se schopností ji spojují
 společné ukazatele genetické oblasti (genetics.Domain.metrics) – nic se nevyplňuje
@@ -86,6 +87,12 @@ class Cell:
     @property
     def label(self) -> str:
         return STATE_LABELS.get(self.state, self.state)
+
+
+def _groups(count: int) -> str:
+    from apps.reports.narrative import plural
+
+    return f"{count} {plural(count, 'skupina', 'skupiny', 'skupin')}"
 
 
 def link(name: str, *args, sport=None, anchor: str = "", **params) -> str:
@@ -245,35 +252,48 @@ class _Context:
                 "change": change, "rules": self.rules(metric, change, position)}
 
     def position(self, metric, indicator) -> Cell:
+        """
+        Postavení v pořadí rozhodování: vlastní data → norma → cílové pásmo. Hlavní text je
+        první opora, která platí; „jinak …“ říká, na co se padá u sportovce, na kterého
+        první opora nesedí (skupina pracoviště nebo norma jen pro část sportovců).
+        """
         sport = self.sport
         url = link("norm_metric", metric.pk, sport=sport)
-        if indicator is not None and indicator.has_target:
-            return Cell(OK, f"cílové pásmo {indicator.target_label}",
-                        detail=indicator.target_source, url=link("sport_demands", sport=sport,
-                                                                 anchor=f"narok-{indicator.demand_id}"))
         records = self.norms.get(metric.pk, [])
         active = [n for n in records if n.status == ReviewStatus.ACTIVE]
-        kind, norm = coverage(active, sport)
-        if kind in ("sport", "obecna"):
-            text = f"norma pro {sport.name}" if kind == "sport" else "obecná norma"
-            return Cell(OK, text, detail=norm.short_source, url=url)
         proposed = [n for n in records if n.status == ReviewStatus.PROPOSED]
-        if kind == "cast":
-            return Cell(PARTIAL, f"norma jen pro: {norm.scope_label}",
-                        impact=IMPACT["postaveni_cast"], url=url,
-                        detail=f"{len(proposed)} návrh čeká" if proposed else "",
-                        fill="" if proposed else "nor")
-        if proposed:
-            return Cell(PROPOSED, f"{len(proposed)} návrh normy čeká na schválení", url=url,
-                        impact=IMPACT["postaveni"])
+        kind, norm = coverage(active, sport)
         groups = self.reference.get(metric.pk, 0)
+        target = indicator is not None and indicator.has_target
+        bases = []          # (text, detail, url, platí pro všechny sportovce sportu?)
         if groups:
-            return Cell(PARTIAL, "jen interní reference (sportovci pracoviště)",
-                        detail=f"použitelných skupin: {groups} – do zprávy jen když ji ve "
-                               "skladbě zprávy zapnete; není to norma",
+            bases.append((f"vlastní data ({_groups(groups)} sportovců pracoviště)",
+                          "srovnání se sportovci pracoviště ve stejné skupině",
+                          link("reference_settings", sport=sport), False))
+        if kind in ("sport", "obecna"):
+            bases.append((f"norma pro {sport.name}" if kind == "sport" else "obecná norma",
+                          norm.short_source, url, True))
+        elif kind == "cast":
+            bases.append((f"norma jen pro: {norm.scope_label}", "", url, False))
+        if target:
+            bases.append((f"cílové pásmo {indicator.target_label}", indicator.target_source,
+                          link("sport_demands", sport=sport,
+                               anchor=f"narok-{indicator.demand_id}"), True))
+        if not bases:
+            if proposed:
+                return Cell(PROPOSED, f"{len(proposed)} návrh normy čeká na schválení", url=url,
+                            impact=IMPACT["postaveni"])
+            return Cell(MISSING, "vlastní data, norma ani cílové pásmo",
                         impact=IMPACT["postaveni"], url=url, fill="nor")
-        return Cell(MISSING, "norma ani cílové pásmo", impact=IMPACT["postaveni"], url=url,
-                    fill="nor")
+        text, detail, first_url, _ = bases[0]
+        later = [b[0] for b in bases[1:]]
+        if later:
+            detail = "jinak " + ", pak ".join(later) + (f" · {detail}" if detail else "")
+        if any(b[3] for b in bases):
+            return Cell(OK, text, detail=detail, url=first_url)
+        waiting = f"{len(proposed)} návrh normy čeká" if proposed else ""
+        return Cell(PARTIAL, text, detail=" · ".join(x for x in (detail, waiting) if x),
+                    impact=IMPACT["postaveni_cast"], url=url, fill="" if proposed else "nor")
 
     def change(self, metric) -> Cell:
         sport = self.sport
@@ -447,7 +467,8 @@ def _next_step(sport, demands, abilities, others, context) -> dict:
         return {"step": "naroky", "text": text, "url": link("sport_demands", sport=sport)}
     ordered = [(a["demand"], r) for a in abilities for r in a["rows"]] + \
               [(None, r) for r in others]
-    for step, key, verb in (("postaveni", "position", "postavení (normu nebo cílové pásmo)"),
+    for step, key, verb in (("postaveni", "position",
+                             "postavení (vlastní data, normu nebo cílové pásmo)"),
                             ("zmena", "change", "MDC")):
         for demand, row in ordered:
             cell = row[key]

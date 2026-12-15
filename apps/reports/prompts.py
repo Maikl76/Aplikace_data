@@ -61,7 +61,10 @@ zmínky o SWC praktickou významnost nehodnoť.
 15. Postavení vůči normě přebírej z polí vuci_norme a postaveni_v_percentilech, \
 jak jsou. Pole norma_plati_pro a percentily_plati_pro říkají, s jakou skupinou se \
 srovnává – můžeš to zmínit. Zdroje norem (norma_zdroj, percentily_zdroj) neuváděj, \
-zpráva je má pod tabulkou."""
+zpráva je má pod tabulkou. Pole postaveni_podle říká, podle čeho se o postavení \
+rozhoduje: „vlastní data“ = srovnání se sportovci pracoviště ve stejné skupině \
+(vuci_vlastnim_datum, vlastni_data_skupina) – má přednost před normou a piš o něm \
+jako o srovnání se sportovci laboratoře, ne jako o normě."""
 
 # Zdroje se ukazují jen ve zprávě pro lékaře (rozhodnutí pracoviště 12/2026): sportovec
 # a trenér dostanou výklad bez odkazů na studie; co studie zjistila, slouží jen jako podklad.

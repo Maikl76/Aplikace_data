@@ -489,7 +489,7 @@ def report_context(report) -> dict:
     from . import followup
 
     context["previous_recommendations"] = followup.state(session)
-    norms = NormIndex()     # jednou pro celou zprávu
+    norms = NormIndex(own_data=session.organization)    # jednou pro celou zprávu
     # ukazatele skryté v této zprávě (úpravy) – data zůstávají, jen se neukazují
     hidden = adjust.hidden_metrics(report.adjustments)
     context["hidden_metrics"] = hidden
@@ -551,8 +551,7 @@ def report_context(report) -> dict:
         context["sport_profile"] = report.snapshot.get("profil_sportu")
     else:
         context["sport_profile"] = sport_profile.for_report(report, sport_profile.build(
-            session, [r for block in context["results"] for r in block["rows"]], asymmetries,
-            group=sport_profile.uses_group(blocks.composition_of(report))))
+            session, [r for block in context["results"] for r in block["rows"]], asymmetries))
     # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – až nad hotovými daty
     context["blocks"] = blocks.instances(report, context)
     return context
@@ -968,8 +967,7 @@ def _edited_conclusion(report, raw: dict) -> dict:
         return {}
     cleaned = sport_profile.clean_parts(raw)
     profile = sport_profile.build(report.session,
-                                  hidden=adjust.hidden_metrics(report.adjustments),
-                                  group=sport_profile.uses_group(blocks.composition_of(report)))
+                                  hidden=adjust.hidden_metrics(report.adjustments))
     if profile is None or cleaned == sport_profile.clean_parts(profile["parts"]):
         return {}
     return cleaned

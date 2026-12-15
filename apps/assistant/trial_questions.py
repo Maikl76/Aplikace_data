@@ -166,6 +166,9 @@ LADICI = [
     ("Musím nejdřív založit druh testu, nebo test?",
      [F + "V jakém pořadí se nastavují testy", "Kdo za co odpovídá"]),
     ("Proč u kroku stojí čeká na?", [F + "Proč u kroku stojí „Čeká na“"]),
+    ("Má přednost norma, nebo vlastní data laboratoře?",
+     [F + "Podle čeho zpráva rozhoduje, jestli je hodnota hodně, nebo málo",
+      "Postavení – podle čeho se rozhoduje"]),
 ]
 
 # Kontrolní sada: jiné formulace – hovorově, s překlepy, bez diakritiky.

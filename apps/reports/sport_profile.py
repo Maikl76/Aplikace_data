@@ -5,11 +5,10 @@ Samotné výsledky říkají, co se naměřilo. Aby zpráva řekla, **co z toho 
 vědět, které schopnosti v daném sportu rozhodují (nároky sportu, apps.catalog.SportDemand)
 a jak si v nich sportovec stojí:
 
-1. každý ukazatel nároku se posoudí proti **cílovému pásmu** (když ho nárok má), jinak proti
-   **normě**, která pro sportovce platí; bez obojího postavení posoudit nejde. Jen když to
-   metodik u části zprávy zapne, použije se jako třetí opora **skupina pracoviště** (interní
-   reference – sportovci stejného sportu, pohlaví a věku): není to norma a do zprávy jinak
-   nejde;
+1. každý ukazatel nároku se posoudí v pořadí rozhodování (docs/postaveni.md): nejdřív
+   **vlastní data** (interní reference – sportovci pracoviště stejného sportu, pohlaví a věku,
+   má-li skupina aspoň minimum sportovců), pak **norma**, která pro sportovce platí, a nakonec
+   **cílové pásmo** nároku (hranice metodika); bez všeho postavení posoudit nejde;
 2. ze svých ukazatelů dostane schopnost verdikt: silná stránka / na úrovni / rezerva;
 3. rezervy se seřadí podle důležitosti schopnosti ve sportu – první tři jsou **priority**;
 4. k prioritám se přiloží **směr tréninku** ze schválených poznatků z článků
@@ -101,7 +100,7 @@ def _against_norm(row) -> tuple[str, str, float, str] | None:
 
 
 def _against_group(row, band) -> tuple[str, str, float, str]:
-    """Hodnota proti skupině pracoviště (interní reference, P25–P75)."""
+    """Hodnota proti skupině pracoviště (vlastní data, interní reference, P25–P75)."""
     metric, value = row["metric"], row["value"]
     group = f"sportovci pracoviště: {band.group_text}, n = {band.n}"
     spread = (band.p75 - band.p25) or abs(band.p50) or 1.0
@@ -119,50 +118,57 @@ def _against_group(row, band) -> tuple[str, str, float, str]:
     return LEVEL, "na úrovni skupiny pracoviště", 0.0, group
 
 
-class _Group:
-    """Interní reference pracoviště – načte se, až když ji některý ukazatel potřebuje."""
-
-    def __init__(self, session):
-        self.session, self._index = session, None
-
-    def band(self, row):
-        if self._index is None:
-            from apps.analytics.reference import ReferenceIndex
-
-            self._index = ReferenceIndex(self.session.organization)
-        if not self._index.enabled:
-            return None
-        return self._index.band_for(self.session.subject, row["metric"],
-                                    row.get("qualifiers") or {}, day=self.session.date)
+# podle čeho se o postavení rozhodlo (pořadí rozhodování, docs/postaveni.md)
+OWN, NORM, TARGET = "vlastni_data", "norma", "pasmo"
+BASIS_LABELS = {OWN: "vlastní data", NORM: "norma", TARGET: "cílové pásmo"}
+NO_BASIS_WORDS = "postavení nelze posoudit – chybí vlastní data, norma i cílové pásmo"
 
 
-def _indicator(row, demand_indicator, group=None) -> dict:
+def judge(row, indicator=None) -> dict:
+    """
+    Postavení hodnoty řádku výsledků v pořadí rozhodování: 1. vlastní data (pásmo skupiny
+    pracoviště v řádku, ``row["own"]``), 2. norma, 3. cílové pásmo nároku (``indicator``).
+    Ukazatel bez žádoucího směru posoudí jen cílové pásmo – vlastní data i norma řeknou
+    jen „nad“ a „pod“, ne „lépe“ a „hůř“.
+    """
+    unknown = None
+    candidates = []
+    if row.get("own") is not None:
+        candidates.append((OWN, lambda: _against_group(row, row["own"])))
+    candidates.append((NORM, lambda: _against_norm(row)))
+    if indicator is not None and indicator.has_target:
+        def target():
+            standing, words, distance = _against_target(row["value"], row["metric"], indicator)
+            return (standing, words, distance,
+                    f"zdroj pásma: {indicator.target_source}" if indicator.target_source else "")
+        candidates.append((TARGET, target))
+    for kind, compute in candidates:
+        found = compute()
+        if found is None:
+            continue
+        standing, words, distance, basis = found
+        result = {"standing": standing, "words": words,
+                  "distance": round(min(distance, 5.0), 3), "basis": basis, "kind": kind,
+                  # odkud je pásmo, se ukáže jen lékaři (jako ostatní zdroje)
+                  "basis_is_source": kind == TARGET}
+        if standing != UNKNOWN:
+            return result
+        unknown = unknown or result
+    return unknown or {"standing": UNKNOWN, "words": NO_BASIS_WORDS, "distance": 0.0,
+                       "basis": "", "kind": "", "basis_is_source": False}
+
+
+def _indicator(row, demand_indicator) -> dict:
     metric = row["metric"]
     out = {
         "name": metric.name + (f" ({row['label']})" if row.get("label") else ""),
         "metric": metric.code,
         "value_txt": row["value_txt"], "unit": _unit(metric).strip(),
-        "standing": UNKNOWN, "words": "postavení nelze posoudit – chybí norma nebo cílové pásmo",
-        "basis": "", "distance": 0.0,
         "change": (f"{row['delta_txt']}{_unit(metric)} proti minulému měření – {row['verdict']}"
                    if row.get("delta_txt") and row.get("verdict") else ""),
         "change_kind": row.get("verdict_kind") or "",
-        "basis_is_source": False,
     }
-    if demand_indicator.has_target:
-        standing, words, distance = _against_target(row["value"], metric, demand_indicator)
-        # pásmo je už ve slovním postavení; odkud je, se ukáže jen lékaři (jako ostatní zdroje)
-        out.update(standing=standing, words=words, distance=round(distance, 3),
-                   basis=(f"zdroj pásma: {demand_indicator.target_source}"
-                          if demand_indicator.target_source else ""),
-                   basis_is_source=True)
-    elif (found := _against_norm(row)) is not None:
-        standing, words, distance, basis = found
-        out.update(standing=standing, words=words, distance=round(distance, 3), basis=basis)
-    elif group is not None and (band := group.band(row)) is not None:
-        standing, words, distance, basis = _against_group(row, band)
-        out.update(standing=standing, words=words, distance=round(min(distance, 5.0), 3),
-                   basis=basis)
+    out.update(judge(row, demand_indicator))
     return out
 
 
@@ -204,22 +210,14 @@ def _insights(sport, abilities, subject, day) -> dict:
     return out
 
 
-def uses_group(composition) -> bool:
-    """Zapnul metodik u části zprávy srovnání se skupinou pracoviště? (volba ``skupina``)"""
-    for entry in composition or []:
-        if isinstance(entry, dict) and entry.get("blok") == "naroky":
-            return bool((entry.get("volby") or {}).get("skupina"))
-    return False
-
-
-def build(session, rows=None, asymmetries=None, *, hidden=(), group=False) -> dict | None:
+def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
     """
     Profil sportovce v testovacím dni vůči platným nárokům jeho sportu – nebo None, když
     sport žádné platné nároky nemá (zpráva pak tuhle část nemá).
 
-    ``rows`` jsou řádky výsledků zprávy (results.protocol_results); bez nich se spočítají
-    (bez ukazatelů ``hidden``, které jsou v této zprávě skryté). ``group`` = kde chybí cílové
-    pásmo i norma, srovnat se skupinou pracoviště (interní reference).
+    ``rows`` jsou řádky výsledků zprávy (results.protocol_results, i s vlastními daty
+    pracoviště); bez nich se spočítají (bez ukazatelů ``hidden``, které jsou v této zprávě
+    skryté).
     """
     subject = session.subject
     if not subject.sport_id:
@@ -233,7 +231,11 @@ def build(session, rows=None, asymmetries=None, *, hidden=(), group=False) -> di
     from . import results as results_module
 
     if rows is None:
-        rows = [r for block in results_module.protocol_results(session, hidden=hidden)
+        from apps.analytics.services import NormIndex
+
+        norms = NormIndex(own_data=session.organization)
+        rows = [r for block in results_module.protocol_results(session, norms=norms,
+                                                               hidden=hidden)
                 for r in block["rows"]]
     if asymmetries is None:
         asymmetries = [a for a in results_module.asymmetries(session)
@@ -247,7 +249,6 @@ def build(session, rows=None, asymmetries=None, *, hidden=(), group=False) -> di
         seen.add(key)
         by_metric.setdefault(row["metric"].pk, []).append(row)
     insights = _insights(subject.sport, [d.ability for d in demands], subject, session.date)
-    group = _Group(session) if group else None
 
     abilities = []
     for demand in demands:
@@ -257,7 +258,7 @@ def build(session, rows=None, asymmetries=None, *, hidden=(), group=False) -> di
             measured = by_metric.get(item.metric_id, [])
             if not measured:
                 missing.append(item.metric.name)
-            indicators.extend(_indicator(row, item, group) for row in measured)
+            indicators.extend(_indicator(row, item) for row in measured)
         # posouzené ukazatele první (nejdál od úrovně), neposouzené nakonec
         indicators.sort(key=lambda i: (i["standing"] == UNKNOWN, -i["distance"]))
         sides = [f"{a['metric'].name}{' (' + a['label'] + ')' if a.get('label') else ''}: "
@@ -305,7 +306,7 @@ def build(session, rows=None, asymmetries=None, *, hidden=(), group=False) -> di
         "Hodnocené schopnosti jsou na úrovni srovnávací skupiny nebo v cílovém pásmu – "
         "výrazná silná stránka ani rezerva se v tomto měření neukázala." if assessed else
         "Postavení v jednotlivých schopnostech zatím nejde posoudit – k měřeným ukazatelům "
-        "chybí cílové pásmo i norma. Přehled ukazuje, které schopnosti "
+        "chybí vlastní data, norma i cílové pásmo. Přehled ukazuje, které schopnosti "
         f"{'sport' if subject.sport.is_sport else 'zaměření'} vyžaduje a co se měřilo.")
     return profile
 

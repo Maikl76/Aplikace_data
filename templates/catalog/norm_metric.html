@@ -47,7 +47,7 @@
   </div>
   <div class="overflow-x-auto">
     <table class="table text-sm">
-      <thead><tr><th>Pro koho</th><th>Hodnoty</th><th>Zdroj</th><th class="max-md:hidden">Sedí na</th><th class="max-md:hidden">Rozhodnutí</th>{% if may_propose %}<th></th>{% endif %}</tr></thead>
+      <thead><tr><th>Podmínky platnosti</th><th>Hodnoty</th><th>Zdroj</th><th class="max-md:hidden">Sedí na</th><th class="max-md:hidden">Rozhodnutí</th>{% if may_propose %}<th></th>{% endif %}</tr></thead>
       <tbody>
         {% for n in general %}{% include "catalog/_norm_row.html" %}{% endfor %}
         {% for n in groups %}{% include "catalog/_norm_row.html" %}{% endfor %}
@@ -121,7 +121,7 @@
   <summary class="px-4 py-3 cursor-pointer card-title">Historie ({{ history|length }})</summary>
   <div class="overflow-x-auto">
     <table class="table text-sm">
-      <thead><tr><th>Kdy</th><th>Pro koho</th><th>Hodnoty</th><th>Stav</th><th>Odůvodnění</th></tr></thead>
+      <thead><tr><th>Kdy</th><th>Podmínky platnosti</th><th>Hodnoty</th><th>Stav</th><th>Odůvodnění</th></tr></thead>
       <tbody>
         {% for n in history %}
           <tr>

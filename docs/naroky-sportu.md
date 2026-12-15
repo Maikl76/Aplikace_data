@@ -68,11 +68,10 @@ U každého ukazatele stránka říká, o co se postavení sportovce opře:
 3. bez pásma i normy **postavení posoudit nejde** – stránka to napíše
    a krok *Opora pro postavení* počítá, kolika ukazatelů se to týká.
 
-**Srovnání se sportovci pracoviště** (interní reference) se jako třetí opora
-použije jen tehdy, když ho metodik zapne ve skladbě zprávy u části *Co to
-znamená pro váš sport* (volba „srovnat se sportovci pracoviště“; jde nastavit
-i v šabloně zprávy). Interní reference není norma – nemá zdroj – a do zprávy
-proto sama nejde.
+**Pořadí rozhodování** (docs/postaveni.md): o postavení ukazatele rozhoduje
+nejdřív **srovnání se sportovci pracoviště** (vlastní data – interní reference),
+má-li skupina sportovce aspoň minimum sportovců, pak **norma** a nakonec
+**cílové pásmo** nároku. Žádná volba ve skladbě zprávy k tomu není potřeba.
 
 Cílové pásmo vyplňujte tam, kde platí pro všechny sportovce sportu (poměry
 a indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je

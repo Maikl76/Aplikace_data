@@ -92,7 +92,8 @@ def _try_context(request, sport, data) -> dict:
     return {"try_metrics": metrics, "trial": trial, "trial_error": error,
             "try_levels": Subject.Level.choices,
             "try_form": {k: request.GET.get(k, "") for k in (
-                "zk_ukazatel", "zk_hodnota", "zk_minule", "zk_pohlavi", "zk_vek", "zk_uroven")}}
+                "zk_ukazatel", "zk_hodnota", "zk_minule", "zk_pohlavi", "zk_vek", "zk_uroven",
+                "zk_hmotnost")}}
 
 
 def _fill_context(sport, user, data) -> dict:

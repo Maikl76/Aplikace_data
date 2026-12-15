@@ -237,6 +237,9 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
                 "z_txt": "",
                 "norm_pct": None,      # norma s percentily (postavení)
                 "pct_txt": "",
+                "own": None,           # vlastní data: pásmo skupiny pracoviště (rozhoduje první)
+                "own_txt": "",
+                "own_pos": "",
             }
 
             if (before := previous.get(key)) is not None:
@@ -260,6 +263,9 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
             if pct_norm is not None and (position := pct_norm.percentile_position(value)):
                 row["norm_pct"] = pct_norm
                 row["pct_txt"] = position["text"]
+            # vlastní data mají přednost: pásmo sportovců pracoviště ve stejné skupině
+            # (docs/postaveni.md) – jen u klíčových ukazatelů a jen s dost velkou skupinou
+            own_data(row, subject, session.date, norms)
 
             rows.append(row)
 
@@ -292,6 +298,19 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
     return blocks
 
 
+def own_data(row, subject, day, norms) -> None:
+    """Doplní řádku pásmo vlastních dat (interní reference), když ho pracoviště má."""
+    index = getattr(norms, "own", None)
+    if index is None:
+        return
+    band = index.band_for(subject, row["metric"], row["qualifiers"], day=day)
+    if band is None:
+        return
+    row["own"] = band
+    row["own_txt"] = f"P25–P75 {band.range_txt}"
+    row["own_pos"] = band.position(row["value"])["text"]
+
+
 def norm_sources(blocks=(), trends=()) -> list[dict]:
     """
     Normy použité ve zprávě – pod tabulkou se zdrojem a s tím, pro koho platí.
@@ -311,6 +330,9 @@ def norm_sources(blocks=(), trends=()) -> list[dict]:
 
     for block in blocks:
         for row in block["rows"]:
+            if row.get("own") is not None:     # rozhodla vlastní data – norma se neukazuje
+                row["norm_ref"] = row["pct_ref"] = None
+                continue
             row["norm_ref"] = ref(row.get("norm"), row["metric"])
             row["pct_ref"] = ref(row.get("norm_pct"), row["metric"])
     for trend in trends:

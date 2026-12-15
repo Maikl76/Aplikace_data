@@ -37,8 +37,8 @@ class Organization(TimeStampedModel):
         "sledovaná složka naposledy zkontrolována", null=True, blank=True,
         help_text="Zapisuje hlídač složky (hlidat_slozku); podle toho se pozná, že běží.")
 
-    # Interní referenční hodnoty: z vlastních měření pracoviště, jen pro
-    # orientaci laboratoře (necitovatelné, nikdy do zprávy ani do portálu).
+    # Interní referenční hodnoty (vlastní data): z vlastních měření pracoviště;
+    # o postavení hodnoty ve zprávě rozhodují jako první (docs/postaveni.md).
     class ReferenceSource(models.TextChoices):
         RESEARCH = "vyzkum", "jen sportovci s platným souhlasem s výzkumem"
         ALL = "vsichni", "všichni aktivní sportovci pracoviště"

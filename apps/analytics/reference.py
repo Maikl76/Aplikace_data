@@ -17,10 +17,10 @@ je sportovci dnes 18. Mládež do 18 let se ve výchozím nastavení s dospělý
 nemíchá: malá věková skupina dospělých se sloučí do skupiny „dospělí“, mládež
 pásmo nedostane.
 
-Je to orientace laboratoře, ne norma: nemá zdroj a nejde citovat. Ukazuje se
-v laboratoři (dlaždice a grafy na kartě sportovce, týmový přehled); do zprávy
-jde jen tam, kde to metodik ve skladbě zprávy výslovně zapne (blok Postavení ve
-skupině, profil se skupinou, srovnání v části Co to znamená pro váš sport). Z koho se počítá, určuje
+Nemá zdroj a nejde citovat jako norma, ale o postavení hodnoty rozhoduje jako
+první (docs/postaveni.md): ve zprávě srovnání v tabulce výsledků a v části Co to
+znamená pro váš sport (vlastní data → norma → cílové pásmo). V laboratoři je
+i v dlaždicích a grafech na kartě sportovce a v týmovém přehledu. Z koho se počítá, určuje
 nastavení pracoviště: výchozí jsou jen sportovci s platným souhlasem se
 sekundárním použitím pro výzkum; správce může přepnout na všechny aktivní
 sportovce, pokud to souhlasy pracoviště pokrývají.
@@ -474,10 +474,11 @@ def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> lis
                    "(pravidla sportu).", url="#pravidla", button="Pravidla", optional=True)
     else:
         use = step(4, "Použití", True,
-                   "Pásmo P25–P75 je v dlaždicích a grafech na kartě sportovce (v grafu jen tam, "
-                   "kde pro sportovce není norma s průměrem ± SD) a v týmovém přehledu. Do "
-                   "zprávy jen tam, kde to metodik ve skladbě zprávy zapne – je interní "
-                   "a necitovatelné.",
+                   "Vlastní data rozhodují o postavení hodnoty jako první – ve zprávě "
+                   "(srovnání v tabulce výsledků i v části Co to znamená pro váš sport), "
+                   "jinak norma. Pásmo P25–P75 je i v dlaždicích a grafech na kartě "
+                   "sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD) "
+                   "a v týmovém přehledu.",
                    url="#pracoviste", button="Nastavit", optional=True, admin_only=True)
     return [
         step(1, "Zdroj dat", enough, source_text, url="#pracoviste", button="Nastavit",

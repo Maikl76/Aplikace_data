@@ -5,7 +5,7 @@
 <div class="mb-5">
   <a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% else %}{% url 'norms_settings' %}{% endif %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="text-sm link">← {% if metric %}Normy – {{ metric.name }}{% else %}Normy{% endif %}</a>
   <h1 class="text-2xl font-semibold mt-1">{% if replace %}Nová verze normy pro „{{ replace.scope_label }}“{% else %}Nová norma nebo návrh{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, pro koho norma platí, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na rekreačního sportovce).
+  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, podmínky platnosti, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na rekreačního sportovce).
     {% if replace %}Uložením „Uložit a platí“ dosavadní normu nahradíte – zůstane v historii i s vaším odůvodněním.{% endif %}</p>
 </div>
 
@@ -33,7 +33,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Pro koho platí</h2><p class="text-sm text-muted">Populace ze zdroje. Co nevyplníte, norma neomezuje. Sportovec bez vyplněné úrovně na normu s úrovní nemá nárok{% if restricted %}; vybrat jde jen ze sportů, za které odpovídáte{% endif %}.</p></div>
+      <div><h2 class="card-title">Podmínky platnosti</h2><p class="text-sm text-muted">Za jakých podmínek norma platí – populace ze zdroje. Co nevyplníte, norma neomezuje. Sportovec bez vyplněné úrovně na normu s úrovní nemá nárok{% if restricted %}; vybrat jde jen ze sportů, za které odpovídáte{% endif %}.</p></div>
     </div>
     <div class="grid sm:grid-cols-3 gap-4">
       <label class="block"><span class="text-sm font-medium">Sport / zaměření</span>
@@ -46,6 +46,12 @@
         <input name="age_min" value="{{ data.age_min }}" inputmode="numeric" class="input mt-1" placeholder="např. 15"></label>
       <label class="block"><span class="text-sm font-medium">Věk do</span>
         <input name="age_max" value="{{ data.age_max }}" inputmode="numeric" class="input mt-1" placeholder="např. 18"></label>
+      <div></div>
+      <label class="block"><span class="text-sm font-medium">Hmotnost od (kg)</span>
+        <input name="mass_min" value="{{ data.mass_min }}" inputmode="decimal" class="input mt-1" placeholder="např. 60"></label>
+      <label class="block"><span class="text-sm font-medium">Hmotnost do (kg)</span>
+        <input name="mass_max" value="{{ data.mass_max }}" inputmode="decimal" class="input mt-1" placeholder="např. 75">
+        <span class="text-xs text-muted">Hmotnost v den měření; bez vážení ten den se norma nepoužije.</span></label>
       <div></div>
       <label class="block"><span class="text-sm font-medium">Strana</span>
         <select name="side" class="input mt-1"><option value="">bez ohledu na stranu</option>{% for value, label in sides %}<option value="{{ value }}" {% if data.side == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>

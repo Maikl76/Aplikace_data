@@ -66,14 +66,39 @@ class NormIndex:
     Hledání normy běželo pro každý řádek tabulky zvlášť – u zprávy přes
     sto dotazů. Tady se načtou jednou a dál se jen vybírá v paměti.
     Návrhy, nahrazené a vyřazené normy se nepoužívají.
+
+    ``own_data`` = pracoviště, jehož vlastní data (interní reference) rozhodují
+    o postavení dřív než norma (docs/postaveni.md) – jen ve zprávě a v laboratoři,
+    nikdy na vnějším vchodu (čte měření sportovců).
     """
 
-    def __init__(self):
+    def __init__(self, *, own_data=None):
         self._by_metric: dict[int, list] = defaultdict(list)
         for norm in (Norm.objects.filter(status=Norm.Status.ACTIVE)
                      .select_related("sport", "protocol")):
             self._by_metric[norm.metric_id].append(norm)
         self._thresholds = None
+        self._own_org = own_data
+        self._own = None
+        self._mass: dict = {}
+
+    def mass_on(self, subject, day):
+        """Hmotnost sportovce v den měření (jednou na sportovce a den)."""
+        key = (getattr(subject, "pk", None), day)
+        if key not in self._mass:
+            self._mass[key] = body_mass_on(subject, day)
+        return self._mass[key]
+
+    @property
+    def own(self):
+        """Vlastní data pracoviště (ReferenceIndex) – None, když je pracoviště nemá zapnutá."""
+        if self._own_org is None or not getattr(self._own_org, "reference_enabled", False):
+            return None
+        if self._own is None:
+            from .reference import ReferenceIndex
+
+            self._own = ReferenceIndex(self._own_org)
+        return self._own
 
     def for_metric(self, metric) -> list:
         return self._by_metric.get(metric.pk, [])
@@ -88,6 +113,32 @@ class NormIndex:
         return self._thresholds
 
 
+UNSET = object()
+
+
+def body_mass_on(subject, day):
+    """
+    Hmotnost sportovce v den měření – hodnota dne ukazatele tělesná hmotnost (body_mass)
+    z platných pokusů toho dne; None, když se ten den nevážil (nebo sportovec není uložený).
+    """
+    from django.utils import timezone
+
+    from apps.catalog.models import MetricDef
+
+    if getattr(subject, "pk", None) is None:
+        return None
+    day = day or timezone.localdate()
+    values = list(Measurement.objects.filter(
+        metric__code="body_mass", trial__is_valid=True,
+        trial__protocol_run__session__subject=subject,
+        trial__protocol_run__session__date=day).order_by("trial__number")
+        .values_list("value", flat=True))
+    if not values:
+        return None
+    metric = MetricDef.objects.filter(code="body_mass").order_by("pk").first()
+    return metric.day_value(values) if metric is not None else sum(values) / len(values)
+
+
 def _usable(norm, need) -> bool:
     if need == NEED_SD:
         return norm.has_sd
@@ -97,7 +148,7 @@ def _usable(norm, need) -> bool:
 
 
 def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, day=None,
-              norms=None, need=None):
+              norms=None, need=None, mass=UNSET):
     """
     Nejkonkrétnější platná norma, která na sportovce a měření sedí (věk v den
     ``day``, jinak dnes) a má hodnoty pro daný účel: ``need="sd"`` průměr ± SD
@@ -111,6 +162,10 @@ def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, d
     a norma pro juniory ne na sportovce, jehož věk neznáme. Prázdné
     kritérium = norma platí obecně. Ze stejně konkrétních platí novější
     (models.GroupScope – stejně jako u MDC a SWC).
+
+    Podmínka hmotnosti (Norm.mass_min/mass_max) se porovná s hmotností sportovce
+    v den měření – zjistí se, až když ji některá norma potřebuje; ``mass`` ji může
+    zadat přímo (smyšlený sportovec ve Zkoušce na hodnotě).
     """
     if norms is not None:
         candidates = norms.for_metric(metric)
@@ -122,8 +177,14 @@ def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, d
     for norm in candidates:
         if not _usable(norm, need):
             continue
+        weight = None
+        if getattr(norm, "has_mass", False):
+            if mass is UNSET:
+                mass = (norms.mass_on(subject, day) if norms is not None
+                        else body_mass_on(subject, day))
+            weight = mass
         if not norm.matches(subject, age=age, side=side, mode=mode, speed=speed,
-                            protocol=protocol):
+                            protocol=protocol, mass=weight):
             continue
         rank = (norm.specificity, norm.pk)
         if best is None or rank > best[0]:

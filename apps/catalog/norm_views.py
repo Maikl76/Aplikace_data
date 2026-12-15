@@ -77,8 +77,12 @@ def values_text(norm) -> str:
     return norm.values_text
 
 
-def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_max=None) -> int:
-    """Kolika aktivním sportovcům pracoviště by norma dnes sedla (sport, pohlaví, úroveň, věk)."""
+def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_max=None,
+                      mass_min=None, mass_max=None) -> int:
+    """
+    Kolika aktivním sportovcům pracoviště by norma dnes sedla (sport, pohlaví, úroveň, věk;
+    hmotnost podle posledního vážení).
+    """
     subjects = Subject.objects.for_user(user).filter(is_active=True)
     if sport is not None:
         subjects = subjects.filter(sport=sport)
@@ -86,18 +90,40 @@ def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_m
         subjects = subjects.filter(sex=sex)
     if level:
         subjects = subjects.filter(level=level)
-    if not (age_min or age_max):
+    with_mass = mass_min is not None or mass_max is not None
+    if not (age_min or age_max or with_mass):
         return subjects.count()
+    masses = _last_masses(subjects) if with_mass else {}
     count = 0
     for subject in subjects:
-        try:
-            age = subject.age_on()
-        except Exception:  # bez klíče jména nejdou číst – věk pak neznáme
-            age = None
-        if age is None or (age_min and age < age_min) or (age_max and age > age_max):
-            continue
+        if age_min or age_max:
+            try:
+                age = subject.age_on()
+            except Exception:  # bez klíče jména nejdou číst – věk pak neznáme
+                age = None
+            if age is None or (age_min and age < age_min) or (age_max and age > age_max):
+                continue
+        if with_mass:
+            mass = masses.get(subject.pk)
+            if mass is None or (mass_min is not None and mass < mass_min) or (
+                    mass_max is not None and mass > mass_max):
+                continue
         count += 1
     return count
+
+
+def _last_masses(subjects) -> dict:
+    """Poslední zvážená hmotnost sportovců: {pk sportovce: kg}."""
+    from apps.measurements.models import Measurement
+
+    out = {}
+    for subject_id, value in (Measurement.objects.filter(
+            metric__code="body_mass", trial__is_valid=True,
+            trial__protocol_run__session__subject__in=subjects)
+            .order_by("trial__protocol_run__session__date", "trial__number")
+            .values_list("trial__protocol_run__session__subject_id", "value")):
+        out[subject_id] = value
+    return out
 
 
 def _fits(user, norm) -> int | None:
@@ -106,7 +132,8 @@ def _fits(user, norm) -> int | None:
     if entrance.is_outer():                # počet sportovců je údaj z dat – jen v laboratoři
         return None
     return matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
-                             age_min=norm.age_min, age_max=norm.age_max)
+                             age_min=norm.age_min, age_max=norm.age_max,
+                             mass_min=norm.mass_min, mass_max=norm.mass_max)
 
 
 def _norms(user, metric=None):
@@ -301,9 +328,9 @@ def _post(request, metric, sport):
 
 # --- formulář: nová norma, návrh, nová verze ----------------------------------------------------
 
-FIELDS = ("metric", "sport", "sex", "age_min", "age_max", "level", "side", "mode", "speed",
-          "protocol", "mean", "sd", "sample_size", "source_citation", "source_doi", "note",
-          "article", "reason")
+FIELDS = ("metric", "sport", "sex", "age_min", "age_max", "mass_min", "mass_max", "level", "side",
+          "mode", "speed", "protocol", "mean", "sd", "sample_size", "source_citation",
+          "source_doi", "note", "article", "reason")
 
 
 def _form_data(norm, post=None) -> dict:
@@ -316,6 +343,8 @@ def _form_data(norm, post=None) -> dict:
     data = {
         "metric": str(norm.metric_id), "sport": str(norm.sport_id or ""), "sex": norm.sex,
         "age_min": norm.age_min or "", "age_max": norm.age_max or "", "level": norm.level,
+        "mass_min": "" if norm.mass_min is None else f"{norm.mass_min:g}",
+        "mass_max": "" if norm.mass_max is None else f"{norm.mass_max:g}",
         "side": norm.side, "mode": norm.mode,
         "speed": "" if norm.speed is None else f"{norm.speed:g}",
         "protocol": str(norm.protocol_id or ""),
@@ -352,6 +381,8 @@ def _parse(data: dict, metrics, sports) -> tuple[dict, list[str]]:
             errors.append("Vyberte test, ve kterém se ukazatel měří.")
     numbers = {}
     for name, label, integer in (("age_min", "věk od", True), ("age_max", "věk do", True),
+                                 ("mass_min", "hmotnost od", False),
+                                 ("mass_max", "hmotnost do", False),
                                  ("speed", "rychlost", False), ("mean", "průměr", False),
                                  ("sd", "SD", False), ("sample_size", "velikost vzorku", True)):
         try:
@@ -373,6 +404,13 @@ def _parse(data: dict, metrics, sports) -> tuple[dict, list[str]]:
         errors.append("Percentily musí růst od P5 k P95.")
     if numbers["age_min"] and numbers["age_max"] and numbers["age_min"] > numbers["age_max"]:
         errors.append("Věk od je větší než věk do.")
+    for name in ("mass_min", "mass_max"):
+        if numbers[name] is not None and not 10 <= numbers[name] <= 250:
+            errors.append("Hmotnost se zadává v kilogramech (10–250 kg).")
+            numbers[name] = None
+    if (numbers["mass_min"] is not None and numbers["mass_max"] is not None
+            and numbers["mass_min"] > numbers["mass_max"]):
+        errors.append("Hmotnost od je větší než hmotnost do.")
     if numbers["sd"] is not None and numbers["sd"] <= 0:
         errors.append("SD musí být kladné číslo.")
     if numbers["speed"] is not None and numbers["speed"] <= 0:

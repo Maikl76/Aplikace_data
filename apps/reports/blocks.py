@@ -158,11 +158,7 @@ register(BlockType(
     "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu sportovce "
     "(Metodika testování → Nároky sportu). Bez platných nároků sportu se část neukáže.",
     _t("naroky"), mandatory=WITH_REASON, new=True,
-    options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),
-             Option("skupina", "Kde chybí cílové pásmo i norma, srovnat se sportovci pracoviště "
-                               "(interní reference)", default=False,
-                    help="Interní reference není norma – nemá zdroj. Do zprávy jde jen, když "
-                         "to tady zapnete; skupina menší než minimum pracoviště se nepoužije."))))
+    options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),)))
 register(BlockType(
     "vysledky", "Výsledky testů", "Výsledky",
     "Tabulky všech testů dne: hodnota, minule, změna proti MDC, norma.",

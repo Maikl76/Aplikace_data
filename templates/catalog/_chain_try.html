@@ -23,7 +23,9 @@
       </select></label>
     <label class="block"><span class="text-xs text-2">Věk (let)</span>
       <input name="zk_vek" class="input mt-1 w-full" inputmode="numeric" value="{{ try_form.zk_vek }}"></label>
-    <label class="block sm:col-span-2"><span class="text-xs text-2">Úroveň</span>
+    <label class="block"><span class="text-xs text-2">Hmotnost (kg)</span>
+      <input name="zk_hmotnost" class="input mt-1 w-full" inputmode="decimal" value="{{ try_form.zk_hmotnost }}"></label>
+    <label class="block"><span class="text-xs text-2">Úroveň</span>
       <select name="zk_uroven" class="input mt-1 w-full">
         <option value="">neuvedena</option>
         {% for value, label in try_levels %}<option value="{{ value }}"{% if try_form.zk_uroven == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -38,6 +40,8 @@
       <dl class="mt-2 space-y-2">
         <div data-zk="postaveni"><dt class="text-xs text-2">Postavení – je to hodně, nebo málo?</dt>
           <dd>{% if trial.position.known %}<strong>{{ trial.position.words }}</strong>{% else %}<span style="color: var(--warn)">{{ trial.position.words }}</span>{% endif %}
+            {% if trial.position.kind_label %}<span class="badge" data-rozhodlo>rozhodlo: {{ trial.position.kind_label }}</span>{% endif %}
+            {% if trial.position.own %}<div class="text-xs" data-vlastni-data>sportovci pracoviště: {{ trial.position.own }}</div>{% endif %}
             {% if trial.position.z or trial.position.pct %}<div class="text-xs">{% if trial.position.z %}{{ trial.position.z }}{% endif %}{% if trial.position.z and trial.position.pct %} · {% endif %}{{ trial.position.pct }}</div>{% endif %}
             {% if trial.position.basis %}<div class="text-xs text-muted">{{ trial.position.basis }}</div>{% endif %}</dd></div>
         <div data-zk="zmena"><dt class="text-xs text-2">Změna – je skutečná?</dt>

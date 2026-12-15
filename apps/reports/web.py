@@ -71,6 +71,8 @@ def result_cards(context, volby) -> list[dict]:
                           if mdc and delta is not None else ""),
                 "mdc_txt": (svg.cz(float(mdc), metric.decimals) if mdc else ""),
                 "norm_txt": r["norm_txt"], "pct_txt": r["pct_txt"], "z_txt": r["z_txt"],
+                "own_txt": r.get("own_txt", ""), "own_pos": r.get("own_pos", ""),
+                "own_n": r["own"].n if r.get("own") is not None else None,
                 "text": texts.get(metric.name, ""),
             })
         tests.append({"protocol": block["protocol"], "items": items})

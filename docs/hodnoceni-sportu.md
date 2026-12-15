@@ -8,7 +8,7 @@ metodiky a každá stojí na té předchozí:
 | Otázka | Část metodiky | Kde se nastavuje |
 |---|---|---|
 | Záleží na tom v tomto sportu? | **Nároky sportu** – schopnost, důležitost, ukazatele | Nároky sportu |
-| Je to hodně, nebo málo? | **Postavení** – cílové pásmo z nároku, jinak norma | Nároky sportu, Normy |
+| Je to hodně, nebo málo? | **Postavení** – vlastní data, jinak norma, jinak cílové pásmo z nároku | Interní reference, Normy, Nároky sportu |
 | Je změna skutečná? | **Změna** – MDC (prakticky významná: SWC) | MDC |
 | Má zpráva na něco upozornit? | **Pravidla** – nález a doporučení u hranice | Pravidla |
 | Proč a co s tím? | **Poznatky** – věta z literatury pro sportovce a trenéra | Články → Poznatky |
@@ -43,11 +43,13 @@ buňky je jedna věta, co to udělá se zprávou.
 
 ### Postavení
 
-Cílové pásmo nároku má přednost; bez něj norma, která na sportovce sedí
-(norma pro sport, jinak obecná). Interní reference (sportovci pracoviště) je
-jen srovnání se skupinou – není to norma a do zprávy jde, jen když ji metodik
-ve skladbě zprávy zapne; buňka ji proto ukáže jako *jen zčásti*. Na vnějším
-vchodu (z internetu) se interní reference nepočítá – čte data sportovců.
+Pořadí rozhodování (docs/postaveni.md): **vlastní data** (sportovci pracoviště
+ve stejné skupině, má-li skupina aspoň minimum sportovců), pak **norma**, která
+na sportovce sedí (norma pro sport, jinak obecná), a nakonec **cílové pásmo**
+nároku. Buňka ukáže první oporu, která platí, a „jinak …“ pro sportovce, na
+které nesedí; když platí jen vlastní data nebo norma jen pro část sportovců, je
+*jen zčásti*. Na vnějším vchodu (z internetu) se vlastní data nepočítají – čtou
+data sportovců.
 
 ### Změna
 
@@ -130,8 +132,9 @@ Dole na stránce: zadejte ukazatel, hodnotu (a minulou, chcete-li posouzení
 změny) a smyšleného sportovce – jen pohlaví, věk a úroveň. Uvidíte, co by
 o hodnotě řekla zpráva:
 
-- **postavení** – proti cílovému pásmu, jinak proti normě, která na takového
-  sportovce sedí (s z-skóre a percentilem);
+- **postavení** – v pořadí vlastní data (jen v laboratoři), norma, která na
+  takového sportovce sedí (s z-skóre a percentilem), cílové pásmo; zkouška
+  napíše, co rozhodlo;
 - **změna** – s MDC a SWC pro takového sportovce, nebo že ji zpráva neposoudí;
 - **pravidla** – která by dala nález (s textem nálezu a doporučení) a proč
   ostatní ne (hranice nepřekročena, chybí minulá hodnota, chybí MDC, chybí

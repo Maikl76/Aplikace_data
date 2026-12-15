@@ -15,7 +15,8 @@
             <div class="zz-pokus">první měření – změna bude vidět příště</div>
           {% endif %}
           {% if i.noise %}<div class="zz-sum">{{ i.noise }}</div>{% endif %}
-          {% if i.norm_txt or i.pct_txt %}<div class="zz-pokus">norma {{ i.norm_txt }}{% if i.z_txt %} (z = {{ i.z_txt }}){% endif %}{% if i.pct_txt %}{% if i.norm_txt %} · {% endif %}{{ i.pct_txt }}{% endif %}</div>{% endif %}
+          {% if i.own_txt %}<div class="zz-pokus" data-vlastni-data>sportovci pracoviště (n = {{ i.own_n }}): {{ i.own_pos }}, {{ i.own_txt }}</div>
+          {% elif i.norm_txt or i.pct_txt %}<div class="zz-pokus">norma {{ i.norm_txt }}{% if i.z_txt %} (z = {{ i.z_txt }}){% endif %}{% if i.pct_txt %}{% if i.norm_txt %} · {% endif %}{{ i.pct_txt }}{% endif %}</div>{% endif %}
           {% if i.text or i.noise or i.verdict_kind == "unknown" %}
             <details class="zz-detail"><summary>Co to znamená</summary>
               {% if i.text %}<p>{{ i.text }}</p>{% endif %}
