@@ -102,7 +102,8 @@ def change(rule, values: dict, *, user=None, reason: str = "") -> tuple[Rule, bo
                version=_next_version(rule), status=rule.status, reason=reason,
                proposed_by=user, proposed_by_name=person(user))
     for field in ("condition", "contraindication", "severity", "finding_template",
-                  "recommendation_template", "applies_to_sport", "name", "window_days"):
+                  "recommendation_template", "applies_to_sport", "name", "window_days",
+                  "experience"):
         setattr(new, field, values.get(field, getattr(rule, field)))
     # schválení garanty genetiky platí jen pro verzi, kterou garant viděl – nová verze ho nemá
     if rule.ai and rule.status == Status.PROPOSED:   # upravený návrh AI zůstává ve frontě

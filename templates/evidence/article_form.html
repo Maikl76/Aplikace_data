@@ -274,6 +274,7 @@
           {% for t in basis.prahy %}
             <li data-hranice><strong>{{ t.velicina|default:"veličina" }}</strong>{% if t.druh == "asymetrie" %} (stranový rozdíl){% elif t.druh == "zmena" %} (změna){% endif %}
               {{ t.operator }}&nbsp;{{ t.prah }}{% if t.jednotka %}&nbsp;{{ t.jednotka }}{% endif %}{% if t.vyznam %} – {{ t.vyznam }}{% endif %}
+              {% if can_rules and article.status == "approved" %}<a class="btn btn-sm ml-1" href="{% url 'rule_new' %}?clanek={{ article.pk }}&amp;hranice={{ forloop.counter0 }}" data-pravidlo-z-hranice>Vytvořit pravidlo</a>{% endif %}
               <div class="text-xs text-muted">„{{ t.citace }}“</div></li>
           {% endfor %}
         </ul>

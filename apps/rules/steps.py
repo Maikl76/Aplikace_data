@@ -258,7 +258,8 @@ def rule_status(user) -> dict:
     return {
         "rules": rules, "active": active,
         "invalid": [r for r in rules if r.errors],
-        "no_source": [r for r in active if not r.article_count],
+        # zdroj = připojený článek, nebo vlastní zkušenost laboratoře (jednou větou)
+        "no_source": [r for r in active if not r.article_count and not r.experience],
         "findings": entrance.lab(lambda: Finding.objects.filter(
             session__organization=user.organization, rule__in=active).count(), None)
         if active else 0,
@@ -299,10 +300,12 @@ def rule_steps(user, status: dict | None = None) -> list[dict]:
               else "Zatím žádné pravidlo."),
              url="#pravidla", button="K pravidlům", count=len(invalid) or None),
         step(3, "Zdroje", not no_source,
-             (f"{len(no_source)} platných pravidel bez připojeného článku – zpráva nález vydá, "
-              "ale necituje k němu zdroj." if no_source
-              else "Každé platné pravidlo má připojený článek." if active
-              else "Článek z knihovny se připojuje u pravidla; zpráva ho pak cituje u nálezu."),
+             (f"{len(no_source)} platných pravidel bez zdroje – u pravidla vyberte článek, nebo "
+              "jednou větou napište vlastní zkušenost. Zpráva nález vydá i bez zdroje, ale "
+              "nemá ho čím doložit." if no_source
+              else "Každé platné pravidlo má zdroj – článek, nebo vlastní zkušenost." if active
+              else "U pravidla vyberete článek (zpráva ho cituje u nálezu), nebo jednou větou "
+                   "napíšete vlastní zkušenost."),
              url="#pravidla", button="K pravidlům", count=len(no_source) or None),
         *([] if s["findings"] is None else [     # zkouška na datech je jen v laboratoři
             step(4, "Zkouška na datech", s["findings"] > 0,

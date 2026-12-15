@@ -994,3 +994,10 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .vyber-cip.je-vybrany { border-color: var(--accent); background: var(--accent-soft); }
 /* Zpráva: kapitola výsledků za produkt (živá verze v portálu) */
 .zz-kapitola-produktu { font-size: 1.05rem; font-weight: 700; margin: 1.4rem 0 .4rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); }
+/* Pravidlo jednou větou: „Když [ukazatel] [je menší než] [hodnota], napiš do zprávy …“ */
+.veta-radek { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.veta-slovo { font-weight: 600; font-size: .95rem; }
+.veta-radek .input { margin-top: 0; }
+.veta-ukazatel { flex: 1 1 16rem; min-width: 12rem; max-width: 26rem; }
+.veta-operator { flex: 0 1 11rem; width: auto; }
+.veta-hodnota { flex: 0 0 7rem; width: 7rem; }

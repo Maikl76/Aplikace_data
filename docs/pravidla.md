@@ -7,9 +7,42 @@ testování → Pravidla). Každé pravidlo je podmínka – třeba „poměr IR
 kde ve zprávě vznikají hodnoticí věty s čísly; jazykový model je smí jen
 převyprávět.
 
+## Pravidlo jednou větou
+
+Formulář pravidla je věta:
+
+> **Když** [ukazatel] [je menší než] [hodnota], **napiš do zprávy** [nález]
+> **a doporuč** [doporučení]. Platí pro [sport].
+
+- **Ukazatel, porovnání a hodnota** – porovnání slovy (je menší než, je
+  nejvýš, je větší než, je aspoň…), jednotka se ukáže u hodnoty.
+- **Nález** – nepovinný: prázdný napíše aplikace sama („Výška výskoku 28,5 cm
+  je pod hranicí 30,0 cm.“). Pod polem je náhled „Ve zprávě bude např.: …“
+  a tlačítka, která do textu vloží naměřenou hodnotu, hranici, jednotku nebo
+  název ukazatele.
+- **Odkud hranice je** – článek z knihovny (zpráva ho cituje u nálezu), nebo
+  **vlastní zkušenost** jednou větou („Z 40 měření juniorů v naší laboratoři…“;
+  `Rule.experience`, do zprávy nejde, v přehledu je u pravidla jako zdroj).
+  Volba článku zkušenost u pravidla smaže.
+- **Další možnosti** (sbalené) – název (prázdný = z věty, např. „Výška
+  výskoku pod 30 cm“; kód se z něj odvodí a když už je, dostane číslo),
+  závažnost, časové okno, kontraindikace, proč pravidlo vzniká.
+- **Složitější podmínka** (odkaz pod větou) otevře stavitel z řádků níže –
+  stranový rozdíl, změna, z-skóre, dotazník, semafor, genotyp, víc podmínek,
+  strana a režim. Věta se přenese do prvního řádku; *Zpět na jednoduchou
+  větu* jde, když je podmínka jedna hodnota ukazatele. Pravidlo, které větou
+  napsat nejde, se otevře rovnou ve staviteli.
+- **Pravidlo z hranice v článku** – na stránce zařazeného článku je u každé
+  hranice z podkladů AI tlačítko *Vytvořit pravidlo*: věta se předvyplní
+  (ukazatel podle ukazatelů článku, porovnání, hodnota), text nálezu i s
+  významem hranice (bez čísel), článek jako zdroj s větou z článku a důvod
+  vzniku. Stranový rozdíl a změna se otevřou ve staviteli.
+- Stávající pravidla platí beze změny; formulář bez volby věty (skripty,
+  starší odkazy) pracuje se stavitelem jako dřív.
+
 ## Z čeho se pravidlo skládá
 
-Formulář má pět částí:
+Uložené pravidlo má:
 
 1. **Název a kdy platí** – sport (prázdné = všechny), závažnost (informativní
    až vysoká). Nové pravidlo je návrh (vypnuté), nebo ho autor rovnou zapne.
@@ -25,10 +58,11 @@ Formulář má pět částí:
    (hodnota, práh, MDC…); jiná čísla text obsahovat nesmí.
 4. **Kontraindikace** – platné omezení zátěže od lékaře doporučení potlačí;
    nález se uloží s důvodem („Doporučení nevydáno: …“).
-5. **Zdroje** – zařazené články z knihovny; zpráva je u nálezu vždy cituje.
+5. **Zdroje** – zařazené články z knihovny (zpráva je u nálezu vždy cituje),
+   nebo vlastní zkušenost jednou větou.
 
 Na stránce jsou kroky: platná pravidla → zápis (špatně zapsané pravidlo se
-přeskočí) → zdroje → zkouška na datech (posledních 30 testovacích dnů; u dne,
+přeskočí) → zdroje (článek, nebo vlastní zkušenost) → zkouška na datech (posledních 30 testovacích dnů; u dne,
 kde pravidlo nesedlo, aplikace řekne proč).
 
 ## Stavy a verze (historie jako u MDC)
@@ -271,6 +305,10 @@ vždy jen nejnovější verze kódu.
   migrace `0006_souvislosti`); stránka garanta `rule_genetics`
   (`/genetika/pravidla/<pk>/`, šablona `rules/genetics.html`). Ve zprávě
   `apps/reports/souvislosti.py` (viditelnost, kapitola, fakta, kontrola výroků).
-- Stránky `apps/rules/setup_views.py`, šablony `templates/rules/`.
+- Stránky `apps/rules/setup_views.py`, šablony `templates/rules/`. Věta:
+  `SENTENCE` / `BUILDER` (pole `podminka`; bez něj stavitel), `sentence_fits`,
+  `default_finding`, `default_name`, `_free_code`, `from_threshold`
+  (`?clanek=…&hranice=…`), zdroj `zdroj` + `zkusenost` → `Rule.experience`
+  (migrace `0007_vlastni_zkusenost`; jde do nové verze i do přenosu katalogu).
 - Testy: `tests/test_pravidla_nastaveni.py`, `tests/test_pravidla_historie.py`,
-  `tests/test_pravidla_ai.py`, `tests/test_souvislosti.py`.
+  `tests/test_pravidla_ai.py`, `tests/test_souvislosti.py`, `tests/test_pravidla_veta.py`.

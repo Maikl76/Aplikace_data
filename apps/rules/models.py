@@ -80,6 +80,12 @@ class Rule(ReviewedMixin, CatalogModel):
                                         help_text="Šablona, např. 'Poměr IR/ER {value:.2f} "
                                                   "je pod doporučenou hodnotou {threshold:.2f}.'")
     recommendation_template = models.TextField("text doporučení", blank=True)
+    # Zdroj hranice, když není z článku: zkušenost laboratoře jednou větou (do zprávy nejde,
+    # zpráva cituje jen články; v přehledu pravidel je u pravidla jako zdroj).
+    experience = models.CharField(
+        "vlastní zkušenost", max_length=500, blank=True,
+        help_text="Odkud hranice je, když ne z článku – jednou větou (např. „Z 40 měření "
+                  "juniorů v naší laboratoři: pod touto hodnotou častěji zranění.“).")
     # Souvislosti mezi metodikami (apps.rules.souvislosti): hodnoty z více dnů a genotyp.
     window_days = models.PositiveSmallIntegerField(
         "časové okno (dny)", default=0,

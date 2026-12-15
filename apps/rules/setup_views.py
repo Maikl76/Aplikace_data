@@ -1,13 +1,20 @@
 """
-Pravidla v aplikaci: přehled s kroky (co chybí), formulář pravidla v pěti
-částech (název a kdy platí, podmínka ze stavitele, texty nálezu
-a doporučení, kontraindikace, zdroje) a zkouška na posledních testovacích
-dnech – u každého dne je vidět, jestli pravidlo sedlo, a když ne, proč.
+Pravidla v aplikaci: přehled s kroky (co chybí), formulář pravidla a zkouška na
+posledních testovacích dnech – u každého dne je vidět, jestli pravidlo sedlo,
+a když ne, proč.
 
-Podmínka se skládá z řádků (druh, ukazatel, operátor, práh, kde platí)
-a ukládá se do stejného JSON, jaký čte vyhodnocování (apps/rules/engine.py).
-Složené vnořené podmínky (any uvnitř all) stavitel neumí – ty se upravují
-jako JSON.
+Formulář je jedna věta: „Když [ukazatel] [je menší než] [hodnota], napiš do
+zprávy [nález] a doporuč [doporučení]“, pod ní odkud hranice je (článek, nebo
+vlastní zkušenost jednou větou). Název, kód, závažnost, časové okno
+a kontraindikace jsou v Dalších možnostech; prázdný název a prázdný text nálezu
+doplní aplikace z věty. Z hranice v podkladech článku jde pravidlo předvyplnit
+(?clanek=…&hranice=…).
+
+Složitější podmínka (asymetrie, změna, z-skóre, dotazník, semafor, genotyp, víc
+podmínek, strana a režim) se skládá ve staviteli z řádků (druh, ukazatel,
+operátor, práh, kde platí); obojí se ukládá do stejného JSON, jaký čte
+vyhodnocování (apps/rules/engine.py). Vnořené skupiny (any uvnitř all) stavitel
+neumí – ty se upravují jako JSON.
 """
 
 import json
@@ -70,6 +77,24 @@ EMPTY_ROW = {"kind": "metric", "metric": "", "op": "<", "value": "", "side": "",
              "variant": "", "genotypes": ""}
 MAX_ROWS = 12
 MAX_WINDOW = 365
+
+# Jednoduchá věta (výchozí podoba formuláře) a stavitel (složitější podmínka).
+SENTENCE, BUILDER = "veta", "stavitel"
+# operátor slovy ve větě „Když … [je menší než] …“
+OPERATOR_WORDS = {"<": "je menší než", "<=": "je nejvýš", ">": "je větší než",
+                  ">=": "je aspoň", "==": "je rovno", "!=": "není rovno"}
+# výchozí text nálezu („Výška výskoku 28,5 cm je pod hranicí 30 cm.“) a název pravidla
+FINDING_WORDS = {"<": "je pod hranicí", "<=": "je na hranici nebo pod ní",
+                 ">": "je nad hranicí", ">=": "je na hranici nebo nad ní",
+                 "==": "je rovno hranici", "!=": "se liší od hranice"}
+NAME_WORDS = {"<": "pod", "<=": "nejvýš", ">": "nad", ">=": "aspoň", "==": "rovno",
+              "!=": "jiné než"}
+SOURCE_ARTICLE, SOURCE_EXPERIENCE = "clanek", "zkusenost"
+SENTENCE_ERRORS = {
+    "Podmínka 1: vyberte ukazatel.": "Ve větě vyberte ukazatel.",
+    "Podmínka 1: doplňte práh.": "Ve větě doplňte hodnotu – hranici, od které pravidlo platí.",
+    "Podmínka 1: práh musí být číslo.": "Hodnota ve větě musí být číslo (např. 1,5).",
+}
 
 # Pole šablon slovy – nabídka pod textem nálezu. Pořadí = pořadí v nabídce.
 FIELD_HELP = {
@@ -415,6 +440,25 @@ def condition_from_rows(rows: list[dict], group: str,
             errors)
 
 
+def sentence_fits(rows: list[dict], json_mode: bool = False) -> bool:
+    """Jde podmínka napsat jednoduchou větou? Jedna hodnota ukazatele bez strany a režimu."""
+    if json_mode or len(rows) != 1:
+        return False
+    row = rows[0]
+    return (row["kind"] == "metric" and row["metric"] not in ("", "*")
+            and not any((row.get(k) or "").strip() for k in ("side", "mode", "speed", "segment")))
+
+
+def _sentence_fields(data: dict) -> None:
+    """Věta z prvního řádku stavitele (stejná podmínka, jen jinak napsaná)."""
+    row = data["rows"][0] if data["rows"] else EMPTY_ROW
+    # nové pravidlo (bez řádků) začíná větou; vnořená podmínka (JSON) zůstane ve staviteli
+    fits = not data["json_mode"] and (sentence_fits(data["rows"]) or not data["rows"])
+    data.update({"s_metric": row["metric"] if fits else "", "s_op": row["op"] if fits else "<",
+                 "s_value": row["value"] if fits else "",
+                 "mode": SENTENCE if fits else BUILDER})
+
+
 def _form_data(rule, post=None) -> dict:
     if post is not None:
         data = {f: post.get(f, "").strip() for f in FIELDS}
@@ -426,6 +470,12 @@ def _form_data(rule, post=None) -> dict:
             "condition_json": post.get("condition_json", "").strip(),
             "window": post.get("window_days", "").strip(),
             "rows": [], "new_articles": [],
+            # bez pole podminka (starší formulář, skripty) platí stavitel
+            "mode": SENTENCE if post.get("podminka") == SENTENCE else BUILDER,
+            "s_metric": post.get("s_metric", "").strip(), "s_op": post.get("s_op", "<"),
+            "s_value": post.get("s_value", "").strip(),
+            "source": post.get("zdroj", ""),
+            "experience": " ".join(post.get("zkusenost", "").split())[:500],
         })
         try:
             count = min(int(post.get("row_count") or 0), MAX_ROWS)
@@ -446,11 +496,19 @@ def _form_data(rule, post=None) -> dict:
             if article:
                 data["new_articles"].append({"article": article,
                                              "note": post.get(f"nra{i}_note", "").strip()[:500]})
+        if data["mode"] == SENTENCE:          # věta = jeden řádek stavitele
+            data.update({"group": "all", "json_mode": False, "rows": [{
+                **EMPTY_ROW, "metric": data["s_metric"],
+                "op": data["s_op"] if data["s_op"] in OPERATORS else "<",
+                "value": data["s_value"]}]})
         return data
     if rule is None:
-        return {**dict.fromkeys(FIELDS, ""), "severity": Severity.MEDIUM, "activate": False,
+        data = {**dict.fromkeys(FIELDS, ""), "severity": Severity.MEDIUM, "activate": False,
                 "reason": "", "load_restriction": True, "group": "all", "json_mode": False,
-                "condition_json": "", "window": "", "rows": [], "new_articles": []}
+                "condition_json": "", "window": "", "rows": [], "new_articles": [],
+                "source": SOURCE_ARTICLE, "experience": ""}
+        _sentence_fields(data)
+        return data
     parsed = rows_from_condition(rule.condition)
     data = {
         "name": rule.name, "code": rule.code, "sport": str(rule.applies_to_sport_id or ""),
@@ -462,28 +520,92 @@ def _form_data(rule, post=None) -> dict:
         "condition_json": json.dumps(rule.condition, ensure_ascii=False, indent=1),
         "window": str(rule.window_days) if rule.window_days else "",
         "rows": parsed[0] if parsed else [], "new_articles": [],
+        "experience": rule.experience,
+        "source": (SOURCE_EXPERIENCE if rule.experience and not rule.rule_articles.exists()
+                   else SOURCE_ARTICLE),
     }
+    _sentence_fields(data)
     return data
+
+
+def default_finding(condition: dict, metrics: dict) -> str:
+    """
+    Text nálezu, když ho metodik nenapíše: „{metric} {value_txt} cm je pod hranicí
+    {threshold_txt} cm.“ – jen u věty (jedna hodnota ukazatele), jinak prázdný.
+    """
+    metric = metrics.get(condition.get("metric")) if "metric" in condition else None
+    op = condition.get("op")
+    if metric is None or op not in FINDING_WORDS:
+        return ""
+    unit = f" {unit_text(metric)}" if unit_text(metric) else ""
+    return f"{{metric}} {{value_txt}}{unit} {FINDING_WORDS[op]} {{threshold_txt}}{unit}."
+
+
+def default_name(condition: dict, metrics: dict) -> str:
+    """Název z podmínky: „Výška výskoku pod 30 cm“; složená podmínka slovy (zkrácená)."""
+    metric = metrics.get(condition.get("metric")) if "metric" in condition else None
+    if metric is not None and condition.get("op") in NAME_WORDS:
+        unit = f" {unit_text(metric)}" if unit_text(metric) else ""
+        return f"{metric.name} {NAME_WORDS[condition['op']]} {_cz(condition.get('value'))}{unit}"
+    return describe(condition, metrics)[:200]
+
+
+THRESHOLD_KINDS = {"asymetrie": "asymmetry", "zmena": "change"}
+
+
+def from_threshold(article, index: int, metrics: dict) -> dict | None:
+    """
+    Pravidlo předvyplněné z hranice v podkladech článku (Pravidla a poznatky z článku):
+    ukazatel (článek ho má mezi ukazateli – podle názvu, nebo jediný), operátor a hodnota,
+    zdroj = článek s větou z článku, výchozí text nálezu (s významem hranice, když nemá
+    čísla). Asymetrie a změna jdou do stavitele. None = taková hranice není.
+    """
+    items = (article.ai_podklady or {}).get("prahy") or []
+    if not 0 <= index < len(items) or not isinstance(items[index], dict):
+        return None
+    item = items[index]
+    linked = [m for m in article.metrics.all() if m.code in metrics]
+    wanted = str(item.get("velicina") or "").casefold().strip()
+    metric = (next((m for m in linked if m.name.casefold() == wanted), None)
+              or next((m for m in linked if wanted and (wanted in m.name.casefold()
+                                                        or m.name.casefold() in wanted)), None)
+              or (linked[0] if len(linked) == 1 else None))
+    op = item.get("operator") if item.get("operator") in OPERATORS else "<"
+    kind = THRESHOLD_KINDS.get(item.get("druh"), "metric")
+    row = {**EMPTY_ROW, "kind": kind, "metric": metric.code if metric else "", "op": op,
+           "value": _num_txt(item.get("prah"))}
+    quote = str(item.get("citace") or "").strip()
+    finding = ""
+    if kind == "metric" and metric is not None:
+        finding = default_finding({"metric": metric.code, "op": op}, metrics)
+        meaning = " ".join(str(item.get("vyznam") or "").split()).rstrip(".")
+        if meaning and not re.search(r"\d", meaning):
+            finding += f" {meaning[0].upper()}{meaning[1:]}."
+    data = {"rows": [row], "group": "all", "json_mode": False, "finding_template": finding,
+            "source": SOURCE_ARTICLE, "experience": "",
+            "new_articles": [{"article": str(article.pk), "note": quote[:500]}],
+            "reason": f"Hranice z článku: „{quote}“"[:2000] if quote else ""}
+    fits = kind == "metric"
+    data.update({"mode": SENTENCE if fits else BUILDER, "s_metric": row["metric"] if fits else "",
+                 "s_op": op, "s_value": row["value"] if fits else ""})
+    return data
+
+
+def _free_code(user, code: str) -> str:
+    """Kód odvozený z názvu, který ještě není: pod_30, pod_30_2, pod_30_3…"""
+    if not Rule.objects.filter(_shared(user), code=code).exists():
+        return code
+    n = 2
+    while Rule.objects.filter(_shared(user), code=f"{code[:60]}_{n}").exists():
+        n += 1
+    return f"{code[:60]}_{n}"
 
 
 def _parse(data: dict, rule, metrics: dict, sports, user,
            variants: dict | None = None) -> tuple[dict, list[str]]:
     errors = []
     variants = panel_variants(user) if variants is None else variants
-    name = data["name"][:200]
-    if len(name) < 3:
-        errors.append("Doplňte název pravidla – tak se ukáže v přehledu.")
-    if rule is None:
-        code = slugify((data["code"] or name).replace("/", " "))[:64].replace("-", "_")
-        if not code:
-            errors.append("Kód pravidla nejde odvodit – napište ho (např. pomer_ir_er).")
-        elif Rule.objects.filter(_shared(user), code=code).exists():
-            errors.append(f"Pravidlo s kódem „{code}“ už existuje – zvolte jiný kód.")
-    else:
-        code = rule.code
-    sport = next((s for s in sports if str(s.pk) == data["sport"]), None)
-    severity = data["severity"] if data["severity"] in Severity.values else Severity.MEDIUM
-
+    sentence = data.get("mode") == SENTENCE
     if data["json_mode"]:
         try:
             condition = json.loads(data["condition_json"] or "{}")
@@ -491,12 +613,37 @@ def _parse(data: dict, rule, metrics: dict, sports, user,
             condition, errors = {}, errors + [f"Podmínka není platný JSON: {exc}."]
     else:
         condition, row_errors = condition_from_rows(data["rows"], data["group"], variants)
+        if sentence:                       # ve větě není „Podmínka 1“ – jen jedna
+            row_errors = [SENTENCE_ERRORS.get(e, e) for e in row_errors]
         errors.extend(row_errors)
-    if condition and not any(e.startswith("Podmínka") for e in errors):
+    if condition and not errors:
         try:
             validate_condition(condition, metrics=set(metrics), variants=variants)
         except RuleError as exc:
             errors.append(f"Podmínka: {exc}")
+    condition_ok = bool(condition) and not errors
+
+    # prázdný název (a kód) se vezme z podmínky: „Výška výskoku pod 30 cm“
+    name = data["name"][:200]
+    if len(name) < 3:
+        if condition_ok:
+            name = default_name(condition, metrics)[:200]
+        elif not errors:
+            errors.append("Doplňte název pravidla – tak se ukáže v přehledu.")
+    if rule is None:
+        typed = bool(data["code"])
+        code = slugify((data["code"] or name).replace("/", " "))[:64].replace("-", "_")
+        if not code:
+            if name:
+                errors.append("Kód pravidla nejde odvodit – napište ho (např. pomer_ir_er).")
+        elif not typed:
+            code = _free_code(user, code)
+        elif Rule.objects.filter(_shared(user), code=code).exists():
+            errors.append(f"Pravidlo s kódem „{code}“ už existuje – zvolte jiný kód.")
+    else:
+        code = rule.code
+    sport = next((s for s in sports if str(s.pk) == data["sport"]), None)
+    severity = data["severity"] if data["severity"] in Severity.values else Severity.MEDIUM
     # časové okno: poslední hodnota každého ukazatele za N dní (0 = jen testovací den)
     window = 0
     try:
@@ -509,9 +656,11 @@ def _parse(data: dict, rule, metrics: dict, sports, user,
         window = 0
     finding = data["finding_template"][:2000]
     recommendation = data["recommendation_template"][:2000]
+    if not finding and condition_ok:          # nenapsaný nález: věta z podmínky
+        finding = default_finding(condition, metrics)
     if not finding:
         errors.append("Doplňte text nálezu – věta, která se objeví ve zprávě.")
-    if condition and not any(e.startswith("Podmínka") for e in errors):
+    if condition_ok:
         fields = engine.template_fields(condition)
         for label, template in (("Text nálezu", finding), ("Text doporučení", recommendation)):
             try:
@@ -525,6 +674,15 @@ def _parse(data: dict, rule, metrics: dict, sports, user,
         "finding_template": finding, "recommendation_template": recommendation,
         "window_days": window,
     }
+    # odkud hranice je: článek (zkušenost se smaže), nebo vlastní zkušenost jednou větou;
+    # formulář bez volby zdroje (skripty) zkušenost nemění
+    if data.get("source") == SOURCE_ARTICLE:
+        values["experience"] = ""
+    elif data.get("source") == SOURCE_EXPERIENCE:
+        values["experience"] = data.get("experience", "")
+        if not values["experience"]:
+            errors.append("Napište jednou větou, z jaké zkušenosti hranice je – nebo vyberte "
+                          "článek.")
     return values, errors
 
 
@@ -627,7 +785,9 @@ def rule_edit(request, pk=None):
             except versions.VersionError as exc:
                 errors.append(str(exc))
         if not errors:
-            _save_articles(rule, request.POST, data["new_articles"], links)
+            new_articles = ([] if data.get("source") == SOURCE_EXPERIENCE
+                            else data["new_articles"])
+            _save_articles(rule, request.POST, new_articles, links)
             record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, rule,
                    pravidlo=rule.code, verze=rule.version, stav=rule.status, duvod=rule.reason)
             messages.success(request, f"Pravidlo {rule.name} je uložené"
@@ -649,6 +809,11 @@ def rule_edit(request, pk=None):
             messages.error(request, error)
     else:
         data = _form_data(rule)
+        threshold = request.GET.get("hranice", "")
+        if rule is None and back_article is not None and threshold.isdigit():
+            prefilled = from_threshold(back_article, int(threshold), metrics)
+            if prefilled is not None:
+                data.update(prefilled)
     if not data["rows"] and not data["json_mode"]:
         data["rows"] = [dict(EMPTY_ROW)]
     links = list(rule.rule_articles.select_related("article")) if rule else []
@@ -670,6 +835,11 @@ def rule_edit(request, pk=None):
         "genetics": genetics_state(rule, user) if rule else None,
         "empty_row": dict(EMPTY_ROW), "max_window": MAX_WINDOW,
         "back_article": back_article,
+        "operator_words": list(OPERATOR_WORDS.items()), "finding_words": FINDING_WORDS,
+        "sentence_ok": sentence_fits(data["rows"], data["json_mode"]),
+        "more_open": bool(data["severity"] != Severity.MEDIUM or data["window"] not in ("", "0")
+                          or not data["load_restriction"]
+                          or (data["name"] and rule is None)),
     })
 
 

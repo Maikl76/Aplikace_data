@@ -221,14 +221,14 @@ TOURS = (
          (
              Step("Nové pravidlo", "Klikněte na Nové pravidlo – otevře se formulář.",
                   "rules_settings", 'main a[href$="/pravidla/nove/"]', CLICK),
-             Step("Název", "Pojmenujte pravidlo tak, aby bylo jasné, co hlídá.", "rule_new",
-                  "#pravidlo input[name=name]", FILL),
-             Step("Podmínka", "Co se porovnává a s jakým prahem. Řádků může být víc; spojí-li "
-                  "různé metodiky, zpráva je ukáže v kapitole Souvislosti.", "rule_new",
-                  "#podminky", FILL),
-             Step("Text nálezu", "Věta do zprávy. Čísla do ní doplní pravidlo přes pole ve "
-                  "složených závorkách – jiná čísla v textu být nesmí.", "rule_new",
+             Step("Když…", "Vyberte ukazatel, porovnání a hodnotu – hranici, od které pravidlo "
+                  "platí. Složitější podmínku (stranový rozdíl, změna, dotazník, genotyp) "
+                  "otevře odkaz pod větou.", "rule_new", "#veta .veta-radek", FILL),
+             Step("Co napsat do zprávy", "Věta do zprávy a doporučení. Naměřené číslo doplní "
+                  "aplikace; necháte-li text prázdný, napíše ho sama.", "rule_new",
                   "#finding_template", FILL),
+             Step("Odkud hranice je", "Článek z knihovny (zpráva ho cituje), nebo jednou větou "
+                  "vlastní zkušenost.", "rule_new", "#zdroj", FILL),
              Step("Uložte pravidlo", "Klikněte na Uložit pravidlo. Uloží se jako návrh – "
                   "vypnuté, nálezy zatím nedává.", "rule_new", "#pravidlo button.btn-primary",
                   CLICK),

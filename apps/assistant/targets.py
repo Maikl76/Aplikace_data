@@ -54,7 +54,7 @@ TARGETS = (
            "sport_chain", selector="[data-souhrn]"),
     Target("naroky", "Nároky sportu – co ve sportu rozhoduje", "sport_demands"),
     Target("poznatky", "Poznatky z článků", "insight_list"),
-    Target("nove_pravidlo", "Nové pravidlo", "rule_new", "settings_sports", "#podminky"),
+    Target("nove_pravidlo", "Nové pravidlo", "rule_new", "settings_sports", "#veta"),
     Target("dotazniky", "Dotazníky", "questionnaires_settings"),
     Target("popisy", "Popisy pro klienta", "client_texts"),
     Target("nastaveni", "Nastavení – stav pracoviště", "workplace", selector="#pruvodce"),
