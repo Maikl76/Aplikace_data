@@ -12,7 +12,7 @@ Běží na pozadí ve dvou krocích za sebou (celý článek trvá desítky seku
 2. **Porovnání s katalogem** – model už nedostane celý článek, jen výsledek kroku 1
    a katalog pracoviště. Vybere ukazatele, testy a pravidla, u kterých se má článek
    použít, a veličiny, které v katalogu chybějí, vrátí jako návrh nového ukazatele
-   (s testem a druhem testu, do kterého by patřil).
+   (s testem a produktem, do kterého by patřil).
 
 Návrh se uloží zvlášť (Article.ai_draft) a do polí článku se dostane, až ho
 kurátor zkontroluje a uloží – zprávy do té doby pracují s tím, co v článku
@@ -976,7 +976,7 @@ sportovců, pak článek dostane u sportovce, kterému se vybraný ukazatel nebo
 a cituje ho, když vybrané pravidlo najde nález. Kurátor tvůj výběr zkontroluje.
 
 Dostaneš shrnutí článku, seznam MĚŘENO V ČLÁNKU (veličiny, které studie měřila) \
-a katalog laboratoře: ukazatele, testy, pravidla a druhy testů ve tvaru „kód – název“.
+a katalog laboratoře: ukazatele, testy, pravidla a produkty ve tvaru „kód – název“.
 
 Odpověz POUZE jedním objektem JSON, bez dalšího textu, s klíči "ukazatele", "testy", \
 "pravidla" a "nove".
@@ -986,7 +986,7 @@ zkoumala nebo z čeho vyvozuje závěr). Kódy jen z katalogu.
 - "nove" jsou veličiny z MĚŘENO V ČLÁNKU, které v katalogu NEJSOU – ani pod jiným \
 názvem nebo v jiném jazyce. Seznam objektů {"mereno": číslo veličiny ze seznamu, \
 "test": "kód testu z katalogu, ve kterém by se veličina měřila, nebo \"\"", \
-"druh": "kód druhu testu z katalogu", "podobny": "kód podobného ukazatele \
+"druh": "kód produktu z katalogu", "podobny": "kód podobného ukazatele \
 z katalogu, nebo \"\""}.
 
 Pravidla:
@@ -1031,7 +1031,7 @@ def topics_text(article, draft: dict) -> str:
 def topics_catalog(organization) -> dict:
     """
     Z čeho jde vybírat (stejně jako ve formuláři): aktivní ukazatele a testy
-    a pravidla – sdílené z katalogu a vlastní pracoviště – a druhy testů. Kód →
+    a pravidla – sdílené z katalogu a vlastní pracoviště – a produkty. Kód →
     záznam a text katalogu pro model (u ukazatele i testy, ve kterých se měří,
     u pravidla podmínka slovy).
     """
@@ -1076,7 +1076,7 @@ def topics_catalog(organization) -> dict:
                                     for p in catalog["protocols"].values())
         + "\n\nPRAVIDLA\n" + ("\n".join(rule_line(r) for r in catalog["rules"].values())
                                 or "(žádná)")
-        + "\n\nDRUHY TESTŮ\n" + "\n".join(f"{k.code} – {k.name}" for k in kinds))
+        + "\n\nPRODUKTY\n" + "\n".join(f"{k.code} – {k.name}" for k in kinds))
     return catalog
 
 
@@ -1145,7 +1145,7 @@ def parse_topics(text: str, catalog: dict, measured: list | None = None) -> dict
 
 def _new_metrics(items, catalog: dict, measured: list) -> list[dict]:
     """
-    Veličiny z článku, které v katalogu nejsou (krok 2), s testem a druhem testu,
+    Veličiny z článku, které v katalogu nejsou (krok 2), s testem a produktem,
     do kterého by patřily. Co se v katalogu jmenuje stejně, není nové.
     """
     from apps.catalog.models import TestFamily, TestKind

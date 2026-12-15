@@ -164,10 +164,17 @@ def export_catalog() -> dict:
             for t in Team.objects.select_related("sport", "organization")
             .order_by("sport__code", "name")
         ],
-        # Druhy testů: kód, název, pořadí – kdo za druh odpovídá, je přístup účtu
+        # Produkty (v souboru „druhy_testu“ – starší soubory platí dál): kód, název, pořadí,
+        # co klient absolvuje a dostane, modul k produktu a testy z jiných produktů. Kdo za
+        # produkt odpovídá, je přístup účtu
         # a do katalogu nepatří (přihlašovací jména ani lidé v souboru nejsou).
         "druhy_testu": [
-            {"code": k.code, "name": k.name, "order": k.order} for k in TestKind.objects.all()
+            {"code": k.code, "name": k.name, "order": k.order,
+             "description": k.description, "output": k.output,
+             "parent": k.parent.code if k.parent_id else "",
+             "shared_tests": [{"organizace": _org(t), "test": t.code, "verze": t.version}
+                              for t in k.shared_tests.order_by("code", "version")]}
+            for k in TestKind.objects.select_related("parent").prefetch_related("shared_tests")
         ],
         "metriky": [
             {"organizace": _org(m), **_plain(m)}
@@ -431,6 +438,35 @@ def _set_related(manager, objects) -> bool:
     return True
 
 
+def _import_kind_links(imp, data: dict, kind_state: dict) -> None:
+    """
+    Produkty: modul k produktu a testy z jiných produktů – až po testech, které odkazují.
+    Starší soubor vazby nemá; ty v databázi pak zůstanou, jak jsou.
+    """
+    for item in data.get("druhy_testu", []):
+        if "parent" not in item and "shared_tests" not in item:
+            continue
+        kind = TestKind.objects.get(code=item["code"])
+        changed = False
+        if "parent" in item:
+            parent = (TestKind.objects.filter(code=item["parent"]).first()
+                      if item["parent"] else None)
+            if kind.parent_id != (parent.pk if parent else None):
+                kind.parent = parent
+                kind.save(update_fields=["parent", "updated_at"])
+                changed = True
+        if "shared_tests" in item:
+            tests = [_protocol({"protokol": ref["test"], "verze_protokolu": ref["verze"]},
+                               imp.org(ref.get("organizace")))
+                     for ref in item["shared_tests"]]
+            changed |= _set_related(kind.shared_tests, tests)
+        if changed and kind_state.get(kind.code) == "beze_zmeny":
+            entry = imp.counts["produkty"]
+            entry["beze_zmeny"] -= 1
+            entry["zmenene"] += 1
+            kind_state[kind.code] = "zmenene"
+
+
 def _protocol(item: dict, org) -> Protocol:
     protocol = (Protocol.objects.filter(code=item["protokol"], version=item["verze_protokolu"],
                                         organization=org).first()
@@ -664,11 +700,15 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
         imp.upsert("týmy", Team, {"organization": sport.organization, "sport": sport,
                                   "name": item["name"]}, {})
 
+    kind_state = {}                 # jak dopadl produkt v prvním průchodu (vazby až po testech)
     for item in data.get("druhy_testu", []):
-        imp.upsert("druhy testů", TestKind, {"code": item["code"]},
-                   {"name": item["name"], "order": item.get("order", 0)})
-    # starší soubory druhy nemají: kód druhu u testu nebo ukazatele, který tu chybí, dostane
-    # druh (název = kód; přejmenovat jde v Metodice testování → Testy → Druhy testů)
+        values = {"name": item["name"], "order": item.get("order", 0)}
+        # starší soubory popis produktu nemají – ten v databázi pak zůstane, jak je
+        values.update({key: item[key] for key in ("description", "output") if key in item})
+        imp.upsert("produkty", TestKind, {"code": item["code"]}, values)
+        kind_state[item["code"]] = imp.last
+    # starší soubory produkty nemají: kód produktu u testu nebo ukazatele, který tu chybí,
+    # dostane produkt (název = kód; přejmenovat jde v Metodice testování → Produkty)
     for code in {item.get("family") for key in ("metriky", "protokoly")
                  for item in data.get(key, [])} - {None, ""}:
         if not TestKind.objects.filter(code=code).exists():
@@ -689,6 +729,8 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
             imp.upsert("metriky protokolů", ProtocolMetric,
                        {"protocol": protocol, "metric": imp.metric(pm["metrika"], org)},
                        _data_fields(pm, "metrika"))
+
+    _import_kind_links(imp, data, kind_state)
 
     for item in data.get("pristroje", []):
         org = imp.org(item["organizace"])
@@ -877,7 +919,7 @@ def describe(data: dict) -> dict:
 
 
 INVENTORY = [
-    ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "druhy testů"),
+    ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "produkty"),
     ("metriky", "ukazatele"), ("protokoly", "testy"),
     ("baterie", "baterie testů"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
     ("interni_reference", "pravidla interních referencí"), ("pravidla", "pravidla"),
@@ -891,7 +933,7 @@ INVENTORY = [
 FORMS = {
     "sporty": ("sport", "sporty", "sportů"),
     "týmy": ("tým", "týmy", "týmů"),
-    "druhy testů": ("druh testu", "druhy testů", "druhů testů"),
+    "produkty": ("produkt", "produkty", "produktů"),
     "ukazatele": ("ukazatel", "ukazatele", "ukazatelů"),
     "testy": ("test", "testy", "testů"),
     "baterie testů": ("baterie testů", "baterie testů", "baterií testů"),
@@ -930,7 +972,7 @@ def inventory() -> dict:
     from apps.reports.models import ReportStyle, ReportTemplate
 
     models = [
-        ("sporty", Sport), ("týmy", Team), ("druhy testů", TestKind), ("ukazatele", MetricDef),
+        ("sporty", Sport), ("týmy", Team), ("produkty", TestKind), ("ukazatele", MetricDef),
         ("testy", Protocol),
         ("baterie testů", TestBattery), ("normy", Norm),
         ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),

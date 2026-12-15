@@ -16,7 +16,7 @@ všemi sporty pro obecnou hodnotu nebo pro vybraný sport.
 
 Rozhoduje vždy ten, kdo za oblast odpovídá: o hodnotě pro sport metodik toho
 sportu (jako u norem), o obecné hodnotě správce nebo metodik se všemi sporty
-odpovědný za druh testu. Navrhnout smí každý s nastavením testů nebo sportů.
+odpovědný za produkt. Navrhnout smí každý s nastavením testů nebo sportů.
 Pravidla jsou v apps.catalog.thresholds.
 """
 
@@ -351,7 +351,7 @@ def mdc_metric(request, pk):
 def _not_yours(request, metric, sport, record_sport=None):
     who = (f"o hodnotě pro {record_sport.phrase} rozhoduje jeho metodik" if record_sport is not None
            else "o obecné hodnotě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
-                "druh testu")
+                "produkt")
     messages.error(request, f"Tady jen navrhujete – {who}.")
     return redirect(_url(metric, "navrhy", sport))
 
@@ -449,7 +449,7 @@ def _add(request, metric, sport):
         return redirect(_url(metric, sport=sport))
     record_audit(request, metric, record, "návrh")
     who = ("metodik tohoto sportu" if record.sport_id
-           else "správce nebo metodik se všemi sporty odpovědný za druh testu")
+           else "správce nebo metodik se všemi sporty odpovědný za produkt")
     messages.success(request, f"Návrh {record.get_kind_display()} {_cz(record.value)} pro "
                               f"„{record.scope_label}“ uložen – rozhodne {who}.")
     return redirect(_url(metric, "navrhy", sport))

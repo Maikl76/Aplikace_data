@@ -321,7 +321,7 @@ def test_uvnitr_se_nic_nemeni(lab, client):
     assert "data-vnejsi-vchod" not in html and "Provoz a zálohy" in html
 
 
-SETTINGS_PAGES = ["/nastaveni/", "/sporty/", "/sporty/testy/", "/sporty/testy/druhy/",
+SETTINGS_PAGES = ["/nastaveni/", "/sporty/", "/sporty/testy/", "/sporty/produkty/",
                   "/nastaveni/dotazniky/", "/nastaveni/mdc/", "/nastaveni/normy/",
                   "/nastaveni/pravidla/", "/nastaveni/naroky/", "/nastaveni/hodnoceni/",
                   "/nastaveni/popisy/", "/nastaveni/odpovednosti/",

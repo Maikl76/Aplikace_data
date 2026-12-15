@@ -23,8 +23,9 @@ from apps.subjects.models import Subject
 
 class TestFamily(models.TextChoices):
     """
-    Výchozí druhy testů – kódy, se kterými počítá výchozí katalog. Seznam druhů
-    je v databázi (``TestKind``): metodici zakládají další, přejmenovávají a řadí.
+    Výchozí produkty (dříve „druhy testů“) – kódy, se kterými počítá výchozí
+    katalog. Seznam produktů je v databázi (``TestKind``): metodici zakládají
+    další, přejmenovávají a řadí.
     """
 
     FORCE_PLATE = "force_plate", "Force plate"
@@ -37,24 +38,57 @@ class TestFamily(models.TextChoices):
 
 class TestKind(TimeStampedModel):
     """
-    Druh testu: třídí testy (i v testovacím dni) a je oblastí odpovědnosti –
-    metodik nastavuje testy, ukazatele, MDC a popisy jen u druhů, za které
-    odpovídá (``Access.families`` = kódy druhů). Nový druh založí kterýkoli
-    metodik a rovnou za něj odpovídá. Kód se po založení nemění, takže
-    přejmenování nerozbije přístupy ani katalog.
+    Produkt (dříve „druh testu“): diagnostika, kterou laboratoř klientovi
+    nabízí – co klient absolvuje, co dostane a které testy (s ukazateli) se
+    měří. Je i oblastí odpovědnosti: metodik nastavuje testy, ukazatele, MDC
+    a popisy jen u produktů, za které odpovídá (``Access.families`` = kódy
+    produktů). Nový produkt založí kterýkoli metodik a rovnou za něj odpovídá.
+    Kód se po založení nemění, takže přejmenování nerozbije přístupy ani katalog.
+
+    Každý test patří do jednoho produktu (``Protocol.family``) – jeho metodik
+    test nastavuje. Do dalších produktů se test jen přidá (``shared_tests``),
+    třeba společný skok do dvou diagnostik; nastavení zůstává u produktu, kam
+    test patří. Produkt může být volitelným modulem jiného (``parent``) –
+    například laktát k zátěžovému testu. Ceny ani DPH tu nejsou: jde jen
+    o diagnostiku a zprávu z ní.
     """
 
     code = models.SlugField("kód", max_length=20, unique=True)
     name = models.CharField("název", max_length=80)
     order = models.PositiveSmallIntegerField("pořadí", default=0)
+    description = models.TextField(
+        "co klient absolvuje", blank=True,
+        help_text="Jednou dvěma větami: co klient v laboratoři dělá. Zpráva tím začíná.")
+    output = models.TextField(
+        "co klient dostane", blank=True,
+        help_text="Výstup pro klienta – výsledky, tréninkové zóny, doporučení…")
+    parent = models.ForeignKey(
+        "self", verbose_name="volitelný modul k produktu", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="modules",
+        help_text="Prázdné = samostatný produkt. Modul se měří jen spolu s produktem, "
+                  "ke kterému patří (laktát k zátěžovému testu).")
+    shared_tests = models.ManyToManyField(
+        "Protocol", verbose_name="testy z jiných produktů", blank=True,
+        related_name="shared_in",
+        help_text="Testy, které patří do jiného produktu a měří se i v tomto. "
+                  "Nastavuje je metodik produktu, kam test patří.")
 
     class Meta:
-        verbose_name = "druh testu"
-        verbose_name_plural = "druhy testů"
+        verbose_name = "produkt"
+        verbose_name_plural = "produkty"
         ordering = ["order", "name"]
 
     def __str__(self):
         return self.name
+
+    def tests(self, *, active_only: bool = True):
+        """Testy produktu: vlastní (patří sem) i přidané z jiných produktů, podle názvu."""
+        from django.db.models import Q
+
+        found = Protocol.objects.filter(Q(family=self.code) | Q(shared_in=self)).distinct()
+        if active_only:
+            found = found.filter(is_active=True)
+        return found.order_by("name", "-version")
 
     @classmethod
     def choices(cls) -> list[tuple[str, str]]:
@@ -66,7 +100,7 @@ class TestKind(TimeStampedModel):
 
     @classmethod
     def default_code(cls, preferred: str = TestFamily.FIELD) -> str:
-        """Druh pro nový test (nebo neznámou hodnotu): preferovaný, jinak první v pořadí."""
+        """Produkt pro nový test (nebo neznámou hodnotu): preferovaný, jinak první v pořadí."""
         codes = list(cls.objects.values_list("code", flat=True))
         if preferred in codes:
             return preferred
@@ -74,7 +108,7 @@ class TestKind(TimeStampedModel):
 
 
 def kind_label(code: str, labels: dict | None = None) -> str:
-    """Název druhu testu podle kódu (neznámý kód se ukáže, jak je)."""
+    """Název produktu podle kódu (neznámý kód se ukáže, jak je)."""
     if labels is None:
         labels = TestKind.labels()
     return labels.get(code, code)
@@ -106,8 +140,9 @@ class Protocol(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("druh testu", max_length=20,
-                              help_text="Kód druhu testu (TestKind).")
+    family = models.CharField("produkt", max_length=20,
+                              help_text="Kód produktu (TestKind), do kterého test patří – "
+                                        "jeho metodik test nastavuje.")
     version = models.PositiveSmallIntegerField("verze", default=1)
     description = models.TextField("popis procedury", blank=True)
     device = models.CharField("přístroj", max_length=120, blank=True)
@@ -185,8 +220,9 @@ class MetricDef(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("druh testu", max_length=20,
-                              help_text="Kód druhu testu (TestKind).")
+    family = models.CharField("produkt", max_length=20,
+                              help_text="Kód produktu (TestKind) – jeho metodik ukazatel "
+                                        "nastavuje.")
     unit = models.CharField("jednotka", max_length=32, blank=True)
     direction = models.CharField("žádoucí směr", max_length=10, choices=Direction.choices,
                                  default=Direction.HIGHER)
@@ -502,7 +538,7 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     Pro jednu skupinu (sport, pohlaví, věk, úroveň, strana, režim, rychlost,
     test) platí vždy jen jedna norma; ostatní jsou návrhy (od kolegy, od AI
     z literatury). O normě sportu rozhoduje metodik toho sportu, o obecné
-    normě správce nebo metodik se všemi sporty odpovědný za druh testu
+    normě správce nebo metodik se všemi sporty odpovědný za produkt testu
     (apps.catalog.norms). Nahrazená a vyřazená norma zůstává v historii.
     """
 
@@ -762,7 +798,7 @@ class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
     (stejně jako u norem, viz apps.catalog.thresholds). Pro jednu skupinu je
     platná vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, z normy,
     od AI z literatury). O hodnotě pro sport rozhoduje metodik toho sportu,
-    o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za druh
+    o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za produkt
     testu (apps.catalog.thresholds.may_decide). Nahrazená a vyřazená hodnota
     zůstává v historii i s odůvodněním.
 

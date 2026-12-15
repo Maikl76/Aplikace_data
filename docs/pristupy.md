@@ -13,7 +13,7 @@ věci:
   dotazníky, pravidla interních referencí sportu, šablony zpráv, popisy pro
   klienta u testů v bateriích sportu, nároky sportu a poznatky z článků
   pro sport); nastavení testů (testy, ukazatele, MDC,
-  popisy, přístroje – jen pro druhy testů, za které účet odpovídá);
+  popisy, přístroje – jen pro produkty, za které účet odpovídá);
   exporty dat; úpravy knihovny článků.
 
 Správce má vždy vše a jako jediný spravuje pracoviště: kolegy a jejich
@@ -95,19 +95,19 @@ každý z laboratoře. Viz *docs/naroky-sportu.md*.
 
 **Zdůvodnění metodiky z článků:** zapisuje, kdo upravuje knihovnu článků
 (Články → článek → Zdůvodnění metodiky). Platné je hned, když ho zapíše
-správce nebo metodik odpovědný za druh testu; od ostatních je to návrh, který
+správce nebo metodik odpovědný za produkt; od ostatních je to návrh, který
 tento metodik schválí – i bez oprávnění k úpravám knihovny (na stránce testu).
 Viz *docs/clanky.md*.
 
 **MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
 toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;
 obecnou hodnotu pro všechny sporty správce nebo metodik se všemi sporty
-odpovědný za druh testu ukazatele. Metodik s výběrem sportů pracuje v MDC
+odpovědný za produkt ukazatele. Metodik s výběrem sportů pracuje v MDC
 vždy pro svůj sport a obecnou hodnotu jen navrhne. Viz *docs/mdc-a-swc.md*.
 
 Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
 k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
-(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů druhů,
+(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů produktů,
 za které odpovídá; laborant bez nastavení testů ne. Nahrávat soubory
 v Importu smí jen účet s oprávněním k měření.
 
@@ -194,20 +194,20 @@ na metodika, nebo ho udělá garantem oblasti.
 Odpovídá za **sporty** (baterie, normy, MDC a SWC pro svůj sport, pravidla,
 dotazníky, pravidla interních referencí svého sportu, popisy pro klienta
 u testů v bateriích svých sportů, vydávání zpráv pro sportovce svých sportů)
-a za **druhy testů** (force plate, dynamometrie, spiroergometrie, složení
+a za **produkty** (force plate, dynamometrie, spiroergometrie, složení
 těla, terénní testy, jiné a další, které metodici založí): testy, ukazatele,
 obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce
-exportů a přístroje. Nový druh testu založí kterýkoli
+exportů a přístroje. Nový produkt založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
 metodiky přidá on nebo správce (*Metodika testování → Testy → Druhy
 testů*, nebo u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
 správce nezapne; měření nezadává.
 
-Odpovídá jen s oprávněním: za druh testu metodik s druhem v rozsahu
+Odpovídá jen s oprávněním: za produkt metodik s produktem v rozsahu
 a zapnutým *nastavením testů*, za sport metodik se sportem v rozsahu
 a zapnutým *nastavením sportů* – bez nastavení jen čte. Za co nikdo
 neodpovídá, nastavuje jen správce. Souhrnný seznam s tím, co u kterého
-druhu testu a sportu chybí, je v *Metodika testování → Kdo za co odpovídá*
+produktu a sportu chybí, je v *Metodika testování → Kdo za co odpovídá*
 (`docs/odpovednosti.md`).
 
 Co to znamená uvnitř stránek nastavení:
@@ -217,11 +217,11 @@ Co to znamená uvnitř stránek nastavení:
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
 - **Testy, ukazatele, přístroje a profily importu**: upravit
-  jde jen test, ukazatel nebo profil z druhu testu, za který účet odpovídá;
+  jde jen test, ukazatel nebo profil z produktu, za který účet odpovídá;
   ostatní jsou ke čtení („jen čtení“). U testu je napsáno, který metodik
-  za jeho druh odpovídá.
+  za jeho produkt odpovídá.
 - **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
-  s nastavením testů u ukazatelů a testů svých druhů testů, s nastavením
+  s nastavením testů u ukazatelů a testů svých produktů, s nastavením
   sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
   a trenéři); ostatní řádky jsou „jen čtení“, laborant a výzkumník jen čtou.
   Popis je jeden pro všechny sporty. Uloží se jen to, co uživatel na stránce
@@ -229,11 +229,11 @@ Co to znamená uvnitř stránek nastavení:
   kolega (když změnili totéž pole oba, uživatel dostane svou verzi zpátky ve
   zprávě). Návrh modelem doplní jen řádky, které účet smí upravit.
 - **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
-  hodnotu správce nebo metodik se všemi sporty odpovědný za druh testu;
+  hodnotu správce nebo metodik se všemi sporty odpovědný za produkt;
   ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).
 - **Normy**: stejně jako MDC a SWC – o normě sportu rozhoduje metodik toho
   sportu, o obecné normě (bez sportu) správce nebo metodik se všemi sporty
-  odpovědný za druh testu ukazatele; ostatní s nastavením testů nebo sportů
+  odpovědný za produkt ukazatele; ostatní s nastavením testů nebo sportů
   přidají návrh. Metodik s výběrem sportů pracuje pro svůj sport a obecnou
   normu jen navrhne (viz *docs/normy.md*).
 - **Pravidla**: upravit a mazat jde jen pravidlo přiděleného sportu;

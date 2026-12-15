@@ -1,7 +1,7 @@
 """
 Souvislosti mezi metodikami (rozhodnutí 12/2026).
 
-Pravidlo laboratoře může spojit výsledky z různých druhů testů (spiroergometrie,
+Pravidlo laboratoře může spojit výsledky z různých produktů (spiroergometrie,
 silová diagnostika…), dotazník, semafor připravenosti i **genotyp** z vydané genetické
 zprávy. Když spojuje aspoň dvě metodiky, je to **souvislost**: ve zprávě z testování
 má vlastní kapitolu „Souvislosti mezi metodikami“ (co se sešlo, co z toho plyne,
@@ -58,7 +58,7 @@ def uses_genetics(condition) -> bool:
 
 def methodologies(condition, *, cache: dict | None = None) -> list[str]:
     """
-    Metodiky, které podmínka spojuje: druh testu u ukazatelů (Spiroergometrie, Silová
+    Metodiky, které podmínka spojuje: produkt u ukazatelů (Spiroergometrie, Silová
     diagnostika…), Dotazník, Semafor připravenosti, Genetika. „Asymetrie všech ukazatelů“
     metodiku neurčuje. ``cache`` = sdílená paměť pro víc pravidel (kód ukazatele → metodika).
     """

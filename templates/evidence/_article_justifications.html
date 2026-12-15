@@ -4,7 +4,7 @@
   <h2 class="card-title">Zdůvodnění metodiky</h2>
   <p class="text-sm text-muted mt-1 max-w-3xl">Co článek dokládá o testu laboratoře: <strong>proč tento test</strong>, <strong>jak se měří</strong>
     a <strong>jak přesně měří</strong>. Zdůvodnění se ukáže u testu v Metodice testování (do zpráv pro klienty nejde). Platí, když ho uloží
-    nebo schválí metodik odpovědný za druh testu nebo správce; od ostatních je to návrh.</p>
+    nebo schválí metodik odpovědný za produkt nebo správce; od ostatních je to návrh.</p>
   {% if not may_justify %}
     <p class="text-sm text-muted mt-3">Zdůvodnění zapisuje, kdo upravuje knihovnu článků.</p>
   {% else %}
@@ -26,7 +26,7 @@
                 {% elif j.is_approved %}<button name="akce" value="vyradit" class="btn btn-sm">Vyřadit</button>
                 {% else %}<button name="akce" value="vratit" class="btn btn-sm">Vrátit</button>{% endif %}
               </form>
-            {% elif j.is_proposed %}<p class="text-xs text-muted mt-1">Schválí metodik odpovědný za druh testu {{ j.protocol.family_label }} nebo správce.</p>{% endif %}
+            {% elif j.is_proposed %}<p class="text-xs text-muted mt-1">Schválí metodik odpovědný za produkt {{ j.protocol.family_label }} nebo správce.</p>{% endif %}
           </li>
         {% endfor %}
       </ul>

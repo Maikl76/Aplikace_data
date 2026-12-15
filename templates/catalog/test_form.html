@@ -37,10 +37,11 @@
         <input name="name" value="{{ data.name }}" required maxlength="200" class="input mt-1" placeholder="např. Sprint 20 m, Leg press 1RM">
       </label>
       <label class="block">
-        <span class="text-sm font-medium">Druh testu</span>
-        <select name="family" class="input mt-1">
+        <span class="text-sm font-medium">Patří do produktu</span>
+        <select name="family" class="input mt-1" data-produkt-testu>
           {% for value, label in families %}<option value="{{ value }}" {% if value == data.family %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
+        <span class="block text-xs text-muted mt-1">Test nastavuje metodik tohoto produktu.{% if also_in %} Měří se i v: {% for k in also_in %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %} Do dalších produktů ho přidáte v <a class="link" href="{% url 'products' %}">Produktech</a>.{% endif %}</span>
       </label>
       <label class="block">
         <span class="text-sm font-medium">Přístroj</span> <span class="text-xs text-muted">– nepovinné</span>
@@ -214,7 +215,8 @@
     </div>
   </section>
 
-  {# --- 3. baterie ----------------------------------------------------------------- #}
+  {# --- 3. baterie (jen se zapnutým Zaměřením a bateriemi) -------------------------- #}
+  {% if moduly.sporty %}
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-3">
       <span class="krok-cislo">3</span>
@@ -231,6 +233,7 @@
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 
   <div class="flex items-center gap-3">
     <button type="submit" class="btn btn-primary">{% icon "check" %}{% if protocol %}Uložit test{% else %}Založit test{% endif %}</button>

@@ -8,29 +8,14 @@ reference, pravidla) a **jak to vysvětlujeme** (popisy pro klienta). Lišta
 záložek nahoře má barvu podle těchto tří skupin. Adresy stránek se
 nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungují.
 
-## Druhy testů
+## Produkty
 
-*Metodika testování → Testy → Druhy testů.* Druh testu (force plate,
-dynamometrie, spiroergometrie, složení těla, terénní test, jiné a další)
-třídí testy – i v testovacím dni, když se přidávají testy mimo baterii –
-a určuje, **kdo testy nastavuje**: metodik upravuje testy, ukazatele, MDC
-a popisy jen u druhů, za které odpovídá. Druh testu je první krok postupu
-metodika testu (druh testu → testy → ukazatele → MDC → popisy pro klienta);
-kdo za který druh odpovídá a co u něj chybí, ukáže *Metodika testování →
-Kdo za co odpovídá* (`docs/odpovednosti.md`).
-
-- **Nový druh** založí kterýkoli metodik s nastavením testů (nebo správce)
-  a rovnou za něj odpovídá, takže do něj hned přidá test.
-- **Přejmenovat, seřadit, přidat nebo odebrat odpovědného metodika** smí
-  správce a metodik, který za druh odpovídá. Změna odpovědnosti se zapíše
-  do historie přístupu kolegy (Kolegové → Přístup) – je to tentýž údaj.
-- **Smazat** jde jen druh, který žádný test ani ukazatel nepoužívá.
-- Kód druhu se po založení nemění: přejmenování nerozbije přístupy ani
-  katalog. Druhy se přenášejí s katalogem (bez lidí – kdo za druh odpovídá,
-  je přístup účtu, ne katalog). Starší soubor bez druhů založí chybějící
-  druh pod jeho kódem; přejmenujete ho na této stránce.
-- Nové testy se neschvalují. Test, který ještě není hotový, nechte při
-  zakládání vypnutý (*Aktivní*) – v testovacím dni se pak nenabízí.
+Testy patří do **produktů** (*Metodika testování → Produkty*, dřív „druhy
+testů“) – podrobně `docs/produkty.md`. Baterie sportu z hotových testů jen
+vybírá; kdo test nastavuje (ukazatele, MDC, popisy), určuje produkt, do
+kterého test patří. Nové testy se neschvalují. Test, který ještě není
+hotový, nechte při zakládání vypnutý (*Aktivní*) – v testovacím dni se pak
+nenabízí.
 
 ## Zaměření: sport, nebo jiné zaměření
 

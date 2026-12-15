@@ -166,20 +166,20 @@ výsledek kroku 1 zůstane a stránka napíše proč.
 
 Když článek měří něco, co pracoviště v katalogu nemá, ukáže krok *Kdy se
 článek použije* rámeček **V článku jsou ukazatele, které v katalogu nejsou**:
-název, jednotka, čím se měří, druh testu, zda je lepší vyšší nebo nižší
+název, jednotka, čím se měří, produkt, zda je lepší vyšší nebo nižší
 hodnota a věta z článku. Model navíc upozorní, když veličina možná odpovídá
 ukazateli, který v katalogu už je (*Možná odpovídá ukazateli …*), aby
 nevznikla dvojice; veličinu se stejným názvem jako ukazatel v katalogu
 aplikace nenabídne vůbec.
 
 - **Doplnit do katalogu** otevře formulář testu: u nového testu s
-  předvyplněným názvem, druhem testu a řádkem nové metriky, u testu, který
+  předvyplněným názvem, produktem a řádkem nové metriky, u testu, který
   už v katalogu je, s řádkem přidaným na konec. Ukazatel v aplikaci vždy
   patří k testu – proto formulář testu, ne samostatný ukazatel.
 - Po uložení testu se článek na nový ukazatel a test **naváže sám**
   a u návrhu se objeví *založeno: …*. Ostatní návrhy se uložením článku
   zahodí (jako ostatní návrhy AI).
-- Smí to **správce nebo metodik odpovědný za daný druh testu** (stejně jako
+- Smí to **správce nebo metodik odpovědný za daný produkt** (stejně jako
   zakládání testů); ostatní u návrhu vidí, kdo ho doplní.
 - Zakládejte jen to, co laboratoř měří nebo měřit bude – ukazatel bez
   měření nic nepřinese.
@@ -257,7 +257,7 @@ ukazatel), zkontrolujte větu česky a dejte *Uložit zdůvodnění*. Zapsat jde
 i ručně – s větou z článku, kterou aplikace v textu vyhledá (když ji
 nenajde, napíše to).
 
-Kdo o testu rozhoduje (správce, metodik odpovědný za druh testu), uloží
+Kdo o testu rozhoduje (správce, metodik odpovědný za produkt), uloží
 zdůvodnění rovnou platné. Od ostatních je to návrh: odpovědný metodik ho
 schválí na stránce článku nebo u testu (Metodika testování → Testy → test,
 část *Zdůvodnění z článků*) a vidí ho i v *Kdo za co odpovídá*. Platné

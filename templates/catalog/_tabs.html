@@ -3,6 +3,7 @@
 <nav class="ml-lista" aria-label="Metodika testování">
   <div class="ml-mrizka">
     {% include "catalog/_tab.html" with kod="odpovednosti" adresa="responsibilities" nazev="Kdo za co odpovídá" ikona="users" skupina="odpovednosti" %}
+    {% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="testy" adresa="test_list" nazev="Testy" ikona="timer" skupina="merime" %}
     {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
     {% if moduly.sporty %}{% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}{% endif %}

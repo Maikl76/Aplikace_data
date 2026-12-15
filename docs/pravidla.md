@@ -117,8 +117,8 @@ schválí, nebo odmítne.
 ## Souvislosti mezi metodikami
 
 Pravidlo, které spojuje **aspoň dvě metodiky**, je *souvislost*. Metodika je
-druh testu ukazatele (Spiroergometrie, Force plate, Dynamometrie… – Metodika
-testování → Druhy testů), dotazník, semafor připravenosti a genetika. Příklad:
+produkt ukazatele (Spiroergometrie, Force plate, Dynamometrie… – Metodika
+testování → Produkty), dotazník, semafor připravenosti a genetika. Příklad:
 „VO2max nad 50 ml/kg/min **a zároveň** výška výskoku pod 35 cm“ (spiroergometrie
 + silová diagnostika), nebo „genotyp ACTN3 CT **a zároveň** VO2max nad 50“.
 

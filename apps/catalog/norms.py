@@ -70,7 +70,7 @@ def normalize_fields(data: dict) -> list[str]:
 #
 # Stejně jako u MDC a SWC (apps.catalog.thresholds): návrh (od kolegy, od AI z literatury)
 # začne platit, až ho přijme ten, kdo za skupinu odpovídá – o normě sportu metodik toho
-# sportu, o obecné normě správce nebo metodik se všemi sporty odpovědný za druh testu.
+# sportu, o obecné normě správce nebo metodik se všemi sporty odpovědný za produkt.
 # Nahrazení a vyřazení platné normy chce odůvodnění; nahrazená, vyřazená a odmítnutá
 # norma zůstává v historii. Změna čísel nebo skupiny = nová verze; citaci, DOI a poznámku
 # jde opravit přímo (correct_text).

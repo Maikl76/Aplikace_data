@@ -57,7 +57,7 @@ k rozhodnutí, návrh z literatury a historie.
 
 - o **normě sportu** (i o upřesnění pro jeho část) **metodik toho sportu**;
 - o **obecné normě** (pro všechny sporty) **správce, nebo metodik se všemi
-  sporty odpovědný za druh testu ukazatele** – obecná norma mění výstupy
+  sporty odpovědný za produkt ukazatele** – obecná norma mění výstupy
   všech sportů a o srovnatelnosti rozhoduje hlavně metoda měření.
 
 Ostatní kolegové s nastavením testů nebo sportů přidají **návrh**. Metodik

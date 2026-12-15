@@ -19,7 +19,7 @@ Jak to běží (na pozadí, jako návrhy AI v revizi genových karet):
 5. Shodu se skupinou ohodnotí kód (sport podle posudku modelu, pohlaví,
    věk, velikost vzorku) a uloží nejvýš tři nejlepší nálezy jako návrhy.
    Platit začnou, až je přijme ten, kdo za skupinu odpovídá (metodik sportu,
-   u obecné hodnoty správce nebo metodik se všemi sporty a druhem testu).
+   u obecné hodnoty správce nebo metodik se všemi sporty a produktem).
 
 Stejnou cestou hledá návrhy norem apps.catalog.norm_ai (sdílí kandidáty,
 kontrolu vět a čísel, převod jednotek a hodnocení shody se skupinou).

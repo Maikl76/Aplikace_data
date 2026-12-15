@@ -4,14 +4,14 @@ Kdo za co odpovídá (Metodika testování → Kdo za co odpovídá, docs/odpove
 Metodiku testování nastavují dvě odpovědnosti, každá v pevném pořadí – další krok stojí
 na předchozím:
 
-- **metodik testu** odpovídá za druhy testů: druh testu → testy → ukazatele (klíčový)
-  → MDC → popisy pro klienta;
+- **metodik testu** odpovídá za produkty: produkt (co klient absolvuje a dostane)
+  → testy → ukazatele (klíčový) → MDC → popisy pro klienta;
 - **metodik sportu** odpovídá za sporty a zaměření: zaměření → baterie (vybírá hotové
   testy) → nároky sportu → postavení (normy, cílová pásma) → MDC pro sport → pravidla
   a poznatky (podrobně Hodnocení sportu, apps/catalog/chain.py).
 
-Správce smí všechno a na začátku určí, kdo za který druh testu a sport odpovídá
-(Kolegové → Přístup, Druhy testů). Za co nikdo neodpovídá, nastavuje jen správce – je
+Správce smí všechno a na začátku určí, kdo za který produkt a sport odpovídá
+(Kolegové → Přístup, Produkty). Za co nikdo neodpovídá, nastavuje jen správce – je
 to jeho úkol.
 
 Tady se počítá souhrnný seznam i oba postupy; stejná čísla pak ukazuje stránka, postup
@@ -43,9 +43,9 @@ class Gap:
 
 @dataclass
 class Row:
-    """Jeden řádek seznamu: druh testu, sport, genetická oblast nebo knihovna článků."""
+    """Jeden řádek seznamu: produkt, sport, genetická oblast nebo knihovna článků."""
 
-    area: str                     # druh | sport | oblast | knihovna
+    area: str                     # produkt | sport | oblast | knihovna
     key: str
     title: str
     people: list = field(default_factory=list)
@@ -85,7 +85,7 @@ def _finish(row: Row) -> Row:
     return row
 
 
-# --- druhy testů (metodik testu) -----------------------------------------------------------
+# --- produkty (metodik testu) --------------------------------------------------------------
 
 def _shared(user) -> Q:
     scope = Q(organization__isnull=True)
@@ -94,9 +94,14 @@ def _shared(user) -> Q:
     return scope
 
 
+UNDESCRIBED = ("Chybí, co klient absolvuje a co dostane – zpráva z produktu tím začíná. "
+               "Doplníte v Produktech (upravit).")
+
+
 def kind_rows(user, resp=None) -> list[Row]:
     """
-    Druhy testů: kdo odpovídá a co chybí u testů v bateriích pracoviště (ty jdou do zpráv).
+    Produkty: kdo odpovídá a co chybí – popis pro klienta a testy v bateriích pracoviště
+    (ty jdou do zpráv).
     Test mimo baterie se jen počítá – do zprávy nejde, nic u něj nechybí.
     """
     from apps.evidence.models import Justification
@@ -105,7 +110,7 @@ def kind_rows(user, resp=None) -> list[Row]:
 
     resp = resp or access.Responsibility(user.organization)
     is_admin = access.manage(user)
-    # návrhy zdůvodnění metodiky z článků čekají na metodika druhu testu
+    # návrhy zdůvodnění metodiky z článků čekají na metodika produktu, kam test patří
     proposals = set(Justification.objects.filter(status=Justification.Status.PROPOSED)
                     .values_list("protocol_id", flat=True))
     protocols = list(Protocol.objects.filter(_shared(user)).filter(is_active=True)
@@ -116,6 +121,8 @@ def kind_rows(user, resp=None) -> list[Row]:
         kind=ChangeThreshold.Kind.MDC, status=ChangeThreshold.Status.ACTIVE)
         .values_list("metric_id", flat=True))
     mdc_on = modules.enabled("mdc", user.organization)   # Co aplikace ukazuje
+    with_shared = set(TestKind.shared_tests.through.objects.filter(protocol__is_active=True)
+                      .values_list("testkind_id", flat=True))
     rows = []
     for kind in TestKind.objects.all():
         tests = [p for p in protocols if p.family == kind.code]
@@ -129,15 +136,16 @@ def kind_rows(user, resp=None) -> list[Row]:
             if mdc_on else []
         no_text = [m for m in key_metrics if not m.athlete_text]
         people = resp.for_family(kind.code)
-        # správci patří druh bez odpovědného, jehož testy jdou do zpráv (jsou v bateriích)
-        row = Row("druh", kind.code, kind.name, people=people,
+        # správci patří produkt bez odpovědného, jehož testy jdou do zpráv (jsou v bateriích)
+        row = Row("produkt", kind.code, kind.name, people=people,
                   mine=(resp.family_is_mine(user, kind.code) if not is_admin
                         else not people and bool(in_use)),
-                  url=reverse("test_kinds") + f"#druh-{kind.code}", obj=kind)
+                  url=reverse("products") + f"#produkt-{kind.code}", obj=kind)
         if not people and in_use and resp.active:
-            row.gaps.append(Gap("Nikdo za druh neodpovídá – jeho testy a MDC nastavuje jen "
-                                "správce. Odpovědného metodika určí správce.",
-                                reverse("test_kinds") + f"#druh-{kind.code}"))
+            row.gaps.append(Gap("Nikdo za produkt neodpovídá – jeho testy a MDC nastavuje jen "
+                                "správce. Odpovědného metodika určí správce.", row.url))
+        if (tests or kind.pk in with_shared) and not (kind.description and kind.output):
+            row.gaps.append(Gap(UNDESCRIBED, row.url))
         if no_metrics:
             row.gaps.append(Gap("Testy bez ukazatelů: "
                                 f"{_names(f'„{p.name}“' for p in no_metrics)}.",
@@ -294,7 +302,7 @@ def library_row(user) -> Row:
 # --- celý přehled -------------------------------------------------------------------------
 
 def overview(user, *, outer: bool = False) -> dict:
-    """Souhrnný seznam pro stránku: druhy testů, sporty, (genetické oblasti, knihovna)."""
+    """Souhrnný seznam pro stránku: produkty, sporty, (genetické oblasti, knihovna)."""
     resp = access.Responsibility(user.organization)
     kinds = kind_rows(user, resp)
     sports = sport_rows(user, resp, outer=outer)
@@ -306,7 +314,7 @@ def overview(user, *, outer: bool = False) -> dict:
     mine_rows = [r for r in every if r.mine]
     return {
         "kinds": kinds, "sports": sports, "domains": domains, "library": library,
-        "nobody": [r for r in every if r.nobody and r.area in ("druh", "sport")
+        "nobody": [r for r in every if r.nobody and r.area in ("produkt", "sport")
                    and (r.area == "sport" or r.cells.get("in_use"))] if resp.active else [],
         "has_methodologists": resp.active,
         "todo": [r for r in mine_rows if not r.done],
@@ -358,9 +366,19 @@ def _lane_step(n, title, done, text, *, rows, url, button, user, optional=False,
             else (mine or access.manage(user))}
 
 
+def _first_owner(nobody: list, undescribed: list, user) -> dict:
+    """Kdo doplní první krok: produkt bez metodika správce, popis produktu jeho metodik."""
+    if nobody:
+        return {"owner": "správce", "mine": access.manage(user)}
+    if undescribed:
+        owner, mine = _owners(undescribed)
+        return {"owner": owner, "mine": mine or access.manage(user)}
+    return {"owner": "", "mine": True}
+
+
 def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
     """
-    Postup metodika testu: druh testu → testy → ukazatele → MDC → popisy pro klienta.
+    Postup metodika testu: produkt → testy → ukazatele → MDC → popisy pro klienta.
     U kroku je, kdo za chybějící část odpovídá; když to není přihlášený, „čeká na“.
     """
     from .models import Protocol
@@ -370,6 +388,7 @@ def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
     # bez metodiků na pracovišti nastavuje všechno správce – „nikdo“ tu není úkol
     nobody = [r for r in used_kinds if r.nobody
               and any(g.text.startswith("Nikdo") for g in r.gaps)]
+    undescribed = [r for r in rows if any(g.text == UNDESCRIBED for g in r.gaps)]
     tests = Protocol.objects.filter(_shared(user)).filter(is_active=True).count()
     in_use = sum(r.cells.get("in_use", 0) for r in rows)
     no_key = [r for r in rows if r.cells.get("no_key")]
@@ -381,22 +400,25 @@ def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
         return " ".join(g.text for r in found for g in r.gaps if g.text.startswith(marker))
 
     lane = [
-        _lane_step(1, "Druh testu", bool(rows) and not nobody,
+        _lane_step(1, "Produkt", bool(rows) and not nobody and not undescribed,
                    (f"Bez odpovědného metodika: {_names(r.title for r in nobody)} – jejich "
-                    "testy a MDC nastavuje jen správce, odpovědného určí v Druzích testů."
+                    "testy a MDC nastavuje jen správce, odpovědného určí v Produktech."
                     if nobody else
-                    f"{_count(len(rows), 'druh', 'druhy', 'druhů')} testů – u každého, jehož "
-                    "testy jsou v bateriích, je odpovědný metodik. Nový druh založte jen pro "
-                    "novou metodiku měření."
-                    if rows else "Založte první druh testu (třeba Silové desky) – testy se "
-                                 "do druhů třídí a metodik odpovídá za své druhy."),
-                   url=reverse("test_kinds"), button="Druhy testů", user=user,
-                   rows=[]) | {"owner": "správce" if nobody else "",
-                               "mine": not nobody or access.manage(user)},
+                    f"U produktu {_names(r.title for r in undescribed)} chybí, co klient "
+                    "absolvuje a co dostane – zpráva z produktu tím začíná."
+                    if undescribed else
+                    f"{_count(len(rows), 'produkt', 'produkty', 'produktů')} – každý má "
+                    "popis pro klienta a odpovědného metodika, pokud se jeho testy měří."
+                    if rows else "Založte první produkt (třeba Zátěžový test) – napíšete, co "
+                                 "klient absolvuje a co dostane, a přidáte testy."),
+                   url=(_gap_url(undescribed, UNDESCRIBED[:20], reverse("products"))
+                        if len(undescribed) == 1 and not nobody else reverse("products")),
+                   button="Produkty", user=user,
+                   rows=[]) | _first_owner(nobody, undescribed, user),
         _lane_step(2, "Testy", tests > 0,
                    (f"{_count(tests, 'test', 'testy', 'testů')} v katalogu, v bateriích "
-                    f"{in_use}. Test zakládáte v druhu, za který odpovídáte." if tests else
-                    "Založte první test – vyberete u něj druh, přístroj a počet pokusů."),
+                    f"{in_use}. Test zakládáte v produktu, za který odpovídáte." if tests else
+                    "Založte první test – vyberete u něj produkt, přístroj a počet pokusů."),
                    url=reverse("test_list"), button="Testy", user=user, rows=[]),
         _lane_step(3, "Ukazatele", in_use > 0 and not no_key,
                    (" ".join([gap_text(no_key, "Testy bez ukazatelů"),

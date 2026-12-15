@@ -43,7 +43,7 @@ def _back(user) -> str:
 
 
 def can_edit(user) -> bool:
-    """Přístroje nastavuje správce nebo metodik (přístup účtu: testy a přístroje, druhy testů)."""
+    """Přístroje nastavuje správce nebo metodik (přístup účtu: testy a přístroje, produkty)."""
     from apps.core import access
 
     return access.can(user, "settings_tests")
@@ -55,7 +55,7 @@ def _devices(user):
 
 
 def _protocols(user):
-    """Testy, ke kterým smí účet přidat přístroj – jen druhy testů, za které odpovídá."""
+    """Testy, ke kterým smí účet přidat přístroj – jen produkty, za které odpovídá."""
     from apps.core import access
 
     protocols = Protocol.objects.filter(is_active=True).order_by("name")
@@ -66,14 +66,14 @@ def _protocols(user):
 def _device(request, pk):
     """
     Přístroj k úpravě, nebo None. Uložení přístroje mění test (přidá k němu
-    nové metriky) – smí ho jen ten, kdo za druh testu odpovídá.
+    nové metriky) – smí ho jen ten, kdo za produkt odpovídá.
     """
     from apps.core import access
 
     device = get_object_or_404(_devices(request.user).select_related("protocol"), pk=pk)
     if not access.family_allowed(request.user, device.protocol.family):
         messages.error(request, f"Přístroj „{device.name}“ importuje do testu "
-                                f"{device.protocol.name} (druh testu "
+                                f"{device.protocol.name} (produkt "
                                 f"{device.protocol.family_label}), za který neodpovídáte.")
         return None
     return device

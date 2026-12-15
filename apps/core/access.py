@@ -58,7 +58,7 @@ GROUPS = [
                             "sportu, šablony zpráv",
          "Pro sporty a zaměření v rozsahu účtu; u testů v jejich bateriích i popisy pro klienta."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
-         "Pro druhy testů, za které účet odpovídá."),
+         "Pro produkty, za které účet odpovídá."),
         ("exports", "Exporty dat", "CSV týmového přehledu, výzkumný export."),
         ("articles", "Úpravy knihovny článků", "Zařazovat a upravovat články; číst může každý."),
     ]),
@@ -98,8 +98,8 @@ REASONS = {
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
     "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
                        "metodik sportu.",
-    "settings_tests": "Testy, ukazatele, MDC a přístroje nastavuje správce nebo metodik "
-                      "odpovědný za druh testu.",
+    "settings_tests": "Produkty, testy, ukazatele, MDC a přístroje nastavuje správce nebo "
+                      "metodik odpovědný za produkt.",
     "exports": "Exporty dat smí jen účet s tímto oprávněním.",
     "articles": "Knihovnu článků upravuje správce nebo metodik.",
 }
@@ -246,7 +246,7 @@ def scope(user) -> Scope | None:
 
 
 def families(user) -> set | None:
-    """Druhy testů (kódy), za které účet odpovídá; None = všechny."""
+    """Produkty (kódy), za které účet odpovídá; None = všechny."""
     if not is_lab(user) or user.is_superuser or user.role == Role.ADMIN:
         return None
     access = profile(user)
@@ -256,7 +256,7 @@ def families(user) -> set | None:
 
 
 def family_allowed(user, family: str) -> bool:
-    """Smí účet nastavovat test (ukazatel, profil) tohoto druhu testu?"""
+    """Smí účet nastavovat test (ukazatel, profil) tohoto produktu?"""
     allowed = families(user)
     return allowed is None or family in allowed
 
@@ -301,12 +301,13 @@ def scope_text(user) -> str:
 
 class Responsibility:
     """
-    Kdo (metodik) odpovídá za který sport a druh testu – jedna pravda pro stránky Zaměření
-    a baterie, Testy, Druhy testů, Kdo za co odpovídá a pro postupy metodiky.
+    Kdo (metodik) odpovídá za který sport a produkt – jedna pravda pro stránky Zaměření
+    a baterie, Testy, Produkty, Kdo za co odpovídá a pro postupy metodiky.
 
-    Za druh testu odpovídá metodik s nastavením testů, za sport metodik s nastavením
+    Za produkt odpovídá metodik s nastavením testů, za sport metodik s nastavením
     sportů (v rozsahu svého přístupu). Účet bez záznamu přístupu má šablonu role –
-    metodik všechny sporty i druhy. Správce smí vše, mezi odpovědnými se neuvádí.
+    metodik všechny sporty i produkty. Správce smí vše, mezi odpovědnými se neuvádí.
+    (V kódu se produkt kvůli historii jmenuje „family“ – kód produktu, TestKind.)
     """
 
     def __init__(self, organization):
@@ -363,7 +364,7 @@ class Responsibility:
         return user.pk in self._all_sport_ids or user.pk in self._sport_ids.get(sport_id, ())
 
     def family_is_mine(self, user, family: str) -> bool:
-        """Odpovídá přihlášený metodik za druh testu?"""
+        """Odpovídá přihlášený metodik za produkt?"""
         return user.pk in self._all_family_ids or user.pk in self._family_ids.get(family, ())
 
 
@@ -479,8 +480,8 @@ AREAS = [
      "Žádosti o testování z veřejného formuláře – kontakty a zdravotní údaje klientů.",
      ["bookings"]),
     ("nastaveni", "Metodika testování a data",
-     "Zaměření, baterie, normy a pravidla pro sporty a zaměření v rozsahu; testy a MDC pro "
-     "vybrané druhy testů; knihovna článků; exporty dat.",
+     "Zaměření, baterie, normy a pravidla pro sporty a zaměření v rozsahu; produkty, testy "
+     "a MDC pro vybrané produkty; knihovna článků; exporty dat.",
      ["settings_sports", "settings_tests", "articles", "exports"]),
 ]
 
@@ -504,10 +505,10 @@ COLUMNS = [
 ROLE_SHORT = {Role.ADMIN: "správce", Role.LAB: "laborant", Role.METHODOLOGIST: "metodik",
               Role.RESEARCHER: "výzkumník", Role.COACH: "trenér"}
 
-HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny druhy testů",
+HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny produkty",
                   "role": "Role", "sporty": "Sporty", "tymy": "Týmy", "garant": "Garant oblastí",
                   "karty": "Genové karty – oblasti", "akce": "Akce",
-                  "druhy_testu": "Druhy testů", "zmena": "Změna"}
+                  "druhy_testu": "Produkty", "produkty": "Produkty", "zmena": "Změna"}
 
 
 def overview(user, *, domain_names: dict | None = None) -> dict:

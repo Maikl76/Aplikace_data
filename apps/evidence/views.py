@@ -157,8 +157,8 @@ def article_list(request):
 def _new_metrics(request, article, proposal) -> list[dict]:
     """
     Ukazatele z článku, které v katalogu nejsou (krok 2 zpracování AI): u každého
-    odkaz „Doplnit do katalogu“ do formuláře testu – kdo smí nastavovat daný druh
-    testu – a co už založené je.
+    odkaz „Doplnit do katalogu“ do formuláře testu – kdo smí nastavovat daný
+    produkt – a co už založené je.
     """
     from apps.catalog import protocol_setup
     from apps.catalog.models import Protocol

@@ -1,6 +1,6 @@
 """
 Kdo za co odpovídá (Metodika testování → Kdo za co odpovídá) a dva postupy: metodik testu
-(druh testu → testy → ukazatele → MDC → popisy) a metodik sportu (zaměření → baterie →
+(produkt → testy → ukazatele → MDC → popisy) a metodik sportu (zaměření → baterie →
 nároky → postavení → MDC pro sport → pravidla a poznatky). U kroku je, kdo za něj
 odpovídá; kdo neodpovídá, vidí „Čeká na“. Za co nikdo neodpovídá, nastavuje jen správce.
 Smyšlená data.
@@ -21,6 +21,7 @@ from apps.catalog.models import (
     ProtocolMetric,
     TestBattery,
     TestFamily,
+    TestKind,
 )
 from apps.core import access
 from apps.core.models import Organization, Role, User
@@ -76,6 +77,8 @@ def lab(db):
     # metodik bez nastavení testů i sportů za nic neodpovídá
     _person(org, "petr", "Petr", "Čtenář", settings_tests=False, settings_sports=False)
     laborant = User.objects.create(username="laborant", organization=org, role=Role.LAB)
+    # produkty mají popis pro klienta – testy tu hlídají odpovědnosti (popis: test_produkty)
+    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
     return {"org": org, "tenis": tenis, "hokej": hokej, "golf": golf, "cmj": cmj,
             "cmj_m": cmj_m, "grip": grip, "grip_m": grip_m, "admin": admin, "eva": eva,
             "jan": jan, "laborant": laborant}
@@ -102,7 +105,7 @@ def test_kdo_odpovida_jen_s_opravnenim(lab):
     assert "metodik: Jan Novák" in html and "Petr" not in html
 
 
-def test_druhy_testu_co_chybi(lab):
+def test_produkty_co_chybi(lab):
     rows = {r.key: r for r in responsibility.kind_rows(lab["admin"])}
     force, dyn, field = rows[TestFamily.FORCE_PLATE], rows[TestFamily.DYNAMOMETRY], \
         rows[TestFamily.FIELD]
@@ -113,11 +116,11 @@ def test_druhy_testu_co_chybi(lab):
     assert force.gaps[0].url == reverse("mdc_metric", args=[lab["cmj_m"].pk])
     assert not force.done and force.next.text.startswith("Klíčové ukazatele bez MDC")
     assert dyn.done and dyn.gaps[0].optional                           # chybí jen popis
-    # terénní test v baterii a nikdo za druh neodpovídá → úkol správce
-    assert field.nobody and field.mine and field.gaps[0].text.startswith("Nikdo za druh")
+    # terénní test v baterii a nikdo za produkt neodpovídá → úkol správce
+    assert field.nobody and field.mine and field.gaps[0].text.startswith("Nikdo za produkt")
     assert field.cells == {"tests": 2, "in_use": 1, "no_key": 0, "key": 1, "no_mdc": 0,
                            "no_text": 0}
-    # metodik vidí jako své jen druhy, za které odpovídá
+    # metodik vidí jako své jen produkty, za které odpovídá
     mine = {r.key for r in responsibility.kind_rows(lab["eva"]) if r.mine}
     assert mine == {TestFamily.FORCE_PLATE}
 
@@ -125,7 +128,7 @@ def test_druhy_testu_co_chybi(lab):
 def test_postup_metodika_testu_kdo_a_ceka_na(lab):
     for user, mine in ((lab["eva"], True), (lab["jan"], False), (lab["laborant"], False)):
         lane = {s["title"]: s for s in responsibility.test_lane(user)}
-        assert list(lane) == ["Druh testu", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
+        assert list(lane) == ["Produkt", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
         mdc = lane["MDC"]
         assert not mdc["done"] and mdc["owner"] == "Eva Metodička" and mdc["mine"] is mine
         assert mdc["url"] == reverse("mdc_metric", args=[lab["cmj_m"].pk])
@@ -134,13 +137,13 @@ def test_postup_metodika_testu_kdo_a_ceka_na(lab):
     assert first["owner"] == "správce" and first["mine"]
     # na stránce: kdo neodpovídá, čeká; kdo odpovídá, má hlavní tlačítko
     html = _client(lab["jan"]).get(reverse("test_list")).content.decode()
-    assert "Další krok: Druh testu – čeká na: správce" in html
+    assert "Další krok: Produkt – čeká na: správce" in html
     assert "Čeká na: Eva Metodička" in html
     html = _client(lab["eva"]).get(reverse("mdc_settings")).content.decode()
     assert "Odpovídá: Eva Metodička" in html
-    # Druhy testů: první krok postupu
-    html = _client(lab["eva"]).get(reverse("test_kinds")).content.decode()
-    assert "první krok postupu metodika testu" in html and 'data-asist-postup="Postup metodika testu"' in html
+    # Produkty: první krok postupu
+    html = _client(lab["eva"]).get(reverse("products")).content.decode()
+    assert "Produkt je diagnostika" in html and 'data-asist-postup="Postup metodika testu"' in html
 
 
 def test_postup_metodika_sportu(lab):
@@ -167,10 +170,10 @@ def test_stranka_kdo_za_co_odpovida(lab):
     assert page.status_code == 200 and 'data-zalozka="odpovednosti"' in html
     assert 'aria-current="page"' in html and "Kdo za co odpovídá" in html
     # pořadí záložek: kdo za co, pak co měříme – testy, dotazníky, zaměření a baterie
-    assert re.findall(r'data-zalozka="([^"]+)"', html)[:5] == [
-        "odpovednosti", "testy", "dotazniky", "sporty", "hodnoceni"]
-    assert 'data-odpovednost="druhy"' in html and 'data-odpovednost="sporty"' in html
-    assert 'data-krok-postupu="Druh testu"' in html and 'data-krok-postupu="Pravidla a poznatky"' in html
+    assert re.findall(r'data-zalozka="([^"]+)"', html)[:6] == [
+        "odpovednosti", "produkty", "testy", "dotazniky", "sporty", "hodnoceni"]
+    assert 'data-odpovednost="produkty"' in html and 'data-odpovednost="sporty"' in html
+    assert 'data-krok-postupu="Produkt"' in html and 'data-krok-postupu="Pravidla a poznatky"' in html
     # bez odpovědného: terénní test, hokej a golf – zvýrazněné, úkol správce
     assert "Bez odpovědného metodika – nastavujete jen vy: <strong>Terénní test, Golf, Hokej" in html
     assert html.count("od-nikdo") >= 3 and "data-nikdo" in html
@@ -183,7 +186,7 @@ def test_stranka_kdo_za_co_odpovida(lab):
     text = eva.content.decode()
     assert eva.context["data"]["my_kinds"] == ["Force plate"]
     assert eva.context["data"]["my_sports"] == ["Tenis"]
-    assert "druhy testů: <strong>Force plate</strong>" in " ".join(text.split())
+    assert "produkty: <strong>Force plate</strong>" in " ".join(text.split())
     eva_mine = _client(lab["eva"]).get(reverse("responsibilities") + "?moje=1").context["data"]
     assert [r.key for r in eva_mine["kinds"]] == [TestFamily.FORCE_PLATE]
     assert [r.title for r in eva_mine["sports"]] == ["Tenis"]
@@ -198,6 +201,7 @@ def test_bez_metodiku_vse_nastavuje_spravce(db):
     sport = Sport.objects.create(organization=org, code="beh", name="Běh")
     protocol, _ = _test(org, "cmj", TestFamily.FORCE_PLATE, mdc=1.0, text="Výskok.")
     TestBattery.objects.create(organization=org, sport=sport).items.create(protocol=protocol)
+    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
     data = responsibility.overview(admin)
     assert data["nobody"] == [] and not data["has_methodologists"]
     assert not any(g.text.startswith("Nikdo") for r in data["kinds"] + data["sports"]
@@ -214,7 +218,7 @@ def test_stav_pracoviste_a_asistentka(lab):
     assert not who["done"] and who["count"] == 3 and who["url"] == reverse("responsibilities")
     assert "Terénní test" in who["text"]
     lane = steps["Postup metodika testu"]
-    assert not lane["done"] and lane["text"].startswith("Hotovo 2 z 4 kroků. Další: Druh testu")
+    assert not lane["done"] and lane["text"].startswith("Hotovo 2 z 4 kroků. Další: Produkt")
     # kdo za další krok odpovídá, ukáže krok (ne věta v textu navíc)
     assert lane["owner"] == "správce" and "Odpovídá:" not in lane["text"]
     admin = {g["key"]: g for g in todo.overview(lab["admin"])["groups"]}
@@ -243,7 +247,7 @@ def test_vnejsi_vchod(lab, settings):
         assert page.status_code == 200 and "data-jen-v-laboratori" not in page.content.decode()
         # odkaz na Kolegové (jen v laboratoři) se zvenku nenabízí
         assert reverse("colleagues") not in page.content.decode()
-        for path in ("test_list", "sport_list", "mdc_settings", "test_kinds"):
+        for path in ("test_list", "sport_list", "mdc_settings", "products"):
             assert client.get(reverse(path)).status_code == 200, path
 
 
@@ -255,7 +259,7 @@ def test_dalsi_krok_je_nejdriv_vlastni(lab):
              step(3, "Volitelný", False, "", optional=True)]
     assert next_step(steps)["title"] == "Můj"
     assert next_step([steps[0], steps[2]])["title"] == "Cizí"      # povinný před volitelným
-    # Jan má vlastní krok MDC (grip bez MDC) – ten je jeho další, druh testu čeká na správce
+    # Jan má vlastní krok MDC (grip bez MDC) – ten je jeho další, produkt čeká na správce
     lab["grip_m"].mdc = None
     lab["grip_m"].save()
     MetricDef.objects.filter(code="sprint_m").update(athlete_text="")

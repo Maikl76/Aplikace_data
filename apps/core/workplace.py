@@ -110,17 +110,17 @@ def _for_entrance(steps: list[dict]) -> list[dict]:
 
 
 def responsibility_step(user, *, outer: bool = False, data: dict | None = None) -> dict:
-    """Krok „Kdo za co odpovídá“: druhy testů a sporty bez odpovědného metodika."""
+    """Krok „Kdo za co odpovídá“: produkty a sporty bez odpovědného metodika."""
     from apps.catalog import responsibility
 
     data = data if data is not None else responsibility.overview(user, outer=outer)
     nobody = data["nobody"]
     names = ", ".join(r.title for r in nobody[:4]) + (" …" if len(nobody) > 4 else "")
     text = (f"Bez odpovědného metodika: {names} – nastavuje je jen správce. Odpovědné určíte "
-            "v Kolegové → Přístup (druhy testů i v Druzích testů)." if nobody else
-            "Každý druh testu v bateriích i každý sport má odpovědného metodika."
+            "v Kolegové → Přístup (produkty i v Produktech)." if nobody else
+            "Každý produkt v bateriích i každý sport má odpovědného metodika."
             if data["has_methodologists"] else
-            "Pracoviště zatím nemá metodiky – druhy testů i sporty nastavuje správce.")
+            "Pracoviště zatím nemá metodiky – produkty i sporty nastavuje správce.")
     return step(0, "Kdo za co odpovídá", not nobody, text, url=reverse("responsibilities"),
                 button="Kdo za co odpovídá", count=len(nobody) or None, admin_only=True)
 

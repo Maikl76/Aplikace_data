@@ -84,7 +84,7 @@ def article_justification(request, pk):
     else:
         messages.success(request, "Zdůvodnění je uložené jako návrh – schválí ho "
                                   f"{justifications.who_decides(protocol, request.user.organization)}"
-                                  f" (odpovídá za druh testu {protocol.family_label}).")
+                                  f" (odpovídá za produkt {protocol.family_label}).")
     return redirect(_back(article))
 
 
@@ -101,7 +101,7 @@ def justification_decide(request, pk):
         back = reverse("test_edit", args=[justification.protocol_id]) + "#zduvodneni"
     if not justifications.may_decide(request.user, justification.protocol):
         messages.error(request, f"O zdůvodnění testu „{justification.protocol.name}“ rozhoduje "
-                                "správce nebo metodik odpovědný za jeho druh testu.")
+                                "správce nebo metodik odpovědný za jeho produkt.")
         return redirect(back)
     action = request.POST.get("akce", "")
     if action not in justifications.ACTIONS:

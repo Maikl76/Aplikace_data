@@ -148,7 +148,7 @@ def test_metodik_druhu_testu_doplni_popisy_svych_druhu(lab):
     page = petr.get(url).content.decode()
     # spiroergometrie není v baterii, přesto VO2max (jeho druh testu) upraví
     assert _editable(page) == {f"s_{vo2.pk}", f"t_{vo2.pk}"}
-    assert "z druhů testů, za které odpovídáte" in page
+    assert "z produktů, za které odpovídáte" in page
     petr.post(url, _browser_form(page, **{f"s_{vo2.pk}": "Kolik kyslíku tělo zvládne.",
                                           f"s_{vyska.pk}": "Ne jeho."}))
     vo2.refresh_from_db()
@@ -164,7 +164,7 @@ def test_metodik_s_obojim_upravi_sjednoceni(lab):
     pomer, vo2, iso = lab["pomer"], lab["vo2"], lab["iso"]
     assert _editable(page) == {f"s_{pomer.pk}", f"t_{pomer.pk}", f"p_{iso.pk}",
                                f"s_{vo2.pk}", f"t_{vo2.pk}"}
-    assert "ty z baterií svých sportů a z druhů testů, za které odpovídáte" in page
+    assert "ty z baterií svých sportů a z produktů, za které odpovídáte" in page
 
 
 def test_laborant_jen_cte_spravce_upravi_vse(lab):

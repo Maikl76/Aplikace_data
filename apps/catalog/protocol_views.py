@@ -19,7 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.core import access
+from apps.core import access, modules
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
@@ -50,8 +50,13 @@ def test_list(request):
     # stejné testy, jaké počítá krok „Klíčové ukazatele“ (testy v bateriích)
     problems = {p.pk for p in status["no_key"] + status["no_metrics"]}
     labels = TestKind.labels()
+    shared = {}
+    for kind in TestKind.objects.prefetch_related("shared_tests"):
+        for test in kind.shared_tests.all():
+            shared.setdefault(test.pk, []).append(kind.name)
     for p in protocols:
-        p.druh = labels.get(p.family, p.family)
+        p.produkt = labels.get(p.family, p.family)
+        p.i_v = shared.get(p.pk, [])
         p.baterie = sorted({item.battery.label for item in p.battery_items.all()})
         p.editable = can_edit and access.family_allowed(request.user, p.family)
         p.metodici = ", ".join(responsible.for_family(p.family))
@@ -131,6 +136,8 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
         "protocol": protocol, "data": data, "rows": rows, "metrics": metrics,
         "batteries": batteries, "battery_ids": {str(b) for b in battery_ids},
         "families": TestKind.choices(), "directions": Direction.choices,
+        # do kterých dalších produktů je test přidaný (nastavuje ho dál metodik jeho produktu)
+        "also_in": list(protocol.shared_in.order_by("order", "name")) if protocol else [],
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
         "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
         "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
@@ -189,20 +196,23 @@ def _posted_data(post) -> dict:
 def _edit(request, protocol):
     if not setup.can_edit(request.user):
         messages.error(request, "Testy v katalogu nastavuje správce nebo metodik odpovědný "
-                                "za druh testu.")
+                                "za produkt.")
         return redirect("test_list")
     if protocol is not None and not access.family_allowed(request.user, protocol.family):
-        messages.error(request, f"Test „{protocol.name}“ patří k druhu testu "
+        messages.error(request, f"Test „{protocol.name}“ patří do produktu "
                                 f"{protocol.family_label}, za který neodpovídáte.")
         return redirect("test_list")
-    all_batteries = list(_batteries(request.user))
+    # Zaměření a baterie vypnuté (Co aplikace ukazuje): formulář baterie neukazuje a uložení
+    # testu na baterie nesahá – zařazení v bateriích zůstane, jak je
+    all_batteries = (list(_batteries(request.user))
+                     if modules.enabled("sporty", request.user.organization) else [])
     link = _article_proposal(request.POST if request.method == "POST" else request.GET)
     if request.method == "POST":
         data = _posted_data(request.POST)
         if not TestKind.objects.filter(code=data["family"]).exists():
             data["family"] = TestKind.default_code(TestFamily.OTHER)
         if not access.family_allowed(request.user, data["family"]):
-            messages.error(request, "Vyberte druh testu, za který odpovídáte.")
+            messages.error(request, "Vyberte produkt, za který odpovídáte.")
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
                          battery_ids=set(request.POST.getlist("baterie")), from_article=link)
         chosen = set(request.POST.getlist("baterie"))
@@ -244,7 +254,10 @@ def _edit(request, protocol):
         return redirect("test_list")
 
     if protocol is None:
-        data = {"name": "", "family": TestKind.default_code(), "device": "", "description": "",
+        chosen_kind = request.GET.get("produkt", "")      # Nový test v produktu (Produkty)
+        data = {"name": "", "family": (chosen_kind if TestKind.objects.filter(code=chosen_kind)
+                                       .exists() else TestKind.default_code()),
+                "device": "", "description": "",
                 "trials": 3, "rest": None, "rpe": False, "active": True}
         rows = [{**setup._row_dict("0"), "primary": True}]
         battery_ids = set()
@@ -303,8 +316,8 @@ def test_from_export(request):
     from apps.ingest.device_views import IDENTITY_LABELS
 
     if not setup.can_edit(request.user):
-        return JsonResponse({"chyba": "Testy nastavuje správce nebo metodik odpovědný za druh "
-                                      "testu."}, status=403)
+        return JsonResponse({"chyba": "Testy nastavuje správce nebo metodik odpovědný za "
+                                      "produkt."}, status=403)
     demo = request.POST.get("ukazka", "")
     try:
         if demo:

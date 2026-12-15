@@ -1,0 +1,90 @@
+# Produkty
+
+*Metodika testování → Produkty* (adresa `/sporty/produkty/`, kód
+`apps/catalog/product_views.py`, šablona `templates/catalog/products.html`).
+
+**Produkt** je diagnostika, kterou laboratoř klientovi nabízí – třeba zátěžový
+test pro tréninkové zóny, diagnostika svalové síly nebo Y-Balance test. Má:
+
+- **název**,
+- **co klient absolvuje** – jednou dvěma větami, co klient v laboratoři dělá,
+- **co klient dostane** – výstup: výsledky, tréninkové zóny, doporučení…,
+- **testy** – pod každým jeho ukazatele (klíčové tučně),
+- **odpovědného metodika** – nastavuje testy, ukazatele, MDC a popisy
+  produktu,
+- případně **volitelný modul k produktu** – produkt, který se měří jen spolu
+  s jiným (laktátové prahy k zátěžovému testu).
+
+Ceny ani DPH v aplikaci nejsou: jde jen o diagnostiku a zprávu z ní (smlouvy
+a vyúčtování se vedou jinde). Produkty zadává laboratoř v aplikaci – text
+smluv do kódu ani do výchozího katalogu nepatří.
+
+## Dřívější druhy testů
+
+Produkt nahradil *druh testu*. Při aktualizaci se z každého druhu stal produkt
+se stejným kódem, stejnými testy a stejnými odpovědnými metodiky – nic se
+neztratilo. Zbývá druhy přejmenovat podle toho, co laboratoř nabízí, doplnit
+u nich, co klient absolvuje a co dostane, a testy rozdělit do produktů (test
+patří tam, kde ho nastavuje jeho metodik; do dalších produktů se přidá).
+Stará adresa *Testy → Druhy testů* vede na Produkty.
+
+V kódu se produkt kvůli historii jmenuje `TestKind` a jeho kód je
+`Protocol.family` / `MetricDef.family` (rozsah metodika `Access.families`).
+
+## Jeden test ve více produktech
+
+Každý test **patří do jednoho produktu** (`Protocol.family`) – metodik toho
+produktu test nastavuje. Do dalších produktů se test jen **přidá**
+(`TestKind.shared_tests`): měří se i tam, ale nastavení zůstává u produktu,
+kam test patří. Přidání tedy nikomu nedává právo test upravovat.
+
+- Na stránce Produkty u produktu: *Přidat test z jiného produktu…* (a ✕ ho
+  zase odebere). Test, který do produktu patří, odsud odebrat nejde – jinam
+  ho přesunete v úpravě testu (*Patří do produktu*).
+- Ve formuláři testu je *Patří do produktu* a pod ním, v jakých dalších
+  produktech se test měří. Na stránce Testy je u testu jeho produkt
+  a „i v: …“.
+- *Nový test v produktu* otevře formulář testu s předvybraným produktem.
+
+## Volitelný modul
+
+Modul (`TestKind.parent`) patří k jednomu samostatnému produktu; modul sám
+moduly nemá a produkt, který moduly má, modulem být nemůže (jedna úroveň).
+Na stránce je modul odsazený pod svým produktem s odkazem a produkt ukazuje
+své *Volitelné moduly*.
+
+## Kdo co smí
+
+- **Nový produkt** založí kterýkoli metodik s nastavením testů (nebo správce)
+  a rovnou za něj odpovídá, takže do něj hned přidá test.
+- **Upravit** (název, co klient absolvuje a dostane, modul), **seřadit**,
+  **přidat a odebrat test z jiného produktu** a **přidat nebo odebrat
+  odpovědného metodika** smí správce a metodik, který za produkt odpovídá.
+  Změna odpovědnosti se zapíše do historie přístupu kolegy (Kolegové →
+  Přístup) – je to tentýž údaj.
+- **Smazat** jde jen produkt, do kterého žádný test ani ukazatel nepatří.
+- Kód produktu se po založení nemění: přejmenování nerozbije přístupy ani
+  katalog.
+- Z vnějšího vchodu (internet) se přístupy kolegů nemění: odpovědné metodiky
+  určit, produkt smazat a – metodikovi s výběrem produktů – nový produkt
+  založit jde jen z laboratoře. Upravit, seřadit a skládat testy jde i zvenku.
+- Stránku čte každý v laboratoři; měnit smí účet s oprávněním *Testy,
+  ukazatele, MDC, popisy, přístroje* (`settings_tests`).
+
+## Postup metodika testu a Kdo za co odpovídá
+
+Produkt je první krok postupu metodika testu: **produkt → testy → ukazatele →
+MDC → popisy pro klienta** (`apps/catalog/responsibility.py`, `test_lane`).
+Krok *Produkt* je hotový, když má každý produkt s testy vyplněné, co klient
+absolvuje a co dostane (zpráva z produktu tím začíná), a když za každý
+produkt, jehož testy se měří, někdo odpovídá. Na stránce *Kdo za co odpovídá*
+je řádek za každý produkt s tím, co chybí, a s odkazem rovnou na produkt.
+
+## Přenos nastavení
+
+Produkty se přenášejí s katalogem (v souboru pod klíčem `druhy_testu`, aby
+platily i starší soubory): kód, název, pořadí, co klient absolvuje a dostane
+(`description`, `output`), modul k produktu (`parent`, kód) a testy z jiných
+produktů (`shared_tests`: organizace, kód a verze testu). Vazby se nahrávají
+až po testech. Starší soubor bez popisu a vazeb nechá ty v databázi, jak
+jsou. Kdo za produkt odpovídá, je přístup účtu a do katalogu nepatří.

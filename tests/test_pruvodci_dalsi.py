@@ -10,7 +10,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.booking.models import Offer, Slot
-from apps.catalog.models import MetricDef, Protocol, ProtocolMetric, TestBattery, TestFamily
+from apps.catalog.models import (
+    MetricDef,
+    Protocol,
+    ProtocolMetric,
+    TestBattery,
+    TestFamily,
+    TestKind,
+)
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
 from apps.ingest.models import ImportBatch
@@ -137,15 +144,19 @@ def test_sporty_a_testy_vedou_kroky(org):
     steps, nxt = _steps(client.get(reverse("sport_list")))
     assert steps["Baterie"]["done"] and nxt["title"] == "Nároky sportu"
     steps, nxt = _steps(client.get(reverse("test_list")))
-    assert list(steps) == ["Druh testu", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
-    assert steps["Druh testu"]["done"] and steps["Ukazatele"]["done"]   # bez metodiků vše správce
+    assert list(steps) == ["Produkt", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
+    # produkt s testem chce popis pro klienta (co absolvuje a dostane) – pak je krok hotový
+    assert not steps["Produkt"]["done"] and nxt["title"] == "Produkt"
+    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
+    steps, nxt = _steps(client.get(reverse("test_list")))
+    assert steps["Produkt"]["done"] and steps["Ukazatele"]["done"]   # bez metodiků vše správce
     assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "správce"
     # laborant vidí totéž, ale MDC na něj nečeká – „čeká na“ správce, tlačítko nemá hlavní
     _, lab_client = _user(org, Role.LAB, "laborant")
     html = lab_client.get(reverse("test_list")).content.decode()
     assert "Další krok: MDC – čeká na: správce" in html and "data-ceka-na" in html
     assert 'id="pridat-sport"' in lab_client.get(reverse("sport_list")).content.decode()
-    # metodik (šablona role: všechny druhy i sporty) za MDC odpovídá – krok mu nabídne tlačítko
+    # metodik (šablona role: všechny produkty i sporty) za MDC odpovídá – krok mu nabídne tlačítko
     methodologist_user, methodologist = _user(org, Role.METHODOLOGIST, "metodik")
     steps, nxt = _steps(methodologist.get(reverse("test_list")))
     assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "metodik"

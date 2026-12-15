@@ -71,7 +71,7 @@ def test_porovnani_s_katalogem_z_vysledku_cteni(mereni, model):  # noqa: F811
     assert "ir_er_ratio – Poměr IR/ER (testy: Izokinetika)" in user
     assert "iso – Izokinetika" in user and "tajny" not in user          # cizí pracoviště ne
     assert "ir_er – Poměr IR/ER: Poměr IR/ER < 1" in user              # podmínka slovy
-    assert "DRUHY TESTŮ" in user and "field – " in user
+    assert "PRODUKTY" in user and "field – " in user
     assert "Hlavní zjištění: Síla vnitřní rotace" in user and "Abstrakt:" in user
     assert "MĚŘENO V ČLÁNKU\n1. Poměr vnitřní a zevní rotace – v článku „IR/ER ratio“" in user
     assert "2. Rychlost podání [km/h] – v článku „serve velocity“; měřeno: radar" in user

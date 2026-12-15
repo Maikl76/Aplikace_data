@@ -11,7 +11,14 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.catalog.models import MetricDef, Protocol, ProtocolMetric, TestBattery, TestFamily
+from apps.catalog.models import (
+    MetricDef,
+    Protocol,
+    ProtocolMetric,
+    TestBattery,
+    TestFamily,
+    TestKind,
+)
 from apps.core.models import Organization, Remark, Role, User
 from apps.core.steps import next_step, step
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
@@ -154,7 +161,11 @@ def test_stav_pracoviste_pocita_z_dat(org):
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    # bez metodiků nastavuje druhy testů i sporty správce – „nikdo neodpovídá“ není úkol
+    # produkt s testem nejdřív chce popis pro klienta (co absolvuje a co dostane)
+    assert "Další: Produkt – U produktu" in steps["Postup metodika testu"]["text"]
+    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
+    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
+    # bez metodiků nastavuje produkty i sporty správce – „nikdo neodpovídá“ není úkol
     assert steps["Kolegové"]["done"] and steps["Kdo za co odpovídá"]["done"]
     lane = steps["Postup metodika testu"]
     assert not lane["done"] and "Další: MDC – 1 z 1 klíčových ukazatelů nemá MDC" in lane["text"]

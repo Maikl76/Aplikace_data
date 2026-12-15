@@ -63,7 +63,7 @@ v baterii některého sportu, jinak v *Ostatních ukazatelích katalogu*. Test
 se v části *Jak testy probíhají* objeví, až je v baterii.
 
 **Kdo popis doplní:** každý metodik, kterého se týká – s nastavením testů
-u ukazatelů a testů svých druhů testů, s nastavením sportů u testů
+u ukazatelů a testů svých produktů, s nastavením sportů u testů
 v bateriích svých sportů; správce vše. Ostatní řádky jsou „jen čtení“.
 Text je jeden pro všechny sporty, takže změna se projeví všude, kde se
 ukazatel měří. Uloží se jen pole, která uživatel změnil – popis, který

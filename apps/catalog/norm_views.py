@@ -159,7 +159,7 @@ def _url(metric, anchor="", sport=None) -> str:
 def _who_decides(norm) -> str:
     if norm.sport_id:
         return f"metodik – {norm.sport.phrase}"
-    return "správce nebo metodik se všemi sporty odpovědný za druh testu"
+    return "správce nebo metodik se všemi sporty odpovědný za produkt"
 
 
 def _incomplete(norm) -> bool:
@@ -276,7 +276,7 @@ def norm_metric(request, pk):
 def _not_yours(request, metric, sport, norm_sport=None):
     who = (f"o normě pro {norm_sport.phrase} rozhoduje jeho metodik" if norm_sport is not None
            else "o obecné normě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
-                "druh testu")
+                "produkt")
     messages.error(request, f"Tady jen navrhujete – {who}.")
     return redirect(_url(metric, "navrhy", sport))
 

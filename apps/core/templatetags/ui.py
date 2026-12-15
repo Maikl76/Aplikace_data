@@ -67,6 +67,8 @@ _PATHS = {
               '<circle cx="12" cy="12" r="1"/>',
     "clipboard": '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/>'
                  '<path d="M9 4.5V3h6v1.5"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/>',
+    "package": '<path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 7.5L12 12l8.5-4.5"/>'
+               '<path d="M12 12v9"/><path d="M7.8 5.3l8.4 4.6"/>',
     "gauge": '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5.5"/><path d="M7 17h10"/>',
     "chart": '<path d="M4 20h16"/><path d="M6.5 20v-6M11 20V8M15.5 20v-9M20 20V5"/>',
 }

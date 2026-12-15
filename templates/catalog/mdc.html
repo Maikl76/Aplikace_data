@@ -8,7 +8,7 @@
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">MDC u ukazatelů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">MDC je nejmenší změna, kterou měření odliší od své chyby. Bez ní zpráva u opakovaného měření neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření. Každá hodnota potřebuje zdroj: citaci, nebo vlastní reliability studii (kdy, kolik osob) – tu aplikace spočítá sama z opakovaných měření („spočítat z dat“ u ukazatele). SWC je nejmenší prakticky významná změna, nepovinná.</p>
-    <p class="text-sm text-muted mt-1 max-w-2xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví či úrovně. Nahoře zvolte, <strong>pro koho</strong> pracujete – hodnoty pro sport schvaluje metodik sportu (stejně jako jeho normy), obecnou hodnotu pro všechny správce nebo metodik se všemi sporty odpovědný za druh testu. Upřesnění pro část sportu (ženy, věk…), návrhy z literatury (AI) a historie jsou ve <strong>skupiny a návrhy</strong> u ukazatele; tam se mění i platná hodnota (s odůvodněním).</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví či úrovně. Nahoře zvolte, <strong>pro koho</strong> pracujete – hodnoty pro sport schvaluje metodik sportu (stejně jako jeho normy), obecnou hodnotu pro všechny správce nebo metodik se všemi sporty odpovědný za produkt. Upřesnění pro část sportu (ženy, věk…), návrhy z literatury (AI) a historie jsou ve <strong>skupiny a návrhy</strong> u ukazatele; tam se mění i platná hodnota (s odůvodněním).</p>
   </div>
 </div>
 
@@ -67,7 +67,7 @@
       <span class="text-xs text-muted">{% if sport %}Doplní chybějící hodnoty pro {{ sport.phrase }} – pro ostatní dál platí obecná.{% else %}Doplní chybějící obecné hodnoty.{% endif %} Hodnota bez zdroje se neuloží. Platnou hodnotu změníte ve „skupiny a návrhy“ (s odůvodněním). Věrohodný rozsah upravíte u testu.</span>
     </div>
   {% elif can_edit %}
-    <p class="text-xs text-muted">{% if sport %}Hodnoty pro {{ sport.phrase }} schvaluje jeho metodik – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% else %}Obecné hodnoty mění správce nebo metodik se všemi sporty odpovědný za druh testu – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% endif %}</p>
+    <p class="text-xs text-muted">{% if sport %}Hodnoty pro {{ sport.phrase }} schvaluje jeho metodik – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% else %}Obecné hodnoty mění správce nebo metodik se všemi sporty odpovědný za produkt – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% endif %}</p>
   {% else %}
     <p class="text-xs text-muted">MDC a SWC doplňuje správce nebo metodik.</p>
   {% endif %}

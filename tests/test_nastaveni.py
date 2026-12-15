@@ -19,6 +19,7 @@ from apps.catalog.models import (
     ProtocolMetric,
     TestBattery,
     TestFamily,
+    TestKind,
 )
 from apps.core.models import Organization, Role, User
 from apps.subjects.models import Sport, Subject, Team
@@ -99,6 +100,8 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     assert [r["metric"].name for r in page.context["others"]] == ["Jiný ukazatel"]
     assert "1 klíčových, 1 bez MDC" in text
     # postup metodika testu i stav pracoviště vedou k ukazateli, kterému MDC chybí
+    # (produkty mají popis pro klienta – jinak by první krok byl Produkt)
+    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
     steps = {s["title"]: s for s in page.context["steps"]}
     assert not steps["MDC"]["done"] and steps["MDC"]["url"] == reverse("mdc_metric", args=[key.pk])
     lane = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}[

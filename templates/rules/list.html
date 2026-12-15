@@ -135,7 +135,7 @@
           <tr><td colspan="7" class="text-xs pt-0 pb-3" style="color: var(--warn)">{% for e in r.errors %}{{ e }} {% endfor %}{% for w in r.warnings %}{{ w }} {% endfor %}{% for f in r.forbidden %}Text obsahuje nepřípustný výrok „{{ f }}“ – garant ho neschválí a zpráva se s ním nevydá. {% endfor %}</td></tr>
         {% endif %}
       {% empty %}
-        {% if filter %}<tr><td colspan="7" class="text-muted py-6">Žádné pravidlo {{ filter_label }}. Pravidlo napříč metodikami spojí podmínky z různých druhů testů, dotazníku nebo genotypu (Nové pravidlo → Přidat podmínku).</td></tr>{% else %}
+        {% if filter %}<tr><td colspan="7" class="text-muted py-6">Žádné pravidlo {{ filter_label }}. Pravidlo napříč metodikami spojí podmínky z různých produktů, dotazníku nebo genotypu (Nové pravidlo → Přidat podmínku).</td></tr>{% else %}
         <tr><td colspan="7" class="text-muted py-6">Zatím žádné pravidlo. Bez pravidel zpráva nemá nálezy ani doporučení z laboratoře – jen hodnoty, změny a postavení vůči normám.{% if can_edit %} <a class="link" href="{% url 'rule_new' %}">Nové pravidlo</a>.{% endif %}</td></tr>{% endif %}
       {% endfor %}
     </tbody>

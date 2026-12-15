@@ -188,7 +188,7 @@ def may_decide(user, metric, sport=None) -> bool:
     - hodnotu pro sport či zaměření metodik toho sportu (sport v rozsahu účtu
       a nastavení sportů) – stejně jako normy toho sportu;
     - obecnou hodnotu (pro všechny sporty) správce, nebo metodik se všemi
-      sporty odpovědný za druh testu ukazatele – mění výstupy všech sportů.
+      sporty odpovědný za produkt ukazatele – mění výstupy všech sportů.
     """
     from apps.core import access
 

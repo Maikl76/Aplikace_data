@@ -6,7 +6,7 @@ Tři otázky o testu laboratoře, na které odpovídá literatura: **proč tento
 měří** a **jak přesně měří**. AI je vypíše při zpracování článku – proč a jak z podkladů
 „zduvodneni“, přesnost z podkladů „spolehlivost“ (ICC, SEM…) – vždy s doslovnou větou
 ověřenou v textu článku. Člověk vybere test (a případně ukazatel), zkontroluje větu česky
-a uloží. Platí hned, když ho uloží metodik odpovědný za druh testu nebo správce; jinak je
+a uloží. Platí hned, když ho uloží metodik odpovědný za produkt nebo správce; jinak je
 to návrh, který oni schválí (na stránce článku nebo u testu).
 """
 
@@ -29,7 +29,7 @@ _SUBJECT = re.compile(r"^p(\d+)(?:-m(\d+))?$")
 
 
 def may_decide(user, protocol) -> bool:
-    """Zdůvodnění testu schvaluje správce nebo metodik odpovědný za jeho druh testu."""
+    """Zdůvodnění testu schvaluje správce nebo metodik odpovědný za jeho produkt."""
     from apps.catalog import protocol_setup
     from apps.core import access
 
@@ -107,7 +107,7 @@ def guess_subject(article, test: str, quantity: str, options: list[dict]) -> str
     def stems(text):                    # „dynamometr“ i „dynamometrie“ → „dynamo“
         return {word[:6] for word in text.split() if len(word) >= 5}
 
-    def fits(option):                   # název testu, přístroj a druh testu
+    def fits(option):                   # název testu, přístroj a produkt
         protocol = option["protocol"]
         names = [n for n in (_fold(protocol.name), _fold(protocol.device),
                              _fold(protocol.family_label)) if n]

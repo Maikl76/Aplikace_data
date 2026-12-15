@@ -69,7 +69,7 @@ def _metric_rows(user, sport=None):
               for m in MetricDef.objects.filter(_shared(user), is_active=True).order_by("name")
               if m.pk not in rows]
     # rozhoduje ten, kdo za oblast odpovídá: o hodnotě pro sport metodik sportu,
-    # o obecné správce nebo metodik se všemi sporty odpovědný za druh testu
+    # o obecné správce nebo metodik se všemi sporty odpovědný za produkt
     groups, proposals = _threshold_counts()
     own = {}
     if sport is not None:
@@ -230,7 +230,7 @@ def mdc_estimate(request, pk):
 
     metric = get_object_or_404(MetricDef.objects.filter(_shared(request.user)), pk=pk)
     params = _estimate_params(request, request.user)
-    # odhad pro sport ukládá metodik sportu, ze všech sportovců (obecný) metodik druhu testu
+    # odhad pro sport ukládá metodik sportu, ze všech sportovců (obecný) metodik produktu
     editable = thresholds.may_decide(request.user, metric, _estimate_scope(params)["sport"])
     results = reliability.estimate(metric, params["subjects"], params["date_from"],
                                    params["date_to"], max_gap=params["max_gap"])
@@ -238,7 +238,7 @@ def mdc_estimate(request, pk):
         if not editable:
             return _denied(request, "Odhad pro sport ukládá metodik sportu, obecný (ze všech "
                                     "sportovců) správce nebo metodik se všemi sporty odpovědný "
-                                    "za druh testu." + access.HINT)
+                                    "za produkt." + access.HINT)
         chosen = next((r for r in results if r["ok"] and r["label"] == request.POST.get("kombinace", "")
                        ), None)
         level = 95 if request.POST.get("uroven") == "95" else 90
@@ -305,8 +305,8 @@ def _text(post, name: str) -> str:
     return _norm(post.get(name, ""))
 
 
-TEXTS_DENIED = ("Popisy pro klienta doplňuje správce nebo metodik – s nastavením testů u druhů "
-                "testů, za které odpovídá, s nastavením sportů u testů v bateriích svých sportů."
+TEXTS_DENIED = ("Popisy pro klienta doplňuje správce nebo metodik – s nastavením testů u "
+                "produktů, za které odpovídá, s nastavením sportů u testů v bateriích svých sportů."
                 + access.HINT)
 
 
@@ -344,7 +344,7 @@ def client_texts(request):
 
     Řádky se nezakládají tady – vznikají samy z katalogu: ukazatel nebo test přidaný
     v Testy je tu hned (v první tabulce, je-li test v baterii). Popis doplní každý
-    metodik, kterého se týká: s nastavením testů u druhů testů, za které odpovídá,
+    metodik, kterého se týká: s nastavením testů u produktů, za které odpovídá,
     s nastavením sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
     a trenéři). Správce vše. Text je jeden pro všechny sporty.
     """
@@ -472,12 +472,12 @@ def _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all) -> str:
     from apps.reports.narrative import plural
 
     if not (tests_ok or sports_ok):
-        return ("Popisy doplňuje správce nebo metodik – s nastavením testů u druhů testů, za které "
+        return ("Popisy doplňuje správce nebo metodik – s nastavením testů u produktů, za které "
                 "odpovídá, s nastavením sportů u testů v bateriích svých sportů.")
     if edits_all:
         return ""
     parts = " a ".join(text for ok, text in ((sports_ok, "z baterií svých sportů"),
-                                             (tests_ok, "z druhů testů, za které odpovídáte"))
+                                             (tests_ok, "z produktů, za které odpovídáte"))
                        if ok)
     if not (n_metrics or n_tests):
         return f"Upravit můžete ukazatele a testy {parts} – zatím tu žádné nejsou."

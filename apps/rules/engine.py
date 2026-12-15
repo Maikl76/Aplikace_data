@@ -577,7 +577,7 @@ def _day(value) -> str:
 
 
 def _part(context, entry, *, kind: str, shown: str) -> dict:
-    """Jedna část shody: metodika (druh testu), test, ukazatel s upřesněním, hodnota, datum."""
+    """Jedna část shody: metodika (produkt), test, ukazatel s upřesněním, hodnota, datum."""
     from apps.reports.results import qualifier_label
 
     metric = entry["metric"]

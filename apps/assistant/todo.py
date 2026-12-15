@@ -129,8 +129,8 @@ _MDC = ("MDC je nejmenší změna, kterou jde odlišit od chyby měření; bez n
         "jestli jde o skutečné zlepšení.")
 _TEXTS = ("Popis vysvětlí sportovci ve zprávě a v portálu, co číslo znamená; bez něj uvidí "
           "jen hodnotu.")
-_TEST_LANE = ("Metodik testu staví v pořadí druh testu → testy → ukazatele → MDC → popisy; "
-              "na hotových testech pak stojí baterie sportů.")
+_TEST_LANE = ("Metodik testu staví v pořadí produkt → testy → ukazatele → MDC → popisy; "
+              "z produktů se pak testuje a podle nich vzniká zpráva.")
 _SPORT_LANE = ("Metodik sportu staví v pořadí zaměření → baterie → nároky → postavení → MDC "
                "pro sport → pravidla a poznatky; z toho zpráva říká, co výsledky znamenají.")
 
@@ -165,8 +165,9 @@ WHY = {
                                        "někdo něco omylem smaže.",
     ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "
                                        "na co má vidět a co smí.",
-    ("testy", "Druh testu"): "Druh testu určuje, kdo test nastavuje – metodik upravuje "
-                             "testy, ukazatele a MDC jen u druhů, za které odpovídá.",
+    ("testy", "Produkt"): "Produkt říká, co klient absolvuje a dostane, a určuje, kdo test "
+                          "nastavuje – metodik upravuje testy, ukazatele a MDC jen u produktů, "
+                          "za které odpovídá.",
     ("testy", "Testy"): "Test říká, co se měří (pokusy, přístroj); baterie sportů z testů "
                         "vybírají.",
     ("testy", "Ukazatele"): _KEY,

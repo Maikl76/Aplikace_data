@@ -975,3 +975,16 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .postup-sipka { display: inline-flex; align-self: center; color: var(--muted); transition: transform .15s ease; }
 .postup-sipka svg { width: 1rem; height: 1rem; }
 .postup[open] .postup-sipka { transform: rotate(90deg); }
+
+/* Produkty (Metodika testování → Produkty) */
+.produkt-popis { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; }
+@media (max-width: 640px) {
+  .produkt-popis { grid-template-columns: 1fr; gap: 0; }
+  .produkt-popis dd { margin-bottom: .4rem; }
+}
+.produkt-testy { display: grid; gap: .4rem; }
+.produkt-testy > li { padding-left: .6rem; border-left: 2px solid var(--border); }
+.produkt-modul { margin-left: 1.5rem; border-left: 3px solid var(--accent-soft); }
+@media (max-width: 640px) { .produkt-modul { margin-left: .5rem; } }
+.produkt-novy > summary { list-style: none; width: max-content; }
+.produkt-novy > summary::-webkit-details-marker { display: none; }

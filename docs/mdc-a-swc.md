@@ -45,7 +45,7 @@ a návrhy**) – s odůvodněním a historií.
 - o **hodnotě pro sport** (i o upřesnění pro jeho část, např. ženy
   15–19 let) **metodik toho sportu** – stejně jako o normách sportu;
 - o **obecné hodnotě** (pro všechny sporty) **správce, nebo metodik se
-  všemi sporty odpovědný za druh testu ukazatele** – obecná hodnota mění
+  všemi sporty odpovědný za produkt ukazatele** – obecná hodnota mění
   výstupy všech sportů.
 
 Ostatní kolegové s nastavením testů nebo sportů mohou přidat **návrh**
@@ -116,7 +116,7 @@ Každá hodnota má **zdroj**:
 - **Z vlastních dat:** *spočítat z dat* u ukazatele. Odhad ze sportu
   (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
   metodik sportu. Odhad ze všech sportovců je obecná hodnota – uloží ho
-  správce nebo metodik se všemi sporty odpovědný za druh testu. Výsledek ze
+  správce nebo metodik se všemi sporty odpovědný za produkt. Výsledek ze
   strany (L/P) platí pro tuto stranu. Odhad rovnou platí; předchozí hodnota
   zůstane v historii.
 - **Z literatury (AI):** *Navrhnout z literatury* pro zvolenou skupinu.

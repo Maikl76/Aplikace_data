@@ -11,19 +11,21 @@ jednom místě ukazuje, kdo za co odpovídá a co chybí; z téhož seznamu bero
 
 ## Dva postupy
 
-### Metodik testu – za druhy testů
+### Metodik testu – za produkty
 
-1. **Druh testu** – testy se třídí do druhů (force plate, dynamometrie,
-   terénní test …) a metodik odpovídá za své druhy. Nový druh se zakládá
-   jen pro novou metodiku měření (*Testy → Druhy testů*).
-2. **Testy** – test se zakládá v druhu, za který metodik odpovídá.
+1. **Produkt** – diagnostika, kterou laboratoř klientovi nabízí: co klient
+   absolvuje, co dostane a které testy se měří (*Metodika testování →
+   Produkty*, `docs/produkty.md`). Metodik odpovídá za své produkty; krok je
+   hotový, když má každý produkt s testy popis pro klienta a – měří-li se
+   jeho testy – odpovědného metodika.
+2. **Testy** – test se zakládá v produktu, za který metodik odpovídá.
 3. **Ukazatele** – u každého testu v baterii jeden **klíčový** (hlavní
    číslo do zprávy, na kartu sportovce a do týmového přehledu).
 4. **MDC** klíčových ukazatelů – bez ní zpráva neřekne „zlepšení“, jen že
    změnu nelze odlišit od chyby měření.
 5. **Popisy pro klienta** (volitelné) – bez nich portál ukáže jen číslo.
 
-Postup je nahoře na stránkách *Testy*, *Druhy testů*, *MDC* a *Popisy pro
+Postup je nahoře na stránkách *Testy*, *Produkty*, *MDC* a *Popisy pro
 klienta*.
 
 ### Metodik sportu – za sporty a zaměření
@@ -49,15 +51,15 @@ Volitelný krok nebrání tomu, aby postup hlásil „vše hotovo“.
 ## Kdo odpovídá
 
 - **Správce** smí všechno a na začátku určí odpovědné: v *Kolegové →
-  Přístup* vybere metodikovi sporty a druhy testů a zapne mu *nastavení
-  testů* nebo *nastavení sportů*; u druhů testů to jde i v *Druzích testů*.
-- Za **druh testu** odpovídá aktivní metodik, který má druh v rozsahu (všechny
-  druhy, nebo vybrané) **a** zapnuté nastavení testů. Za **sport** aktivní
+  Přístup* vybere metodikovi sporty a produkty a zapne mu *nastavení
+  testů* nebo *nastavení sportů*; u produktů to jde i v *Produktech*.
+- Za **produkt** odpovídá aktivní metodik, který má produkt v rozsahu (všechny
+  produkty, nebo vybrané) **a** zapnuté nastavení testů. Za **sport** aktivní
   metodik se sportem v rozsahu **a** zapnutým nastavením sportů. Metodik bez
   nastavení jen čte – za nic neodpovídá. Účet bez nastaveného přístupu má
   výchozí šablonu role.
 - **Za co nikdo neodpovídá, nastavuje jen správce** – na stránce je to
-  zvýrazněné jako jeho první úkol (druh testu jen tehdy, když jsou jeho testy
+  zvýrazněné jako jeho první úkol (produkt jen tehdy, když jsou jeho testy
   v bateriích). Pracoviště, které metodiky nemá, nastavuje celé správce
   a stránka to neukazuje jako chybu.
 - Tatáž pravda (`access.Responsibility`) platí všude: jméno u testu na
@@ -66,12 +68,13 @@ Volitelný krok nebrání tomu, aby postup hlásil „vše hotovo“.
 
 ## Stránka Kdo za co odpovídá
 
-- **Nahoře** komu co patří: metodikovi jeho druhy testů a sporty, správci
+- **Nahoře** komu co patří: metodikovi jeho produkty a sporty, správci
   řádky bez odpovědného s odkazem do *Kolegové → Přístup*.
 - **Vše / Jen moje**: *Jen moje* ukáže metodikovi jeho řádky – jeho seznam
   úkolů – a správci řádky, za které nikdo neodpovídá. U přepínače je, kolik
   řádků na přihlášeného čeká.
-- **Druhy testů – metodik testu**: u druhu kdo odpovídá, kolik má testů
+- **Produkty – metodik testu**: u produktu kdo odpovídá, zda má popis pro
+  klienta (co klient absolvuje a dostane), kolik má testů
   (z toho v bateriích), kolik klíčových ukazatelů, kolik bez MDC a bez
   popisu, a co chybí – s odkazem tam, kde se to doplní (jeden test nebo
   ukazatel vede rovnou na něj). Počítají se jen testy v bateriích pracoviště:
@@ -83,7 +86,7 @@ Volitelný krok nebrání tomu, aby postup hlásil „vše hotovo“.
   schválení) vidí správce, účet s genetikou a garant oblasti.
 - **Knihovna článků** (kdo ji upravuje, články čekající na zařazení) vidí
   správce a účet, který smí knihovnu upravovat.
-- Nad tabulkou druhů a sportů jsou kroky postupu jako štítky (✓ hotové).
+- Nad tabulkou produktů a sportů jsou kroky postupu jako štítky (✓ hotové).
 - Stránka jen čte – nic se na ní nemění. Na vnějším vchodu se počítá bez
   interní reference a odkazy, které vedou jen do laboratoře (Kolegové), se
   nenabízejí.
@@ -101,7 +104,7 @@ Volitelný krok nebrání tomu, aby postup hlásil „vše hotovo“.
 ## Stav pracoviště a Asistentka
 
 - *Nastavení → stav pracoviště* (správce): krok **Kdo za co odpovídá**
-  (kolik druhů testů a sportů nemá odpovědného), **Postup metodika testu**
+  (kolik produktů a sportů nemá odpovědného), **Postup metodika testu**
   a **Postup metodika sportu** (hotovo X z Y povinných kroků, další krok
   a kdo za něj odpovídá). Seznam se počítá jednou pro všechny tři kroky.
 - Asistentka (*Co teď*): metodik s nastavením testů má skupinu *Postup

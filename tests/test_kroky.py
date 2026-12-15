@@ -52,7 +52,7 @@ def test_postup_ma_sipky_a_baterie_se_skladaji_u_zamereni(lab):  # noqa: F811
     # na stránce Testy postup metodika testu: krok Testy by stránku jen znovu načetl –
     # skočí pod postup; baterie tu krokem není (vybírá je metodik sportu)
     page = admin.get(reverse("test_list")).content.decode()
-    assert _button(page, "Druhy testů") == reverse("test_kinds")
+    assert _button(page, "Produkty") == reverse("products")
     assert _button(page, "Testy") == "#za-postupem" and 'id="za-postupem"' in page
     assert ">Přidat testy</a>" not in page
     assert "Do kterých baterií" in page

@@ -55,9 +55,9 @@ s IT fakulty.
   na nich visí data, takže platí opatrnější odpověď a smazat jdou jen z laboratoře (vypnout
   a vyřadit jdou i zvenku),
 - změna genotypů u genové varianty,
-- cokoli, co mění **přístupy kolegů**: určit odpovědné metodiky u druhu testu, smazat druh
-  testu a – metodikovi s výběrem druhů – založit nový druh (dostává k němu oprávnění);
-  přejmenovat a seřadit druhy jde i zvenku,
+- cokoli, co mění **přístupy kolegů**: určit odpovědné metodiky u produktu, smazat
+  produkt a – metodikovi s výběrem produktů – založit nový produkt (dostává k němu
+  oprávnění); upravit, seřadit a skládat testy produktu jde i zvenku,
 - provoz a zálohy, přenos nastavení, pracoviště a týmy, účty kolegů,
 - asistentka (nápověda *O aplikaci* funguje).
 

@@ -61,10 +61,10 @@ SECTION_RULES = [
     (r"^/asistentka/dotazy/", None, "manage"),
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
     # MDC, SWC a normy: hodnotu pro sport zapisuje metodik sportu, obecnou správce nebo
-    # metodik se všemi sporty a druhem testu – rozhoduje pohled (apps.catalog.thresholds
+    # metodik se všemi sporty a produktem testu – rozhoduje pohled (apps.catalog.thresholds
     # a apps.catalog.norms: may_decide), navrhnout smí „nastavení testů nebo sportů“.
-    # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své druhy
-    # testů, metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
+    # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své produkty,
+    # metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
     (r"^/nastaveni/(pravidla|dotazniky|reference|naroky)/", WRITE, "settings_sports"),
@@ -72,7 +72,8 @@ SECTION_RULES = [
     (r"^/nastaveni/hodnoceni/", WRITE, "settings_sports"),
     # šablony zpráv: sport metodik sportu, obecnou účet se všemi sporty (rozhoduje pohled)
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
-    (r"^/sporty/testy/", WRITE, "settings_tests"),
+    # produkty a testy: metodik testů (za který produkt odpovídá, hlídá pohled)
+    (r"^/sporty/(testy|produkty)/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),
     (r"^/sportovci/\d+/vysetreni/", None, "exams"),
     (r"^/sportovci/\d+/dnes/", WRITE, "measure"),
@@ -89,7 +90,7 @@ SECTION_RULES = [
     # poznatky z článků schvaluje metodik sportu (i bez úprav knihovny článků); kdo o kterém
     # rozhoduje, hlídá pohled (apps.evidence.insights.may_decide)
     (r"^/clanky/poznatky/", WRITE, "settings_sports"),
-    # zdůvodnění metodiky schvaluje metodik odpovědný za druh testu (i bez úprav knihovny);
+    # zdůvodnění metodiky schvaluje metodik odpovědný za produkt testu (i bez úprav knihovny);
     # o kterém testu rozhoduje, hlídá pohled (apps.evidence.justifications.may_decide)
     (r"^/clanky/zduvodneni/", WRITE, "settings_tests"),
     (r"^/clanky/", WRITE, "articles"),

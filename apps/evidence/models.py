@@ -361,7 +361,7 @@ class Justification(TimeStampedModel):
     Tři otázky, na které metodik testu odpovídá literaturou: **proč tento test** (co
     měří a proč na tom záleží), **jak se měří** (postup) a **jak přesně měří**
     (opakovatelnost, chyba měření). Vždy s doslovnou větou z článku. Navrhne ho AI při
-    zpracování článku nebo člověk; platí po schválení metodikem odpovědným za druh testu
+    zpracování článku nebo člověk; platí po schválení metodikem odpovědným za produkt
     (nebo správcem). Do zpráv pro klienty nejde – je to podklad metodiky.
     """
 

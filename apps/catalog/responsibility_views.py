@@ -1,5 +1,5 @@
 """
-Metodika testování → Kdo za co odpovídá: souhrnný seznam – druhy testů a sporty
+Metodika testování → Kdo za co odpovídá: souhrnný seznam – produkty a sporty
 (a genetické oblasti a knihovna článků, kdo je vidí), kdo za ně odpovídá a co chybí,
 v pořadí postupů metodika testu a metodika sportu (apps/catalog/responsibility.py,
 docs/odpovednosti.md). Jen čtení – nic se tu nemění.

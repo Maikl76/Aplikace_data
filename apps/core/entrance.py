@@ -170,7 +170,8 @@ OUTER_TABLES = {
     "catalog_referencerule": READ,       # pravidla interních referencí se mění v laboratoři
     "catalog_sportdemand": WRITE,
     "catalog_testbattery": WRITE,
-    "catalog_testkind": WRITE,
+    "catalog_testkind": WRITE,           # produkty
+    "catalog_testkind_shared_tests": WRITE,   # testy přidané do produktu z jiných produktů
     "catalog_thresholdsearch": WRITE,
     "catalog_sportfill": WRITE,          # Doplnit návrhy z knihovny (Hodnocení sportu)
     "rules_rule": WRITE,
