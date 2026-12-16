@@ -95,20 +95,20 @@ každý z laboratoře. Viz *docs/naroky-sportu.md*.
 
 **Zdůvodnění metodiky z článků:** zapisuje, kdo upravuje knihovnu článků
 (Články → článek → Zdůvodnění metodiky). Platné je hned, když ho zapíše
-správce nebo metodik odpovědný za produkt; od ostatních je to návrh, který
-tento metodik schválí – i bez oprávnění k úpravám knihovny (na stránce testu).
+správce nebo metodik produktu, ve kterém test je; od ostatních je to návrh,
+který tento metodik schválí – i bez oprávnění k úpravám knihovny (na stránce testu).
 Viz *docs/clanky.md*.
 
 **MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
 toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;
 obecnou hodnotu pro všechny sporty správce nebo metodik se všemi sporty
-odpovědný za produkt ukazatele. Metodik s výběrem sportů pracuje v MDC
+odpovědný za produkt, ve kterém se ukazatel měří. Metodik s výběrem sportů pracuje v MDC
 vždy pro svůj sport a obecnou hodnotu jen navrhne. Viz *docs/mdc-a-swc.md*.
 
 Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
 k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
-(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů produktů,
-za které odpovídá; laborant bez nastavení testů ne. Nahrávat soubory
+(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů
+v produktech, za které odpovídá; laborant bez nastavení testů ne. Nahrávat soubory
 v Importu smí jen účet s oprávněním k měření.
 
 **Nový účet kolegy nesmí nic, dokud mu správce přístup nepotvrdí:** nemá
@@ -199,8 +199,8 @@ těla, terénní testy, jiné a další, které metodici založí): testy, ukaza
 obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce
 exportů a přístroje. Nový produkt založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
-metodiky přidá on nebo správce (*Metodika testování → Testy → Druhy
-testů*, nebo u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
+metodiky přidá on nebo správce (*Metodika testování → Produkty*, nebo
+u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
 správce nezapne; měření nezadává.
 
 Odpovídá jen s oprávněním: za produkt metodik s produktem v rozsahu
@@ -216,10 +216,11 @@ Co to znamená uvnitř stránek nastavení:
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
-- **Testy, ukazatele, přístroje a profily importu**: upravit
-  jde jen test, ukazatel nebo profil z produktu, za který účet odpovídá;
-  ostatní jsou ke čtení („jen čtení“). U testu je napsáno, který metodik
-  za jeho produkt odpovídá.
+- **Testy, ukazatele, přístroje a profily importu**: testy jsou
+  samostatné a produkt je jejich výběr. Upravit jde test, který je
+  v některém produktu, za který účet odpovídá (a jeho ukazatele, přístroj
+  a profil importu); ostatní jsou ke čtení („jen čtení“). U testu je
+  napsáno, ve kterých produktech je a který metodik za ně odpovídá.
 - **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
   s nastavením testů u ukazatelů a testů svých produktů, s nastavením
   sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
@@ -229,11 +230,12 @@ Co to znamená uvnitř stránek nastavení:
   kolega (když změnili totéž pole oba, uživatel dostane svou verzi zpátky ve
   zprávě). Návrh modelem doplní jen řádky, které účet smí upravit.
 - **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
-  hodnotu správce nebo metodik se všemi sporty odpovědný za produkt;
+  hodnotu správce nebo metodik se všemi sporty odpovědný za produkt, ve
+  kterém se ukazatel měří;
   ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).
 - **Normy**: stejně jako MDC a SWC – o normě sportu rozhoduje metodik toho
   sportu, o obecné normě (bez sportu) správce nebo metodik se všemi sporty
-  odpovědný za produkt ukazatele; ostatní s nastavením testů nebo sportů
+  odpovědný za produkt, ve kterém se ukazatel měří; ostatní s nastavením testů nebo sportů
   přidají návrh. Metodik s výběrem sportů pracuje pro svůj sport a obecnou
   normu jen navrhne (viz *docs/normy.md*).
 - **Pravidla**: upravit a mazat jde jen pravidlo přiděleného sportu;

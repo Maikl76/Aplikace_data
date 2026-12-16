@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  <a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>
+  {% if zpet_produkt %}<a href="{% url 'product_detail' zpet_produkt %}" class="text-sm link">← Zpět k produktu</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{% if protocol %}{{ protocol.name }}{% else %}Nový test{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Zadávací formulář testu vznikne podle tohoto nastavení
     sám.{% if protocol %} Změny platí pro další měření – naměřená data zůstávají.{% endif %}</p>
@@ -23,6 +23,7 @@
 <form method="post" x-data="novyTest()" class="space-y-5 max-w-4xl pb-6">
   {% csrf_token %}
   {% if z_clanku %}<input type="hidden" name="clanek" value="{{ z_clanku.0.pk }}"><input type="hidden" name="navrh" value="{{ z_clanku.1 }}">{% endif %}
+  {% if zpet_produkt %}<input type="hidden" name="zpet_produkt" value="{{ zpet_produkt }}">{% endif %}
 
   {# --- 1. test ------------------------------------------------------------- #}
   <section class="card p-5">
@@ -36,13 +37,20 @@
         <span class="text-sm font-medium">Název testu</span>
         <input name="name" value="{{ data.name }}" required maxlength="200" class="input mt-1" placeholder="např. Sprint 20 m, Leg press 1RM">
       </label>
-      <label class="block">
-        <span class="text-sm font-medium">Patří do produktu</span>
-        <select name="family" class="input mt-1" data-produkt-testu>
-          {% for value, label in families %}<option value="{{ value }}" {% if value == data.family %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-        <span class="block text-xs text-muted mt-1">Test nastavuje metodik tohoto produktu.{% if also_in %} Měří se i v: {% for k in also_in %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %} Do dalších produktů ho přidáte v <a class="link" href="{% url 'products' %}">Produktech</a>.{% endif %}</span>
-      </label>
+      <fieldset class="block sm:col-span-2" data-produkty-testu>
+        <legend class="text-sm font-medium">V produktech</legend>
+        <input type="hidden" name="produkty_vybrano" value="1">
+        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+          {% for k in product_choices %}
+            <label class="inline-flex items-center gap-1.5 text-sm{% if not k.muze %} text-muted{% endif %}"{% if not k.muze %} title="Produkt skládá správce nebo metodik, který za něj odpovídá"{% endif %}>
+              <input type="checkbox" name="produkty" value="{{ k.code }}" {% if k.checked %}checked{% endif %} {% if not k.muze %}disabled{% endif %}>
+              {{ k.name }}{% if k.modul %} <span class="text-xs text-muted">(modul)</span>{% endif %}</label>
+          {% empty %}
+            <span class="text-sm text-muted">Zatím žádný produkt – založíte ho v <a class="link" href="{% url 'products' %}">Produktech</a>.</span>
+          {% endfor %}
+        </div>
+        <span class="block text-xs text-muted mt-1">Test může být ve více produktech. Zaškrtnutím ho do produktu přidáte, odškrtnutím odeberete – test se tím nemění. Nastavuje ho správce a metodik produktu, ve kterém je.</span>
+      </fieldset>
       <label class="block">
         <span class="text-sm font-medium">Přístroj</span> <span class="text-xs text-muted">– nepovinné</span>
         <input name="device" value="{{ data.device }}" maxlength="120" class="input mt-1" placeholder="např. fotobuňky Witty">

@@ -33,7 +33,7 @@ from apps.measurements.models import Measurement, Mode, Side
 from apps.subjects.models import Subject
 
 from . import thresholds
-from .models import ChangeThreshold, MetricDef, Norm, Protocol, TestKind
+from .models import ChangeThreshold, MetricDef, Norm, Protocol
 
 Kind = ChangeThreshold.Kind
 Status = ChangeThreshold.Status
@@ -127,8 +127,23 @@ def deciders(user, metric, sport) -> list[str]:
     responsibility = access.Responsibility(user.organization)
     if sport is not None:
         return responsibility.for_sport(sport.pk)
-    test_kind = set(responsibility.for_family(metric.family))
+    test_kind = set(responsibility.for_products(product_codes(metric)))
     return [name for name in responsibility.all_sports if name in test_kind]
+
+
+def product_codes(metric) -> list[str]:
+    """Kódy produktů, ve kterých je test, který ukazatel měří."""
+    from .membership import products_by_metric
+
+    return [k.code for k in products_by_metric([metric.pk]).get(metric.pk, [])]
+
+
+def products_label(metric) -> str:
+    """„Zátěžový test, Diagnostika síly“ – produkty s testem, který ukazatel měří."""
+    from .membership import products_by_metric
+
+    names = [k.name for k in products_by_metric([metric.pk]).get(metric.pk, [])]
+    return ", ".join(names) if names else "žádný (test mimo produkty)"
 
 
 def _protocols(metric):
@@ -313,7 +328,7 @@ def mdc_metric(request, pk):
                "speed": replace.speed if replace else None,
                "protocol": replace.protocol_id if replace else None}
     return render(request, "catalog/mdc_metric.html", {
-        "metric": metric, "kind_label": TestKind.labels().get(metric.family, metric.family),
+        "metric": metric, "kind_label": products_label(metric),
         **context, "may_propose": may_propose,
         "may_decide": thresholds.may_decide(user, metric, sport),
         "may_decide_any": (thresholds.may_decide(user, metric, None)

@@ -17,7 +17,7 @@ PRODUCT, SET = "produkt", "sada"
 def _active_kinds():
     from apps.catalog.models import TestKind
 
-    kinds = list(TestKind.objects.select_related("parent").prefetch_related("shared_tests"))
+    kinds = list(TestKind.objects.select_related("parent").prefetch_related("protocols"))
     ids = {k.pk for k in kinds}
     top = [k for k in kinds if k.parent_id is None or k.parent_id not in ids]
     ordered = []
@@ -29,8 +29,8 @@ def _active_kinds():
 
 def product_tests(kind, allowed: dict) -> list:
     """Testy produktu, které jde měřit (``allowed`` = nabídka pracoviště podle pk), podle názvu."""
-    shared = {p.pk for p in kind.shared_tests.all()}
-    return sorted((p for p in allowed.values() if p.family == kind.code or p.pk in shared),
+    inside = {p.pk for p in kind.protocols.all()}
+    return sorted((p for p in allowed.values() if p.pk in inside),
                   key=lambda p: (p.name.lower(), -p.version))
 
 

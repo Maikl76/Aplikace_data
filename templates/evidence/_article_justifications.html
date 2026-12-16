@@ -26,7 +26,7 @@
                 {% elif j.is_approved %}<button name="akce" value="vyradit" class="btn btn-sm">Vyřadit</button>
                 {% else %}<button name="akce" value="vratit" class="btn btn-sm">Vrátit</button>{% endif %}
               </form>
-            {% elif j.is_proposed %}<p class="text-xs text-muted mt-1">Schválí metodik odpovědný za produkt {{ j.protocol.family_label }} nebo správce.</p>{% endif %}
+            {% elif j.is_proposed %}<p class="text-xs text-muted mt-1">Schválí metodik produktu, ve kterém test je, nebo správce.</p>{% endif %}
           </li>
         {% endfor %}
       </ul>

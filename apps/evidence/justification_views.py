@@ -84,7 +84,7 @@ def article_justification(request, pk):
     else:
         messages.success(request, "Zdůvodnění je uložené jako návrh – schválí ho "
                                   f"{justifications.who_decides(protocol, request.user.organization)}"
-                                  f" (odpovídá za produkt {protocol.family_label}).")
+                                  " (metodik produktu, ve kterém test je).")
     return redirect(_back(article))
 
 

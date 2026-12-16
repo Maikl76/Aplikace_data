@@ -199,7 +199,7 @@ def may_decide(user, metric, sport=None) -> bool:
     sport_id = getattr(sport, "pk", sport)
     if sport_id is not None:
         return protocol_setup.can_edit_sports(user) and access.sport_allowed(user, sport_id)
-    return (protocol_setup.can_edit(user) and access.family_allowed(user, metric.family)
+    return (protocol_setup.can_edit(user) and access.metric_allowed(user, metric)
             and access.sport_allowed(user, None))
 
 

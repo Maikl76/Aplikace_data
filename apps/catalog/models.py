@@ -45,12 +45,13 @@ class TestKind(TimeStampedModel):
     produktů). Nový produkt založí kterýkoli metodik a rovnou za něj odpovídá.
     Kód se po založení nemění, takže přejmenování nerozbije přístupy ani katalog.
 
-    Každý test patří do jednoho produktu (``Protocol.family``) – jeho metodik
-    test nastavuje. Do dalších produktů se test jen přidá (``shared_tests``),
-    třeba společný skok do dvou diagnostik; nastavení zůstává u produktu, kam
-    test patří. Produkt může být volitelným modulem jiného (``parent``) –
-    například laktát k zátěžovému testu. Ceny ani DPH tu nejsou: jde jen
-    o diagnostiku a zprávu z ní.
+    Testy jsou samostatné (Metodika testování → Testy); produkt je jen výběr
+    testů (``protocols``) a jeden test může být v kolika produktech je potřeba.
+    Přidání ani odebrání testu z produktu test nemění. Test nastavuje správce
+    a metodik, který odpovídá za některý produkt, ve kterém test je
+    (``access.test_allowed``). Produkt může být volitelným modulem jiného
+    (``parent``) – například laktát k zátěžovému testu. Ceny ani DPH tu nejsou:
+    jde jen o diagnostiku a zprávu z ní.
     """
 
     code = models.SlugField("kód", max_length=20, unique=True)
@@ -67,11 +68,10 @@ class TestKind(TimeStampedModel):
         null=True, blank=True, related_name="modules",
         help_text="Prázdné = samostatný produkt. Modul se měří jen spolu s produktem, "
                   "ke kterému patří (laktát k zátěžovému testu).")
-    shared_tests = models.ManyToManyField(
-        "Protocol", verbose_name="testy z jiných produktů", blank=True,
-        related_name="shared_in",
-        help_text="Testy, které patří do jiného produktu a měří se i v tomto. "
-                  "Nastavuje je metodik produktu, kam test patří.")
+    protocols = models.ManyToManyField(
+        "Protocol", verbose_name="testy", blank=True, related_name="products",
+        help_text="Testy, které se v produktu měří. Testy jsou samostatné – jeden test "
+                  "může být ve více produktech; odebráním z produktu se test nemění.")
 
     class Meta:
         verbose_name = "produkt"
@@ -82,10 +82,8 @@ class TestKind(TimeStampedModel):
         return self.name
 
     def tests(self, *, active_only: bool = True):
-        """Testy produktu: vlastní (patří sem) i přidané z jiných produktů, podle názvu."""
-        from django.db.models import Q
-
-        found = Protocol.objects.filter(Q(family=self.code) | Q(shared_in=self)).distinct()
+        """Testy v produktu podle názvu (bez vypnutých, když ``active_only``)."""
+        found = self.protocols.all()
         if active_only:
             found = found.filter(is_active=True)
         return found.order_by("name", "-version")
@@ -140,9 +138,10 @@ class Protocol(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("produkt", max_length=20,
-                              help_text="Kód produktu (TestKind), do kterého test patří – "
-                                        "jeho metodik test nastavuje.")
+    family = models.CharField("výchozí produkt", max_length=20,
+                              help_text="Kód produktu (TestKind), kde test vznikl – metodika "
+                                        "v Souvislostech mezi metodikami. Ve kterých produktech "
+                                        "test je, určují produkty (TestKind.protocols).")
     version = models.PositiveSmallIntegerField("verze", default=1)
     description = models.TextField("popis procedury", blank=True)
     device = models.CharField("přístroj", max_length=120, blank=True)
@@ -173,6 +172,19 @@ class Protocol(CatalogModel):
 
     def __str__(self):
         return f"{self.name} (v{self.version})"
+
+    def save(self, *args, **kwargs):
+        """
+        Nový test začíná ve svém výchozím produktu (``family``), pokud takový produkt je –
+        startovní katalog, přenos i formulář testu. Další produkty se přidávají
+        a odebírají na stránce produktu nebo zaškrtnutím v úpravě testu.
+        """
+        created = self._state.adding
+        super().save(*args, **kwargs)
+        if created:
+            kind = TestKind.objects.filter(code=self.family).first()
+            if kind is not None:
+                kind.protocols.add(self)
 
     @property
     def family_label(self) -> str:
@@ -220,9 +232,10 @@ class MetricDef(CatalogModel):
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    family = models.CharField("produkt", max_length=20,
-                              help_text="Kód produktu (TestKind) – jeho metodik ukazatel "
-                                        "nastavuje.")
+    family = models.CharField("výchozí produkt", max_length=20,
+                              help_text="Kód produktu (TestKind), kde ukazatel vznikl – metodika "
+                                        "v Souvislostech mezi metodikami. Ukazatel nastavuje "
+                                        "metodik produktu, ve kterém je test, který ho měří.")
     unit = models.CharField("jednotka", max_length=32, blank=True)
     direction = models.CharField("žádoucí směr", max_length=10, choices=Direction.choices,
                                  default=Direction.HIGHER)

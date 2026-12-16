@@ -41,12 +41,14 @@ class SuggestError(Exception):
     pass
 
 
-def _describe_metric(m, tests: list[str]) -> str:
+def _describe_metric(m, tests: list[str], products: list[str] | None = None) -> str:
     bits = [f"kod: {m.code}", f"název: {m.name}"]
     if m.unit and m.unit != "-":
         bits.append(f"jednotka: {m.unit}")
     bits.append(f"žádoucí směr: {m.get_direction_display().lower()}")
-    bits.append(f"produkt: {m.family_label.lower()}")
+    # produkty, ve kterých je test, který ukazatel měří (testy jsou samostatné)
+    names = products if products else [m.family_label]
+    bits.append(f"produkt: {', '.join(n.lower() for n in names)}")
     if m.description:
         bits.append(f"popis: {m.description[:200]}")
     if tests:
@@ -90,7 +92,11 @@ def _ask(items: list, *, model) -> dict:
     protocols = [p for kind, p, _ in items if kind == "test"]
     parts = []
     if metrics:
-        parts.append("Ukazatele:\n" + "\n".join(_describe_metric(m, t) for m, t in metrics))
+        from .membership import products_by_metric
+
+        by_metric = products_by_metric([m.pk for m, _ in metrics])
+        parts.append("Ukazatele:\n" + "\n".join(
+            _describe_metric(m, t, [k.name for k in by_metric.get(m.pk, [])]) for m, t in metrics))
     if protocols:
         parts.append("Testy:\n" + "\n".join(_describe_protocol(p) for p in protocols))
     messages = [{"role": "system", "content": PROMPT},

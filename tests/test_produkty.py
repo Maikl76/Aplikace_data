@@ -3,15 +3,19 @@ Produkty (Metodika testování → Produkty, dříve Druhy testů – docs/produ
 
 - výchozí produkty (dřívější druhy) vzniknou migrací se stejnými kódy; formulář testu,
   testovací den a přístupy berou seznam z databáze;
-- produkt má co klient absolvuje, co dostane, testy (s ukazateli) a může být volitelným
-  modulem jiného produktu (jedna úroveň; modul je na stránce pod svým produktem);
-- test patří do jednoho produktu (jeho metodik ho nastavuje) a do dalších se jen přidá –
-  přidání nedává právo test upravovat;
+- testy jsou samostatné, produkt je jejich výběr: test může být ve více produktech, na
+  stránce produktu se přidá a odebere (Odebrat u každého testu), v úpravě testu se produkty
+  zaškrtnou – test se tím nemění a naměřená data zůstávají;
+- test nastavuje správce a metodik, který odpovídá za některý produkt, ve kterém test je;
+- přehled je tabulka (Otevřít, Smazat), produkt má vlastní stránku (Pro klienta, Testy
+  v produktu, Kdo za produkt odpovídá);
 - nový produkt založí kterýkoli metodik s nastavením testů a rovnou za něj odpovídá;
 - upravit, seřadit, skládat testy a přidat nebo odebrat odpovědného metodika smí správce
   a odpovědný metodik; změna odpovědnosti je v historii přístupu kolegy;
-- smazat jde jen nepoužitý produkt; přejmenování nemění kód (přístupy platí);
-- produkty se přenášejí s katalogem (popis, modul, testy z jiných produktů) bez lidí;
+- smazat jde produkt vždy: testy a data zůstanou, šablony zpráv produktu zmizí, moduly
+  se osamostatní, testovací dny ho přestanou pamatovat, z přístupů kolegů zmizí;
+- produkty se přenášejí s katalogem (popis, modul, testy v produktu) bez lidí; starší
+  soubory platí dál;
 - z vnějšího vchodu (internet) se přístupy kolegů nemění;
 - postup metodika testu a Kdo za co odpovídá chtějí u produktu s testy popis pro klienta.
 """
@@ -22,9 +26,16 @@ from apps.catalog import responsibility, transfer
 from apps.catalog.models import MetricDef, Protocol, TestFamily, TestKind, kind_label
 from apps.core import access
 from apps.core.models import Role
+from apps.measurements.models import TestSession
+from apps.reports import blocks
+from apps.reports.models import Audience, ReportTemplate
 from tests.test_pristupy import _client, _user, lab  # noqa: F401  (fixtura)
 
 URL = "/sporty/produkty/"
+
+
+def _detail(code: str) -> str:
+    return reverse("product_detail", args=[code])
 
 
 def _kinds(user) -> set:
@@ -38,8 +49,21 @@ def _metodik(org, username, families):
                  families=list(families))
 
 
-def _card(page: str, code: str) -> str:
-    return page.split(f'data-produkt="{code}"')[1].split("</section>")[0]
+def _row(page: str, code: str) -> str:
+    """Řádek produktu v tabulce přehledu."""
+    return page.split(f'data-produkt="{code}"')[1].split("</tr>")[0]
+
+
+def _codes(kind_code: str) -> set:
+    return set(TestKind.objects.get(code=kind_code).protocols.values_list("code", flat=True))
+
+
+def _test_form(name, products, **extra):
+    """Formulář testu, jak ho pošle prohlížeč (zaškrtnuté produkty)."""
+    return {"name": name, "produkty_vybrano": "1", "produkty": list(products), "trials": "3",
+            "active": "on", "radek": ["0"], "m0_metric": "nova", "m0_new_name": f"{name} – max",
+            "m0_new_unit": "Nm", "m0_new_dir": "higher", "m0_new_rule": "nejlepsi",
+            "m0_new_decimals": "1", "m0_sides": ["L", "R"], "m0_primary": "on", **extra}
 
 
 def test_vychozi_produkty_a_seznam_z_databaze(lab):  # noqa: F811
@@ -47,31 +71,59 @@ def test_vychozi_produkty_a_seznam_z_databaze(lab):  # noqa: F811
         "force_plate", "dynamometry", "spiro", "body_comp", "field", "other"]
     assert kind_label("spiro") == "Spiroergometrie" and kind_label("neznamy") == "neznamy"
     assert TestKind.default_code() == TestFamily.FIELD
+    # testy startovního katalogu jsou ve svém výchozím produktu
+    assert "cmj" in _codes("force_plate") and "spiro_ramp" in _codes("spiro")
     TestKind.objects.create(code="izokinetika", name="Izokinetika", order=7)
     admin = _client(lab["admin"])
     page = admin.get(reverse("test_new")).content.decode()
-    assert '<option value="izokinetika"' in page and "Patří do produktu" in page
+    assert 'name="produkty" value="izokinetika"' in page and "V produktech" in page
     page = admin.get(reverse("colleague_access", args=[lab["admin"].pk])).content.decode()
     assert 'value="izokinetika"' in page and "Produkty, za které odpovídá" in page
     tests_page = admin.get(reverse("test_list")).content.decode()
-    assert reverse("products") in tests_page and "Force plate" in tests_page
+    assert "v produktech: " in tests_page and _detail("force_plate") in tests_page
     # záložka Produkty v Metodice a stará adresa Druhů testů vede sem
     assert 'href="/sporty/produkty/"' in tests_page
     response = admin.get("/sporty/testy/druhy/")
     assert response.status_code in (301, 302) and response["Location"] == URL
-    # nový test z produktu má produkt předvybraný
+    # nový test z produktu má produkt zaškrtnutý a vrací se k produktu
     page = admin.get(reverse("test_new") + "?produkt=spiro").content.decode()
-    assert '<option value="spiro" selected' in page
+    assert 'name="produkty" value="spiro" checked' in page
+    assert 'name="zpet_produkt" value="spiro"' in page and "Zpět k produktu" in page
+
+
+def test_prehled_v_tabulce_a_stranka_produktu(lab):  # noqa: F811
+    org = lab["org"]
+    jana = _metodik(org, "jana", [TestFamily.SPIROERGOMETRY])
+    page = _client(jana).get(URL).content.decode()
+    spiro = _row(page, "spiro")
+    # u svého produktu vždy viditelné Otevřít a Smazat (s potvrzením, co se stane)
+    assert "data-otevrit-produkt" in spiro and 'value="smazat"' in spiro
+    assert "Testy, ukazatele i naměřená data zůstanou" in spiro
+    assert "jana" in spiro or "Jana" in spiro
+    force = _row(page, "force_plate")
+    assert "data-otevrit-produkt" in force and 'value="smazat"' not in force  # cizí jen číst
+    # stránka produktu: tři části, u každého testu Odebrat, Přidat test a Nový test
+    page = _client(jana).get(_detail("spiro")).content.decode()
+    for marker in ('id="pro-klienta"', 'id="testy-produktu"', 'id="odpovida"',
+                   "data-upravit-produkt", "data-pridat-test", "data-novy-test",
+                   'value="odebrat_test"', "Smazat produkt"):
+        assert marker in page, marker
+    # cizí produkt jen ke čtení
+    page = _client(jana).get(_detail("force_plate")).content.decode()
+    assert "data-upravit-produkt" not in page and 'value="odebrat_test"' not in page
+    assert "Smazat produkt" not in page and "upravuje správce nebo metodik" in page
+    assert _client(jana).get(_detail("neni")).status_code == 404
 
 
 def test_metodik_zalozi_produkt_a_rovnou_za_nej_odpovida(lab):  # noqa: F811
     org = lab["org"]
     metodik = _metodik(org, "metodik", [TestFamily.FORCE_PLATE])
     client = _client(metodik)
-    client.post(URL, {"akce": "novy", "name": "Izokinetika",
-                      "description": "Izokinetický dynamometr, koleno.",
-                      "output": "Moment síly, poměr stran."})
+    response = client.post(URL, {"akce": "novy", "name": "Izokinetika",
+                                 "description": "Izokinetický dynamometr, koleno.",
+                                 "output": "Moment síly, poměr stran."})
     kind = TestKind.objects.get(name="Izokinetika")
+    assert response.url == _detail("izokinetika")           # rovnou na stránku produktu
     assert kind.code == "izokinetika" and kind.order == 7
     assert (kind.description, kind.output) == ("Izokinetický dynamometr, koleno.",
                                                "Moment síly, poměr stran.")
@@ -79,17 +131,24 @@ def test_metodik_zalozi_produkt_a_rovnou_za_nej_odpovida(lab):  # noqa: F811
     history = " ".join(h["co"] for h in access.history(metodik))
     assert "Izokinetika" in history and "založil produkt" in history
 
-    # do nového produktu hned založí test; do cizího ne
-    form = {"name": "Izokinetika kolene", "family": "izokinetika", "trials": "3",
-            "active": "on", "radek": ["0"], "m0_metric": "nova", "m0_new_name": "Moment",
-            "m0_new_unit": "Nm", "m0_new_dir": "higher", "m0_new_rule": "nejlepsi",
-            "m0_new_decimals": "1", "m0_sides": ["L", "R"], "m0_primary": "on"}
-    assert client.post(reverse("test_new"), form).status_code == 302
+    # Nový test v produktu: zaškrtnutý produkt, po uložení zpět na stránku produktu
+    response = client.post(reverse("test_new"), _test_form(
+        "Izokinetika kolene", ["izokinetika"], zpet_produkt="izokinetika"))
+    assert response.url == _detail("izokinetika")
     protocol = Protocol.objects.get(name="Izokinetika kolene")
-    assert protocol.family == "izokinetika"
-    assert MetricDef.objects.get(name="Moment").family == "izokinetika"   # ukazatel po testu
-    client.post(reverse("test_new"), {**form, "name": "Cizí", "family": "spiro"})
+    assert protocol.family == "izokinetika" and _codes("izokinetika") == {protocol.code}
+    assert MetricDef.objects.get(name="Izokinetika kolene – max").family == "izokinetika"
+    # jen cizí produkt zaškrtnutý: metodik by test nemohl dál nastavovat – nevznikne
+    page = client.post(reverse("test_new"), _test_form("Cizí", ["spiro"]),
+                       follow=True).content.decode()
+    assert "Zaškrtněte aspoň jeden produkt, za který odpovídáte" in page
     assert not Protocol.objects.filter(name="Cizí").exists()
+    # starší formulář (jeden produkt v „family“) platí dál
+    legacy = {k: v for k, v in _test_form("Starý formulář", []).items()
+              if k not in ("produkty", "produkty_vybrano")}
+    client.post(reverse("test_new"), {**legacy, "family": "izokinetika"})
+    assert "izokinetika" in set(Protocol.objects.get(name="Starý formulář").products
+                                .values_list("code", flat=True))
 
     # stejný název podruhé nevznikne; bez nastavení testů produkt nezaloží
     client.post(URL, {"akce": "novy", "name": "izokinetika"})
@@ -99,38 +158,60 @@ def test_metodik_zalozi_produkt_a_rovnou_za_nej_odpovida(lab):  # noqa: F811
     assert not TestKind.objects.filter(name="Tajný").exists()
 
 
-def test_sprava_produktu_jen_odpovedny_metodik_a_spravce(lab):  # noqa: F811
+def test_testy_jsou_samostatne_pridat_odebrat_a_kdo_je_nastavuje(lab):  # noqa: F811
     org = lab["org"]
     jana = _metodik(org, "jana", [TestFamily.SPIROERGOMETRY])
     petr = _metodik(org, "petr", [TestFamily.FORCE_PLATE])
-    spiro = TestKind.objects.get(code="spiro")
-    page = _client(jana).get(URL).content.decode()
-    card = _card(page, "spiro")
-    assert "data-upravit-produkt" in card and "jana" in card and "Přidat metodika" in card
-    assert "data-upravit-produkt" not in _card(page, "force_plate")   # cizí jen ke čtení
+    cmj = Protocol.objects.get(code="cmj", organization=None)
+    measured = TestSession.objects.filter(protocol_runs__protocol=cmj).count()
+    assert measured                                       # cmj se měřil (data sportovců)
+    assert _client(jana).get(reverse("test_edit", args=[cmj.pk])).status_code == 302
 
-    # cizí produkt neupraví, svůj ano – kód zůstane
-    _client(petr).post(URL, {"akce": "upravit", "produkt": "spiro", "name": "Spiro"})
-    spiro.refresh_from_db()
-    assert spiro.name == "Spiroergometrie"
-    _client(jana).post(URL, {"akce": "upravit", "produkt": "spiro",
-                             "name": "Zátěžový test pro tréninkové zóny",
-                             "description": "Stupňovaný test na pásu nebo ergometru.",
-                             "output": "VO2max, ventilační prahy a tréninkové zóny."})
-    spiro.refresh_from_db()
-    assert (spiro.code, spiro.name) == ("spiro", "Zátěžový test pro tréninkové zóny")
-    assert spiro.output.startswith("VO2max")
-    assert access.family_allowed(jana, "spiro")                   # přístup platí dál
+    # Jana přidá Petrův test do svého produktu – je v obou a Jana ho teď smí nastavovat
+    _client(jana).post(_detail("spiro"), {"akce": "pridat_test", "test": cmj.pk})
+    assert "cmj" in _codes("spiro") and "cmj" in _codes("force_plate")
+    assert _client(jana).get(reverse("test_edit", args=[cmj.pk])).status_code == 200
+    page = _client(jana).get(_detail("spiro")).content.decode()
+    assert f'data-test="{cmj.pk}"' in page and reverse("test_edit", args=[cmj.pk]) in page
+    # u testu je vidět, ve kterých produktech je; cizí produkt nejde zaškrtnout
+    form = _client(jana).get(reverse("test_edit", args=[cmj.pk])).content.decode()
+    assert 'name="produkty" value="spiro" checked' in form
+    assert 'name="produkty" value="force_plate" checked disabled' in form
+    assert "Spiroergometrie" in _client(jana).get(reverse("test_list")).content.decode()
 
-    # přidat a odebrat kolegu (zapíše se do jeho historie přístupu)
-    _client(jana).post(URL, {"akce": "pridat", "produkt": "spiro", "kolega": petr.pk})
-    assert _kinds(petr) == {"force_plate", "spiro"}
-    assert "Zátěžový test pro tréninkové zóny" in " ".join(h["co"] for h in access.history(petr))
-    _client(petr).post(URL, {"akce": "odebrat", "produkt": "spiro", "kolega": jana.pk})
-    assert _kinds(jana) == set()
-    # pořadí
-    _client(lab["admin"]).post(URL, {"akce": "nahoru", "produkt": "spiro"})
-    assert [k.code for k in TestKind.objects.all()][:3] == ["force_plate", "spiro", "dynamometry"]
+    # Petr test ze svého produktu odebere: test zůstane (i data), jen už v produktu není
+    response = _client(petr).post(_detail("force_plate"), {"akce": "odebrat_test",
+                                                           "test": cmj.pk}, follow=True)
+    assert "Test sám i naměřená data zůstávají" in response.content.decode()
+    assert "cmj" not in _codes("force_plate") and "cmj" in _codes("spiro")
+    assert Protocol.objects.filter(pk=cmj.pk, is_active=True).exists()
+    assert TestSession.objects.filter(protocol_runs__protocol=cmj).count() == measured
+    # teď ho nastavuje jen Jana (a správce)
+    assert _client(petr).get(reverse("test_edit", args=[cmj.pk])).status_code == 302
+    assert _client(lab["admin"]).get(reverse("test_edit", args=[cmj.pk])).status_code == 200
+
+    # cizí produkt test nepřidá ani neodebere
+    sprint = Protocol.objects.get(code="sprint30", organization=None)
+    _client(petr).post(_detail("spiro"), {"akce": "pridat_test", "test": sprint.pk})
+    _client(petr).post(_detail("spiro"), {"akce": "odebrat_test", "test": cmj.pk})
+    assert "sprint30" not in _codes("spiro") and "cmj" in _codes("spiro")
+    # test, který pracoviště neměří (vypnutý), do produktu přidat nejde
+    Protocol.objects.filter(pk=sprint.pk).update(is_active=False)
+    page = _client(jana).post(_detail("spiro"), {"akce": "pridat_test", "test": sprint.pk},
+                              follow=True).content.decode()
+    assert "pracoviště neměří" in page and "sprint30" not in _codes("spiro")
+    Protocol.objects.filter(pk=sprint.pk).update(is_active=True)
+    # Jana nemůže odškrtnout svůj poslední produkt (test by nemohla dál nastavovat)
+    page = _client(jana).post(reverse("test_edit", args=[cmj.pk]), _test_form(
+        cmj.name, [], m0_metric=str(MetricDef.objects.get(code="cmj_height").pk)),
+        follow=True).content.decode()
+    assert "Zaškrtněte aspoň jeden produkt" in page and "cmj" in _codes("spiro")
+    # zaškrtnutím v úpravě testu se test do produktu přidá (správce smí všechny)
+    admin = _client(lab["admin"])
+    admin.post(reverse("test_edit", args=[sprint.pk]), _test_form(
+        sprint.name, ["field", "spiro"],
+        m0_metric=str(MetricDef.objects.get(code="sprint_30m").pk)))
+    assert "sprint30" in _codes("spiro") and "sprint30" in _codes("field")
 
 
 def test_volitelny_modul_jedna_uroven_a_pod_svym_produktem(lab):  # noqa: F811
@@ -142,74 +223,97 @@ def test_volitelny_modul_jedna_uroven_a_pod_svym_produktem(lab):  # noqa: F811
     assert lactate.parent.code == "spiro" and list(TestKind.objects.get(code="spiro").modules
                                                    .all()) == [lactate]
     page = admin.get(URL).content.decode()
-    # modul je hned pod svým produktem (ne na konci podle pořadí) a odkazuje na něj
+    # modul je v tabulce hned pod svým produktem a odkazuje na něj
     order = [part.split('"')[0] for part in page.split('data-produkt="')[1:]]
     assert order.index("laktatove-prahy") == order.index("spiro") + 1
-    assert 'data-modul-k="spiro"' in _card(page, "laktatove-prahy")
-    assert "Volitelné moduly" in _card(page, "spiro")
+    assert 'data-modul-k="spiro"' in _row(page, "laktatove-prahy")
+    assert "Volitelné moduly" in admin.get(_detail("spiro")).content.decode()
 
     # modul moduly nemá a produkt s moduly modulem být nemůže
     admin.post(URL, {"akce": "novy", "name": "Modul modulu", "parent": "laktatove-prahy"})
     assert not TestKind.objects.filter(name="Modul modulu").exists()
-    admin.post(URL, {"akce": "upravit", "produkt": "spiro", "name": "Spiroergometrie",
-                     "parent": "force_plate"})
+    admin.post(_detail("spiro"), {"akce": "upravit", "name": "Spiroergometrie",
+                                  "parent": "force_plate"})
     assert TestKind.objects.get(code="spiro").parent is None
-    # šipky posouvají modul jen u jeho produktu, pořadí zůstane souvislé
+    # šipky (v přehledu) posouvají modul jen u jeho produktu, pořadí zůstane souvislé
     admin.post(URL, {"akce": "novy", "name": "Moxy", "parent": "spiro"})
-    admin.post(URL, {"akce": "nahoru", "produkt": "moxy"})
+    response = admin.post(_detail("moxy"), {"akce": "nahoru", "zpet": "prehled"})
+    assert response.url == URL
     page = admin.get(URL).content.decode()
     order = [part.split('"')[0] for part in page.split('data-produkt="')[1:]]
     assert order[order.index("spiro") + 1: order.index("spiro") + 3] == ["moxy",
                                                                        "laktatove-prahy"]
     assert sorted(TestKind.objects.values_list("order", flat=True)) == list(range(1, 9))
+    admin.post(_detail("spiro"), {"akce": "nahoru", "zpet": "prehled"})
+    assert [k.code for k in TestKind.objects.all()][:2] == ["force_plate", "spiro"]
     # zrušit modul = samostatný produkt
-    admin.post(URL, {"akce": "upravit", "produkt": "moxy", "name": "Moxy", "parent": ""})
+    admin.post(_detail("moxy"), {"akce": "upravit", "name": "Moxy", "parent": ""})
     assert TestKind.objects.get(code="moxy").parent is None
 
 
-def test_test_ve_vice_produktech_nastavuje_jen_jeho_produkt(lab):  # noqa: F811
+def test_sprava_a_odpovedni_jen_odpovedny_metodik_a_spravce(lab):  # noqa: F811
     org = lab["org"]
     jana = _metodik(org, "jana", [TestFamily.SPIROERGOMETRY])
     petr = _metodik(org, "petr", [TestFamily.FORCE_PLATE])
-    cmj = Protocol.objects.filter(family="force_plate").order_by("name").first()
-    # Jana přidá Petrův test do svého produktu – měří se i tam
-    _client(jana).post(URL, {"akce": "pridat_test", "produkt": "spiro", "test": cmj.pk})
     spiro = TestKind.objects.get(code="spiro")
-    assert cmj in spiro.shared_tests.all() and cmj in spiro.tests()
-    page = _client(jana).get(URL).content.decode()
-    card = _card(page, "spiro")
-    assert f'data-test="{cmj.pk}"' in card and "z produktu Force plate" in card
-    assert reverse("test_edit", args=[cmj.pk]) not in card        # upravit ho nesmí
-    # nastavení zůstává u produktu, kam test patří
-    response = _client(jana).get(reverse("test_edit", args=[cmj.pk]))
-    assert response.status_code == 302
-    assert _client(petr).get(reverse("test_edit", args=[cmj.pk])).status_code == 200
-    # u testu je, kde všude se měří
-    form = _client(petr).get(reverse("test_edit", args=[cmj.pk])).content.decode()
-    assert "Měří se i v: Spiroergometrie" in form
-    tests_page = _client(petr).get(reverse("test_list")).content.decode()
-    assert "(i v: Spiroergometrie)" in tests_page
-    # cizí produkt test nepřidá; test, který do produktu patří, se odsud neodebere
-    _client(petr).post(URL, {"akce": "pridat_test", "produkt": "spiro",
-                             "test": Protocol.objects.filter(family="field").first().pk})
-    assert spiro.shared_tests.count() == 1
-    _client(petr).post(URL, {"akce": "odebrat_test", "produkt": "force_plate", "test": cmj.pk})
-    assert Protocol.objects.get(pk=cmj.pk).family == "force_plate"
-    # odebrat z produktu, kam test jen přidali
-    _client(jana).post(URL, {"akce": "odebrat_test", "produkt": "spiro", "test": cmj.pk})
-    assert not spiro.shared_tests.exists()
+    # cizí produkt neupraví, svůj ano – kód zůstane
+    _client(petr).post(_detail("spiro"), {"akce": "upravit", "name": "Spiro"})
+    spiro.refresh_from_db()
+    assert spiro.name == "Spiroergometrie"
+    _client(jana).post(_detail("spiro"), {"akce": "upravit",
+                                          "name": "Zátěžový test pro tréninkové zóny",
+                                          "description": "Stupňovaný test na pásu.",
+                                          "output": "VO2max, ventilační prahy a zóny."})
+    spiro.refresh_from_db()
+    assert (spiro.code, spiro.name) == ("spiro", "Zátěžový test pro tréninkové zóny")
+    assert spiro.output.startswith("VO2max") and access.family_allowed(jana, "spiro")
+    # přidat a odebrat kolegu (zapíše se do jeho historie přístupu)
+    _client(jana).post(_detail("spiro"), {"akce": "pridat", "kolega": petr.pk})
+    assert _kinds(petr) == {"force_plate", "spiro"}
+    assert "Zátěžový test pro tréninkové zóny" in " ".join(h["co"] for h in access.history(petr))
+    _client(petr).post(_detail("spiro"), {"akce": "odebrat", "kolega": jana.pk})
+    assert _kinds(jana) == set()
 
 
-def test_smazat_jde_jen_nepouzity_produkt(lab):  # noqa: F811
+def test_smazat_jde_vzdy_testy_a_data_zustanou(lab):  # noqa: F811
+    org = lab["org"]
     admin = _client(lab["admin"])
-    metodik = _metodik(lab["org"], "metodik", [TestFamily.FORCE_PLATE])
-    admin.post(URL, {"akce": "smazat", "produkt": "force_plate"})
-    assert TestKind.objects.filter(code="force_plate").exists()           # má testy
-    _client(metodik).post(URL, {"akce": "novy", "name": "Rovnováha"})
-    assert _kinds(metodik) == {"force_plate", "rovnovaha"}
-    admin.post(URL, {"akce": "smazat", "produkt": "rovnovaha"})
-    assert not TestKind.objects.filter(code="rovnovaha").exists()
-    assert _kinds(metodik) == {"force_plate"}                    # z přístupu zmizí
+    metodik = _metodik(org, "metodik", [TestFamily.FORCE_PLATE])
+    kind = TestKind.objects.get(code="force_plate")
+    cmj = Protocol.objects.get(code="cmj", organization=None)
+    imtp = Protocol.objects.get(code="imtp", organization=None)
+    TestKind.objects.get(code="spiro").protocols.add(cmj)        # cmj je i ve spiro
+    admin.post(URL, {"akce": "novy", "name": "Rovnováha", "parent": "force_plate"})
+    session = TestSession.objects.filter(protocol_runs__protocol=cmj).first()
+    session.products.add(kind)
+    ReportTemplate.objects.create(organization=org, kind=blocks.TESTING,
+                                  audience=Audience.ATHLETE, product=kind,
+                                  composition=blocks.default_composition())
+    # potvrzení řekne předem, co se stane
+    page = admin.get(_detail("force_plate")).content.decode()
+    assert "Smažou se šablony zpráv produktu (1)" in page
+    assert "Testovací dny, kde se produkt měřil (1)" in page and "Rovnováha" in page
+
+    response = admin.post(_detail("force_plate"), {"akce": "smazat"}, follow=True)
+    assert response.redirect_chain[-1][0] == URL
+    assert "zůstávají v Testech" in response.content.decode()
+    assert not TestKind.objects.filter(code="force_plate").exists()
+    # testy i data zůstanou; výchozí produkt testu přejde na jiný, kde test je
+    assert Protocol.objects.filter(pk__in=[cmj.pk, imtp.pk]).count() == 2
+    cmj.refresh_from_db()
+    imtp.refresh_from_db()
+    assert cmj.family == "spiro" and imtp.family == "force_plate"     # imtp jinde není
+    assert not imtp.products.exists() and session.protocol_runs.filter(protocol=cmj).exists()
+    # šablona zpráv produktu zmizela, den produkt nepamatuje, modul je samostatný
+    assert not ReportTemplate.objects.filter(product__isnull=False).exists()
+    assert not session.products.exists()
+    assert TestKind.objects.get(code="rovnovaha").parent is None
+    assert _kinds(metodik) == set()                             # z přístupu zmizí
+    # metodik smí smazat jen svůj produkt
+    _metodik(org, "cizi", ["spiro"])
+    assert TestKind.objects.filter(code="dynamometry").exists()
+    _client(metodik).post(_detail("dynamometry"), {"akce": "smazat"})
+    assert TestKind.objects.filter(code="dynamometry").exists()
 
 
 def test_produkty_v_prenosu_katalogu_bez_lidi(lab):  # noqa: F811
@@ -218,41 +322,56 @@ def test_produkty_v_prenosu_katalogu_bez_lidi(lab):  # noqa: F811
     _client(metodik).post(URL, {"akce": "novy", "name": "Izokinetika"})
     admin.post(URL, {"akce": "novy", "name": "Laktát", "parent": "spiro",
                      "description": "Odběry laktátu.", "output": "Laktátové prahy."})
-    cmj = Protocol.objects.filter(family="force_plate").order_by("name").first()
-    admin.post(URL, {"akce": "pridat_test", "produkt": "laktat", "test": cmj.pk})
+    cmj = Protocol.objects.get(code="cmj", organization=None)
+    admin.post(_detail("laktat"), {"akce": "pridat_test", "test": cmj.pk})
     data = transfer.export_catalog()
     assert {"code": "izokinetika", "name": "Izokinetika", "order": 7, "description": "",
-            "output": "", "parent": "", "shared_tests": []} in data["druhy_testu"]
+            "output": "", "parent": "", "testy": []} in data["druhy_testu"]
     lactate = next(k for k in data["druhy_testu"] if k["code"] == "laktat")
     assert lactate["parent"] == "spiro" and lactate["output"] == "Laktátové prahy."
-    assert lactate["shared_tests"] == [{"organizace": None, "test": cmj.code,
-                                        "verze": cmj.version}]
+    assert lactate["testy"] == [{"organizace": None, "test": "cmj", "verze": cmj.version}]
+    force = next(k for k in data["druhy_testu"] if k["code"] == "force_plate")
+    assert {t["test"] for t in force["testy"]} == _codes("force_plate")
     assert "metodik" not in str(data["druhy_testu"])
 
-    # zpět: popis, modul i testy z jiných produktů; náhled změnu vazeb ukáže
+    # zpět: popis, modul i testy v produktu přesně podle souboru
     kind = TestKind.objects.get(code="laktat")
     TestKind.objects.filter(code="izokinetika").update(name="Jinak")
-    kind.shared_tests.clear()
+    kind.protocols.clear()
+    TestKind.objects.get(code="force_plate").protocols.remove(cmj)
     TestKind.objects.filter(code="laktat").update(parent=None)
     counts = transfer.import_catalog(data)
-    assert counts["produkty"]["zmenene"] == 2
+    assert counts["produkty"]["zmenene"] == 3
     kind.refresh_from_db()
     assert TestKind.objects.get(code="izokinetika").name == "Izokinetika"
-    assert kind.parent.code == "spiro" and list(kind.shared_tests.all()) == [cmj]
+    assert kind.parent.code == "spiro" and list(kind.protocols.all()) == [cmj]
+    assert "cmj" in _codes("force_plate")
 
-    # starší soubor bez popisu a vazeb nechá ty v databázi
+    # starší soubor (testy v produktu podle výchozího produktu + přidané z jiných)
+    for item in data["druhy_testu"]:
+        item["shared_tests"] = [t for t in item.pop("testy")
+                                if not Protocol.objects.filter(code=t["test"],
+                                                               family=item["code"]).exists()]
+    kind.protocols.clear()
+    transfer.import_catalog(data)
+    assert list(kind.protocols.all()) == [cmj] and "cmj" in _codes("force_plate")
+    # ještě starší soubor bez popisu a vazeb nechá ty v databázi
     for item in data["druhy_testu"]:
         for key in ("description", "output", "parent", "shared_tests"):
             del item[key]
     transfer.import_catalog(data)
     kind.refresh_from_db()
     assert kind.output == "Laktátové prahy." and kind.parent.code == "spiro"
-    assert list(kind.shared_tests.all()) == [cmj]
-    # starší soubor bez produktů: neznámý kód u testu dostane produkt pod svým kódem
+    assert list(kind.protocols.all()) == [cmj]
+    # soubor bez produktů: neznámý kód u testu dostane produkt pod svým kódem a test v něm
     del data["druhy_testu"]
     data["protokoly"][0]["family"] = "novy_druh"
+    Protocol.objects.filter(code=data["protokoly"][0]["code"]).update(family="jiny")
+    for kind_ in TestKind.objects.all():
+        kind_.protocols.remove(*Protocol.objects.filter(code=data["protokoly"][0]["code"]))
     transfer.import_catalog(data)
     assert TestKind.objects.get(code="novy_druh").name == "novy_druh"
+    assert data["protokoly"][0]["code"] in _codes("novy_druh")
 
 
 def test_postup_a_kdo_za_co_chteji_popis_produktu(lab):  # noqa: F811
@@ -261,6 +380,7 @@ def test_postup_a_kdo_za_co_chteji_popis_produktu(lab):  # noqa: F811
     # produkty s testy bez popisu: mezera v Kdo za co a první krok postupu není hotový
     assert any(g.text == responsibility.UNDESCRIBED for g in rows["force_plate"].gaps)
     assert not any(g.text == responsibility.UNDESCRIBED for g in rows["other"].gaps)    # bez testů nic
+    assert rows["force_plate"].url == _detail("force_plate")
     lane = {s["title"]: s for s in responsibility.test_lane(admin)}
     assert list(lane) == ["Produkt", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
     assert not lane["Produkt"]["done"] and "chybí, co klient absolvuje" in lane["Produkt"]["text"]
@@ -286,21 +406,24 @@ def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
         client = outer_client(metodik)
         page = client.get(URL).content.decode()
         assert 'data-jen-laborator="novy-produkt"' in page and 'id="novy-produkt"' not in page
-        assert 'data-jen-laborator="odpovedni"' in page
-        assert not [a for a in ("pridat", "odebrat", "smazat") if f'value="{a}"' in page]
-        assert 'value="upravit"' in page and 'value="nahoru"' in page
+        assert 'data-jen-laborator="odpovedni"' in page and 'value="smazat"' not in page
+        assert 'value="nahoru"' in page
+        page = client.get(_detail("force_plate")).content.decode()
+        assert 'data-jen-laborator="smazat"' in page and 'value="smazat"' not in page
+        assert not [a for a in ("pridat", "odebrat") if f'value="{a}"' in page]
+        assert 'value="upravit"' in page and 'value="odebrat_test"' in page
         # nový produkt by metodikovi přidal oprávnění → jen z laboratoře, nic nevznikne
         response = client.post(URL, {"akce": "novy", "name": "Izokinetika"}, follow=True)
         assert response.status_code == 200
         assert "Nový produkt založte z počítače v laboratoři" in response.content.decode()
         assert not TestKind.objects.filter(name="Izokinetika").exists()
         # odpovědnost kolegy
-        response = client.post(URL, {"akce": "pridat", "produkt": "force_plate",
-                                     "kolega": kolega.pk}, follow=True)
+        response = client.post(_detail("force_plate"), {"akce": "pridat", "kolega": kolega.pk},
+                               follow=True)
         assert response.status_code == 200
         assert "přístupy kolegů se z internetu nemění" in response.content.decode()
-        # upravit a seřadit jde i zvenku
-        client.post(URL, {"akce": "upravit", "produkt": "force_plate", "name": "Silové plošiny"})
+        # upravit a skládat testy jde i zvenku
+        client.post(_detail("force_plate"), {"akce": "upravit", "name": "Silové plošiny"})
         assert TestKind.objects.get(code="force_plate").name == "Silové plošiny"
         # správce: nový produkt ano (jeho přístup se tím nemění), smazat a odpovědnost ne
         admin = outer_client(lab["admin"])
@@ -308,13 +431,13 @@ def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
         assert 'id="novy-produkt"' in page and 'value="smazat"' not in page
         admin.post(URL, {"akce": "novy", "name": "Izokinetika"})
         assert TestKind.objects.filter(name="Izokinetika").exists()
-        response = admin.post(URL, {"akce": "smazat", "produkt": "prazdny"}, follow=True)
+        response = admin.post(_detail("prazdny"), {"akce": "smazat"}, follow=True)
         assert "Smazat produkt jde jen z počítače v laboratoři" in response.content.decode()
-        response = admin.post(URL, {"akce": "odebrat", "produkt": "spiro", "kolega": kolega.pk},
+        response = admin.post(_detail("spiro"), {"akce": "odebrat", "kolega": kolega.pk},
                               follow=True)
         assert "Určit odpovědného metodika jde jen z počítače" in response.content.decode()
     assert TestKind.objects.filter(code="prazdny").exists()
     assert _kinds(kolega) == {"spiro"} and _kinds(metodik) == {"force_plate"}
     # v laboratoři beze změny
-    _client(lab["admin"]).post(URL, {"akce": "smazat", "produkt": "prazdny"})
+    _client(lab["admin"]).post(_detail("prazdny"), {"akce": "smazat"})
     assert not TestKind.objects.filter(code="prazdny").exists()

@@ -256,14 +256,16 @@ def test_kdo_smi_doplnit_ukazatel(mereni, model):  # noqa: F811
     article, _ = _with_proposal(session, model, [{"mereno": 2, "druh": "field"}])
     metodik = User.objects.create(username="metodik", organization=session.organization,
                                   role=Role.METHODOLOGIST)
-    access.grant(metodik, configured=True, all_families=False, families=["spiro"],
+    # testy jsou samostatné: nový test založí metodik, který odpovídá za některý produkt
+    # (test dá do svého produktu) – bez produktů ne
+    access.grant(metodik, configured=True, all_families=False, families=[],
                  articles=True)
     client = Client()
     client.force_login(metodik)
     html = client.get(f"/clanky/{article.pk}/").content.decode()
     assert 'id="nove-ukazatele"' in html and "Doplnit do katalogu</a>" not in html
-    assert "doplní správce nebo metodik odpovědný za Terénní test<" in html
-    access.grant(metodik, families=["spiro", "field"])
+    assert "doplní správce nebo metodik, který odpovídá za některý produkt<" in html
+    access.grant(metodik, families=["spiro"])
     html = client.get(f"/clanky/{article.pk}/").content.decode()
     assert f"/sporty/testy/novy/?clanek={article.pk}&amp;navrh=0" in html
 

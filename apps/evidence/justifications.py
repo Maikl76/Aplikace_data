@@ -29,11 +29,11 @@ _SUBJECT = re.compile(r"^p(\d+)(?:-m(\d+))?$")
 
 
 def may_decide(user, protocol) -> bool:
-    """Zdůvodnění testu schvaluje správce nebo metodik odpovědný za jeho produkt."""
+    """Zdůvodnění testu schvaluje správce nebo metodik produktu, ve kterém test je."""
     from apps.catalog import protocol_setup
     from apps.core import access
 
-    return protocol_setup.can_edit(user) and access.family_allowed(user, protocol.family)
+    return protocol_setup.can_edit(user) and access.test_allowed(user, protocol)
 
 
 def may_propose(user) -> bool:
@@ -47,7 +47,8 @@ def who_decides(protocol, organization) -> str:
     """„Eva Metodická“, nebo „správce“ – kdo zdůvodnění testu schválí."""
     from apps.core import access
 
-    names = access.Responsibility(organization).for_family(protocol.family)
+    codes = protocol.products.values_list("code", flat=True)
+    names = access.Responsibility(organization).for_products(codes)
     return ", ".join(names) if names else "správce"
 
 

@@ -95,7 +95,7 @@ def _shared(user) -> Q:
 
 
 UNDESCRIBED = ("Chybí, co klient absolvuje a co dostane – zpráva z produktu tím začíná. "
-               "Doplníte v Produktech (upravit).")
+               "Doplníte na stránce produktu (Pro klienta).")
 
 
 def kind_rows(user, resp=None) -> list[Row]:
@@ -110,7 +110,7 @@ def kind_rows(user, resp=None) -> list[Row]:
 
     resp = resp or access.Responsibility(user.organization)
     is_admin = access.manage(user)
-    # návrhy zdůvodnění metodiky z článků čekají na metodika produktu, kam test patří
+    # návrhy zdůvodnění metodiky z článků čekají na metodika produktu, ve kterém test je
     proposals = set(Justification.objects.filter(status=Justification.Status.PROPOSED)
                     .values_list("protocol_id", flat=True))
     protocols = list(Protocol.objects.filter(_shared(user)).filter(is_active=True)
@@ -121,11 +121,14 @@ def kind_rows(user, resp=None) -> list[Row]:
         kind=ChangeThreshold.Kind.MDC, status=ChangeThreshold.Status.ACTIVE)
         .values_list("metric_id", flat=True))
     mdc_on = modules.enabled("mdc", user.organization)   # Co aplikace ukazuje
-    with_shared = set(TestKind.shared_tests.through.objects.filter(protocol__is_active=True)
-                      .values_list("testkind_id", flat=True))
+    # testy jsou samostatné, produkt je jejich výběr (test ve více produktech u každého)
+    inside: dict = {}
+    for kind_id, protocol_id in TestKind.protocols.through.objects.values_list(
+            "testkind_id", "protocol_id"):
+        inside.setdefault(kind_id, set()).add(protocol_id)
     rows = []
     for kind in TestKind.objects.all():
-        tests = [p for p in protocols if p.family == kind.code]
+        tests = [p for p in protocols if p.pk in inside.get(kind.pk, ())]
         in_use = [p for p in tests if p.pk in used]
         no_metrics = [p for p in in_use if not p.protocol_metrics.all()]
         no_key = [p for p in in_use if p.protocol_metrics.all()
@@ -140,11 +143,11 @@ def kind_rows(user, resp=None) -> list[Row]:
         row = Row("produkt", kind.code, kind.name, people=people,
                   mine=(resp.family_is_mine(user, kind.code) if not is_admin
                         else not people and bool(in_use)),
-                  url=reverse("products") + f"#produkt-{kind.code}", obj=kind)
+                  url=reverse("product_detail", args=[kind.code]), obj=kind)
         if not people and in_use and resp.active:
             row.gaps.append(Gap("Nikdo za produkt neodpovídá – jeho testy a MDC nastavuje jen "
                                 "správce. Odpovědného metodika určí správce.", row.url))
-        if (tests or kind.pk in with_shared) and not (kind.description and kind.output):
+        if tests and not (kind.description and kind.output):
             row.gaps.append(Gap(UNDESCRIBED, row.url))
         if no_metrics:
             row.gaps.append(Gap("Testy bez ukazatelů: "
@@ -417,8 +420,10 @@ def test_lane(user, rows: list[Row] | None = None) -> list[dict]:
                    rows=[]) | _first_owner(nobody, undescribed, user),
         _lane_step(2, "Testy", tests > 0,
                    (f"{_count(tests, 'test', 'testy', 'testů')} v katalogu, v bateriích "
-                    f"{in_use}. Test zakládáte v produktu, za který odpovídáte." if tests else
-                    "Založte první test – vyberete u něj produkt, přístroj a počet pokusů."),
+                    f"{in_use}. Do produktů je přidáte na stránce produktu, nebo zaškrtnutím "
+                    "v úpravě testu." if tests else
+                    "Založte první test – zaškrtnete, ve kterých produktech je, přístroj "
+                    "a počet pokusů."),
                    url=reverse("test_list"), button="Testy", user=user, rows=[]),
         _lane_step(3, "Ukazatele", in_use > 0 and not no_key,
                    (" ".join([gap_text(no_key, "Testy bez ukazatelů"),

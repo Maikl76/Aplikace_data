@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ kind.name }} – produkt – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="produkty" %}
+<a href="{% url 'products' %}" class="text-sm link">← Produkty</a>
+<div class="flex flex-wrap items-start justify-between gap-3 mt-1 mb-5" data-produkt="{{ kind.code }}">
+  <div class="min-w-0">
+    <div class="eyebrow">Produkt</div>
+    <h1 class="text-2xl font-semibold">{{ kind.name }}</h1>
+    {% if kind.parent %}<p class="text-sm mt-1"><span class="badge badge-accent" data-modul-k="{{ kind.parent.code }}">volitelný modul k produktu <a class="link" href="{% url 'product_detail' kind.parent.code %}">{{ kind.parent.name }}</a></span></p>{% endif %}
+    {% if modules %}<p class="text-sm mt-1">Volitelné moduly: {% for m in modules %}<a class="link" href="{% url 'product_detail' m.code %}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  </div>
+  {% if muze %}
+    {% if pristupy_jen_v_laboratori %}
+      <p class="text-xs text-muted max-w-xs" data-jen-laborator="smazat">Smazat produkt jde jen z počítače v laboratoři – přístupy kolegů se z internetu nemění.</p>
+    {% else %}
+      <form method="post" data-smazat-produkt data-potvrzeni="{{ smazat_text }}" onsubmit="return confirm(this.dataset.potvrzeni)">
+        {% csrf_token %}<button name="akce" value="smazat" class="btn btn-smazat">{% icon "trash" %}Smazat produkt</button>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-1 gap-5 max-w-4xl">
+  <section class="card p-5" id="pro-klienta">
+    <h2 class="card-title">Pro klienta</h2>
+    <p class="text-sm text-muted mt-1 mb-3">Zpráva z testovacího dne s tímto produktem tím začíná.</p>
+    {% if muze %}
+      <form method="post" class="grid grid-cols-1 gap-3" data-upravit-produkt>
+        {% csrf_token %}<input type="hidden" name="akce" value="upravit">
+        <label class="block"><span class="text-sm font-medium">Název</span>
+          <input name="name" value="{{ kind.name }}" required maxlength="80" class="input mt-1"></label>
+        <label class="block"><span class="text-sm font-medium">Co klient absolvuje</span>
+          <textarea name="description" rows="2" maxlength="2000" class="input mt-1" placeholder="např. Stupňovaný test na běžeckém pásu nebo ergometru do vyčerpání.">{{ kind.description }}</textarea></label>
+        <label class="block"><span class="text-sm font-medium">Co klient dostane</span>
+          <textarea name="output" rows="2" maxlength="2000" class="input mt-1" placeholder="např. VO₂max, ventilační prahy, tréninkové zóny a doporučení.">{{ kind.output }}</textarea></label>
+        {% if parents %}
+        <label class="block"><span class="text-sm font-medium">Je to volitelný modul?</span>
+          <select name="parent" class="input mt-1 w-auto max-w-full">
+            <option value="">Ne, samostatný produkt</option>
+            {% for p in parents %}<option value="{{ p.code }}" {% if kind.parent_id == p.pk %}selected{% endif %}>Ano, modul k produktu {{ p.name }}</option>{% endfor %}
+          </select>
+          <span class="block text-xs text-muted mt-1">Modul se měří jen spolu se svým produktem (laktát k zátěžovému testu).</span></label>
+        {% elif modules %}<p class="text-xs text-muted">Produkt má moduly, sám modulem být nemůže.</p>{% endif %}
+        <div><button type="submit" class="btn btn-primary">{% icon "check" %}Uložit</button></div>
+      </form>
+    {% else %}
+      <dl class="produkt-popis text-sm">
+        <dt class="text-muted">Co klient absolvuje</dt>
+        <dd data-pole="absolvuje">{% if kind.description %}{{ kind.description|linebreaksbr }}{% else %}<span style="color: var(--warn)">nevyplněno</span>{% endif %}</dd>
+        <dt class="text-muted">Co klient dostane</dt>
+        <dd data-pole="dostane">{% if kind.output %}{{ kind.output|linebreaksbr }}{% else %}<span style="color: var(--warn)">nevyplněno</span>{% endif %}</dd>
+      </dl>
+      <p class="text-xs text-muted mt-3">Produkt upravuje správce nebo metodik, který za něj odpovídá.</p>
+    {% endif %}
+  </section>
+
+  <section class="card p-5" id="testy-produktu">
+    <h2 class="card-title">Testy v produktu <span class="text-muted font-normal text-base">({{ tests|length }})</span></h2>
+    <p class="text-sm text-muted mt-1 mb-3">Přidáním ani odebráním se test nemění – zůstává v <a class="link" href="{% url 'test_list' %}">Testech</a> i s naměřenými daty. Test nastavuje správce a metodik, který odpovídá za některý produkt, ve kterém test je.</p>
+    {% if tests %}
+      <div class="overflow-x-auto"><table class="table text-sm" data-testy-produktu>
+        <thead><tr><th>Test</th><th>Ukazatele <span class="font-normal text-xs">(klíčové tučně)</span></th>{% if muze %}<th class="text-right"><span class="sr-only">Odebrat</span></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for t in tests %}
+            <tr data-test="{{ t.protocol.pk }}">
+              <td class="font-medium">{% if t.editable %}<a class="link" href="{% url 'test_edit' t.protocol.pk %}">{{ t.protocol.name }}</a>{% else %}{{ t.protocol.name }}{% endif %}</td>
+              <td class="text-2">{% for m in t.metrics %}{% if m.key %}<strong style="color: var(--text)">{{ m.name }}</strong>{% else %}{{ m.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color: var(--warn)">bez ukazatelů</span>{% endfor %}{% if t.more %} <span title="{{ t.more_names }}">a {{ t.more }} {% if t.more <= 4 %}další{% else %}dalších{% endif %}</span>{% endif %}</td>
+              {% if muze %}<td class="text-right whitespace-nowrap">
+                <form method="post" class="inline-flex" data-odebrat-test>
+                  {% csrf_token %}<input type="hidden" name="test" value="{{ t.protocol.pk }}">
+                  <button name="akce" value="odebrat_test" class="btn btn-sm btn-smazat" aria-label="Odebrat {{ t.protocol.name }} z produktu">Odebrat</button>
+                </form>
+              </td>{% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}
+      <p class="text-sm" style="color: var(--warn)" data-bez-testu>Zatím žádný test – přidejte ho níže.</p>
+    {% endif %}
+    {% if muze %}
+      <div class="flex flex-wrap items-center gap-2 mt-4 pt-3 border-t" style="border-color: var(--border)">
+        {% if to_add %}
+        <form method="post" class="flex flex-wrap items-center gap-2" data-pridat-test>
+          {% csrf_token %}<input type="hidden" name="akce" value="pridat_test">
+          <select name="test" class="input text-sm py-1.5 w-auto max-w-full" required aria-label="Test, který přidat do produktu">
+            <option value="">Přidat test…</option>
+            {% for p in to_add %}<option value="{{ p.pk }}">{{ p.name }}{% if p.version > 1 %} (v{{ p.version }}){% endif %}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm">{% icon "plus" %}Přidat</button>
+        </form>
+        {% endif %}
+        {% if can_edit %}<a class="btn btn-sm" href="{% url 'test_new' %}?produkt={{ kind.code }}" data-novy-test>{% icon "plus" %}Nový test</a>{% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card p-5" id="odpovida">
+    <h2 class="card-title">Kdo za produkt odpovídá</h2>
+    <p class="text-sm text-muted mt-1 mb-3">Metodik nastavuje testy v produktu – ukazatele, MDC, popisy pro klienta.</p>
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+      {% for u in responsible %}
+        <span class="inline-flex items-center gap-1 badge" data-odpovida="{{ u.pk }}">{{ u.get_full_name|default:u.get_username }}{% if muze and not pristupy_jen_v_laboratori %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="kolega" value="{{ u.pk }}"><button name="akce" value="odebrat" class="hover:opacity-70" title="Už neodpovídá" aria-label="Odebrat {{ u.get_full_name|default:u.get_username }}">✕</button></form>{% endif %}</span>
+      {% empty %}
+        {% if not everywhere %}<span style="color: var(--warn)">nikdo – testy produktu nastavuje jen správce</span>{% endif %}
+      {% endfor %}
+      {% if everywhere %}<span class="text-muted">a za všechny produkty: {{ everywhere|join:", " }}</span>{% endif %}
+    </div>
+    {% if muze and candidates and not pristupy_jen_v_laboratori %}
+      <form method="post" class="mt-3 flex flex-wrap gap-2">
+        {% csrf_token %}<input type="hidden" name="akce" value="pridat">
+        <select name="kolega" class="input text-sm py-1.5 w-auto" required aria-label="Metodik">
+          <option value="">Přidat metodika…</option>
+          {% for u in candidates %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.get_username }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm">{% icon "plus" %}Přidat</button>
+      </form>
+    {% elif pristupy_jen_v_laboratori %}
+      <p class="text-xs text-muted mt-2">Odpovědné metodiky určíte z počítače v laboratoři.</p>
+    {% endif %}
+    {% if is_admin %}<p class="text-xs text-muted mt-2">Správce smí vše.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -92,6 +92,8 @@ class Command(BaseCommand):
             if changed:
                 metric.save(update_fields=changed)
 
+        # nový test jde do svého výchozího produktu sám (Protocol.save); existující ne –
+        # metodik ho mohl z produktu vědomě odebrat
         for code, spec in PROTOCOLS.items():
             protocol, _ = getattr(Protocol.objects, save)(
                 organization=None, code=code, version=1,

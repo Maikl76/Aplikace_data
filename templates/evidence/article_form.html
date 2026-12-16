@@ -228,7 +228,7 @@
               </div>
               {% if m.zalozeno %}<span class="badge">{% icon "check" "w-3.5 h-3.5" %}založeno: {{ m.zalozeno_nazev }}</span>
               {% elif m.url %}<a class="btn btn-sm" href="{{ m.url }}">{% icon "plus" %}Doplnit do katalogu</a>
-              {% else %}<span class="text-xs text-muted">doplní správce nebo metodik odpovědný za {{ m.druh_nazev|default:"tento produkt" }}</span>{% endif %}
+              {% else %}<span class="text-xs text-muted">{% if m.test_nazev %}doplní správce nebo metodik produktu, ve kterém je test {{ m.test_nazev }}{% else %}doplní správce nebo metodik, který odpovídá za některý produkt{% endif %}</span>{% endif %}
             </li>
           {% endfor %}
         </ul>

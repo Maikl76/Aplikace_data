@@ -18,7 +18,9 @@ jednom místě ukazuje, kdo za co odpovídá a co chybí; z téhož seznamu bero
    Produkty*, `docs/produkty.md`). Metodik odpovídá za své produkty; krok je
    hotový, když má každý produkt s testy popis pro klienta a – měří-li se
    jeho testy – odpovědného metodika.
-2. **Testy** – test se zakládá v produktu, za který metodik odpovídá.
+2. **Testy** – testy jsou samostatné; metodik je přidá do svých produktů
+   (stránka produktu → *Přidat test*), nebo založí nový test a zaškrtne,
+   ve kterých produktech je.
 3. **Ukazatele** – u každého testu v baterii jeden **klíčový** (hlavní
    číslo do zprávy, na kartu sportovce a do týmového přehledu).
 4. **MDC** klíčových ukazatelů – bez ní zpráva neřekne „zlepšení“, jen že

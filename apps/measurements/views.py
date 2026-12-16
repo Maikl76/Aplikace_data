@@ -245,9 +245,14 @@ def _team_choice(request, params) -> dict:
         row["checked"] = row["code"] in chosen_codes
     chosen_pks = {p.pk for p in chosen_tests}
     tests_by_kind = {}
+    from apps.catalog.membership import products_by_test
+
+    in_products = products_by_test(allowed)          # test u prvního produktu, kde je
     for protocol in allowed.values():
-        tests_by_kind.setdefault(protocol.family_label, []).append(
-            {"protocol": protocol, "checked": protocol.pk in chosen_pks})
+        products = in_products.get(protocol.pk) or []
+        tests_by_kind.setdefault(products[0].name if products else "Testy mimo produkty",
+                                 []).append({"protocol": protocol,
+                                             "checked": protocol.pk in chosen_pks})
     pairs = [("skupina", group), ("co", co)]
     pairs += [("produkty", k.code) for k in kinds]
     if co == selection.SET:

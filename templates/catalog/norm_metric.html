@@ -34,7 +34,7 @@
     {% else %}<p class="text-sm text-muted mt-2">Obecná norma zatím není.</p>{% endif %}
   {% endif %}
   <p class="text-sm mt-3">{% if sport %}O normách pro {{ sport.phrase }} rozhoduje jeho metodik{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.
-    {% else %}O obecné normě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt {{ kind_label }}{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
+    {% else %}O obecné normě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
     {% if may_decide %}<span class="badge badge-good">{% if sport %}tady rozhodujete vy{% else %}rozhodujete vy{% endif %}</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
   {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou normu pro všechny sporty nastavuje správce nebo metodik se všemi sporty{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
 </section>

@@ -55,12 +55,12 @@ def _devices(user):
 
 
 def _protocols(user):
-    """Testy, ke kterým smí účet přidat přístroj – jen produkty, za které odpovídá."""
+    """Testy, ke kterým smí účet přidat přístroj – jen testy v produktech, za které odpovídá."""
     from apps.core import access
 
     protocols = Protocol.objects.filter(is_active=True).order_by("name")
-    allowed = access.families(user)
-    return protocols if allowed is None else protocols.filter(family__in=allowed)
+    allowed = access.allowed_tests(user)
+    return protocols if allowed is None else protocols.filter(pk__in=allowed)
 
 
 def _device(request, pk):
@@ -71,10 +71,10 @@ def _device(request, pk):
     from apps.core import access
 
     device = get_object_or_404(_devices(request.user).select_related("protocol"), pk=pk)
-    if not access.family_allowed(request.user, device.protocol.family):
+    if not access.test_allowed(request.user, device.protocol):
         messages.error(request, f"Přístroj „{device.name}“ importuje do testu "
-                                f"{device.protocol.name} (produkt "
-                                f"{device.protocol.family_label}), za který neodpovídáte.")
+                                f"{device.protocol.name} – za žádný produkt, ve kterém test je, "
+                                "neodpovídáte.")
         return None
     return device
 
@@ -323,7 +323,8 @@ def device_cards(user) -> list:
 
     devices = list(_devices(user).select_related("protocol"))
     editable = can_edit(user)
+    mine = access.allowed_tests(user) if editable else set()
     for device in devices:
-        device.editable = editable and access.family_allowed(user, device.protocol.family)
+        device.editable = editable and (mine is None or device.protocol_id in mine)
     return devices
 

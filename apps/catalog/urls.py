@@ -13,6 +13,7 @@ urlpatterns = [
     path("testy/", protocol_views.test_list, name="test_list"),
     path("testy/novy/", protocol_views.test_new, name="test_new"),
     path("produkty/", product_views.products, name="products"),
+    path("produkty/<slug:code>/", product_views.product_detail, name="product_detail"),
     # dřív Testy → Druhy testů – staré odkazy vedou na Produkty
     path("testy/druhy/", RedirectView.as_view(pattern_name="products"), name="test_kinds"),
     path("testy/z-exportu/", protocol_views.test_from_export, name="test_from_export"),

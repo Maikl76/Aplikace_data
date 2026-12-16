@@ -171,7 +171,7 @@ OUTER_TABLES = {
     "catalog_sportdemand": WRITE,
     "catalog_testbattery": WRITE,
     "catalog_testkind": WRITE,           # produkty
-    "catalog_testkind_shared_tests": WRITE,   # testy přidané do produktu z jiných produktů
+    "catalog_testkind_protocols": WRITE,  # testy v produktech (produkt = výběr testů)
     "catalog_thresholdsearch": WRITE,
     "catalog_sportfill": WRITE,          # Doplnit návrhy z knihovny (Hodnocení sportu)
     "rules_rule": WRITE,

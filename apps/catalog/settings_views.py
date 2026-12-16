@@ -357,19 +357,23 @@ def client_texts(request):
     tests_ok, sports_ok = setup.can_edit(user), setup.can_edit_sports(user)
     can_edit = tests_ok or sports_ok
 
-    def editable(family, in_battery: bool) -> bool:
-        return bool((tests_ok and access.family_allowed(user, family)) or (sports_ok and in_battery))
+    # metodik testů: testy v produktech, za které odpovídá, a jejich ukazatele
+    my_tests = access.allowed_tests(user) if tests_ok else set()
+    my_metrics = access.allowed_metrics(user) if tests_ok else set()
+
+    def editable(pk, mine, in_battery: bool) -> bool:
+        return bool((tests_ok and (mine is None or pk in mine)) or (sports_ok and in_battery))
 
     status, in_batteries, others = _metric_rows(user)
     protocols = sorted(status["protocols"].values(), key=lambda p: p.name)
     for p in protocols:                      # jen testy z baterií sportů účtu
-        p.text_p, p.draft, p.editable = p.athlete_text, False, editable(p.family, True)
+        p.text_p, p.draft, p.editable = p.athlete_text, False, editable(p.pk, my_tests, True)
         p.base_p = _fingerprint(p.athlete_text)
     for rows, in_battery in ((in_batteries, True), (others, False)):
         for row in rows:
             m = row["metric"]
             row.update(text_s=m.athlete_text, text_t=m.coach_text, draft=False,
-                       editable=editable(m.family, in_battery),
+                       editable=editable(m.pk, my_metrics, in_battery),
                        base_s=_fingerprint(m.athlete_text), base_t=_fingerprint(m.coach_text))
     drafts = None
 
@@ -513,8 +517,9 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
             if not getattr(profile, "editable", True):
                 continue
             protocol = protocol_by_pk.get(post.get(f"p{profile.pk}_protocol", ""))
-            if protocol is not None and not access.family_allowed(user, protocol.family):
-                problems.append(f"{profile}: test {protocol.name} patří do jiné metodiky – neuloženo.")
+            if protocol is not None and not access.test_allowed(user, protocol):
+                problems.append(f"{profile}: test {protocol.name} není v žádném vašem produktu "
+                                "– neuloženo.")
                 continue
             if protocol is not None:
                 profile.protocol = protocol
@@ -572,8 +577,9 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
                 problems.append("Nový profil: napište typ testu přesně tak, jak ho píše export.")
             elif protocol is None:
                 problems.append("Nový profil: vyberte test z katalogu.")
-            elif not access.family_allowed(user, protocol.family):
-                problems.append(f"Nový profil: test {protocol.name} patří do jiné metodiky než vaší.")
+            elif not access.test_allowed(user, protocol):
+                problems.append(f"Nový profil: test {protocol.name} není v žádném vašem "
+                                "produktu.")
             elif ImportProfile.objects.filter(device=device, test_type=test_type).exists():
                 problems.append(f"Nový profil: typ testu „{test_type}“ už profil má.")
             else:
@@ -589,8 +595,9 @@ def import_profiles(request):
 
     allowed = can_edit(request.user)
     profiles = list(_builtin_profiles(request.user))
+    mine = access.allowed_tests(request.user)
     for profile in profiles:
-        profile.editable = allowed and access.family_allowed(request.user, profile.protocol.family)
+        profile.editable = allowed and (mine is None or profile.protocol_id in mine)
     protocols = list(Protocol.objects.filter(_shared(request.user), is_active=True).order_by("name"))
     metrics = list(MetricDef.objects.filter(_shared(request.user), is_active=True)
                    .order_by("family", "name"))

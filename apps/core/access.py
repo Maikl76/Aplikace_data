@@ -256,9 +256,56 @@ def families(user) -> set | None:
 
 
 def family_allowed(user, family: str) -> bool:
-    """Smí účet nastavovat test (ukazatel, profil) tohoto produktu?"""
+    """Odpovídá účet za produkt (kód)? Správce a účet se všemi produkty vždy."""
     allowed = families(user)
     return allowed is None or family in allowed
+
+
+# Testy jsou samostatné a produkt je jejich výběr (TestKind.protocols). Test – jeho
+# ukazatele, MDC, popisy, import a zdůvodnění – nastavuje správce a metodik, který
+# odpovídá za některý produkt, ve kterém test je. Test mimo produkty jen správce
+# (a účet se všemi produkty).
+
+def allowed_tests(user) -> set | None:
+    """Testy (pk), které účet smí nastavovat; None = všechny."""
+    allowed = families(user)
+    if allowed is None:
+        return None
+    from apps.catalog.models import TestKind
+
+    through = TestKind.protocols.through
+    return set(through.objects.filter(testkind__code__in=allowed)
+               .values_list("protocol_id", flat=True))
+
+
+def test_allowed(user, protocol) -> bool:
+    """Smí účet nastavovat test? Je v některém produktu, za který účet odpovídá."""
+    allowed = families(user)
+    if allowed is None:
+        return True
+    if protocol is None or getattr(protocol, "pk", None) is None:
+        return False
+    return protocol.products.filter(code__in=allowed).exists()
+
+
+def allowed_metrics(user) -> set | None:
+    """Ukazatele (pk), které účet smí nastavovat – měří je test, který smí; None = všechny."""
+    tests = allowed_tests(user)
+    if tests is None:
+        return None
+    from apps.catalog.models import ProtocolMetric
+
+    return set(ProtocolMetric.objects.filter(protocol_id__in=tests)
+               .values_list("metric_id", flat=True))
+
+
+def metric_allowed(user, metric) -> bool:
+    """Smí účet nastavovat ukazatel (MDC, popis)? Měří ho test, který účet nastavuje."""
+    if families(user) is None:
+        return True
+    if metric is None or getattr(metric, "pk", None) is None:
+        return False
+    return metric.pk in allowed_metrics(user)
 
 
 def sport_allowed(user, sport_id) -> bool:
@@ -353,6 +400,13 @@ class Responsibility:
 
     def for_family(self, family: str) -> list[str]:
         return self.all_families + self.by_family.get(family, [])
+
+    def for_products(self, codes) -> list[str]:
+        """Kdo nastavuje test: metodici odpovědní za některý z produktů (kódy), bez opakování."""
+        names = list(self.all_families)
+        for code in codes:
+            names += [n for n in self.by_family.get(code, []) if n not in names]
+        return names
 
     @property
     def active(self) -> bool:

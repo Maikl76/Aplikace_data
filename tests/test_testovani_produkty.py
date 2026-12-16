@@ -49,7 +49,7 @@ def lab(db, client):
     # produkt Spiroergometrie a modul Laktát (s jedním testem z jiného produktu)
     lactate = TestKind.objects.create(code="laktat", name="Laktátové prahy", order=20,
                                       parent=TestKind.objects.get(code="spiro"))
-    lactate.shared_tests.add(_protocol("sprint30"))
+    lactate.protocols.add(_protocol("sprint30"))
     client.force_login(user)
     return {"org": org, "user": user, "florbal": florbal, "team": team, "a": a, "b": b,
             "client": client, "lactate": lactate}

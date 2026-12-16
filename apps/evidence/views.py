@@ -166,12 +166,15 @@ def _new_metrics(request, article, proposal) -> list[dict]:
 
     out = []
     may_edit = protocol_setup.can_edit(request.user)
+    # nový test smí založit, kdo za nějaký produkt odpovídá (test pak dá do svého produktu)
+    mine = access.families(request.user)
     for index, item in enumerate((proposal or {}).get("nove") or []):
         entry = dict(item, index=index)
         protocol = Protocol.objects.filter(pk=item.get("test_pk")).first() if item.get("test_pk") else None
-        kind = protocol.family if protocol is not None else item.get("druh", "")
         entry["test_nazev"] = protocol.name if protocol is not None else ""
-        if may_edit and access.family_allowed(request.user, kind):
+        allowed = (access.test_allowed(request.user, protocol) if protocol is not None
+                   else mine is None or bool(mine))
+        if may_edit and allowed:
             target = (reverse("test_edit", args=[protocol.pk]) if protocol is not None
                       else reverse("test_new"))
             entry["url"] = f"{target}?clanek={article.pk}&navrh={index}"

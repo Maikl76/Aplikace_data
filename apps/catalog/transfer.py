@@ -165,16 +165,16 @@ def export_catalog() -> dict:
             .order_by("sport__code", "name")
         ],
         # Produkty (v souboru „druhy_testu“ – starší soubory platí dál): kód, název, pořadí,
-        # co klient absolvuje a dostane, modul k produktu a testy z jiných produktů. Kdo za
-        # produkt odpovídá, je přístup účtu
+        # co klient absolvuje a dostane, modul k produktu a testy v produktu (testy jsou
+        # samostatné, produkt je jejich výběr). Kdo za produkt odpovídá, je přístup účtu
         # a do katalogu nepatří (přihlašovací jména ani lidé v souboru nejsou).
         "druhy_testu": [
             {"code": k.code, "name": k.name, "order": k.order,
              "description": k.description, "output": k.output,
              "parent": k.parent.code if k.parent_id else "",
-             "shared_tests": [{"organizace": _org(t), "test": t.code, "verze": t.version}
-                              for t in k.shared_tests.order_by("code", "version")]}
-            for k in TestKind.objects.select_related("parent").prefetch_related("shared_tests")
+             "testy": [{"organizace": _org(t), "test": t.code, "verze": t.version}
+                       for t in k.protocols.order_by("code", "version")]}
+            for k in TestKind.objects.select_related("parent").prefetch_related("protocols")
         ],
         "metriky": [
             {"organizace": _org(m), **_plain(m)}
@@ -444,11 +444,23 @@ def _set_related(manager, objects) -> bool:
 
 def _import_kind_links(imp, data: dict, kind_state: dict) -> None:
     """
-    Produkty: modul k produktu a testy z jiných produktů – až po testech, které odkazují.
-    Starší soubor vazby nemá; ty v databázi pak zůstanou, jak jsou.
+    Produkty: modul k produktu a testy v produktu – až po testech, které odkazují.
+    Soubor s „testy“ určí testy produktu přesně. Starší soubor (testy patřily do produktu
+    podle „family“ a z jiných produktů se jen přidávaly – „shared_tests“) se převede na
+    totéž: testy výchozího produktu a přidané. Nejstarší soubor vazby nemá – testy, které
+    nejsou v žádném produktu, se dají do svého výchozího produktu.
     """
+    from .membership import add_to_default
+
+    if not any("testy" in item or "shared_tests" in item
+               for item in data.get("druhy_testu", [])):
+        for item in data.get("protokoly", []):
+            protocol = _protocol({"protokol": item["code"], "verze_protokolu": item["version"]},
+                                 imp.org(item.get("organizace")))
+            if not protocol.products.exists():
+                add_to_default(protocol)
     for item in data.get("druhy_testu", []):
-        if "parent" not in item and "shared_tests" not in item:
+        if not {"parent", "testy", "shared_tests"} & set(item):
             continue
         kind = TestKind.objects.get(code=item["code"])
         changed = False
@@ -459,11 +471,17 @@ def _import_kind_links(imp, data: dict, kind_state: dict) -> None:
                 kind.parent = parent
                 kind.save(update_fields=["parent", "updated_at"])
                 changed = True
-        if "shared_tests" in item:
+        refs = item.get("testy")
+        if refs is None and "shared_tests" in item:          # starší soubor (do 12/2026)
+            refs = item["shared_tests"]
+            own = list(Protocol.objects.filter(family=kind.code))
+        else:
+            own = []
+        if refs is not None:
             tests = [_protocol({"protokol": ref["test"], "verze_protokolu": ref["verze"]},
                                imp.org(ref.get("organizace")))
-                     for ref in item["shared_tests"]]
-            changed |= _set_related(kind.shared_tests, tests)
+                     for ref in refs]
+            changed |= _set_related(kind.protocols, own + [t for t in tests if t not in own])
         if changed and kind_state.get(kind.code) == "beze_zmeny":
             entry = imp.counts["produkty"]
             entry["beze_zmeny"] -= 1

@@ -49,17 +49,16 @@ def test_list(request):
     status = catalog_status(request.user)
     # stejné testy, jaké počítá krok „Klíčové ukazatele“ (testy v bateriích)
     problems = {p.pk for p in status["no_key"] + status["no_metrics"]}
-    labels = TestKind.labels()
-    shared = {}
-    for kind in TestKind.objects.prefetch_related("shared_tests"):
-        for test in kind.shared_tests.all():
-            shared.setdefault(test.pk, []).append(kind.name)
+    from .membership import products_by_test
+
+    in_products = products_by_test()           # testy jsou samostatné, produkty je vybírají
+    mine = access.allowed_tests(request.user) if can_edit else set()
     for p in protocols:
-        p.produkt = labels.get(p.family, p.family)
-        p.i_v = shared.get(p.pk, [])
+        kinds = in_products.get(p.pk, [])
+        p.produkty = kinds
         p.baterie = sorted({item.battery.label for item in p.battery_items.all()})
-        p.editable = can_edit and access.family_allowed(request.user, p.family)
-        p.metodici = ", ".join(responsible.for_family(p.family))
+        p.editable = can_edit and (mine is None or p.pk in mine)
+        p.metodici = ", ".join(responsible.for_products([k.code for k in kinds]))
         p.klicove = [pm.metric.name for pm in p.protocol_metrics.all() if pm.is_primary]
         p.bez_klicove = p.pk in problems
 
@@ -124,6 +123,15 @@ def _link_article(request, link, result) -> bool:
     return True
 
 
+def _product_choices(user, chosen) -> list[dict]:
+    """Produkty k zaškrtnutí ve formuláři testu (produkt, pod ním jeho moduly)."""
+    from .product_views import _in_display_order, may_manage
+
+    return [{"code": k.code, "name": k.name, "modul": k.parent_id is not None,
+             "checked": k.code in chosen, "muze": may_manage(user, k)}
+            for k in _in_display_order(list(TestKind.objects.select_related("parent")))]
+
+
 def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
     organization = request.user.organization
     labels = TestKind.labels()
@@ -135,9 +143,10 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
     return render(request, "catalog/test_form.html", {
         "protocol": protocol, "data": data, "rows": rows, "metrics": metrics,
         "batteries": batteries, "battery_ids": {str(b) for b in battery_ids},
-        "families": TestKind.choices(), "directions": Direction.choices,
-        # do kterých dalších produktů je test přidaný (nastavuje ho dál metodik jeho produktu)
-        "also_in": list(protocol.shared_in.order_by("order", "name")) if protocol else [],
+        "directions": Direction.choices,
+        # ve kterých produktech test je – zaškrtnutím přidat, odškrtnutím odebrat
+        "product_choices": _product_choices(request.user, data.get("produkty") or set()),
+        "zpet_produkt": data.get("zpet_produkt", ""),
         "rules": MetricDef.TrialRule.choices, "sides": setup.SIDES, "modes": setup.MODES,
         "segments": setup.SEGMENTS, "regions": BodyRegion.choices,
         "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
@@ -187,6 +196,10 @@ def _posted_data(post) -> dict:
 
     rest = post.get("rest", "").strip()
     return {"name": post.get("name", ""), "family": post.get("family") or "",
+            # V produktech (zaškrtávací políčka); starší formulář posílá jen family
+            "produkty": set(post.getlist("produkty")),
+            "produkty_vybrano": bool(post.get("produkty_vybrano")),
+            "zpet_produkt": post.get("zpet_produkt", ""),
             "device": post.get("device", ""), "description": post.get("description", ""),
             "trials": whole("trials", 3, 1, 20),
             "rest": whole("rest", 0, 0, 3600) if rest else None,
@@ -198,9 +211,9 @@ def _edit(request, protocol):
         messages.error(request, "Testy v katalogu nastavuje správce nebo metodik odpovědný "
                                 "za produkt.")
         return redirect("test_list")
-    if protocol is not None and not access.family_allowed(request.user, protocol.family):
-        messages.error(request, f"Test „{protocol.name}“ patří do produktu "
-                                f"{protocol.family_label}, za který neodpovídáte.")
+    if protocol is not None and not access.test_allowed(request.user, protocol):
+        messages.error(request, f"Test „{protocol.name}“ není v žádném produktu, za který "
+                                "odpovídáte – nastavuje ho metodik jeho produktu nebo správce.")
         return redirect("test_list")
     # Zaměření a baterie vypnuté (Co aplikace ukazuje): formulář baterie neukazuje a uložení
     # testu na baterie nesahá – zařazení v bateriích zůstane, jak je
@@ -209,12 +222,13 @@ def _edit(request, protocol):
     link = _article_proposal(request.POST if request.method == "POST" else request.GET)
     if request.method == "POST":
         data = _posted_data(request.POST)
-        if not TestKind.objects.filter(code=data["family"]).exists():
-            data["family"] = TestKind.default_code(TestFamily.OTHER)
-        if not access.family_allowed(request.user, data["family"]):
-            messages.error(request, "Vyberte produkt, za který odpovídáte.")
+        membership = _membership(request.user, protocol, data)
+        data["produkty"] = membership["final"]
+        if membership["error"]:
+            messages.error(request, membership["error"])
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
                          battery_ids=set(request.POST.getlist("baterie")), from_article=link)
+        data["family"] = membership["family"]
         chosen = set(request.POST.getlist("baterie"))
         try:
             rows = setup.read_rows(request.POST, request.user.organization)
@@ -227,8 +241,14 @@ def _edit(request, protocol):
             return _form(request, protocol, data=data, rows=setup.posted_rows(request.POST),
                          battery_ids=chosen, from_article=link)
         saved = result["protocol"]
+        for kind in membership["kinds"]:            # jen produkty, které účet smí skládat
+            if kind.code in membership["final"]:
+                kind.protocols.add(saved)
+            else:
+                kind.protocols.remove(saved)
         record(request, AuditLog.Action.CREATE if result["created"] else AuditLog.Action.UPDATE,
-               saved, metrik=result["metrik"], novych_metrik=result["novych_metrik"])
+               saved, metrik=result["metrik"], novych_metrik=result["novych_metrik"],
+               produkty=sorted(membership["final"]))
         text = (f"Test „{saved.name}“ {'založen' if result['created'] else 'uložen'} "
                 f"({result['metrik']} metrik")
         if result["novych_metrik"]:
@@ -251,12 +271,16 @@ def _edit(request, protocol):
             if not linked:
                 messages.info(request, "Ukazatel z článku nepřibyl – článek zůstal beze změny.")
             return redirect("article_edit", pk=link[0].pk)
+        if TestKind.objects.filter(code=data["zpet_produkt"]).exists():   # Nový test v produktu
+            return redirect("product_detail", code=data["zpet_produkt"])
         return redirect("test_list")
 
     if protocol is None:
         chosen_kind = request.GET.get("produkt", "")      # Nový test v produktu (Produkty)
-        data = {"name": "", "family": (chosen_kind if TestKind.objects.filter(code=chosen_kind)
-                                       .exists() else TestKind.default_code()),
+        exists = TestKind.objects.filter(code=chosen_kind).exists()
+        data = {"name": "", "family": chosen_kind if exists else TestKind.default_code(),
+                "produkty": {chosen_kind} if exists else _only_product(request.user),
+                "zpet_produkt": chosen_kind if exists else "",
                 "device": "", "description": "",
                 "trials": 3, "rest": None, "rpe": False, "active": True}
         rows = [{**setup._row_dict("0"), "primary": True}]
@@ -265,6 +289,8 @@ def _edit(request, protocol):
             battery_ids = {battery}
     else:
         data = {"name": protocol.name, "family": protocol.family, "device": protocol.device,
+                "produkty": set(protocol.products.values_list("code", flat=True)),
+                "zpet_produkt": request.GET.get("produkt", ""),
                 "description": protocol.description, "trials": protocol.default_trials,
                 "rest": protocol.rest_seconds, "rpe": protocol.rpe_after,
                 "active": protocol.is_active}
@@ -281,11 +307,51 @@ def _edit(request, protocol):
             data["name"] = name[:1].upper() + name[1:]
             if TestKind.objects.filter(code=item.get("druh")).exists():
                 data["family"] = item["druh"]
+                data["produkty"] = data["produkty"] | {item["druh"]}
             rows = [_article_row(item, primary=True)]
         else:
             rows = rows + [_article_row(item, primary=False)]
     return _form(request, protocol, data=data, rows=rows, battery_ids=battery_ids,
                  from_article=link)
+
+
+def _only_product(user) -> set:
+    """Nový test: metodik, který odpovídá za jediný produkt, ho má rovnou zaškrtnutý."""
+    mine = access.families(user)
+    if mine is None or len(mine) != 1:
+        return set()
+    return set(mine) & set(TestKind.objects.values_list("code", flat=True))
+
+
+def _membership(user, protocol, data) -> dict:
+    """
+    Ve kterých produktech test bude: zaškrtnuté produkty, které účet smí skládat; ostatní
+    zůstanou, jak jsou. Metodik musí nechat aspoň jeden svůj produkt – jinak by test dál
+    nastavovat nemohl. Vrací {final, kinds (smí skládat), family (výchozí produkt), error}.
+    """
+    from .product_views import _in_display_order, may_manage
+
+    kinds = _in_display_order(list(TestKind.objects.all()))
+    codes = {k.code for k in kinds}
+    manageable = [k for k in kinds if may_manage(user, k)]
+    allowed = {k.code for k in manageable}
+    current = set(protocol.products.values_list("code", flat=True)) if protocol else set()
+    if data["produkty_vybrano"]:
+        wanted = data["produkty"] & codes
+    else:                       # starší formulář: jeden produkt („Patří do produktu“)
+        wanted = current | ({data["family"]} & codes)
+    final = (current - allowed) | (wanted & allowed)
+    mine = access.families(user)
+    error = ""
+    if mine is not None and not final & mine:
+        error = ("Zaškrtněte aspoň jeden produkt, za který odpovídáte – jinak byste test "
+                 "nemohli dál nastavovat.")
+    if protocol is not None:
+        family = protocol.family                     # výchozí produkt se nemění
+    else:
+        family = next((k.code for k in kinds if k.code in final), None) or (
+            data["family"] if data["family"] in codes else TestKind.default_code(TestFamily.OTHER))
+    return {"final": final, "kinds": manageable, "family": family, "error": error}
 
 
 @login_required

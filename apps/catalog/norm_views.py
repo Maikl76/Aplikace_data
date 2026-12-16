@@ -37,9 +37,9 @@ from apps.subjects.models import Subject
 
 from . import norms as rules
 from . import protocol_setup as setup
-from .models import PERCENTILE_KEYS, MetricDef, Norm, Protocol, TestKind
+from .models import PERCENTILE_KEYS, MetricDef, Norm, Protocol
 from .steps import catalog_status, norm_steps
-from .threshold_views import context_for, deciders, qualifier_options
+from .threshold_views import context_for, deciders, products_label, qualifier_options
 
 PERCENTILES = PERCENTILE_KEYS
 SEX = [("", "obě pohlaví"), ("F", "ženy"), ("M", "muži")]
@@ -258,7 +258,7 @@ def norm_metric(request, pk):
                      key=lambda n: n.decided_at or n.updated_at, reverse=True)
     own = [n for n in groups if sport is not None and n.sport_id == sport.pk]
     return render(request, "catalog/norm_metric.html", {
-        "metric": metric, "kind_label": TestKind.labels().get(metric.family, metric.family),
+        "metric": metric, "kind_label": products_label(metric),
         **context, "may_propose": may_propose,
         "may_decide": rules.may_decide(user, metric, sport),
         "deciders": deciders(user, metric, sport),

@@ -9,8 +9,9 @@
     <p class="text-sm text-muted mt-1 max-w-2xl">Co se v laboratoři měří: počet pokusů, pauza,
       RPE a metriky. Zadávací formulář vznikne z nastavení sám. Úpravy nemění nic z toho, co už je naměřené.</p>
     <p class="text-sm mt-1 max-w-2xl" data-poradi>Pořadí: <strong>produkt → test → ukazatele</strong> (klíčový je hlavní
-      číslo do zprávy) → MDC → popisy pro klienta. Test zakládáte v produktu, za který odpovídáte; kdo za který produkt
-      odpovídá, je u testu a v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
+      číslo do zprávy) → MDC → popisy pro klienta. Testy jsou samostatné a jeden test může být ve více
+      <a class="link" href="{% url 'products' %}">produktech</a> – u každého testu je vidět, ve kterých. Nastavuje ho správce
+      a metodik produktu, ve kterém test je (<a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>).</p>
     {% if moduly.sporty %}<p class="text-sm text-muted mt-1 max-w-2xl"><strong>Baterie</strong> (které testy se u sportu
       nebo zaměření měří a v jakém pořadí) se skládají v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>
       na kartě sportu nebo zaměření. Sloupec <em>V bateriích</em> ukazuje, kde už test je; zařadit ho jde
@@ -35,12 +36,12 @@
             {% if not p.is_active %}<span class="badge">vypnutý</span>{% endif %}
             {% if p.rpe_after %}<span class="badge" title="Po testu se zaznamenává RPE">RPE</span>{% endif %}
             {% if p.bez_klicove %}<span class="badge badge-warn" title="Test je v baterii, ale žádná jeho metrika není klíčová – neukáže se na kartě sportovce ani v týmovém přehledu. Opravíte v Upravit: „klíčová“ u metriky.">{% if p.pocet_metrik %}bez klíčového ukazatele{% else %}bez ukazatelů{% endif %}</span>{% endif %}
-            <span class="block text-xs text-muted font-normal">{{ p.produkt }}{% if p.i_v %} (i v: {{ p.i_v|join:", " }}){% endif %}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
+            <span class="block text-xs text-muted font-normal" data-v-produktech>{% if p.produkty %}v produktech: {% for k in p.produkty %}<a class="link" href="{% url 'product_detail' k.code %}">{{ k.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}mimo produkty{% endif %}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
           <td class="text-2 max-md:hidden">{{ p.device|default:"—" }}</td>
           <td class="text-right tabular-nums">{{ p.pocet_metrik }}</td>
           <td class="text-right tabular-nums max-md:hidden">{{ p.default_trials }}</td>
           {% if moduly.sporty %}<td class="text-2 text-sm max-md:hidden">{{ p.baterie|join:", "|default:"—" }}</td>{% endif %}
-          <td class="text-right">{% if p.editable %}<a class="btn btn-sm" href="{% url 'test_edit' p.pk %}">{% icon "edit" %}upravit</a>{% elif can_edit %}<span class="text-xs text-muted" title="Jiná metodika než vaše">jen čtení</span>{% endif %}</td>
+          <td class="text-right">{% if p.editable %}<a class="btn btn-sm" href="{% url 'test_edit' p.pk %}">{% icon "edit" %}upravit</a>{% elif can_edit %}<span class="text-xs text-muted" title="Test není v žádném produktu, za který odpovídáte">jen čtení</span>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="6" class="text-muted py-6 text-center">Zatím žádné testy.</td></tr>

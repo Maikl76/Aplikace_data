@@ -27,9 +27,9 @@
       </div>
     {% endfor %}
   </dl>
-  <p class="text-xs text-muted mt-3">Upřesnění pro část sportu (např. ženy 15–19 let) má přednost – je v tabulkách níže. Produkt: {{ kind_label }}.</p>
+  <p class="text-xs text-muted mt-3">Upřesnění pro část sportu (např. ženy 15–19 let) má přednost – je v tabulkách níže. V produktech: {{ kind_label }}.</p>
   <p class="text-sm mt-2">{% if sport %}O hodnotách pro {{ sport.phrase }} rozhoduje jeho metodik (stejně jako o normách){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.
-    {% else %}O obecné hodnotě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt {{ kind_label }}{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
+    {% else %}O obecné hodnotě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
     {% if may_decide %}<span class="badge badge-good">{% if sport %}tady rozhodujete vy{% else %}rozhodujete vy{% endif %}</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
   {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou hodnotu pro všechny sporty nastavuje správce nebo metodik se všemi sporty{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
 </section>

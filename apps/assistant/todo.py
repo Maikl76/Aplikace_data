@@ -165,8 +165,8 @@ WHY = {
                                        "někdo něco omylem smaže.",
     ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "
                                        "na co má vidět a co smí.",
-    ("testy", "Produkt"): "Produkt říká, co klient absolvuje a dostane, a určuje, kdo test "
-                          "nastavuje – metodik upravuje testy, ukazatele a MDC jen u produktů, "
+    ("testy", "Produkt"): "Produkt říká, co klient absolvuje a dostane, a které testy se "
+                          "měří – metodik upravuje testy, ukazatele a MDC jen u produktů, "
                           "za které odpovídá.",
     ("testy", "Testy"): "Test říká, co se měří (pokusy, přístroj); baterie sportů z testů "
                         "vybírají.",
