@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block content %}
+<div class="mb-5 max-w-4xl">
+  <a href="{% url 'test_edit' protocol.pk %}" class="text-sm link">← {{ protocol.name }}</a>
+  <h1 class="text-2xl font-semibold mt-1">Tréninkové zóny</h1>
+  <p class="text-sm text-muted mt-1">Zóny ukážou sportovci a trenérovi, v jakém tepu a výkonu (nebo rychlosti)
+    trénovat. Aplikace je spočítá z prahů zátěžového testu: <strong>ventilační prahy VT1 a VT2</strong> zapíše
+    laborant ze softwaru spiroergometru, <strong>laktátové prahy LT1 a LT2</strong> spočítá aplikace ze stupňů
+    testu s laktátem.</p>
+</div>
+
+<section class="card p-4 mb-5 max-w-4xl flex flex-wrap items-center gap-3 border-l-4" data-stav-zon
+         style="border-left-color: {% if enabled %}var(--good){% else %}var(--border){% endif %}">
+  <p class="flex-1 min-w-[14rem] text-sm">
+    {% if enabled %}<strong>Test „{{ protocol.name }}“ počítá zóny.</strong> Změny platí pro koncepty zpráv; vydané zprávy se nemění.
+    {% else %}<strong>Test zatím zóny nepočítá.</strong> Zkontrolujte nastavení níž a zapněte je.{% endif %}
+  </p>
+  {% if enabled %}
+    <form method="post" onsubmit="return confirm('Vypnout tréninkové zóny u testu {{ protocol.name|escapejs }}? Ukazatele a naměřené hodnoty zůstanou.')">
+      {% csrf_token %}<button class="btn btn-sm" name="vypnout" value="1">Vypnout zóny</button>
+    </form>
+  {% endif %}
+</section>
+
+{% if errors %}
+  <div class="card p-4 mb-5 max-w-4xl text-sm border-l-4" style="border-left-color: var(--warn)" data-chyby-zon>
+    <strong>Nastavení se neuložilo:</strong>
+    <ul class="list-disc ml-8 mt-1">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+{{ rows|json_script:"zony-data" }}
+
+<form method="post" x-data="zonyTestu()" class="space-y-5 max-w-4xl pb-6" data-zony-formular>
+  {% csrf_token %}
+
+  <section class="card p-5">
+    <div class="flex items-start gap-3 mb-3"><span class="krok-cislo">1</span>
+      <div><h2 class="card-title">Zatížení v testu</h2>
+        <p class="text-sm text-muted">Kolo a veslařský trenažér měří výkon, běžecký pás rychlost (u rychlosti zpráva ukáže i tempo na kilometr).</p></div>
+    </div>
+    <div class="flex flex-wrap gap-x-6 gap-y-2">
+      {% for key, label in loads %}
+        <label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="zatizeni" value="{{ key }}" {% if data.zatizeni == key %}checked{% endif %}> {{ label|capfirst }}</label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card p-5">
+    <div class="flex items-start gap-3 mb-3"><span class="krok-cislo">2</span>
+      <div><h2 class="card-title">Zóny počítat z</h2>
+        <p class="text-sm text-muted">Když zvolené prahy u měření chybí (laktát se neměřil), použijí se druhé a zpráva to uvede.</p></div>
+    </div>
+    <div class="flex flex-wrap gap-x-6 gap-y-2">
+      {% for key, label in sources %}
+        <label class="inline-flex items-center gap-2 text-sm"><input type="radio" name="prahy" value="{{ key }}" {% if data.prahy == key %}checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card p-5" data-laktatove-prahy>
+    <div class="flex items-start gap-3 mb-3"><span class="krok-cislo">3</span>
+      <div><h2 class="card-title">Laktátové prahy</h2>
+        <p class="text-sm text-muted">Počítají se, jen když laborant u měření zapíše stupně testu s laktátem. Ve zprávě je uvedená metoda.</p></div>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      <div>
+        <span class="text-sm font-medium">Práh 1 (LT1)</span>
+        <div class="flex flex-wrap items-center gap-2 mt-1">
+          <select name="lt1_metoda" x-model="lt1" class="input max-w-full flex-1 min-w-[12rem]">
+            {% for key, label, source in lt1_methods %}<option value="{{ key }}" {% if data.lt1.metoda == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <label class="inline-flex items-center gap-1 text-sm" x-show="lt1 === 'pevna' || lt1 === 'vychozi'">
+            <span x-text="lt1 === 'vychozi' ? '+' : ''"></span>
+            <input name="lt1_hodnota" value="{{ lt_hodnoty.lt1 }}" inputmode="decimal" class="input w-20 text-sm py-1.5"> mmol/l</label>
+        </div>
+      </div>
+      <div>
+        <span class="text-sm font-medium">Práh 2 (LT2)</span>
+        <div class="flex flex-wrap items-center gap-2 mt-1">
+          <select name="lt2_metoda" x-model="lt2" class="input max-w-full flex-1 min-w-[12rem]">
+            {% for key, label, source in lt2_methods %}<option value="{{ key }}" {% if data.lt2.metoda == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <label class="inline-flex items-center gap-1 text-sm" x-show="lt2 === 'pevna'">
+            <input name="lt2_hodnota" value="{{ lt_hodnoty.lt2 }}" inputmode="decimal" class="input w-20 text-sm py-1.5"> mmol/l</label>
+        </div>
+      </div>
+    </div>
+    <p class="text-xs text-muted mt-2">Pevná hodnota: práh tam, kde laktát dosáhne zadané hodnoty (Kindermann 1979; Heck 1985).
+      Výchozí hodnota + X: X mmol/l nad nejnižším laktátem v testu (Coyle 1983). Dmax (Cheng 1992) a modifikovaná Dmax
+      (Bishop 1998) prokládají laktátem křivku a potřebují aspoň 4 stupně s laktátem.</p>
+  </section>
+
+  <section class="card p-5" data-tabulka-zon>
+    <div class="flex items-start gap-3 mb-3"><span class="krok-cislo">4</span>
+      <div><h2 class="card-title">Zóny</h2>
+        <p class="text-sm text-muted">Od nejnižší intenzity. Horní hranice je procento zatížení na prahu; tep na hranici aplikace
+          odečte z průběhu tepu v testu (u 100 % je to přímo tep na prahu). Nejvyšší zóna jde až do maxima testu.</p></div>
+    </div>
+    <div class="space-y-3">
+      <template x-for="(r, i) in radky" :key="r.key">
+        <div class="zona-radek grid gap-2 border-t pt-3" style="border-color: var(--border)">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="w-6 text-muted tabular-nums" x-text="(i + 1) + '.'"></span>
+            <input name="zona_nazev" x-model="r.nazev" maxlength="60" required class="input flex-1 min-w-[11rem]" placeholder="název zóny">
+            <template x-if="i < radky.length - 1">
+              <span class="flex flex-wrap items-center gap-1 text-sm">do
+                <input name="zona_procent" x-model="r.procent" inputmode="decimal" class="input w-20 py-1.5" aria-label="procento">&nbsp;%
+                <select name="zona_kotva" x-model="r.kotva" class="input w-auto py-1.5 max-w-full" aria-label="kotva">
+                  {% for key, label in anchors %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+                </select></span>
+            </template>
+            <template x-if="i === radky.length - 1">
+              <span class="text-sm text-muted">až do maxima testu
+                <input type="hidden" name="zona_procent" value=""><input type="hidden" name="zona_kotva" value=""></span>
+            </template>
+            <button type="button" class="btn btn-sm" @click="radky.splice(i, 1)" x-show="radky.length > 2" title="Odebrat zónu">Odebrat</button>
+          </div>
+          <input name="zona_text" x-model="r.text" maxlength="200" class="input text-sm" placeholder="k čemu zóna slouží – věta pro sportovce a trenéra">
+        </div>
+      </template>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button type="button" class="btn btn-sm" @click="pridat()" x-show="radky.length < {{ max_zones }}">+ Přidat zónu</button>
+      <button class="btn btn-sm" name="vychozi" value="1" formnovalidate title="Tři zóny podle prahu 1 a prahu 2">Vrátit výchozí 3 zóny</button>
+    </div>
+    <label class="block mt-4">
+      <span class="text-sm font-medium">Zdroj modelu zón</span> <span class="text-xs text-muted">– ukáže se ve zprávě pod tabulkou zón</span>
+      <input name="zdroj" value="{{ data.zdroj }}" maxlength="300" class="input mt-1">
+    </label>
+  </section>
+
+  <section class="card p-4 text-sm" data-co-se-zapisuje>
+    <strong>Co se u testu zapisuje.</strong> Laborant zapíše do testu: {{ metrics.zapise|join:", " }}.
+    Ze stupňů testu aplikace spočítá: {{ metrics.spocita|join:", " }}. Tyto hodnoty jsou běžné ukazatele – platí na ně normy, MDC i vývoj v čase.
+  </section>
+
+  <div class="flex flex-wrap items-center gap-3">
+    <button class="btn btn-primary">{% if enabled %}Uložit zóny{% else %}Zapnout zóny{% endif %}</button>
+    <a class="link text-sm" href="{% url 'test_edit' protocol.pk %}">Zpět k testu</a>
+  </div>
+</form>
+
+<script>
+function zonyTestu() {
+  const radky = JSON.parse(document.getElementById("zony-data").textContent)
+    .map((r, i) => ({ ...r, key: i + 1, procent: r.procent === "" || r.procent === null ? "" : String(r.procent).replace(".", ",") }));
+  let dalsi = radky.length + 1;
+  return {
+    radky,
+    lt1: "{{ data.lt1.metoda|escapejs }}",
+    lt2: "{{ data.lt2.metoda|escapejs }}",
+    pridat() {
+      // nová zóna jde před nejvyšší (ta je vždy bez horní hranice)
+      this.radky.splice(this.radky.length - 1, 0, { key: ++dalsi, nazev: "", kotva: "prah2", procent: "", text: "" });
+    },
+  };
+}
+</script>
+{% endblock %}

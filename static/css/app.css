@@ -299,6 +299,10 @@ body {
    později). Tyhle kombinace se v šablonách používají, tak je vrátíme. */
 .input.pl-9 { padding-left: 2.25rem; }
 .input.w-auto { width: auto; }
+/* úzká pole (procento, hodnota, stupeň testu) – .input jinak bere celou šířku */
+.input.w-20 { width: 5rem; }
+.input.w-24 { width: 6rem; }
+.input.w-32 { width: 8rem; }
 @media (min-width: 768px) { .btn.md\:hidden { display: none; } }
 .btn-sm { padding: .35rem .75rem; font-size: .82rem; }
 

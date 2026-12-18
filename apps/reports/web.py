@@ -18,7 +18,7 @@ from . import svg
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
 WEB_TEMPLATES = {"hlavicka", "hlavni_zpravy", "souhrn", "naroky", "vysledky", "vyvoj", "citace",
-                 "qr", "dolozka", "obdobi_hlavicka", "obdobi_vyvoj", "tym_hlavicka"}
+                 "qr", "dolozka", "obdobi_hlavicka", "obdobi_vyvoj", "tym_hlavicka", "zony"}
 
 
 def _number(text) -> float | None:

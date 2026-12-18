@@ -9,6 +9,7 @@
       Uloženo {{ saved }} hodnot.
     </p>
   {% endif %}
+  {% if zony_test %}{% include "measurements/_stupne.html" %}{% endif %}
   <input type="hidden" name="pokusy_stav" value="1">
   <input type="hidden" name="pokusu" value="{{ trials|length }}">
   <table class="table">

@@ -609,3 +609,10 @@ def products(report, context, volby):
     """Co klient absolvoval a co dostává – produkty dne (ze snímku u vydané zprávy)."""
     items = context.get("produkty") or []
     return {"items": items} if items else None
+
+
+# --- tréninkové zóny ---------------------------------------------------------------
+
+def zones(report, context, volby) -> list[dict] | None:
+    """Prahy a zóny testů dne se zónami (reports/zones_report.py); bez nich blok není."""
+    return context.get("zony") or None

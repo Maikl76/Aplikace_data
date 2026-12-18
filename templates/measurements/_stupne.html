@@ -1,0 +1,53 @@
+{% load ui %}
+{# Stupňovaný test s tréninkovými zónami: stupně testu, prahy a zóny (apps/analytics/zone_data.py). #}
+{# Je uvnitř mřížky – ukládá se tlačítkem Uložit hodnoty a po uložení se přepočítá. #}
+<section class="px-4 py-4 border-b" style="border-color: var(--border)" id="stupne" data-stupne-testu
+         x-data="{ navic: 0 }">
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="card-title">Stupně testu</h2>
+    {% if pristup.manage or pristup.settings_tests %}<a class="text-sm link" href="{% url 'test_zones' run.protocol_id %}">Nastavení zón a prahů</a>{% endif %}
+  </div>
+  <p class="text-sm text-muted mt-1">Na každém stupni zapište zatížení a tep; laktát a SmO2 (Moxy), jen když se měří.
+    Z laktátu aplikace sama spočítá laktátové prahy. Výkon (nebo rychlost) a tep ve VT1, ve VT2 a na maximu zapište níž do tabulky ukazatelů.</p>
+  {% if stupne_chyby %}
+    <div class="mt-2 px-3 py-2 text-sm rounded" role="alert" style="background: var(--bad-soft); color: var(--bad)" data-chyby-stupnu>
+      <strong>Stupně se neuložily – opravte je a uložte znovu:</strong>
+      <ul class="list-disc ml-8">{% for e in stupne_chyby %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% elif stupne_ulozeno %}
+    <p class="mt-2 text-sm" style="color: var(--good)">Uloženo {{ stupne_ulozeno }} stupňů testu.</p>
+  {% endif %}
+  <input type="hidden" name="stupne_stav" value="1">
+  <div class="overflow-x-auto mt-2">
+    <table class="table text-sm" data-tabulka-stupnu>
+      <thead><tr>
+        <th>Stupeň</th>
+        <th>{% if zony_test.zatizeni == "rychlost" %}Rychlost (km/h){% else %}Výkon (W){% endif %}</th>
+        <th>Tep (tepy/min)</th><th>Laktát (mmol/l)</th><th>SmO2 (%)</th>
+      </tr></thead>
+      <tbody>
+        {% for r in stupne_radky %}
+          <tr>
+            <td class="text-muted tabular-nums">{{ forloop.counter }}.</td>
+            <td><input name="stupen_zatizeni" value="{{ r.load }}" inputmode="decimal" class="input w-24 py-1.5" aria-label="zatížení {{ forloop.counter }}. stupně"></td>
+            <td><input name="stupen_tep" value="{{ r.heart_rate }}" inputmode="numeric" class="input w-24 py-1.5" aria-label="tep {{ forloop.counter }}. stupně"></td>
+            <td><input name="stupen_laktat" value="{{ r.lactate }}" inputmode="decimal" class="input w-24 py-1.5" aria-label="laktát {{ forloop.counter }}. stupně"></td>
+            <td><input name="stupen_smo2" value="{{ r.smo2 }}" inputmode="decimal" class="input w-24 py-1.5" aria-label="SmO2 {{ forloop.counter }}. stupně"></td>
+          </tr>
+        {% endfor %}
+        <template x-for="i in navic" :key="i">
+          <tr>
+            <td class="text-muted tabular-nums" x-text="({{ stupne_radky|length }} + i) + '.'"></td>
+            <td><input name="stupen_zatizeni" inputmode="decimal" class="input w-24 py-1.5"></td>
+            <td><input name="stupen_tep" inputmode="numeric" class="input w-24 py-1.5"></td>
+            <td><input name="stupen_laktat" inputmode="decimal" class="input w-24 py-1.5"></td>
+            <td><input name="stupen_smo2" inputmode="decimal" class="input w-24 py-1.5"></td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+  <button type="button" class="btn btn-sm mt-2" @click="navic += 3">+ další stupně</button>
+
+  {% if zony %}{% include "measurements/_zony_prehled.html" %}{% endif %}
+</section>

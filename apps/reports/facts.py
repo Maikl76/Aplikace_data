@@ -79,6 +79,12 @@ def build(session, findings, citations, *, audience=None, composition=None,
         "rpe": _rpe(session),
         "citace": [_citation(c, i) for i, c in enumerate(citations, start=1)],
     }
+    # prahy a tréninkové zóny zátěžového testu – jen den s testem se zónami (fakta a otisk
+    # souhrnu ostatních zpráv se nemění)
+    from . import zones_report
+
+    if zone_items := zones_report.for_session(session, refresh=False):
+        facts["treninkove_zony"] = zones_report.facts(zone_items)
     # co výsledky znamenají pro sport – jen když sport má platné nároky (fakta a otisk
     # souhrnu zpráv jiných sportů se nemění)
     from . import sport_profile

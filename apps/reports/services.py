@@ -484,6 +484,12 @@ def report_context(report) -> dict:
     # produkty dne: co klient absolvoval a co dostává (vydaná zpráva ze snímku)
     context["produkty"] = (report.snapshot.get("produkty") if report.snapshot
                            else _products(session))
+    # tréninkové zóny a prahy zátěžového testu (vydaná zpráva ze snímku; koncept živě,
+    # laktátové prahy nejdřív podle dnešní metody testu)
+    from . import zones_report
+
+    context["zony"] = (list(report.snapshot.get("zony") or []) if report.snapshot
+                       else zones_report.for_session(session))
     if session is None:
         context["blocks"] = blocks.instances(report, context)
         return context
@@ -633,6 +639,8 @@ def _snapshot(context: dict) -> dict:
         "connections": list(context.get("connections") or []),
         # co klient absolvoval a co dostává – texty produktů, jak byly při vydání
         "produkty": list(context.get("produkty") or []),
+        # prahy a tréninkové zóny (i graf), jak šly do zprávy
+        "zony": list(context.get("zony") or []),
     }
 
 
@@ -895,6 +903,16 @@ def _profile_data(context: dict) -> dict | None:
     }
 
 
+def _zones_data(report, context: dict) -> list[dict] | None:
+    """Prahy a zóny do strojově čitelné přílohy – jen když je blok ve zprávě zapnutý."""
+    from . import zones_report
+
+    on = {e["blok"] for e in blocks.composition_of(report) if e["zap"]}
+    if not context.get("zony") or "zony" not in on:
+        return None
+    return zones_report.facts(context["zony"])
+
+
 def _machine_readable(report, context: dict | None = None) -> dict:
     """
     Strojově čitelná příloha vedle PDF.
@@ -955,6 +973,8 @@ def _machine_readable(report, context: dict | None = None) -> dict:
         "doporuceni": context["recommendations"],
         # co výsledky znamenají pro sport (jen když zpráva tu část má)
         "profil_sportu": _profile_data(context),
+        # prahy a tréninkové zóny ze zátěžového testu (jen den s testem se zónami)
+        "treninkove_zony": _zones_data(report, context),
         # úpravy diagnostika jen v této zprávě: co, původní a nové znění, důvod, kdo a kdy
         "upravy": adjust.machine_readable(report),
         # skladba zprávy: bloky v pořadí a povinné části skryté s důvodem

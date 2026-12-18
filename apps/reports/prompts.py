@@ -194,10 +194,19 @@ laboratoř nabízí). Zpráva to má na začátku zvlášť – v souhrnu to neo
 víc, piš o výsledcích každého produktu zvlášť, v pořadí pole produkty."""
 
 
+# Tréninkové zóny (test se zónami): zpráva je má v tabulce – souhrn je jen zmíní.
+ZONES_RULE = """Pole treninkove_zony obsahuje prahy ze zátěžového testu a tréninkové zóny, \
+které spočítala laboratoř. Zpráva je má v tabulce zvlášť – v souhrnu je celé neopisuj, nanejvýš \
+zmiň prahy a k čemu zóny slouží; čísla ber jen z tohoto pole, přesně jak jsou zapsaná."""
+
+
 def system_prompt(session, audience: str, *, exclude_report=None) -> str:
     rules = fixed_rules(audience, profile=has_profile(session))
     if session is not None and session.products.exists():
         rules += "\n" + PRODUCT_RULE
+    if session is not None and session.protocol_runs.filter(
+            protocol__zones__isnull=False).exists():
+        rules += "\n" + ZONES_RULE
     parts = [rules, "Styl a struktura textu:\n" + style_for(session.organization, audience)]
     examples = examples_for(session, audience, exclude=exclude_report)
     if examples:

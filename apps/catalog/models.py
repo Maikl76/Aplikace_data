@@ -159,6 +159,12 @@ class Protocol(CatalogModel):
         "po testu zaznamenat RPE", default=False,
         help_text="Při zadávání se nabídne škála RPE (subjektivně vnímané úsilí). "
                   "Hodí se u zátěžových testů – Wingate, spiroergometrie, terénní běhy.")
+    # Stupňovaný zátěžový test s tréninkovými zónami (apps/analytics/zones.py): zatížení
+    # (výkon / rychlost), z jakých prahů jsou zóny, metody laktátových prahů a tabulka zón.
+    # Prázdné = test zóny nepočítá. Nastavuje metodik u testu (Metodika testování → Testy).
+    zones = models.JSONField(
+        "tréninkové zóny", null=True, blank=True,
+        help_text="Nastavení zón a prahů stupňovaného testu; prázdné = test zóny nepočítá.")
     is_active = models.BooleanField("aktivní", default=True)
 
     class Meta:

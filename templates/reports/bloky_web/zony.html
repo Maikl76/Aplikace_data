@@ -1,0 +1,32 @@
+{# Tréninkové zóny na telefonu: karta za zónu (tep, výkon nebo rychlost, tempo), prahy a křivka. #}
+<section class="zz-blok zz-zony">
+  <h2>{{ b.cislo }}. Tréninkové zóny</h2>
+  {% for t in b.data %}
+    {% if b.data|length > 1 %}<h3 class="zz-test">{{ t.test }}</h3>{% endif %}
+    {% if t.zony %}
+      <div class="zz-karty" data-karty-zon>
+        {% for z in t.zony %}
+          <div class="zz-karta zz-zona zz-zona-{{ z.cislo }}">
+            <div class="zz-karta-nazev">{{ z.cislo }}. {{ z.nazev }}</div>
+            <div class="zz-hodnota">{{ z.tep|default:"—" }} <span>tepy/min</span></div>
+            <div class="zz-pokus">{{ t.zatizeni }} {{ z.zatizeni }} {{ t.jednotka }}{% if t.rychlost and z.tempo %} · tempo {{ z.tempo }} min/km{% endif %}</div>
+            {% if b.volby.k_cemu and z.text %}<p class="zz-pokus">{{ z.text }}</p>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <p class="vysvetlivka">Zóny podle {{ t.zony_podle }}.{% if t.poznamka %} {{ t.poznamka }}{% endif %}{% if t.zdroj %} Model zón: {{ t.zdroj }}{% endif %}</p>
+    {% else %}
+      <p class="prazdne">Zóny zatím nejde spočítat: {{ t.chybi }}.</p>
+    {% endif %}
+    {% if b.volby.prahy and t.prahy %}
+      <details class="zz-detail"><summary>Prahy z testu</summary>
+        <table>
+          <thead><tr><th>Práh</th><th>{{ t.zatizeni|capfirst }}</th><th>Tep</th>{% if t.laktat %}<th>Laktát</th>{% endif %}</tr></thead>
+          <tbody>{% for p in t.prahy %}<tr><td>{{ p.nazev }}</td><td>{{ p.zatizeni|default:"—" }}{% if t.rychlost and p.tempo %}<br><span class="pokusy">{{ p.tempo }} min/km</span>{% endif %}</td><td>{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ p.laktat|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+        </table>
+        {% if t.laktat %}<p class="vysvetlivka">LT1 = {{ t.metody.lt1 }}, LT2 = {{ t.metody.lt2 }}.{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
+      </details>
+    {% endif %}
+    {% if b.volby.graf and t.graf %}<figure class="mt-2">{{ t.graf|safe }}<figcaption>Laktát na stupních testu, prahy a zóny v pozadí.</figcaption></figure>{% endif %}
+  {% endfor %}
+</section>

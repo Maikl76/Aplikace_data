@@ -1,0 +1,35 @@
+{# Tréninkové zóny – zóny, prahy a laktátová křivka ze zátěžového testu (reports/zones_report.py). #}
+<h2>{{ b.cislo }}. Tréninkové zóny</h2>
+{% for t in b.data %}
+  <div class="zony-test" data-zony-test>
+  {% if b.data|length > 1 %}<p class="graf-nazev">{{ t.test }}</p>{% endif %}
+  {% if t.zony %}
+    <table class="vysledky zony">
+      <thead><tr><th>Zóna</th><th class="cislo">Tep (tepy/min)</th><th class="cislo">{{ t.zatizeni|capfirst }} ({{ t.jednotka }})</th>{% if t.rychlost %}<th class="cislo">Tempo (min/km)</th>{% endif %}{% if b.volby.k_cemu %}<th>K čemu</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for z in t.zony %}
+          <tr><td class="klicova"><strong>{{ z.cislo }}.</strong> {{ z.nazev }}</td>
+            <td class="cislo">{{ z.tep|default:"—" }}</td><td class="cislo">{{ z.zatizeni }}</td>
+            {% if t.rychlost %}<td class="cislo">{{ z.tempo }}</td>{% endif %}
+            {% if b.volby.k_cemu %}<td>{{ z.text }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="vysvetlivka">Zóny podle {{ t.zony_podle }}.{% if t.poznamka %} {{ t.poznamka }}{% endif %}{% if t.zdroj %} Model zón: {{ t.zdroj }}{% endif %}</p>
+  {% else %}
+    <p>Zóny zatím nejde spočítat: {{ t.chybi }}.</p>
+  {% endif %}
+  {% if b.volby.prahy and t.prahy %}
+    <table class="vysledky prahy">
+      <thead><tr><th>Práh</th><th class="cislo">{{ t.zatizeni|capfirst }}</th>{% if t.rychlost %}<th class="cislo">Tempo (min/km)</th>{% endif %}<th class="cislo">Tep (tepy/min)</th>{% if t.laktat %}<th class="cislo">Laktát (mmol/l)</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for p in t.prahy %}
+          <tr><td>{{ p.nazev }}</td><td class="cislo">{{ p.zatizeni|default:"—" }}</td>{% if t.rychlost %}<td class="cislo">{{ p.tempo|default:"—" }}</td>{% endif %}<td class="cislo">{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td class="cislo">{{ p.laktat|default:"—" }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  {% if t.laktat %}<p class="vysvetlivka">Laktátové prahy: LT1 = {{ t.metody.lt1 }} ({{ t.zdroje_metod.lt1 }}), LT2 = {{ t.metody.lt2 }} ({{ t.zdroje_metod.lt2 }}).{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
+  {% if b.volby.graf and t.graf %}<div class="graf graf-zony">{{ t.graf|safe }}</div>{% endif %}
+  </div>
+{% endfor %}

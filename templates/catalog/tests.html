@@ -35,6 +35,7 @@
           <td class="font-medium">{{ p.name }}
             {% if not p.is_active %}<span class="badge">vypnutý</span>{% endif %}
             {% if p.rpe_after %}<span class="badge" title="Po testu se zaznamenává RPE">RPE</span>{% endif %}
+            {% if p.zones %}<a class="badge" href="{% url 'test_zones' p.pk %}" title="Test počítá tréninkové zóny a prahy">zóny</a>{% endif %}
             {% if p.bez_klicove %}<span class="badge badge-warn" title="Test je v baterii, ale žádná jeho metrika není klíčová – neukáže se na kartě sportovce ani v týmovém přehledu. Opravíte v Upravit: „klíčová“ u metriky.">{% if p.pocet_metrik %}bez klíčového ukazatele{% else %}bez ukazatelů{% endif %}</span>{% endif %}
             <span class="block text-xs text-muted font-normal" data-v-produktech>{% if p.produkty %}v produktech: {% for k in p.produkty %}<a class="link" href="{% url 'product_detail' k.code %}">{{ k.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}mimo produkty{% endif %}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
           <td class="text-2 max-md:hidden">{{ p.device|default:"—" }}</td>

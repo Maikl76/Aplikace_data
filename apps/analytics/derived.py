@@ -11,6 +11,8 @@ Vstupem jsou hodnoty dne z hlavního měření (průměr platných pokusů).
 
 from django.db import transaction
 
+from .zone_data import COMPUTED
+
 # into: „own“ = vlastní vypočtený protokol (DSI, EUR); „measured“ = do
 # hlavního měření daného protokolu, aby relativní hodnoty stály v tabulce
 # hned vedle absolutních (Wingate W → W/kg).
@@ -31,7 +33,9 @@ DERIVED = [
      "numerator": ("wingate_work", "B"), "denominator": ("lean_mass", "B"), "factor": 1000},
 ]
 
-DERIVED_METRICS = {spec["metric"] for spec in DERIVED}
+# + laktátové prahy ze stupňů testu (apps/analytics/zone_data.py): taky se nezadávají
+# v mřížce a do vyplněnosti testu se nepočítají
+DERIVED_METRICS = {spec["metric"] for spec in DERIVED} | COMPUTED
 
 REF_PREFIX = "odvozeno:"
 

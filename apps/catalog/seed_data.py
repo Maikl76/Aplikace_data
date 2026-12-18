@@ -79,6 +79,33 @@ METRICS = [
     # --- spiroergometrie -------------------------------------------------
     ("vo2max", "VO2max", TestFamily.SPIROERGOMETRY, "ml/kg/min", Direction.HIGHER, 15, 90, 1),
     ("vt2_power", "Výkon na VT2", TestFamily.SPIROERGOMETRY, "W", Direction.HIGHER, 50, 600, 0),
+    # Stupňovaný test s tréninkovými zónami (apps/analytics/zone_data.py): hodnoty na
+    # ventilačních prahech a na maximu zapíše laborant (ze softwaru spiroergometru),
+    # laktátové prahy spočítá aplikace ze stupňů testu. Test na kole a veslařském trenažéru
+    # má výkon, test na běžeckém pásu rychlost – podle nastavení zón u testu.
+    ("vt1_power", "Výkon na VT1", TestFamily.SPIROERGOMETRY, "W", Direction.HIGHER, 30, 600, 0),
+    ("vt1_speed", "Rychlost na VT1", TestFamily.SPIROERGOMETRY, "km/h", Direction.HIGHER,
+     3, 30, 1),
+    ("vt1_hr", "Tep na VT1", TestFamily.SPIROERGOMETRY, "BPM", Direction.NEUTRAL, 60, 220, 0),
+    ("vt2_speed", "Rychlost na VT2", TestFamily.SPIROERGOMETRY, "km/h", Direction.HIGHER,
+     4, 35, 1),
+    ("vt2_hr", "Tep na VT2", TestFamily.SPIROERGOMETRY, "BPM", Direction.NEUTRAL, 80, 230, 0),
+    ("max_power", "Maximální výkon v testu", TestFamily.SPIROERGOMETRY, "W", Direction.HIGHER,
+     50, 900, 0),
+    ("max_speed", "Maximální rychlost v testu", TestFamily.SPIROERGOMETRY, "km/h",
+     Direction.HIGHER, 5, 40, 1),
+    ("lt1_power", "Výkon na LT1", TestFamily.SPIROERGOMETRY, "W", Direction.HIGHER, 20, 600, 0),
+    ("lt1_speed", "Rychlost na LT1", TestFamily.SPIROERGOMETRY, "km/h", Direction.HIGHER,
+     3, 30, 1),
+    ("lt1_hr", "Tep na LT1", TestFamily.SPIROERGOMETRY, "BPM", Direction.NEUTRAL, 60, 220, 0),
+    ("lt1_lactate", "Laktát na LT1", TestFamily.SPIROERGOMETRY, "mmol/l", Direction.NEUTRAL,
+     0.3, 12, 1),
+    ("lt2_power", "Výkon na LT2", TestFamily.SPIROERGOMETRY, "W", Direction.HIGHER, 30, 700, 0),
+    ("lt2_speed", "Rychlost na LT2", TestFamily.SPIROERGOMETRY, "km/h", Direction.HIGHER,
+     4, 35, 1),
+    ("lt2_hr", "Tep na LT2", TestFamily.SPIROERGOMETRY, "BPM", Direction.NEUTRAL, 80, 230, 0),
+    ("lt2_lactate", "Laktát na LT2", TestFamily.SPIROERGOMETRY, "mmol/l", Direction.NEUTRAL,
+     0.5, 15, 1),
 
     # --- složení těla a antropometrie ------------------------------------
     ("body_mass", "Tělesná hmotnost", TestFamily.BODY_COMPOSITION, "kg", Direction.NEUTRAL, 30, 180, 1),

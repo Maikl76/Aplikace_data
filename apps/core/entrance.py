@@ -219,7 +219,7 @@ LAB_ONLY_TABLES = frozenset({
     "measurements_testsession", "measurements_testsession_products",
     "measurements_protocolrun", "measurements_trial",
     "measurements_measurement", "measurements_rawfile", "measurements_questionnaireresponse",
-    "measurements_answer",
+    "measurements_answer", "measurements_stage",
     "ingest_importbatch", "ingest_stagedmeasurement", "ingest_watchedfile",
     # nálezy, zprávy a jejich předání
     "rules_finding",

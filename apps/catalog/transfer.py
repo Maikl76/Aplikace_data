@@ -743,10 +743,15 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
 
     for item in data.get("protokoly", []):
         org = imp.org(item["organizace"])
+        values = _data_fields(item, "code", "version", "metriky")
+        if values.get("zones") is not None:
+            # nastavení zón z cizího souboru jen platné (neplatná část = výchozí hodnota)
+            from apps.analytics import zones
+
+            values["zones"] = zones.validate(values["zones"])[0]
         protocol = imp.upsert(
             "protokoly", Protocol,
-            {"organization": org, "code": item["code"], "version": item["version"]},
-            _data_fields(item, "code", "version", "metriky"))
+            {"organization": org, "code": item["code"], "version": item["version"]}, values)
         for pm in item["metriky"]:
             imp.upsert("metriky protokolů", ProtocolMetric,
                        {"protocol": protocol, "metric": imp.metric(pm["metrika"], org)},

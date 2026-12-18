@@ -894,6 +894,7 @@ def _run_entry(request, pk, *, device: bool):
         try:
             result = _save_grid(request, run, reason=reason, require_reason=correction is not None,
                                 report=correction)
+            stages = _save_stages(request, run)
         except ReasonMissing:
             error = ("Oprava se neuložila: uveďte důvod opravy – zapíše se do auditu "
                      "u změněných hodnot.")
@@ -905,13 +906,17 @@ def _run_entry(request, pk, *, device: bool):
         saved, flagged, deleted, invalid = (result.saved, result.flagged, result.deleted,
                                             result.invalid)
         message = f"Uloženo {saved} hodnot."
+        if stages and stages["count"]:
+            message += f" Stupně testu: {stages['count']}."
+        if stages and stages["errors"]:
+            message += " Stupně testu se neuložily: " + " ".join(stages["errors"])
         if unstable := sum(1 for row in build_grid(run) if row["warnings"]):
             from apps.reports.narrative import plural
 
             message += (f" U {unstable} {plural(unstable, 'ukazatele', 'ukazatelů', 'ukazatelů')} "
                         "se pokusy liší víc než obvykle, nebo je hodnota mimo rozsah – viz "
                         "upozornění v mřížce.")
-        if result.changed:
+        if result.changed or (stages and stages["changed"]):
             # koncepty dne si přepočtou nálezy (živě je čtou); souhrn se označí jako starší
             from apps.reports import services as report_services
 
@@ -922,7 +927,7 @@ def _run_entry(request, pk, *, device: bool):
             message += (f" Opraveno {len(result.changes)} "
                         + plural_cz(len(result.changes), "údaj", "údaje", "údajů")
                         + (f" (důvod: {reason})" if reason else "") + " – zapsáno do auditu.")
-        if saved:
+        if saved or (stages and stages["count"]):
             from apps.reports import auto as report_auto
 
             draft = report_auto.ensure_draft(run.session, user=request.user)
@@ -939,7 +944,7 @@ def _run_entry(request, pk, *, device: bool):
         if flagged:
             message += (f" {flagged} mimo věrohodný rozsah – hodnoty jsou uložené "
                         f"a označené, zkontrolujte je.")
-        if flagged or unstable:
+        if flagged or unstable or (stages and stages["errors"]):
             messages.warning(request, message)
         else:
             messages.success(request, message)
@@ -959,11 +964,17 @@ def _run_entry(request, pk, *, device: bool):
             return redirect(target)
         if request.headers.get("HX-Request"):
             return render(request, "measurements/_entry_grid.html",
-                          {**_entry_context(run, device=device), "saved": saved})
+                          {**_entry_context(run, device=device, stages=stages), "saved": saved})
         if device:
             return redirect("run_device", pk=run.pk)
         return redirect("session_detail", pk=run.session_id)
 
+    from apps.analytics import zone_data
+
+    if zone_data.recompute(run):        # metodik mezitím změnil metodu prahů
+        from apps.reports import services as report_services
+
+        report_services.data_changed(run.session)
     template = "measurements/device_entry.html" if device else "measurements/run_entry.html"
     context = _entry_context(run, columns=columns, device=device)
     context["oprava"] = correction
@@ -1065,7 +1076,73 @@ def import_sources(protocols, organization):
     return sources(protocols, organization)
 
 
-def _entry_context(run, *, columns: int | None = None, device: bool = False) -> dict:
+def _save_stages(request, run) -> dict | None:
+    """
+    Stupně stupňovaného testu z mřížky (test se zónami, apps/analytics/zone_data.py).
+    None = test stupně nemá, nebo je formulář neposlal. Chybné stupně se neuloží a vrátí se
+    tak, jak je laborant zapsal; hodnoty v mřížce se uloží i tak.
+    """
+    from apps.analytics import zone_data
+
+    setup = zone_data.setup_of(run.protocol)
+    if setup is None or not request.POST.get("stupne_stav"):
+        return None
+    post = request.POST
+    columns = [post.getlist(name) for name in ("stupen_zatizeni", "stupen_tep", "stupen_laktat",
+                                               "stupen_smo2")]
+    rows = [{"load": load, "heart_rate": hr, "lactate": lactate, "smo2": smo2}
+            for load, hr, lactate, smo2 in zip(*columns, strict=False)]
+    stages, errors = zone_data.parse_stages(rows, setup["zatizeni"])
+    if errors:
+        return {"errors": errors, "rows": rows, "changed": False, "count": 0}
+    before = _stage_texts(run.stages.all(), setup)
+    changed = zone_data.save_stages(run, stages)
+    if changed:
+        after = _stage_texts(run.stages.all(), setup)
+        if before != after:
+            record(request, AuditLog.Action.UPDATE, run, subject_code=run.session.subject.code,
+                   stupne={"puvodne": before[:40], "nove": after[:40]})
+    return {"errors": [], "rows": None, "changed": changed, "count": len(stages)}
+
+
+def _stage_texts(stages, setup) -> list[str]:
+    """Stupně do auditu: „150 W · tep 135 · laktát 1,4“."""
+    from apps.analytics import zones
+
+    out = []
+    for s in stages:
+        parts = [zones.load_text(s.load, setup["zatizeni"])]
+        if s.heart_rate is not None:
+            parts.append(f"tep {zones.hr_text(s.heart_rate)}")
+        if s.lactate is not None:
+            parts.append(f"laktát {_num(s.lactate)}")
+        if s.smo2 is not None:
+            parts.append(f"SmO2 {_num(s.smo2)}")
+        out.append(" · ".join(parts))
+    return out
+
+
+def _stage_rows(run, setup, posted=None) -> list[dict]:
+    """Řádky tabulky stupňů: uložené stupně (nebo zapsané s chybou) a pár prázdných navíc."""
+    from apps.analytics import zones
+
+    if posted is not None:
+        rows = [{key: str(value or "") for key, value in row.items()} for row in posted]
+    else:
+        decimals = zones.LOADS[setup["zatizeni"]]["decimals"]
+        rows = [{"load": zones.cz(s.load, decimals) if decimals else f"{s.load:g}",
+                 "heart_rate": "" if s.heart_rate is None else f"{s.heart_rate:g}",
+                 "lactate": "" if s.lactate is None else _num(s.lactate),
+                 "smo2": "" if s.smo2 is None else _num(s.smo2)}
+                for s in run.stages.all()]
+    blank = {"load": "", "heart_rate": "", "lactate": "", "smo2": ""}
+    return rows + [dict(blank) for _ in range(max(3, 8 - len(rows)))]
+
+
+def _entry_context(run, *, columns: int | None = None, device: bool = False,
+                   stages: dict | None = None) -> dict:
+    from apps.analytics import zone_data
+
     rpe = (questionnaires.questionnaire(questionnaires.RPE, run.session.organization)
            if run.protocol.rpe_after else None)
     answer = questionnaires.rpe_for_run(run) if rpe else None
@@ -1087,6 +1164,13 @@ def _entry_context(run, *, columns: int | None = None, device: bool = False) -> 
         "zpravy_dne": list(run.session.reports.order_by("-created_at")
                            .values_list("report_number", "status")),
     }
+    # stupňovaný test s tréninkovými zónami: stupně, prahy a zóny (apps/analytics/zone_data.py)
+    if (setup := zone_data.setup_of(run.protocol)) is not None:
+        context["zony_test"] = setup
+        context["zony"] = zone_data.run_zones(run)
+        context["stupne_radky"] = _stage_rows(run, setup, (stages or {}).get("rows"))
+        context["stupne_chyby"] = (stages or {}).get("errors") or []
+        context["stupne_ulozeno"] = (stages or {}).get("count") or 0
     if device:
         runs = _session_runs(run.session)
         context["progress"] = [

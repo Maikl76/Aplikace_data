@@ -154,7 +154,23 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
         "z_clanku": from_article,
         # zdůvodnění metodiky z článků: proč tento test, jak se měří, jak přesně měří
         "justification": _justification(protocol),
+        # tréninkové zóny: odkaz jen u zátěžového testu (nebo u testu, který je už počítá)
+        "zony": _zones_offer(protocol),
     })
+
+
+# ukazatele, podle kterých se test pozná jako zátěžový (nabídne se nastavení zón)
+ZONE_HINTS = {"vo2max", "vt1_power", "vt1_speed", "vt2_power", "vt2_speed", "hr_max",
+              "lactate_max", "max_power", "max_speed"}
+
+
+def _zones_offer(protocol) -> dict:
+    if protocol is None or protocol.pk is None:
+        return {"nabidnout": False, "zapnuto": False}
+    on = bool(protocol.zones)
+    offer = on or protocol.family == TestFamily.SPIROERGOMETRY or protocol.protocol_metrics.filter(
+        metric__code__in=ZONE_HINTS).exists()
+    return {"nabidnout": offer, "zapnuto": on}
 
 
 def _justification(protocol):

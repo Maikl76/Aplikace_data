@@ -163,9 +163,13 @@ def _names(metrics) -> str:
 
 
 def _lower_first(name: str) -> str:
-    """„Výška výskoku“ → „výška výskoku“, ale „Dynamic Strength Index“ a „RSI“ zůstanou."""
+    """
+    „Výška výskoku“ → „výška výskoku“, ale „Dynamic Strength Index“, „RSI“ a zkratky
+    s velkým písmenem uvnitř („VO2max“) zůstanou.
+    """
     words = name.split()
-    if not words or words[0].isupper() or (len(words) > 1 and words[1][:1].isupper()):
+    if not words or any(c.isupper() for c in words[0][1:]) or (
+            len(words) > 1 and words[1][:1].isupper()):
         return name
     return name[0].lower() + name[1:]
 

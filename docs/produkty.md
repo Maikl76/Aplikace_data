@@ -77,6 +77,10 @@ moduly nemá a produkt, který moduly má, modulem být nemůže (jedna úroveň
 V přehledu je modul odsazený pod svým produktem a stránka produktu ukazuje
 jeho *Volitelné moduly*.
 
+Laktátový modul k zátěžovému testu: do modulu dejte **týž** zátěžový test jako do
+produktu. Stupně s laktátem se zapisují u testu (tabulka *Stupně testu*) a laktátové
+prahy, zóny a laktátová křivka jdou do zprávy – viz [Tréninkové zóny a prahy](zony.md).
+
 ## Testování podle produktů
 
 *Co budete měřit?* (`apps/measurements/selection.py`) je stejné v Individuálním

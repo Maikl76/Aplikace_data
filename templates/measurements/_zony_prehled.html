@@ -1,0 +1,40 @@
+{# Prahy a zóny jednoho testu (zone_data.run_zones) – náhled v laboratoři: co uvidí zpráva. #}
+<div class="mt-4" data-prahy-a-zony>
+  <h3 class="font-medium">Prahy a zóny</h3>
+  {% if zony.thresholds %}
+    <div class="overflow-x-auto">
+      <table class="table text-sm mt-1" data-prahy>
+        <thead><tr><th>Práh</th><th>{{ zony.load_label|capfirst }}</th>{% if zony.speed %}<th>Tempo (min/km)</th>{% endif %}<th>Tep</th>{% if zony.has_lactate %}<th>Laktát (mmol/l)</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for t in zony.thresholds %}
+            <tr><td>{{ t.nazev }}</td><td class="tabular-nums">{{ t.zatizeni|default:"–" }}</td>{% if zony.speed %}<td class="tabular-nums">{{ t.tempo|default:"–" }}</td>{% endif %}<td class="tabular-nums">{{ t.tep|default:"–" }}</td>{% if zony.has_lactate %}<td class="tabular-nums">{{ t.laktat|default:"–" }}</td>{% endif %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-sm text-muted mt-1">Zatím žádný práh – zapište hodnoty na VT1 a VT2 do tabulky ukazatelů, nebo stupně s laktátem.</p>
+  {% endif %}
+  {% if zony.has_lactate %}
+    <p class="text-xs text-muted mt-1">Laktátové prahy: LT1 = {{ zony.lt_methods.lt1 }} ({{ zony.lt_sources.lt1 }}), LT2 = {{ zony.lt_methods.lt2 }} ({{ zony.lt_sources.lt2 }}).</p>
+  {% endif %}
+  {% for note in zony.lactate.notes %}
+    <p class="text-sm mt-1" style="color: var(--warn)" data-poznamka-prahu>{{ note }}</p>
+  {% endfor %}
+
+  {% if zony.zones %}
+    <p class="text-sm mt-3">Zóny podle {{ zony.zones_from_text }}{% if zony.zones_note %} – {{ zony.zones_note }}{% endif %}</p>
+    <div class="overflow-x-auto">
+      <table class="table text-sm mt-1" data-zony>
+        <thead><tr><th>Zóna</th><th>Tep</th><th>{{ zony.load_label|capfirst }} ({{ zony.unit }})</th>{% if zony.speed %}<th>Tempo (min/km)</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for z in zony.zones %}
+            <tr><td><strong>{{ z.cislo }}.</strong> {{ z.nazev }}</td><td class="tabular-nums">{{ z.tep|default:"–" }}</td><td class="tabular-nums">{{ z.zatizeni }}</td>{% if zony.speed %}<td class="tabular-nums">{{ z.tempo }}</td>{% endif %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-sm text-muted mt-3" data-zony-chybi>Zóny zatím nejdou spočítat: {{ zony.zones_missing }}.</p>
+  {% endif %}
+</div>

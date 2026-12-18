@@ -212,6 +212,34 @@ class Measurement(models.Model):
         return (self.metric_id, self.mode, self.speed, self.segment)
 
 
+class Stage(models.Model):
+    """
+    Jeden stupeň stupňovaného zátěžového testu: zatížení (výkon ve W, nebo rychlost v km/h
+    podle nastavení zón testu), tep, laktát a okysličení svalu (SmO2, Moxy). Z laktátu se
+    počítají laktátové prahy (apps/analytics/zones.py) a ukládají se jako běžné ukazatele
+    (Výkon na LT2…), takže na ně platí normy, MDC, vývoj v čase i pravidla.
+    """
+
+    protocol_run = models.ForeignKey(ProtocolRun, verbose_name="provedení protokolu",
+                                     on_delete=models.CASCADE, related_name="stages")
+    number = models.PositiveSmallIntegerField("pořadí stupně")
+    load = models.FloatField("zatížení")
+    heart_rate = models.FloatField("tep (tepy/min)", null=True, blank=True)
+    lactate = models.FloatField("laktát (mmol/l)", null=True, blank=True)
+    smo2 = models.FloatField("okysličení svalu SmO2 (%)", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "stupeň testu"
+        verbose_name_plural = "stupně testu"
+        ordering = ["number"]
+        constraints = [
+            models.UniqueConstraint(fields=["protocol_run", "number"], name="uniq_stage_number"),
+        ]
+
+    def __str__(self):
+        return f"{self.protocol_run} – stupeň {self.number}"
+
+
 class RawFile(TimeStampedModel):
     """
     Originální export z přístroje. Nikdy se nepřepisuje ani nemaže –

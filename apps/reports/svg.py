@@ -555,6 +555,87 @@ def noise_svg(delta: float, mdc: float, *, verdict_kind: str, unit: str = "",
     return _svg(width, height, parts, label="Změna proti chybě měření")
 
 
+def lactate_svg(chart: dict) -> str:
+    """
+    Laktátová křivka stupňovaného testu: laktát na stupních (body spojené čarou), u metody
+    Dmax proložená křivka (čárkovaně), svislé čáry prahů (LT plně, VT čárkovaně) a v pozadí
+    tréninkové zóny (pásma podle zatížení, číslo zóny nahoře). ``chart`` skládá
+    reports/zones_report.py: stupne [(zatížení, laktát)], krivka, prahy, pasma, jednotka.
+    """
+    width, height = 680, 270
+    left, right, top, bottom = 46, 18, 30, 44
+    plot_w, plot_h = width - left - right, height - top - bottom
+    points = chart["stupne"]
+    unit, decimals = chart["jednotka"], chart["desetinna"]
+    loads = [x for x, _ in points] + [p["zatizeni"] for p in chart["prahy"]]
+    span = (max(loads) - min(loads)) or 1.0
+    x_low, x_high = min(loads) - span * 0.04, max(loads) + span * 0.04
+    lactates = [y for _, y in points] + [y for _, y in chart.get("krivka") or []]
+    y_low, y_high = 0.0, max(max(lactates) * 1.1, 4.5)
+
+    def x(value):
+        return left + (value - x_low) / (x_high - x_low) * plot_w
+
+    def y(value):
+        return top + (y_high - value) / (y_high - y_low) * plot_h
+
+    parts = [f'<rect x="0" y="0" width="{width}" height="{height}" fill="{C["surface"]}"/>']
+    # zóny v pozadí: střídavě pásmo a podklad, číslo zóny nahoře
+    for low, high, number in chart.get("pasma") or []:
+        start = x(max(low if low is not None else x_low, x_low))
+        end = x(min(high if high is not None else x_high, x_high))
+        if end <= start:
+            continue
+        if number % 2:
+            parts.append(f'<rect x="{start:.1f}" y="{top}" width="{end - start:.1f}" '
+                         f'height="{plot_h}" fill="{C["band"]}"/>')
+        parts.append(_text((start + end) / 2, top - 8, f"zóna {number}", size=10,
+                           anchor="middle", color=C["text_secondary"]))
+    # mřížka a osa y (laktát)
+    for t in [t for t in nice_ticks(y_low, y_high) if y_low <= t <= y_high]:
+        parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(t):.1f}" y2="{y(t):.1f}" '
+                     f'stroke="{C["grid"]}" stroke-width="1"/>')
+        parts.append(_text(left - 6, y(t) + 4, cz(t, _tick_decimals([t])), size=10,
+                           anchor="end"))
+    parts.append(_text(left - 38, top - 8, "laktát (mmol/l)", size=10))
+    # osa x (zatížení)
+    parts.append(f'<line x1="{left}" x2="{width - right}" y1="{top + plot_h}" '
+                 f'y2="{top + plot_h}" stroke="{C["axis"]}" stroke-width="1"/>')
+    x_ticks = [t for t in nice_ticks(x_low, x_high, 6) if x_low <= t <= x_high]
+    for t in x_ticks:
+        parts.append(_text(x(t), top + plot_h + 15, cz(t, _tick_decimals(x_ticks)), size=10,
+                           anchor="middle"))
+    parts.append(_text(width - right, height - 6, f"{chart['nazev_zatizeni']} ({unit})",
+                       size=10, anchor="end"))
+    # prahy: laktátové plnou čarou, ventilační čárkovaně; popisky střídavě, ať se nepřekryjí
+    for index, mark in enumerate(sorted(chart["prahy"], key=lambda p: p["zatizeni"])):
+        cx = x(mark["zatizeni"])
+        lactate = mark["typ"] == "lt"
+        color = C["series_2"] if lactate else C["text_secondary"]
+        dash = "" if lactate else ' stroke-dasharray="5 3"'
+        parts.append(f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{top}" y2="{top + plot_h}" '
+                     f'stroke="{color}" stroke-width="1.5"{dash}/>')
+        parts.append(_text(cx + 3, top + 12 + (index % 2) * 13,
+                           f"{mark['nazev']} {cz(mark['zatizeni'], decimals)}", size=10,
+                           color=color, weight="600"))
+    # proložená křivka (Dmax) a laktát na stupních
+    if chart.get("krivka"):
+        path = " ".join(f"{'M' if i == 0 else 'L'}{x(a):.1f},{y(b):.1f}"
+                        for i, (a, b) in enumerate(chart["krivka"]))
+        parts.append(f'<path d="{path}" fill="none" stroke="{C["series_1"]}" stroke-width="1.2" '
+                     f'stroke-dasharray="4 3"/>')
+    path = " ".join(f"{'M' if i == 0 else 'L'}{x(a):.1f},{y(b):.1f}"
+                    for i, (a, b) in enumerate(points))
+    parts.append(f'<path d="{path}" fill="none" stroke="{C["series_1"]}" stroke-width="2" '
+                 f'stroke-linejoin="round"/>')
+    for a, b in points:
+        parts.append(f'<circle cx="{x(a):.1f}" cy="{y(b):.1f}" r="4" fill="{C["series_1"]}" '
+                     f'stroke="{C["surface"]}" stroke-width="2"><title>'
+                     f'{escape(cz(a, decimals))} {escape(unit)}: {escape(cz(b, 1))} mmol/l'
+                     f'</title></circle>')
+    return _svg(width, height, parts, label="Laktátová křivka a tréninkové zóny")
+
+
 def _svg(width, height, parts, *, label) -> str:
     return mark_safe(
         f'<svg viewBox="0 0 {width} {height}" width="100%" role="img" '

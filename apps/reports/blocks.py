@@ -172,6 +172,15 @@ register(BlockType(
              Option("co_znamenaji", "Co ukazatele znamenají (věty z Popisů pro klienta)"),
              Option("vysvetlivky", "Vysvětlivky k tabulkám (MDC, SWC, norma)"))))
 register(BlockType(
+    "zony", "Tréninkové zóny", "Výsledky",
+    "Prahy ze zátěžového testu (ventilační VT1 a VT2, laktátové LT1 a LT2) a tréninkové zóny "
+    "v tepu a výkonu nebo rychlosti; u laktátu graf laktátové křivky. Jen u testů se zónami "
+    "(Metodika testování → Testy → Tréninkové zóny).",
+    _t("zony"), mandatory=WITH_REASON, new=True,
+    options=(Option("prahy", "Tabulka prahů"),
+             Option("graf", "Graf laktátové křivky"),
+             Option("k_cemu", "K čemu zóny slouží (věty u zón)"))))
+register(BlockType(
     "vyvoj", "Vývoj v čase", "Vývoj",
     "Srovnání s výchozím měřením, se začátkem sezóny, s osobním maximem a za 12 měsíců; "
     "cíle a grafy vývoje.",
@@ -362,7 +371,7 @@ CAPTIONS = {"profil": "popisek", "vyvoj": "popisek", "postava": "popisek", "skup
 
 # Výchozí skladba = dosavadní pevná podoba zprávy z testovacího dne.
 DEFAULTS = {
-    TESTING: ("hlavicka", "produkty", "souhrn", "naroky", "vysledky", "vyvoj", "postava",
+    TESTING: ("hlavicka", "produkty", "souhrn", "naroky", "vysledky", "zony", "vyvoj", "postava",
               "nalezy", "souvislosti", "doporuceni", "genetika", "citace", "dolozka"),
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
@@ -394,6 +403,7 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
         ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
         ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
             "hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky",
+            ("zony", {"prahy": False}),
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
             ("vysledky", {"jen_klicove": True, "vysvetlivky": False}),
             ("postava", {"asymetrie_tabulka": False}),
@@ -402,13 +412,13 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
             "qr", "citace", "dolozka")),
         ("trener", "Pro trenéra – výsledky, vývoj a co s tím", _preset(
             "hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky", "pripravenost",
-            "vysledky",
+            "vysledky", "zony",
             "vyvoj", "postava", "skupina", "nalezy", "souvislosti", "doporuceni", "akcni_plan",
             "qr",
             "citace", "dolozka")),
         ("lekar", "Pro lékaře / fyzioterapeuta – nálezy a podrobnosti", _preset(
             "hlavicka", "produkty", "souhrn", "nalezy", "souvislosti", "doporuceni", "naroky",
-            ("vysledky", {"co_znamenaji": False}), "kvalita",
+            ("vysledky", {"co_znamenaji": False}), ("zony", {"k_cemu": False}), "kvalita",
             "vyvoj", "postava", "pripravenost", "genetika", "citace", "dolozka")),
     ]
 
@@ -605,6 +615,8 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("connections"))
     if key == "naroky":
         return bool(context.get("sport_profile"))
+    if key == "zony":
+        return bool(context.get("zony"))
     if key == "doporuceni":
         return bool(context.get("recommendations"))
     if key == "genetika":
@@ -632,7 +644,7 @@ def needs_reason(entry: dict, context: dict) -> bool:
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
 SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava",
-                   "naroky"}
+                   "naroky", "zony"}
 
 
 def _data_functions() -> dict:
@@ -644,7 +656,8 @@ def _data_functions() -> dict:
             "akcni_plan": block_data.action_plan, "jak_test_probiha": block_data.test_descriptions,
             "qr": block_data.qr, "text": block_data.free_text,
             "tym_rozlozeni": block_data.team_distribution,
-            "naroky": block_data.sport_demands, "produkty": block_data.products}
+            "naroky": block_data.sport_demands, "produkty": block_data.products,
+            "zony": block_data.zones}
 
 
 # proč nový blok v této zprávě nemá obsah – do skladatele
@@ -665,6 +678,8 @@ EMPTY_NOTES = {
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
     "naroky": "Sport nebo zaměření sportovce nemá platné nároky sportu (Metodika testování → "
               "Nároky sportu).",
+    "zony": "Den nemá test s tréninkovými zónami, nebo test zatím nemá prahy ani stupně "
+            "(Metodika testování → Testy → test → Tréninkové zóny).",
     "souvislosti": "U tohoto dne nesedí žádné pravidlo, které spojuje víc metodik (souvislost "
                    "s genetikou jen ve zprávě pro sportovce nebo lékaře s vydanou genetickou "
                    "zprávou a souhlasem).",
@@ -768,7 +783,7 @@ def reasons_error(missing: list[dict]) -> str:
 # přijdou na konec (před citace a doložku) a metodik je posune šipkami, kam potřebuje.
 NATURAL_ORDER = {
     TESTING: ("hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky",
-              "pripravenost", "vysledky", "kvalita", "vyvoj", "postava", "skupina", "nalezy",
+              "pripravenost", "vysledky", "kvalita", "zony", "vyvoj", "postava", "skupina", "nalezy",
               "souvislosti", "doporuceni", "akcni_plan", "genetika", "jak_test_probiha", "qr",
               "citace", "dolozka"),
     PERIOD: ("obdobi_hlavicka", "hlavni_zpravy", "souhrn", "obdobi_prehled", "obdobi_hodnoty",
@@ -874,6 +889,8 @@ def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) ->
         drop("souvislosti")
     if "naroky" not in on:
         drop("profil_sportu")
+    if "zony" not in on:
+        drop("treninkove_zony")
     plan = on.get("akcni_plan")
     if "doporuceni" not in on:
         drop("doporuceni_z_pravidel", "doporuceni_z_minula")
@@ -951,6 +968,9 @@ def facts_signature(composition, kind: str = TESTING) -> str:
     # nároky sportu stejně: otisk mění jen skrytí bloku
     if kind == TESTING and "naroky" not in on:
         extra.append("bez_naroku")
+    # tréninkové zóny stejně (povinný blok – starší koncepty ho mají zapnutý)
+    if kind == TESTING and "zony" not in on:
+        extra.append("bez_zon")
     raw = json.dumps([kept, extra], ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
