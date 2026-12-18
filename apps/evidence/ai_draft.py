@@ -128,7 +128,10 @@ doporučují“.
 studie nevyhodnocuje jako výsledek.
 7. Věty v "citace" u "prahy", "poznatky", "spolehlivost", "referencni_hodnoty" \
 a "zduvodneni" opiš z textu přesně, v jazyce článku – aplikace je v textu vyhledá \
-a položku bez nalezené věty (nebo bez čísla ve větě) zahodí."""
+a položku bez nalezené věty (nebo bez čísla ve větě) zahodí.
+8. Tabulka může být v textu zapsaná po řádcích se svislými čarami („| Jump height \
+(cm) | 34.2 | 4.1 |“; první řádek je záhlaví sloupců). Hodnotu přiřaď podle záhlaví \
+sloupce a jako "citace" opiš celý řádek tabulky."""
 
 
 def prompt(*, biblio: bool = False, abstract: bool = False) -> str:
@@ -212,17 +215,18 @@ def pdf_text(file) -> str:
     return read_pdf(file).text
 
 
-REFERENCES = re.compile(r"\n\s*(References|REFERENCES|Bibliography|Literature cited|Literatura|"
-                        r"Seznam literatury)\s*\n")
+# Nadpis seznamu literatury – i jako nadpis v markdownu („## 7. References“ z Doclingu).
+REFERENCES = re.compile(r"\n\s*(?:#{1,6}\s*)?\**(?:\d{1,2}\.?\s+)?(References|REFERENCES|"
+                        r"Bibliography|Literature cited|Literatura|Seznam literatury)\**\s*\n")
 
 
 # Závěrečné části článku, které o výsledcích nic neříkají (hlavně u MDPI,
 # Frontiers…): příspěvky autorů, financování, etika, dostupnost dat, střet zájmů.
 BACK_MATTER = re.compile(
-    r"\n\s*(Author Contributions|Funding|Institutional Review Board Statement|"
+    r"\n\s*(?:#{1,6}\s*)?\**(Author Contributions|Funding|Institutional Review Board Statement|"
     r"Informed Consent Statement|Data Availability Statement|Acknowledge?ments?|"
     r"Conflicts? of Interest|Declaration of Competing Interest|Abbreviations|"
-    r"Supplementary Materials|Publisher.s Note)\s*[:.\n]", re.IGNORECASE)
+    r"Supplementary Materials|Publisher.s Note)\**\s*[:.\n]", re.IGNORECASE)
 
 
 def clean_text(text: str) -> str:
@@ -249,7 +253,13 @@ MIN_PDF_TEXT = 500       # kratší text z PDF = sken bez textové vrstvy (nebo 
 
 
 def pdf_source(article, uploaded=None) -> PdfContent | None:
-    """Obsah PDF článku s textem: nahrané PDF → uložené PDF; None, když žádné nemá text."""
+    """
+    Obsah PDF článku s textem: nahrané PDF → uložené PDF; None, když žádné nemá text.
+    U uloženého PDF platí text, který aplikace přečetla a uložila při zpracování
+    (Docling: tabulky, sken – pdf_reader), když k tomuto PDF patří.
+    """
+    from . import pdf_reader
+
     for file in (uploaded, article.pdf or None):
         if file is None:
             continue
@@ -257,6 +267,8 @@ def pdf_source(article, uploaded=None) -> PdfContent | None:
             file.open("rb")
         try:
             content = read_pdf(file)
+            if file is article.pdf and pdf_reader.stored(article, file) is not None:
+                content.text = article.pdf_text
         finally:
             if file is article.pdf:
                 file.close()
@@ -283,6 +295,7 @@ def source_for(article, uploaded=None, *, abstract_only=False) -> tuple[str, str
 # Zpracování: krok 1 čte článek, krok 2 ho porovná s katalogem
 # ---------------------------------------------------------------------------
 
+PART_PDF = "pdf"          # Article.ai_writing_part: aplikace čte PDF Doclingem (tabulky, sken)
 PART_READING = "cteni"    # Article.ai_writing_part: AI čte článek (krok 1 ze 2)
 PART_CATALOG = "katalog"  # AI porovnává článek s katalogem pracoviště (krok 2 ze 2)
 PART_TOPICS = "temata"    # klíč návrhu ukazatelů, testů a pravidel v Article.ai_draft
@@ -307,11 +320,13 @@ def _store_failure(article_pk: int, message: str, model: str) -> None:
 
 
 def start(article, *, model: str | None, text: str, source: str, organization=None,
-          first: str = "") -> None:
+          first: str = "", read_pdf: bool = False) -> None:
     """
     Zahájí zpracování článku – na pozadí, bez LLM_BACKGROUND (testy) hned.
     ``first`` = surový text prvních stran PDF, když článku chybějí údaje (název,
     autoři, zdroj, rok): AI je při čtení vypíše a aplikace je ověří.
+    ``read_pdf`` = nejdřív přečíst uložené PDF Doclingem (tabulky, sken; pdf_reader.pending)
+    – je to pomalé, proto až na pozadí. ``text`` pak slouží, jen když Docling selže.
     """
     from apps.reports import llm
     from apps.reports.ai_models import default_model
@@ -323,11 +338,12 @@ def start(article, *, model: str | None, text: str, source: str, organization=No
     model = model or default_model()
     Article.objects.filter(pk=article.pk).update(
         ai_writing_model=model, ai_writing_started_at=timezone.now(),
-        ai_writing_part=PART_READING)
+        ai_writing_part=PART_PDF if read_pdf else PART_READING)
     organization_id = getattr(organization, "pk", None)
 
     def job():
-        return process(article.pk, model, text, source, organization_id, first=first)
+        return process(article.pk, model, text, source, organization_id, first=first,
+                       read_pdf=read_pdf)
 
     if not settings.LLM_BACKGROUND:
         job()
@@ -349,11 +365,21 @@ def start(article, *, model: str | None, text: str, source: str, organization=No
 
 
 def process(article_pk: int, model: str, text: str, source: str,
-            organization_id: int | None = None, *, first: str = "") -> dict:
+            organization_id: int | None = None, *, first: str = "",
+            read_pdf: bool = False) -> dict:
     """
     Celé zpracování. Výsledek kroku 1 se uloží hned – když krok 2 selže nebo se
-    nedokončí, nepřijde se o něj.
+    nedokončí, nepřijde se o něj. S ``read_pdf`` nejdřív Docling přečte uložené PDF.
     """
+    if read_pdf:
+        text, source, first = _read_stored_pdf(article_pk, text, source, first)
+        if not text:
+            failed = {"chyba": "PDF nejde přečíst ani pomocí OCR a článek nemá abstrakt – "
+                               "vložte abstrakt, nebo nahrajte PDF s textem.", "model": model}
+            Article.objects.filter(pk=article_pk).update(
+                ai_draft=failed, ai_writing_started_at=None, ai_writing_part="")
+            return failed
+        Article.objects.filter(pk=article_pk).update(ai_writing_part=PART_READING)
     draft = write(article_pk, model, text, source, first=first)
     if "chyba" in draft:
         Article.objects.filter(pk=article_pk).update(
@@ -376,6 +402,33 @@ def process(article_pk: int, model: str, text: str, source: str,
     Article.objects.filter(pk=article_pk).update(
         ai_draft=draft, ai_writing_started_at=None, ai_writing_part="")
     return draft
+
+
+def _read_stored_pdf(article_pk: int, text: str, source: str,
+                     first: str) -> tuple[str, str, str]:
+    """
+    Docling přečte uložené PDF (text se u článku uloží). U skenu, kterému chybějí údaje,
+    dá i začátek textu (první strany), ze kterého je AI vypíše. Když ani tak text není,
+    zbude abstrakt; prázdný text = nemá z čeho číst.
+    """
+    from . import pdf_article, pdf_reader
+
+    article = Article.objects.get(pk=article_pk)
+    if not article.pdf:                       # PDF mezitím smazané – zbývá, co už je
+        return text, source, first
+    try:
+        reading = pdf_reader.read_article(article)
+    except (OSError, ValueError):             # soubor zmizel z disku
+        return text, source, first
+    if not first and reading.first and pdf_article.missing_biblio(article):
+        first = reading.first
+    if len(reading.text) > MIN_PDF_TEXT:
+        return reading.text, SOURCE_PDF, first
+    if len(text) > MIN_PDF_TEXT:
+        return text, source, first
+    if article.abstract.strip():
+        return article.abstract.strip(), SOURCE_ABSTRACT, first
+    return "", source, first
 
 
 def _header(article, draft: dict | None = None) -> str:
@@ -892,7 +945,12 @@ def clear_stalled(article) -> bool:
 
     if not article.ai_writing:
         return False
-    limit = timedelta(seconds=STALL_FACTOR * timeout_for(article.ai_writing_model) + 60)
+    from . import pdf_reader
+
+    # čtení PDF Doclingem (DOCLING_TIMEOUT) se počítá navíc k dotazům na model
+    reading = settings.DOCLING_TIMEOUT if pdf_reader.enabled() else 0
+    limit = timedelta(seconds=STALL_FACTOR * timeout_for(article.ai_writing_model) + 60
+                      + reading)
     if timezone.now() - article.ai_writing_started_at < limit:
         return False
     _store_failure(article.pk, "Zpracování se nedokončilo (aplikace se mezitím restartovala "

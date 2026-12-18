@@ -43,6 +43,8 @@ ftvs-verze-*.zip
 
 # modely řeči pro hlas asistentky (stahuje je manage.py pripravit_hlas; stovky MB)
 /hlas/
+# modely Doclingu pro čtení PDF článků (stahuje je manage.py pripravit_cteni_pdf; stovky MB)
+/docling-modely/
 
 # balíčky pro server bez internetu (deploy/offline/)
 /dist/

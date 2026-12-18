@@ -11,7 +11,15 @@ from django.views.decorators.http import require_POST
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
-from . import ai_draft, insights, justification_views, lookup, norm_views, pdf_article
+from . import (
+    ai_draft,
+    insights,
+    justification_views,
+    lookup,
+    norm_views,
+    pdf_article,
+    pdf_reader,
+)
 from .forms import ArticleForm
 from .models import Article
 
@@ -219,11 +227,22 @@ def _form_page(request, form, article=None, found=None, filled=None, topics=None
         "llm_enabled": llm.is_enabled(),
         "model_choices": ai_models.choices() if llm.is_enabled() else [],
         "max_pdf_mb": ai_draft.MAX_PDF_MB,
+        # jak se uložené PDF četlo (Docling: tabulky, sken) a zda Docling čte
+        "pdf_read": (pdf_reader.label(pdf_reader.stored(article))
+                     if saved and article.pdf else ""),
+        "docling_on": pdf_reader.enabled(),
         # normy z článku: hodnoty skupin z textu a tabulek (AI), odečet z grafu
         **(norm_views.context(request, article) if saved else {}),
         # zdůvodnění metodiky: proč test, jak se měří, jak přesně měří (u testu v Metodice)
         **(justification_views.context(request, article) if saved else {}),
     })
+
+
+# hláška po spuštění a krok zpracování (stav, který se obnovuje každých pár sekund)
+READS_DOCLING = "Aplikace nejdřív přečte PDF i s tabulkami (Docling), pak ho AI zpracuje"
+STEPS = {ai_draft.PART_PDF: "čte PDF i s tabulkami (Docling) – může trvat i pár minut",
+         ai_draft.PART_READING: "čte článek (krok 1 ze 2)",
+         ai_draft.PART_CATALOG: "porovnává s katalogem (krok 2 ze 2)"}
 
 
 def _model(request):
@@ -265,6 +284,9 @@ def _save(request, form, *, created: bool):
         return redirect("article_list")
     try:
         abstract_only = bool(request.POST.get("jen_abstrakt"))
+        # Docling (tabulky, sken) čte uložené PDF na pozadí – nahrané PDF jen, když se uložilo
+        docling = (not abstract_only and (upload is None or bool(request.POST.get("ulozit_pdf")))
+                   and pdf_reader.pending(article))
         content = None if abstract_only else ai_draft.pdf_source(article, upload)
         first, note = "", ""
         if content is not None:
@@ -273,16 +295,19 @@ def _save(request, form, *, created: bool):
             first, note = done["first"], done["note"]
             article.save()
             text, source = content.text, ai_draft.SOURCE_PDF
+        elif docling:
+            text, source = "", ai_draft.SOURCE_PDF      # sken: přečte ho Docling (OCR)
         else:
             text, source = ai_draft.source_for(article, upload, abstract_only=abstract_only)
         ai_draft.start(article, model=_model(request), text=text, source=source,
-                       organization=request.user.organization, first=first)
+                       organization=request.user.organization, first=first, read_pdf=docling)
     except ai_draft.DraftError as exc:
         messages.error(request, f"Článek uložen, ale AI ho teď zpracovat nemůže: {exc}")
     else:
+        reads = ("abstrakt" if source == ai_draft.SOURCE_ABSTRACT else "celý text článku")
         messages.info(request, " ".join(filter(None, [
             "Článek uložen.", note,
-            "AI čte " + ("abstrakt" if source == ai_draft.SOURCE_ABSTRACT else "celý text článku")
+            (READS_DOCLING if docling else f"AI čte {reads}")
             + " a pak ho porovná s katalogem pracoviště."])))
     return redirect("article_edit", article.pk)
 
@@ -309,9 +334,13 @@ def article_from_pdf(request):
     except ai_draft.DraftError as exc:
         messages.error(request, str(exc))
         return redirect("article_new")
-    if len(content.text) <= ai_draft.MIN_PDF_TEXT:
-        messages.error(request, "PDF neobsahuje text (asi je to sken) – aplikace ho nepřečte. "
-                                "Najděte článek podle DOI, nebo údaje vyplňte ručně.")
+    scan = len(content.text) <= ai_draft.MIN_PDF_TEXT
+    if scan and not (pdf_reader.enabled() and request.POST.get("ulozit_pdf")
+                     and llm.is_enabled()):
+        messages.error(request, "PDF neobsahuje text (asi je to sken) – aplikace ho nepřečte"
+                       + (". Sken přečte Docling, když PDF uložíte (zaškrtněte Uložit PDF)"
+                          if pdf_reader.enabled() else "")
+                       + ". Najděte článek podle DOI, nebo údaje vyplňte ručně.")
         return redirect("article_new")
     doi, sure = pdf_article.find_doi(content.meta, content.first)
     existing = Article.objects.filter(doi__iexact=doi).first() if doi else None
@@ -349,15 +378,17 @@ def article_from_pdf(request):
         messages.success(request, f"{note} AI není zapnutá – hlavní zjištění a témata "
                                   "doplňte ručně.")
         return redirect("article_edit", article.pk)
+    docling = pdf_reader.pending(article)        # jen uložené PDF (sken jinak nejde)
     try:
         ai_draft.start(article, model=_model(request), text=content.text,
                        source=ai_draft.SOURCE_PDF, organization=request.user.organization,
-                       first="" if found else content.first)
+                       first="" if found else content.first, read_pdf=docling)
     except ai_draft.DraftError as exc:
         messages.error(request, f"{note} AI ho teď zpracovat nemůže: {exc}")
     else:
-        messages.info(request, f"{note} AI čte celý text článku a pak ho porovná s katalogem "
-                               "pracoviště.")
+        messages.info(request, f"{note} " + (READS_DOCLING if docling else
+                                             "AI čte celý text článku")
+                      + " a pak ho porovná s katalogem pracoviště.")
     return redirect("article_edit", article.pk)
 
 
@@ -443,8 +474,7 @@ def article_ai_state(request, pk):
         response["HX-Refresh"] = "true"
         return response
     seconds = int((timezone.now() - article.ai_writing_started_at).total_seconds())
-    step = ("porovnává s katalogem (krok 2 ze 2)"
-            if article.ai_writing_part == ai_draft.PART_CATALOG else "čte článek (krok 1 ze 2)")
+    step = STEPS.get(article.ai_writing_part, STEPS[ai_draft.PART_READING])
     return HttpResponse(f"{step} · {seconds // 60} min {seconds % 60:02d} s")
 
 

@@ -240,6 +240,16 @@ WHISPER_MODEL = env("WHISPER_MODEL", default="small").strip().strip("\"'")
 WHISPER_THREADS = env.int("WHISPER_THREADS", default=0)       # 0 = polovina jader, nejvýš 4
 PIPER_VOICE = env("PIPER_VOICE", default="cs_CZ-jirka-medium").strip().strip("\"'")
 
+# Čtení PDF článků pro AI (docs/clanky.md, část Čtení PDF).
+#   PDF_READER – pypdf (výchozí: rychlé, ale tabulku rozsype do řady čísel a sken nepřečte)
+#                | docling (IBM: tabulky zachová a sken přečte; pomalejší – čte na pozadí
+#                a přečtený text se u článku uloží)
+# Docling není v základní instalaci: knihovny nainstaluje zapnout-cteni-pdf.bat, modely
+# stáhne do DOCLING_DIR, vyzkouší je a čtení zapne „manage.py pripravit_cteni_pdf“.
+PDF_READER = env("PDF_READER", default="pypdf").strip().strip("\"'").lower()
+DOCLING_DIR = env("DOCLING_DIR", default=str(BASE_DIR / "docling-modely")).strip().strip("\"'")
+DOCLING_TIMEOUT = env.int("DOCLING_TIMEOUT", default=600)      # nejdéle na jeden článek (s)
+
 # E-maily (potvrzení objednávky, schválení). Bez EMAIL_HOST se nic
 # neodesílá, zprávy se jen vypíšou do logu – objednávky fungují i tak.
 EMAIL_HOST = env("EMAIL_HOST", default="")

@@ -100,6 +100,11 @@ class Article(TimeStampedModel):
     # PDF článku jen pro interní potřebu laboratoře (a pro AI návrh). Ukládá
     # se jen na přání – licence článků jeho sdílení často nedovolují.
     pdf = models.FileField("PDF článku", upload_to=pdf_path, max_length=255, blank=True)
+    # Text uloženého PDF, jak ho přečetl Docling (tabulky, sken) při zpracování AI – AI
+    # i kontrola vět pak čtou totéž a pomalé čtení proběhne jednou (pdf_reader). Platí jen
+    # pro PDF se stejným otiskem; s katalogem se nepřenáší (patří k PDF, které se nepřenáší).
+    pdf_text = models.TextField("přečtený text PDF", blank=True)
+    pdf_cteni = models.JSONField("jak se PDF četlo", null=True, blank=True)
 
     # Návrh hlavního zjištění, omezení a populace od jazykového modelu.
     # Do polí článku se dostane až tím, že ho kurátor zkontroluje a uloží –

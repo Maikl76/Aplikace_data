@@ -111,8 +111,9 @@ zpracovat pomocí AI** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
 - **Identifikace** (krok 1 u článku): název, rok a DOI nebo PMID; článek
   bez DOI identifikují autoři, časopis či sborník a rok.
 - **Co odchází ven:** do PubMedu a Crossrefu nanejvýš DOI, text PDF ne.
-  Sken bez textové vrstvy přečíst nejde. Bez zapnutého jazykového modelu
-  jde z PDF založit jen článek, který má DOI.
+  Sken bez textové vrstvy přečte jen Docling (níže, *Čtení PDF*) – a jen
+  když se PDF uloží. Bez zapnutého jazykového modelu jde z PDF založit jen
+  článek, který má DOI.
 
 ### Zpracování pomocí AI (jedno tlačítko)
 
@@ -138,7 +139,8 @@ výsledek kroku 1 zůstane a stránka napíše proč.
 - **Z čeho:** z nahraného PDF (celý text včetně kapitoly o omezeních –
   nejlepší výsledek), jinak z PDF uloženého u článku, jinak z abstraktu.
   Text z PDF vytáhne aplikace sama, bez internetu; seznam literatury
-  modelu neposílá. Sken bez textové vrstvy přečíst nejde.
+  modelu neposílá. Jak se PDF čte (a co s tabulkami a skenem), je níže
+  v *Čtení PDF*.
 - **Uložení PDF** je volitelné (zaškrtávátko) a jen pro interní potřebu –
   licence článků sdílení často nedovolují. Uložené PDF otevře jen
   přihlášený uživatel; s katalogem se nepřenáší.
@@ -161,6 +163,56 @@ výsledek kroku 1 zůstane a stránka napíše proč.
   u měřené veličiny se ukáže, jen když v textu doslova stojí.
 - Věk od–do model vyplní jen tehdy, když ho článek uvádí jako rozpětí;
   u průměru ± SD ho nechá prázdný.
+
+### Čtení PDF (Docling)
+
+Text z PDF čte aplikace sama, v tomto počítači (`apps/evidence/pdf_reader.py`):
+
+- **Jednoduše (pypdf)** – výchozí a všude po ruce. Rychle přečte textovou
+  vrstvu, ale **tabulku rozsype do řady čísel** (AI pak odhaduje, které číslo
+  patří do kterého sloupce) a **sken** bez textové vrstvy nepřečte.
+- **Docling** (IBM, licence MIT) – rozpozná rozvržení stránky a tabulky:
+  **tabulka zůstane tabulkou** (pro AI po řádcích se svislými čarami
+  `| Jump height (cm) | 34.2 ± 4.1 | 27.5 ± 3.6 |` a se záhlavím sloupců)
+  a **sken přečte pomocí OCR**. Normy, MDC a spolehlivost se berou hlavně
+  z tabulek, proto je s Doclingem přesnější i kontrola vět: řádek tabulky
+  jako „citace“ se v textu najde.
+
+Docling je pomalejší (desítky sekund na článek, sken déle), proto čte
+**jen uložené PDF a jen na pozadí** při *Uložit a zpracovat pomocí AI*
+(stav *čte PDF i s tabulkami (Docling)*). Přečtený text se uloží u článku
+(`Article.pdf_text`, jak se četlo v `Article.pdf_cteni`) – AI i pozdější
+kontrola vět (pravidla, poznatky, zdůvodnění, normy) pak čtou **totéž**
+a pomalé čtení proběhne jednou. Text patří k PDF se stejným **otiskem**:
+nové PDF se čte znovu. U uloženého PDF stránka článku ukáže *Přečteno:
+Docling – tabulky zachované, tabulek 3, stran 12* (nebo *jednoduše (pypdf)*
+s důvodem). S katalogem se přečtený text nepřenáší – patří k PDF.
+
+Když Docling **selže** (chybí model, nedočte v čase `DOCLING_TIMEOUT`,
+přečte výrazně méně textu než pypdf), použije se text pypdf a stránka řekne
+proč; příští zpracování to Doclingem zkusí znovu. Kvůli Doclingu aplikace
+nikdy nepřestane fungovat.
+
+**Zapnutí na počítači laboratoře:** jednou spusťte `zapnout-cteni-pdf.bat`
+(potřebuje internet; knihovny a modely mají dohromady asi 1–2 GB).
+Nainstaluje knihovny (`requirements/docling.txt`), příkazem
+`manage.py pripravit_cteni_pdf --zapnout` stáhne modely (rozvržení,
+tabulky, OCR) do `docling-modely/` vedle aplikace (není v gitu), vyzkouší
+čtení **bez internetu** – na prvním uloženém PDF z knihovny, jinak na
+ukázkovém PDF s tabulkou – a teprve po úspěšné zkoušce zapíše do `.env`
+`PDF_READER=docling`. Platí po novém spuštění aplikace. Vlastní článek
+vyzkoušíte `python manage.py pripravit_cteni_pdf --jen-zkouska --soubor
+cesta\clanek.pdf` – vypíše, kolik tabulek Docling našel, jak dlouho četl
+a začátek první tabulky.
+
+| Nastavení (.env) | Význam |
+|---|---|
+| `PDF_READER` | `pypdf` (výchozí) nebo `docling` |
+| `DOCLING_DIR` | kde jsou modely (výchozí `docling-modely/` vedle aplikace) |
+| `DOCLING_TIMEOUT` | nejdéle na jeden článek v sekundách (výchozí 600) |
+
+Na PythonAnywhere Docling není (knihovny strojového učení jsou na něj příliš
+velké) – čte se jednoduše.
 
 ### Ukazatele, které v katalogu nejsou
 

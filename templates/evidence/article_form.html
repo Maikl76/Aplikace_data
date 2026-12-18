@@ -41,6 +41,7 @@
       </div>
       <label class="flex items-start gap-2 text-sm mt-2"><input type="checkbox" name="ulozit_pdf" value="1" class="mt-1">
         <span>Uložit PDF v aplikaci <span class="text-xs text-muted">(jen pro interní potřebu laboratoře – licence článků sdílení často nedovolují)</span></span></label>
+      {% if docling_on %}<p class="text-xs text-muted mt-1" data-docling-zapnuty>Uložené PDF přečte Docling – tabulky zůstanou tabulkami a přečte i naskenovaný článek.</p>{% endif %}
       {% if not llm_enabled %}<p class="text-xs mt-2" style="color: var(--warn)">Jazykový model není zapnutý – článek bez DOI v PDF z něj aplikace nevyplní.</p>{% endif %}
     </form>
   </section>
@@ -49,7 +50,7 @@
 {% if article.ai_writing %}
   <div class="card p-4 mb-5 max-w-4xl text-sm" style="background: var(--accent-soft)" data-ai-zpracovava>
     AI (model <strong>{{ article.ai_writing_model }}</strong>) zpracovává článek –
-    <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">{% if article.ai_writing_part == "katalog" %}porovnává s katalogem (krok 2 ze 2){% else %}čte článek (krok 1 ze 2){% endif %}</span>.
+    <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">{% if article.ai_writing_part == "katalog" %}porovnává s katalogem (krok 2 ze 2){% elif article.ai_writing_part == "pdf" %}čte PDF i s tabulkami (Docling) – může trvat i pár minut{% else %}čte článek (krok 1 ze 2){% endif %}</span>.
     Výsledek se objeví ve formuláři ke kontrole; stránka se po dokončení obnoví sama, mezitím můžete odejít.
   </div>
 {% endif %}
@@ -128,7 +129,8 @@
       <p class="text-xs text-muted mb-3">AI přečte článek – nahrané PDF (celý text včetně omezení, nejlepší výsledek), jinak uložené PDF,
         jinak abstrakt – a navrhne hlavní zjištění, omezení, úroveň evidence a populaci, u článku bez DOI i chybějící údaje.
         Pak ho porovná s katalogem pracoviště: v kroku <em>Kdy se článek použije</em> zaškrtne ukazatele, testy a pravidla
-        a vypíše ukazatele, které v katalogu chybějí. Celý text dostane jen jednou; zpracuje se v aplikaci, nikam se neposílá.</p>
+        a vypíše ukazatele, které v katalogu chybějí. Celý text dostane jen jednou; zpracuje se v aplikaci, nikam se neposílá.
+        {% if docling_on %}<span data-docling-zapnuty>Uložené PDF nejdřív přečte Docling – tabulky zůstanou tabulkami a přečte i sken (zaškrtněte <em>Uložit PDF</em>).</span>{% endif %}</p>
       <div class="grid sm:grid-cols-2 gap-3">
         <label class="block"><span class="text-xs text-2">PDF článku</span> <span class="text-xs text-muted">– nepovinné, nejvýš {{ max_pdf_mb }} MB</span>
           <input type="file" name="pdf_soubor" accept=".pdf,application/pdf" class="input mt-1"></label>
@@ -138,6 +140,7 @@
           {% if article.pdf %}
             <div>Uložené PDF: <a class="link" href="{% url 'article_pdf' article.pk %}" target="_blank">otevřít</a>
               <label class="inline-flex items-center gap-1 ml-3 text-xs"><input type="checkbox" name="smazat_pdf" value="1"> smazat</label></div>
+            {% if pdf_read %}<div class="text-xs text-muted" data-pdf-cteni>Přečteno: {{ pdf_read }}</div>{% endif %}
           {% endif %}
         </div>
       </div>

@@ -116,7 +116,7 @@ def _meta(content: str = "") -> dict:
 
 def _articles() -> list[dict]:
     return [
-        {**_plain(a, skip={"pdf", "ai_draft", "ai_writing_model",
+        {**_plain(a, skip={"pdf", "pdf_text", "pdf_cteni", "ai_draft", "ai_writing_model",
                            "ai_writing_started_at", "ai_writing_part"}),
          # Témata: ukazatele a testy podle kódu (čísla řádků se mezi databázemi liší).
          "metriky": sorted({m.code for m in a.metrics.all()}),
