@@ -155,6 +155,7 @@ Postup:
 | `protokoly\` | výpisy procesů: `vnitrni.log`, `vnejsi.log`, `udrzba.log`, `stav.json`; `hlidac.log` – kdy hlídač startoval, který proces spadl, jak dopadla denní záloha |
 | `spustit-server.bat`, `zastavit-server.bat`, `stav-serveru.bat` | spuštění v okně, zastavení, co běží |
 | `aktualizovat-server.bat`, `vratit-verzi.bat`, `zalohovat-server.bat` | nová verze z balíčku, návrat, záloha |
+| `zapnout-cteni-pdf.bat`, `cteni-pdf\` | čtení PDF článků Doclingem: balíček se přetáhne jednou, knihovny a modely pak leží v `cteni-pdf\` (níže) |
 | `zapnout-samocinne-spousteni.bat`, `vypnout-samocinne-spousteni.bat` | spouštění po zapnutí počítače (jako správce) |
 
 **Klíče v `server.env` se nikdy nemění a zálohují se zvlášť** – bez nich nejdou přečíst
@@ -218,6 +219,33 @@ opravit novou verzí.
 
 Na serveru se nic neprogramuje ani nezkouší. Nastavení (normy, pravidla, články) se
 upravuje přímo v aplikaci a aktualizace ho nepřepíše.
+
+## Čtení PDF článků (Docling)
+
+PDF článku nečte počítač, ze kterého ho metodik nahrává, ale server – i když metodik
+pracuje z domova přes vnější vchod. Aby AI dostala tabulky z článků správně (normy, MDC,
+spolehlivost) a přečetla i naskenovaný článek, zapíná se na serveru **Docling**
+(docs/clanky.md, *Čtení PDF*). Server knihovny z internetu nestahuje, proto přijde jako
+balíček na flash disku – jednou; verze ho pak nenesou.
+
+1. **Balíček:** na počítači, kde vznikají balíčky verzí (stejná verze Pythonu jako na
+   serveru), spusťte `vytvorit-balicek-cteni-pdf.bat` (nebo `vytvorit-balicek-cteni-pdf.bat E:\`
+   rovnou na flash disk). Nainstaluje tam Docling, stáhne modely (rozvržení stránky,
+   tabulky, OCR), vyzkouší čtení a zabalí knihovny i modely do `ftvs-cteni-pdf-….zip`
+   (asi 1–2 GB). Potřebuje internet.
+2. **Server:** soubor zkopírujte na server a přetáhněte ho na `zapnout-cteni-pdf.bat` ve
+   složce serveru. Rozbalí knihovny a modely do `cteni-pdf\` a ověří každý soubor,
+   nainstaluje Docling do běžící verze (bez internetu), **vyzkouší čtení** na uloženém PDF
+   z knihovny (jinak na ukázkovém s tabulkou) a teprve po úspěšné zkoušce zapíše do
+   `server.env` `PDF_READER=docling` a `DOCLING_DIR=…\cteni-pdf\modely` a server
+   restartuje. Když něco nevyjde, nic se nezapne a server čte PDF jako dřív.
+
+**Aktualizace a návrat:** každá další verze si Docling z `cteni-pdf\` nainstaluje sama, ještě
+než se server zastaví (bez internetu); `vratit-verzi.bat` ho doinstaluje do předchozí verze.
+Když se to nepovede (třeba nová verze aplikace chce novější Docling), aktualizace se kvůli
+tomu nezastaví – vypíše upozornění, články se čtou jednoduše a stačí vytvořit nový balíček
+a přetáhnout ho znovu. **Vypnutí:** v `server.env` `PDF_READER=pypdf`, server zastavit
+a spustit.
 
 ## Aplikace ve vlastním okně
 

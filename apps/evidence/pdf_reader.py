@@ -15,10 +15,12 @@ normy, spolehlivost, poznatky). Text z PDF jde získat dvojím způsobem:
   totéž a pomalé čtení proběhne jednou na PDF. Uložený text patří k PDF se stejným
   otiskem – nové PDF se čte znovu.
 
-Docling není v základní instalaci (knihovny strojového učení, stovky MB): nainstaluje ho
-``zapnout-cteni-pdf.bat``; ``manage.py pripravit_cteni_pdf`` stáhne modely do
-``DOCLING_DIR``, vyzkouší je a čtení zapne. Když Docling zapnutý není, chybí nebo selže,
-čte se jako dřív pypdf – kvůli Doclingu aplikace nikdy nepřestane fungovat.
+Docling není v základní instalaci (knihovny strojového učení, stovky MB). PDF čte počítač,
+na kterém aplikace běží – na serveru ho zapne balíček ``vytvorit-balicek-cteni-pdf.bat`` →
+``zapnout-cteni-pdf.bat`` ve složce serveru (server/sprava.py, docs/server.md), na
+laboratorním počítači ``zapnout-cteni-pdf.bat``; ``manage.py pripravit_cteni_pdf`` stáhne
+modely do ``DOCLING_DIR``, vyzkouší je a čtení zapne. Když Docling zapnutý není, chybí nebo
+selže, čte se jako dřív pypdf – kvůli Doclingu aplikace nikdy nepřestane fungovat.
 """
 
 import hashlib

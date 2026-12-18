@@ -1,5 +1,6 @@
 # Čtení PDF článků Doclingem (volitelné): tabulky zůstanou tabulkami a sken se přečte (OCR).
 # Instaluje ho zapnout-cteni-pdf.bat (python -m pip install -r requirements/docling.txt);
+# na server ho přinese balíček z vytvorit-balicek-cteni-pdf.bat (docs/server.md);
 # bez něj aplikace čte PDF jako dřív (pypdf). Viz docs/clanky.md, část Čtení PDF.
 # Je velký: knihovny strojového učení (PyTorch) mají stovky MB. Modely (rozvržení stránky,
 # tabulky, OCR) stáhne „manage.py pripravit_cteni_pdf“ do složky docling-modely/ (není v gitu).

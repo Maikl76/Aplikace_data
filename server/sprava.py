@@ -7,6 +7,7 @@ Správa serveru v laboratoři (docs/server.md). Jeden počítač, na něm všech
     python sprava.py stav                co běží, která verze, zda vchody odpovídají
     python sprava.py aktualizovat X.zip  nová verze z balíčku (flash disk); při chybě se vrátí
     python sprava.py zpet                návrat k předchozí verzi
+    python sprava.py cteni-pdf X.zip     čtení PDF článků Doclingem (balíček ftvs-cteni-pdf)
     python sprava.py zaloha              záloha databáze a nastavení
     python sprava.py sluzba zapnout      samočinné spouštění po zapnutí počítače (Windows)
 
@@ -16,6 +17,7 @@ Složka serveru (--slozka, jinak se pozná podle umístění tohoto souboru):
     aktualni.txt    označení běžící verze        predchozi.txt  verze pro návrat
     verze/<ozn>/    kód verze a její knihovny    data/          nahrané soubory, databáze SQLite
     zalohy/         zálohy před aktualizací      protokoly/     výpisy procesů
+    cteni-pdf/      knihovny a modely Doclingu (čtení PDF článků) – společné pro všechny verze
 
 Verze leží vedle sebe: aktualizace starou nepřepisuje, jen přepne ukazatel. Když se nová
 verze nerozběhne, ukazatel i databáze se vrátí. Tenhle soubor používá jen standardní
@@ -54,6 +56,11 @@ TASK = "FTVS server"
 HEALTH_SECONDS = 120
 SETTINGS = "config.settings.server"
 REQUIREMENTS = "requirements/server.txt"
+# Čtení PDF článků Doclingem: balíček ftvs-cteni-pdf (knihovny a modely) se rozbalí jednou do
+# cteni-pdf/ a do každé verze se z něj nainstaluje bez internetu – verze ho nenesou.
+READER_FORMAT = "ftvs-cteni-pdf/1"
+READER_REQUIREMENTS = "requirements/docling.txt"
+READER_MARKER = ".cteni-pdf"     # ve složce verze: Docling je do ní nainstalovaný
 # Co se má stát po nasazení verze (stejné kroky jako spustit.bat na laboratorním počítači).
 MANAGE_STEPS = (
     ("check",),                      # nová verze se s tímhle nastavením vůbec načte
@@ -115,6 +122,7 @@ class Server:
         self.logs = self.root / "protokoly"
         self.state_file = self.logs / "stav.json"
         self.stop_flag = self.root / "zastavit.txt"
+        self.reader_dir = self.root / "cteni-pdf"
 
     def _pointer(self, name: str) -> str:
         path = self.root / name
@@ -695,6 +703,7 @@ def update(server: Server, package: Path, *, online: bool = False, run=subproces
     out(f"Nová verze {version} (dosud {old or 'žádná'}).")
     unpack(package, server, manifest)
     prepare_env(server, version, online=online, run=run, out=out)
+    reader_into(server, version, run=run, out=out)       # ještě za běhu staré verze
     was_running = stopper(server, out=out)
     saved = backup(server, "pred-aktualizaci", run=run)
     out(f"Záloha databáze: {saved.name}")
@@ -729,12 +738,14 @@ def update(server: Server, package: Path, *, online: bool = False, run=subproces
     return version
 
 
-def rollback(server: Server, *, starter=start_detached, check=healthy, out=print) -> str:
+def rollback(server: Server, *, starter=start_detached, check=healthy, run=subprocess.run,
+             out=print) -> str:
     """Návrat ke kódu předchozí verze. Databázi nevrací – mezitím se pracovalo."""
     previous = server.previous()
     if not previous or not (server.code(previous) / ".hotovo").exists():
         raise ServerError("Předchozí verze na serveru není.")
     current = server.current()
+    reader_into(server, previous, run=run, out=out)
     was_running = stop(server, out=out)
     server.switch(previous)
     write_launchers(server)
@@ -747,6 +758,141 @@ def rollback(server: Server, *, starter=start_detached, check=healthy, out=print
     return previous
 
 
+# --- čtení PDF článků Doclingem -------------------------------------------------------------
+
+def read_reader_manifest(package: Path) -> dict:
+    """Přečte a zkontroluje balíček pro čtení PDF (ftvs-cteni-pdf-….zip)."""
+    package = Path(package)
+    try:
+        with zipfile.ZipFile(package) as archive:
+            manifest = json.loads(archive.read("cteni-pdf.json").decode("utf-8"))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as exc:
+        raise ServerError(f"{package.name} není balíček pro čtení PDF ({exc}). Vytvoří ho "
+                          "vytvorit-balicek-cteni-pdf.bat.") from exc
+    if manifest.get("format") != READER_FORMAT:
+        raise ServerError(f"{package.name}: neznámý formát balíčku.")
+    here = f"{sys.version_info.major}.{sys.version_info.minor}"
+    if manifest.get("python") and manifest["python"] != here:
+        raise ServerError(f"Balíček vznikl pro Python {manifest['python']}, na serveru je "
+                          f"{here}. Vytvořte ho na počítači se stejnou verzí Pythonu.")
+    return manifest
+
+
+def _reader_place(work: Path, name: str) -> Path:
+    """kola/… a modely/… – nic jiného a nic, co by vedlo ven."""
+    parts = Path(name).parts
+    if (not parts or parts[0] not in ("kola", "modely") or ".." in parts
+            or Path(name).is_absolute()):
+        raise ServerError(f"Balíček obsahuje nečekanou cestu: {name}")
+    return work.joinpath(*parts)
+
+
+def unpack_reader(package: Path, server: Server, manifest: dict) -> Path:
+    """Rozbalí knihovny a modely do cteni-pdf/ a ověří každý soubor; dosavadní nahradí."""
+    target = server.reader_dir
+    work = target.with_name(target.name + ".rozbaluji")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    with zipfile.ZipFile(package) as archive:
+        sums = _checksums(archive.read("soubory.sha256").decode("utf-8"))
+        for name in sums:
+            destination = _reader_place(work, name)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(name) as source, open(destination, "wb") as out:
+                shutil.copyfileobj(source, out)
+    for name, digest in sums.items():
+        if file_hash(_reader_place(work, name)) != digest:
+            shutil.rmtree(work, ignore_errors=True)
+            raise ServerError(f"Balíček je poškozený (soubor {name} nesedí). Zkopírujte ho "
+                              "na flash disk znovu.")
+    (work / "cteni-pdf.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1),
+                                         encoding="utf-8")
+    old = target.with_name(target.name + ".stary")
+    shutil.rmtree(old, ignore_errors=True)
+    if target.exists():
+        os.replace(target, old)
+    os.replace(work, target)
+    shutil.rmtree(old, ignore_errors=True)
+    return target
+
+
+def install_reader(server: Server, version: str, *, run=subprocess.run) -> bool:
+    """Docling do prostředí verze z kol v cteni-pdf/ – bez internetu. Vrací, zda se povedlo."""
+    wheels = server.reader_dir / "kola"
+    requirements = server.code(version) / READER_REQUIREMENTS
+    if not (wheels.is_dir() and any(wheels.iterdir())) or not requirements.exists():
+        return False
+    done = run([str(server.python(version)), "-m", "pip", "install", "--quiet",
+                "--disable-pip-version-check", "--no-index", "--find-links", str(wheels),
+                "-r", str(requirements)])
+    if done.returncode != 0:
+        return False
+    (server.code(version) / READER_MARKER).write_text(
+        dt.datetime.now().isoformat(timespec="seconds") + "\n", encoding="utf-8")
+    return True
+
+
+def reader_into(server: Server, version: str, *, run=subprocess.run, out=print) -> None:
+    """
+    Je-li zapnuté čtení PDF Doclingem, nainstaluje ho i do verze (aktualizace, návrat).
+    Nepovedená instalace aktualizaci nezastaví – aplikace pak čte PDF jednoduše a řekne to.
+    """
+    if server.settings().get("PDF_READER", "").strip().lower() != "docling":
+        return
+    if (server.code(version) / READER_MARKER).exists():
+        return
+    out("Instaluji do verze čtení PDF (Docling, bez internetu)…")
+    if not install_reader(server, version, run=run):
+        out("Upozornění: čtení PDF Doclingem se do verze nepodařilo nainstalovat – články se "
+            "budou číst jednoduše. Vytvořte novou verzí balíček vytvorit-balicek-cteni-pdf.bat "
+            "a přetáhněte ho na zapnout-cteni-pdf.bat.")
+
+
+def enable_reader(server: Server, package: Path, *, run=subprocess.run, starter=start_detached,
+                  check=healthy, stopper=stop, out=print) -> None:
+    """
+    Čtení PDF článků Doclingem na serveru: rozbalí balíček do cteni-pdf/, nainstaluje Docling
+    do běžící verze, vyzkouší čtení bez internetu a teprve pak ho zapne v server.env a server
+    restartuje. Platí pro oba vchody – i pro metodiky, kteří články nahrávají z internetu.
+    """
+    manifest = read_reader_manifest(package)
+    version = server.current()
+    if not version:
+        raise ServerError("Na serveru zatím žádná verze neběží – nejdřív ho nainstalujte.")
+    # nový balíček místo dosavadního: běžící server může mít soubory Doclingu otevřené
+    stopped = stopper(server, out=out) if server.reader_dir.exists() else False
+    models = server.reader_dir / "modely"
+    try:
+        out("Rozbaluji knihovny a modely pro čtení PDF (pár minut)…")
+        unpack_reader(package, server, manifest)
+        out("Instaluji Docling do běžící verze (bez internetu)…")
+        if not install_reader(server, version, run=run):
+            raise ServerError("Knihovny pro čtení PDF se nepodařilo nainstalovat – nejspíš "
+                              "balíček vznikl pro jiný systém nebo verzi aplikace. Vytvořte "
+                              "ho znovu.")
+        out("Zkouším čtení bez internetu…")
+        try:
+            manage(server, version, "pripravit_cteni_pdf", "--jen-zkouska", run=run,
+                   env=server.child_env({"PDF_READER": "docling", "DOCLING_DIR": str(models)}))
+        except ServerError as exc:
+            raise ServerError("Zkouška čtení se nepovedla (podrobnosti výše) – čtení PDF "
+                              "zůstává, jak bylo.") from exc
+    except ServerError:
+        if stopped:
+            starter(server)          # server zase běží a čte PDF jako předtím
+        raise
+    set_env_values(server.env_file, {"PDF_READER": "docling", "DOCLING_DIR": str(models)})
+    if stopped or stopper(server, out=out):
+        starter(server)
+        if not check(server):
+            raise ServerError("Server se po restartu nerozběhl – podívejte se do protokoly/.")
+        out("Server běží znovu.")
+    else:
+        out("Server neběžel – čtení platí od jeho příštího spuštění.")
+    out("Hotovo – články teď čte Docling: tabulky zůstanou tabulkami a sken se přečte. Platí "
+        "pro oba vchody. Další aktualizace ho do nové verze nainstalují samy.")
+
+
 # --- spouštěče a Windows -------------------------------------------------------------------
 
 LAUNCHERS = {
@@ -756,6 +902,8 @@ LAUNCHERS = {
     "zalohovat-server.bat": ("zaloha", "Zaloha databaze a nastaveni do slozky zalohy."),
     "aktualizovat-server.bat": ("aktualizovat", "Nova verze z balicku: pretahnete soubor ftvs-verze-...zip na tento soubor."),
     "vratit-verzi.bat": ("zpet", "Navrat k predchozi verzi."),
+    "zapnout-cteni-pdf.bat": (
+        "cteni-pdf", "Cteni PDF clanku Doclingem: pretahnete soubor ftvs-cteni-pdf-...zip na tento soubor."),
     "zapnout-samocinne-spousteni.bat": (
         "sluzba zapnout", "Server se bude spoustet sam po zapnuti pocitace. Spustte jako spravce."),
     "vypnout-samocinne-spousteni.bat": (
@@ -984,6 +1132,7 @@ def main(argv=None) -> int:
     updating.add_argument("balicek", nargs="?", default="")
     updating.add_argument("--z-internetu", action="store_true",
                           help="knihovny stáhnout z internetu, když je balíček nenese")
+    commands.add_parser("cteni-pdf").add_argument("balicek", nargs="?", default="")
     commands.add_parser("sluzba").add_argument("akce", choices=("zapnout", "vypnout"))
     args = parser.parse_args(argv)
     try:
@@ -1009,6 +1158,9 @@ def main(argv=None) -> int:
         elif args.prikaz == "aktualizovat":
             package = args.balicek or ask("Cesta k balíčku ftvs-verze-….zip")
             update(server, Path(package.strip('"')), online=args.z_internetu)
+        elif args.prikaz == "cteni-pdf":
+            package = args.balicek or ask("Cesta k balíčku ftvs-cteni-pdf-….zip")
+            enable_reader(server, Path(package.strip('"')))
         elif args.prikaz == "sluzba":
             service(server, args.akce)
     except ServerError as exc:

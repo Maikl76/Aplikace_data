@@ -193,26 +193,32 @@ přečte výrazně méně textu než pypdf), použije se text pypdf a stránka �
 proč; příští zpracování to Doclingem zkusí znovu. Kvůli Doclingu aplikace
 nikdy nepřestane fungovat.
 
-**Zapnutí na počítači laboratoře:** jednou spusťte `zapnout-cteni-pdf.bat`
-(potřebuje internet; knihovny a modely mají dohromady asi 1–2 GB).
-Nainstaluje knihovny (`requirements/docling.txt`), příkazem
-`manage.py pripravit_cteni_pdf --zapnout` stáhne modely (rozvržení,
-tabulky, OCR) do `docling-modely/` vedle aplikace (není v gitu), vyzkouší
-čtení **bez internetu** – na prvním uloženém PDF z knihovny, jinak na
-ukázkovém PDF s tabulkou – a teprve po úspěšné zkoušce zapíše do `.env`
-`PDF_READER=docling`. Platí po novém spuštění aplikace. Vlastní článek
-vyzkoušíte `python manage.py pripravit_cteni_pdf --jen-zkouska --soubor
-cesta\clanek.pdf` – vypíše, kolik tabulek Docling našel, jak dlouho četl
-a začátek první tabulky.
+**Kde se čte:** PDF čte počítač, na kterém běží aplikace – ne ten, ze kterého ho metodik
+nahrává. Docling se proto zapíná tam, kde aplikace běží:
+
+- **Server v laboratoři** (i pro metodiky z vnějšího vchodu): balíček
+  `vytvorit-balicek-cteni-pdf.bat` → na serveru přetáhnout na `zapnout-cteni-pdf.bat`
+  (docs/server.md, *Čtení PDF článků*). Další aktualizace ho do nové verze nainstalují samy.
+- **Laboratorní počítač se `spustit.bat`:** jednou `zapnout-cteni-pdf.bat` (potřebuje
+  internet; knihovny a modely mají asi 1–2 GB). Nainstaluje knihovny
+  (`requirements/docling.txt`), příkazem `manage.py pripravit_cteni_pdf --zapnout` stáhne
+  modely (rozvržení, tabulky, OCR) do `docling-modely/` vedle aplikace (není v gitu),
+  vyzkouší čtení **bez internetu** – na prvním uloženém PDF z knihovny, jinak na ukázkovém
+  PDF s tabulkou – a teprve po úspěšné zkoušce zapíše do `.env` `PDF_READER=docling`.
+  Platí po novém spuštění aplikace.
+- **PythonAnywhere** (zkušební provoz): Docling tam není (knihovny strojového učení jsou na
+  něj příliš velké) – čte se jednoduše. Články zpracované tam stačí na serveru zpracovat
+  znovu, pokud mají uložené PDF.
+
+Vlastní článek vyzkoušíte `python manage.py pripravit_cteni_pdf --jen-zkouska --soubor
+cesta\clanek.pdf` – vypíše, kolik tabulek Docling našel, jak dlouho četl a začátek první
+tabulky.
 
 | Nastavení (.env) | Význam |
 |---|---|
 | `PDF_READER` | `pypdf` (výchozí) nebo `docling` |
 | `DOCLING_DIR` | kde jsou modely (výchozí `docling-modely/` vedle aplikace) |
 | `DOCLING_TIMEOUT` | nejdéle na jeden článek v sekundách (výchozí 600) |
-
-Na PythonAnywhere Docling není (knihovny strojového učení jsou na něj příliš
-velké) – čte se jednoduše.
 
 ### Ukazatele, které v katalogu nejsou
 
