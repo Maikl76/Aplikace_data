@@ -10,7 +10,9 @@ Jen výpočet, bez databáze (data testu čte a ukládá ``apps.analytics.zone_d
 - **zóny** z prahů: horní hranice zóny je procento zatížení na prahu 1, na prahu 2 nebo na
   maximu testu; tep na hranici je u 100 % tep na prahu, jinak se odečte z průběhu tepu
   v testu (lineárně mezi změřenými body);
-- **tempo** (min/km) u testů na rychlost.
+- **tempo** (min/km) u testů na rychlost;
+- **okysličení svalu (SmO2)** u prahů: odečtené ze stupňů testu, jen uvnitř změřeného
+  rozsahu.
 
 Prahy a zóny počítá program, ne jazykový model: model je ve zprávě jen popisuje a kontrola
 čísel ho nepustí k číslu, které tady nevzniklo.
@@ -258,6 +260,32 @@ def interpolate(points: list[tuple[float, float]], x: float) -> float | None:
     return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 
 
+def inside(points: list[tuple[float, float]], x: float | None) -> float | None:
+    """
+    Hodnota v ``x`` lineárně mezi body, ale jen uvnitř změřeného rozsahu – mimo něj None.
+    Pro okysličení svalu (SmO2): jeho průběh přímka není, takže se za krajní stupně
+    nedopočítává.
+    """
+    if not points or x is None:
+        return None
+    if x < points[0][0] - 1e-9 or x > points[-1][0] + 1e-9:
+        return None
+    if len(points) == 1:
+        return points[0][1]
+    return interpolate(points, min(max(x, points[0][0]), points[-1][0]))
+
+
+def smo2_summary(stages) -> dict | None:
+    """
+    Okysličení svalu v testu: (zatížení, SmO2) na prvním stupni a nejnižší hodnota
+    (při shodě ta na nižším zatížení). Méně než dva stupně se SmO2 = None.
+    """
+    points = series(stages, "smo2")
+    if len(points) < 2:
+        return None
+    return {"first": points[0], "lowest": min(points, key=lambda point: point[1])}
+
+
 def _crossing(points, level: float) -> tuple[float | None, str]:
     """
     Zatížení, při kterém laktát poprvé dosáhne ``level`` – lineárně mezi stupni, hledá se od
@@ -480,6 +508,11 @@ def hr_text(value: float | None) -> str:
 
 def lactate_text(value: float | None) -> str:
     return "" if value is None else cz(round(value, 1), 1)
+
+
+def smo2_text(value: float | None) -> str:
+    """Okysličení svalu v celých procentech (přesnější údaj senzor ani odečtení nedává)."""
+    return "" if value is None else f"{round(value):d}"
 
 
 def pace_text(speed: float | None) -> str:

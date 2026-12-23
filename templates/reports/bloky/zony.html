@@ -1,4 +1,4 @@
-{# Tréninkové zóny – zóny, prahy a laktátová křivka ze zátěžového testu (reports/zones_report.py). #}
+{# Tréninkové zóny – zóny, prahy, okysličení svalu (SmO2) a graf průběhu testu (reports/zones_report.py). #}
 <h2>{{ b.cislo }}. Tréninkové zóny</h2>
 {% for t in b.data %}
   <div class="zony-test" data-zony-test>
@@ -21,15 +21,17 @@
   {% endif %}
   {% if b.volby.prahy and t.prahy %}
     <table class="vysledky prahy">
-      <thead><tr><th>Práh</th><th class="cislo">{{ t.zatizeni|capfirst }}</th>{% if t.rychlost %}<th class="cislo">Tempo (min/km)</th>{% endif %}<th class="cislo">Tep (tepy/min)</th>{% if t.laktat %}<th class="cislo">Laktát (mmol/l)</th>{% endif %}</tr></thead>
+      <thead><tr><th>Práh</th><th class="cislo">{{ t.zatizeni|capfirst }}</th>{% if t.rychlost %}<th class="cislo">Tempo (min/km)</th>{% endif %}<th class="cislo">Tep (tepy/min)</th>{% if t.laktat %}<th class="cislo">Laktát (mmol/l)</th>{% endif %}{% if t.smo2 %}<th class="cislo">SmO2 (%)</th>{% endif %}</tr></thead>
       <tbody>
         {% for p in t.prahy %}
-          <tr><td>{{ p.nazev }}</td><td class="cislo">{{ p.zatizeni|default:"—" }}</td>{% if t.rychlost %}<td class="cislo">{{ p.tempo|default:"—" }}</td>{% endif %}<td class="cislo">{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td class="cislo">{{ p.laktat|default:"—" }}</td>{% endif %}</tr>
+          <tr><td>{{ p.nazev }}</td><td class="cislo">{{ p.zatizeni|default:"—" }}</td>{% if t.rychlost %}<td class="cislo">{{ p.tempo|default:"—" }}</td>{% endif %}<td class="cislo">{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td class="cislo">{{ p.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td class="cislo">{{ p.smo2|default:"—" }}</td>{% endif %}</tr>
         {% endfor %}
       </tbody>
     </table>
   {% endif %}
   {% if t.laktat %}<p class="vysvetlivka">Laktátové prahy: LT1 = {{ t.metody.lt1 }} ({{ t.zdroje_metod.lt1 }}), LT2 = {{ t.metody.lt2 }} ({{ t.zdroje_metod.lt2 }}).{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
-  {% if b.volby.graf and t.graf %}<div class="graf graf-zony">{{ t.graf|safe }}</div>{% endif %}
+  {% include "reports/bloky/_smo2.html" %}
+  {% if b.volby.graf and t.graf %}<div class="graf graf-zony">{{ t.graf|safe }}</div>
+    {% if t.graf_popis %}<p class="vysvetlivka">{{ t.graf_popis }}</p>{% endif %}{% endif %}
   </div>
 {% endfor %}

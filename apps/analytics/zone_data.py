@@ -271,14 +271,36 @@ def _point(values: dict, load: str, key: str) -> z.Point | None:
     return z.Point(load=value, hr=hr, lactate=values.get(LACTATE_CODES.get(key, "")))
 
 
-def _threshold_row(label: str, point: z.Point | None, load: str, *, lactate: bool) -> dict:
+def _threshold_row(label: str, point: z.Point | None, load: str, *, lactate: bool,
+                   smo2_points=()) -> dict:
     return {
         "nazev": label,
         "zatizeni": z.load_text(point.load, load) if point else "",
         "tempo": (z.pace_text(point.load) if point and load == z.SPEED else ""),
         "tep": z.hr_text(point.hr) if point else "",
         "laktat": z.lactate_text(point.lactate) if point and lactate else "",
+        # okysličení svalu na prahu: odečtené ze stupňů, jen uvnitř změřeného rozsahu
+        "smo2": z.smo2_text(z.inside(list(smo2_points), point.load)) if point else "",
     }
+
+
+def _stage_rows(stages, load: str) -> list[dict]:
+    """Stupně testu čísly, jak je ukáže zpráva (tabulka ke grafu)."""
+    return [{"zatizeni": z.load_text(s.load, load, unit=False), "tep": z.hr_text(s.hr),
+             "laktat": z.lactate_text(s.lactate), "smo2": z.smo2_text(s.smo2)}
+            for s in stages]
+
+
+def _smo2_summary(stages, load: str) -> dict | None:
+    """SmO2 na prvním stupni a nejnižší hodnota – texty do zprávy; bez SmO2 None."""
+    summary = z.smo2_summary(stages)
+    if summary is None:
+        return None
+    (first_load, first), (low_load, lowest) = summary["first"], summary["lowest"]
+    return {"prvni": z.smo2_text(first), "prvni_zatizeni": z.load_text(first_load, load),
+            "nejnizsi": z.smo2_text(lowest), "nejnizsi_zatizeni": z.load_text(low_load, load),
+            # nejnižší hodnota hned na prvním stupni = SmO2 v testu neklesalo
+            "klesa": low_load > first_load}
 
 
 def run_zones(run) -> dict | None:
@@ -319,16 +341,20 @@ def run_zones(run) -> dict | None:
         note = (f"Zóny jsou podle {z.SOURCES[used]}, protože {MISSING[preferred]} "
                 "u tohoto testu chybí.")
     thresholds = []
+    smo2_points = z.series(stages, "smo2")
     for label, point in (("Práh 1 – ventilační (VT1)", vt["prah1"]),
                          ("Práh 2 – ventilační (VT2)", vt["prah2"])):
         if point is not None:
-            thresholds.append(_threshold_row(label, point, load, lactate=False))
+            thresholds.append(_threshold_row(label, point, load, lactate=False,
+                                             smo2_points=smo2_points))
     for label, point in (("Práh 1 – laktátový (LT1)", lt["prah1"]),
                          ("Práh 2 – laktátový (LT2)", lt["prah2"])):
         if point is not None:
-            thresholds.append(_threshold_row(label, point, load, lactate=True))
+            thresholds.append(_threshold_row(label, point, load, lactate=True,
+                                             smo2_points=smo2_points))
     if top is not None:
-        thresholds.append(_threshold_row("Maximum testu", top, load, lactate=False))
+        thresholds.append(_threshold_row("Maximum testu", top, load, lactate=False,
+                                         smo2_points=smo2_points))
     spec = z.LOADS[load]
     return {
         "run": run, "protocol": run.protocol, "setup": setup, "load": load,
@@ -336,11 +362,14 @@ def run_zones(run) -> dict | None:
         "stages": stages, "lactate": lactate, "vt": vt, "lt": lt, "max": top,
         "has_lactate": any(s.lactate is not None for s in stages),
         "has_smo2": any(s.smo2 is not None for s in stages),
+        # okysličení svalu: souhrn (první stupeň, nejnižší hodnota) a stupně čísly
+        "smo2": _smo2_summary(stages, load),
+        "stage_rows": _stage_rows(stages, load),
         "lt_methods": {"lt1": z.method_text(setup["lt1"]), "lt2": z.method_text(setup["lt2"])},
         "lt_sources": {key: z.METHOD_SOURCES[setup[key]["metoda"]] for key in ("lt1", "lt2")},
         "thresholds": thresholds,
         "zones": rows, "zones_from": used if rows else "",
-        # hranice zón v číslech (graf laktátové křivky): (od, do, číslo zóny)
+        # hranice zón v číslech (graf průběhu testu): (od, do, číslo zóny)
         "zone_bounds": [(zone.low.load if zone.low else None,
                          zone.high.load if zone.high else None, zone.number) for zone in zones],
         "zones_from_text": z.SOURCES[used] if rows else "",

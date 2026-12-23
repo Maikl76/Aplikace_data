@@ -210,3 +210,21 @@ def test_cisla_s_carkou_a_horni_hranice_posledni_zony_se_zahodi():
     value, errors = z.validate(raw)
     assert errors == [] and value["lt2"]["hodnota"] == 3.5 and value["zony"][-1]["do"] is None
     assert z.number("1,5") == 1.5 and z.number("x") is None and z.number(None) is None
+
+
+# --- okysličení svalu (SmO2) -------------------------------------------------------------
+
+def test_smo2_se_odecita_jen_uvnitr_zmereneho_rozsahu():
+    points = [(100.0, 70.0), (200.0, 60.0), (300.0, 40.0)]
+    assert z.inside(points, 150) == 65 and z.inside(points, 300) == 40
+    assert z.inside(points, 99) is None and z.inside(points, 301) is None
+    assert z.inside([], 150) is None and z.inside(points, None) is None
+    assert z.inside([(100.0, 70.0)], 100) == 70
+    assert z.smo2_text(64.6) == "65" and z.smo2_text(None) == ""
+
+
+def test_souhrn_smo2_prvni_stupen_a_nejnizsi_hodnota():
+    steps = [z.Stage(load=x, smo2=o) for x, o in ((100, 71), (150, 68), (200, 49), (250, 49))]
+    assert z.smo2_summary(steps) == {"first": (100.0, 71.0), "lowest": (200.0, 49.0)}
+    assert z.smo2_summary(steps[:1]) is None
+    assert z.smo2_summary([z.Stage(load=100, hr=120)]) is None

@@ -197,7 +197,9 @@ víc, piš o výsledcích každého produktu zvlášť, v pořadí pole produkty
 # Tréninkové zóny (test se zónami): zpráva je má v tabulce – souhrn je jen zmíní.
 ZONES_RULE = """Pole treninkove_zony obsahuje prahy ze zátěžového testu a tréninkové zóny, \
 které spočítala laboratoř. Zpráva je má v tabulce zvlášť – v souhrnu je celé neopisuj, nanejvýš \
-zmiň prahy a k čemu zóny slouží; čísla ber jen z tohoto pole, přesně jak jsou zapsaná."""
+zmiň prahy a k čemu zóny slouží; čísla ber jen z tohoto pole, přesně jak jsou zapsaná. \
+Okysličení svalu (SmO2, pole okysliceni_svalu_smo2 a smo2_procent u prahů) jen popiš – \
+z jaké hodnoty na jakou kleslo –, nehodnoť ho jako dobré nebo špatné."""
 
 
 def system_prompt(session, audience: str, *, exclude_report=None) -> str:

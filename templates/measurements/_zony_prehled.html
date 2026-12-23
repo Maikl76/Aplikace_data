@@ -4,10 +4,10 @@
   {% if zony.thresholds %}
     <div class="overflow-x-auto">
       <table class="table text-sm mt-1" data-prahy>
-        <thead><tr><th>Práh</th><th>{{ zony.load_label|capfirst }}</th>{% if zony.speed %}<th>Tempo (min/km)</th>{% endif %}<th>Tep</th>{% if zony.has_lactate %}<th>Laktát (mmol/l)</th>{% endif %}</tr></thead>
+        <thead><tr><th>Práh</th><th>{{ zony.load_label|capfirst }}</th>{% if zony.speed %}<th>Tempo (min/km)</th>{% endif %}<th>Tep</th>{% if zony.has_lactate %}<th>Laktát (mmol/l)</th>{% endif %}{% if zony.has_smo2 %}<th>SmO2 (%)</th>{% endif %}</tr></thead>
         <tbody>
           {% for t in zony.thresholds %}
-            <tr><td>{{ t.nazev }}</td><td class="tabular-nums">{{ t.zatizeni|default:"–" }}</td>{% if zony.speed %}<td class="tabular-nums">{{ t.tempo|default:"–" }}</td>{% endif %}<td class="tabular-nums">{{ t.tep|default:"–" }}</td>{% if zony.has_lactate %}<td class="tabular-nums">{{ t.laktat|default:"–" }}</td>{% endif %}</tr>
+            <tr><td>{{ t.nazev }}</td><td class="tabular-nums">{{ t.zatizeni|default:"–" }}</td>{% if zony.speed %}<td class="tabular-nums">{{ t.tempo|default:"–" }}</td>{% endif %}<td class="tabular-nums">{{ t.tep|default:"–" }}</td>{% if zony.has_lactate %}<td class="tabular-nums">{{ t.laktat|default:"–" }}</td>{% endif %}{% if zony.has_smo2 %}<td class="tabular-nums">{{ t.smo2|default:"–" }}</td>{% endif %}</tr>
           {% endfor %}
         </tbody>
       </table>
@@ -17,6 +17,9 @@
   {% endif %}
   {% if zony.has_lactate %}
     <p class="text-xs text-muted mt-1">Laktátové prahy: LT1 = {{ zony.lt_methods.lt1 }} ({{ zony.lt_sources.lt1 }}), LT2 = {{ zony.lt_methods.lt2 }} ({{ zony.lt_sources.lt2 }}).</p>
+  {% endif %}
+  {% if zony.has_smo2 %}
+    <p class="text-xs text-muted mt-1" data-smo2-nahled>SmO2 u prahů je odečtené z hodnot na stupních (jen uvnitř změřeného rozsahu). Zpráva ukáže SmO2 v tabulce prahů a v grafu průběhu testu.</p>
   {% endif %}
   {% for note in zony.lactate.notes %}
     <p class="text-sm mt-1" style="color: var(--warn)" data-poznamka-prahu>{{ note }}</p>

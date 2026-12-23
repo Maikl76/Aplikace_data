@@ -193,6 +193,15 @@ def test_stupne_se_ulozi_s_mrizkou_a_prahy_jsou_ukazatele(client, admin, spiro, 
     assert data["zones_from"] == z.VENTILATORY
     page = client.get(f"/mereni/provedeni/{run.pk}/").content.decode()
     assert "Zóny podle ventilačních prahů" in page and "180–250" in page
+    assert "data-smo2-nahled" not in page             # bez SmO2 o něm náhled mlčí
+    # SmO2 na stupních: náhled ukáže sloupec u prahů (odečtené ze stupňů)
+    post = stage_post(STAGES)
+    post["stupen_smo2"] = ["71", "68", "63", "57", "49", "40"]
+    client.post(f"/mereni/provedeni/{run.pk}/", post)
+    page = client.get(f"/mereni/provedeni/{run.pk}/").content.decode()
+    assert "<th>SmO2 (%)</th>" in page and "data-smo2-nahled" in page
+    row = page.split("Práh 1 – ventilační (VT1)")[1].split("</tr>")[0]
+    assert ">65<" in row                               # 180 W mezi 150 W (68 %) a 200 W (63 %)
 
 
 def test_chybne_stupne_se_neulozi_ale_mrizka_ano(client, admin, spiro, run):

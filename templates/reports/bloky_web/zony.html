@@ -1,4 +1,4 @@
-{# Tréninkové zóny na telefonu: karta za zónu (tep, výkon nebo rychlost, tempo), prahy a křivka. #}
+{# Tréninkové zóny na telefonu: karta za zónu (tep, výkon nebo rychlost, tempo), prahy, SmO2 a graf. #}
 <section class="zz-blok zz-zony">
   <h2>{{ b.cislo }}. Tréninkové zóny</h2>
   {% for t in b.data %}
@@ -21,12 +21,24 @@
     {% if b.volby.prahy and t.prahy %}
       <details class="zz-detail"><summary>Prahy z testu</summary>
         <table>
-          <thead><tr><th>Práh</th><th>{{ t.zatizeni|capfirst }}</th><th>Tep</th>{% if t.laktat %}<th>Laktát</th>{% endif %}</tr></thead>
-          <tbody>{% for p in t.prahy %}<tr><td>{{ p.nazev }}</td><td>{{ p.zatizeni|default:"—" }}{% if t.rychlost and p.tempo %}<br><span class="pokusy">{{ p.tempo }} min/km</span>{% endif %}</td><td>{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ p.laktat|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+          <thead><tr><th>Práh</th><th>{{ t.zatizeni|capfirst }}</th><th>Tep</th>{% if t.laktat %}<th>Laktát</th>{% endif %}{% if t.smo2 %}<th>SmO2</th>{% endif %}</tr></thead>
+          <tbody>{% for p in t.prahy %}<tr><td>{{ p.nazev }}</td><td>{{ p.zatizeni|default:"—" }}{% if t.rychlost and p.tempo %}<br><span class="pokusy">{{ p.tempo }} min/km</span>{% endif %}</td><td>{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ p.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{% if p.smo2 %}{{ p.smo2 }} %{% else %}—{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
         </table>
         {% if t.laktat %}<p class="vysvetlivka">LT1 = {{ t.metody.lt1 }}, LT2 = {{ t.metody.lt2 }}.{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
       </details>
     {% endif %}
-    {% if b.volby.graf and t.graf %}<figure class="mt-2">{{ t.graf|safe }}<figcaption>Laktát na stupních testu, prahy a zóny v pozadí.</figcaption></figure>{% endif %}
+    {% include "reports/bloky/_smo2.html" %}
+    {% if b.volby.graf and t.graf %}
+      <figure class="mt-2 zz-graf-stupnu">{{ t.graf_web|default:t.graf|safe }}{% if t.graf_popis %}<figcaption>{{ t.graf_popis }}</figcaption>{% endif %}</figure>
+      {% if t.stupne %}
+        {# tabulka ke grafu: každá hodnota z grafu je i čísly #}
+        <details class="zz-detail" data-stupne-zpravy><summary>Hodnoty na stupních</summary>
+          <table>
+            <thead><tr><th>Stupeň</th><th>{{ t.zatizeni|capfirst }} ({{ t.jednotka }})</th><th>Tep</th>{% if t.laktat %}<th>Laktát (mmol/l)</th>{% endif %}{% if t.smo2 %}<th>SmO2 (%)</th>{% endif %}</tr></thead>
+            <tbody>{% for r in t.stupne %}<tr><td>{{ forloop.counter }}.</td><td>{{ r.zatizeni }}</td><td>{{ r.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ r.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{{ r.smo2|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+          </table>
+        </details>
+      {% endif %}
+    {% endif %}
   {% endfor %}
 </section>

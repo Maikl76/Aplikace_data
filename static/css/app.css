@@ -670,6 +670,8 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
                            vertical-align: top; }
 .zz-blok svg { max-width: 100%; height: auto; }
 .zz-blok figure { margin: 0; }
+/* graf průběhu testu je kreslený na šířku telefonu – na počítači se neroztahuje přes celou kartu */
+.zz-blok .zz-graf-stupnu svg { max-width: 30rem; }
 .zz-blok figcaption, .zz-blok .vysvetlivka { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
 .zz-blok .nalez { border-left: 3px solid var(--border-strong); padding-left: .7rem; margin: .5rem 0; }
 .zz-blok .nalez.high { border-left-color: var(--bad); }

@@ -21,7 +21,10 @@ VT = {"vt1_power": 180, "vt1_hr": 142, "vt2_power": 250, "vt2_hr": 165, "max_pow
       "hr_max": 195}
 
 
-def _spiro(session, *, stages=True, vt=True, **changes):
+SMO2 = [71, 68, 63, 57, 49, 40]          # okysličení svalu na stupních (Moxy)
+
+
+def _spiro(session, *, stages=True, vt=True, smo2=None, lactate=True, **changes):
     protocol = Protocol.objects.get(code="spiro_ramp")
     setup = z.default_setup()
     setup.update(changes)
@@ -32,8 +35,10 @@ def _spiro(session, *, stages=True, vt=True, **changes):
         Measurement.objects.create(trial=trial, metric=MetricDef.objects.get(code=code),
                                    side="B", value=value)
     if stages:
-        zone_data.save_stages(run, [{"load": a, "heart_rate": b, "lactate": c, "smo2": None}
-                                    for a, b, c in STAGES])
+        oxygen = smo2 or [None] * len(STAGES)
+        zone_data.save_stages(run, [
+            {"load": a, "heart_rate": b, "lactate": c if lactate else None, "smo2": o}
+            for (a, b, c), o in zip(STAGES, oxygen, strict=True)])
     return run
 
 
@@ -56,7 +61,9 @@ def test_blok_ve_zprave_tabulky_a_graf(lab):  # noqa: F811
     assert "Seiler a Kjerland 2006" in part
     assert "Práh 2 – laktátový (LT2)" in part and "283 W" in part
     assert "LT1 = laktát 2,0 mmol/l (Kindermann 1979; Heck 1985)" in part
-    assert "<svg" in part and "Laktátová křivka" in part
+    assert "<svg" in part and "Průběh testu po stupních: laktát, prahy" in part
+    assert "Laktát na stupních testu; svislé čárkované čáry jsou prahy" in part
+    assert "SmO2" not in part                       # bez SmO2 na stupních o něm zpráva mlčí
     # výsledky testu mají prahy jako běžné ukazatele (vývoj, normy, MDC)
     results = next(b for b in context["results"] if b["protocol"].code == "spiro_ramp")
     assert {r["metric"].code for r in results["rows"]} >= {"vt2_power", "lt2_power"}
@@ -185,3 +192,132 @@ def test_zkratky_v_souhrnu_zustanou_velkymi_pismeny():
 
     assert _lower_first("VO2max") == "VO2max" and _lower_first("Výkon na LT2") == "výkon na LT2"
     assert _lower_first("RSI modified") == "RSI modified"
+
+
+# --- okysličení svalu (SmO2) -------------------------------------------------------------
+
+def test_smo2_v_tabulce_prahu_v_grafu_a_ve_faktech(lab):  # noqa: F811
+    report = _report(lab, smo2=SMO2)
+    context = services.report_context(report)
+    item = context["zony"][0]
+    by_name = {p["nazev"]: p["smo2"] for p in item["prahy"]}
+    # VT1 180 W leží mezi stupni 150 W (68 %) a 200 W (63 %); VT2 250 W je přímo stupeň
+    assert by_name["Práh 1 – ventilační (VT1)"] == "65"
+    assert by_name["Práh 2 – ventilační (VT2)"] == "57"
+    # LT2 283 W: mezi 250 W (57 %) a 300 W (49 %)
+    assert by_name["Práh 2 – laktátový (LT2)"] == str(round(57 - 8 * (283.33 - 250) / 50))
+    assert by_name["Maximum testu"] == "42"        # 340 W mezi 300 W (49 %) a 350 W (40 %)
+    assert item["smo2_souhrn"] == {"prvni": "71", "prvni_zatizeni": "100 W", "nejnizsi": "40",
+                                   "nejnizsi_zatizeni": "350 W", "klesa": True}
+    html = services.render_html(report)
+    part = html.split("Tréninkové zóny</h2>")[1].split("<h2>")[0]
+    assert "SmO2 (%)</th>" in part
+    assert "Okysličení svalu (SmO2): na prvním stupni 71 % (100 W), nejnižší 40 % (350 W)." \
+        in part
+    assert "U prahů je SmO2 odečtené z hodnot na stupních." in part
+    # graf: dva panely nad sebou (ne dvě osy v jednom grafu) a věta, co je na něm
+    assert part.count("<svg") == 1
+    assert "Laktát (mmol/l)" in part and "Okysličení svalu SmO2 (%)" in part
+    assert "Průběh testu po stupních: laktát a okysličení svalu smo2" in part
+    assert "Laktát a okysličení svalu (SmO2) na stupních testu" in part
+    # portál: sloupec u prahů a hodnoty na stupních čísly (tabulka ke grafu)
+    live = web.render(report, context)
+    assert "data-stupne-zpravy" in live and "Hodnoty na stupních" in live
+    # v portálu úzká podoba grafu (čitelná na telefonu), v tisku široká
+    zony_web = live.split("zz-zony")[1]
+    assert 'viewBox="0 0 380 ' in zony_web and 'viewBox="0 0 680 ' not in zony_web
+    assert 'viewBox="0 0 680 ' in part
+    assert "<th>SmO2 (%)</th>" in live and "<td>71</td>" in live and "65 %" in live
+    # fakta pro model a kontrolu čísel
+    facts = narrative.report_facts(report)[1]["treninkove_zony"][0]
+    assert facts["okysliceni_svalu_smo2"] == {"na_prvnim_stupni": "71 % (100 W)",
+                                              "nejnizsi": "40 % (350 W)"}
+    assert {"prah": "Práh 1 – ventilační (VT1)", "výkon": "180 W", "tep": "142",
+            "smo2_procent": "65"} in facts["prahy"]
+    assert narrative.unsupported_numbers(report, "SmO2 kleslo ze 71 % na 40 %.") == []
+    assert "SmO2" in prompts.ZONES_RULE and "nehodnoť" in prompts.ZONES_RULE
+
+
+def test_smo2_bez_laktatu_ma_graf_s_jednim_panelem(lab):  # noqa: F811
+    report = _report(lab, smo2=SMO2, lactate=False)
+    item = services.report_context(report)["zony"][0]
+    assert item["laktat"] is False and item["smo2"] is True
+    assert "Okysličení svalu SmO2 (%)" in item["graf"] and "Laktát (mmol/l)" not in item["graf"]
+    assert item["graf_popis"].startswith("Okysličení svalu (SmO2) na stupních testu")
+    html = services.render_html(report)
+    part = html.split("Tréninkové zóny</h2>")[1].split("<h2>")[0]
+    assert "SmO2 (%)</th>" in part and "Laktát (mmol/l)</th>" not in part
+    assert "Laktátové prahy:" not in part
+
+
+def test_smo2_se_za_zmereny_rozsah_nedopocitava(lab):  # noqa: F811
+    session = _two_days(lab)
+    run = _spiro(session, stages=False)
+    # SmO2 jen na stupních 200–300 W: VT1 180 W a maximum 340 W leží mimo
+    zone_data.save_stages(run, [{"load": a, "heart_rate": b, "lactate": c, "smo2": o}
+                                for (a, b, c), o in zip(STAGES, [None, None, 63, 57, 49, None],
+                                                        strict=True)])
+    data = zone_data.run_zones(run)
+    by_name = {p["nazev"]: p["smo2"] for p in data["thresholds"]}
+    assert by_name["Práh 1 – ventilační (VT1)"] == "" and by_name["Maximum testu"] == ""
+    assert by_name["Práh 2 – ventilační (VT2)"] == "57"
+    assert data["smo2"]["prvni_zatizeni"] == "200 W" and data["smo2"]["nejnizsi"] == "49"
+    report = services.build_draft(session, user=lab["user"], audience=Audience.COACH)
+    assert "<td class=\"cislo\">—</td>" in services.render_html(report)
+
+
+def test_smo2_ktere_neklesa_a_jediny_stupen(lab):  # noqa: F811
+    session = _two_days(lab)
+    run = _spiro(session, stages=False)
+    zone_data.save_stages(run, [{"load": 100, "heart_rate": 120, "lactate": None, "smo2": 55},
+                                {"load": 150, "heart_rate": 135, "lactate": None, "smo2": 61}])
+    report = services.build_draft(session, user=lab["user"], audience=Audience.COACH)
+    assert "nejnižší hodnota 55 % byla na prvním stupni (100 W)" in services.render_html(report)
+    zone_data.save_stages(run, [{"load": 100, "heart_rate": 120, "lactate": None, "smo2": 55}])
+    data = zone_data.run_zones(run)
+    assert data["smo2"] is None and data["has_smo2"] is True
+    from apps.reports import zones_report
+
+    assert zones_report.item(data)["graf"] == ""        # jeden bod čarou nespojíš
+
+
+def _labels_clear(marks) -> bool:
+    """Žádný popisek nepřekrývá jiný popisek ve stejném řádku ani čáru jiného prahu."""
+    boxes = []
+    for mark in marks:
+        low = mark["x"] + 4 if mark["side"] == "right" else mark["x"] - 4 - mark["w"]
+        boxes.append((low, low + mark["w"], mark["row"]))
+    for i, (low, high, row) in enumerate(boxes):
+        for j, other in enumerate(marks):
+            if i == j:
+                continue
+            # čára prahu vede od svého popisku dolů: kříží řádky pod ním (nižší číslo)
+            if other["row"] >= row and low < other["x"] < high:
+                return False
+            if boxes[j][2] == row and low < boxes[j][1] and boxes[j][0] < high:
+                return False
+    return True
+
+
+def test_popisky_prahu_v_grafu_se_neprekryvaji():
+    from apps.reports import svg
+
+    def place(*points, right=662):
+        marks = [{"x": float(x), "text": text} for x, text in points]
+        return marks, svg._place_marks(marks, 46, right)
+
+    # VT2 265 a LT2 278 jsou těsně u sebe: jeden popisek jde vlevo od čáry, stačí jeden řádek
+    marks, rows = place((282, "VT1 190"), (337, "LT1 213"), (460, "VT2 265"), (491, "LT2 278"))
+    assert rows == 1 and _labels_clear(marks)
+    assert [m["side"] for m in marks] == ["right", "right", "left", "right"]
+    # práh u pravého okraje musí mít popisek vlevo – a ten se nesmí překrýt se sousedním
+    marks, rows = place((560, "VT2 265"), (640, "LT2 290"))
+    assert rows == 1 and _labels_clear(marks)
+    assert [m["side"] for m in marks] == ["left", "left"]
+    # tři prahy těsně u sebe: druhý řádek, popisek v dolním řádku nekříží čáru z horního
+    marks, rows = place((300, "VT1 190"), (320, "LT1 198"), (340, "VT2 206"))
+    assert rows == 2 and _labels_clear(marks)
+    # čtyři prahy skoro na jednom místě: nic nespadne, řádky se střídají
+    marks, rows = place(*[(300 + i * 6, f"LT{i} 200") for i in range(4)])
+    assert rows == 2 and all("side" in m for m in marks)
+    assert svg._place_marks([], 46, 662) == 0

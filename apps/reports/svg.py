@@ -555,85 +555,200 @@ def noise_svg(delta: float, mdc: float, *, verdict_kind: str, unit: str = "",
     return _svg(width, height, parts, label="Změna proti chybě měření")
 
 
-def lactate_svg(chart: dict) -> str:
+def stages_svg(chart: dict, *, compact: bool = False) -> str:
     """
-    Laktátová křivka stupňovaného testu: laktát na stupních (body spojené čarou), u metody
-    Dmax proložená křivka (čárkovaně), svislé čáry prahů (LT plně, VT čárkovaně) a v pozadí
-    tréninkové zóny (pásma podle zatížení, číslo zóny nahoře). ``chart`` skládá
-    reports/zones_report.py: stupne [(zatížení, laktát)], krivka, prahy, pasma, jednotka.
+    Průběh stupňovaného testu po stupních: jeden panel na veličinu (laktát, okysličení
+    svalu SmO2) nad sebou se společnou osou zatížení. Dvě veličiny v různých jednotkách
+    nikdy nesdílejí jeden graf se dvěma osami y – zarovnání os by bylo libovolné a graf by
+    ukazoval souvislost, která v datech není. Přes všechny panely vedou svislé čáry prahů
+    (čárkovaně; jméno a hodnota nad prvním panelem) a v pozadí jsou tréninkové zóny.
+
+    ``chart`` skládá reports/zones_report.py: panely [{nazev, jednotka, body [(zatížení,
+    hodnota)], krivka, barva, od_nuly, minimum, desetinna}], prahy, pasma, jednotka,
+    nazev_zatizeni, desetinna. ``compact`` = úzká podoba pro telefon (živá verze zprávy):
+    stejně velké písmo na menší šířce, takže se při zmenšení na displej dá číst.
     """
-    width, height = 680, 270
-    left, right, top, bottom = 46, 18, 30, 44
-    plot_w, plot_h = width - left - right, height - top - bottom
-    points = chart["stupne"]
+    panels = chart["panely"]
+    width = 380 if compact else 680
+    left, right, gap, foot = (36, 10, 36, 44) if compact else (46, 18, 36, 44)
+    plot_w = width - left - right
     unit, decimals = chart["jednotka"], chart["desetinna"]
-    loads = [x for x, _ in points] + [p["zatizeni"] for p in chart["prahy"]]
+    loads = [a for panel in panels for a, _ in panel["body"]]
+    loads += [mark["zatizeni"] for mark in chart["prahy"]]
     span = (max(loads) - min(loads)) or 1.0
     x_low, x_high = min(loads) - span * 0.04, max(loads) + span * 0.04
-    lactates = [y for _, y in points] + [y for _, y in chart.get("krivka") or []]
-    y_low, y_high = 0.0, max(max(lactates) * 1.1, 4.5)
 
     def x(value):
         return left + (value - x_low) / (x_high - x_low) * plot_w
 
-    def y(value):
-        return top + (y_high - value) / (y_high - y_low) * plot_h
+    marks = [{**mark, "x": x(mark["zatizeni"]),
+              "text": f"{mark['nazev']} {cz(mark['zatizeni'], decimals)}"}
+             for mark in sorted(chart["prahy"], key=lambda mark: mark["zatizeni"])]
+    rows = _place_marks(marks, left, width - right)
+    # hlavička: zóny (13), název prvního panelu (29), popisky prahů (43, 56), pak graf
+    head = 36 + 13 * rows
+    heights = [190] if len(panels) == 1 else [150] + [120] * (len(panels) - 1)
+    height = head + sum(heights) + gap * (len(panels) - 1) + foot
 
     parts = [f'<rect x="0" y="0" width="{width}" height="{height}" fill="{C["surface"]}"/>']
-    # zóny v pozadí: střídavě pásmo a podklad, číslo zóny nahoře
+    bands = []
     for low, high, number in chart.get("pasma") or []:
         start = x(max(low if low is not None else x_low, x_low))
-        end = x(min(high if high is not None else x_high, x_high))
-        if end <= start:
-            continue
-        if number % 2:
-            parts.append(f'<rect x="{start:.1f}" y="{top}" width="{end - start:.1f}" '
-                         f'height="{plot_h}" fill="{C["band"]}"/>')
-        parts.append(_text((start + end) / 2, top - 8, f"zóna {number}", size=10,
-                           anchor="middle", color=C["text_secondary"]))
-    # mřížka a osa y (laktát)
-    for t in [t for t in nice_ticks(y_low, y_high) if y_low <= t <= y_high]:
-        parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(t):.1f}" y2="{y(t):.1f}" '
-                     f'stroke="{C["grid"]}" stroke-width="1"/>')
-        parts.append(_text(left - 6, y(t) + 4, cz(t, _tick_decimals([t])), size=10,
-                           anchor="end"))
-    parts.append(_text(left - 38, top - 8, "laktát (mmol/l)", size=10))
-    # osa x (zatížení)
-    parts.append(f'<line x1="{left}" x2="{width - right}" y1="{top + plot_h}" '
-                 f'y2="{top + plot_h}" stroke="{C["axis"]}" stroke-width="1"/>')
-    x_ticks = [t for t in nice_ticks(x_low, x_high, 6) if x_low <= t <= x_high]
+        stop = x(min(high if high is not None else x_high, x_high))
+        if stop > start:
+            bands.append((start, stop, number))
+            # číslo zóny jen jednou, nad prvním panelem; do úzkého pásma jen číslo
+            text = f"zóna {number}" if stop - start >= 40 else str(number)
+            if stop - start >= 12:
+                parts.append(_text((start + stop) / 2, 13, text, size=10, anchor="middle",
+                                   color=C["text_secondary"]))
+    top = head
+    for index, (panel, plot_h) in enumerate(zip(panels, heights, strict=True)):
+        parts += _stage_panel(panel, x, top=top, plot_h=plot_h, left=left,
+                              right=width - right, bands=bands, marks=marks,
+                              first=index == 0, x_unit=unit, x_decimals=decimals)
+        top += plot_h + gap
+    bottom = top - gap
+    # osa zatížení: popisky jen pod posledním panelem
+    x_ticks = [t for t in nice_ticks(x_low, x_high, 4 if compact else 6)
+               if x_low <= t <= x_high]
+    tick_decimals = _tick_decimals(x_ticks)
     for t in x_ticks:
-        parts.append(_text(x(t), top + plot_h + 15, cz(t, _tick_decimals(x_ticks)), size=10,
-                           anchor="middle"))
+        parts.append(_text(x(t), bottom + 15, cz(t, tick_decimals), size=10, anchor="middle"))
     parts.append(_text(width - right, height - 6, f"{chart['nazev_zatizeni']} ({unit})",
                        size=10, anchor="end"))
-    # prahy: laktátové plnou čarou, ventilační čárkovaně; popisky střídavě, ať se nepřekryjí
-    for index, mark in enumerate(sorted(chart["prahy"], key=lambda p: p["zatizeni"])):
-        cx = x(mark["zatizeni"])
-        lactate = mark["typ"] == "lt"
-        color = C["series_2"] if lactate else C["text_secondary"]
-        dash = "" if lactate else ' stroke-dasharray="5 3"'
-        parts.append(f'<line x1="{cx:.1f}" x2="{cx:.1f}" y1="{top}" y2="{top + plot_h}" '
-                     f'stroke="{color}" stroke-width="1.5"{dash}/>')
-        parts.append(_text(cx + 3, top + 12 + (index % 2) * 13,
-                           f"{mark['nazev']} {cz(mark['zatizeni'], decimals)}", size=10,
-                           color=color, weight="600"))
-    # proložená křivka (Dmax) a laktát na stupních
-    if chart.get("krivka"):
+    names = " a ".join(panel["nazev"].lower() for panel in panels)
+    return _svg(width, height, parts,
+                label=f"Průběh testu po stupních: {names}, prahy a tréninkové zóny")
+
+
+def _place_marks(marks: list[dict], left: float, right: float) -> int:
+    """
+    Rozmístí popisky prahů nad graf tak, aby se nepřekryly navzájem ani s čárou jiného
+    prahu: každý popisek vlevo nebo vpravo od své čáry, v jednom až dvou řádcích. Doplní
+    prahům ``row`` (0 = řádek u grafu) a ``side`` a vrátí počet řádků (0 bez prahů).
+    """
+    from itertools import product
+
+    if not marks:
+        return 0
+    for mark in marks:
+        mark["w"] = len(mark["text"]) * 6.2 + 4          # odhad šířky písma 10 px
+
+    def box(mark, side):
+        return ((mark["x"] + 4, mark["x"] + 4 + mark["w"]) if side == "right"
+                else (mark["x"] - 4 - mark["w"], mark["x"] - 4))
+
+    best = None
+    options = list(product((0, 1), ("right", "left")))
+    for choice in product(options, repeat=len(marks)):
+        boxes = [box(mark, side) for mark, (_, side) in zip(marks, choice, strict=True)]
+        ok = all(lo >= left - 2 and hi <= right + 2 for lo, hi in boxes)
+        for i, (row_i, _) in enumerate(choice):
+            for j, (row_j, _) in enumerate(choice):
+                if not ok or i == j:
+                    continue
+                lo, hi = boxes[i]
+                # čára prahu j vede od jeho popisku dolů: kříží řádek i, když začíná výš
+                if row_j >= row_i and lo - 3 < marks[j]["x"] < hi + 3:
+                    ok = False
+                if row_i == row_j and lo < boxes[j][1] + 4 and boxes[j][0] < hi + 4:
+                    ok = False
+        if not ok:
+            continue
+        cost = (max(row for row, _ in choice), sum(side == "left" for _, side in choice))
+        if best is None or cost < best[0]:
+            best = (cost, choice)
+    if best is None:       # prahy těsně u sebe: střídat řádky, popisky vpravo
+        best = (None, [(index % 2, "right") for index in range(len(marks))])
+    for mark, (row, side) in zip(marks, best[1], strict=True):
+        mark["row"], mark["side"] = row, side
+    return max(mark["row"] for mark in marks) + 1
+
+
+def _halo_text(x, y, content, *, anchor="start") -> list[str]:
+    """Číslo v grafu s okrajem v barvě podkladu – zůstane čitelné i přes čáru prahu."""
+    halo = (f'<text x="{x:.1f}" y="{y:.1f}" font-size="11" text-anchor="{anchor}" '
+            f'font-weight="600" fill="{C["surface"]}" stroke="{C["surface"]}" '
+            f'stroke-width="3" stroke-linejoin="round">{escape(content)}</text>')
+    return [halo, _text(x, y, content, size=11, color=C["text_secondary"], weight="600",
+                        anchor=anchor)]
+
+
+def _stage_panel(panel, x, *, top, plot_h, left, right, bands, marks, first, x_unit,
+                 x_decimals) -> list[str]:
+    """Jeden panel grafu průběhu testu: zóny, mřížka, prahy, čára veličiny a její název."""
+    points = panel["body"]
+    color = C[panel["barva"]]
+    values = [b for _, b in points] + [b for _, b in panel.get("krivka") or []]
+    if panel.get("od_nuly"):
+        low, high = 0.0, max(max(values) * 1.12, panel.get("minimum") or 0)
+    else:                      # čára nemusí začínat v nule – rozsah kolem naměřených hodnot
+        pad = max((max(values) - min(values)) * 0.18, 3)
+        low, high = max(min(values) - pad, 0), max(values) + pad
+
+    def y(value):
+        return top + (high - value) / (high - low) * plot_h
+
+    parts = []
+    for start, stop, number in bands:
+        if number % 2:
+            parts.append(f'<rect x="{start:.1f}" y="{top}" width="{stop - start:.1f}" '
+                         f'height="{plot_h}" fill="{C["band"]}"/>')
+    ticks = [t for t in nice_ticks(low, high) if low <= t <= high]
+    if len(ticks) < 3:         # úzký rozsah: hustší mřížka, ať je z osy co odečíst
+        ticks = [t for t in nice_ticks(low, high, 6) if low <= t <= high]
+    tick_decimals = _tick_decimals(ticks)
+    for t in ticks:
+        parts.append(f'<line x1="{left}" x2="{right}" y1="{y(t):.1f}" y2="{y(t):.1f}" '
+                     f'stroke="{C["grid"]}" stroke-width="1"/>')
+        parts.append(_text(left - 6, y(t) + 4, cz(t, tick_decimals), size=10, anchor="end"))
+    parts.append(f'<line x1="{left}" x2="{right}" y1="{top + plot_h}" y2="{top + plot_h}" '
+                 f'stroke="{C["axis"]}" stroke-width="1"/>')
+    # název panelu s klíčem v barvě čáry (text sám barvu dat nenese); u prvního panelu
+    # nad řádky s popisky prahů, u dalších těsně nad panelem
+    title_y = 29 if first else top - 8
+    parts.append(f'<line x1="8" x2="22" y1="{title_y - 4}" y2="{title_y - 4}" stroke="{color}" '
+                 f'stroke-width="2" stroke-linecap="round"/>')
+    parts.append(f'<circle cx="15" cy="{title_y - 4}" r="3" fill="{color}"/>')
+    parts.append(_text(27, title_y, f"{panel['nazev']} ({panel['jednotka']})", size=10.5,
+                       color=C["text_secondary"], weight="600"))
+    # prahy: referenční čáry, čárkovaně v barvě textu; jméno a hodnota nad prvním panelem,
+    # čára tam začíná u svého popisku
+    for mark in marks:
+        line_top = top
+        if first:
+            label_y = top - 6 - 13 * mark["row"]
+            line_top = label_y - 9
+            right_side = mark["side"] == "right"
+            parts.append(_text(mark["x"] + (4 if right_side else -4), label_y, mark["text"],
+                               size=10, color=C["text_secondary"], weight="600",
+                               anchor="start" if right_side else "end"))
+        parts.append(f'<line x1="{mark["x"]:.1f}" x2="{mark["x"]:.1f}" y1="{line_top}" '
+                     f'y2="{top + plot_h}" stroke="{C["text_secondary"]}" stroke-width="1.5" '
+                     f'stroke-dasharray="6 4"/>')
+    if panel.get("krivka"):
         path = " ".join(f"{'M' if i == 0 else 'L'}{x(a):.1f},{y(b):.1f}"
-                        for i, (a, b) in enumerate(chart["krivka"]))
-        parts.append(f'<path d="{path}" fill="none" stroke="{C["series_1"]}" stroke-width="1.2" '
-                     f'stroke-dasharray="4 3"/>')
+                        for i, (a, b) in enumerate(panel["krivka"]))
+        parts.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="1.2" '
+                     f'stroke-dasharray="2 3"/>')
     path = " ".join(f"{'M' if i == 0 else 'L'}{x(a):.1f},{y(b):.1f}"
                     for i, (a, b) in enumerate(points))
-    parts.append(f'<path d="{path}" fill="none" stroke="{C["series_1"]}" stroke-width="2" '
-                 f'stroke-linejoin="round"/>')
+    parts.append(f'<path d="{path}" fill="none" stroke="{color}" stroke-width="2" '
+                 f'stroke-linejoin="round" stroke-linecap="round"/>')
+    value_decimals = panel["desetinna"]
     for a, b in points:
-        parts.append(f'<circle cx="{x(a):.1f}" cy="{y(b):.1f}" r="4" fill="{C["series_1"]}" '
+        parts.append(f'<circle cx="{x(a):.1f}" cy="{y(b):.1f}" r="4" fill="{color}" '
                      f'stroke="{C["surface"]}" stroke-width="2"><title>'
-                     f'{escape(cz(a, decimals))} {escape(unit)}: {escape(cz(b, 1))} mmol/l'
+                     f'{escape(cz(a, x_decimals))} {escape(x_unit)}: '
+                     f'{escape(cz(b, value_decimals))} {escape(panel["jednotka"])}'
                      f'</title></circle>')
-    return _svg(width, height, parts, label="Laktátová křivka a tréninkové zóny")
+    # číslo jen u krajních bodů; ostatní hodnoty nese osa (a tabulka stupňů)
+    if len(points) > 1:
+        (a, b), (c, d) = points[0], points[-1]
+        parts += _halo_text(x(a) + 5, y(b) - 9, cz(b, value_decimals))
+        parts += _halo_text(x(c) - 5, y(d) - 9, cz(d, value_decimals), anchor="end")
+    return parts
 
 
 def _svg(width, height, parts, *, label) -> str:

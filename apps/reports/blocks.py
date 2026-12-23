@@ -174,11 +174,11 @@ register(BlockType(
 register(BlockType(
     "zony", "Tréninkové zóny", "Výsledky",
     "Prahy ze zátěžového testu (ventilační VT1 a VT2, laktátové LT1 a LT2) a tréninkové zóny "
-    "v tepu a výkonu nebo rychlosti; u laktátu graf laktátové křivky. Jen u testů se zónami "
-    "(Metodika testování → Testy → Tréninkové zóny).",
+    "v tepu a výkonu nebo rychlosti; graf průběhu testu (laktát, okysličení svalu SmO2). "
+    "Jen u testů se zónami (Metodika testování → Testy → Tréninkové zóny).",
     _t("zony"), mandatory=WITH_REASON, new=True,
     options=(Option("prahy", "Tabulka prahů"),
-             Option("graf", "Graf laktátové křivky"),
+             Option("graf", "Graf průběhu testu (laktát, SmO2)"),
              Option("k_cemu", "K čemu zóny slouží (věty u zón)"))))
 register(BlockType(
     "vyvoj", "Vývoj v čase", "Vývoj",

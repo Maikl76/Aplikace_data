@@ -2,7 +2,7 @@
 
 Stupňovaný zátěžový test (kolo, veslařský trenažér, běžecký pás) dá prahy a z nich
 tréninkové zóny v tepu a výkonu nebo rychlosti. Zpráva je ukáže v části **Tréninkové
-zóny**: tabulka zón, tabulka prahů a u laktátu graf laktátové křivky.
+zóny**: tabulka zón, tabulka prahů a graf průběhu testu (laktát, okysličení svalu SmO2).
 
 Kód: výpočet `apps/analytics/zones.py` (bez databáze), data testu
 `apps/analytics/zone_data.py`, nastavení `apps/catalog/zone_views.py`, zpráva
@@ -73,17 +73,47 @@ testem – stupně s laktátem se zapisují u něj.
 
 Část **Tréninkové zóny** (za Výsledky testů) je povinná: ukáže se, jen když má den test
 se zónami a nějaké prahy nebo stupně; skrýt jde jen s důvodem. Volby: tabulka prahů, graf
-laktátové křivky, věty „k čemu zóna slouží“. Šablona pro sportovce má prahy vypnuté,
+průběhu testu, věty „k čemu zóna slouží“. Šablona pro sportovce má prahy vypnuté,
 šablona pro lékaře věty u zón.
 
 - Tisk/PDF: tabulka zón (tep, výkon nebo rychlost, tempo), tabulka prahů (VT1, VT2, LT1,
-  LT2, maximum), metody prahů se zdrojem a graf (laktát na stupních, u Dmax proložená
-  křivka, prahy svislými čarami, zóny v pozadí).
-- Portál (živá verze): karta za zónu, prahy rozbalovací, graf.
+  LT2, maximum), metody prahů se zdrojem a graf průběhu testu.
+- Portál (živá verze): karta za zónu, prahy rozbalovací, graf a pod ním rozbalovací
+  *Hodnoty na stupních* (tabulka ke grafu – každá hodnota z grafu je i čísly).
 - Jazykový model dostane pole `treninkove_zony` (čísla tak, jak je ukazuje zpráva)
   a pokyn, že tabulky zpráva má – v souhrnu je jen zmíní.
 - Vydaná zpráva má zóny ve snímku (`snapshot["zony"]`) i ve strojově čitelné příloze
   (`treninkove_zony`); pozdější změna nastavení ji nezmění.
+
+### Okysličení svalu (SmO2)
+
+Když laborant na stupních zapíše SmO2 (senzor na svalu, např. Moxy), zpráva ho ukáže:
+
+- **sloupec SmO2 v tabulce prahů** – hodnota na VT1, VT2, LT1, LT2 a na maximu, odečtená
+  lineárně z hodnot na stupních. Jen uvnitř změřeného rozsahu: práh pod prvním nebo nad
+  posledním stupněm se SmO2 má pomlčku (průběh SmO2 přímka není, nedopočítává se);
+- **věta pod tabulkou** – SmO2 na prvním stupni, nejnižší hodnota a při jakém zatížení,
+  a co SmO2 znamená;
+- **panel v grafu**.
+
+SmO2 je v celých procentech. Normy ani MDC nemá (není to ukazatel v katalogu) a jazykový
+model ho jen popíše – nehodnotí ho.
+
+### Graf průběhu testu
+
+Jeden panel na veličinu, nad sebou, se společnou osou zatížení: **laktát** (mmol/l)
+a **okysličení svalu SmO2** (%). Panel se kreslí od dvou stupňů s hodnotou; test jen se
+SmO2 (bez laktátového modulu) má graf s jedním panelem. Laktát a SmO2 záměrně nejsou
+v jednom grafu se dvěma osami: zarovnání dvou os je libovolné a průsečík čar by vypadal
+jako výsledek, i když žádný není.
+
+Přes panely vedou svislé čárkované čáry prahů (jméno a hodnota nad grafem), v pozadí
+jsou zóny (střídavé pruhy, čísla nahoře). U metody Dmax je tečkovaně proložená křivka.
+Čísla jsou jen u krajních bodů; ostatní hodnoty nese osa a tabulka stupňů.
+
+Graf má dvě podoby se stejným obsahem (`svg.stages_svg`): širokou pro tisk a PDF
+a úzkou (`compact=True`) pro živou verzi v portálu. Široký graf by se na telefonu zmenšil
+tak, že by písmo nešlo přečíst; úzký je kreslený rovnou na šířku displeje.
 
 ## Přenos nastavení
 
