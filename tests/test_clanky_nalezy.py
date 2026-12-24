@@ -212,6 +212,7 @@ def test_druhe_upozorneni_na_stejnou_stranu_jen_vedome(lab):  # noqa: F811
                                                                        ).content.decode()
     html = _post(eva, article, "pouzit-vse").content.decode()
     assert "Použito: 4 nálezy." in html and "Chcete-li obě, dejte Použít u nálezu." in html
+    assert "O jedné věci jste ještě nerozhodli, vrátit se k ní můžete kdykoli." in html
     assert Rule.objects.filter(status="platna").count() == 1
     _post(eva, article, "pouzit", _found(lab, article)["hranice"])
     assert Rule.objects.filter(status="platna").count() == 2

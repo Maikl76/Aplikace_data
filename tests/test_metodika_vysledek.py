@@ -168,6 +168,7 @@ def test_ctyri_otazky_za_sebou_a_pak_dalsi_vysledek(lab):
     assert (norm.sex, norm.age_min, norm.age_max, norm.mean, norm.sd, norm.sample_size) == (
         "F", 18, 30, 30.5, 4.0, 42)
     assert "naše měření 2019–2024" in norm.source_citation
+    assert norm.short_source == norm.source_citation         # bez „(2019)“ jako u článku
     assert norm.decided_by == lab["eva"] and norm.decided_by_name == "Eva Metodička"
     # 3. chyba měření
     response = eva.post(_url(metric, "zmena"), {"akce": "pouzit", "zmena": "rucne", "mdc": "2,6",

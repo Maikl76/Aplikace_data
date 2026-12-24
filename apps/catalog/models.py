@@ -810,6 +810,8 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     def short_source(self) -> str:
         """Krátce do podkladů a popisků: „Novák et al. (2020)“ – jinak začátek citace."""
         citation = self.source_citation.strip()
+        if self.lab_value:                      # „naše měření 2019–2024“ není rok vydání
+            return citation[:120]
         year = re.search(r"\((\d{4})\)|\b(19|20)\d{2}\b", citation)
         first = re.split(r"[,.(]", citation, maxsplit=1)[0].strip()
         if year and first:
