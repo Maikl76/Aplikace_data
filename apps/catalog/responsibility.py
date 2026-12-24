@@ -228,9 +228,10 @@ def domain_rows(user) -> list[Row]:
 
 
 def library_row(user) -> Row:
-    """Knihovna článků: kdo ji upravuje a kolik článků čeká na zařazení."""
+    """Knihovna článků: kdo ji upravuje a u kolika přečtených nikdo neřekl, co použít."""
     from apps.core.models import Role, User
     from apps.evidence.models import Article
+    from apps.evidence.steps import waiting_articles
 
     preset = access.PRESETS[Role.METHODOLOGIST]["articles"]
     editors = [u for u in User.objects.filter(organization=user.organization, is_active=True,
@@ -240,14 +241,15 @@ def library_row(user) -> Row:
                if (getattr(u, "access", None).articles if getattr(u, "access", None)
                    is not None else preset)]
     names = [u.get_full_name() or u.get_username() for u in editors]
-    waiting = Article.objects.filter(status=Article.Status.SUGGESTED).count()
+    waiting = waiting_articles()
     row = Row("knihovna", "clanky", "Knihovna článků", people=names,
               mine=(access.can(user, "articles") if not access.manage(user) else True),
-              url=reverse("article_list") + "?stav=suggested")
-    row.cells = {"waiting": waiting}
+              url=reverse("article_list"))
+    row.cells = {"total": Article.objects.exclude(status=Article.Status.REJECTED).count(),
+                 "waiting": len(waiting)}
     if waiting:
-        row.gaps.append(Gap(f"Články čekající na zařazení: {waiting} – do zpráv, pravidel "
-                            "a poznatků jdou jen zařazené.", row.url))
+        row.gaps.append(Gap(f"Přečtené články, u kterých zbývá říct, co použít: {len(waiting)}.",
+                            reverse("article_findings", args=[waiting[0].pk])))
     return _finish(row)
 
 

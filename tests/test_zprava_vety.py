@@ -155,6 +155,7 @@ def test_zprava_rekne_ctyri_vety(lab):  # noqa: F811
     assert "Proti minulému měření skutečné zhoršení o 3,5 cm (víc než chyba měření 2,6 cm)." \
         in text
     assert "Běžné rozmezí = prostřední polovina srovnávací skupiny (25.–75. percentil)." in text
+    assert "<th>Sport</th>" not in text                    # klientka bez sportu, žádný „—“
     # oba zdroje jsou pod tabulkou
     assert "Jump height reference values" in text and "Vlastní hodnoty laboratoře" in text
     # lékař: bez laického popisu, srovnání a změna zůstávají
@@ -216,6 +217,11 @@ def test_shrnuti_vyskoku_bez_mdc_netvrdi_ze_se_nezmenil():
                     "změna, zatím nejde říct – není určená chyba měření.")
     row["verdict_kind"] = "noise"
     assert "prokazatelně nezměnil" in results.ods_interpretation(groups)
+    # o hnacích ukazatelích se mluví, jen když se měřily
+    row["verdict_kind"] = "worse"
+    assert results.ods_interpretation(groups) == "Skutečná změna výsledku (výška výskoku)."
+    groups["pricina"] = [{**row, "verdict_kind": "noise"}]
+    assert "U hnacích a strategických ukazatelů" in results.ods_interpretation(groups)
 
 
 # --- přenos katalogu -------------------------------------------------------------------------------------

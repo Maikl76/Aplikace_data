@@ -103,7 +103,7 @@ def test_podklady_z_celeho_textu_preziji_ulozeni(mereni, model, media):  # noqa:
     assert "Podklady z celého textu článku" in html and html.count("data-hranice") == 1
     assert "data-poznatek-podklad" in html and "Zahozeno kontrolou: 3" in html
     assert "Poměr IR/ER</strong>" in html and SENTENCE in html
-    assert "půjde po zařazení článku" in html                  # článek ještě není zařazený
+    assert "půjde, až bude článek zařazený" in html              # sám, jakmile se z něj něco použije
     assert "Navrhnout pravidla a poznatky</button>" not in html
 
     admin.post(f"/clanky/{article.pk}/", _form(article))      # kurátor uloží formulář

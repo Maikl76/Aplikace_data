@@ -168,7 +168,7 @@ def ods_interpretation(groups: dict) -> str:
         text += f" Souvisí se změnou hnacích ukazatelů: {_names(drivers)}."
     if strategy:
         text += f" Změnila se i strategie skoku: {_names(strategy)}."
-    if not drivers and not strategy:
+    if not drivers and not strategy and (groups["pricina"] or groups["strategie"]):
         text += (" U hnacích a strategických ukazatelů se prokazatelná změna nenašla"
                  + (" (část z nich nemá stanovenou MDC)." if unknown else "."))
     return text

@@ -19,7 +19,7 @@ from django.urls import reverse
 from apps.catalog import norms, thresholds
 from apps.catalog.models import ChangeThreshold, MetricDef, Norm
 from apps.core.models import AuditLog, User
-from apps.evidence import findings
+from apps.evidence import ai_draft, findings
 from apps.evidence.models import Article
 from apps.evidence.steps import waiting_step
 from apps.rules.models import Rule
@@ -105,6 +105,50 @@ def test_pouzit_vse_a_hotovo_rekne_co_zprava_umi(lab):  # noqa: F811
     assert "použito u výsledku Výška výskoku" in eva.get("/clanky/").content.decode()
 
 
+def test_knihovna_v_odpovednostech_pocita_jen_prectene_neprosle(lab):  # noqa: F811
+    """Články, které nikdo nečetl, na nikoho nečekají – jen přečtené bez rozhodnutí."""
+    from apps.catalog.responsibility import library_row
+
+    Article.objects.create(title="Jen v knihovně", year=2020)
+    row = library_row(lab["admin"])
+    assert row.cells == {"total": 1, "waiting": 0} and not row.gaps
+    article = _article(status="suggested")
+    row = library_row(lab["admin"])
+    assert row.cells == {"total": 2, "waiting": 1}
+    assert [(g.text, g.url) for g in row.gaps] == [
+        ("Přečtené články, u kterých zbývá říct, co použít: 1.", _page(article))]
+    page = _client(lab["admin"]).get(reverse("responsibilities")).content.decode()
+    assert "článků v knihovně: 2" in page and "zařazení" not in page
+    _post(_client(lab["eva"]), article, "hotovo")
+    assert not library_row(lab["admin"]).gaps
+
+
+def test_znovu_precteny_clanek_zase_ceka(lab, monkeypatch):  # noqa: F811
+    """Hotovo platí pro to, co se přečetlo; nové nálezy zase čekají a rozhodnutí zůstanou."""
+    eva, article = _client(lab["eva"]), _article()
+    _post(eva, article, "pouzit", _found(lab, article)["zmena"])
+    _post(eva, article, "hotovo")
+    article.refresh_from_db()
+    assert not findings.is_waiting(article) and waiting_step()["count"] is None
+    # ani když ho správce v Podrobnostech článku vrátí mezi navržené
+    article.status = Article.Status.SUGGESTED
+    assert not findings.is_waiting(article)
+
+    basis = article.ai_podklady
+    added = {"velicina": "Výška výskoku", "skupina": "senioři", "prumer": 20, "sd": 3,
+             "vek_od": 60, "jednotka": "cm", "citace": "Older adults 20 ± 3 cm."}
+    monkeypatch.setattr(ai_draft, "write", lambda *a, **k: {
+        **basis, "referencni_hodnoty": [*basis["referencni_hodnoty"], added],
+        "hlavni_zjisteni": "Výskok se liší podle věku.", "zdroj": ai_draft.SOURCE_PDF})
+    monkeypatch.setattr(ai_draft, "write_topics", lambda *a, **k: {})
+    ai_draft.process(article.pk, "model", "text", ai_draft.SOURCE_PDF)
+    article.refresh_from_db()
+    assert findings.is_waiting(article) and waiting_step()["count"] == 1
+    states = {f.quote: f.state for f in findings.found_in(article, lab["eva"])}
+    assert states["The MDC95 was 2.6 cm."] == "pouzito"
+    assert states["Older adults 20 ± 3 cm."] == ""
+
+
 def test_nepouzit_a_vratit_obnovi_drivejsi_hodnoty(lab):  # noqa: F811
     eva, metric = _client(lab["eva"]), lab["height"]
     before = norms.propose(metric, user=lab["eva"], organization=lab["org"], sex="F", age_min=18,
@@ -171,6 +215,27 @@ def test_druhe_upozorneni_na_stejnou_stranu_jen_vedome(lab):  # noqa: F811
     assert Rule.objects.filter(status="platna").count() == 1
     _post(eva, article, "pouzit", _found(lab, article)["hranice"])
     assert Rule.objects.filter(status="platna").count() == 2
+
+
+def test_clanek_zvenku_od_zacatku_do_konce(lab, settings):  # noqa: F811
+    """Vnější vchod (metodik doma): nálezy, použití, vlastní informace i Hotovo bez dat sportovců."""
+    from tests.test_vchody import _client as outer_client
+    from tests.test_vchody import outer
+
+    article = _article()
+    with outer(settings):
+        eva = outer_client(lab["eva"])
+        for step in ({"akce": "pouzit-vse"},
+                     {"akce": "doplnit", "druh": "poznamka", "text": "Hodí se pro nábor."},
+                     {"akce": "vratit", "nalez": _found(lab, article)["zmena"].key},
+                     {"akce": "hotovo"}):
+            response = eva.post(_page(article), step, follow=True)
+            assert response.status_code == 200, step
+            assert "data-jen-v-laboratori" not in response.content.decode(), step
+        assert "zpráva umí" in response.content.decode()
+        assert eva.get("/clanky/").status_code == 200
+        assert eva.get(reverse("method_settings")).status_code == 200
+    assert Norm.objects.filter(status=ACTIVE).count() == 2
 
 
 # --- upravit a vlastní informace -------------------------------------------------------------------
@@ -340,6 +405,24 @@ def test_sport_z_clanku_plati_jen_pro_sport(lab):  # noqa: F811
     _post(eva, article, "upravit", found, vysledek=lab["height"].pk, pohlavi="F", vek_od="18",
           vek_do="30", prumer="31,2", sd="4,4", sport="0")
     assert Norm.objects.get(status=ACTIVE).sport is None
+    assert ("sport ve studii: tenis, platí pro všechny klienty"
+            in eva.get(_page(article)).content.decode())
+
+
+def test_sport_ktery_pracoviste_nema_nalez_rekne(lab):  # noqa: F811
+    """Hodnoty hráček florbalu by platily všem – metodik to vidí dřív, než klikne."""
+    article = _article()
+    article.ai_podklady["referencni_hodnoty"][0].update(sport="florbal")
+    article.save()
+    found = _found(lab, article)["srovnaniF"]
+    assert found.sport is None and found.title.startswith("Ženy 18–30 let, florbal")
+    eva, note = _client(lab["eva"]), "sport ve studii: florbal, platí pro všechny klienty"
+    assert note in eva.get(_page(article)).content.decode()
+    question = reverse("result_setup", args=[lab["height"].pk]) + "?otazka=srovnani"
+    assert note in eva.get(question).content.decode()
+    _post(eva, article, "pouzit", found)
+    norm = Norm.objects.get(status=ACTIVE)
+    assert norm.sport is None and "Sport ve studii: florbal" in norm.detail
 
 
 def test_nove_zpracovani_rozhodnuti_neztrati(lab):  # noqa: F811

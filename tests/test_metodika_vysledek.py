@@ -531,6 +531,24 @@ def test_podminka_slovy():
         assert simple.words(metric, sentence) == text
 
 
+def test_kdo_smi_zapsat_pravidlo(lab):
+    """Metodik produktu na svých výsledcích, metodik sportu jen pro svůj sport."""
+    from apps.rules import rights
+
+    own = {"metric": "cmj_height", "op": "<", "value": 25}
+    other = {"metric": "grip_max", "op": "<", "value": 20}
+    both = {"all": [own, other]}
+    eva, jan, ota = lab["eva"], lab["jan"], lab["ota"]
+    assert rights.may_edit(eva, own, None) and rights.may_edit(jan, other, None)
+    assert not rights.may_edit(eva, other, None) and not rights.may_edit(jan, own, None)
+    assert not rights.may_edit(eva, both, None)            # i cizí výsledek v podmínce
+    assert rights.may_edit(ota, own, lab["tenis"].pk)
+    assert not rights.may_edit(ota, own, None)
+    assert not rights.may_edit(ota, own, lab["hokej"].pk)
+    assert rights.may_edit(lab["admin"], both, None)
+    assert not rights.may_edit(lab["laborant"], own, None)
+
+
 # --- ukázka zprávy při psaní --------------------------------------------------------------------------
 
 def test_ukazka_pri_psani_nic_neulozi(lab):
@@ -621,5 +639,18 @@ def test_vnejsi_vchod_nastavi_bez_dat_sportovcu(lab, settings):
         client.post(_url(metric, "popis"), {"akce": "pouzit", "popis": VETA})
         assert client.post(_url(metric, "srovnani"), {
             "nahled": "1", "srovnani": ["nasi", "vlastni"], **OWN}).status_code == 200
+        # celá cesta až k hotovému výsledku a produktu
+        for question, data in (
+                ("srovnani", {"srovnani": ["nasi", "vlastni"], **OWN}),
+                ("zmena", {"zmena": "rucne", "mdc": "2,6"}),
+                ("upozorneni", {"operator": "<", "prah": "25", "doporuceni": "Odraz."})):
+            page = client.post(_url(metric, question), {"akce": "pouzit", **data}, follow=True)
+            assert page.status_code == 200, question
+            assert "data-jen-v-laboratori" not in page.content.decode(), question
+        product = reverse("product_detail", args=["force_plate"])
+        for url in (reverse("products"), *(f"{product}?krok={n}" for n in (1, 2, 3))):
+            assert client.get(url).status_code == 200, url
+    assert set(_state(lab)) == {"popis", "srovnani", "zmena", "upozorneni"}
+    assert all(_state(lab).values())
     metric.refresh_from_db()
     assert metric.athlete_text == VETA

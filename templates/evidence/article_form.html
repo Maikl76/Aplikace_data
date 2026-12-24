@@ -330,7 +330,7 @@
       Výsledek se objeví níže; stránka se po dokončení obnoví sama.
     </div>
   {% elif article.status != "approved" %}
-    <p class="text-sm mt-4">Navrhnout pravidla a poznatky půjde po zařazení článku (krok <em>Zařazení</em>) – do zpráv jdou jen zařazené články.</p>
+    <p class="text-sm mt-4">Navrhnout pravidla a poznatky půjde, až bude článek zařazený: zařadí se sám, jakmile <a class="link" href="{% url 'article_findings' article.pk %}">z něj něco použijete</a>.</p>
   {% elif not can_rules %}
     <p class="text-sm mt-4 text-muted">Pravidla a poznatky z článku navrhuje správce nebo metodik s nastavením testů nebo sportů.</p>
   {% elif not llm_enabled %}

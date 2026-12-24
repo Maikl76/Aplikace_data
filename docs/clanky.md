@@ -33,7 +33,10 @@ ověřila (`Article.ai_podklady`). Každý odpovídá na jednu ze čtyř otázek
   a odpovědný metodik ho přijme u článku nebo u výsledku.
 - **Vrátit** záznam vyřadí a znovu platí, co platilo předtím; historie zůstane. **Upravit** změní
   výsledek, skupinu, čísla nebo větu; u hodnot z článku o jednom sportu i to, že mají platit pro
-  všechny.
+  všechny. Když pracoviště sport ze studie založený nemá, hodnoty platí pro všechny klienty a nález to
+  napíše („sport ve studii: florbal, platí pro všechny klienty“).
+- **Použít vše** přidá, co jde použít najednou. Druhé hodnoty pro stejnou skupinu a druhé upozornění
+  na stejnou stranu nechá na člověku a řekne to; tlačítkem *Použít* u nálezu to jde vědomě.
 - **Kterého výsledku se nález týká**, aplikace pozná podle názvu (nejdřív ukazatele článku, pak
   hlavní výsledky). Když ne, zeptá se. Hodnoty v jiné jednotce přepočte; když převod nezná, nebo když
   chybí rozptyl, napíše proč nález použít nejde.
@@ -41,7 +44,8 @@ ověřila (`Article.ai_podklady`). Každý odpovídá na jednu ze čtyř otázek
   nebo poznámka k článku jen pro laboratoř. Větu z článku aplikace v textu vyhledá a řekne, když tam
   není. Vlastní informace se používá stejně jako nález a jde *Odebrat*.
 - **Nové zpracování** článku rozhodnutí neztratí: klíčem nálezu je otisk jeho obsahu
-  (`Article.nalezy`, přenáší se s katalogem).
+  (`Article.nalezy`, přenáší se s katalogem). Dokončený článek pak zase čeká, dokud někdo
+  neřekne, co s nově nalezenými věcmi.
 - Použitý článek se zařadí do knihovny a naváže na výsledek; co AI vypsala o článku (hlavní zjištění,
   populace…), se doplní do prázdných polí.
 
@@ -315,9 +319,9 @@ AI připraví hromadně a které se schvalují zvlášť, a pro poznatky pro spo
   uložením formuláře nezmizí a přenášejí se s katalogem. Nové zpracování jen
   z abstraktu podklady z celého textu nepřepíše.
 - **Návrh.** Na stránce článku v části **Pravidla a poznatky z článku** je
-  po zařazení článku tlačítko **Navrhnout pravidla a poznatky** (správce nebo
-  metodik sportu). AI navrhne nejdřív pravidla, pak poznatky – z podkladů,
-  takže PDF nemusí být v aplikaci uložené. Průběh i výsledek (kolik návrhů,
+  u zařazeného článku tlačítko **Navrhnout pravidla a poznatky** (správce nebo
+  metodik s nastavením testů nebo sportů). AI navrhne nejdřív pravidla, pak
+  poznatky – z podkladů, takže PDF nemusí být v aplikaci uložené. Průběh i výsledek (kolik návrhů,
   co se zahodilo a proč) jsou na stránce článku. Když AI v celém textu
   hranici ani poznatek nenašla, model se znovu nevolá – z abstraktu by nic
   nového nevzniklo.

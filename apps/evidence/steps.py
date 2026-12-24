@@ -6,15 +6,20 @@ from apps.core.steps import step
 from .models import Article
 
 
-def waiting_step() -> dict:
+def waiting_articles() -> list:
     """Přečtené články, u kterých ještě nikdo neřekl, co z nich ve zprávách použít."""
     from django.db.models import Q
-    from django.urls import reverse
 
     from .findings import is_waiting
 
-    waiting = [a for a in Article.objects.exclude(status=Article.Status.REJECTED)
-               .filter(Q(ai_draft__isnull=False) | Q(ai_podklady__isnull=False)) if is_waiting(a)]
+    return [a for a in Article.objects.exclude(status=Article.Status.REJECTED)
+            .filter(Q(ai_draft__isnull=False) | Q(ai_podklady__isnull=False)) if is_waiting(a)]
+
+
+def waiting_step() -> dict:
+    from django.urls import reverse
+
+    waiting = waiting_articles()
     url = reverse("article_findings", args=[waiting[0].pk]) if waiting else reverse("article_list")
     return step(0, "Články", not waiting,
                 (f"{waiting[0].short_cite}: vyberte, co z článku zprávy použijí."

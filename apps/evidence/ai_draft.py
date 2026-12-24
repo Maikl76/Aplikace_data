@@ -392,6 +392,8 @@ def process(article_pk: int, model: str, text: str, source: str,
         updates["ai_draft"] = draft
     else:
         updates["ai_podklady"] = basis
+    if reopened := _reopened(article_pk):
+        updates["nalezy"] = reopened
     Article.objects.filter(pk=article_pk).update(**updates)
     try:
         topics = write_topics(article_pk, model, draft, organization_id)
@@ -402,6 +404,12 @@ def process(article_pk: int, model: str, text: str, source: str,
     Article.objects.filter(pk=article_pk).update(
         ai_draft=draft, ai_writing_started_at=None, ai_writing_part="")
     return draft
+
+
+def _reopened(article_pk: int) -> dict | None:
+    """Znovu přečtený článek zase čeká na člověka; rozhodnutí o nálezech zůstanou."""
+    data = Article.objects.filter(pk=article_pk).values_list("nalezy", flat=True).first()
+    return {**data, "hotovo": None} if isinstance(data, dict) and data.get("hotovo") else None
 
 
 def _read_stored_pdf(article_pk: int, text: str, source: str,

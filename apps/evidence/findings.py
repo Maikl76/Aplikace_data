@@ -427,6 +427,9 @@ def _build(article, key, part, item, own, metric, catalog, decision) -> Found:
             found.sport = guess_sport(" ".join(filter(None, [item.get("sport"),
                                                              item.get("skupina")])),
                                       catalog.sports)
+        studied = _plain(item.get("sport"), 60)
+        if studied and found.sport is None:
+            found.notes.append(f"sport ve studii: {studied}, platí pro všechny klienty")
         if not item.get("sd") and not (item.get("percentily") or {}):
             found.problem = ("Článek neuvádí rozptyl (SD) – bez něj nejde říct, co je ještě "
                              "běžné. Když ho znáte, doplňte ho přes Upravit.")
