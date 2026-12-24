@@ -29,8 +29,7 @@ from .models import (
     MetricDef,
     Protocol,
 )
-from .responsibility import test_lane
-from .steps import catalog_status
+from .steps import battery_tests, catalog_status
 
 BLANK_ROWS = 2
 
@@ -69,7 +68,7 @@ def _metric_rows(user, sport=None):
               for m in MetricDef.objects.filter(_shared(user), is_active=True).order_by("name")
               if m.pk not in rows]
     # rozhoduje ten, kdo za oblast odpovídá: o hodnotě pro sport metodik sportu,
-    # o obecné správce nebo metodik se všemi sporty odpovědný za produkt
+    # o obecné správce nebo metodik odpovědný za produkt
     groups, proposals = _threshold_counts()
     own = {}
     if sport is not None:
@@ -113,7 +112,7 @@ def mdc_settings(request):
     """MDC a SWC ke každému ukazateli, vždy se zdrojem hodnoty – pro zvolený sport, nebo obecně."""
     from .threshold_views import context_for
 
-    context = context_for(request)
+    context = context_for(request, general=True)
     sport = context["sport"]
     can_edit = thresholds.may_propose(request.user)
     status, in_batteries, others = _metric_rows(request.user, sport)
@@ -164,7 +163,6 @@ def mdc_settings(request):
     return render(request, "catalog/mdc.html", {
         "rows": in_batteries, "others": others, "can_edit": can_edit, **context,
         "any_editable": any(r["editable"] for r in in_batteries + others),
-        "steps": test_lane(request.user),
         "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
     })
 
@@ -237,7 +235,7 @@ def mdc_estimate(request, pk):
     if request.method == "POST":
         if not editable:
             return _denied(request, "Odhad pro sport ukládá metodik sportu, obecný (ze všech "
-                                    "sportovců) správce nebo metodik se všemi sporty odpovědný "
+                                    "sportovců) správce nebo metodik odpovědný "
                                     "za produkt." + access.HINT)
         chosen = next((r for r in results if r["ok"] and r["label"] == request.POST.get("kombinace", "")
                        ), None)
@@ -297,8 +295,11 @@ def _estimate_scope(params) -> dict:
 
 # --- popisy pro klienta ----------------------------------------------------------------
 
+MAX_TEXT = 600              # stejně jako věta pro klienta na stránce výsledku
+
+
 def _norm(text: str) -> str:
-    return " ".join((text or "").split())[:300]
+    return " ".join((text or "").split())[:MAX_TEXT]
 
 
 def _text(post, name: str) -> str:
@@ -365,15 +366,20 @@ def client_texts(request):
         return bool((tests_ok and (mine is None or pk in mine)) or (sports_ok and in_battery))
 
     status, in_batteries, others = _metric_rows(user)
+    # metodik sportu: jen testy v bateriích sportů, které má v rozsahu
+    battery = battery_tests(user)
+    battery_metrics = {pm.metric_id for pk, p in status["protocols"].items() if pk in battery
+                       for pm in p.protocol_metrics.all()}
     protocols = sorted(status["protocols"].values(), key=lambda p: p.name)
-    for p in protocols:                      # jen testy z baterií sportů účtu
-        p.text_p, p.draft, p.editable = p.athlete_text, False, editable(p.pk, my_tests, True)
+    for p in protocols:                      # testy v produktech a v bateriích
+        p.text_p, p.draft = p.athlete_text, False
+        p.editable = editable(p.pk, my_tests, p.pk in battery)
         p.base_p = _fingerprint(p.athlete_text)
-    for rows, in_battery in ((in_batteries, True), (others, False)):
+    for rows in (in_batteries, others):
         for row in rows:
             m = row["metric"]
             row.update(text_s=m.athlete_text, text_t=m.coach_text, draft=False,
-                       editable=editable(m.pk, my_metrics, in_battery),
+                       editable=editable(m.pk, my_metrics, m.pk in battery_metrics),
                        base_s=_fingerprint(m.athlete_text), base_t=_fingerprint(m.coach_text))
     drafts = None
 
@@ -464,7 +470,6 @@ def client_texts(request):
     return render(request, "catalog/client_texts.html", {
         "rows": in_batteries, "others": others, "protocols": protocols, "can_edit": can_edit,
         "drafts": drafts, "llm_on": llm.is_enabled(),
-        "steps": test_lane(user),
         "key_total": len(key), "key_missing": sum(1 for m in key if not m.athlete_text),
         "edits_any": bool(n_metrics or n_tests), "edits_all": edits_all,
         "edit_scope": _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all),

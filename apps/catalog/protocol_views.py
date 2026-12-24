@@ -1,8 +1,8 @@
 """
 Testy (protokoly) – přehled, založení a úprava přímo v aplikaci.
 
-Krok „Co se měří“ umí metriky načíst z ukázkového exportu přístroje
-(``test_from_export``): aplikace navrhne metriky ze sloupců s čísly a po
+Krok „Co se měří“ umí ukazatele načíst z ukázkového exportu přístroje
+(``test_from_export``): aplikace je navrhne ze sloupců s čísly a po
 uložení testu může rovnou založit přístroj s přiřazenými sloupci – v průvodci
 přístrojem pak zbývá zkontrolovat sloupec se jménem a datem a uložit.
 """
@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 from apps.core import access, modules
 from apps.core.audit import record
 from apps.core.models import AuditLog
+from apps.reports.narrative import plural
 
 from . import protocol_setup as setup
 from .battery_views import _batteries
@@ -38,7 +39,6 @@ from .models import (
 
 @login_required
 def test_list(request):
-    from .responsibility import test_lane
     from .steps import catalog_status
 
     protocols = (Protocol.objects.annotate(pocet_metrik=Count("protocol_metrics", distinct=True))
@@ -47,7 +47,7 @@ def test_list(request):
     can_edit = setup.can_edit(request.user)
     responsible = access.Responsibility(request.user.organization)
     status = catalog_status(request.user)
-    # stejné testy, jaké počítá krok „Klíčové ukazatele“ (testy v bateriích)
+    # testy, které se měří (v produktech a v bateriích) a nemají hlavní výsledek
     problems = {p.pk for p in status["no_key"] + status["no_metrics"]}
     from .membership import products_by_test
 
@@ -64,7 +64,7 @@ def test_list(request):
 
     return render(request, "catalog/tests.html", {
         "protocols": protocols, "can_edit": can_edit,
-        "steps": test_lane(request.user)})
+        })
 
 
 # --- ukazatel z článku (Články → Doplnit do katalogu) ------------------------------------
@@ -265,18 +265,19 @@ def _edit(request, protocol):
         record(request, AuditLog.Action.CREATE if result["created"] else AuditLog.Action.UPDATE,
                saved, metrik=result["metrik"], novych_metrik=result["novych_metrik"],
                produkty=sorted(membership["final"]))
+        count, new = result["metrik"], result["novych_metrik"]
         text = (f"Test „{saved.name}“ {'založen' if result['created'] else 'uložen'} "
-                f"({result['metrik']} metrik")
-        if result["novych_metrik"]:
-            text += f", z toho {result['novych_metrik']} nových v katalogu"
+                f"({count} {plural(count, 'ukazatel', 'ukazatele', 'ukazatelů')}")
+        if new:
+            text += f", z toho {new} {plural(new, 'nový', 'nové', 'nových')} v katalogu"
         text += ")."
         if result["odebrano"]:
-            text += " Odebrané metriky se už nebudou zadávat; naměřená data zůstala."
+            text += " Odebrané ukazatele se už nebudou zadávat; naměřená data zůstala."
         messages.success(request, text)
         if not any(row.primary for row in rows):
-            messages.warning(request, f"Test „{saved.name}“ nemá klíčový ukazatel – na kartě "
-                                      "sportovce ani v týmovém přehledu se neukáže. Zaškrtněte "
-                                      "„klíčová“ u metriky, která ho má zastupovat.")
+            messages.warning(request, f"Test „{saved.name}“ nemá hlavní výsledek – zpráva u něj "
+                                      "nemá co vysvětlit. Zaškrtněte „hlavní výsledek“ "
+                                      "u ukazatele, který ho má zastupovat.")
         linked = link is not None and _link_article(request, link, result)
         if device := _prepare_import(request, result):
             messages.info(request, f"Ještě import z přístroje „{device.name}“: sloupce s "
@@ -286,9 +287,9 @@ def _edit(request, protocol):
         if link is not None:
             if not linked:
                 messages.info(request, "Ukazatel z článku nepřibyl – článek zůstal beze změny.")
-            return redirect("article_edit", pk=link[0].pk)
+            return redirect("article_findings", pk=link[0].pk)
         if TestKind.objects.filter(code=data["zpet_produkt"]).exists():   # Nový test v produktu
-            return redirect("product_detail", code=data["zpet_produkt"])
+            return redirect(reverse("product_detail", args=[data["zpet_produkt"]]) + "?krok=2")
         return redirect("test_list")
 
     if protocol is None:

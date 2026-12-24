@@ -14,7 +14,6 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.catalog.models import MetricDef, Norm, Protocol, TestFamily
-from apps.catalog.steps import norm_steps
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
@@ -120,17 +119,11 @@ def test_prehled_pravidel_s_kroky(org):
     assert page.status_code == 200
     text = page.content.decode()
     assert "Nové pravidlo" in text and "Zatím žádné pravidlo" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Platná pravidla"]["done"] and steps["Platná pravidla"]["url"] == reverse("rule_new")
-    assert steps["Zápis"]["done"] and steps["Zdroje"]["done"]
-    assert steps["Zkouška na datech"]["optional"] and steps["Zkouška na datech"]["url"] == reverse("rules_test")
     text = lab.get(url).content.decode()
     assert "Nové pravidlo" not in text and "Pravidla pracoviště" in text
-    # kroky norem a Nastavení vedou sem místo do administrace
-    assert norm_steps(page.context["request"].user)[3]["url"] == url
-    sections = {s["title"]: s for s in client.get(reverse("workplace")).context["sections"]}
-    assert ("Pravidla", url) in sections["Normy a pravidla"]["links"]
-    assert sections["Dotazníky"]["url"] == reverse("questionnaires_settings")
+    # Další nastavení vede sem, ne do administrace
+    more = client.get(reverse("method_settings")).content.decode()
+    assert f'href="{url}"' in more and f'href="{reverse("questionnaires_settings")}"' in more
     assert "/admin/rules/" not in client.get(reverse("workplace")).content.decode()
     assert "/admin/catalog/questionnaire/" not in client.get(reverse("workplace")).content.decode()
 
@@ -144,10 +137,6 @@ def test_prehled_pravidel_s_kroky(org):
     page = client.get(url)
     text = page.content.decode()
     assert "špatný zápis" in text and "nikdy nesedne" in text and "nemá MDC" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Platná pravidla"]["done"] and steps["Platná pravidla"]["url"] == "#pravidla"
-    assert not steps["Zápis"]["done"] and steps["Zápis"]["count"] == 1
-    assert not steps["Zdroje"]["done"] and steps["Zdroje"]["count"] == 2
 
 
 def test_pravidlo_se_zalozi_upravi_vyzkousi_a_smaze(org):
@@ -237,8 +226,6 @@ def test_pravidlo_se_zalozi_upravi_vyzkousi_a_smaze(org):
     # zkouška nic neuložila; zkouška všech aktivních pravidel jde také
     assert not rule.findings.exists()
     assert client.get(reverse("rules_test")).context["hits"] == 1
-    steps = {s["title"]: s for s in client.get(reverse("rules_settings")).context["steps"]}
-    assert steps["Zdroje"]["done"] and not steps["Zkouška na datech"]["done"]
 
     # pravidlo s nálezy ve zprávách nejde smazat, bez nich ano
     session = TestSession.objects.get(date=date(2026, 3, 1))

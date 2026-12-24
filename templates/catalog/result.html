@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ metric.name }} – Metodika testování – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="produkty" %}
+<a href="{% if product %}{% url 'product_detail' product.code %}?krok=3{% else %}{% url 'products' %}{% endif %}" class="text-sm link">← {{ product.name|default:"Produkty" }}</a>
+<h1 class="text-2xl font-semibold mt-1">{{ metric.name }}</h1>
+<p class="text-sm text-muted mt-1">{% if tests %}výsledek testu {{ tests }}{% else %}výsledek zatím neměří žádný test{% endif %}</p>
+
+<ol class="vys-kroky" aria-label="Otázky u výsledku">
+  {% for q in questions %}
+    <li class="{% if q.answered %}hotovo{% endif %}{% if q.current %} ted{% endif %}">
+      <a href="{{ q.url }}" {% if q.current %}aria-current="step"{% endif %} data-otazka="{{ q.q.key }}"><span class="vys-kroky-text">{{ q.n }}. {{ q.q.title }}</span>{% if q.answered %}<span class="sr-only"> – zodpovězeno</span>{% endif %}</a>
+    </li>
+  {% endfor %}
+</ol>
+
+<div class="vys-mrizka">
+  {% if current %}
+    <section class="card p-5" data-otazka-stranka="{{ current.q.key }}">
+      <p class="text-xs text-muted">Otázka {{ current.n }} {{ questions|length|ze }}</p>
+      <h2 class="card-title">{{ current.q.title }}</h2>
+      {% if can_edit %}
+        {% if current.q.key == "popis" %}{% include "catalog/otazky/popis.html" %}
+        {% elif current.q.key == "srovnani" %}{% include "catalog/otazky/srovnani.html" %}
+        {% elif current.q.key == "zmena" %}{% include "catalog/otazky/zmena.html" %}
+        {% else %}{% include "catalog/otazky/upozorneni.html" %}{% endif %}
+      {% else %}
+        <p class="text-sm text-2 mt-2" data-jen-cteni>Odpovědi nastavuje {{ deciders }}. Co by zpráva řekla teď, je v ukázce.</p>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="card p-5" data-prehled-vysledku>
+      <h2 class="card-title">{% if state.ready %}Zpráva u výsledku řekne všechno{% else %}Zpráva umí {{ state.done }} {{ state.total|ze }} vět{% endif %}</h2>
+      <ul class="vys-seznam">
+        {% for q in questions %}
+          <li>
+            <span>{% if q.answered %}<span class="badge badge-good">hotovo</span>{% else %}<span class="badge">chybí</span>{% endif %} {{ q.q.title }}</span>
+            {% if can_edit %}<a class="link text-sm" href="{{ q.url }}">{% if q.answered %}Upravit{% else %}Odpovědět{% endif %}</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if not can_edit %}<p class="text-sm text-muted mt-3" data-jen-cteni>Odpovědi nastavuje {{ deciders }}.</p>{% endif %}
+      <details class="mt-4 text-sm">
+        <summary class="link cursor-pointer">Historie a hodnoty jen pro určitý sport</summary>
+        <p class="text-muted mt-2">Tady jsou odpovědi, které platí pro všechny. Když má některý sport jinou hodnotu, upřesníte ji tam, kde je i historie, kdo a proč co změnil.{% if sport_values %} Vlastní hodnoty už má: {{ sport_values|join:", " }}.{% endif %}</p>
+        <p class="mt-2 flex flex-wrap gap-3"><a class="link" href="{% url 'norm_metric' metric.pk %}">Srovnávací hodnoty (normy)</a>{% if moduly.mdc %}<a class="link" href="{% url 'mdc_metric' metric.pk %}">Chyba měření (MDC)</a>{% endif %}<a class="link" href="{% url 'rules_settings' %}">Upozornění (pravidla)</a></p>
+      </details>
+    </section>
+  {% endif %}
+  <aside id="ukazka">{% include "catalog/_result_preview.html" %}</aside>
+</div>
+{% endblock %}

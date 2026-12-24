@@ -1,0 +1,46 @@
+<p class="text-sm text-2 mt-1">S kým se má výsledek srovnat? Vyberte jedno i víc, zpráva ukáže všechna vybraná.</p>
+<form method="post" class="mt-3" data-srovnani x-data="{ psat: {{ typing|yesno:'true,false' }} }">
+  {% csrf_token %}
+  <fieldset>
+    <legend class="sr-only">Srovnání</legend>
+    {% for volba in compare.shown %}{% include "catalog/otazky/_volba.html" with druh="checkbox" pole="srovnani" %}{% endfor %}
+    {% if compare.more %}
+      <details class="mt-2"><summary class="link text-sm cursor-pointer">Další hodnoty z článků ({{ compare.more|length }})</summary>
+        {% for volba in compare.more %}{% include "catalog/otazky/_volba.html" with druh="checkbox" pole="srovnani" %}{% endfor %}</details>
+    {% endif %}
+    {% if not compare.literature %}
+      <p class="vyber-prazdna text-sm text-2">Z článků zatím žádné hodnoty nejsou. <a class="link" href="{% url 'article_new' %}">Nahrát článek</a></p>
+    {% endif %}
+    {% for volba in compare.lab %}{% include "catalog/otazky/_volba.html" with druh="checkbox" pole="srovnani" %}{% endfor %}
+    <label class="vyber">
+      <input type="checkbox" name="srovnani" value="vlastni" x-model="psat" {% if typing %}checked{% endif %}>
+      <span class="min-w-0"><strong>{% if compare.lab %}Zapíšu další vlastní hodnoty{% else %}Zapíšu vlastní hodnoty{% endif %}</strong>
+        <span class="block text-sm text-2">průměr, rozptyl a odkud jsou</span></span>
+    </label>
+    <div class="vyber-pole" x-show="psat" {% if not typing %}x-cloak{% endif %} data-vlastni-hodnoty>
+      {% include "catalog/otazky/_skupina.html" %}
+      <label class="block mt-3"><span class="text-sm font-medium">Odkud hodnoty jsou</span>
+        <input name="odkud" value="{{ typed.odkud }}" maxlength="300" class="input mt-1" placeholder="např. naše měření 2019–2024"></label>
+    </div>
+    <label class="vyber{% if not compare.own.enabled %} je-zamcena{% endif %}">
+      <input type="checkbox" name="srovnani" value="nasi" {% if compare.own.checked %}checked{% endif %} {% if not compare.own.enabled %}disabled{% endif %}>
+      <span class="min-w-0"><strong>Naši sportovci</strong>
+        <span class="block text-sm text-2" data-nasi>{% if not compare.own.enabled %}srovnání s vlastními sportovci má pracoviště vypnuté, zapne ho správce v Dalším nastavení
+          {% elif compare.own.outer %}ukáže se samo, až jich bude dost (kolik jich je, uvidíte v laboratoři)
+          {% elif compare.own.enough %}máme jich dost ({{ compare.own.n }}), srovnání se ukáže hned
+          {% else %}zatím {{ compare.own.n }} z {{ compare.own.min }} potřebných, potom se srovnání ukáže samo{% endif %}</span></span>
+    </label>
+  </fieldset>
+  <p class="text-xs text-muted mt-3">Pro stejnou skupinu (třeba ženy 18–30 let) jde z článků vybrat jen jedny hodnoty.</p>
+  {% include "catalog/otazky/_akce.html" %}
+</form>
+<script>
+  // Dvoje hodnoty z článků pro stejnou skupinu: nové zaškrtnutí to předchozí odškrtne.
+  document.querySelector("[data-srovnani]").addEventListener("change", function (e) {
+    var pole = e.target, skupina = pole.dataset.skupina;
+    if (!skupina || !pole.checked) return;
+    this.querySelectorAll('input[data-skupina]').forEach(function (jina) {
+      if (jina !== pole && jina.dataset.skupina === skupina && !jina.disabled) jina.checked = false;
+    });
+  });
+</script>

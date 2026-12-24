@@ -1,5 +1,5 @@
 """
-Metodika testování → Nároky sportu.
+Metodika testování → Další nastavení → Nároky sportu.
 
 Pro vybraný sport: které schopnosti rozhodují, jak moc, proč a čím se měří. Bez sportu
 přehled sportů účtu. Číst smí každý z laboratoře, měnit metodik sportu nebo správce
@@ -164,7 +164,6 @@ def sport_demands(request):
         # ukazatele k výběru: nejdřív ty, které se ve sportu měří
         "metrics_measured": [m for m in metrics if m.pk in measured],
         "metrics_other": [m for m in metrics if m.pk not in measured],
-        "steps": demands.page_steps(sport, items, reverse("norms_settings") + f"?pro={sport.pk}"),
         "deciders": access.Responsibility(user.organization).for_sport(sport.pk),
         "insights": found,
         "max_indicators": demands.MAX_INDICATORS,

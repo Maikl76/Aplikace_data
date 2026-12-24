@@ -209,12 +209,14 @@ def test_metodik_sportu_rozhoduje_o_normach_sveho_sportu(lab):  # noqa: F811
     response = client.post(reverse("norm_new"), _form(metric, sport=lab["hokej"].pk), follow=True)
     assert "Vyberte sport ze svého rozsahu" in response.content.decode()
 
-    # o obecné normě rozhoduje metodik se všemi sporty odpovědný za druh testu – i bez
-    # nastavení sportů (zápis do norem hlídá pohled, ne middleware)
+    # o obecné normě rozhoduje metodik odpovědný za produkt – i bez nastavení sportů
+    # (zápis do norem hlídá pohled, ne middleware); sport má v rozsahu jen hokej
     fp = User.objects.create(username="fp", first_name="Petr", last_name="Vzorový",
                              organization=lab["org"], role=Role.METHODOLOGIST)
     access.grant(fp, configured=True, all_families=False, families=[metric.family],
-                 settings_sports=False)
+                 settings_sports=False, all_sports=False)
+    fp.access.sports.set([lab["hokej"]])
+    access.forget(fp)
     fp_client = _client(fp)
     page = fp_client.get(_url(metric)).content.decode()
     assert "Petr Vzorový" in page and "rozhodujete vy" in page
@@ -222,7 +224,7 @@ def test_metodik_sportu_rozhoduje_o_normach_sveho_sportu(lab):  # noqa: F811
                                   "reason": "větší vzorek"})
     general.refresh_from_db()
     assert general.status == Status.ACTIVE and general.decided_by == fp
-    # o normě florbalu nerozhoduje (není metodik sportu)
+    # o normě florbalu nerozhoduje (florbal nemá v rozsahu účtu)
     response = fp_client.post(_url(metric), {"akce": "vyradit", "zaznam": own.pk,
                                              "reason": "x"}, follow=True)
     assert "Tady jen navrhujete" in response.content.decode()

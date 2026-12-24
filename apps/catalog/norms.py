@@ -69,8 +69,9 @@ def normalize_fields(data: dict) -> list[str]:
 # --- rozhodování: pro jednu skupinu platí jen jedna norma ------------------------------------
 #
 # Stejně jako u MDC a SWC (apps.catalog.thresholds): návrh (od kolegy, od AI z literatury)
-# začne platit, až ho přijme ten, kdo za skupinu odpovídá – o normě sportu metodik toho
-# sportu, o obecné normě správce nebo metodik se všemi sporty odpovědný za produkt.
+# začne platit, až ho přijme ten, kdo za ukazatel odpovídá – metodik produktu, u normy pro
+# sport i metodik toho sportu. Vedle normy z literatury může pro tutéž skupinu platit i jedna
+# norma s vlastními hodnotami laboratoře (Norm.lab_value) – zpráva ukáže obě srovnání.
 # Nahrazení a vyřazení platné normy chce odůvodnění; nahrazená, vyřazená a odmítnutá
 # norma zůstává v historii. Změna čísel nebo skupiny = nová verze; citaci, DOI a poznámku
 # jde opravit přímo (correct_text).
@@ -106,12 +107,14 @@ def may_propose(user) -> bool:
 
 def active_for_scope(norm, *, exclude=None):
     """
-    Platná norma téže skupiny (nebo None). Jako u MDC a jako při výběru normy
-    pro sportovce se pracoviště nerozlišuje – sdílená norma je tatáž skupina.
+    Platná norma téže skupiny a téhož druhu – z literatury, nebo vlastní hodnoty laboratoře
+    (nebo None). Jako u MDC a jako při výběru normy pro sportovce se pracoviště nerozlišuje –
+    sdílená norma je tatáž skupina.
     """
     Norm = _norm_model()
     exclude_pk = getattr(exclude, "pk", exclude)
-    for other in (Norm.objects.filter(metric_id=norm.metric_id, status=Norm.Status.ACTIVE)
+    for other in (Norm.objects.filter(metric_id=norm.metric_id, status=Norm.Status.ACTIVE,
+                                      lab_value=norm.lab_value)
                   .select_related("sport", "protocol")):
         if other.scope_key == norm.scope_key and other.pk != exclude_pk:
             return other

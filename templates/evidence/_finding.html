@@ -1,0 +1,36 @@
+{% load ui %}
+{# Jeden nález z článku: co říká, na kterou otázku odpovídá, věta z článku a rozhodnutí. #}
+<li class="cl-nalez{% if not f.open %} je-rozhodnuty{% endif %}" id="{{ f.key }}" data-nalez="{{ f.key }}" data-stav="{{ f.state }}" x-data="{ upravit: false }">
+  <div class="nalez-text">
+    <span class="badge badge-accent">{{ f.question_label }}</span>{% if f.own %} <span class="badge">{{ own_label }}</span>{% endif %}
+    <p class="font-medium mt-1">{{ f.title }}</p>
+    <p class="text-xs text-muted">{% if f.metric %}u výsledku {{ f.metric.name }}{% if f.sport %} · platí jen pro {{ f.sport.phrase }}{% endif %}{% endif %}{% for n in f.notes %}{% if f.metric or not forloop.first %} · {% endif %}{{ n }}{% endfor %}{% if f.replaces %} · nahradí {{ f.replaces }}{% endif %}{% if f.already %} · výsledek už upozorňuje, když {{ f.already }}{% endif %}</p>
+    {% if f.quote %}<p class="vyber-citace text-xs text-muted">„{{ f.quote|truncatechars:320 }}“{% if f.own and not f.item.overeno %} <span style="color: var(--warn)">(tahle věta v textu článku není)</span>{% endif %}</p>{% endif %}
+    {% if f.open and f.problem %}<p class="text-sm mt-1" style="color: var(--warn)" data-proc-nejde>{{ f.problem }}</p>{% endif %}
+    {% if f.open and f.deciders and editor %}<p class="text-xs text-muted mt-1">Použít = navrhnout; rozhodne {{ f.deciders }}.</p>{% endif %}
+  </div>
+  {% if editor %}
+    <form method="post" class="nalez-akce">
+      {% csrf_token %}<input type="hidden" name="nalez" value="{{ f.key }}">
+      {% if f.open %}
+        {% if not f.metric %}<select name="vysledek" class="input text-sm py-1.5 w-auto max-w-full" aria-label="Kterého výsledku se to týká"><option value="">Kterého výsledku se to týká?</option>{% for m in metrics %}<option value="{{ m.pk }}">{{ m.name }}</option>{% endfor %}</select>{% endif %}
+        {% if not f.problem %}<button name="akce" value="pouzit" class="btn btn-sm" data-pouzit>Použít</button>{% endif %}
+        <button type="button" class="link text-sm" @click="upravit = !upravit" :aria-expanded="upravit">Upravit</button>
+        <button name="akce" value="nepouzit" class="link text-sm">Nepoužít</button>
+      {% else %}
+        <span class="badge {% if f.state == 'pouzito' %}badge-good{% elif f.state == 'navrh' %}badge-warn{% endif %}" {% if f.who %}title="{{ f.who }}{% if f.when %}, {{ f.when|date:'j. n. Y H:i' }}{% endif %}"{% endif %}>{{ f.state_label }}</span>
+        <button name="akce" value="vratit" class="link text-sm" data-vratit>Vrátit</button>
+        {% if f.state != "nepouzito" %}<button type="button" class="link text-sm" @click="upravit = !upravit">Upravit</button>{% endif %}
+      {% endif %}
+      {% if f.own %}<button name="akce" value="odebrat" class="link text-sm">Odebrat</button>{% endif %}
+    </form>
+    <form method="post" class="nalez-uprava" x-show="upravit" x-cloak data-uprava>
+      {% csrf_token %}<input type="hidden" name="nalez" value="{{ f.key }}">
+      <label class="block mb-3"><span class="text-sm font-medium">Týká se výsledku</span>
+        <select name="vysledek" class="input mt-1 w-auto max-w-full" required><option value="">vyberte…</option>{% for m in metrics %}<option value="{{ m.pk }}" {% if f.metric.pk == m.pk %}selected{% endif %}>{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}</select></label>
+      {% include "evidence/_finding_fields.html" with druh=f.kind t=f.typed unit="" %}
+      <div class="vys-akce"><button name="akce" value="upravit" class="btn btn-sm btn-primary">Použít upravené</button>
+        <button type="button" class="link" @click="upravit = false">Zpět</button></div>
+    </form>
+  {% endif %}
+</li>

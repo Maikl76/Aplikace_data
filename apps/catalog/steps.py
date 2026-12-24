@@ -1,11 +1,10 @@
 """
-Stav katalogu (testy v bateriích, klíčové ukazatele, MDC, popisy) a kroky normy
-a dotazníků. Postupy metodika testu a metodika sportu jsou v apps/catalog/responsibility.py.
+Stav katalogu: testy, které pracoviště používá (v produktech nebo v bateriích sportů),
+jejich klíčové ukazatele, MDC a popisy. Co u kterého produktu chybí, počítají čtyři otázky
+u výsledku (apps/catalog/answers.py).
 """
 
 from django.db.models import Q
-
-from apps.core.steps import step
 
 
 def _with_group_mdc() -> set:
@@ -14,6 +13,28 @@ def _with_group_mdc() -> set:
     return set(ChangeThreshold.objects.filter(kind=ChangeThreshold.Kind.MDC,
                                               status=ChangeThreshold.Status.ACTIVE)
                .values_list("metric_id", flat=True))
+
+
+def tests_in_use(user) -> dict:
+    """
+    Testy, které jdou do zpráv: v některém produktu, nebo v baterii sportu. Testuje se podle
+    produktů, takže test nemusí být v žádné baterii.
+    """
+    from .models import Protocol, TestBattery, TestKind
+
+    shared = Q(organization__isnull=True) | Q(organization=user.organization)
+    ids = set(TestKind.protocols.through.objects.values_list("protocol_id", flat=True))
+    ids |= set(TestBattery.objects.for_user(user).values_list("items__protocol_id", flat=True))
+    return {p.pk: p for p in Protocol.objects.filter(shared, pk__in=ids - {None}, is_active=True)
+            .prefetch_related("protocol_metrics__metric").order_by("name", "version")}
+
+
+def battery_tests(user) -> set:
+    """Testy (pk) v bateriích sportů, které má účet v rozsahu – ty popisuje i metodik sportu."""
+    from .models import TestBattery
+
+    return set(TestBattery.objects.for_user(user).values_list("items__protocol_id", flat=True)) \
+        - {None}
 
 
 def catalog_status(user) -> dict:
@@ -25,10 +46,9 @@ def catalog_status(user) -> dict:
 
     shared = Q(organization__isnull=True) | Q(organization=user.organization)
     sports = list(Sport.objects.for_user(user))
-    batteries = list(TestBattery.objects.for_user(user)
-                     .prefetch_related("items__protocol__protocol_metrics__metric"))
+    batteries = list(TestBattery.objects.for_user(user).prefetch_related("items"))
     with_battery = {b.sport_id for b in batteries if b.items.all()}
-    protocols = {item.protocol.pk: item.protocol for b in batteries for item in b.items.all()}
+    protocols = tests_in_use(user)
     no_metrics = [p for p in protocols.values() if not p.protocol_metrics.all()]
     no_key = [p for p in protocols.values() if p.protocol_metrics.all()
               and not any(pm.is_primary for pm in p.protocol_metrics.all())]
@@ -58,53 +78,6 @@ def sports_count(sports) -> str:
     if other:
         text += f", {other} {plural(other, 'jiné zaměření', 'jiná zaměření', 'jiných zaměření')}"
     return text
-
-
-def norm_status(user, status: dict | None = None) -> dict:
-    from .models import Norm
-
-    c = status or catalog_status(user)
-    shared = Q(organization__isnull=True) | Q(organization=user.organization)
-    norms = list(Norm.objects.filter(shared, status=Norm.Status.ACTIVE).select_related("metric"))
-    key_ids = set(c["key_metrics"])
-    return {
-        "catalog": c, "norms": norms,
-        "proposals": Norm.objects.filter(shared, status=Norm.Status.PROPOSED).count(),
-        "key_with_norm": {n.metric_id for n in norms if n.metric_id in key_ids},
-        "no_values": [n for n in norms if (n.mean is None or not n.sd) and not n.percentiles],
-        "short_source": [n for n in norms if len(n.source_citation.strip()) < 30],
-    }
-
-
-def norm_steps(user, status: dict | None = None) -> list[dict]:
-    """Kroky norem: klíčové ukazatele s normou, použitelné hodnoty, zdroje, pravidla."""
-    from django.urls import reverse
-
-    n = norm_status(user, status)
-    c, key = n["catalog"], n["catalog"]["key_metrics"]
-    missing = len(key) - len(n["key_with_norm"])
-    return [
-        step(1, "Normy u klíčových ukazatelů", bool(key) and missing == 0,
-             (f"{len(n['key_with_norm'])} z {len(key)} klíčových ukazatelů má normu; bez ní "
-              "zpráva u ukazatele neukáže postavení vůči referenci." if key
-              else "Nejdřív klíčové ukazatele (Testy)."),
-             url=reverse("norm_new"), button="Nová norma", count=missing or None),
-        step(2, "Hodnoty", not n["no_values"],
-             (f"{len(n['no_values'])} norem bez použitelných hodnot – průměr a SD, nebo "
-              "percentily." if n["no_values"]
-              else "Každá norma má průměr a SD, nebo percentily." if n["norms"]
-              else "Zatím žádná norma."),
-             url="#normy", button="K normám", count=len(n["no_values"]) or None),
-        step(3, "Zdroje", not n["short_source"],
-             (f"{len(n['short_source'])} norem s neúplnou citací – doplňte autory, název, "
-              "časopis a rok." if n["short_source"]
-              else "Každá norma má citaci zdroje." if n["norms"] else "Zatím žádná norma."),
-             url="#normy", button="K normám", count=len(n["short_source"]) or None),
-        step(4, "Pravidla", c["rules"] > 0,
-             (f"{c['rules']} aktivních pravidel." if c["rules"]
-              else "Pravidla dávají nálezy a doporučení; zapíná je ten, kdo za práh ručí."),
-             url=reverse("rules_settings"), button="Pravidla", optional=True),
-    ]
 
 
 def question_problems(question) -> list[str]:
@@ -155,30 +128,3 @@ def questionnaire_status(user) -> dict:
         "responses": sum(q.vyplneni for q in rows),
         "responses_hidden": entrance.is_outer(),
     }
-
-
-def questionnaire_steps(user, status: dict | None = None) -> list[dict]:
-    """Kroky dotazníků: aktivní dotazníky, úplné otázky, vyplnění."""
-    from django.urls import reverse
-
-    s = status or questionnaire_status(user)
-    rows, active, invalid, custom = s["questionnaires"], s["active"], s["invalid"], s["custom"]
-    return [
-        step(1, "Dotazníky", bool(active),
-             (f"{len(active)} aktivních z {len(rows)}: RPE po testu, dotazník genetiky"
-              + (f", {len(custom)} vlastních." if custom else
-                 ". Vlastní dotazník (únava, spánek, bolest) se nabídne v testovacím dni.")
-              if rows else "Zatím žádný dotazník – RPE a dotazník genetiky doplní start aplikace."),
-             url=reverse("questionnaire_new"), button="Nový dotazník"),
-        step(2, "Otázky", not invalid,
-             (f"{len(invalid)} aktivních dotazníků s neúplnými otázkami – bez otázek, s méně než "
-              "dvěma možnostmi nebo se špatnou škálou." if invalid
-              else "Každý aktivní dotazník má úplné otázky." if active
-              else "Otázky se doplňují u dotazníku."),
-             url="#dotazniky", button="K dotazníkům", count=len(invalid) or None),
-        step(3, "Vyplnění", s["responses"] > 0,
-             (f"{s['responses']} vyplněných dotazníků sportovců pracoviště." if s["responses"] else
-              "Zatím nic vyplněného: RPE se zapisuje v testovacím dni (operátor, nebo sportovec "
-              "přes QR kód), dotazník genetiky u sportovce v Genetice."),
-             url=reverse("session_list"), button="Testovací dny", optional=True),
-    ]

@@ -1,0 +1,31 @@
+{% load ui %}
+<div class="vys-mrizka">
+  <section class="card p-5" id="vysledky-produktu">
+    {% if state.ready %}
+      <h2 class="card-title" data-hotovo>{% if done %}Hotovo, zpráva je připravená{% else %}Zpráva je připravená{% endif %}</h2>
+      <p class="text-sm text-2 mt-1">U každého hlavního výsledku zpráva řekne, co znamená, jestli je to hodně, nebo málo,{% if moduly.mdc %} jestli je změna skutečná{% endif %} a co doporučit. Platí pro nové zprávy.</p>
+    {% elif not state.results %}
+      <h2 class="card-title">Co zpráva o výsledcích řekne</h2>
+      <p class="text-sm text-2 mt-1">{% if state.tests %}Testy produktu zatím nemají hlavní výsledek. Vyberte ho v kroku Testy.{% else %}Nejdřív vyberte testy, které se v produktu měří.{% endif %}</p>
+    {% else %}
+      <h2 class="card-title" {% if done %}data-hotovo-zatim{% endif %}>Zpráva umí {{ state.done }} {{ state.total|ze }} vět</h2>
+      <p class="text-sm text-2 mt-1">{% if done %}Zbytek můžete doplnit kdykoli, zpráva se vydá i bez něj.{% else %}U každého hlavního výsledku odpovíte na {{ result_rows.0.questions|length }} otázky. Každá odpověď přidá do zprávy jednu větu.{% endif %}</p>
+    {% endif %}
+    <ul class="vys-seznam">
+      {% for r in result_rows %}
+        <li data-vysledek="{{ r.state.metric.code }}">
+          <span class="min-w-0"><a class="font-medium link" href="{{ r.url }}">{{ r.state.metric.name }}</a>
+            <span class="vys-tecky" title="{{ r.state.done }} {{ r.state.total|ze }} odpovědí">{% for q in r.questions %}<i class="{% if q.answered %}ano{% endif %}"></i>{% endfor %}</span>
+            {% if r.state.missing %}<span class="block text-xs text-muted">chybí: {% for q in r.state.missing %}{{ q.short }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
+          {% if muze %}<a class="link text-sm" href="{{ r.next_url|default:r.url }}">{% if r.state.ready %}Upravit{% else %}Odpovědět{% endif %}</a>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="vys-akce">
+      {% if muze and not state.described %}<a class="btn btn-primary" href="?krok=1">Doplnit, co klient dostane</a>
+      {% elif muze and not state.ready %}<a class="btn btn-primary" href="{% if state.results and not state.without_key %}{{ state.next_url }}{% else %}?krok=2{% endif %}" data-pokracovat>{% if not state.results or state.without_key %}Vybrat testy{% elif state.done %}Pokračovat{% else %}Začít odpovídat{% endif %}</a>{% endif %}
+      {% if done or state.ready %}<a class="{% if state.ready %}btn btn-primary{% else %}link{% endif %}" href="{% url 'products' %}">Zpět na produkty</a>{% endif %}
+    </div>
+  </section>
+  {% if preview %}<aside id="ukazka">{% include "catalog/_result_preview.html" %}</aside>{% endif %}
+</div>

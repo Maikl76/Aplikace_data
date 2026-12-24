@@ -93,7 +93,6 @@ def sport_list(request):
     from apps.analytics.compare import MONTHS_LOCATIVE
     from apps.core import entrance
 
-    from .responsibility import sport_lane
 
     others = [sport for sport in sports if not sport.is_sport]
     groups = [{"kod": "sporty", "nazev": "Sporty", "popis": "baterie podle sportu a kategorie",
@@ -109,7 +108,6 @@ def sport_list(request):
                        "vlastní baterii testů, normy i pravidla jako sport."})
     return render(request, "catalog/sports.html", {
         "sports": sports, "skupiny": groups,
-        "steps": sport_lane(request.user, outer=entrance.is_outer()),
         "kinds": Sport.Kind.choices, "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
         "may_add_sport": access.may_add_sport(request.user)})
 

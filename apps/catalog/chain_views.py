@@ -1,5 +1,5 @@
 """
-Metodika testování → Hodnocení sportu: jak spolu souvisí nároky sportu, postavení
+Metodika testování → Další nastavení → Hodnocení sportu: jak spolu souvisí nároky sportu, postavení
 (cílové pásmo, norma, interní reference), změna (MDC a SWC), pravidla, poznatky
 a genetika pro jeden sport (apps/catalog/chain.py, docs/hodnoceni-sportu.md).
 """
@@ -15,8 +15,10 @@ from django.views.decorators.http import require_POST
 
 from apps.core import entrance
 from apps.core.audit import record
+from apps.core.cestina import ze
 from apps.core.models import AuditLog
 from apps.core.steps import step
+from apps.reports.narrative import plural
 
 from . import chain, chain_fill, chain_try
 from .models import SportFill
@@ -28,23 +30,24 @@ def chain_steps(data) -> list[dict]:
     s = data["summary"]
     sport = data["sport"]
     nxt = data["next"]
-    n = s["metrics"]
+    n, waiting = s["metrics"], s["demands_proposed"]
 
     def url(key, default):
         return nxt["url"] if nxt["step"] == key and nxt["url"] else default
 
     return [
         step(1, "Nároky sportu", s["demands"] > 0,
-             (f"Platí {s['demands']} schopností" + (f", {s['demands_proposed']} návrh čeká"
-                                                     if s["demands_proposed"] else "") + "."
+             (f"Platí pro {s['demands']} {plural(s['demands'], 'schopnost', 'schopnosti', 'schopností')}"
+              + (f", {waiting} {plural(waiting, 'návrh čeká', 'návrhy čekají', 'návrhů čeká')}"
+                 if waiting else "") + "."
               if s["demands"] else "Které schopnosti jsou pro sport důležité a čím se měří."),
              url=data["demands_url"], button="Nároky sportu"),
         step(2, "Postavení", n > 0 and s["position"] == n,
-             f"Zpráva posoudí, jestli je hodnota hodně, nebo málo, u {s['position']} z {n} "
+             f"Zpráva posoudí, jestli je hodnota hodně, nebo málo, u {s['position']} {ze(n)} "
              "ukazatelů (cílové pásmo nebo norma).",
              url=url("postaveni", chain.link("norms_settings", sport=sport)), button="Normy"),
         step(3, "Změna", n > 0 and s["change"] == n,
-             f"Zpráva pozná skutečnou změnu u {s['change']} z {n} ukazatelů (MDC).",
+             f"Zpráva pozná skutečnou změnu u {s['change']} {ze(n)} ukazatelů (MDC).",
              url=url("zmena", chain.link("mdc_settings", sport=sport)), button="MDC"),
         step(4, "Pravidla", s["rules"] > 0 and not s["warnings"],
              f"Platná pravidla: {s['rules']}."
@@ -52,8 +55,8 @@ def chain_steps(data) -> list[dict]:
                 else " Pravidlo vzniká jen tam, kde literatura uvádí hranici."),
              url=url("pravidla", chain.link("rules_settings", sport=sport)), button="Pravidla"),
         step(5, "Poznatky", s["abilities"] > 0 and s["abilities_with_insights"] == s["abilities"],
-             f"Schopnosti s poznatkem z literatury: {s['abilities_with_insights']} z "
-             f"{s['abilities']}.",
+             f"Schopnosti s poznatkem z literatury: {s['abilities_with_insights']} "
+             f"{ze(s['abilities'])}.",
              url=url("poznatky", reverse("insight_list") + "?" + urlencode(
                  {"sport": sport.pk, "stav": "vse", "zpet": "hodnoceni"})),
              button="Poznatky"),

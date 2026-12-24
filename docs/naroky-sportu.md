@@ -13,12 +13,12 @@ Z obojího zpráva sestaví část **Co to znamená pro váš sport** a jazykov�
 model dostane podklad, ze kterého smí vykládat.
 
 Jak nároky souvisí s normami, MDC, pravidly a poznatky – co pro sport platí,
-co chybí a co to udělá se zprávou – ukazuje *Metodika testování → Hodnocení
+co chybí a co to udělá se zprávou – ukazuje *Metodika testování → Další nastavení → Hodnocení
 sportu* (`docs/hodnoceni-sportu.md`), i se *Zkouškou na hodnotě*.
 
 ## Nároky sportu
 
-*Metodika testování → Nároky sportu.* Nahoře se vybírá sport nebo zaměření;
+*Metodika testování → Další nastavení → Nároky sportu.* Nahoře se vybírá sport nebo zaměření;
 bez výběru je přehled sportů účtu (kolik nároků platí, kolik návrhů čeká).
 
 **Schopnost** je pohybová kvalita: maximální síla, výbušná síla nohou,

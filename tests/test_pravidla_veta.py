@@ -19,7 +19,7 @@ from datetime import date
 
 from django.urls import reverse
 
-from apps.catalog import transfer
+from apps.catalog import answers, transfer
 from apps.catalog.models import MetricDef
 from apps.core.models import Role
 from apps.evidence.models import Article
@@ -48,7 +48,7 @@ def _sentence(**extra):
 
 
 def test_pravidlo_jednou_vetou_se_zkusenosti(org):  # noqa: F811
-    _, client = _user(org, Role.ADMIN, "spravce")
+    user, client = _user(org, Role.ADMIN, "spravce")
     sport, protocol, _, height = _catalog(org)
     page = client.get(URL).content.decode()
     for text in ("Pravidlo jednou větou", "Když", "napiš do zprávy", "a doporuč",
@@ -66,11 +66,11 @@ def test_pravidlo_jednou_vetou_se_zkusenosti(org):  # noqa: F811
     assert rule.recommendation_template == "Zařadit plyometrii."
     assert rule.experience.startswith("Z 40 měření juniorů")
     assert not rule.rule_articles.exists() and not rule.is_active
-    # přehled ukáže zkušenost jako zdroj; platné pravidlo se zkušeností má krok Zdroje hotový
+    # přehled ukáže zkušenost jako zdroj; ukazatel tím má odpověď, kdy zpráva upozorní
     assert "data-zkusenost" in client.get(reverse("rules_settings")).content.decode()
+    assert not answers.result(user, height).answers["upozorneni"]
     client.post(reverse("rule_edit", args=[rule.pk]), {"akce": "zapnout", "duvod": "ověřeno"})
-    steps = {s["title"]: s for s in client.get(reverse("rules_settings")).context["steps"]}
-    assert steps["Zdroje"]["done"]
+    assert answers.result(user, height).answers["upozorneni"]
     # nález ve zprávě: věta s čísly
     subject = Subject.objects.create(organization=org, code="FTVS-0001", sport=sport, sex="M")
     session = _measure(org, subject, protocol, date(2026, 3, 1), height, 28.5)

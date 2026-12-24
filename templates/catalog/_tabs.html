@@ -1,27 +1,12 @@
-{# Metodika testování: lišta záložek. Barva podle skupiny – co měříme, jak hodnotíme, jak to vysvětlujeme. #}
-{# Vypnuté části (Nastavení → Co aplikace ukazuje, apps/core/modules.py) se nezobrazují. #}
-<nav class="ml-lista" aria-label="Metodika testování">
+{# Metodika testování: tři místa – Produkty, Články, Další nastavení (docs/metodika.md). Všechny ostatní stránky metodiky patří pod Další nastavení. #}
+<nav class="ml-lista ml-tri" aria-label="Metodika testování">
   <div class="ml-mrizka">
-    {% include "catalog/_tab.html" with kod="odpovednosti" adresa="responsibilities" nazev="Kdo za co odpovídá" ikona="users" skupina="odpovednosti" %}
-    {% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
-    {% include "catalog/_tab.html" with kod="testy" adresa="test_list" nazev="Testy" ikona="timer" skupina="merime" %}
-    {% include "catalog/_tab.html" with kod="dotazniky" adresa="questionnaires_settings" nazev="Dotazníky" ikona="clipboard" skupina="merime" %}
-    {% if moduly.sporty %}{% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Zaměření a baterie" ikona="target" skupina="merime" %}{% endif %}
-    {% if moduly.hodnoceni %}{% include "catalog/_tab.html" with kod="hodnoceni" adresa="sport_chain" nazev="Hodnocení sportu" ikona="list" skupina="hodnotime" %}{% endif %}
-    {% if moduly.mdc %}{% include "catalog/_tab.html" with kod="mdc" adresa="mdc_settings" nazev="MDC" ikona="gauge" skupina="hodnotime" %}{% endif %}
-    {% include "catalog/_tab.html" with kod="normy" adresa="norms_settings" nazev="Normy" ikona="chart" skupina="hodnotime" %}
-    {# interní reference se počítají z vlastních měření – z vnějšího vchodu nejsou #}
-    {% if not vnejsi_vchod %}{% include "catalog/_tab.html" with kod="reference" adresa="reference_settings" nazev="Interní reference" ikona="users" skupina="hodnotime" %}{% endif %}
-    {% include "catalog/_tab.html" with kod="pravidla" adresa="rules_settings" nazev="Pravidla" ikona="check" skupina="hodnotime" %}
-    {% if moduly.naroky %}{% include "catalog/_tab.html" with kod="naroky" adresa="sport_demands" nazev="Nároky sportu" ikona="activity" skupina="hodnotime" %}{% endif %}
-    {% include "catalog/_tab.html" with kod="popisy" adresa="client_texts" nazev="Popisy pro klienta" ikona="info" skupina="vysvetlujeme" %}
-    {% include "catalog/_tab.html" with kod="sablony" adresa="report_templates" nazev="Šablony zpráv" ikona="file" skupina="vysvetlujeme" %}
+    {% if tab == "produkty" or tab == "clanky" %}{% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="clanky" adresa="article_list" nazev="Články" ikona="book" skupina="vysvetlujeme" %}
+    {% include "catalog/_tab.html" with kod="dalsi" adresa="method_settings" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" %}
+    {% else %}{% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="clanky" adresa="article_list" nazev="Články" ikona="book" skupina="vysvetlujeme" %}
+    {% include "catalog/_tab.html" with kod="dalsi" adresa="method_settings" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" tab="dalsi" %}{% endif %}
   </div>
-  <p class="ml-legenda" aria-hidden="true">
-    <span><i class="ml-bod ml-odpovednosti"></i>kdo za co</span>
-    <span><i class="ml-bod ml-merime"></i>co měříme</span>
-    <span><i class="ml-bod ml-hodnotime"></i>jak hodnotíme</span>
-    <span><i class="ml-bod ml-vysvetlujeme"></i>jak to vysvětlujeme</span>
-  </p>
 </nav>
-{% include "catalog/_zpet_hodnoceni.html" %}
+{% if request.GET.zpet == "hodnoceni" %}{% include "catalog/_zpet_hodnoceni.html" %}{% elif tab != "produkty" and tab != "clanky" and tab != "dalsi" %}<p class="mb-2"><a href="{% url 'method_settings' %}" class="text-sm link" data-zpet-dalsi>← Další nastavení</a></p>{% endif %}

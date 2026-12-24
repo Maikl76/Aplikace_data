@@ -12,6 +12,9 @@
       · pokusů {{ block.trials }}{% if block.invalid %}, z toho neplatných {{ block.invalid|length }}{% endif %}
     </span>
   </div>
+  {% if b.volby.vety %}{% for r in block.rows %}{% if r.sentences %}
+    <p class="vysledek-vety" data-vety="{{ r.metric.code }}"><strong>{{ r.metric.name }}{% if r.label %} ({{ r.label }}){% endif %}: {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}.</strong>{% if r.sentences.vyznam and b.volby.co_znamenaji %} {{ r.sentences.vyznam.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=r.sentences.vyznam.key upraveno=r.sentences.vyznam.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% endif %}{% for s in r.sentences.srovnani %} {{ s }}{% endfor %} {{ r.sentences.zmena }}</p>
+  {% endif %}{% endfor %}{% endif %}
   {% if block.ods %}
     <div class="ods">
       {% for g in block.ods.groups %}
@@ -59,7 +62,7 @@
         <td class="posouzeni {{ r.verdict_kind }}">
           {% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict|default:"první měření" }}
         </td>
-        <td class="cislo">{% if r.own %}<span style="white-space: nowrap" data-vlastni-data>{{ r.own_txt }}</span><br><span class="pokusy">{{ r.own_pos }} · sportovci pracoviště (n = {{ r.own.n }})</span>{% else %}{% if r.norm_txt %}<span style="white-space: nowrap">{{ r.norm_txt }}<sup>{{ r.norm_ref }}</sup></span>{% if r.z_txt %}<br><span class="pokusy">z = {{ r.z_txt }}</span>{% endif %}{% endif %}{% if r.pct_txt %}{% if r.norm_txt %}<br>{% endif %}<span class="pokusy">{{ r.pct_txt }}<sup>{{ r.pct_ref }}</sup></span>{% endif %}{% if not r.norm_txt and not r.pct_txt %}—{% endif %}{% endif %}</td>
+        <td class="cislo">{% for c in r.comparisons %}{% include "reports/bloky/_srovnani.html" %}{% empty %}—{% endfor %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -124,8 +127,9 @@
     Je-li stanovena nejmenší prakticky významná změna (SWC), skutečná změna je
     „prakticky významná“ (nad SWC), nebo „prakticky malá“ (pod SWC).
     MDC i SWC platí pro skupinu sportovce (sport, věk, pohlaví), jinak obecné.
-    Srovnání: přednost mají vlastní data – pásmo P25–P75 sportovců pracoviště ve stejné
-    skupině (sport, pohlaví, věk), má-li skupina dost sportovců; jinak norma.
+    Běžné rozmezí = prostřední polovina srovnávací skupiny (25.–75. percentil).
+    Srovnání: P25–P75 = pásmo sportovců pracoviště ve stejné skupině (sport, pohlaví, věk),
+    má-li skupina dost sportovců; při více srovnáních o postavení rozhoduje první.
     Norma = průměr ± směrodatná odchylka referenční skupiny, z = odchylka od průměru
     v násobcích směrodatné odchylky; P50–P75 = postavení mezi percentily normy.
     Norma platí pro skupinu sportovce (sport, věk, pohlaví…), jinak obecná; číslo u ní
@@ -133,7 +137,7 @@
   </p>
   {% endif %}
   {% include "reports/_norm_sources.html" %}
-  {% if metric_texts and b.volby.co_znamenaji %}
+  {% if metric_texts and b.volby.co_znamenaji and not b.volby.vety %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
       {% for t in metric_texts %}<em>{{ t.0 }}</em> – {{ t.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=t.key upraveno=t.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% if not forloop.last %} {% endif %}{% endfor %}
     </p>

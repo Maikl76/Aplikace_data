@@ -155,7 +155,7 @@ def test_nastaveni_referenci_a_kroky(lab):
     assert not org.reference_enabled and org.reference_min_subjects == reference.MIN_SUBJECTS_FLOOR
     steps = {s["title"]: s for s in admin.get(reverse("reference_settings")).context["steps"]}
     assert not steps["Použití"]["done"] and "vypnuté" in steps["Použití"]["text"]
-    assert "Interní reference" in admin.get(reverse("workplace")).content.decode()
+    assert reverse("reference_settings") in admin.get(reverse("method_settings")).content.decode()
 
 
 def test_volby_pracoviste_meni_jen_spravce_i_proti_metodikovi_sportu(lab):

@@ -20,8 +20,8 @@ nadiktovat otázku a nechat si kroky číst nahlas (část [Hlas](#hlas)).
 
 Asistentka nic nového nepočítá. Skládá kroky, které už jednotlivé části
 aplikace počítají z dat (denní postup na Přehledu, stav pracoviště, metodika
-testování, normy, pravidla, dotazníky, genetika – viz
-[pruvodci.md](pruvodci.md)), a přidává k nim:
+testování, genetika – viz [pruvodci.md](pruvodci.md)), a přidává k nim (v metodice je vždy jen
+jeden další krok u produktů, viz [odpovednosti.md](odpovednosti.md)):
 
 - větu **Proč** – k čemu krok je, pro člověka, který ho vidí poprvé;
 - tlačítko **… a ukázat** – otevře stránku a šipkou ukáže místo, kde se krok řeší;
@@ -32,7 +32,7 @@ testování, normy, pravidla, dotazníky, genetika – viz
   neposílají.
 
 Co se komu ukáže, řídí oprávnění účtu (*Kolegové → Přístup*): laborant vidí
-denní postup, metodik metodiku, normy, pravidla a dotazníky, správce navíc
+denní postup, metodik svoje produkty, články, které čekají, a sporty, správce navíc
 nastavení pracoviště. Krok, který nastavuje správce, vidí ostatní bez
 tlačítka. Výzkumník jen čte, kroky tedy nemá – zeptat se a nechat se provést
 může.
@@ -69,9 +69,11 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 
 | Průvodce | Pro koho | Kroky |
 |---|---|---|
-| První nastavení pracoviště | správce | stav pracoviště, účet kolegy a jeho přístup, sport a baterie, testy a klíčové ukazatele, MDC, zálohy |
+| První nastavení pracoviště | správce | stav pracoviště, účet kolegy a jeho přístup, produkty, články, další nastavení, zálohy |
+| Připravit produkt | účet, který nastavuje testy | otevřít produkt, tři kroky produktu, hlavní tlačítko, čtyři otázky u výsledku, ukázka zprávy, použít a dál |
+| Článek do zpráv | účet, který upravuje články | nahrát článek, co jsme v něm našli, vlastní informace, hotovo, co zpráva umí |
 | Testovací den až zpráva | účet, který zadává měření | vybrat sportovce, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, vytvořit zprávu, souhrn, vydání |
-| Nové pravidlo | účet, který nastavuje sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
+| Složitější pravidlo | účet, který nastavuje testy nebo sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
 | Genová karta a schválení | správce, garant oblasti, určený metodik | nová karta, varianta, založit kartu, první krok karty, přehled kroků, revize, úkol revize, souhrn, schválení |
 | Import z přístroje | účet, který zadává měření | vybrat soubor, načíst, sportovci v souboru, uložit, kam se zapsalo, testovací dny |
 

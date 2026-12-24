@@ -122,9 +122,9 @@ def ods_summary(rows) -> dict | None:
 
 
 def _names(rows) -> str:
-    from .narrative import _lower_first
+    from apps.core.cestina import maly_zacatek
 
-    return ", ".join(_lower_first(r["metric"].name.replace(" (CMJ)", "")) for r in rows)
+    return ", ".join(maly_zacatek(r["metric"].name.replace(" (CMJ)", "")) for r in rows)
 
 
 def ods_interpretation(groups: dict) -> str:
@@ -142,6 +142,20 @@ def ods_interpretation(groups: dict) -> str:
     if not has_previous:
         return "První měření – vysvětlení změn bude možné po dalším testování."
 
+    unjudged = [r for r in groups["vysledek"] if r["verdict_kind"] in ("unknown", "plain")]
+    if not outcome and unjudged:
+        # bez určené chyby měření se netvrdí ani změna, ani že se výsledek nezměnil
+        moved = ", ".join(f"{name} o {r['delta_txt'].lstrip('+−')}"
+                          f"{'' if r['metric'].unit in ('', '-') else ' ' + r['metric'].unit} "
+                          f"{'víc' if r['delta_txt'].startswith('+') else 'míň'}"
+                          for r in unjudged for name in [_names([r])])
+        text = f"Proti minulému měření: {moved}."
+        if any(r["verdict_kind"] == "unknown" for r in unjudged):
+            text += " Jestli je to skutečná změna, zatím nejde říct – není určená chyba měření."
+        if drivers or strategy:
+            text += (" Skutečně se změnil způsob provedení nebo hnací síla ("
+                     + _names(drivers + strategy) + ").")
+        return text
     if not outcome:
         text = "Výsledek skoku se proti minulému měření prokazatelně nezměnil."
         if drivers or strategy:
@@ -235,14 +249,7 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
                 "delta_txt": "",
                 "verdict": "",
                 "verdict_kind": "",
-                "norm": None,          # norma s průměrem ± SD (z-skóre)
-                "norm_txt": "",
-                "z_txt": "",
-                "norm_pct": None,      # norma s percentily (postavení)
-                "pct_txt": "",
-                "own": None,           # vlastní data: pásmo skupiny pracoviště (rozhoduje první)
-                "own_txt": "",
-                "own_pos": "",
+                **NO_COMPARISON,       # srovnání doplní compare()
             }
 
             if (before := previous.get(key)) is not None:
@@ -253,23 +260,7 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
                 row["delta_txt"] = signed(round(value, d) - round(before["value"], d), d)
                 row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc, swc)
 
-            # Každé srovnání bere nejkonkrétnější normu, která pro ně má hodnoty:
-            # z-skóre z normy s průměrem ± SD, postavení z normy s percentily.
-            where_norm = {"side": side, "mode": mode, "speed": speed, "protocol": run.protocol,
-                          "day": session.date, "norms": norms}
-            norm = find_norm(metric, subject, need=NEED_SD, **where_norm)
-            if norm is not None:
-                row["norm"] = norm
-                row["norm_txt"] = f"{cz(norm.mean, d)} ± {cz(norm.sd, d)}"
-                row["z_txt"] = signed(norm.z_score(value), 1)
-            pct_norm = find_norm(metric, subject, need=NEED_PERCENTILES, **where_norm)
-            if pct_norm is not None and (position := pct_norm.percentile_position(value)):
-                row["norm_pct"] = pct_norm
-                row["pct_txt"] = position["text"]
-            # vlastní data mají přednost: pásmo sportovců pracoviště ve stejné skupině
-            # (docs/postaveni.md) – jen u klíčových ukazatelů a jen s dost velkou skupinou
-            own_data(row, subject, session.date, norms)
-
+            compare(row, subject, session.date, norms, protocol=run.protocol)
             rows.append(row)
 
         if not rows and hidden and buckets:
@@ -301,10 +292,63 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
     return blocks
 
 
+# --- srovnání: je to hodně, nebo málo ----------------------------------------------------------
+#
+# Metodik u výsledku zvolí jednu i víc opor (docs/metodika.md): normu z literatury, vlastní
+# hodnoty laboratoře a naše sportovce. Zpráva ukáže všechny, které na sportovce sedí
+# (``comparisons``); o postavení rozhoduje první v pořadí (docs/postaveni.md) – naši
+# sportovci, pak nejkonkrétnější norma (při shodě ta z literatury).
+
+OWN, NORM, LAB = "nasi", "norma", "laborator"
+NO_NORM = {"norm": None, "norm_txt": "", "z_txt": "",      # norma s průměrem ± SD (z-skóre)
+           "norm_pct": None, "pct_txt": ""}                # norma s percentily (postavení)
+NO_COMPARISON = {**NO_NORM, "own": None, "own_txt": "", "own_pos": "", "comparisons": ()}
+
+
+def against_norms(metric, value, subject, **where) -> dict | None:
+    """
+    Srovnání s normou. Každé číslo bere nejkonkrétnější normu, která pro ně má hodnoty:
+    z-skóre z normy s průměrem ± SD, postavení z normy s percentily. Bez normy None.
+    """
+    d, out = metric.decimals, dict(NO_NORM)
+    norm = find_norm(metric, subject, need=NEED_SD, **where)
+    if norm is not None:
+        out.update(norm=norm, norm_txt=f"{cz(norm.mean, d)} ± {cz(norm.sd, d)}",
+                   z_txt=signed(norm.z_score(value), 1))
+    pct_norm = find_norm(metric, subject, need=NEED_PERCENTILES, **where)
+    if pct_norm is not None and (position := pct_norm.percentile_position(value)):
+        out.update(norm_pct=pct_norm, pct_txt=position["text"])
+    return out if out["norm"] is not None or out["norm_pct"] is not None else None
+
+
+def compare(row, subject, day, norms, *, protocol=None, **extra) -> None:
+    """Doplní řádku srovnání: hlavní normu, naše sportovce a seznam všech zvolených opor."""
+    metric, value, where = row["metric"], row["value"], dict(row["qualifiers"])
+    where.pop("segment", None)
+    where.update(protocol=protocol, day=day, norms=norms, **extra)
+    row.update(against_norms(metric, value, subject, **where) or NO_NORM)
+    own_data(row, subject, day, norms)
+    items = []
+    if row["own"] is not None:
+        items.append({"kind": OWN, **NO_NORM, "own": row["own"], "own_txt": row["own_txt"],
+                      "own_pos": row["own_pos"]})
+    against = []
+    for kind, lab in ((NORM, False), (LAB, True)):
+        found = against_norms(metric, value, subject, lab=lab, **where)
+        if found is not None:
+            against.append({"kind": kind, **found, "own": None})
+    against.sort(key=lambda item: -max(n.specificity for n in (item["norm"], item["norm_pct"])
+                                       if n is not None))
+    row["comparisons"] = items + against
+
+
 def own_data(row, subject, day, norms) -> None:
-    """Doplní řádku pásmo vlastních dat (interní reference), když ho pracoviště má."""
+    """
+    Doplní řádku pásmo našich sportovců (interní reference), když ho pracoviště má a metodik
+    ho u ukazatele nevypnul (MetricDef.own_data).
+    """
     index = getattr(norms, "own", None)
-    if index is None:
+    if index is None or row["metric"].own_data is False:
         return
     band = index.band_for(subject, row["metric"], row["qualifiers"], day=day)
     if band is None:
@@ -333,9 +377,9 @@ def norm_sources(blocks=(), trends=()) -> list[dict]:
 
     for block in blocks:
         for row in block["rows"]:
-            if row.get("own") is not None:     # rozhodla vlastní data – norma se neukazuje
-                row["norm_ref"] = row["pct_ref"] = None
-                continue
+            for item in row.get("comparisons") or ():
+                item["norm_ref"] = ref(item.get("norm"), row["metric"])
+                item["pct_ref"] = ref(item.get("norm_pct"), row["metric"])
             row["norm_ref"] = ref(row.get("norm"), row["metric"])
             row["pct_ref"] = ref(row.get("norm_pct"), row["metric"])
     for trend in trends:

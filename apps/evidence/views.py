@@ -1,4 +1,8 @@
-"""Knihovna článků v aplikaci (Katalog → Články): přehled, přidání podle DOI/PMID nebo z PDF, schválení."""
+"""
+Knihovna článků (Články, docs/clanky.md): nahrání PDF nebo DOI, seznam s tím, co čeká na člověka
+a kde se článek použil, a Podrobnosti článku (formulář se všemi údaji). Co se z článku použije
+ve zprávách, vybírá stránka nálezů (finding_views.py).
+"""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -13,6 +17,7 @@ from apps.core.models import AuditLog
 
 from . import (
     ai_draft,
+    findings,
     insights,
     justification_views,
     lookup,
@@ -139,16 +144,20 @@ def article_list(request):
     # u každé položky počet článků.
     mine = Q(organization=request.user.organization) | Q(organization__isnull=True)
     n_clanku = Count("articles", distinct=True)
-    from .steps import library_steps
+    from apps.reports import ai_models, llm
 
+    waiting = _waiting() if not active and page.number == 1 and not f["stav"] else []
+    _with_use(request.user, list(page.object_list), waiting)
+    enabled = llm.is_enabled()
     return render(request, "evidence/articles.html", {
-        "steps": library_steps(),
+        "waiting": waiting, "total": used.count(),
+        "llm_enabled": enabled, "max_pdf_mb": ai_draft.MAX_PDF_MB,
+        "docling_on": pdf_reader.enabled(),
+        "model_choices": ai_models.choices() if enabled else [],
         "page": page, "articles": page.object_list, "f": f, "sort": sort,
         "query_string": keep.urlencode(), "active_filters": len(active),
         "status_qs": without_status.urlencode(),
         "can_edit": can_edit(request.user),
-        # kolik návrhů poznatků z článků čeká na metodika (fronta Poznatky z článků)
-        "insight_pending": insights.counts(request.user)[insights.Status.PROPOSED],
         "statuses": [(value, label, counts.get(value, 0))
                      for value, label in Article.Status.choices],
         "sports": Sport.objects.filter(mine).annotate(n_clanku=n_clanku).order_by("name"),
@@ -160,6 +169,30 @@ def article_list(request):
         "levels": EvidenceLevel.choices,
         "sorts": [(key, label) for key, (_, label) in SORTS.items()],
     })
+
+
+def _waiting() -> list[Article]:
+    """Přečtené články, které čekají na člověka, a články, které aplikace právě čte."""
+    rows = [a for a in Article.objects.exclude(status=Article.Status.REJECTED)
+            .filter(Q(ai_draft__isnull=False) | Q(ai_podklady__isnull=False)
+                    | Q(ai_writing_started_at__isnull=False))
+            .prefetch_related("metrics").order_by("-updated_at")]
+    for article in rows:
+        ai_draft.clear_stalled(article)
+    return [a for a in rows if a.ai_writing or findings.is_waiting(a)]
+
+
+def _with_use(user, *lists) -> None:
+    """K článkům v seznamu: u kterých výsledků se použily a kolik věcí čeká na rozhodnutí."""
+    articles = {a.pk: a for rows in lists for a in rows
+                if a.ai_podklady or a.nalezy}
+    catalog = findings.Catalog(user).load(articles.values()) if articles else None
+    for rows in lists:
+        for article in rows:
+            found = (findings.found_in(article, user, catalog) if article.pk in articles else [])
+            article.open_count = sum(1 for f in found if f.open)
+            article.used_in = list(dict.fromkeys(
+                f.metric.name for f in found if f.state == findings.USED and f.metric))
 
 
 def _new_metrics(request, article, proposal) -> list[dict]:
@@ -281,35 +314,42 @@ def _save(request, form, *, created: bool):
 
     if action != "ai":
         messages.success(request, f"Článek uložen ({article.get_status_display().lower()}).")
-        return redirect("article_list")
+        return redirect("article_findings", article.pk)
     try:
-        abstract_only = bool(request.POST.get("jen_abstrakt"))
-        # Docling (tabulky, sken) čte uložené PDF na pozadí – nahrané PDF jen, když se uložilo
-        docling = (not abstract_only and (upload is None or bool(request.POST.get("ulozit_pdf")))
-                   and pdf_reader.pending(article))
-        content = None if abstract_only else ai_draft.pdf_source(article, upload)
-        first, note = "", ""
-        if content is not None:
-            # článek bez DOI: DOI z PDF → údaje z PubMedu; co chybí dál, vypíše AI
-            done = pdf_article.complete_from_pdf(article, content)
-            first, note = done["first"], done["note"]
-            article.save()
-            text, source = content.text, ai_draft.SOURCE_PDF
-        elif docling:
-            text, source = "", ai_draft.SOURCE_PDF      # sken: přečte ho Docling (OCR)
-        else:
-            text, source = ai_draft.source_for(article, upload, abstract_only=abstract_only)
-        ai_draft.start(article, model=_model(request), text=text, source=source,
-                       organization=request.user.organization, first=first, read_pdf=docling)
+        text = start_reading(request, article, upload,
+                             abstract_only=bool(request.POST.get("jen_abstrakt")))
     except ai_draft.DraftError as exc:
         messages.error(request, f"Článek uložen, ale AI ho teď zpracovat nemůže: {exc}")
+        return redirect("article_edit", article.pk)
+    messages.info(request, f"Článek uložen. {text}")
+    return redirect("article_findings", article.pk)
+
+
+def start_reading(request, article, upload=None, *, abstract_only: bool = False) -> str:
+    """
+    Spustí zpracování článku pomocí AI z nahraného PDF, jinak uloženého, jinak abstraktu.
+    Vrací větu pro uživatele; když to nejde, ohlásí ai_draft.DraftError.
+    """
+    # Docling (tabulky, sken) čte uložené PDF na pozadí – nahrané PDF jen, když se uložilo
+    docling = (not abstract_only and (upload is None or bool(request.POST.get("ulozit_pdf")))
+               and pdf_reader.pending(article))
+    content = None if abstract_only else ai_draft.pdf_source(article, upload)
+    first, note = "", ""
+    if content is not None:
+        # článek bez DOI: DOI z PDF → údaje z PubMedu; co chybí dál, vypíše AI
+        done = pdf_article.complete_from_pdf(article, content)
+        first, note = done["first"], done["note"]
+        article.save()
+        text, source = content.text, ai_draft.SOURCE_PDF
+    elif docling:
+        text, source = "", ai_draft.SOURCE_PDF      # sken: přečte ho Docling (OCR)
     else:
-        reads = ("abstrakt" if source == ai_draft.SOURCE_ABSTRACT else "celý text článku")
-        messages.info(request, " ".join(filter(None, [
-            "Článek uložen.", note,
-            (READS_DOCLING if docling else f"AI čte {reads}")
-            + " a pak ho porovná s katalogem pracoviště."])))
-    return redirect("article_edit", article.pk)
+        text, source = ai_draft.source_for(article, upload, abstract_only=abstract_only)
+    ai_draft.start(article, model=_model(request), text=text, source=source,
+                   organization=request.user.organization, first=first, read_pdf=docling)
+    reads = "abstrakt" if source == ai_draft.SOURCE_ABSTRACT else "celý text článku"
+    return " ".join(filter(None, [note, (READS_DOCLING if docling else f"AI čte {reads}")
+                                  + " a pak ho porovná s katalogem pracoviště."]))
 
 
 @login_required
@@ -348,13 +388,13 @@ def article_from_pdf(request):
     if existing and (sure or pdf_article.title_in(existing.title,
                                                   content.first + "\n" + content.meta_title)):
         messages.info(request, "Tento článek už v knihovně je.")
-        return redirect("article_edit", existing.pk)
+        return redirect("article_findings", existing.pk)
     info = pdf_article.identify(content) if doi else {"found": None, "doi": "", "note": ""}
     found = info["found"]
     if found and found.get("pmid") and (existing := Article.objects.filter(
             pmid=found["pmid"]).first()):
         messages.info(request, "Tento článek už v knihovně je.")
-        return redirect("article_edit", existing.pk)
+        return redirect("article_findings", existing.pk)
     if found is None and not llm.is_enabled():
         messages.error(request, (info["note"] or "V PDF jsem nenašel DOI.") + " AI není zapnutá, "
                        "takže údaje z PDF nevypíše – vyplňte je ručně (PDF přiložíte ve formuláři).")
@@ -375,9 +415,8 @@ def article_from_pdf(request):
     note = (f"Údaje doplněny podle DOI z PDF ({found.get('source', 'PubMed')})." if found
             else "Článek založen z PDF – údaje vypíše AI a aplikace je ověří.")
     if not llm.is_enabled():
-        messages.success(request, f"{note} AI není zapnutá – hlavní zjištění a témata "
-                                  "doplňte ručně.")
-        return redirect("article_edit", article.pk)
+        messages.success(request, f"{note} AI není zapnutá – co má zpráva použít, doplňte ručně.")
+        return redirect("article_findings", article.pk)
     docling = pdf_reader.pending(article)        # jen uložené PDF (sken jinak nejde)
     try:
         ai_draft.start(article, model=_model(request), text=content.text,
@@ -389,7 +428,56 @@ def article_from_pdf(request):
         messages.info(request, f"{note} " + (READS_DOCLING if docling else
                                              "AI čte celý text článku")
                       + " a pak ho porovná s katalogem pracoviště.")
-    return redirect("article_edit", article.pk)
+    return redirect("article_findings", article.pk)
+
+
+@login_required
+@require_POST
+def article_from_doi(request):
+    """
+    Články → DOI nebo odkaz na PubMed: údaje a abstrakt z PubMedu (Crossrefu), článek se rovnou
+    založí a AI přečte abstrakt. Celý text článku přidá nahrané PDF.
+    """
+    from apps.reports import llm
+
+    if not can_edit(request.user):
+        messages.error(request, "Články do knihovny přidává správce nebo metodik.")
+        return redirect("article_list")
+    identifier = request.POST.get("hledat", "").strip()
+    if not identifier:
+        messages.error(request, "Vložte DOI, PMID nebo odkaz na PubMed.")
+        return redirect("article_list")
+    try:
+        found = lookup.lookup(identifier)
+    except lookup.LookupError_ as exc:
+        messages.error(request, str(exc))
+        return redirect("article_list")
+    if existing := _same_article(found):
+        messages.info(request, "Tento článek už v knihovně je.")
+        return redirect("article_findings", existing.pk)
+    article = Article(status=Article.Status.SUGGESTED)
+    pdf_article.fill_from_lookup(article, found, only_empty=False)
+    article.save()
+    record(request, AuditLog.Action.CREATE, article, z_doi=True)
+    note = f"Údaje doplněny z {found['source']}u."
+    if not llm.is_enabled():
+        messages.success(request, f"{note} AI není zapnutá – co má zpráva použít, doplňte ručně.")
+        return redirect("article_findings", article.pk)
+    try:
+        messages.info(request, f"{note} {start_reading(request, article, abstract_only=True)}")
+    except ai_draft.DraftError as exc:
+        messages.warning(request, f"{note} AI ho teď zpracovat nemůže: {exc}")
+    return redirect("article_findings", article.pk)
+
+
+def _same_article(found: dict):
+    """Článek se stejným DOI nebo PMID, který už v knihovně je."""
+    same = Q(pk__in=[])
+    if found["doi"]:
+        same |= Q(doi__iexact=found["doi"])
+    if found["pmid"]:
+        same |= Q(pmid=found["pmid"])
+    return Article.objects.filter(same).first()
 
 
 @login_required
@@ -411,14 +499,9 @@ def article_new(request):
         except lookup.LookupError_ as exc:
             messages.error(request, str(exc))
         else:
-            same = Q(pk__in=[])
-            if found["doi"]:
-                same |= Q(doi__iexact=found["doi"])
-            if found["pmid"]:
-                same |= Q(pmid=found["pmid"])
-            if existing := Article.objects.filter(same).first():
+            if existing := _same_article(found):
                 messages.info(request, "Tento článek už v knihovně je.")
-                return redirect("article_edit", existing.pk)
+                return redirect("article_findings", existing.pk)
             initial = {k: v for k, v in found.items() if k != "source" and v}
             messages.success(request, f"Údaje doplněny z {found['source']}u. Zkontrolujte je "
                                       f"a doplňte hlavní zjištění pro praxi.")
@@ -515,19 +598,23 @@ def _run_result(run) -> str:
 
 def _article_rules(article, user):
     """Pravidla, která z článku vznikla nebo se o něj opírají (aktuální verze, pracoviště)."""
+    from apps.rules import rights
     from apps.rules.models import Rule
 
-    return list(Rule.objects.filter(rule_articles__article=article)
-                .filter(Q(organization__isnull=True) | Q(organization=user.organization))
-                .exclude(status=Rule.Status.REPLACED).select_related("applies_to_sport")
-                .distinct().order_by("status", "name"))
+    rules = list(Rule.objects.filter(rule_articles__article=article)
+                 .filter(Q(organization__isnull=True) | Q(organization=user.organization))
+                 .exclude(status=Rule.Status.REPLACED).select_related("applies_to_sport")
+                 .distinct().order_by("status", "name"))
+    for rule in rules:                      # stránku pravidla otevře jen ten, kdo ho smí změnit
+        rule.editable = rights.may_edit_rule(user, rule)
+    return rules
 
 
 def _may_propose(user) -> bool:
-    from apps.catalog import protocol_setup
     from apps.core import access
+    from apps.rules import rights
 
-    return access.manage(user) or protocol_setup.can_edit_sports(user)
+    return access.manage(user) or rights.may_write(user)
 
 
 @login_required
@@ -549,7 +636,7 @@ def article_proposals(request, pk):
     back = reverse("article_edit", args=[article.pk]) + "#pravidla-poznatky"
     if not _may_propose(request.user):
         messages.error(request, "Pravidla a poznatky z článku navrhuje správce nebo metodik "
-                                "sportu.")
+                                "s nastavením testů nebo sportů.")
         return redirect(back)
     if article.status != Article.Status.APPROVED:
         messages.error(request, "Pravidla a poznatky jde navrhovat jen ze zařazeného článku – "

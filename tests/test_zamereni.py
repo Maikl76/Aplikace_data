@@ -84,16 +84,20 @@ def test_stranka_zamereni_a_baterii(lab):  # noqa: F811
 
 def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
     admin = _client(lab["admin"])
-    for url, tab in ((reverse("sport_list"), "sporty"), (reverse("mdc_settings"), "mdc"),
-                     (reverse("norms_settings"), "normy"), (reverse("client_texts"), "popisy"),
-                     (reverse("report_templates"), "sablony")):
+    for url, tab in ((reverse("products"), "produkty"), (reverse("article_list"), "clanky"),
+                     (reverse("method_settings"), "dalsi"), (reverse("sport_list"), "dalsi"),
+                     (reverse("mdc_settings"), "dalsi"), (reverse("norms_settings"), "dalsi"),
+                     (reverse("client_texts"), "dalsi"), (reverse("report_templates"), "dalsi")):
         page = admin.get(url).content.decode()
-        assert 'class="nav-link active"><svg' in page
         active = page.split('class="nav-link active">')[1].split("</a>")[0]
-        assert "Metodika testování" in active, url
+        assert ("Články" if tab == "clanky" else "Metodika testování") in active, url
+        # tři místa: Produkty, Články, Další nastavení; stránky pod ním mají cestu zpět
         assert 'aria-label="Metodika testování"' in page
+        assert page.count('data-zalozka="') == 3
         assert f'aria-current="page" data-zalozka="{tab}"' in page
         assert page.count('aria-current="page"') == 1
+        own = url in (reverse("products"), reverse("article_list"), reverse("method_settings"))
+        assert ("data-zpet-dalsi" in page) is not own, url
     # Nastavení pracoviště zůstává pod Nastavením
     page = admin.get(reverse("workplace")).content.decode()
     assert "Nastavení" in page.split('class="nav-link active">')[1].split("</a>")[0]

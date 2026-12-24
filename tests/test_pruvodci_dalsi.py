@@ -1,4 +1,4 @@
-"""Kroky u sportovce, importu, sportů a testů, objednávek, článků a AI zpráv – fáze 3."""
+"""Kroky u sportovce, importu, metodiky, objednávek, článků a AI zpráv."""
 
 from datetime import timedelta
 
@@ -19,6 +19,7 @@ from apps.catalog.models import (
     TestKind,
 )
 from apps.core.models import Organization, Role, User
+from apps.core.workplace import method_steps
 from apps.evidence.models import Article
 from apps.ingest.models import ImportBatch
 from apps.measurements.models import Measurement, ProtocolRun, RawFile, TestSession, Trial
@@ -123,48 +124,36 @@ def test_import_vede_kroky(org):
 
 # --- sporty a testy ---------------------------------------------------------------------------
 
-def test_sporty_a_testy_vedou_kroky(org):
-    """Dva postupy: metodik sportu na stránce sportů, metodik testu na stránce testů."""
+def test_metodika_ma_jeden_dalsi_krok(org):
+    """Stav pracoviště: produkty (co je na řadě a kdo za to odpovídá) a nepovinné sporty."""
     admin, client = _user(org, Role.ADMIN, "spravce")
-    steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert list(steps) == ["Zaměření", "Baterie", "Nároky sportu", "Postavení",
-                           "MDC pro sport", "Pravidla a poznatky"]
-    assert nxt["title"] == "Zaměření"
+
+    def steps(who):
+        return {s["title"]: s for s in method_steps(User.objects.get(pk=who.pk))}
 
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
-    steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert nxt["title"] == "Baterie" and nxt["count"] == 1
-    # bez baterie není co posoudit – pozdější kroky nejsou hotové, čekají na baterii
-    assert not steps["Postavení"]["done"] and steps["Postavení"]["text"].startswith("Nejdřív baterie")
-    assert not steps["MDC pro sport"]["done"] and not steps["Pravidla a poznatky"]["done"]
+    assert steps(admin)["Sporty"]["optional"]
+    assert "Florbal: Bez baterie testů" in steps(admin)["Sporty"]["text"]
+    assert steps(admin)["Sporty"]["url"] == reverse("sport_list") + "#zamereni-florbal"
 
     protocol, metric = _protocol(org, mdc=None)
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
-    steps, nxt = _steps(client.get(reverse("sport_list")))
-    assert steps["Baterie"]["done"] and nxt["title"] == "Nároky sportu"
-    steps, nxt = _steps(client.get(reverse("test_list")))
-    assert list(steps) == ["Produkt", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
-    # produkt s testem chce popis pro klienta (co absolvuje a dostane) – pak je krok hotový
-    assert not steps["Produkt"]["done"] and nxt["title"] == "Produkt"
+    assert "co ve sportu rozhoduje" in steps(admin)["Sporty"]["text"]       # baterie už je
     TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
-    steps, nxt = _steps(client.get(reverse("test_list")))
-    assert steps["Produkt"]["done"] and steps["Ukazatele"]["done"]   # bez metodiků vše správce
-    assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "správce"
-    # laborant vidí totéž, ale MDC na něj nečeká – „čeká na“ správce, tlačítko nemá hlavní
-    _, lab_client = _user(org, Role.LAB, "laborant")
-    html = lab_client.get(reverse("test_list")).content.decode()
-    assert "Další krok: MDC – čeká na: správce" in html and "data-ceka-na" in html
-    assert 'id="pridat-sport"' in lab_client.get(reverse("sport_list")).content.decode()
-    # metodik (šablona role: všechny produkty i sporty) za MDC odpovídá – krok mu nabídne tlačítko
-    methodologist_user, methodologist = _user(org, Role.METHODOLOGIST, "metodik")
-    steps, nxt = _steps(methodologist.get(reverse("test_list")))
-    assert nxt["title"] == "MDC" and nxt["mine"] and nxt["owner"] == "metodik"
-    assert "Další krok: MDC</a>" in methodologist.get(
-        reverse("test_list")).content.decode().replace("\n", "")
-    # laborant teď čeká na metodika
-    assert "Další krok: MDC – čeká na: metodik" in lab_client.get(
-        reverse("test_list")).content.decode()
+    products = steps(admin)["Produkty"]
+    assert "Co to číslo znamená?" in products["text"]
+    assert products["mine"] and products["owner"] == "správce"               # bez metodiků vše správce
+    assert not steps(admin)["Produkty"]["done"]
+    # jakmile je metodik (šablona role: všechny produkty i sporty), je to jeho krok
+    methodologist_user, _ = _user(org, Role.METHODOLOGIST, "metodik")
+    mine = steps(methodologist_user)
+    assert mine["Produkty"]["mine"] and mine["Produkty"]["owner"] == "metodik"
+    # a správce vidí, na koho se čeká
+    waits = steps(admin)["Produkty"]
+    assert not waits["mine"] and waits["owner"] == "metodik"
+    html = client.get(reverse("workplace")).content.decode()
+    assert "Čeká na: metodik" in html
 
 
 # --- objednávky -----------------------------------------------------------------------------------
@@ -188,17 +177,20 @@ def test_objednavky_vedou_kroky(org):
 
 # --- články ---------------------------------------------------------------------------------------
 
-def test_clanky_vedou_kroky(org):
+def test_clanky_cekaji_az_kdyz_je_co_rozhodnout(org):
     admin, client = _user(org, Role.ADMIN, "spravce")
-    steps, nxt = _steps(client.get(reverse("article_list")))
-    assert list(steps) == ["Přidat článek", "Co dostane model", "Témata", "Zařazení"]
-    assert nxt["title"] == "Přidat článek"
 
+    def waiting():
+        return {s["title"]: s for s in method_steps(admin)}["Články"]
+
+    assert waiting()["done"]                                  # prázdná knihovna nikoho nezdrží
     article = Article.objects.create(title="Studie CMJ", doi="10.1/x", year=2020,
                                      status=Article.Status.SUGGESTED)
-    steps, nxt = _steps(client.get(reverse("article_list")))
-    assert steps["Přidat článek"]["done"] and nxt["title"] == "Co dostane model" and nxt["count"] == 1
-    assert steps["Témata"]["count"] == 1 and steps["Zařazení"]["count"] == 1
+    assert waiting()["done"]                                  # navržený, ale AI ho ještě nečetla
+    article.ai_podklady = {"poznatky": [], "prahy": []}
+    article.save()
+    assert not waiting()["done"] and waiting()["count"] == 1
+    assert waiting()["url"] == reverse("article_findings", args=[article.pk])
 
     page = client.get(reverse("article_edit", args=[article.pk]))
     steps = {s["title"]: s for s in page.context["steps"]}

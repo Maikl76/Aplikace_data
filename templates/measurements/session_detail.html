@@ -130,7 +130,7 @@
         </li>
       {% empty %}
         <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">
-          Zatím žádný test. Přidejte ho níže, nebo nahrajte export z přístroje v <a class="link" href="{% url 'import_list' %}">Importu</a>.
+          Zatím žádný test. Přidejte ho níže, nebo nahrajte export z přístroje v {% if pristup.measure %}<a class="link" href="{% url 'import_list' %}">Importu</a>{% else %}Importu{% endif %}.
         </li>
       {% endfor %}
     </ul>

@@ -39,10 +39,10 @@ def _off(org, *keys):
 # --- sbalený postup --------------------------------------------------------------------------
 
 def test_postup_je_jeden_radek_a_karty_po_rozkliknuti(lab):  # noqa: F811
-    html = _client(lab["admin"]).get(reverse("test_list")).content.decode()
+    html = _client(lab["admin"]).get(reverse("workplace")).content.decode()
     assert '<details class="card px-4 py-3 mb-5 postup" id="pruvodce"' in html
-    assert 'data-asist-postup="Postup metodika testu"' in html
-    assert "z 5 hotovo" in html and "· další krok:" in html
+    assert 'data-asist-postup="Stav pracoviště"' in html
+    assert " hotovo" in html and "· další krok:" in html
     assert "<details open" not in html.split('id="pruvodce"')[0][-200:]
     # karty jsou v rozbalovací části (asistentka je umí ukázat – sbalené rozbalí)
     assert html.index('id="pruvodce"') < html.index("data-asist-krok")
@@ -75,10 +75,11 @@ def test_spravce_vypne_casti(lab):  # noqa: F811
 def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
     _off(lab["org"], "hodnoceni", "mdc", "naroky", "sporty")
     client = _client(lab["admin"])
-    html = client.get(reverse("test_list")).content.decode()
-    for name in ("sport_chain", "mdc_settings", "sport_demands", "sport_list"):
-        assert f'href="{reverse(name)}"' not in html.split("ml-lista")[1].split("</nav>")[0], name
-    assert f'href="{reverse("norms_settings")}"' in html          # ostatní záložky zůstaly
+    html = client.get(reverse("method_settings")).content.decode()
+    for name in ("sport_chain", "mdc_settings", "sport_demands"):
+        assert f'href="{reverse(name)}"' not in html, name
+    assert f'href="{reverse("norms_settings")}"' in html          # ostatní stránky zůstaly
+    assert "Sporty a jejich testy" not in html and f'href="{reverse("sport_list")}"' in html
     for name in ("sport_chain", "mdc_settings", "sport_demands"):
         response = client.get(reverse(name))
         assert response.status_code == 404 and b"data-vypnuta-cast" in response.content
@@ -86,7 +87,7 @@ def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
     # seznam sportů zůstává (sport sportovce určuje normy), baterie ne
     html = client.get(reverse("sport_list")).content.decode()
     assert "Sporty sportovců" in html and "data-bez-bateri" in html
-    assert "Založit baterii" not in html and 'data-asist-postup="Postup metodika sportu"' not in html
+    assert "Založit baterii" not in html
     battery = lab["tenis"].batteries.first()
     assert client.post(reverse("battery_interval", args=[battery.pk])).status_code == 404
     # po zapnutí je vše zpátky
@@ -94,31 +95,29 @@ def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
         setattr(lab["org"], modules.BY_KEY[key].field, True)
     lab["org"].save()
     assert client.get(reverse("mdc_settings")).status_code == 200
+    html = client.get(reverse("method_settings")).content.decode()
+    assert all(f'href="{reverse(name)}"' in html for name in (
+        "sport_chain", "mdc_settings", "sport_demands", "sport_list"))
 
 
-def test_postupy_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
+def test_dalsi_krok_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
+    from apps.catalog import answers
+
     eva = lab["eva"]
-    titles = [s["title"] for s in responsibility.test_lane(eva)]
-    assert "MDC" in titles and len(responsibility.sport_lane(eva)) == 6
+    assert [q.key for q in answers.questions(lab["org"])] == ["popis", "srovnani", "zmena",
+                                                              "upozorneni"]
+    force = next(r for r in responsibility.kind_rows(eva) if r.key == "force_plate")
+    assert force.cells["total"] == 4
+    # bez MDC se na skutečnou změnu neptá – zpráva má u výsledku tři věty
     _off(lab["org"], "mdc", "naroky")
-    lane = responsibility.test_lane(eva)
-    assert [s["title"] for s in lane] == [t for t in titles if t != "MDC"]
-    assert [s["n"] for s in lane] == list(range(1, len(lane) + 1))
-    sport = responsibility.sport_lane(eva)
-    assert [s["title"] for s in sport] == ["Zaměření", "Baterie", "Postavení",
-                                           "Pravidla a poznatky"]
-    rows = responsibility.kind_rows(eva)
-    assert not any(g.text.startswith("Klíčové ukazatele bez MDC") for r in rows for g in r.gaps)
-    assert not any("Nároky" in g.text or "MDC" in g.text
+    assert [q.key for q in answers.questions(lab["org"])] == ["popis", "srovnani", "upozorneni"]
+    force = next(r for r in responsibility.kind_rows(eva) if r.key == "force_plate")
+    assert force.cells["total"] == 3
+    assert not any("rozhoduje" in g.text or "změna skutečná" in g.text
                    for r in responsibility.sport_rows(eva) for g in r.gaps)
-    # bez Hodnocení sportu vedou kroky na Normy a Pravidla
-    _off(lab["org"], "hodnoceni")
-    urls = {s["title"]: s["url"] for s in responsibility.sport_lane(eva)}
-    assert urls["Postavení"] == reverse("norms_settings")
-    assert urls["Pravidla a poznatky"] == reverse("rules_settings")
-    # bez Zaměření a baterie není postup metodika sportu ani řádky sportů
+    # bez Zaměření a baterie nejsou řádky sportů ani krok Sporty
     _off(lab["org"], "sporty")
-    assert responsibility.sport_lane(eva) == [] and responsibility.sport_rows(eva) == []
+    assert responsibility.sport_step(eva) is None and responsibility.sport_rows(eva) == []
     html = _client(lab["admin"]).get(reverse("responsibilities")).content.decode()
     assert 'data-odpovednost="sporty"' not in html
 
@@ -126,12 +125,14 @@ def test_postupy_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
 def test_asistentka_a_napoveda_bez_vypnutych_casti(lab):  # noqa: F811
     admin = lab["admin"]
     assert "mdc" in targets.for_user(admin) and "naroky" in targets.for_user(admin)
-    setup = next(t for t in tours.TOURS if t.key == "pracoviste")
-    assert "MDC" in [s.title for s in tours.steps_of(setup, admin)]
+    # krok průvodce na stránku vypnuté části se vynechá
+    tour = tours.Tour("zkouska", "Zkouška", lambda u: True, "", (
+        tours.Step("Produkty", "", "products", "main"), tours.Step("MDC", "", "mdc_settings", "main")))
+    assert [s.title for s in tours.steps_of(tour, admin)] == ["Produkty", "MDC"]
     _off(lab["org"], "mdc", "naroky", "hodnoceni", "sporty")
     allowed = targets.for_user(admin)
     assert not {"mdc", "naroky", "hodnoceni"} & set(allowed)
-    assert "MDC" not in [s.title for s in tours.steps_of(setup, admin)]
+    assert [s.title for s in tours.steps_of(tour, admin)] == ["Produkty"]
     html = _client(admin).get(reverse("about")).content.decode()
     for anchor in ("naroky", "hodnoceni", "baterie"):
         assert f'id="{anchor}"' not in html and f'href="#{anchor}"' not in html

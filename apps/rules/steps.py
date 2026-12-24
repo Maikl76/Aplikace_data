@@ -8,8 +8,6 @@ from collections import Counter
 
 from django.db.models import Q
 
-from apps.core.steps import step
-
 from .engine import (
     KINDS,
     METRIC_KINDS,
@@ -275,43 +273,3 @@ def panel_variants(user) -> dict:
                     .select_related("domain").order_by("-organization_id", "order", "gene")):
         out.setdefault(variant.rsid, variant)
     return out
-
-
-def rule_steps(user, status: dict | None = None) -> list[dict]:
-    """Kroky pravidel: platná pravidla, správný zápis, zdroje, zkouška na datech."""
-    from django.urls import reverse
-
-    s = status or rule_status(user)
-    rules, active, invalid, no_source = s["rules"], s["active"], s["invalid"], s["no_source"]
-    return [
-        step(1, "Platná pravidla", bool(active),
-             (f"{len(active)} z {len(rules)} pravidel je platných (zapnutých); nálezy "
-              "a doporučení dávají jen platná. Každá změna je v historii verzí pravidla."
-              if active else
-              f"{len(rules)} pravidel, žádné platné. Vzorová pravidla jsou návrhy – vypnutá, "
-              "dokud práh neověří ten, kdo za něj ručí: otevřete je, doplňte zdroj a zapněte."
-              if rules else "Zatím žádné pravidlo. Pravidlo dává zprávě nález a doporučení."),
-             url="#pravidla" if rules else reverse("rule_new"),
-             button="K pravidlům" if rules else "Nové pravidlo"),
-        step(2, "Zápis", not invalid,
-             (f"{len(invalid)} pravidel se špatným zápisem – podmínka nebo text nálezu neprojde "
-              "kontrolou, takové pravidlo se při vyhodnocení přeskočí." if invalid
-              else "Každé pravidlo má správně zapsanou podmínku i texty." if rules
-              else "Zatím žádné pravidlo."),
-             url="#pravidla", button="K pravidlům", count=len(invalid) or None),
-        step(3, "Zdroje", not no_source,
-             (f"{len(no_source)} platných pravidel bez zdroje – u pravidla vyberte článek, nebo "
-              "jednou větou napište vlastní zkušenost. Zpráva nález vydá i bez zdroje, ale "
-              "nemá ho čím doložit." if no_source
-              else "Každé platné pravidlo má zdroj – článek, nebo vlastní zkušenost." if active
-              else "U pravidla vyberete článek (zpráva ho cituje u nálezu), nebo jednou větou "
-                   "napíšete vlastní zkušenost."),
-             url="#pravidla", button="K pravidlům", count=len(no_source) or None),
-        *([] if s["findings"] is None else [     # zkouška na datech je jen v laboratoři
-            step(4, "Zkouška na datech", s["findings"] > 0,
-                 (f"{s['findings']} nálezů platných pravidel v testovacích dnech pracoviště."
-                  if s["findings"] else
-                  "Platná pravidla zatím nedala žádný nález – vyzkoušejte je na posledních "
-                  "testovacích dnech, uvidíte, kde sedí a proč ne."),
-                 url=reverse("rules_test"), button="Vyzkoušet", optional=True, admin_only=True)]),
-    ]

@@ -7,12 +7,11 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Popisy pro klienta</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Jedna věta „co to znamená“ ke každému ukazateli – pro sportovce laicky, pro trenéra odborněji – a u testu, jak probíhá. Ukazují se v portálu u klíčových ukazatelů, v seznamu měření („Jak testy probíhají“) a ve vysvětlivkách zprávy. Bez popisu portál ukáže jen číslo. Model může popisy navrhnout; v portálu se objeví až po uložení.</p>
-    <p class="text-sm text-muted mt-2 max-w-2xl"><strong>Řádky přibývají samy.</strong> Ukazatel, který přidáte k testu v <a class="link" href="{% url 'test_list' %}">Testy</a>, je tu hned – v první tabulce, když je test v baterii, jinak v Ostatních ukazatelích katalogu. Test se v části Jak testy probíhají objeví, až bude v baterii (<a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>). Ručně se tu nic nepřidává: popis patří k ukazateli z katalogu.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Co ukazatel znamená – pro sportovce laicky, pro trenéra odborněji – a jak test probíhá. Větu pro sportovce u hlavních výsledků nastavíte i u produktu, tady jsou všechny najednou. Ve zprávě a v portálu stojí u výsledku; bez ní tam je jen číslo.</p>
+    <p class="text-sm text-muted mt-2 max-w-2xl"><strong>Řádky přibývají samy.</strong> Ukazatel, který přidáte k testu v <a class="link" href="{% url 'test_list' %}">Testy</a>, je tu hned – v první tabulce, když je test v produktu{% if moduly.sporty %} nebo v baterii sportu{% endif %}, jinak v Ostatních ukazatelích katalogu.</p>
   </div>
 </div>
 
-{% steps steps heading="Postup metodika testu" may_act=can_edit %}
 
 {% if drafts %}
   <div class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--accent)">
@@ -22,18 +21,18 @@
 
 <form method="post">{% csrf_token %}
   <div class="card overflow-x-auto mb-4">
-    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů v bateriích</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} klíčových, {{ key_missing }} bez popisu pro sportovce{% endif %}</span></div>
+    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů, které měříte</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} hlavních výsledků, {{ key_missing }} bez popisu pro sportovce{% endif %}</span></div>
     <table class="table text-sm">
       <thead><tr><th style="width: 22%">Ukazatel</th><th>Pro sportovce</th><th>Pro trenéra</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr{% if r.draft %} style="background: var(--surface-2)"{% endif %}>
-            <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Klíčový ukazatel: jde na kartu sportovce a do portálu">klíčový</span>{% endif %}{% if r.draft %}<span class="block text-xs text-muted">návrh modelu</span>{% endif %}<span class="block text-xs text-muted">{{ r.tests|join:", " }}</span>{% if edits_any and not r.editable %}<span class="block text-xs text-muted">jen čtení</span>{% endif %}</td>
-            <td><textarea name="s_{{ r.metric.pk }}" rows="2" maxlength="300" class="input text-sm py-1" placeholder="Co ukazatel vyjadřuje, laicky." {% if not r.editable %}readonly{% endif %}>{{ r.text_s }}</textarea>{% if r.editable %}<input type="hidden" name="s_{{ r.metric.pk }}_otisk" value="{{ r.base_s }}">{% endif %}</td>
-            <td><textarea name="t_{{ r.metric.pk }}" rows="2" maxlength="300" class="input text-sm py-1" placeholder="K čemu v tréninku slouží." {% if not r.editable %}readonly{% endif %}>{{ r.text_t }}</textarea>{% if r.editable %}<input type="hidden" name="t_{{ r.metric.pk }}_otisk" value="{{ r.base_t }}">{% endif %}</td>
+            <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Hlavní výsledek testu: zpráva ho klientovi vysvětlí">hlavní výsledek</span>{% endif %}{% if r.draft %}<span class="block text-xs text-muted">návrh modelu</span>{% endif %}<span class="block text-xs text-muted">{{ r.tests|join:", " }}</span>{% if edits_any and not r.editable %}<span class="block text-xs text-muted">jen čtení</span>{% endif %}</td>
+            <td><textarea name="s_{{ r.metric.pk }}" rows="2" maxlength="600" class="input text-sm py-1" placeholder="Co ukazatel vyjadřuje, laicky." {% if not r.editable %}readonly{% endif %}>{{ r.text_s }}</textarea>{% if r.editable %}<input type="hidden" name="s_{{ r.metric.pk }}_otisk" value="{{ r.base_s }}">{% endif %}</td>
+            <td><textarea name="t_{{ r.metric.pk }}" rows="2" maxlength="600" class="input text-sm py-1" placeholder="K čemu v tréninku slouží." {% if not r.editable %}readonly{% endif %}>{{ r.text_t }}</textarea>{% if r.editable %}<input type="hidden" name="t_{{ r.metric.pk }}_otisk" value="{{ r.base_t }}">{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="3" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
+          <tr><td colspan="3" class="text-muted py-6">Zatím žádný test v produktech. Přidáte je v <a class="link" href="{% url 'products' %}">Produktech</a>.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -47,10 +46,10 @@
         {% for p in protocols %}
           <tr{% if p.draft %} style="background: var(--surface-2)"{% endif %}>
             <td class="font-medium">{{ p.name }}{% if p.device %}<span class="block text-xs text-muted">{{ p.device }}</span>{% endif %}{% if p.draft %}<span class="block text-xs text-muted">návrh modelu</span>{% endif %}{% if edits_any and not p.editable %}<span class="block text-xs text-muted">jen čtení</span>{% endif %}</td>
-            <td><textarea name="p_{{ p.pk }}" rows="2" maxlength="300" class="input text-sm py-1" placeholder="Co sportovec při testu dělá a co se měří." {% if not p.editable %}readonly{% endif %}>{{ p.text_p }}</textarea>{% if p.editable %}<input type="hidden" name="p_{{ p.pk }}_otisk" value="{{ p.base_p }}">{% endif %}</td>
+            <td><textarea name="p_{{ p.pk }}" rows="2" maxlength="600" class="input text-sm py-1" placeholder="Co sportovec při testu dělá a co se měří." {% if not p.editable %}readonly{% endif %}>{{ p.text_p }}</textarea>{% if p.editable %}<input type="hidden" name="p_{{ p.pk }}_otisk" value="{{ p.base_p }}">{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="2" class="text-muted py-6">Zatím žádný test v baterii.</td></tr>
+          <tr><td colspan="2" class="text-muted py-6">Zatím žádný test v produktech.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -66,8 +65,8 @@
             {% for r in others %}
               <tr{% if r.draft %} style="background: var(--surface-2)"{% endif %}>
                 <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.draft %}<span class="block text-xs text-muted">návrh modelu</span>{% endif %}{% if edits_any and not r.editable %}<span class="block text-xs text-muted">jen čtení</span>{% endif %}</td>
-                <td><textarea name="s_{{ r.metric.pk }}" rows="2" maxlength="300" class="input text-sm py-1" {% if not r.editable %}readonly{% endif %}>{{ r.text_s }}</textarea>{% if r.editable %}<input type="hidden" name="s_{{ r.metric.pk }}_otisk" value="{{ r.base_s }}">{% endif %}</td>
-                <td><textarea name="t_{{ r.metric.pk }}" rows="2" maxlength="300" class="input text-sm py-1" {% if not r.editable %}readonly{% endif %}>{{ r.text_t }}</textarea>{% if r.editable %}<input type="hidden" name="t_{{ r.metric.pk }}_otisk" value="{{ r.base_t }}">{% endif %}</td>
+                <td><textarea name="s_{{ r.metric.pk }}" rows="2" maxlength="600" class="input text-sm py-1" {% if not r.editable %}readonly{% endif %}>{{ r.text_s }}</textarea>{% if r.editable %}<input type="hidden" name="s_{{ r.metric.pk }}_otisk" value="{{ r.base_s }}">{% endif %}</td>
+                <td><textarea name="t_{{ r.metric.pk }}" rows="2" maxlength="600" class="input text-sm py-1" {% if not r.editable %}readonly{% endif %}>{{ r.text_t }}</textarea>{% if r.editable %}<input type="hidden" name="t_{{ r.metric.pk }}_otisk" value="{{ r.base_t }}">{% endif %}</td>
               </tr>
             {% endfor %}
           </tbody>

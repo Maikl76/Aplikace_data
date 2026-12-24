@@ -282,14 +282,16 @@ def test_sken_precte_docling_pomoci_ocr(mereni, model, media, docling, pubmed,  
     response = admin.post("/clanky/z-pdf/", {"pdf_soubor": upload([], "sken.pdf"),
                                              "ulozit_pdf": "1"}, follow=True)
     article = Article.objects.get()
-    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     assert docling.calls[0]["ocr"] is True
     assert article.pdf_cteni["ocr"] is True and article.pdf_cteni["cteni"] == "docling"
     # údaje článku vypsala AI ze začátku textu, který přečetl Docling
     system, user = (m["content"] for m in model.requests[0]["body"]["messages"])
     assert '"udaje"' in system and "Jana Mala, Tomas Velky" in user
     assert article.ai_draft["udaje"]["nazev"] == TITLE_B
-    assert "Docling – sken přečten pomocí OCR" in response.content.decode()
+    # jak se PDF četlo, řeknou Podrobnosti článku
+    page = admin.get(f"/clanky/{article.pk}/").content.decode()
+    assert "Docling – sken přečten pomocí OCR" in page
 
     # sken bez uložení PDF Docling nečte – aplikace řekne proč
     response = admin.post("/clanky/z-pdf/", {"pdf_soubor": upload([], "sken2.pdf")},

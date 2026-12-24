@@ -34,9 +34,9 @@
     {% else %}<p class="text-sm text-muted mt-2">Obecná norma zatím není.</p>{% endif %}
   {% endif %}
   <p class="text-sm mt-3">{% if sport %}O normách pro {{ sport.phrase }} rozhoduje jeho metodik{% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.
-    {% else %}O obecné normě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
+    {% else %}O obecné normě (pro všechny sporty) rozhoduje správce, nebo metodik odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
     {% if may_decide %}<span class="badge badge-good">{% if sport %}tady rozhodujete vy{% else %}rozhodujete vy{% endif %}</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
-  {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou normu pro všechny sporty nastavuje správce nebo metodik se všemi sporty{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
+  {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou normu pro všechny sporty nastavuje správce nebo metodik odpovědný za produkt{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
 </section>
 
 {# --- platné normy -------------------------------------------------------------- #}
@@ -60,7 +60,7 @@
 {# --- návrhy ------------------------------------------------------------------ #}
 <section class="card mb-4 p-4" id="navrhy">
   <h2 class="card-title">Návrhy k rozhodnutí{% if proposals %} <span class="badge badge-warn">{{ proposals|length }}</span>{% endif %}</h2>
-  <p class="text-xs text-muted mt-0.5 mb-3">Od kolegů a z literatury (AI). Návrh nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá: normu sportu metodik sportu, obecnou správce nebo metodik se všemi sporty odpovědný za produkt. Když pro skupinu už norma platí, přijetí návrhu ji nahradí – napište proč.</p>
+  <p class="text-xs text-muted mt-0.5 mb-3">Od kolegů a z literatury (AI). Návrh nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá: normu sportu metodik sportu, obecnou správce nebo metodik odpovědný za produkt. Když pro skupinu už norma platí, přijetí návrhu ji nahradí – napište proč.</p>
   {% for n in proposals %}
     <article class="border-t py-3" style="border-color: var(--border)" data-navrh="{{ n.pk }}">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">

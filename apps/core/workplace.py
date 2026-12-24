@@ -66,7 +66,7 @@ def workplace_steps(user) -> list[dict]:
               "Zatím jen vy. Každý kolega má mít vlastní účet s rolí."),
              url=reverse("colleagues"), button="Kolegové", admin_only=True),
         responsibility_step(user, data=metodika),
-        *lane_summaries(user, data=metodika),
+        *method_steps(user, data=metodika),
         step(5, "Přístroje a import", devices > 0 or imported,
              (f"{devices} přístrojů s profilem" + (", import už proběhl." if imported else ".")
               if devices or imported else
@@ -117,48 +117,35 @@ def responsibility_step(user, *, outer: bool = False, data: dict | None = None) 
     nobody = data["nobody"]
     names = ", ".join(r.title for r in nobody[:4]) + (" …" if len(nobody) > 4 else "")
     text = (f"Bez odpovědného metodika: {names} – nastavuje je jen správce. Odpovědné určíte "
-            "v Kolegové → Přístup (produkty i v Produktech)." if nobody else
-            "Každý produkt v bateriích i každý sport má odpovědného metodika."
+            "v Kolegové → Přístup (produkty i u produktu v Dalších možnostech)." if nobody else
+            "Každý produkt, jehož testy se měří, i každý sport má odpovědného metodika."
             if data["has_methodologists"] else
             "Pracoviště zatím nemá metodiky – produkty i sporty nastavuje správce.")
     return step(0, "Kdo za co odpovídá", not nobody, text, url=reverse("responsibilities"),
                 button="Kdo za co odpovídá", count=len(nobody) or None, admin_only=True)
 
 
-def lane_summaries(user, *, outer: bool = False, data: dict | None = None) -> list[dict]:
+def method_steps(user, *, outer: bool = False, data: dict | None = None,
+                 only_mine: bool = False) -> list[dict]:
     """
-    Postup metodika testu a metodika sportu jako dva kroky: první věc, která v postupu
-    chybí, a kdo za ni odpovídá (apps/catalog/responsibility.py).
+    Metodika testování jako kroky: produkty (první věc, která chybí, a kdo za ni odpovídá),
+    články, které čekají, a – nepovinně – sporty. Totéž vidí metodik v radách asistentky
+    (``only_mine`` = jen to, za co odpovídá).
     """
     from apps.catalog import responsibility
+    from apps.evidence.steps import waiting_step
 
-    from .steps import next_step
+    from . import access
 
     data = data if data is not None else responsibility.overview(user, outer=outer)
     out = []
-    for title, lane, default in (
-            ("Postup metodika testu", responsibility.test_lane(user, data["kinds"]),
-             "test_list"),
-            ("Postup metodika sportu", responsibility.sport_lane(user, data["sports"]),
-             "sport_list")):
-        if not lane:                # postup vypnuté části (Zaměření a baterie) není
-            continue
-        upcoming = next_step(lane)
-        required = [s for s in lane if not s.get("optional")]
-        done = sum(1 for s in required if s["done"])
-        if upcoming is None:
-            text = "Všechny kroky jsou hotové."
-        else:
-            # kdo za další krok odpovídá, ukáže krok sám (owner) – ne věta navíc
-            text = (f"Hotovo {done} z {len(required)} kroků. Další: {upcoming['title']} – "
-                    f"{upcoming['text']}")
-        out.append(step(0, title, not any(not s["done"] for s in required), text,
-                        url=(upcoming or {}).get("url") or reverse(default),
-                        button=(upcoming or {}).get("button") or "Otevřít",
-                        count=(upcoming or {}).get("count"))
-                   | {"owner": (upcoming or {}).get("owner", ""),
-                      "mine": (upcoming or {}).get("mine", True)})
-    return out
+    if access.can(user, "settings_tests"):
+        out.append(responsibility.product_step(user, data["kinds"], only_mine=only_mine))
+    if access.can(user, "articles"):
+        out.append(waiting_step())
+    if access.can(user, "settings_sports"):
+        out.append(responsibility.sport_step(user, data["sports"], only_mine=only_mine))
+    return [s for s in out if s is not None]
 
 
 def operations_text(info: dict) -> str:
@@ -185,10 +172,11 @@ def pending_count(user) -> int:
 
 def settings_sections(user) -> list[dict]:
     """Kategorie nastavení: kam co patří, stav z dat a tlačítko přímo tam."""
-    from apps.catalog.models import ImportProfile, Questionnaire
-    from apps.catalog.steps import catalog_status, sports_count
+    from apps.catalog import answers
+    from apps.catalog.models import ImportProfile
     from apps.evidence.models import Article
     from apps.genetics.setup_views import setup_steps as genetics_steps
+    from apps.reports.narrative import plural
     from apps.subjects.models import Team
 
     from .models import Remark, User
@@ -196,33 +184,22 @@ def settings_sections(user) -> list[dict]:
 
     org = user.organization
     shared = Q(organization__isnull=True) | Q(organization=org)
-    c = catalog_status(user)
     colleagues = (User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES, is_active=True)
                   .exclude(pk=user.pk).count())
     from . import entrance
 
     teams = Team.objects.filter(organization=org).count()
     profiles = ImportProfile.objects.filter(shared, is_active=True).count()
-    questionnaires = Questionnaire.objects.filter(shared).count()
     articles = Article.objects.filter(status=Article.Status.APPROVED).count()
     remarks = entrance.lab(lambda: Remark.objects.filter(
         organization=org, status=Remark.Status.OPEN).count(), 0)
     genetics = [g for g in genetics_steps(user) if not g.get("optional")]
-    from apps.catalog.models import SportDemand
-    from apps.evidence import insights
-
-    demand_sports = (SportDemand.objects.filter(sport__in=[s.pk for s in c["sports"]],
-                                                status=SportDemand.Status.ACTIVE)
-                     .values("sport").distinct().count())
-    insights_pending = insights.counts(user)[insights.Status.PROPOSED]
+    used = [s for s in answers.products(user) if s.tests]
+    ready = sum(s.ready for s in used)
 
     def section(title, text, *, url="", button="", admin_only=False, later="", links=(), who=""):
         return {"title": title, "text": text, "url": url, "button": button,
                 "admin_only": admin_only, "later": later, "links": list(links), "who": who}
-
-    from . import modules
-
-    on = modules.flags(user)            # Co aplikace ukazuje – vypnuté části se nenabízejí
 
     from . import access
 
@@ -235,49 +212,21 @@ def settings_sections(user) -> list[dict]:
                 "U každého účtu správce nastaví, na co vidí (sporty, jména, genetika) a co smí.",
                 url=reverse("workplace_org"), button="Pracoviště a týmy", admin_only=True,
                 links=[("Kolegové a přístupy", reverse("colleagues"))]),
-        section("Zaměření a baterie testů",
-                f"{sports_count(c['sports'])}; {len(c['sports']) - len(c['sports_without'])} "
-                "s baterií testů.",
-                url=reverse("sport_list"), button="Zaměření a baterie") if on["sporty"] else
-        section("Sporty sportovců",
-                f"{sports_count(c['sports'])}. Sport u sportovce určuje, které normy platí.",
-                url=reverse("sport_list"), button="Sporty"),
-        section("Testy a ukazatele",
-                f"{len(c['protocols'])} testů v bateriích; "
-                + (f"{len(c['key_metrics']) - len(c['no_mdc'])} z {len(c['key_metrics'])} "
-                   "klíčových ukazatelů má MDC." if on["mdc"] else
-                   f"{len(c['key_metrics'])} klíčových ukazatelů."),
-                url=reverse("test_list"), button="Testy",
-                links=([("MDC u ukazatelů", reverse("mdc_settings"))] if on["mdc"] else [])
-                + [("Popisy pro klienta", reverse("client_texts"))]),
+        section("Metodika testování",
+                f"{len(used)} {plural(len(used), 'produkt', 'produkty', 'produktů')} s testy, "
+                f"{ready} připraveno; {articles} {plural(articles, 'článek', 'články', 'článků')} "
+                "v knihovně. Co klient dostane, které testy se měří a co o výsledcích řekne zpráva.",
+                url=reverse("products"), button="Produkty",
+                links=[("Články", reverse("article_list")),
+                       ("Další nastavení", reverse("method_settings"))]),
         section("Přístroje a import",
                 f"{profiles} profilů importu (které sloupce exportu jsou které ukazatele).",
                 url=reverse("import_list") if may_import else reverse("import_profiles"),
                 button="Import a přístroje" if may_import else "Sloupce exportů",
                 links=[("Sloupce exportů", reverse("import_profiles"))] if may_import else []),
-        section("Normy a pravidla",
-                f"{c['norms']} norem, {c['rules']} aktivních pravidel. Bez norem zpráva neukáže "
-                "postavení vůči referenci; pravidla dávají nálezy a doporučení.",
-                url=reverse("norms_settings"), button="Normy",
-                links=[("Pravidla", reverse("rules_settings")),
-                       ("Interní reference", reverse("reference_settings"))]),
-        *([section("Nároky sportu",
-                   f"{demand_sports} z {len(c['sports'])} sportů a zaměření má schválené nároky – "
-                   "zprávy jejich sportovců říkají, co výsledky znamenají pro sport (silné "
-                   f"stránky, rezervy, priority). Poznatků z článků čeká na schválení: "
-                   f"{insights_pending}.",
-                   url=reverse("sport_demands"), button="Nároky sportu",
-                   links=[("Poznatky z článků", reverse("insight_list"))])]
-          if on["naroky"] else []),
-        section("Dotazníky",
-                f"{questionnaires} dotazníků: RPE po testu, dotazník genetiky, vlastní dotazníky "
-                "k testovacímu dni.",
-                url=reverse("questionnaires_settings"), button="Dotazníky"),
         section("Objednávky", "Nabídka testování a volné termíny, podle nich se klienti objednávají.",
                 url=reverse("booking_offers"), button="Nabídka a termíny",
                 admin_only=not may_book, who="vyřizuje účet s oprávněním Objednávky"),
-        section("Články", f"{articles} článků v knihovně; zdroje pro normy, pravidla a karty.",
-                url=reverse("article_list"), button="Knihovna článků"),
         section("Genetika",
                 f"{sum(1 for g in genetics if g['done'])} z {len(genetics)} kroků nastavení; "
                 "karty vede průvodce.",

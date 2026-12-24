@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ article.short_cite }} – Články – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="clanky" %}
+<a href="{% url 'article_list' %}" class="text-sm link">← Články</a>
+<h1 class="text-2xl font-semibold mt-1">Co jsme v článku našli</h1>
+<p class="text-sm text-2 mt-1 max-w-3xl">{{ summary.title }}{% if article.authors or article.year %} <span class="text-muted whitespace-nowrap">· {{ article.short_cite }}</span>{% endif %}</p>
+<p class="text-sm mt-1 flex flex-wrap gap-x-4 gap-y-1">{% if article.pdf %}<a class="link" href="{% url 'article_pdf' article.pk %}" target="_blank" rel="noopener">Otevřít PDF</a>{% elif article.doi %}<a class="link" href="https://doi.org/{{ article.doi }}" target="_blank" rel="noopener">Otevřít článek</a>{% endif %}{% if editor %}<a class="link" href="{% url 'article_edit' article.pk %}" data-podrobnosti>Podrobnosti článku</a>{% endif %}</p>
+
+{% if article.ai_writing %}
+  <section class="card p-5 mt-4 max-w-3xl" data-ai-zpracovava>
+    <h2 class="card-title">Čtu článek…</h2>
+    <p class="text-sm text-2 mt-1">Podle délky článku to trvá zhruba minutu až několik minut. Můžete zatím dělat něco jiného, stránka se pak sama obnoví.</p>
+    <p class="text-xs text-muted mt-2">Aplikace <span hx-get="{% url 'article_ai_state' article.pk %}" hx-trigger="load, every 5s" hx-swap="innerHTML">čte článek</span></p>
+  </section>
+{% else %}
+  {% if duplicate %}<p class="card p-4 mt-4 max-w-3xl text-sm" style="border-color: var(--warn)" data-duplikat>Stejný název má článek, který už v knihovně je: <a class="link" href="{% url 'article_findings' duplicate.pk %}">{{ duplicate }}</a>. Nejde o tentýž?</p>{% endif %}
+
+  {% if summary.finding or summary.names %}
+    <section class="card p-5 mt-4 max-w-3xl" data-shrnuti>
+      <h2 class="card-title">O čem článek je</h2>
+      {% if summary.finding %}<p class="text-sm mt-1">{{ summary.finding }}</p>{% endif %}
+      {% if summary.limits %}<p class="text-sm text-2 mt-1">Omezení: {{ summary.limits }}</p>{% endif %}
+      {% if summary.names %}<p class="text-xs text-muted mt-2">Týká se: {{ summary.names|join:", " }}</p>{% endif %}
+      {% if summary.check %}<p class="text-xs mt-2" style="color: var(--warn)">Tahle čísla v textu článku nejsou, ověřte je: {{ summary.check|join:", " }}. Opravíte je v Podrobnostech článku.</p>{% endif %}
+      {% if summary.biblio %}<p class="text-xs mt-2" style="color: var(--warn)">V textu první strany není: {{ summary.biblio|join:", " }}. Zkontrolujte je v Podrobnostech článku.</p>{% endif %}
+    </section>
+  {% endif %}
+
+  <section class="card p-5 mt-4 max-w-3xl" id="nalezy">
+    {% if found %}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 class="card-title">{{ found|length }} {% if found|length == 1 %}věc{% elif found|length < 5 %}věci{% else %}věcí{% endif %} do zpráv</h2>
+          <p class="text-sm text-2">U každé řekněte, jestli ji použít. Věty aplikace ověřila v textu článku.</p></div>
+        {% if editor and ready > 1 %}<form method="post">{% csrf_token %}<button name="akce" value="pouzit-vse" class="btn btn-primary" data-pouzit-vse>Použít vše</button></form>{% endif %}
+      </div>
+      <ul class="nalezy-seznam">{% for f in found %}{% include "evidence/_finding.html" %}{% endfor %}</ul>
+    {% else %}
+      <h2 class="card-title">{% if has_basis %}Do zpráv tu nic nenacházím{% else %}Článek ještě aplikace nečetla{% endif %}</h2>
+      <p class="text-sm text-2 mt-1">{% if ai_error %}<span style="color: var(--warn)">Čtení se nepovedlo: {{ ai_error }}</span>{% elif has_basis %}V textu nejsou hodnoty skupin, chyba měření ani hranice. Co z článku znáte, doplňte níže sami.{% elif llm_enabled %}Nahrajte PDF, aplikace z něj vypíše, co jde použít ve zprávách.{% else %}Jazykový model není zapnutý, takže aplikace článek nepřečte. Co z něj chcete použít, doplňte níže sami.{% endif %}</p>
+    {% endif %}
+
+    {% if editor %}
+      <details class="mt-4" id="vlastni" data-vlastni {% if not found and not llm_enabled %}open{% endif %}>
+        <summary class="btn">{% icon "plus" %}Doplnit vlastní informaci</summary>
+        <form method="post" class="nalez-uprava mt-3" x-data="{ druh: 'srovnani' }">
+          {% csrf_token %}<input type="hidden" name="akce" value="doplnit">
+          <p class="text-sm text-2 mb-3">Něco, co v článku je a aplikace to nenašla, nebo co k němu chcete dodat.</p>
+          <div class="skupina-pole dve mb-3">
+            <label class="block"><span class="text-sm font-medium">Co doplňujete</span>
+              <select name="druh" class="input mt-1" x-model="druh">{% for key, label, part in own_kinds %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
+            <label class="block" x-show="druh !== 'poznamka'"><span class="text-sm font-medium">Týká se výsledku</span>
+              <select name="vysledek" class="input mt-1"><option value="">vyberte…</option>{% for m in metrics %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}</select></label>
+          </div>
+          {% for key, label, part in own_kinds %}<fieldset x-show="druh === '{{ key }}'" :disabled="druh !== '{{ key }}'" {% if not forloop.first %}x-cloak{% endif %} data-druh="{{ key }}">
+            {% include "evidence/_finding_fields.html" with druh=key t=typed unit="" %}</fieldset>{% endfor %}
+          <label class="block mt-3" x-show="druh !== 'poznamka'"><span class="text-sm font-medium">Věta z článku</span> <span class="text-xs text-muted">(nepovinné, aplikace ji v textu vyhledá)</span>
+            <textarea name="citace" rows="2" maxlength="1200" class="input mt-1"></textarea></label>
+          <div class="vys-akce"><button class="btn btn-primary">Doplnit</button></div>
+        </form>
+      </details>
+    {% endif %}
+  </section>
+
+  {% if editor %}
+    <form method="post" class="vys-akce max-w-3xl">{% csrf_token %}
+      <button name="akce" value="hotovo" class="btn{% if not ready %} btn-primary{% endif %}" data-hotovo>Hotovo</button>
+      <span class="text-sm text-muted">{% if ready %}O {{ ready }} {% if ready == 1 %}věci{% else %}věcech{% endif %} jste ještě nerozhodli, vrátit se k nim můžete kdykoli.{% else %}Ukážu, co teď zpráva umí.{% endif %}</span>
+    </form>
+
+    <div class="max-w-3xl mt-6 text-sm space-y-3">
+      {% if graph_norms %}
+        <section class="card p-4" id="z-grafu" data-z-grafu><h3 class="font-medium">Hodnoty odečtené z grafu</h3>
+          {% for n in graph_norms %}<form method="post" class="nalez-akce mt-2">{% csrf_token %}<input type="hidden" name="akce" value="graf"><input type="hidden" name="norma" value="{{ n.pk }}">
+            <span class="mr-auto">{{ n.metric.name }}: {{ n.scope_label }}, {{ n.values_text }}</span>
+            {% if n.deciders %}<span class="text-xs text-muted">rozhodne {{ n.deciders }}</span>
+            {% else %}<button class="btn btn-sm" name="jak" value="pouzit">Použít</button><button class="link text-sm" name="jak" value="nepouzit">Nepoužít</button>{% endif %}</form>{% endfor %}</section>
+      {% endif %}
+      {% if justification_candidates or article_justifications %}
+        <details id="metodika" data-metodika><summary class="link cursor-pointer">O metodice testu ({{ justification_candidates|length|add:0 }} k uložení, {{ article_justifications|length }} uložených)</summary>
+          <section class="card p-5 mt-2">
+            <p class="text-2">Proč se test používá, jak se měří a jak přesně. Do zpráv pro klienty nejde, uloží se u testu.</p>
+            <ul class="nalezy-seznam">
+              {% for c in justification_candidates %}<li class="cl-nalez"><div class="nalez-text"><span class="badge">{{ c.kind_label }}</span><p class="mt-1">{{ c.statement }}</p><p class="vyber-citace text-xs text-muted">„{{ c.quote|truncatechars:320 }}“</p></div>
+                <form method="post" action="{% url 'article_justification' article.pk %}" class="nalez-akce">{% csrf_token %}<input type="hidden" name="kam" value="nalezy"><input type="hidden" name="polozka" value="{{ c.id }}"><input type="hidden" name="druh" value="{{ c.kind }}"><input type="hidden" name="tvrzeni" value="{{ c.statement }}">
+                  {% include "evidence/_justification_subject.html" with selected=c.subject %}<button class="btn btn-sm">Uložit k testu</button></form></li>{% endfor %}
+              {% for j in article_justifications %}<li class="cl-nalez je-rozhodnuty"><div class="nalez-text"><span class="badge{% if j.is_approved %} badge-good{% endif %}">{{ j.get_status_display }}</span> {{ j.subject_label }}<p class="mt-1">{{ j.statement }}</p></div></li>{% endfor %}
+            </ul>
+          </section></details>
+      {% endif %}
+      {% if new_metrics %}
+        <details data-nove-vysledky><summary class="link cursor-pointer">Výsledky, které u nás nejsou ({{ new_metrics|length }})</summary>
+          <section class="card p-5 mt-2"><p class="text-2">Přidejte jen to, co laboratoř měří nebo měřit bude.</p>
+            <ul class="nalezy-seznam">{% for m in new_metrics %}<li class="cl-nalez" data-novy-ukazatel="{{ m.index }}"><div class="nalez-text"><p class="font-medium">{{ m.nazev }}{% if m.jednotka %} [{{ m.jednotka }}]{% endif %}</p><p class="text-xs text-muted">{% if m.mereni %}měří se: {{ m.mereni }}{% endif %}{% if m.podobny_nazev %} · podobný máme: {{ m.podobny_nazev }}{% endif %}</p></div>
+              <div class="nalez-akce">{% if m.zalozeno %}<span class="badge badge-good">přidáno: {{ m.zalozeno_nazev }}</span>{% elif m.url %}<a class="btn btn-sm" href="{{ m.url }}">Přidat k testu</a>{% endif %}</div></li>{% endfor %}</ul></section></details>
+      {% endif %}
+      <details data-znovu><summary class="link cursor-pointer">{% if article.pdf or has_basis %}Přečíst článek znovu nebo odečíst hodnoty z grafu{% else %}Nahrát PDF nebo odečíst hodnoty z grafu{% endif %}</summary>
+        <section class="card p-5 mt-2">
+          {% if llm_enabled %}
+            <form method="post" enctype="multipart/form-data" data-jednou="Nahrávám…">{% csrf_token %}<input type="hidden" name="akce" value="precist">
+              <label class="block"><span class="font-medium">PDF článku</span> <span class="text-xs text-muted">(nejvýš {{ max_pdf_mb }} MB{% if can_read %}; bez něj přečtu {% if article.pdf %}uložené PDF{% else %}abstrakt{% endif %}{% endif %})</span>
+                <input type="file" name="pdf_soubor" accept=".pdf,application/pdf" class="input mt-1" {% if not can_read %}required{% endif %}></label>
+              <label class="flex items-start gap-2 mt-2"><input type="checkbox" name="ulozit_pdf" value="1" class="mt-1"><span>Uložit PDF v aplikaci <span class="text-xs text-muted">(jen pro laboratoř, licence článků sdílení často nedovolují)</span></span></label>
+              {% if model_choices|length > 1 %}<label class="block mt-2"><span class="text-xs text-2">Model</span> <select name="model" class="input mt-1 w-auto">{% for value, label in model_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>{% endif %}
+              <button class="btn mt-3">Přečíst článek</button></form>
+          {% else %}<p class="text-muted">Jazykový model není zapnutý, článek teď přečíst nejde.</p>{% endif %}
+          <p class="mt-4"><a class="link" href="{% url 'article_graph' article.pk %}">Odečíst hodnoty z grafu</a> <span class="text-muted">(když článek čísla uvádí jen v obrázku)</span></p>
+        </section></details>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

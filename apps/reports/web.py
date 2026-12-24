@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from django.template.loader import render_to_string
 
-from . import svg
+from . import sentences, svg
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
 WEB_TEMPLATES = {"hlavicka", "hlavni_zpravy", "souhrn", "naroky", "vysledky", "vyvoj", "citace",
@@ -70,9 +70,9 @@ def result_cards(context, volby) -> list[dict]:
                                         unit=unit, decimals=metric.decimals)
                           if mdc and delta is not None else ""),
                 "mdc_txt": (svg.cz(float(mdc), metric.decimals) if mdc else ""),
-                "norm_txt": r["norm_txt"], "pct_txt": r["pct_txt"], "z_txt": r["z_txt"],
-                "own_txt": r.get("own_txt", ""), "own_pos": r.get("own_pos", ""),
-                "own_n": r["own"].n if r.get("own") is not None else None,
+                # všechna zvolená srovnání větou (článek, hodnoty laboratoře, naši sportovci)
+                "comparisons": sentences.comparisons(r),
+                "own": r.get("own") is not None,
                 "text": texts.get(metric.name, ""),
             })
         tests.append({"protocol": block["protocol"], "items": items,

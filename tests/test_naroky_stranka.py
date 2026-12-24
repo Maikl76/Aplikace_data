@@ -98,10 +98,9 @@ def test_prehled_a_navrh_podle_baterie(lab):
     assert all(d.status == "navrh" and d.indicators.exists() for d in created)
     measured = demands.battery_metric_ids(tenis)
     assert all(i.metric_id in measured for d in created for i in d.indicators.all())
-    # návrhy do zpráv nejdou; kroky říkají, co zbývá
-    steps = {s["title"]: s for s in admin.get(_url(tenis)).context["steps"]}
-    assert steps["Schopnosti"]["done"] and steps["Ukazatele"]["done"]
-    assert not steps["Schválení"]["done"] and steps["Schválení"]["count"] == len(names)
+    # návrhy do zpráv nejdou, dokud je metodik neschválí
+    assert not SportDemand.objects.filter(sport=tenis, status="plati").exists()
+    assert "Uložit a schválit" in admin.get(_url(tenis) + "&stav=vse").content.decode()
     # druhé spuštění už nemá co navrhnout
     assert "není co navrhnout" in admin.post(
         _url(), {"pro": tenis.pk, "akce": "navrhnout"}, follow=True).content.decode()
@@ -176,9 +175,6 @@ def test_schopnost_bez_mereneho_ukazatele_nejde_schvalit(lab):
                       follow=True).content.decode()
     demand.refresh_from_db()
     assert demand.status == "plati" and "v bateriích sportu se neměří" in page
-    # ukazatel bez pásma a bez normy: krok upozorní, že postavení nepůjde posoudit
-    steps = {s["title"]: s for s in admin.get(_url(tenis)).context["steps"]}
-    assert not steps["Opora pro postavení"]["done"] and steps["Opora pro postavení"]["count"] == 1
 
 
 def test_naroky_meni_jen_metodik_sportu_a_spravce(lab):
@@ -309,7 +305,7 @@ def test_schvaleni_poznatku_zaradi_navrzeny_clanek_jen_s_opravnenim(lab):
     assert insight.status == "schvaleno" and article.status == Article.Status.APPROVED
 
 
-def test_o_poznatku_rozhoduje_metodik_sportu_obecny_jen_spravce(lab):
+def test_o_poznatku_rozhoduje_metodik_sportu_obecny_metodik_produktu(lab):
     tenis, florbal = lab["tenis"], lab["florbal"]
     article = _article(sports=[tenis])
     tennis_insight = _insight(lab, article)
@@ -325,9 +321,9 @@ def test_o_poznatku_rozhoduje_metodik_sportu_obecny_jen_spravce(lab):
     _, cizi = _user(lab["org"], Role.METHODOLOGIST, "metodik_florbal", sports=[florbal],
                     settings_sports=True, articles=True)
     cizi.post(url, {**_form(tennis_insight), "akce": "schvalit"})
-    # metodik tenisu nesmí poznatek přepsat na obecný ani rozhodnout obecný
+    # metodik tenisu (bez produktů) nesmí poznatek přepsat na obecný ani rozhodnout obecný
     _, metodik = _user(lab["org"], Role.METHODOLOGIST, "metodik_tenis", sports=[tenis],
-                       settings_sports=True, articles=True)
+                       settings_sports=True, settings_tests=False, articles=True)
     metodik.post(url, {**_form(tennis_insight, poznatek_sport=""), "akce": "schvalit"})
     metodik.post(url, {**_form(general), "akce": "schvalit"})
     tennis_insight.refresh_from_db()

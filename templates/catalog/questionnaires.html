@@ -12,7 +12,6 @@
   {% if can_edit %}<a href="{% url 'questionnaire_new' %}" class="btn btn-primary">{% icon "plus" %}Nový dotazník</a>{% endif %}
 </div>
 
-{% steps steps heading="Postup u dotazníků" may_act=can_edit %}
 
 <div class="card overflow-x-auto" id="dotazniky">
   <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Dotazníky pracoviště</h2><span class="text-xs text-muted">{{ questionnaires|length }} dotazníků, {{ active }} aktivních</span></div>

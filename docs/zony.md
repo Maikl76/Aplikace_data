@@ -10,7 +10,7 @@ Kód: výpočet `apps/analytics/zones.py` (bez databáze), data testu
 
 ## Nastavení u testu (metodik)
 
-**Metodika testování → Testy → test → Nastavit zóny.** Nastavuje správce a metodik,
+**Metodika testování → Další nastavení → Testy → test → Nastavit zóny.** Nastavuje správce a metodik,
 který odpovídá za některý produkt, ve kterém test je (jako ostatní nastavení testu); jde
 i z vnějšího vchodu.
 

@@ -2,9 +2,9 @@
 Asistentka – „Co teď“: další kroky napříč aplikací pro přihlášený účet.
 
 Nic nového se tu nepočítá: skládají se kroky, které už jednotlivé části aplikace
-počítají z dat (apps/core/steps.py – denní režim, stav pracoviště, metodika, normy,
-pravidla, dotazníky, genetika), a přidává se k nim věta **proč** na tom záleží.
-Bez jazykového modelu – asistentka si tu nic nevymyslí.
+počítají z dat (denní režim, stav pracoviště, metodika testování, genetika), a přidává se
+k nim věta **proč** na tom záleží. Bez jazykového modelu – asistentka si tu nic nevymyslí.
+V metodice je vždy jen jeden další krok u produktů, ne postup na každé stránce.
 
 Která část se komu ukáže, řídí oprávnění účtu (apps.core.access). Krok „nastavuje
 správce“ vidí ostatní bez tlačítka. Texty kroků jsou počty a názvy z nastavení;
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from django.urls import reverse
 
-from apps.core import access, modules
+from apps.core import access
 
 
 @dataclass(frozen=True)
@@ -43,35 +43,11 @@ def _workplace(user):
     return workplace_steps(user)
 
 
-def _test_lane(user):
-    from apps.catalog.responsibility import test_lane
-
-    return test_lane(user)
-
-
-def _sport_lane(user):
-    from apps.catalog.responsibility import sport_lane
+def _method(user):
     from apps.core import entrance
+    from apps.core.workplace import method_steps
 
-    return sport_lane(user, outer=entrance.is_outer())
-
-
-def _norms(user):
-    from apps.catalog.steps import norm_steps
-
-    return norm_steps(user)
-
-
-def _questionnaires(user):
-    from apps.catalog.steps import questionnaire_steps
-
-    return questionnaire_steps(user)
-
-
-def _rules(user):
-    from apps.rules.steps import rule_steps
-
-    return rule_steps(user)
+    return method_steps(user, outer=entrance.is_outer(), only_mine=True)
 
 
 def _genetics(user):
@@ -80,14 +56,8 @@ def _genetics(user):
     return setup_steps(user)
 
 
-def _demands(user):
-    from apps.catalog.demands import overview_steps
-
-    return overview_steps(user)
-
-
 def _sets_up(user) -> bool:
-    return access.can(user, "settings_sports") or access.can(user, "settings_tests")
+    return any(access.can(user, key) for key in ("settings_sports", "settings_tests", "articles"))
 
 
 def _genetics_allowed(user) -> bool:
@@ -100,39 +70,21 @@ def _genetics_allowed(user) -> bool:
 SECTIONS = (
     Section("dnes", "Dnes v laboratoři", "dashboard",
             lambda u: access.can(u, "measure") or access.can(u, "reports_draft"), _daily),
-    # správce má oba postupy metodiky ve stavu pracoviště (jako dva kroky); genetiku níž
+    # správce má metodiku ve stavu pracoviště (produkty, články, sporty); genetiku níž
     Section("pracoviste", "Nastavení pracoviště", "workplace", access.manage, _workplace,
             skip=("Genetika",)),
-    # metodik: postup podle toho, za co odpovídá (apps/catalog/responsibility.py)
-    Section("testy", "Postup metodika testu", "test_list",
-            lambda u: not access.manage(u) and access.can(u, "settings_tests"), _test_lane),
-    Section("sporty", "Postup metodika sportu", "sport_list",
-            lambda u: (not access.manage(u) and access.can(u, "settings_sports")
-                       and not modules.off_for(u, "sporty")), _sport_lane),
-    Section("normy", "Normy", "norms_settings", _sets_up, _norms, skip=("Pravidla",)),
-    Section("pravidla", "Pravidla", "rules_settings",
-            lambda u: access.can(u, "settings_sports"), _rules),
-    Section("naroky", "Nároky sportu", "sport_demands",
-            lambda u: access.can(u, "settings_sports") and not modules.off_for(u, "naroky"),
-            _demands),
-    Section("dotazniky", "Dotazníky", "questionnaires_settings",
-            lambda u: access.can(u, "settings_sports"), _questionnaires),
+    # metodik: jeden další krok u svých produktů, články, které čekají, a sporty
+    Section("metodika", "Metodika testování", "products",
+            lambda u: not access.manage(u) and _sets_up(u), _method),
     Section("genetika", "Genetika", "genetics_home", _genetics_allowed, _genetics),
 )
 
 # Proč na kroku záleží – jedna věta pro člověka, který krok vidí poprvé.
 # Klíč: (část, název kroku). Test hlídá, že každý krok věta má.
-_BATTERY = "Baterie říká, které testy se u sportu dělají; testovací den se podle ní předvyplní."
-_KEY = ("Klíčový ukazatel je hlavní číslo testu – ukazuje se ve zprávě a v přehledech "
-        "a hlídají se u něj změny.")
-_MDC = ("MDC je nejmenší změna, kterou jde odlišit od chyby měření; bez ní zpráva neřekne, "
-        "jestli jde o skutečné zlepšení.")
-_TEXTS = ("Popis vysvětlí sportovci ve zprávě a v portálu, co číslo znamená; bez něj uvidí "
-          "jen hodnotu.")
-_TEST_LANE = ("Metodik testu staví v pořadí produkt → testy → ukazatele → MDC → popisy; "
-              "z produktů se pak testuje a podle nich vzniká zpráva.")
-_SPORT_LANE = ("Metodik sportu staví v pořadí zaměření → baterie → nároky → postavení → MDC "
-               "pro sport → pravidla a poznatky; z toho zpráva říká, co výsledky znamenají.")
+_PRODUCTS = ("Každá odpověď u výsledku je ve zprávě jedna věta: co číslo znamená, jestli je to "
+             "hodně, nebo málo, jestli je změna skutečná a co doporučit.")
+_ARTICLES = ("Co z článku potvrdíte, použijí zprávy – s odkazem na článek a větu, ze které to je.")
+_SPORTS = ("Zpráva platí i bez toho; pro sport upřesníte, které testy se měří a co v něm rozhoduje.")
 
 WHY = {
     ("dnes", "Kdo dnes přijde"): "Testovací den je místo, kam se zapisují hodnoty; bez něj "
@@ -151,8 +103,9 @@ WHY = {
                                 "co vidí, a v historii je, kdo co udělal.",
     ("pracoviste", "Kdo za co odpovídá"): "Za co nikdo neodpovídá, nastavuje jen správce – "
                                          "metodik to ani neuvidí jako svůj úkol.",
-    ("pracoviste", "Postup metodika testu"): _TEST_LANE,
-    ("pracoviste", "Postup metodika sportu"): _SPORT_LANE,
+    ("pracoviste", "Produkty"): _PRODUCTS,
+    ("pracoviste", "Články"): _ARTICLES,
+    ("pracoviste", "Sporty"): _SPORTS,
     ("pracoviste", "Přístroje a import"): "Import z exportu přístroje ušetří ruční "
                                           "přepisování a chyby při něm.",
     ("pracoviste", "Objednávky"): "Klienti si o testování řeknou formulářem a termíny máte "
@@ -165,51 +118,9 @@ WHY = {
                                        "někdo něco omylem smaže.",
     ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "
                                        "na co má vidět a co smí.",
-    ("testy", "Produkt"): "Produkt říká, co klient absolvuje a dostane, a které testy se "
-                          "měří – metodik upravuje testy, ukazatele a MDC jen u produktů, "
-                          "za které odpovídá.",
-    ("testy", "Testy"): "Test říká, co se měří (pokusy, přístroj); baterie sportů z testů "
-                        "vybírají.",
-    ("testy", "Ukazatele"): _KEY,
-    ("testy", "MDC"): _MDC,
-    ("testy", "Popisy pro klienta"): _TEXTS,
-    ("sporty", "Zaměření"): "Sport nebo zaměření určuje baterii testů, normy a pravidla, "
-                            "které se u sportovce použijí.",
-    ("sporty", "Baterie"): _BATTERY,
-    ("sporty", "Nároky sportu"): "Bez nároků sportu zpráva jen konstatuje, co se naměřilo; "
-                                 "s nimi řekne, co je silná stránka a kde rezerva.",
-    ("sporty", "Postavení"): "Norma nebo cílové pásmo řekne, jestli je hodnota hodně, nebo "
-                             "málo – bez nich zpráva postavení neposoudí.",
-    ("sporty", "MDC pro sport"): _MDC,
-    ("sporty", "Pravidla a poznatky"): "Pravidla dávají nálezy a doporučení, poznatky směr "
-                                       "tréninku z literatury.",
-    ("normy", "Normy u klíčových ukazatelů"): "S normou zpráva ukáže, kde sportovec leží vůči "
-                                              "referenční skupině; bez ní jen samotné číslo.",
-    ("normy", "Hodnoty"): "Norma bez průměru a směrodatné odchylky (nebo percentilů) se "
-                          "k porovnání nedá použít.",
-    ("normy", "Zdroje"): "U každé normy má být vidět, odkud je – zpráva zdroj uvádí pod "
-                         "tabulkou.",
-    ("normy", "Pravidla"): "Pravidla dělají z čísel nálezy a doporučení do zprávy.",
-    ("pravidla", "Platná pravidla"): "Nálezy a doporučení ve zprávě vznikají jen z platných "
-                                     "(zapnutých) pravidel.",
-    ("pravidla", "Zápis"): "Pravidlo se špatným zápisem se při vyhodnocení přeskočí – ve "
-                           "zprávě by nález chyběl.",
-    ("pravidla", "Zdroje"): "Článek u pravidla dokládá, odkud práh je; zpráva ho u nálezu "
-                            "cituje.",
-    ("pravidla", "Zkouška na datech"): "Zkouška ukáže, u kterých dnů pravidlo sedí a proč "
-                                       "jinde ne – dřív, než se dostane do zpráv.",
-    ("naroky", "Nároky sportu"): "Bez nároků sportu zpráva jen konstatuje, co se naměřilo; "
-                                 "s nimi řekne, co je silná stránka, kde je rezerva a čemu "
-                                 "se věnovat.",
-    ("naroky", "Návrhy nároků"): "Do zpráv jdou jen schválené nároky – návrh čeká na "
-                                 "metodika sportu.",
-    ("naroky", "Poznatky z článků"): "Schválený poznatek dá zprávě větu, proč na schopnosti "
-                                     "záleží, a směr tréninku tam, kde má sportovec rezervu.",
-    ("dotazniky", "Dotazníky"): "Dotazník zachytí to, co přístroj nezměří – únavu, spánek, "
-                                "vnímané úsilí.",
-    ("dotazniky", "Otázky"): "Neúplná otázka se sportovci neukáže správně a odpověď se nedá "
-                             "vyhodnotit.",
-    ("dotazniky", "Vyplnění"): "Odpovědi jdou do semaforu připravenosti a do zprávy.",
+    ("metodika", "Produkty"): _PRODUCTS,
+    ("metodika", "Články"): _ARTICLES,
+    ("metodika", "Sporty"): _SPORTS,
     ("genetika", "Oblasti a garanti"): "Garant oblasti ručí za texty karet a schvaluje je; "
                                        "bez garanta kartu nejde schválit.",
     ("genetika", "Genové karty"): "Karta říká, co se o variantě smí sportovci napsat; bez "

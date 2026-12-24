@@ -86,10 +86,10 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 | knihovna článků (úpravy) | ano | ne | ano | ne |
 
 **Nároky sportu a poznatky z článků:** nároky sportu (Metodika testování →
-Nároky sportu) mění a schvaluje metodik toho sportu (sport v rozsahu účtu
+Další nastavení → Nároky sportu) mění a schvaluje metodik toho sportu (sport v rozsahu účtu
 a nastavení sportů) nebo správce. Poznatek z článku pro sport schvaluje
 stejný metodik – i bez oprávnění k úpravám knihovny článků; obecný poznatek
-(pro všechny sporty) správce nebo metodik se všemi sporty. Zařadit navržený
+(pro všechny sporty) metodik produktu nebo správce. Zařadit navržený
 článek při schválení poznatku smí jen účet s úpravami knihovny. Číst smí
 každý z laboratoře. Viz *docs/naroky-sportu.md*.
 
@@ -99,11 +99,11 @@ správce nebo metodik produktu, ve kterém test je; od ostatních je to návrh,
 který tento metodik schválí – i bez oprávnění k úpravám knihovny (na stránce testu).
 Viz *docs/clanky.md*.
 
-**MDC a SWC** (Metodika testování → MDC): hodnotu pro sport schvaluje metodik
-toho sportu (sport v rozsahu účtu a nastavení sportů) – stejně jako normy;
-obecnou hodnotu pro všechny sporty správce nebo metodik se všemi sporty
-odpovědný za produkt, ve kterém se ukazatel měří. Metodik s výběrem sportů pracuje v MDC
-vždy pro svůj sport a obecnou hodnotu jen navrhne. Viz *docs/mdc-a-swc.md*.
+**Čtyři otázky u výsledku** (Metodika testování → Produkty, *docs/metodika.md*) – popis pro
+klienta, normy, MDC a upozornění – nastavuje **metodik odpovědný za produkt sám, bez dalšího
+schválení**: obecné hodnoty i hodnoty pro sport, který má v rozsahu účtu. Hodnotu, normu a pravidlo
+jen pro svůj sport smí zapsat i metodik toho sportu (nastavení sportů). Ostatní s nastavením testů,
+sportů nebo s úpravami knihovny hodnotu navrhnou a odpovědný metodik ji použije.
 
 Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
 k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
@@ -191,13 +191,13 @@ na metodika, nebo ho udělá garantem oblasti.
 
 ## Metodik
 
-Odpovídá za **sporty** (baterie, normy, MDC a SWC pro svůj sport, pravidla,
+Odpovídá za **produkty** (force plate, dynamometrie, spiroergometrie, složení
+těla, terénní testy, jiné a další, které metodici založí): co klient dostane, testy, ukazatele
+a všechno, co o výsledcích řekne zpráva – popisy pro klienta, normy, MDC a SWC, upozornění –,
+sloupce exportů a přístroje;
+a za **sporty**, kde upřesní, co se liší (baterie, nároky, normy, MDC a pravidla jen pro svůj sport,
 dotazníky, pravidla interních referencí svého sportu, popisy pro klienta
-u testů v bateriích svých sportů, vydávání zpráv pro sportovce svých sportů)
-a za **produkty** (force plate, dynamometrie, spiroergometrie, složení
-těla, terénní testy, jiné a další, které metodici založí): testy, ukazatele,
-obecné MDC a SWC (s účtem se všemi sporty), popisy pro klienta, sloupce
-exportů a přístroje. Nový produkt založí kterýkoli
+u testů v bateriích svých sportů, vydávání zpráv pro sportovce svých sportů). Nový produkt založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
 metodiky přidá on nebo správce (*Metodika testování → Produkty*, nebo
 u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
@@ -207,7 +207,7 @@ Odpovídá jen s oprávněním: za produkt metodik s produktem v rozsahu
 a zapnutým *nastavením testů*, za sport metodik se sportem v rozsahu
 a zapnutým *nastavením sportů* – bez nastavení jen čte. Za co nikdo
 neodpovídá, nastavuje jen správce. Souhrnný seznam s tím, co u kterého
-produktu a sportu chybí, je v *Metodika testování → Kdo za co odpovídá*
+produktu a sportu chybí, je v *Metodika testování → Další nastavení → Kdo za co odpovídá*
 (`docs/odpovednosti.md`).
 
 Co to znamená uvnitř stránek nastavení:
@@ -229,18 +229,14 @@ Co to znamená uvnitř stránek nastavení:
   změnil: stránka otevřená déle nepřepíše popis, který mezitím uložil
   kolega (když změnili totéž pole oba, uživatel dostane svou verzi zpátky ve
   zprávě). Návrh modelem doplní jen řádky, které účet smí upravit.
-- **MDC a SWC**: hodnotu pro sport mění metodik toho sportu, obecnou
-  hodnotu správce nebo metodik se všemi sporty odpovědný za produkt, ve
-  kterém se ukazatel měří;
-  ostatní přidají návrh (viz výše a *docs/mdc-a-swc.md*).
-- **Normy**: stejně jako MDC a SWC – o normě sportu rozhoduje metodik toho
-  sportu, o obecné normě (bez sportu) správce nebo metodik se všemi sporty
-  odpovědný za produkt, ve kterém se ukazatel měří; ostatní s nastavením testů nebo sportů
-  přidají návrh. Metodik s výběrem sportů pracuje pro svůj sport a obecnou
-  normu jen navrhne (viz *docs/normy.md*).
-- **Pravidla**: upravit a mazat jde jen pravidlo přiděleného sportu;
-  pravidlo napříč sporty (bez sportu) zapisuje jen účet se všemi sporty.
-  Cizí jsou v přehledu „jen čtení“.
+- **MDC, SWC a normy**: mění je metodik odpovědný za produkt, ve kterém se ukazatel měří (obecné
+  i pro sport v rozsahu účtu), hodnotu pro sport i metodik toho sportu;
+  ostatní s nastavením testů nebo sportů přidají návrh. Metodik sportu bez nastavení testů pracuje
+  pro svůj sport a obecnou hodnotu jen navrhne (viz *docs/mdc-a-swc.md*, *docs/normy.md*).
+- **Pravidla**: metodik produktu píše a mění pravidla na ukazatelích svých produktů (obecná i pro
+  sport v rozsahu účtu), metodik sportu jakákoli pravidla svých sportů; pravidlo s dotazníkem nebo
+  genotypem pro všechny sporty jen účet se všemi sporty nebo správce.
+  Cizí jsou v přehledu „jen čtení“ (viz *docs/pravidla.md*).
 - **Šablony zpráv**: šablonu sportu upravuje metodik toho sportu, obecnou
   (pro všechny sporty) správce nebo účet se všemi sporty; ostatní čtou.
   Skladbu konkrétní zprávy upraví, kdo smí tvořit koncepty zpráv (viz

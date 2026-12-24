@@ -1,5 +1,5 @@
 """
-Nároky sportu – zápis a přehled pro stránku Metodika testování → Nároky sportu.
+Nároky sportu – zápis a přehled pro stránku Metodika testování → Další nastavení → Nároky sportu.
 
 Nárok sportu říká, která schopnost ve sportu rozhoduje, jak moc, proč a kterými ukazateli
 se měří (případně s cílovým pásmem). Zpráva z toho sestaví část „Co to znamená pro váš
@@ -238,74 +238,3 @@ def overview(sports) -> list[dict]:
              "active": counts.get(sport.pk, {}).get(Status.ACTIVE, 0),
              "proposed": counts.get(sport.pk, {}).get(Status.PROPOSED, 0)}
             for sport in sports]
-
-
-def page_steps(sport, items: list[dict], url: str) -> list[dict]:
-    from apps.core.steps import step
-
-    live = [r for r in items if r["demand"].status != Status.RETIRED]
-    active = [r for r in items if r["demand"].status == Status.ACTIVE]
-    proposed = [r for r in items if r["demand"].status == Status.PROPOSED]
-    empty = [r for r in live if not r["indicators"]]
-    no_basis = sum(r["no_basis"] for r in active)
-    return [
-        step(1, "Schopnosti", bool(live),
-             f"{len(live)} schopností pro {sport.phrase}." if live else
-             f"Vyberte, které schopnosti {sport.phrase} vyžaduje – nebo je nechte navrhnout "
-             "podle testů v baterii.", url="#pridat", button="Přidat schopnost"),
-        step(2, "Ukazatele", bool(live) and not empty,
-             "Každá schopnost má ukazatel, kterým se měří." if live and not empty else
-             "U každé schopnosti vyberte ukazatele, kterými se měří.",
-             url="#naroky", button="K nárokům", count=len(empty) or None),
-        step(3, "Schválení", bool(active) and not proposed,
-             (f"{len(active)} nároků platí – zprávy sportovců mají část „Co to znamená pro "
-              "váš sport“." if active and not proposed else
-              "Do zpráv jdou jen schválené nároky. Projděte návrhy a schvalte je."),
-             url="#naroky", button="K návrhům", count=len(proposed) or None),
-        step(4, "Opora pro postavení", bool(active) and not no_basis,
-             ("Všechny ukazatele platných nároků mají cílové pásmo nebo normu."
-              if active and not no_basis else
-              "Ukazatel bez cílového pásma a bez normy nejde ve zprávě posoudit. Doplňte "
-              "pásmo tady, nebo normu v Normách."),
-             url=url, button="Normy", optional=True, count=no_basis or None),
-    ]
-
-
-def overview_steps(user) -> list[dict]:
-    """
-    Kroky pro panel „Co teď“ (asistentka): kolik sportů účtu má schválené nároky a co čeká
-    na schválení. Nic z toho není povinné – bez nároků zpráva jen nemá část o sportu.
-    """
-    from django.urls import reverse
-
-    from apps.core.steps import step
-    from apps.evidence import insights
-
-    from . import thresholds
-
-    sports = [s for s in thresholds.user_sports(user) if may_edit(user, s)]
-    rows = overview(sports)
-    with_demands = sum(bool(r["active"]) for r in rows)
-    proposed = sum(r["proposed"] for r in rows)
-    waiting = [r["sport"] for r in rows if r["proposed"]]
-    pending = (insights.visible(user).filter(status=insights.Status.PROPOSED)
-               .filter(Q(sport__in=sports) | Q(sport__isnull=True)))
-    pending = sum(insights.may_decide(user, i.sport) for i in pending.select_related("sport"))
-    url = reverse("sport_demands")
-    return [
-        step(1, "Nároky sportu", bool(with_demands),
-             (f"{with_demands} z {len(rows)} sportů a zaměření má schválené nároky – jejich "
-              "zprávy říkají, co výsledky znamenají pro sport." if rows else
-              "Žádný sport, za který odpovídáte."),
-             url=url, button="Nároky sportu", optional=True),
-        step(2, "Návrhy nároků", not proposed,
-             ("Žádný návrh nečeká." if not proposed else
-              "Na schválení čekají návrhy pro: " + ", ".join(s.name for s in waiting) + "."),
-             url=url + (f"?pro={waiting[0].pk}" if waiting else ""), button="K návrhům",
-             optional=True, count=proposed or None),
-        step(3, "Poznatky z článků", not pending,
-             ("Žádný návrh poznatku nečeká." if not pending else
-              "Návrhy poznatků z článků čekají na vaše rozhodnutí."),
-             url=reverse("insight_list"), button="Poznatky z článků", optional=True,
-             count=pending or None),
-    ]

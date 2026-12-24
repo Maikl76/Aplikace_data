@@ -22,6 +22,8 @@ import logging
 import re
 from dataclasses import dataclass, field
 
+from apps.core.cestina import maly_zacatek
+
 logger = logging.getLogger(__name__)
 
 # Čísla v českém i strojovém zápisu: 12, 12,5, 12.5, -3,2, +0,9.
@@ -159,19 +161,7 @@ def _names(metrics) -> str:
     for m in metrics:
         if m["metrika"] not in seen:
             seen.append(m["metrika"])
-    return ", ".join(_lower_first(name) for name in seen)
-
-
-def _lower_first(name: str) -> str:
-    """
-    „Výška výskoku“ → „výška výskoku“, ale „Dynamic Strength Index“, „RSI“ a zkratky
-    s velkým písmenem uvnitř („VO2max“) zůstanou.
-    """
-    words = name.split()
-    if not words or any(c.isupper() for c in words[0][1:]) or (
-            len(words) > 1 and words[1][:1].isupper()):
-        return name
-    return name[0].lower() + name[1:]
+    return ", ".join(maly_zacatek(name) for name in seen)
 
 
 def _metric_line(m: dict, *, judged: bool = True) -> str:

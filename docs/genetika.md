@@ -515,7 +515,7 @@ nepopisuje jako potvrzení nebo vysvětlení genotypu.
 
 ### Pravidla s genotypem (souvislosti mezi metodikami)
 
-Pravidlo laboratoře (Metodika testování → Pravidla) může spojit **genotyp
+Pravidlo laboratoře (Metodika testování → Další nastavení → Pravidla) může spojit **genotyp
 z vydané genetické zprávy** s výsledky testování – třeba „ACTN3 CT a zároveň
 VO2max nad 50 ml/kg/min“. Ve zprávě z testování je pak v kapitole *Souvislosti
 mezi metodikami*: co se sešlo (měření s datem, genotyp s genetickou zprávou

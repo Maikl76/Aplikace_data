@@ -1,6 +1,6 @@
 # Interní referenční hodnoty laboratoře
 
-Normy se zdrojem (Nastavení → Normy) jsou citovatelné srovnání: průměr ± SD
+Normy se zdrojem (`docs/normy.md`) jsou citovatelné srovnání: průměr ± SD
 nebo percentily z literatury, zpráva proti nim staví výsledek. Pro spoustu
 ukazatelů ale norma pro daný sport, pohlaví a věk neexistuje. Laboratoř
 má přitom vlastní měření stovek sportovců – a právě z nich vznikají
@@ -14,6 +14,10 @@ pásmo metodika. Ve zprávě se proto ukáže sama – v tabulce výsledků (slo
 sportovce aspoň minimum sportovců; jinak rozhodne norma. V laboratoři ji
 vidíte i na kartě sportovce a v týmovém přehledu.
 
+Metodik je zapíná u každého výsledku zvlášť: v otázce **Je to hodně, nebo málo?** zaškrtne *Naši
+sportovci* (`docs/metodika.md`, `MetricDef.own_data`). Prázdná hodnota (dosud nerozhodnuto) znamená
+ukazovat jako dřív, *ne* je u výsledku vypne. Stránka výsledku řekne, kolik lidí už skupina má.
+
 ## Co se počítá
 
 - **Hodnota sportovce** = hodnota dne z jeho *posledního* měření
@@ -21,8 +25,9 @@ vidíte i na kartě sportovce a v týmovém přehledu.
   hlavní provedení – stejně jako v grafech). Každý sportovec vstupuje
   jednou, ať byl měřen jednou nebo desetkrát.
 - **Skupina** = sport × pohlaví × věkové pásmo (× úroveň, když ji pravidla
-  sportu rozlišují). Sportovci bez sportu nebo s pohlavím „jiné / neuvedeno“
-  do skupin nevstupují a pásmo u nich nevidíte.
+  sportu rozlišují). Klienti bez sportu (testovaní jen podle produktu) mají vlastní skupinu
+  „bez sportu“ a s hráči jednotlivých sportů se nesrovnávají. Sportovci s pohlavím
+  „jiné / neuvedeno“ do skupin nevstupují a pásmo u nich nevidíte.
 - **Věk v den měření** – u sportovců ve skupině i u sportovce, jehož hodnotu
   srovnáváme: výsledek naměřený v 17 letech se srovnává se sedmnáctiletými,
   i když je sportovci dnes 18 (stejně jako normy). Věk se bere z data
@@ -75,7 +80,7 @@ smaže.
 
 ## Kdo co nastavuje
 
-Nastavení → Interní reference, výběr **Pro koho** jako u MDC a norem
+*Metodika testování → Další nastavení → Interní reference*, výběr **Pro koho** jako u MDC a norem
 (metodik s výběrem sportů vidí jen své sporty):
 
 - **Správce – pracoviště:** zapnutí pro celé pracoviště, z koho se reference
@@ -123,16 +128,18 @@ dost sportovců.
   skupiny týmu a v popisku každé buňky, kde v pásmu sportovec leží (pásmo
   podle věku v den, kdy byla hodnota naměřena). Barvy buněk dál patří
   srovnání s týmem (z-skóre).
-- **Ve zprávě jen na výslovnou volbu metodika** (skladba zprávy nebo šablona):
+- **Zpráva a portál u hlavního výsledku**: věta „Mezi našimi sportovci … (Florbal, ženy,
+  18–23 let; 22,0–26,0 cm, n = 12).“ a sloupec *Srovnání* – když má skupina dost sportovců
+  a metodik je u výsledku nevypnul. Skupina je souhrn, nikdy jednotlivci.
+- **Ve zprávě na výslovnou volbu metodika** (skladba zprávy nebo šablona):
   blok *Postavení ve skupině* (souhrn skupiny, nikdy jednotlivci), profil
   sportovce se srovnáním „se skupinou“ a u části *Co to znamená pro váš
   sport* volba „srovnat se sportovci pracoviště“ – ta se použije jen
   u ukazatele, který nemá cílové pásmo ani normu (viz
   [naroky-sportu.md](naroky-sportu.md)). Skupina pod minimem pracoviště se
   nepoužije nikde.
-- **Nikde jinde**: bez té volby zprávy (text šablony, model i PDF), portál
-  sportovce a trenéra, souhrny za období ani exporty interní reference
-  nedostanou. Spočítaná pásma se ani nepřenášejí s katalogem – s ním
+- **Nikde jinde**: souhrny za období ani exporty interní reference nedostanou.
+  Spočítaná pásma se ani nepřenášejí s katalogem – s ním
   jdou jen volby pracoviště (zapnuto, z koho, minimum) a pravidla skupin
   (obecná i sportů, podle kódu sportu).
 
@@ -144,7 +151,8 @@ dost sportovců.
   `DEFAULT_AGE_BOUNDS`. Migrace `0022_interni_reference_pravidla` zvedne
   uložené minimum pracoviště pod 5 na 5.
 - Výpočet: `apps/analytics/reference.py` – `ReferenceIndex(organization,
-  override=)` spočítá všechny skupiny jedním dotazem; `rule_for(sport_id)`,
+  override=, only=)` spočítá všechny skupiny jedním dotazem (`only` = jen vybrané ukazatele –
+  stránka výsledku); `largest(metric)` nejpočetnější skupina; `rule_for(sport_id)`,
   `pool_keys(rule, age)` (pásmo a sloučená skupina), `band_for(subject, metric,
   qualifiers, day=)`, `representative(subjects)` (patička týmového přehledu),
   `overview(sport_ids)`, `summary(sport_ids)`, `rules_text`, `reference_steps`.
@@ -152,7 +160,7 @@ dost sportovců.
 - Použití: graf `charts.trend_chart(..., band=)`, dlaždice
   `overview.kpi_tiles(..., reference=)`, týmový přehled
   `team.team_table(..., reference=)` – index dostávají jen pohledy
-  laboratoře (`subject_detail`, `team`); portál ani zprávy ho nepředávají.
+  laboratoře (`subject_detail`, `team`); zpráva ho má přes `NormIndex(own_data=organizace)`.
 - Stránka: `apps/analytics/reference_views.py` (`may_set_rules`, `parse_rule`,
   akce `pracoviste` / `nahled` / `ulozit` / `obecna`), šablona
   `templates/catalog/reference.html`. Zápis na adresu hlídá middleware

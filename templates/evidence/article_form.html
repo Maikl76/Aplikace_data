@@ -2,8 +2,8 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  <a href="{% url 'article_list' %}" class="text-sm link">← Články</a>
-  <h1 class="text-2xl font-semibold mt-1">{% if article %}Článek{% else %}Přidat článek{% endif %}</h1>
+  {% if article %}<a href="{% url 'article_findings' article.pk %}" class="text-sm link" data-zpet-nalezy>← Co jsme v článku našli</a>{% else %}<a href="{% url 'article_list' %}" class="text-sm link">← Články</a>{% endif %}
+  <h1 class="text-2xl font-semibold mt-1">{% if article %}Podrobnosti článku{% else %}Přidat článek{% endif %}</h1>
   {% if article %}<p class="text-sm text-muted mt-1 max-w-3xl">{{ article.title }}</p>{% endif %}
 </div>
 {% if steps %}{% steps steps heading="Stav článku" compact=True may_act=False %}{% endif %}
@@ -332,7 +332,7 @@
   {% elif article.status != "approved" %}
     <p class="text-sm mt-4">Navrhnout pravidla a poznatky půjde po zařazení článku (krok <em>Zařazení</em>) – do zpráv jdou jen zařazené články.</p>
   {% elif not can_rules %}
-    <p class="text-sm mt-4 text-muted">Pravidla a poznatky z článku navrhuje správce nebo metodik sportu.</p>
+    <p class="text-sm mt-4 text-muted">Pravidla a poznatky z článku navrhuje správce nebo metodik s nastavením testů nebo sportů.</p>
   {% elif not llm_enabled %}
     <p class="text-xs mt-4" style="color: var(--warn)">Jazykový model není zapnutý – návrh teď nejde. Pravidlo i poznatek můžete zapsat ručně.</p>
   {% else %}
@@ -375,8 +375,8 @@
         <ul class="text-sm mt-1 space-y-1.5">
           {% for r in article_rules %}
             <li data-pravidlo-z-clanku><span class="badge {% if r.is_active %}badge-good{% elif r.status == 'navrh' %}badge-warn{% else %}badge-bad{% endif %}">{{ r.status_label }}</span>
-              <a class="link" href="{% url 'rule_edit' r.pk %}?clanek={{ article.pk }}">{{ r.name }}</a>{% if r.applies_to_sport %} <span class="text-xs text-muted">· {{ r.applies_to_sport.name }}</span>{% endif %}
-              {% if r.status == 'navrh' %}<span class="block text-xs text-muted">otevřete a schvalte nebo odmítněte</span>{% endif %}</li>
+              {% if r.editable %}<a class="link" href="{% url 'rule_edit' r.pk %}?clanek={{ article.pk }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}{% if r.applies_to_sport %} <span class="text-xs text-muted">· {{ r.applies_to_sport.name }}</span>{% endif %}
+              {% if r.status == 'navrh' %}<span class="block text-xs text-muted">{% if r.editable %}otevřete a schvalte nebo odmítněte{% else %}rozhodne metodik, který za ukazatel odpovídá{% endif %}</span>{% endif %}</li>
           {% endfor %}
         </ul>
       {% else %}

@@ -20,8 +20,12 @@ from .models import Article, Justification
 DENIED = "Zdůvodnění metodiky zapisuje, kdo upravuje knihovnu článků."
 
 
-def _back(article, anchor: str = "zduvodneni") -> str:
+def _details(article, anchor: str = "zduvodneni") -> str:
     return reverse("article_edit", args=[article.pk]) + f"#{anchor}"
+
+
+def _findings(article, anchor: str = "") -> str:
+    return reverse("article_findings", args=[article.pk]) + "#metodika"
 
 
 def context(request, article) -> dict:
@@ -49,6 +53,10 @@ def context(request, article) -> dict:
 def article_justification(request, pk):
     """Uložit zdůvodnění: z věty, kterou AI v článku našla („polozka“), nebo ručně."""
     article = get_object_or_404(Article, pk=pk)
+    if request.POST.get("kam") == "nalezy":       # ze stránky nálezů se vrací tam
+        _back = _findings
+    else:
+        _back = _details
     if not justifications.may_propose(request.user):
         messages.error(request, DENIED)
         return redirect(_back(article))

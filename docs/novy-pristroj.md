@@ -20,7 +20,7 @@ dat – metodik do něj smí i bez přístupu k Importu a po uložení se vrát�
 Testy.
 
 - **Nový test rovnou z exportu** (nejkratší cesta, viz níže):
-  Metodika testování → Testy → *Nový test* → krok 2 *Co se měří* →
+  Metodika testování → Další nastavení → Testy → *Nový test* → krok 2 *Co se měří* →
   **Načíst z exportu přístroje**.
 - **K hotovému testu:** Import → Přístroje → **Přidat přístroj**, nebo
   u testu *upravit* → krok 2 → *přidat přístroj* (test je předvybraný).
@@ -85,7 +85,7 @@ názvu sloupce a jednotky – zkontrolujte je.
 
 - **Metrika chybí?** *＋ Nová metrika* – název, jednotka a co je lepší.
   Založí se v katalogu a přidá k testu. Věrohodný rozsah doplníte později
-  u testu (Metodika testování → Testy → *upravit*), MDC v záložce MDC.
+  u testu (Metodika testování → Další nastavení → Testy → *upravit*), MDC v záložce MDC.
 - **Upřesnit** – strana (levá / pravá), část těla (paže, noha, trup) a
   **převod**. Když přístroj píše gramy a metrika je v kg, převod je 0,001
   (u g, ms a mm ho aplikace nastaví sama).

@@ -7,8 +7,9 @@ Produkty (Metodika testování → Produkty, dříve Druhy testů – docs/produ
   stránce produktu se přidá a odebere (Odebrat u každého testu), v úpravě testu se produkty
   zaškrtnou – test se tím nemění a naměřená data zůstávají;
 - test nastavuje správce a metodik, který odpovídá za některý produkt, ve kterém test je;
-- přehled je tabulka (Otevřít, Smazat), produkt má vlastní stránku (Pro klienta, Testy
-  v produktu, Kdo za produkt odpovídá);
+- seznam řekne u každého produktu, jak daleko je, a má jedno tlačítko (Začít, Pokračovat,
+  Otevřít), které vede tam, kde se má pokračovat; produkt má tři kroky (Pro klienta, Testy,
+  Co zpráva řekne) a zbytek v Dalších možnostech;
 - nový produkt založí kterýkoli metodik s nastavením testů a rovnou za něj odpovídá;
 - upravit, seřadit, skládat testy a přidat nebo odebrat odpovědného metodika smí správce
   a odpovědný metodik; změna odpovědnosti je v historii přístupu kolegy;
@@ -17,8 +18,11 @@ Produkty (Metodika testování → Produkty, dříve Druhy testů – docs/produ
 - produkty se přenášejí s katalogem (popis, modul, testy v produktu) bez lidí; starší
   soubory platí dál;
 - z vnějšího vchodu (internet) se přístupy kolegů nemění;
-- postup metodika testu a Kdo za co odpovídá chtějí u produktu s testy popis pro klienta.
+- Kdo za co odpovídá chce u produktu s testy popis pro klienta, pak čtyři otázky u výsledků
+  (tests/test_odpovednosti.py, tests/test_metodika_produkt.py).
 """
+
+import re
 
 from django.urls import reverse
 
@@ -50,8 +54,8 @@ def _metodik(org, username, families):
 
 
 def _row(page: str, code: str) -> str:
-    """Řádek produktu v tabulce přehledu."""
-    return page.split(f'data-produkt="{code}"')[1].split("</tr>")[0]
+    """Řádek produktu v seznamu."""
+    return page.split(f'data-produkt="{code}"')[1].split("</li>")[0]
 
 
 def _codes(kind_code: str) -> set:
@@ -91,27 +95,34 @@ def test_vychozi_produkty_a_seznam_z_databaze(lab):  # noqa: F811
     assert 'name="zpet_produkt" value="spiro"' in page and "Zpět k produktu" in page
 
 
-def test_prehled_v_tabulce_a_stranka_produktu(lab):  # noqa: F811
+def test_seznam_a_stranka_produktu(lab):  # noqa: F811
     org = lab["org"]
     jana = _metodik(org, "jana", [TestFamily.SPIROERGOMETRY])
     page = _client(jana).get(URL).content.decode()
     spiro = _row(page, "spiro")
-    # u svého produktu vždy viditelné Otevřít a Smazat (s potvrzením, co se stane)
-    assert "data-otevrit-produkt" in spiro and 'value="smazat"' in spiro
-    assert "Testy, ukazatele i naměřená data zůstanou" in spiro
-    assert "jana" in spiro or "Jana" in spiro
+    # u svého produktu jedno tlačítko, které vede na krok, kde se má začít
+    assert "Začít" in spiro and f'{_detail("spiro")}?krok=1' in spiro and "btn-primary" in spiro
+    assert 'value="smazat"' not in page                                # mazání není v seznamu
+    # cizí produkty jsou sbalené a jen se otevřou
+    assert "Produkty, za které odpovídají jiní" in page
     force = _row(page, "force_plate")
-    assert "data-otevrit-produkt" in force and 'value="smazat"' not in force  # cizí jen číst
-    # stránka produktu: tři části, u každého testu Odebrat, Přidat test a Nový test
+    assert "Otevřít" in force and "Začít" not in force
+    # stránka produktu: tři kroky, zbytek v Dalších možnostech
     page = _client(jana).get(_detail("spiro")).content.decode()
-    for marker in ('id="pro-klienta"', 'id="testy-produktu"', 'id="odpovida"',
-                   "data-upravit-produkt", "data-pridat-test", "data-novy-test",
-                   'value="odebrat_test"', "Smazat produkt"):
+    assert [m for m in re.findall(r'data-krok="(\d)"', page)] == ["1", "2", "3"]
+    for marker in ('id="pro-klienta"', "data-upravit-produkt", 'id="dalsi-moznosti"',
+                   'id="odpovida"', "Smazat produkt"):
         assert marker in page, marker
-    # cizí produkt jen ke čtení
-    page = _client(jana).get(_detail("force_plate")).content.decode()
-    assert "data-upravit-produkt" not in page and 'value="odebrat_test"' not in page
-    assert "Smazat produkt" not in page and "upravuje správce nebo metodik" in page
+    page = _client(jana).get(_detail("spiro") + "?krok=2").content.decode()
+    assert "data-testy-produktu" in page and "data-novy-test" in page
+    assert _client(jana).get(_detail("spiro") + "?krok=3").status_code == 200
+    # cizí produkt jen ke čtení ve všech třech krocích
+    for step in "123":
+        page = _client(jana).get(_detail("force_plate") + f"?krok={step}").content.decode()
+        assert "data-upravit-produkt" not in page and "data-testy-produktu" not in page
+        assert "Smazat produkt" not in page and "Odpovědět" not in page
+    assert "upravuje správce nebo metodik" in _client(jana).get(
+        _detail("force_plate") + "?krok=1").content.decode()
     assert _client(jana).get(_detail("neni")).status_code == 404
 
 
@@ -123,7 +134,8 @@ def test_metodik_zalozi_produkt_a_rovnou_za_nej_odpovida(lab):  # noqa: F811
                                  "description": "Izokinetický dynamometr, koleno.",
                                  "output": "Moment síly, poměr stran."})
     kind = TestKind.objects.get(name="Izokinetika")
-    assert response.url == _detail("izokinetika")           # rovnou na stránku produktu
+    # popis je vyplněný → rovnou na výběr testů
+    assert response.url == _detail("izokinetika") + "?krok=2"
     assert kind.code == "izokinetika" and kind.order == 7
     assert (kind.description, kind.output) == ("Izokinetický dynamometr, koleno.",
                                                "Moment síly, poměr stran.")
@@ -134,7 +146,7 @@ def test_metodik_zalozi_produkt_a_rovnou_za_nej_odpovida(lab):  # noqa: F811
     # Nový test v produktu: zaškrtnutý produkt, po uložení zpět na stránku produktu
     response = client.post(reverse("test_new"), _test_form(
         "Izokinetika kolene", ["izokinetika"], zpet_produkt="izokinetika"))
-    assert response.url == _detail("izokinetika")
+    assert response.url == _detail("izokinetika") + "?krok=2"
     protocol = Protocol.objects.get(name="Izokinetika kolene")
     assert protocol.family == "izokinetika" and _codes("izokinetika") == {protocol.code}
     assert MetricDef.objects.get(name="Izokinetika kolene – max").family == "izokinetika"
@@ -171,8 +183,8 @@ def test_testy_jsou_samostatne_pridat_odebrat_a_kdo_je_nastavuje(lab):  # noqa: 
     _client(jana).post(_detail("spiro"), {"akce": "pridat_test", "test": cmj.pk})
     assert "cmj" in _codes("spiro") and "cmj" in _codes("force_plate")
     assert _client(jana).get(reverse("test_edit", args=[cmj.pk])).status_code == 200
-    page = _client(jana).get(_detail("spiro")).content.decode()
-    assert f'data-test="{cmj.pk}"' in page and reverse("test_edit", args=[cmj.pk]) in page
+    page = _client(jana).get(_detail("spiro") + "?krok=2").content.decode()
+    assert f'name="testy" value="{cmj.pk}" checked' in page
     # u testu je vidět, ve kterých produktech je; cizí produkt nejde zaškrtnout
     form = _client(jana).get(reverse("test_edit", args=[cmj.pk])).content.decode()
     assert 'name="produkty" value="spiro" checked' in form
@@ -226,8 +238,11 @@ def test_volitelny_modul_jedna_uroven_a_pod_svym_produktem(lab):  # noqa: F811
     # modul je v tabulce hned pod svým produktem a odkazuje na něj
     order = [part.split('"')[0] for part in page.split('data-produkt="')[1:]]
     assert order.index("laktatove-prahy") == order.index("spiro") + 1
-    assert 'data-modul-k="spiro"' in _row(page, "laktatove-prahy")
+    assert "volitelný modul k produktu Spiroergometrie" in _row(page, "laktatove-prahy")
     assert "Volitelné moduly" in admin.get(_detail("spiro")).content.decode()
+    # modul se nastavuje v Dalších možnostech produktu; bez popisu a názvu ve formuláři
+    page = admin.get(_detail("laktatove-prahy")).content.decode()
+    assert "Volitelný modul k jinému produktu" in page and 'value="modul"' in page
 
     # modul moduly nemá a produkt s moduly modulem být nemůže
     admin.post(URL, {"akce": "novy", "name": "Modul modulu", "parent": "laktatove-prahy"})
@@ -246,9 +261,13 @@ def test_volitelny_modul_jedna_uroven_a_pod_svym_produktem(lab):  # noqa: F811
     assert sorted(TestKind.objects.values_list("order", flat=True)) == list(range(1, 9))
     admin.post(_detail("spiro"), {"akce": "nahoru", "zpet": "prehled"})
     assert [k.code for k in TestKind.objects.all()][:2] == ["force_plate", "spiro"]
-    # zrušit modul = samostatný produkt
-    admin.post(_detail("moxy"), {"akce": "upravit", "name": "Moxy", "parent": ""})
+    # uložit první krok modulu vazbu nezruší; zrušit modul = samostatný produkt
+    admin.post(_detail("moxy"), {"akce": "upravit", "name": "Moxy", "krok": "1", "dal": "1"})
+    assert TestKind.objects.get(code="moxy").parent.code == "spiro"
+    admin.post(_detail("moxy"), {"akce": "modul", "parent": ""})
     assert TestKind.objects.get(code="moxy").parent is None
+    admin.post(_detail("moxy"), {"akce": "modul", "parent": "laktatove-prahy"})
+    assert TestKind.objects.get(code="moxy").parent is None         # modul modulu nejde
 
 
 def test_sprava_a_odpovedni_jen_odpovedny_metodik_a_spravce(lab):  # noqa: F811
@@ -374,23 +393,21 @@ def test_produkty_v_prenosu_katalogu_bez_lidi(lab):  # noqa: F811
     assert data["protokoly"][0]["code"] in _codes("novy_druh")
 
 
-def test_postup_a_kdo_za_co_chteji_popis_produktu(lab):  # noqa: F811
+def test_kdo_za_co_chce_nejdriv_popis_produktu(lab):  # noqa: F811
     admin = lab["admin"]
     rows = {r.key: r for r in responsibility.kind_rows(admin)}
-    # produkty s testy bez popisu: mezera v Kdo za co a první krok postupu není hotový
-    assert any(g.text == responsibility.UNDESCRIBED for g in rows["force_plate"].gaps)
-    assert not any(g.text == responsibility.UNDESCRIBED for g in rows["other"].gaps)    # bez testů nic
-    assert rows["force_plate"].url == _detail("force_plate")
-    lane = {s["title"]: s for s in responsibility.test_lane(admin)}
-    assert list(lane) == ["Produkt", "Testy", "Ukazatele", "MDC", "Popisy pro klienta"]
-    assert not lane["Produkt"]["done"] and "chybí, co klient absolvuje" in lane["Produkt"]["text"]
+    # produkt s testy bez popisu: první věc na řadě; produkt bez testů, který nikdo nezačal, nic
+    assert rows["force_plate"].next.text == "Doplňte, co klient absolvuje a co dostane."
+    assert rows["force_plate"].next.url == _detail("force_plate") + "?krok=1"
+    assert not rows["other"].gaps and rows["force_plate"].url == _detail("force_plate")
     for kind in TestKind.objects.all():
         kind.description, kind.output = "Co klient dělá.", "Co dostane."
         kind.save()
-    lane = {s["title"]: s for s in responsibility.test_lane(admin)}
-    assert lane["Produkt"]["done"]
+    rows = {r.key: r for r in responsibility.kind_rows(admin)}
+    assert "?otazka=" in rows["force_plate"].next.url            # teď otázka u výsledku
+    assert rows["other"].next.text.startswith("Vyberte testy")   # začatý produkt bez testů
     page = _client(admin).get(reverse("responsibilities")).content.decode()
-    assert "Produkty – metodik testu" in page and 'data-odpovednost="produkty"' in page
+    assert 'data-odpovednost="produkty"' in page and "zpráva umí" in page
 
 
 def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
@@ -406,12 +423,13 @@ def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
         client = outer_client(metodik)
         page = client.get(URL).content.decode()
         assert 'data-jen-laborator="novy-produkt"' in page and 'id="novy-produkt"' not in page
-        assert 'data-jen-laborator="odpovedni"' in page and 'value="smazat"' not in page
-        assert 'value="nahoru"' in page
-        page = client.get(_detail("force_plate")).content.decode()
+        page = client.get(_detail("force_plate") + "?krok=1").content.decode()
         assert 'data-jen-laborator="smazat"' in page and 'value="smazat"' not in page
         assert not [a for a in ("pridat", "odebrat") if f'value="{a}"' in page]
-        assert 'value="upravit"' in page and 'value="odebrat_test"' in page
+        assert "Odpovědné metodiky určíte z počítače v laboratoři" in page
+        assert 'value="upravit"' in page and 'value="nahoru"' in page
+        assert "data-testy-produktu" in client.get(
+            _detail("force_plate") + "?krok=2").content.decode()
         # nový produkt by metodikovi přidal oprávnění → jen z laboratoře, nic nevznikne
         response = client.post(URL, {"akce": "novy", "name": "Izokinetika"}, follow=True)
         assert response.status_code == 200
@@ -428,7 +446,7 @@ def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811
         # správce: nový produkt ano (jeho přístup se tím nemění), smazat a odpovědnost ne
         admin = outer_client(lab["admin"])
         page = admin.get(URL).content.decode()
-        assert 'id="novy-produkt"' in page and 'value="smazat"' not in page
+        assert 'id="novy-produkt"' in page
         admin.post(URL, {"akce": "novy", "name": "Izokinetika"})
         assert TestKind.objects.filter(name="Izokinetika").exists()
         response = admin.post(_detail("prazdny"), {"akce": "smazat"}, follow=True)

@@ -74,16 +74,17 @@ class NormIndex:
 
     ``own_data`` = pracoviště, jehož vlastní data (interní reference) rozhodují
     o postavení dřív než norma (docs/postaveni.md) – jen ve zprávě a v laboratoři,
-    nikdy na vnějším vchodu (čte měření sportovců).
+    nikdy na vnějším vchodu (čte měření sportovců). ``own_metrics`` = jen tyto ukazatele
+    (ukázka jednoho výsledku nečte měření všech).
     """
 
-    def __init__(self, *, own_data=None):
+    def __init__(self, *, own_data=None, own_metrics=None):
         self._by_metric: dict[int, list] = defaultdict(list)
         for norm in (Norm.objects.filter(status=Norm.Status.ACTIVE)
                      .select_related("sport", "protocol")):
             self._by_metric[norm.metric_id].append(norm)
         self._thresholds = None
-        self._own_org = own_data
+        self._own_org, self._own_metrics = own_data, own_metrics
         self._own = None
         self._mass: dict = {}
 
@@ -102,7 +103,7 @@ class NormIndex:
         if self._own is None:
             from .reference import ReferenceIndex
 
-            self._own = ReferenceIndex(self._own_org)
+            self._own = ReferenceIndex(self._own_org, only=self._own_metrics)
         return self._own
 
     def for_metric(self, metric) -> list:
@@ -153,7 +154,7 @@ def _usable(norm, need) -> bool:
 
 
 def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, day=None,
-              norms=None, need=None, mass=UNSET):
+              norms=None, need=None, mass=UNSET, lab=None):
     """
     Nejkonkrétnější platná norma, která na sportovce a měření sedí (věk v den
     ``day``, jinak dnes) a má hodnoty pro daný účel: ``need="sd"`` průměr ± SD
@@ -171,6 +172,9 @@ def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, d
     Podmínka hmotnosti (Norm.mass_min/mass_max) se porovná s hmotností sportovce
     v den měření – zjistí se, až když ji některá norma potřebuje; ``mass`` ji může
     zadat přímo (smyšlený sportovec ve Zkoušce na hodnotě).
+
+    ``lab``: None = kterákoli norma, False = jen z literatury, True = jen vlastní hodnoty
+    laboratoře (Norm.lab_value) – zpráva ukazuje obojí vedle sebe.
     """
     if norms is not None:
         candidates = norms.for_metric(metric)
@@ -182,6 +186,8 @@ def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, d
     for norm in candidates:
         if not _usable(norm, need):
             continue
+        if lab is not None and bool(getattr(norm, "lab_value", False)) != lab:
+            continue
         weight = None
         if getattr(norm, "has_mass", False):
             if mass is UNSET:
@@ -191,7 +197,8 @@ def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, d
         if not norm.matches(subject, age=age, side=side, mode=mode, speed=speed,
                             protocol=protocol, mass=weight):
             continue
-        rank = (norm.specificity, norm.pk)
+        # stejně konkrétní: norma z literatury před vlastními hodnotami laboratoře, pak novější
+        rank = (norm.specificity, not getattr(norm, "lab_value", False), norm.pk)
         if best is None or rank > best[0]:
             best = (rank, norm)
     return best[1] if best else None

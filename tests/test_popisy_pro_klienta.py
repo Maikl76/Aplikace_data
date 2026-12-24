@@ -1,8 +1,8 @@
 """
 Popisy pro klienta – odkud se berou řádky, kdo popis doplní a jak se ukládá:
 
-- řádky vznikají samy z katalogu: ukazatel u testu v baterii je v první tabulce,
-  ukazatel testu mimo baterie v Ostatních ukazatelích katalogu,
+- řádky vznikají samy z katalogu: ukazatel testu, který pracoviště měří (v produktu nebo
+  v baterii), je v první tabulce, ostatní v Ostatních ukazatelích katalogu,
 - popis doplní každý metodik, kterého se týká: s nastavením testů u druhů testů,
   za které odpovídá, s nastavením sportů u testů v bateriích svých sportů;
   správce vše, laborant jen čte,
@@ -20,7 +20,14 @@ from cryptography.fernet import Fernet
 from django.test import Client
 from django.urls import reverse
 
-from apps.catalog.models import MetricDef, Protocol, ProtocolMetric, TestBattery, TestFamily
+from apps.catalog.models import (
+    MetricDef,
+    Protocol,
+    ProtocolMetric,
+    TestBattery,
+    TestFamily,
+    TestKind,
+)
 from apps.core import access
 from apps.core.middleware import section_rule
 from apps.core.models import AuditLog, Organization, Role, User
@@ -30,7 +37,7 @@ from apps.subjects.models import Sport
 
 @pytest.fixture
 def lab(db, settings):
-    """Florbal měří CMJ, hokej izokinetiku; spiroergometrie není v žádné baterii."""
+    """Florbal měří CMJ, hokej izokinetiku; spiroergometrie není v baterii ani v produktu."""
     settings.IDENTITY_ENCRYPTION_KEY = Fernet.generate_key().decode()
     org = Organization.objects.create(name="FTVS", short_name="ftvs")
     florbal = Sport.objects.create(organization=org, name="Florbal", code="florbal")
@@ -52,6 +59,7 @@ def lab(db, settings):
     ProtocolMetric.objects.create(protocol=spiro, metric=vo2)
     TestBattery.objects.create(organization=org, sport=florbal).items.create(protocol=cmj, order=1)
     TestBattery.objects.create(organization=org, sport=hokej).items.create(protocol=iso, order=1)
+    spiro.products.clear()
     return {"org": org, "florbal": florbal, "hokej": hokej, "cmj": cmj, "iso": iso,
             "spiro": spiro, "vyska": vyska, "pomer": pomer, "vo2": vo2}
 
@@ -104,11 +112,15 @@ def test_radky_vznikaji_samy_z_katalogu(lab):
     page = client.get(url)
     assert "cmj_rsi" in [r["metric"].code for r in page.context["rows"]]
     assert "vt1" in [r["metric"].code for r in page.context["others"]]
-    # test se v části Jak testy probíhají objeví, až je v baterii
+    # test se v části Jak testy probíhají objeví, až je v baterii – nebo v produktu
     TestBattery.objects.get(sport=lab["florbal"]).items.create(protocol=lab["spiro"], order=2)
     page = client.get(url)
     assert [p.code for p in page.context["protocols"]] == ["cmj", "iso", "spiro"]
     assert "vo2max" in [r["metric"].code for r in page.context["rows"]]
+    TestBattery.objects.get(sport=lab["florbal"]).items.filter(protocol=lab["spiro"]).delete()
+    assert "spiro" not in [p.code for p in client.get(url).context["protocols"]]
+    TestKind.objects.get(code="spiro").protocols.add(lab["spiro"])
+    assert "spiro" in [p.code for p in client.get(url).context["protocols"]]
 
 
 def test_metodik_sportu_doplni_popisy_testu_v_bateriich_svych_sportu(lab):
@@ -118,9 +130,6 @@ def test_metodik_sportu_doplni_popisy_testu_v_bateriich_svych_sportu(lab):
     vyska, pomer, vo2, cmj = lab["vyska"], lab["pomer"], lab["vo2"], lab["cmj"]
     response = eva.get(url)
     page = response.content.decode()
-    # v postupu nastavení je krok popisů její (tlačítko, ne „nastavuje správce“)
-    steps = {s["title"]: s for s in response.context["steps"]}
-    assert not steps["Popisy pro klienta"]["admin_only"]
     # florbal měří CMJ: výška výskoku a průběh CMJ jsou její; hokej a spiro jen čte
     assert _editable(page) == {f"s_{vyska.pk}", f"t_{vyska.pk}", f"p_{cmj.pk}"}
     assert "jen čtení" in page and "Uložit popisy" in page
@@ -141,13 +150,14 @@ def test_metodik_sportu_doplni_popisy_testu_v_bateriich_svych_sportu(lab):
 
 
 def test_metodik_druhu_testu_doplni_popisy_svych_druhu(lab):
+    TestKind.objects.get(code="spiro").protocols.add(lab["spiro"])
     _, petr = _account(lab, "metodik_spiro", Role.METHODOLOGIST, settings_sports=False,
                        settings_tests=True, all_families=False, families=["spiro"])
     url = reverse("client_texts")
     vyska, vo2 = lab["vyska"], lab["vo2"]
     page = petr.get(url).content.decode()
-    # spiroergometrie není v baterii, přesto VO2max (jeho druh testu) upraví
-    assert _editable(page) == {f"s_{vo2.pk}", f"t_{vo2.pk}"}
+    # spiroergometrie není v baterii, přesto VO2max a průběh testu (jeho produkt) upraví
+    assert _editable(page) == {f"s_{vo2.pk}", f"t_{vo2.pk}", f"p_{lab['spiro'].pk}"}
     assert "z produktů, za které odpovídáte" in page
     petr.post(url, _browser_form(page, **{f"s_{vo2.pk}": "Kolik kyslíku tělo zvládne.",
                                           f"s_{vyska.pk}": "Ne jeho."}))
@@ -160,10 +170,11 @@ def test_metodik_s_obojim_upravi_sjednoceni(lab):
     _, ida = _account(lab, "metodik_oboji", Role.METHODOLOGIST, sports=[lab["hokej"]],
                       all_sports=False, settings_sports=True, settings_tests=True,
                       all_families=False, families=["spiro"])
+    TestKind.objects.get(code="spiro").protocols.add(lab["spiro"])
     page = ida.get(reverse("client_texts")).content.decode()
     pomer, vo2, iso = lab["pomer"], lab["vo2"], lab["iso"]
     assert _editable(page) == {f"s_{pomer.pk}", f"t_{pomer.pk}", f"p_{iso.pk}",
-                               f"s_{vo2.pk}", f"t_{vo2.pk}"}
+                               f"s_{vo2.pk}", f"t_{vo2.pk}", f"p_{lab['spiro'].pk}"}
     assert "ty z baterií svých sportů a z produktů, za které odpovídáte" in page
 
 
@@ -173,7 +184,6 @@ def test_laborant_jen_cte_spravce_upravi_vse(lab):
     page = laborant.get(url).content.decode()
     assert not _editable(page) and "Uložit popisy" not in page and "jen čtení" not in page
     assert "Popisy doplňuje správce nebo metodik" in page
-    assert "Čeká na: správce" in page                    # krok v postupu metodika testu
     response = laborant.post(url, {"akce": "ulozit", f"s_{lab['vyska'].pk}": "Ne."})
     assert response.status_code == 403
     assert "Popisy pro klienta doplňuje správce nebo metodik" in response.content.decode()

@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Odečíst normu z grafu – FTVS{% endblock %}
+{% block title %}Odečíst hodnoty z grafu – FTVS{% endblock %}
 {% block content %}
 <div class="mb-4 max-w-4xl">
-  <a href="{% url 'article_edit' article.pk %}#normy-z-clanku" class="text-sm link">← {{ article.title|truncatechars:90 }}</a>
-  <h1 class="text-2xl font-semibold mt-1">Odečíst normu z grafu</h1>
+  <a href="{% url 'article_findings' article.pk %}" class="text-sm link">← {{ article.title|truncatechars:90 }}</a>
+  <h1 class="text-2xl font-semibold mt-1">Odečíst hodnoty z grafu</h1>
   <p class="text-sm text-muted mt-1">Když článek ukazuje průměry skupin jen v grafu (sloupce nebo body s chybovými úsečkami), odečtete je tady.
-    Obrázek grafu se nikam neukládá – čísla se spočítají ze dvou hodnot na ose a z vašich kliknutí. Odečtená hodnota je přibližná a norma bude
-    označená „odečteno z grafu“; návrhy jdou do Norem ke schválení.</p>
+    Obrázek grafu se nikam neukládá, čísla se spočítají ze dvou hodnot na ose a z vašich kliknutí. Hodnota je přibližná, proto ji zpráva
+    označí „odečteno z grafu“. Nic hned neplatí: čísla si nejdřív prohlédnete u článku a teprve tam řeknete Použít.</p>
 </div>
 
 <div class="card p-5 max-w-4xl" data-odecet>
@@ -23,7 +23,7 @@
           <label>2. místo <input name="osa2" value="{{ posted.osa2 }}" inputmode="decimal" class="input inline-block" style="width: 6rem"></label>
           <button type="button" class="btn btn-sm" data-znovu-osa>Nastavit osu znovu</button></span></li>
       <li><strong>3. Skupiny</strong> – klikněte na průměr skupiny (vrchol sloupce, značka), pak na konec její chybové úsečky (průměr + SD).
-        Norma potřebuje průměr i SD – graf bez chybových úseček na normu nestačí.</li>
+        Pro srovnání je potřeba průměr i SD, graf bez chybových úseček nestačí.</li>
     </ol>
     <p class="mt-4 p-3 rounded-lg text-sm" style="background: var(--accent-soft)" data-pokyn aria-live="polite"></p>
     <div class="mt-3 overflow-auto rounded-lg border" style="max-height: 70vh" data-platno hidden>
@@ -54,8 +54,8 @@
         <select name="level" class="input mt-1"><option value="">všechny úrovně</option>{% for value, label in levels %}<option value="{{ value }}"{% if posted.level == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
     </div>
     <div class="flex flex-wrap gap-2 mt-5">
-      <button class="btn btn-primary">{% icon "plus" %}Navrhnout normy</button>
-      <a href="{% url 'article_edit' article.pk %}#normy-z-clanku" class="btn">Zpět na článek</a>
+      <button class="btn btn-primary">Odečíst hodnoty</button>
+      <a href="{% url 'article_findings' article.pk %}" class="link self-center">Zpět na článek</a>
       <span class="text-xs text-muted self-center">Nejvýš {{ max_groups }} skupin z jednoho grafu.</span>
     </div>
   </form>

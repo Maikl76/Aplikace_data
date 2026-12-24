@@ -6,12 +6,12 @@ jednodušší. Nastavuje správce: **Nastavení → Pracoviště a týmy → Co 
 
 | Část | Co vypnutí udělá |
 |---|---|
-| Hodnocení sportu | Zmizí záložka Hodnocení sportu (co ve sportu chybí, aby zpráva hodnotila). Kroky postupu, které na ni vedly, vedou na Normy, MDC a Pravidla. |
-| MDC a SWC | Zmizí záložka MDC. Zprávy, karta sportovce, týmový přehled i postava u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší) – bez posouzení, zda je změna skutečná, a bez vět o chybě měření. |
-| Nároky sportu | Zmizí záložka Nároky sportu a ze zpráv část „Co to znamená pro váš sport“. |
-| Zaměření a baterie | Zmizí záložka Zaměření a baterie a postup metodika sportu; testovací den se nepředvyplní podle baterie. Sport u sportovce zůstane – podle něj platí normy a interní reference; seznam sportů je v Nastavení (Sporty sportovců). |
+| Hodnocení sportu | Z Dalšího nastavení zmizí Hodnocení sportu (co ve sportu chybí, aby zpráva hodnotila). Odkazy, které na něj vedly, vedou na Normy. |
+| MDC a SWC | U výsledků zmizí otázka *Je změna skutečná?* a z Dalšího nastavení MDC. Zprávy, karta sportovce, týmový přehled i postava u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší) – bez posouzení, zda je změna skutečná, a bez vět o chybě měření. |
+| Nároky sportu | Z Dalšího nastavení zmizí Nároky sportu a Poznatky z článků a ze zpráv část „Co to znamená pro váš sport“. |
+| Zaměření a baterie | Zmizí skládání testů pro sporty a krok Sporty; testovací den se nepředvyplní podle baterie. Sport u sportovce zůstane – podle něj platí normy a interní reference; seznam sportů je v Dalším nastavení (Sporty). |
 
-Vypnutá část zmizí také z kroků postupů, z **Kdo za co odpovídá**, z rad a průvodců
+Vypnutá část zmizí také z otázek u výsledku, z **Kdo za co odpovídá**, z rad a průvodců
 asistentky a z nápovědy (kapitoly i časté otázky). Její stránky se neotevřou – místo nich
 je věta, kde se část zapíná.
 
@@ -24,6 +24,7 @@ zpravidla jedno.
 
 ## Postupy na stránkách
 
-Postup (kroky průvodce) je na každé stránce sbalený do jednoho řádku: název, kolik kroků je
-hotovo a další krok. Karty kroků se ukážou po rozkliknutí. Asistentka sbalený postup při
+Kde má stránka postup (kroky průvodce – Nastavení, testovací den, zpráva, import, objednávky,
+genetika), je sbalený do jednoho řádku: název, kolik kroků je hotovo a další krok. Metodika
+testování postup nemá, vede ji produkt a jeho čtyři otázky (`docs/metodika.md`). Karty kroků se ukážou po rozkliknutí. Asistentka sbalený postup při
 ukazování rozbalí sama.

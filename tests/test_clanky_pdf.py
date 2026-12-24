@@ -123,7 +123,7 @@ def test_pdf_s_doi_udaje_z_pubmedu(mereni, model, media, pubmed):  # noqa: F811
     response = admin.post("/clanky/z-pdf/", {"pdf_soubor": upload(lines_a()), "ulozit_pdf": "1"},
                           follow=True)
     article = Article.objects.get()
-    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     assert pubmed.calls == [DOI]                               # ven šlo jen DOI
     assert article.title == TITLE and article.authors == FOUND["authors"]
     assert article.journal == FOUND["journal"] and article.year == 2019
@@ -146,7 +146,7 @@ def test_pdf_s_doi_udaje_z_pubmedu(mereni, model, media, pubmed):  # noqa: F811
 
     # stejné PDF podruhé – článek už v knihovně je
     again = admin.post("/clanky/z-pdf/", {"pdf_soubor": upload(lines_a())}, follow=True)
-    assert again.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert again.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     assert "Tento článek už v knihovně je." in _messages(again)
     assert Article.objects.count() == 1 and pubmed.calls == [DOI] and len(model.requests) == 2
 
@@ -189,7 +189,7 @@ def test_doi_jineho_clanku_a_udaje_od_ai(mereni, model, media, pubmed):  # noqa:
                           follow=True)
     # DOI bez popisku patří jinému článku: není to duplicita a údaje vypíše AI
     article = Article.objects.exclude(pk=earlier.pk).get()
-    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     assert pubmed.calls == ["10.1016/j.jsams.2015.01.002"]
     assert article.title == "Článek z PDF: judo.pdf" and article.doi == ""
     assert article.abstract.startswith("Purpose: Grip strength asymmetry may indicate")
@@ -202,10 +202,14 @@ def test_doi_jineho_clanku_a_udaje_od_ai(mereni, model, media, pubmed):  # noqa:
     article.refresh_from_db()
     assert article.ai_draft["udaje"]["nazev"] == TITLE_B
     assert article.ai_draft["udaje_k_overeni"] == ["rok"]    # v PDF stojí 2020
+    # stránka nálezů ukáže název od AI a co je potřeba ověřit; pole jsou v Podrobnostech článku
     html = response.content.decode()
+    assert TITLE_B in html and "V textu první strany není: rok" in html
+    page = admin.get(f"/clanky/{article.pk}/")
+    html = page.content.decode()
     assert "data-udaje-od-ai" in html
     assert "V textu první strany jsem nenašel: <strong>rok</strong>" in html
-    initial = response.context["form"].initial
+    initial = page.context["form"].initial
     assert initial["title"] == TITLE_B and initial["authors"] == "Mala J, Velky T"
     assert initial["journal"] == UDAJE_B["zdroj"] and initial["year"] == 2021
     assert initial["abstract"] == article.abstract           # abstrakt z textu PDF AI nemění
@@ -231,7 +235,7 @@ def test_pdf_bez_doi_hlida_duplicitu_podle_nazvu(mereni, model, media, pubmed): 
     article = Article.objects.exclude(pk=same.pk).get()
     assert article.title == "Článek z PDF: judo.pdf"          # „Microsoft Word…“ název není
     html = response.content.decode()
-    assert "data-duplikat" in html and f'href="/clanky/{same.pk}/"' in html
+    assert "data-duplikat" in html and f'href="/clanky/{same.pk}/nalezy/"' in html
 
 
 def test_sken_a_chybne_soubory(mereni, model, media, pubmed):  # noqa: F811
@@ -276,8 +280,7 @@ def test_bez_ai(mereni, media, pubmed):  # noqa: F811
     response = admin.post("/clanky/z-pdf/", {"pdf_soubor": upload(lines_a())}, follow=True)
     article = Article.objects.get()
     assert article.title == TITLE and article.ai_draft is None and not article.pdf
-    assert "AI není zapnutá – hlavní zjištění a témata doplňte ručně." in " ".join(
-        _messages(response))
+    assert "AI není zapnutá – co má zpráva použít, doplňte ručně." in " ".join(_messages(response))
 
 
 def test_uprava_clanku_pdf_s_doi_doplni_prazdna_pole(mereni, model, media, pubmed):  # noqa: F811

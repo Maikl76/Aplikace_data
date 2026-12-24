@@ -38,7 +38,7 @@ class ProtocolAdmin(admin.ModelAdmin):
     inlines = [ProtocolMetricInline]
 
     def add_view(self, request, form_url="", extra_context=None):
-        """Nový test se pohodlněji zakládá v aplikaci (Metodika testování → Testy)."""
+        """Nový test se pohodlněji zakládá v aplikaci (Metodika testování → Další nastavení → Testy)."""
         return redirect("test_new")
 
 
@@ -157,7 +157,7 @@ class DemandIndicatorInline(admin.TabularInline):
 
 @admin.register(SportDemand)
 class SportDemandAdmin(admin.ModelAdmin):
-    """Pohodlněji v Metodika testování → Nároky sportu."""
+    """Pohodlněji v Metodika testování → Další nastavení → Nároky sportu."""
 
     list_display = ("sport", "ability", "importance", "status", "decided_by_name")
     list_filter = ("status", "importance", "sport")

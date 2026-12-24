@@ -63,10 +63,10 @@ def test_nastaveni_ma_stav_pracoviste_a_kategorie(org):
     text = page.content.decode()
     assert "Stav pracoviště" in text and "Kam co patří" in text
     titles = [s["title"] for s in page.context["sections"]]
-    assert titles[:4] == ["Pracoviště a kolegové", "Zaměření a baterie testů", "Testy a ukazatele",
-                          "Přístroje a import"]
+    assert titles[:3] == ["Pracoviště a kolegové", "Metodika testování", "Přístroje a import"]
     assert "Genetika" in titles and "Klíče a model" in titles
-    for name in ("workplace_org", "mdc_settings", "import_profiles", "colleagues", "sport_list"):
+    for name in ("workplace_org", "products", "article_list", "method_settings",
+                 "import_profiles", "colleagues"):
         assert reverse(name) in text, name
     assert 'href="/admin/"' in text  # pro pokročilé, jen správce
     # starý odkaz vede sem
@@ -77,7 +77,7 @@ def test_nastaveni_ma_stav_pracoviste_a_kategorie(org):
     _, lab = _user(org, Role.LAB, "laborant")
     text = lab.get(reverse("workplace")).content.decode()
     assert "nastavuje správce" in text and reverse("workplace_org") not in text
-    assert reverse("sport_list") in text and 'href="/admin/"' not in text
+    assert reverse("products") in text and 'href="/admin/"' not in text
     _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
     page = researcher.get(reverse("workplace"))
     assert page.status_code == 200 and not page.context["may_act"]
@@ -95,18 +95,17 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     page = client.get(url)
     assert page.status_code == 200
     text = page.content.decode()
-    assert [r["metric"].pk for r in page.context["rows"]] == [key.pk, other.pk]  # klíčový první
-    assert page.context["rows"][0]["key"] and "klíčový" in text and "CMJ" in text
+    assert [r["metric"].pk for r in page.context["rows"]] == [key.pk, other.pk]  # hlavní první
+    assert page.context["rows"][0]["key"] and "hlavní výsledek" in text and "CMJ" in text
     assert [r["metric"].name for r in page.context["others"]] == ["Jiný ukazatel"]
-    assert "1 klíčových, 1 bez MDC" in text
-    # postup metodika testu i stav pracoviště vedou k ukazateli, kterému MDC chybí
-    # (produkty mají popis pro klienta – jinak by první krok byl Produkt)
+    assert "1 hlavních výsledků, 1 bez MDC" in text
+    # stav pracoviště vede přímo k otázce, na kterou výsledek ještě nemá odpověď
     TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["MDC"]["done"] and steps["MDC"]["url"] == reverse("mdc_metric", args=[key.pk])
-    lane = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}[
-        "Postup metodika testu"]
-    assert "Další: MDC" in lane["text"] and lane["url"] == steps["MDC"]["url"]
+    MetricDef.objects.filter(pk=key.pk).update(athlete_text="Jak vysoko vyskočíte.",
+                                               own_data=True)
+    step = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}["Produkty"]
+    assert "Je změna skutečná?" in step["text"]
+    assert step["url"].startswith(reverse("result_setup", args=[key.pk]) + "?otazka=zmena")
 
     # hodnota bez zdroje se neuloží, s čárkou ano; ostatní řádky se uloží
     text = client.post(url, {f"mdc_{key.pk}": "1,5", f"zdroj_{key.pk}": "",
@@ -124,8 +123,8 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
                       f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"})
     key.refresh_from_db()
     assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
-    steps = {s["title"]: s for s in client.get(url).context["steps"]}     # postup metodika testu
-    assert steps["MDC"]["done"] and steps["MDC"]["url"] == url
+    step = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}["Produkty"]
+    assert "Kdy má zpráva upozornit" in step["text"]
     assert "0 bez MDC" in client.get(url).content.decode()
 
     # nesmysl se nahlásí; platná hodnota se tady nepřepíše (mění se u ukazatele s odůvodněním)

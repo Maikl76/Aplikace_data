@@ -119,9 +119,10 @@ def _post(request, filters, sports):
         article = Article.objects.filter(pk=post.get("ai_clanek") or 0).first()
         sport, _ = _sport_from(post, sports, "ai_sport")
         allowed = (insights.may_decide(user, sport) if article is None else
-                   access.manage(user) or protocol_setup.can_edit_sports(user))
+                   access.manage(user) or protocol_setup.can_edit_sports(user)
+                   or protocol_setup.can_edit(user))
         if not allowed:
-            messages.error(request, "Návrhy poznatků spouští metodik sportu nebo správce.")
+            messages.error(request, "Návrhy poznatků spouští metodik nebo správce.")
             return redirect(_back(filters))
         model = (post.get("model") or "").strip()
         try:

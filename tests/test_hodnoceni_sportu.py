@@ -212,11 +212,11 @@ def test_stranka_odkazy_a_cesta_zpet(lab):
     response = admin.get(f"/nastaveni/hodnoceni/?pro={tenis.pk}")
     html = response.content.decode()
     assert response.status_code == 200
-    assert 'data-zalozka="hodnoceni"' in html and 'aria-current="page"' in html
+    assert "data-zpet-dalsi" in html                # stránka patří do Dalšího nastavení
     assert 'data-schopnost="vybusna-sila"' in html and 'data-bez-naroku' in html
     assert "Genetika (kontext, hodnocení nemění)" in html
     assert "Pořadí: nároky → postavení → změna → pravidla → poznatky" in html
-    assert "Postavení (je to hodně, nebo málo): <strong>2 z 4</strong>" in html
+    assert "Postavení (je to hodně, nebo málo): <strong>2 ze 4</strong>" in html
     assert f'href="/nastaveni/normy/ukazatel/{lab["grip"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' \
         in html
     assert f'href="/nastaveni/mdc/{lab["ratio"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' in html

@@ -121,7 +121,7 @@ def build(user, subject, *, day, sada: str | None = None, checked=None, co=None,
         set_title = f"Testy baterie {_battery_label(battery)}"
         if off := [p.name for p in planned if not p.is_active]:
             notes.append(f"V baterii je vypnutý test {', '.join(off)} – nenabízí se "
-                         "(zapíná se v Metodice testování → Testy).")
+                         "(zapíná se v Metodice testování → Další nastavení → Testy).")
         if derived := [p.name for p in planned
                        if p.is_active and p.code in planning.DERIVED_PROTOCOLS]:
             notes.append(f"Dopočítá se samo, neměří se: {', '.join(derived)}.")

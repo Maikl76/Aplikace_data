@@ -4,7 +4,8 @@ import pytest
 from django.core.management import call_command
 from django.test import Client
 
-from apps.catalog.models import BatteryItem, MetricDef, Protocol, TestBattery
+from apps.catalog import answers
+from apps.catalog.models import BatteryItem, MetricDef, Protocol, TestBattery, TestKind
 from apps.core.models import Organization, Role, User
 from apps.measurements.forms import build_grid
 from apps.measurements.models import ProtocolRun, TestSession
@@ -90,7 +91,7 @@ def test_uprava_meni_poradi_odebira_metriku_a_baterii(lab):
 
 @pytest.mark.parametrize("extra, chyba", [
     ({"name": ""}, "název testu"),
-    ({"radek": []}, "aspoň jednu metriku"),
+    ({"radek": []}, "aspoň jeden ukazatel"),
     ({"m1_new_name": ""}, "chybí název"),
     ({"name": "CMJ"}, "už v katalogu je"),
     ({"m1_metric": "SAME"}, "dvakrát"),
@@ -129,7 +130,7 @@ def test_test_se_prenese_s_katalogem(lab):
 
 
 def test_volitelna_metrika_se_ulozi_a_nacte(lab):
-    """Zaškrtnutá „volitelná“ se uloží, při úpravě je zaškrtnutá, a jde zase vypnout."""
+    """Zaškrtnuté „nepovinný“ se uloží, při úpravě je zaškrtnuté, a jde zase vypnout."""
     import json
 
     _, battery, client = lab
@@ -140,7 +141,7 @@ def test_volitelna_metrika_se_ulozi_a_nacte(lab):
     page = client.get(f"/sporty/testy/{protocol.pk}/").content.decode()
     rows = json.loads(page.split('id="radky-data" type="application/json">')[1].split("</script>")[0])
     assert [r["optional"] for r in rows] == [True, False]
-    assert "volitelná" in page
+    assert "nepovinný" in page
     data = novy(battery)
     data["m1_metric"] = str(pms[1].metric_id)
     client.post(f"/sporty/testy/{protocol.pk}/", data)
@@ -148,29 +149,28 @@ def test_volitelna_metrika_se_ulozi_a_nacte(lab):
 
 
 def test_test_bez_klicoveho_ukazatele_je_videt_i_s_nazvem(lab):
-    """Krok jmenuje test bez klíčového ukazatele, seznam ho označí a vede rovnou do úpravy."""
+    """Test bez hlavního výsledku označí seznam testů i produkt, který ho měří."""
     import json
 
     _, battery, client = lab
+    user = User.objects.get(username="spravce")
     page = client.get("/sporty/testy/novy/").content.decode()
     rows = json.loads(page.split('id="radky-data" type="application/json">')[1].split("</script>")[0])
-    assert rows[0]["primary"] is True      # nový test: první metrika je předvyplněná jako klíčová
+    assert rows[0]["primary"] is True      # nový test: první ukazatel je předvyplněný jako hlavní
 
     data = novy(battery)
     del data["m1_primary"]
     text = client.post("/sporty/testy/novy/", data, follow=True).content.decode()
-    assert "nemá klíčový ukazatel" in text
+    assert "nemá hlavní výsledek" in text
     protocol = Protocol.objects.get(name="Sprint 20 m")
-    page = client.get("/sporty/testy/")
-    assert ">bez klíčového ukazatele</span>" in page.content.decode()
-    step = {s["title"]: s for s in page.context["steps"]}["Ukazatele"]
-    assert not step["done"] and "Testy bez klíčového ukazatele: „Sprint 20 m“" in step["text"]
-    assert (step["url"], step["button"]) == (f"/sporty/testy/{protocol.pk}/", "Doplnit ukazatele")
+    assert ">bez hlavního výsledku</span>" in client.get("/sporty/testy/").content.decode()
+    state = answers.product(user, TestKind.objects.get(code=protocol.family))
+    assert [t.name for t in state.without_key] == ["Sprint 20 m"] and not state.ready
+    page = client.get(f"/sporty/produkty/{protocol.family}/?krok=2").content.decode()
+    assert f'data-hlavni-vysledek="{protocol.pk}"' in page
 
     client.post(f"/sporty/testy/{protocol.pk}/", novy(
         battery, m1_metric=str(MetricDef.objects.get(code="cas_na_20_m").pk)))
-    page = client.get("/sporty/testy/")
-    html = page.content.decode()
-    assert ">bez klíčového ukazatele</span>" not in html and "klíčová: Čas na 20 m" in html
-    step = {s["title"]: s for s in page.context["steps"]}["Ukazatele"]
-    assert step["done"] and step["text"] == "Každý test v bateriích má klíčový ukazatel (1)."
+    html = client.get("/sporty/testy/").content.decode()
+    assert ">bez hlavního výsledku</span>" not in html and "hlavní výsledek: Čas na 20 m" in html
+    assert not answers.product(user, TestKind.objects.get(code=protocol.family)).without_key

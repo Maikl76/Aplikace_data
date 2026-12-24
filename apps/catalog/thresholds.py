@@ -8,10 +8,9 @@ Když žádná nesedí, platí obecná hodnota ukazatele (MetricDef.mdc/swc).
 
 Rozhodování: pro jednu skupinu je platná vždy jen jedna hodnota. Návrh
 (od kolegy, z normy, od AI z literatury) začne platit, až ho přijme ten, kdo
-za oblast odpovídá (may_decide): o hodnotě pro sport metodik toho sportu,
-o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za druh
-testu. Nahrazená hodnota zůstane v historii; nahrazení a vyřazení platné
-hodnoty chce odůvodnění. Obecná hodnota se zrcadlí do MetricDef, kterou čte
+za ukazatel odpovídá (may_decide): metodik produktu, u hodnoty pro sport
+i metodik toho sportu. Nahrazená hodnota zůstane v historii; nahrazení
+a vyřazení platné hodnoty chce odůvodnění. Obecná hodnota se zrcadlí do MetricDef, kterou čte
 zbytek aplikace bez kontextu sportovce (přehledy, kontrola nastavení,
 starší soubory katalogu).
 """
@@ -183,12 +182,12 @@ def has_any(metric, kind: str = Kind.MDC) -> bool:
 
 def may_decide(user, metric, sport=None) -> bool:
     """
-    Kdo přijme, nahradí a vyřadí hodnotu – vždy ten, kdo za danou oblast odpovídá:
+    Kdo hodnotu zapíše jako platnou, nahradí a vyřadí (docs/metodika.md):
 
-    - hodnotu pro sport či zaměření metodik toho sportu (sport v rozsahu účtu
-      a nastavení sportů) – stejně jako normy toho sportu;
-    - obecnou hodnotu (pro všechny sporty) správce, nebo metodik se všemi
-      sporty odpovědný za produkt ukazatele – mění výstupy všech sportů.
+    - **metodik odpovědný za produkt** s ukazatelem rozhoduje o jeho hodnotách sám, bez
+      dalšího schválení – o obecné (pro všechny) i pro sport, který má v rozsahu účtu;
+    - **metodik sportu** upřesní hodnotu pro svůj sport (jiná norma pro tenis);
+    - správce smí vše.
     """
     from apps.core import access
 
@@ -197,10 +196,11 @@ def may_decide(user, metric, sport=None) -> bool:
     if access.manage(user):
         return True
     sport_id = getattr(sport, "pk", sport)
-    if sport_id is not None:
-        return protocol_setup.can_edit_sports(user) and access.sport_allowed(user, sport_id)
-    return (protocol_setup.can_edit(user) and access.metric_allowed(user, metric)
-            and access.sport_allowed(user, None))
+    if sport_id is not None and not access.sport_allowed(user, sport_id):
+        return False
+    if protocol_setup.can_edit(user) and access.metric_allowed(user, metric):
+        return True
+    return sport_id is not None and protocol_setup.can_edit_sports(user)
 
 
 def may_propose(user) -> bool:
@@ -218,10 +218,20 @@ def user_sports(user):
 
 
 def restricted_to_sports(user) -> bool:
-    """Účet s výběrem sportů – pracuje jen pro ně, obecnou hodnotu nemění."""
+    """Účet s výběrem sportů – vybírá jen z nich (nároky sportu, interní reference)."""
     from apps.core import access
 
     return not access.sport_allowed(user, None)
+
+
+def only_sports(user) -> bool:
+    """
+    U MDC a norem pracuje jen pro své sporty: metodik sportu bez nastavení testů. Metodik
+    produktu mění i obecné hodnoty svých ukazatelů, takže začíná u nich.
+    """
+    from . import protocol_setup
+
+    return restricted_to_sports(user) and not protocol_setup.can_edit(user)
 
 
 def _person(user) -> str:

@@ -8,23 +8,22 @@
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">MDC u ukazatelů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">MDC je nejmenší změna, kterou měření odliší od své chyby. Bez ní zpráva u opakovaného měření neřekne „zlepšení“, jen že změnu nelze odlišit od chyby měření. Každá hodnota potřebuje zdroj: citaci, nebo vlastní reliability studii (kdy, kolik osob) – tu aplikace spočítá sama z opakovaných měření („spočítat z dat“ u ukazatele). SWC je nejmenší prakticky významná změna, nepovinná.</p>
-    <p class="text-sm text-muted mt-1 max-w-2xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví či úrovně. Nahoře zvolte, <strong>pro koho</strong> pracujete – hodnoty pro sport schvaluje metodik sportu (stejně jako jeho normy), obecnou hodnotu pro všechny správce nebo metodik se všemi sporty odpovědný za produkt. Upřesnění pro část sportu (ženy, věk…), návrhy z literatury (AI) a historie jsou ve <strong>skupiny a návrhy</strong> u ukazatele; tam se mění i platná hodnota (s odůvodněním).</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví či úrovně. Nahoře zvolte, <strong>pro koho</strong> pracujete – hodnoty pro sport schvaluje metodik sportu (stejně jako jeho normy), obecnou hodnotu pro všechny správce nebo metodik odpovědný za produkt. Upřesnění pro část sportu (ženy, věk…), návrhy z literatury (AI) a historie jsou ve <strong>skupiny a návrhy</strong> u ukazatele; tam se mění i platná hodnota (s odůvodněním).</p>
   </div>
 </div>
 
 {% include "catalog/_mdc_context.html" with url_base=request.path %}
 
-{% steps steps heading="Postup metodika testu" may_act=can_edit %}
 
 <form method="post">{% csrf_token %}<input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
   <div class="card overflow-x-auto mb-4">
-    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů v bateriích</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} klíčových, {{ key_missing }} bez MDC{% endif %}</span></div>
+    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů, které měříte</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} hlavních výsledků, {{ key_missing }} bez MDC{% endif %}</span></div>
     <table class="table text-sm">
       <thead><tr><th>Ukazatel</th><th class="max-md:hidden">Testy</th><th>MDC{% if sport %} – {{ sport.name }}{% endif %}</th><th class="max-md:hidden">SWC{% if sport %} – {{ sport.name }}{% endif %}</th><th>Zdroj hodnoty</th><th>Skupiny</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr id="mdc-{{ r.metric.pk }}">
-            <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Klíčový ukazatel: jde na kartu sportovce a do týmového přehledu">klíčový</span>{% endif %}
+            <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Hlavní výsledek testu: zpráva ho klientovi vysvětlí">hlavní výsledek</span>{% endif %}
               <a href="{% url 'mdc_estimate' r.metric.pk %}" class="link text-xs font-normal whitespace-nowrap ml-1" title="Typická chyba a MDC z opakovaných měření vašich sportovců">spočítat z dat</a></td>
             <td class="text-2 max-md:hidden">{{ r.tests|join:", " }}</td>
             <td>{% include "catalog/_mdc_cell.html" with value=r.mdc general=r.mdc_general name="mdc" %}</td>
@@ -33,7 +32,7 @@
             <td class="whitespace-nowrap text-xs"><a class="link" href="{% url 'mdc_metric' r.metric.pk %}{% if sport %}?pro={{ sport.pk }}{% endif %}" data-skupiny>{% if r.groups %}skupiny: {{ r.groups }}{% else %}skupiny a návrhy{% endif %}</a>{% if r.proposals %} <span class="badge badge-warn">návrhy: {{ r.proposals }}</span>{% endif %}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="text-muted py-6">Zatím žádný test v baterii – nejdřív sestavte baterie (Zaměření a baterie).</td></tr>
+          <tr><td colspan="6" class="text-muted py-6">Zatím žádný test v produktech. Přidáte je v <a class="link" href="{% url 'products' %}">Produktech</a>.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -67,7 +66,7 @@
       <span class="text-xs text-muted">{% if sport %}Doplní chybějící hodnoty pro {{ sport.phrase }} – pro ostatní dál platí obecná.{% else %}Doplní chybějící obecné hodnoty.{% endif %} Hodnota bez zdroje se neuloží. Platnou hodnotu změníte ve „skupiny a návrhy“ (s odůvodněním). Věrohodný rozsah upravíte u testu.</span>
     </div>
   {% elif can_edit %}
-    <p class="text-xs text-muted">{% if sport %}Hodnoty pro {{ sport.phrase }} schvaluje jeho metodik – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% else %}Obecné hodnoty mění správce nebo metodik se všemi sporty odpovědný za produkt – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% endif %}</p>
+    <p class="text-xs text-muted">{% if sport %}Hodnoty pro {{ sport.phrase }} schvaluje jeho metodik – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% else %}Obecné hodnoty mění správce nebo metodik odpovědný za produkt – vy je můžete navrhnout ve „skupiny a návrhy“ u ukazatele.{% endif %}</p>
   {% else %}
     <p class="text-xs text-muted">MDC a SWC doplňuje správce nebo metodik.</p>
   {% endif %}

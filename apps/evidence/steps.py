@@ -1,44 +1,25 @@
-"""Kroky knihovny článků a jednoho článku: identifikace, co dostane model, témata, zařazení."""
+"""Články: co čeká na člověka (rady asistentky) a stav jednoho článku na Podrobnostech článku."""
 
-from django.db.models import Count
-from django.urls import reverse
 
 from apps.core.steps import step
 
 from .models import Article
 
 
-def library_steps() -> list[dict]:
-    total = Article.objects.count()
-    live = Article.objects.exclude(status=Article.Status.REJECTED)
-    no_finding = live.filter(key_finding="").count()
-    no_topic = (live.annotate(n_rules=Count("rule_articles", distinct=True))
-                .filter(n_rules=0, metrics__isnull=True, protocols__isnull=True,
-                        gene_sources__isnull=True, gene_evidence__isnull=True).distinct().count())
-    suggested = Article.objects.filter(status=Article.Status.SUGGESTED).count()
-    return [
-        step(1, "Přidat článek", total > 0,
-             (f"{total} článků v knihovně." if total else
-              "Vložte DOI nebo PMID, nebo nahrajte PDF; název, autory a abstrakt doplní "
-              "aplikace."),
-             url=reverse("article_new"), button="Přidat článek"),
-        step(2, "Co dostane model", no_finding == 0,
-             (f"{no_finding} článků bez hlavního zjištění – model z nich nic nedostane."
-              if no_finding else "Každý článek má hlavní zjištění pro praxi."),
-             url=reverse("article_list") + "?chybi=zjisteni", button="Doplnit",
-             count=no_finding or None),
-        step(3, "Témata", no_topic == 0,
-             (f"{no_topic} článků bez vazby na ukazatel, test, pravidlo ani genovou kartu – "
-              "u sportovce se nikdy nepoužijí." if no_topic else
-              "Každý článek má téma, pravidlo nebo genovou kartu."),
-             url=reverse("article_list") + "?chybi=vazba", button="Doplnit témata",
-             count=no_topic or None),
-        step(4, "Zařazení", suggested == 0,
-             (f"{suggested} navržených čeká na schválení; do zpráv jde jen zařazený článek."
-              if suggested else "Nic nečeká na schválení."),
-             url=reverse("article_list") + "?stav=suggested", button="Schválit",
-             count=suggested or None, admin_only=True),
-    ]
+def waiting_step() -> dict:
+    """Přečtené články, u kterých ještě nikdo neřekl, co z nich ve zprávách použít."""
+    from django.db.models import Q
+    from django.urls import reverse
+
+    from .findings import is_waiting
+
+    waiting = [a for a in Article.objects.exclude(status=Article.Status.REJECTED)
+               .filter(Q(ai_draft__isnull=False) | Q(ai_podklady__isnull=False)) if is_waiting(a)]
+    url = reverse("article_findings", args=[waiting[0].pk]) if waiting else reverse("article_list")
+    return step(0, "Články", not waiting,
+                (f"{waiting[0].short_cite}: vyberte, co z článku zprávy použijí."
+                 if waiting else "Žádný přečtený článek na vás nečeká."),
+                url=url, button="Projít článek", optional=True, count=len(waiting) or None)
 
 
 def article_steps(article) -> list[dict]:

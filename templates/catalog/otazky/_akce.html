@@ -1,0 +1,8 @@
+{# Tlačítka pod otázkou a živá ukázka vpravo (rozepsaná odpověď se jen zkusí, neuloží se). #}
+<div class="vys-akce">
+  <button name="akce" value="pouzit" class="btn btn-primary" data-pouzit>Použít a dál</button>
+  <button name="akce" value="preskocit" class="link" formnovalidate data-preskocit>{% if current.answered %}Nechat, jak je{% else %}Přeskočit{% endif %}</button>
+  {{ extra }}
+</div>
+<div hx-post="{{ request.get_full_path }}" hx-trigger="load, input from:closest form delay:500ms, change from:closest form delay:100ms"
+     hx-include="closest form" hx-vals='{"nahled": "1"}' hx-target="#ukazka" hx-swap="innerHTML" hx-sync="this:replace" hidden></div>

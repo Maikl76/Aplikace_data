@@ -60,20 +60,23 @@ SECTION_RULES = [
     # přehled dotazů asistentce (anonymní) vidí jen správce
     (r"^/asistentka/dotazy/", None, "manage"),
     # nastavení testování: číst může každý v laboratoři, měnit jen s oprávněním
-    # MDC, SWC a normy: hodnotu pro sport zapisuje metodik sportu, obecnou správce nebo
-    # metodik se všemi sporty a produktem testu – rozhoduje pohled (apps.catalog.thresholds
-    # a apps.catalog.norms: may_decide), navrhnout smí „nastavení testů nebo sportů“.
+    # MDC, SWC, normy a pravidla: o svých ukazatelích rozhoduje metodik produktu, hodnotu pro
+    # sport upřesní i metodik toho sportu – rozhoduje pohled (apps.catalog.thresholds,
+    # apps.catalog.norms: may_decide, apps.rules.rights), navrhnout hodnotu smí „nastavení
+    # testů nebo sportů“.
     # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své produkty,
     # metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
-    (r"^/nastaveni/(pravidla|dotazniky|reference|naroky)/", WRITE, "settings_sports"),
+    (r"^/nastaveni/(dotazniky|reference|naroky)/", WRITE, "settings_sports"),
     # hodnocení sportu: číst může každý v laboratoři; návrhy z knihovny spouští metodik sportu
     (r"^/nastaveni/hodnoceni/", WRITE, "settings_sports"),
     # šablony zpráv: produkt metodik produktu (nastavení testů), sport metodik sportu,
     # obecnou účet se všemi sporty (rozhoduje pohled)
     (r"^/nastaveni/sablony-zprav/[^/]+/[^/]+/p-", WRITE, "settings_tests"),
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
+    # čtyři otázky u výsledku: rozhoduje metodik produktu, hlídá pohled (thresholds.may_decide)
+    (r"^/sporty/vysledky/", WRITE, "settings_tests"),
     # produkty a testy: metodik testů (za který produkt odpovídá, hlídá pohled)
     (r"^/sporty/(testy|produkty)/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),
@@ -89,9 +92,9 @@ SECTION_RULES = [
      "reports_release"),
     (r"^/zpravy/tymove/\d+/(vydat|stahnout-z-obehu)/", WRITE, "reports_release"),
     (r"^/zpravy/", WRITE, "reports_draft"),
-    # poznatky z článků schvaluje metodik sportu (i bez úprav knihovny článků); kdo o kterém
-    # rozhoduje, hlídá pohled (apps.evidence.insights.may_decide)
-    (r"^/clanky/poznatky/", WRITE, "settings_sports"),
+    # poznatky z článků schvaluje metodik sportu, obecné metodik produktů (i bez úprav knihovny
+    # článků); kdo o kterém rozhoduje, hlídá pohled (apps.evidence.insights.may_decide)
+    (r"^/clanky/poznatky/", WRITE, None),
     # zdůvodnění metodiky schvaluje metodik odpovědný za produkt testu (i bez úprav knihovny);
     # o kterém testu rozhoduje, hlídá pohled (apps.evidence.justifications.may_decide)
     (r"^/clanky/zduvodneni/", WRITE, "settings_tests"),

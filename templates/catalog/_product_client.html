@@ -1,0 +1,25 @@
+{% load ui %}
+<section class="card p-5 max-w-3xl" id="pro-klienta">
+  <h2 class="card-title">Co klient absolvuje a dostane</h2>
+  <p class="text-sm text-2 mt-1">Těmito větami začíná zpráva pro klienta.</p>
+  {% if muze %}
+    <form method="post" class="grid grid-cols-1 gap-3 mt-3" data-upravit-produkt>
+      {% csrf_token %}<input type="hidden" name="akce" value="upravit"><input type="hidden" name="krok" value="1">
+      <label class="block"><span class="text-sm font-medium">Název produktu</span>
+        <input name="name" value="{{ kind.name }}" required maxlength="80" class="input mt-1"></label>
+      <label class="block"><span class="text-sm font-medium">Co klient absolvuje</span>
+        <textarea name="description" rows="3" maxlength="2000" class="input mt-1" placeholder="např. Stupňovaný test na běžeckém pásu nebo ergometru do vyčerpání.">{{ kind.description }}</textarea></label>
+      <label class="block"><span class="text-sm font-medium">Co klient dostane</span>
+        <textarea name="output" rows="3" maxlength="2000" class="input mt-1" placeholder="např. VO₂max, ventilační prahy, tréninkové zóny a doporučení.">{{ kind.output }}</textarea></label>
+      <div class="vys-akce"><button type="submit" name="dal" value="1" class="btn btn-primary">Uložit a pokračovat</button></div>
+    </form>
+  {% else %}
+    <dl class="produkt-popis text-sm mt-3">
+      <dt class="text-muted">Co klient absolvuje</dt>
+      <dd data-pole="absolvuje">{% if kind.description %}{{ kind.description|linebreaksbr }}{% else %}<span style="color: var(--warn)">nevyplněno</span>{% endif %}</dd>
+      <dt class="text-muted">Co klient dostane</dt>
+      <dd data-pole="dostane">{% if kind.output %}{{ kind.output|linebreaksbr }}{% else %}<span style="color: var(--warn)">nevyplněno</span>{% endif %}</dd>
+    </dl>
+    <p class="text-xs text-muted mt-3">Produkt upravuje správce nebo metodik, který za něj odpovídá.</p>
+  {% endif %}
+</section>

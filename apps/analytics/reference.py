@@ -118,6 +118,9 @@ class Band:
         return {"text": where, "tier": tier}
 
 
+NO_SPORT = "bez sportu"          # klienti testovaní podle produktů bez sportu – vlastní skupina
+
+
 def _quartiles(values: list[float]) -> tuple[float, float, float]:
     p25, p50, p75 = statistics.quantiles(values, n=4, method="inclusive")
     return p25, p50, p75
@@ -161,11 +164,13 @@ class ReferenceIndex:
     padá při malém počtu.
 
     ``override`` = {pk sportu nebo None: ReferenceRule} – náhled neuložených
-    pravidel (None = obecná pravidla).
+    pravidel (None = obecná pravidla). ``only`` = jen tyto ukazatele (pk) – stránka
+    jednoho výsledku nečte měření všech.
     """
 
-    def __init__(self, organization, *, today=None, override=None):
+    def __init__(self, organization, *, today=None, override=None, only=None):
         self.organization = organization
+        self.only = None if only is None else set(only)
         self.today = today or timezone.localdate()
         self.enabled = bool(organization is not None and organization.reference_enabled)
         self.source = (organization.reference_source if organization is not None
@@ -203,6 +208,9 @@ class ReferenceIndex:
     @property
     def source_label(self) -> str:
         return Organization.ReferenceSource(self.source).label
+
+    def _sport_name(self, sport_id) -> str:
+        return NO_SPORT if sport_id is None else self._sports.get(sport_id, "?")
 
     def rule_for(self, sport_id) -> ReferenceRule:
         """Pravidla sportu: vlastní, jinak obecná pravidla pracoviště."""
@@ -248,7 +256,8 @@ class ReferenceIndex:
         primary: dict[int, set[int]] = defaultdict(set)   # ukazatel -> testy, kde je klíčový
         for metric_id, protocol_id in (ProtocolMetric.objects.filter(is_primary=True)
                                        .values_list("metric_id", "protocol_id")):
-            primary[metric_id].add(protocol_id)
+            if self.only is None or metric_id in self.only:
+                primary[metric_id].add(protocol_id)
         if not primary:
             return
         codes = dict(Protocol.objects.values_list("pk", "code"))
@@ -270,8 +279,8 @@ class ReferenceIndex:
         ages: dict = {}
         for (subject_id, metric_id, side, mode, speed, segment), by_day in buckets.items():
             subject = subjects[subject_id]
-            if subject.sport_id is None or subject.sex not in SEX_LABEL:
-                continue
+            if subject.sex not in SEX_LABEL:
+                continue                      # klient bez sportu má vlastní skupinu „bez sportu“
             rule = self.rule_for(subject.sport_id)
             if not rule.enabled:
                 continue
@@ -326,7 +335,7 @@ class ReferenceIndex:
             band = None
             if len(values) >= self.min_for(sport_id):
                 p25, p50, p75 = _quartiles(values)
-                band = Band(metric, dict(qualifiers or {}), self._sports.get(sport_id, "?"),
+                band = Band(metric, dict(qualifiers or {}), self._sport_name(sport_id),
                             sex, level, label, len(values), p25, p50, p75)
             self._bands[key] = band
         return self._bands[key]
@@ -337,7 +346,7 @@ class ReferenceIndex:
         podle jeho sportu, pohlaví, úrovně a věku v ten den; při malém počtu sloučená
         skupina podle pravidel sportu (mládež ve výchozím nastavení žádnou).
         """
-        if not self.enabled or subject.sport_id is None or subject.sex not in SEX_LABEL:
+        if not self.enabled or subject.sex not in SEX_LABEL:
             return None
         rule = self.rule_for(subject.sport_id)
         if not rule.enabled:
@@ -353,6 +362,29 @@ class ReferenceIndex:
                 return band
         return None
 
+    def largest(self, metric) -> dict | None:
+        """
+        Nejpočetnější skupina ukazatele: kolik má lidí, kolik jich je potřeba a koho popisuje
+        (sport, pohlaví, úroveň, věk uprostřed pásma) – pro nastavení výsledku a jeho ukázku.
+        """
+        self._load()
+        keys = [k for k in self._groups if k[0] == metric.pk]
+        if not keys:
+            return None
+        key = max(keys, key=lambda k: (len(self._groups[k]) >= self.min_for(k[5]),
+                                       len(self._groups[k]), k[-1] not in POOLS))
+        _, side, mode, speed, segment, sport_id, sex, level, label = key
+        rule = self.rule_for(sport_id)
+        low, high = next(((lo, hi) for lo, hi, text in rule.bands() if text == label),
+                         {ADULTS: (ADULT_AGE, None), YOUTH: (None, ADULT_AGE - 1)}.get(
+                             label, (None, None)))
+        age = ((low + high) // 2 if low and high else low + 5 if low else high - 2 if high
+               else 24)
+        return {"n": len(self._groups[key]), "min": self.min_for(sport_id),
+                "sport_id": sport_id, "sex": sex, "level": level, "age": age,
+                "qualifiers": {"side": "" if side == "B" else side, "mode": mode,
+                               "speed": speed, "segment": segment}}
+
     def representative(self, subjects):
         """
         Sportovec nejčastější skupiny (sport, pohlaví, úroveň, věkové pásmo dnes) – pro
@@ -360,7 +392,7 @@ class ReferenceIndex:
         """
         groups: dict = defaultdict(list)
         for subject in subjects:
-            if subject.sport_id is None or subject.sex not in SEX_LABEL:
+            if subject.sex not in SEX_LABEL:
                 continue
             rule = self.rule_for(subject.sport_id)
             if not rule.enabled:
@@ -394,7 +426,7 @@ class ReferenceIndex:
             ok = n >= minimum
             quartiles = _quartiles(values) if ok else None
             d = metric.decimals
-            sport_name = self._sports.get(sport_id, "?")
+            sport_name = self._sport_name(sport_id)
             rows.append({
                 "metric": metric, "label": qualifier_label(qualifiers),
                 "sport": sport_name, "sport_id": sport_id, "own_rules": sport_id in self.rules,

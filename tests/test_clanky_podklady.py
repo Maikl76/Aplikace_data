@@ -268,17 +268,23 @@ def test_kdo_a_kdy_smi_navrhovat(mereni, model):  # noqa: F811
 
     curator = User.objects.create(username="kurator", organization=session.organization,
                                   role=Role.METHODOLOGIST)
-    access.grant(curator, configured=True, articles=True, settings_sports=False)
+    access.grant(curator, configured=True, articles=True, settings_sports=False,
+                 settings_tests=False)
     client = Client()
     client.force_login(curator)
     article = _approved(ai_podklady=_basis())
     html = client.get(f"/clanky/{article.pk}/").content.decode()
-    assert "navrhuje správce nebo metodik sportu" in html
+    assert "navrhuje správce nebo metodik s nastavením testů nebo sportů" in html
     assert "Navrhnout pravidla a poznatky</button>" not in html
     response = client.post(f"/clanky/{article.pk}/pravidla-a-poznatky/", follow=True)
-    assert "navrhuje správce nebo metodik sportu" in " ".join(
+    assert "navrhuje správce nebo metodik s nastavením testů nebo sportů" in " ".join(
         str(m) for m in response.context["messages"])
     assert not RuleSuggestionRun.objects.exists() and model.requests == []
+    # metodik produktu (nastavení testů) navrhovat smí – o svých výsledcích rozhoduje sám
+    access.grant(curator, settings_tests=True)
+    access.forget(curator)
+    assert "Navrhnout pravidla a poznatky</button>" in client.get(
+        f"/clanky/{article.pk}/").content.decode()
 
 
 def test_stav_navrhu_na_strance_clanku(mereni):  # noqa: F811

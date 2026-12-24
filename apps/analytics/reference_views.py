@@ -168,8 +168,10 @@ def reference_settings(request):
         return redirect("workplace")
     context = context_for(request)
     sport = context["sport"]
-    # jen sporty z rozsahu účtu; ve vybraném sportu jen ten
+    # jen sporty z rozsahu účtu; ve vybraném sportu jen ten; bez omezení i klienti bez sportu
     shown = {sport.pk} if sport is not None else {s.pk for s in context["sports"]}
+    if sport is None and not context["restricted"]:
+        shown.add(None)
     stored = ReferenceRule.objects.filter(organization=org, sport=sport).first()
     is_admin = access.manage(user)
     may_rules = may_set_rules(user, sport)

@@ -1,0 +1,36 @@
+{% load ui %}
+<section class="card p-5 max-w-3xl" id="testy-produktu" x-data="{ hledat: '' }">
+  <h2 class="card-title">Které testy se měří</h2>
+  {% if muze %}
+    <p class="text-sm text-2 mt-1">Zaškrtněte testy, které do produktu patří. Jeden test může být ve více produktech.</p>
+    {% for t in tests %}{% if t.inside and not t.key %}
+      <form method="post" class="vyber-prazdna" data-hlavni-vysledek="{{ t.protocol.pk }}">
+        {% csrf_token %}<input type="hidden" name="akce" value="hlavni"><input type="hidden" name="test" value="{{ t.protocol.pk }}">
+        {% if t.metrics %}
+          <label class="block"><span class="text-sm">Který výsledek testu <strong>{{ t.protocol.name }}</strong> je hlavní? Ten zpráva klientovi vysvětlí.</span>
+            <select name="ukazatel" class="input mt-1 w-auto max-w-full" required><option value="">vyberte…</option>{% for m in t.metrics %}<option value="{{ m.pk }}">{{ m.name }}</option>{% endfor %}</select></label>
+          <button class="btn btn-sm mt-2">Uložit hlavní výsledek</button>
+        {% else %}<p class="text-sm">Test <strong>{{ t.protocol.name }}</strong> zatím nemá zapsané, co se měří. {% if can_edit %}<a class="link" href="{% url 'test_edit' t.protocol.pk %}">Doplnit výsledky testu</a>{% endif %}</p>{% endif %}
+      </form>
+    {% endif %}{% endfor %}
+    <form method="post" class="mt-2" data-testy-produktu>
+      {% csrf_token %}<input type="hidden" name="akce" value="testy">
+      {% if tests|length > 8 %}<label class="block mt-3"><span class="sr-only">Hledat test</span><input type="search" x-model="hledat" class="input" placeholder="Hledat test…" autocomplete="off"></label>{% endif %}
+      {% for t in tests %}
+        <label class="vyber" data-test="{{ t.protocol.pk }}" x-show="!hledat || $el.textContent.toLowerCase().includes(hledat.toLowerCase())">
+          <input type="checkbox" name="testy" value="{{ t.protocol.pk }}" {% if t.inside %}checked{% endif %}>
+          <span class="min-w-0"><strong>{{ t.protocol.name }}</strong>{% if t.protocol.version > 1 %} <span class="text-xs text-muted">v{{ t.protocol.version }}</span>{% endif %}
+            <span class="block text-sm text-2">{% if t.key %}hlavní výsledek: {{ t.key }}{% elif t.metrics %}bez hlavního výsledku{% else %}zatím bez výsledků{% endif %}</span></span>
+        </label>
+      {% empty %}<p class="text-sm mt-3" data-bez-testu>V katalogu zatím není žádný test. Založte první.</p>{% endfor %}
+      <div class="vys-akce">
+        <button type="submit" class="btn btn-primary">Uložit a pokračovat</button>
+        {% if can_edit %}<a class="link" href="{% url 'test_new' %}?produkt={{ kind.code }}" data-novy-test>Test v seznamu není</a>{% endif %}
+      </div>
+    </form>
+  {% else %}
+    <ul class="vys-seznam">{% for t in tests %}{% if t.inside %}<li><span><strong>{{ t.protocol.name }}</strong><span class="block text-sm text-2">{{ t.key|default:"bez hlavního výsledku" }}</span></span></li>{% endif %}{% endfor %}</ul>
+    {% if not state.tests %}<p class="text-sm mt-2" data-bez-testu>Zatím žádný test.</p>{% endif %}
+    <p class="text-xs text-muted mt-3">Testy produktu vybírá správce nebo metodik, který za něj odpovídá.</p>
+  {% endif %}
+</section>

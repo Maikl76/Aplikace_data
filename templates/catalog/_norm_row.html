@@ -9,5 +9,5 @@
     <a class="link" href="{% url 'norm_new' %}?nahradit={{ n.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}">nová verze</a>
     · <a class="link" href="{% url 'norm_edit' n.pk %}">opravit citaci</a>
     {% include "catalog/_mdc_retire.html" with r=n %}
-  {% else %}<span class="text-muted" title="{% if n.sport_id %}Rozhoduje metodik tohoto sportu{% else %}Obecnou normu mění správce nebo metodik se všemi sporty odpovědný za produkt{% endif %}">jen ke čtení</span>{% endif %}</td>{% endif %}
+  {% else %}<span class="text-muted" title="{% if n.sport_id %}Rozhoduje metodik tohoto sportu{% else %}Obecnou normu mění správce nebo metodik odpovědný za produkt{% endif %}">jen ke čtení</span>{% endif %}</td>{% endif %}
 </tr>

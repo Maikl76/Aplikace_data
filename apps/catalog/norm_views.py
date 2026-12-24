@@ -4,13 +4,13 @@ Normy v aplikaci: referenční hodnoty, proti kterým zpráva staví výsledek
 Fungují stejně jako MDC a SWC:
 
 - **Pro koho**: metodik s výběrem sportů pracuje vždy pro svůj sport (co
-  doplní, platí pro jeho sport); správce a účet se všemi sporty pro obecné
+  doplní, platí pro jeho sport); správce a metodik produktu pro obecné
   normy, nebo pro vybraný sport (threshold_views.context_for).
 - **Jedna platná norma pro skupinu** (sport, pohlaví, věk, úroveň, strana,
   režim, rychlost, test); ostatní jsou návrhy. Nahrazení a vyřazení chce
   odůvodnění, historie zůstává (apps.catalog.norms).
 - **Rozhoduje ten, kdo za oblast odpovídá**: o normě sportu metodik sportu,
-  o obecné normě správce nebo metodik se všemi sporty odpovědný za druh
+  o obecné normě správce nebo metodik odpovědný za druh
   testu. Navrhnout smí každý s nastavením testů nebo sportů.
 
 Stránky: přehled (co pro zvolený kontext u ukazatelů platí), stránka
@@ -38,7 +38,7 @@ from apps.subjects.models import Subject
 from . import norms as rules
 from . import protocol_setup as setup
 from .models import PERCENTILE_KEYS, MetricDef, Norm, Protocol
-from .steps import catalog_status, norm_steps
+from .steps import catalog_status
 from .threshold_views import context_for, deciders, products_label, qualifier_options
 
 PERCENTILES = PERCENTILE_KEYS
@@ -159,7 +159,7 @@ def _url(metric, anchor="", sport=None) -> str:
 def _who_decides(norm) -> str:
     if norm.sport_id:
         return f"metodik – {norm.sport.phrase}"
-    return "správce nebo metodik se všemi sporty odpovědný za produkt"
+    return "správce nebo metodik odpovědný za produkt"
 
 
 def _incomplete(norm) -> bool:
@@ -175,7 +175,7 @@ def norm_list(request):
     pro jeho část) a obecné normy pro všechny; návrhy k rozhodnutí.
     """
     user = request.user
-    context = context_for(request)
+    context = context_for(request, general=True)
     sport = context["sport"]
     status = catalog_status(user)
 
@@ -215,7 +215,7 @@ def norm_list(request):
     ordered = sorted(rows.values(), key=lambda r: (not r["in_battery"], not r["key"],
                                                    r["metric"].name))
     return render(request, "catalog/norms.html", {
-        **context, "rows": ordered, "steps": norm_steps(user, status),
+        **context, "rows": ordered,
         "can_edit": rules.may_propose(user), "count": count,
         "proposal_total": sum(proposals.values()),
     })
@@ -227,7 +227,7 @@ def norm_list(request):
 def norm_metric(request, pk):
     metric = _metric(request, pk)
     user = request.user
-    context = context_for(request)
+    context = context_for(request, general=True)
     sport = context["sport"]
     may_propose = rules.may_propose(user)
     if request.method == "POST":
@@ -275,7 +275,7 @@ def norm_metric(request, pk):
 
 def _not_yours(request, metric, sport, norm_sport=None):
     who = (f"o normě pro {norm_sport.phrase} rozhoduje jeho metodik" if norm_sport is not None
-           else "o obecné normě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
+           else "o obecné normě rozhoduje správce nebo metodik odpovědný za "
                 "produkt")
     messages.error(request, f"Tady jen navrhujete – {who}.")
     return redirect(_url(metric, "navrhy", sport))
@@ -463,7 +463,7 @@ def norm_new(request):
     if not rules.may_propose(user):
         return _denied(request, "Normy navrhuje správce nebo metodik (nastavení testů nebo "
                                 "sportů)." + access.HINT)
-    context = context_for(request)
+    context = context_for(request, general=True)
     sport_ctx = context["sport"]
     status = catalog_status(user)
     key_ids = set(status["key_metrics"])

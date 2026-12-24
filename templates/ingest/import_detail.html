@@ -49,8 +49,8 @@
   {% endif %}
   {% if summary.nezname_metriky %}
     <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--warn)">
-      <strong>Neznámé metriky:</strong> {{ summary.nezname_metriky|join:", " }}.
-      Tyto hodnoty se neuloží. Doplňte metriku do katalogu.
+      <strong>Neznámé ukazatele:</strong> {{ summary.nezname_metriky|join:", " }}.
+      Tyto hodnoty se neuloží. Doplňte ukazatel do katalogu.
     </div>
   {% endif %}
   {% if summary.existujici_testy %}
@@ -64,8 +64,8 @@
 
 {% if summary.nestabilnich_celkem %}
   <h2 class="card-title mb-2">Nestabilní pokusy ({{ summary.nestabilnich_celkem }})</h2>
-  <p class="text-sm text-2 mb-2">Pokusy téhož testu se liší víc, než je u metriky obvyklé
-    (mez je v katalogu u metriky). Pokud je sportovec ještě v laboratoři, stojí za to test zopakovat.</p>
+  <p class="text-sm text-2 mb-2">Pokusy téhož testu se liší víc, než je u ukazatele obvyklé
+    (mez je v katalogu u ukazatele). Pokud je sportovec ještě v laboratoři, stojí za to test zopakovat.</p>
   <div class="card overflow-x-auto mb-6"><table class="table">
     <thead>
       <tr><th>Sportovec</th><th>Datum</th><th>Ukazatel</th>
@@ -131,7 +131,7 @@
   <div class="card overflow-x-auto mb-6"><table class="table">
     <thead>
       <tr>
-        <th>Řádek</th><th>Sportovec</th><th>Metrika</th>
+        <th>Řádek</th><th>Sportovec</th><th>Ukazatel</th>
         <th>Hodnota</th><th>Příznak</th><th>Poznámka</th>
       </tr>
     </thead>
@@ -155,7 +155,7 @@
   <thead>
     <tr>
       <th>Sportovec</th><th>Datum</th><th>Protokol</th>
-      <th>Metrika</th><th>Strana</th><th>Režim</th>
+      <th>Ukazatel</th><th>Strana</th><th>Režim</th>
       <th>Rychlost</th><th>Segment</th><th>Hodnota</th>
     </tr>
   </thead>

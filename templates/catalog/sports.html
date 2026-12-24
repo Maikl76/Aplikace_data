@@ -31,7 +31,6 @@
   {% else %}<p class="text-xs text-muted" id="pridat-sport">Nový sport nebo zaměření zakládá správce nebo účet se všemi sporty a zaměřeními.</p>{% endif %}
 </div>
 
-{% if moduly.sporty %}{% steps steps heading="Postup metodika sportu" may_act=read_only|yesno:"False,True" %}{% endif %}
 
 {% for skupina in skupiny %}
 <section class="mb-8" id="{{ skupina.kod }}" aria-labelledby="{{ skupina.kod }}-nadpis">

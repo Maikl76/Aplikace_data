@@ -60,7 +60,7 @@ def test_vydani_zmrazi_zivou_verzi_s_kartami_a_grafy(org):
     assert "data-ziva-zprava" in web and "zz-hero" in web
     # karta klíčového ukazatele: hodnota, změna, šum nebo skutečná změna
     assert "Ukazatel cmj" in web and "zz-chip better" in web and "zz-chip noise" in web
-    assert "chyba měření ±1" in web and "Co to znamená" in web
+    assert "chyba měření ±1" in web and "Je změna skutečná?" in web
     # interaktivní graf vývoje (plotly.js jako na kartě sportovce)
     assert 'class="js-graf"' in web and "-data-dark" in web
     # zmrazená: pozdější oprava hodnoty ji nezmění

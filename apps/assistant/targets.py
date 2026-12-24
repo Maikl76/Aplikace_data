@@ -20,7 +20,8 @@ class Target:
     key: str
     title: str
     url_name: str
-    perm: str = ""              # klíč oprávnění (apps.core.access), prázdné = každý v laboratoři
+    # klíč oprávnění (apps.core.access; „a|b“ = stačí jedno), prázdné = každý v laboratoři
+    perm: str = ""
     selector: str = ""          # co na stránce zvýraznit
 
 
@@ -38,14 +39,16 @@ TARGETS = (
     Target("genetika", "Genetika", "genetics_home", selector="#karty"),
     Target("genetika_navod", "Jak funguje genetika (návod se snímky)", "genetics_guide"),
     Target("oblasti", "Genetika – oblasti a garanti", "genetics_setup_guarantors", "manage"),
-    Target("clanky", "Články", "article_list"),
+    Target("clanky", "Články – nahrát a použít ve zprávách", "article_list"),
     Target("import", "Import z přístrojů", "import_list", "measure", "#nahrat"),
-    Target("odpovednosti", "Kdo za co odpovídá – postupy metodika testu a sportu",
+    Target("produkty", "Produkty – co klient dostane a co zpráva řekne", "products",
+           selector="#produkty"),
+    Target("dalsi_nastaveni", "Metodika testování – Další nastavení", "method_settings"),
+    Target("odpovednosti", "Kdo za co odpovídá a co je na řadě",
            "responsibilities", selector="[data-vy]"),
-    Target("metodika", "Metodika testování – zaměření a baterie", "sport_list",
+    Target("metodika", "Zaměření a baterie – sporty a jejich testy", "sport_list",
            selector="#pridat-sport"),
-    Target("testy", "Testy a klíčové ukazatele", "test_list"),
-    Target("produkty", "Produkty", "products"),
+    Target("testy", "Testy a jejich hlavní výsledky", "test_list"),
     Target("mdc", "MDC a SWC", "mdc_settings"),
     Target("normy", "Normy", "norms_settings"),
     Target("reference", "Interní reference", "reference_settings"),
@@ -54,7 +57,8 @@ TARGETS = (
            "sport_chain", selector="[data-souhrn]"),
     Target("naroky", "Nároky sportu – co ve sportu rozhoduje", "sport_demands"),
     Target("poznatky", "Poznatky z článků", "insight_list"),
-    Target("nove_pravidlo", "Nové pravidlo", "rule_new", "settings_sports", "#veta"),
+    Target("nove_pravidlo", "Nové pravidlo", "rule_new", "settings_tests|settings_sports",
+           "#veta"),
     Target("dotazniky", "Dotazníky", "questionnaires_settings"),
     Target("popisy", "Popisy pro klienta", "client_texts"),
     Target("nastaveni", "Nastavení – stav pracoviště", "workplace", selector="#pruvodce"),
@@ -71,6 +75,7 @@ TARGETS = (
 
 # Dokument nápovědy → stránky, kde se to dělá (nabídnou se u pasáže i bez modelu).
 DOC_TARGETS = {
+    "metodika.md": ("produkty", "clanky", "dalsi_nastaveni"),
     "moduly.md": ("pracoviste",),
     "pravidla.md": ("pravidla", "nove_pravidlo"),
     "normy.md": ("normy",),
@@ -110,6 +115,8 @@ ABOUT_TARGETS = {
     "umi": ("prehled",),
     "role": ("kolegove", "ucet"),
     "odpovednosti": ("odpovednosti", "kolegove"),
+    "metodika": ("produkty", "clanky", "dalsi_nastaveni"),
+    "produkty": ("produkty", "testy"),
     "start": ("prehled", "tymove"),
     "pruvodci": ("nastaveni", "pripominka"),
     "sportovci": ("sportovci",),
@@ -140,7 +147,7 @@ def for_user(user) -> dict[str, dict]:
         return {}
     out = {}
     for target in TARGETS:
-        if target.perm and not access.can(user, target.perm):
+        if target.perm and not any(access.can(user, p) for p in target.perm.split("|")):
             continue
         try:
             url = reverse(target.url_name)

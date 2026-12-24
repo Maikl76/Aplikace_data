@@ -1,7 +1,7 @@
 """
-Nastavení, dávka 2: normy v aplikaci – přehled s kroky, formulář normy
-v pěti částech (ukazatel, pro koho platí, hodnoty, zdroj, poznámka),
-náhled kolika sportovcům sedí, smazání; kroky nastavení vedou sem.
+Normy v aplikaci (Metodika testování → Další nastavení → Normy) – přehled, formulář normy
+v pěti částech (ukazatel, pro koho platí, hodnoty, zdroj, poznámka), náhled kolika sportovcům
+sedí, nahrazení a vyřazení; neúplná norma je v přehledu označená.
 """
 
 import pytest
@@ -10,6 +10,7 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.analytics.services import find_norm
+from apps.catalog import answers
 from apps.catalog.models import MetricDef, Norm, Protocol, ProtocolMetric, TestBattery, TestFamily
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
@@ -54,8 +55,8 @@ def _norm_data(metric, **extra):
     return data
 
 
-def test_prehled_norem_s_kroky(org):
-    _, client = _user(org, Role.ADMIN, "spravce")
+def test_prehled_norem(org):
+    admin, client = _user(org, Role.ADMIN, "spravce")
     _, lab = _user(org, Role.LAB, "laborant")
     _, key, other = _catalog(org)
     url = reverse("norms_settings")
@@ -63,25 +64,17 @@ def test_prehled_norem_s_kroky(org):
     assert page.status_code == 200
     text = page.content.decode()
     assert "Nová norma" in text and "Zatím žádná norma" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Normy u klíčových ukazatelů"]["done"] and "0 z 1 klíčových" in steps["Normy u klíčových ukazatelů"]["text"]
-    assert steps["Normy u klíčových ukazatelů"]["url"] == reverse("norm_new")
-    assert steps["Hodnoty"]["done"] and steps["Zdroje"]["done"]  # nic k doplnění
-    assert steps["Pravidla"]["optional"] and steps["Pravidla"]["url"] == reverse("rules_settings")
     text = lab.get(url).content.decode()
     assert "Nová norma" not in text and "Normy podle ukazatele" in text
-    # nastavení vede sem místo do administrace
-    sections = {s["title"]: s for s in client.get(reverse("workplace")).context["sections"]}
-    assert sections["Normy a pravidla"]["url"] == url
+    # vede sem Další nastavení, ne administrace
+    assert f'href="{url}"' in client.get(reverse("method_settings")).content.decode()
     assert "/admin/catalog/norm/" not in client.get(reverse("workplace")).content.decode()
 
-    # neúplná norma se v přehledu označí a kroky ji počítají
-    Norm.objects.create(organization=org, metric=other, mean=100, source_citation="krátké")
+    # neúplná norma se v přehledu označí a za odpověď „hodně, nebo málo“ se nepočítá
+    Norm.objects.create(organization=org, metric=key, mean=100, source_citation="krátké")
     page = client.get(url)
     assert "doplnit" in page.content.decode()
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Hodnoty"]["done"] and steps["Hodnoty"]["count"] == 1
-    assert not steps["Zdroje"]["done"] and "neúplnou citací" in steps["Zdroje"]["text"]
+    assert not answers.result(admin, key).answers["srovnani"]
 
 
 def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
@@ -100,7 +93,7 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     page = client.get(url + f"?ukazatel={key.pk}")
     assert page.status_code == 200
     text = page.content.decode()
-    assert "Klíčové ukazatele" in text and f'value="{key.pk}" selected' in text
+    assert "Hlavní výsledky" in text and f'value="{key.pk}" selected' in text
     assert 'data-citace="Novák J., Svoboda P. (2021). Jump height norms in floorball. J Sports Sci."' in text
     assert 'data-doi="10.1234/abcd"' in text
     assert "Uložit a platí" in text and "Uložit jako návrh" in text
@@ -170,8 +163,7 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     latest.refresh_from_db()
     assert latest.source_citation.startswith("Novák J. et al. (2021). Opravená") and \
         latest.note == "doplněno" and latest.mean == 32.0 and latest.status == Norm.Status.ACTIVE
-    steps = {s["title"]: s for s in client.get(reverse("norms_settings")).context["steps"]}
-    assert steps["Normy u klíčových ukazatelů"]["done"]
+    assert answers.result(User.objects.get(username="spravce"), key).answers["srovnani"]
 
     # vyřazení: laborant nic, bez důvodu nejde, s důvodem zůstane v historii
     metric_url = reverse("norm_metric", args=[key.pk])

@@ -84,11 +84,11 @@ def read(params, metrics: list) -> Inputs | None:
                   level=level if level in Subject.Level.values else "", mass=mass)
 
 
-def _stand_in(sport, inputs: Inputs, day):
+def stand_in(organization_id, sport, inputs: Inputs, day):
     """Smyšlený sportovec jen pro výběr normy a MDC – neuloží se a nemá identitu."""
     from apps.subjects.models import Sex, Subject
 
-    subject = Subject(organization_id=sport.organization_id, sport=sport,
+    subject = Subject(organization_id=organization_id, sport=sport,
                       sex=inputs.sex or Sex.OTHER, level=inputs.level,
                       birth_year=(day.year - inputs.age) if inputs.age is not None else None)
     subject._birth_date = None           # žádná identita – nic se nečte
@@ -108,59 +108,47 @@ def who(inputs: Inputs) -> str:
     return " · ".join(parts)
 
 
-def _row(metric, inputs: Inputs, subject, day, own=None) -> dict:
+def result_row(metric, inputs: Inputs, subject, day, own_org=None, *, norms=None,
+               qualifiers=None, protocol=None) -> dict:
     """
     Řádek výsledku jako ve zprávě (reports.results.protocol_results) pro zadanou hodnotu.
-    ``own`` = vlastní data pracoviště (ReferenceIndex) – jen v laboratoři, zvenku nikdy.
+    ``own_org`` = pracoviště, jehož vlastní data se srovnávají – jen v laboratoři, zvenku nikdy;
+    ``norms`` = už načtený NormIndex (víc zkoušek za sebou); ``qualifiers`` a ``protocol`` =
+    strana, režim, rychlost a test, když hodnoty platí jen pro ně.
     """
     from apps.analytics.charts import cz
-    from apps.analytics.services import NEED_PERCENTILES, NEED_SD, find_norm
-    from apps.reports.results import change_verdict, signed
+    from apps.analytics.services import NormIndex
+    from apps.reports.results import NO_COMPARISON, change_verdict, compare, signed
 
     from .thresholds import ThresholdIndex
 
     d = metric.decimals
     index = ThresholdIndex(metric_ids=[metric.pk])
-    mdc = index.mdc(metric, subject, day=day)
-    swc = index.swc(metric, subject, day=day)
-    row = {"key": (metric.pk, "", "", None, ""), "metric": metric, "value": inputs.value,
-           "value_txt": cz(inputs.value, d), "label": "", "mdc": mdc, "swc": swc,
-           "qualifiers": {"side": "", "mode": "", "speed": None, "segment": ""},
+    q = {"side": "", "mode": "", "speed": None, "segment": "", **(qualifiers or {})}
+    where = {"side": q["side"], "mode": q["mode"], "speed": q["speed"], "protocol": protocol}
+    mdc = index.mdc(metric, subject, day=day, **where)
+    swc = index.swc(metric, subject, day=day, **where)
+    row = {"key": (metric.pk, q["side"], q["mode"], q["speed"], q["segment"]), "metric": metric,
+           "value": inputs.value, "value_txt": cz(inputs.value, d), "label": "", "mdc": mdc,
+           "swc": swc, "qualifiers": q, "protocol": protocol,
            "previous_txt": "", "delta_txt": "", "verdict": "", "verdict_kind": "",
-           "norm": None, "norm_txt": "", "z_txt": "", "norm_pct": None, "pct_txt": "",
-           "own": None, "own_txt": "", "own_pos": ""}
+           "is_primary": True, **NO_COMPARISON}
     if inputs.previous is not None:
         delta = inputs.value - inputs.previous
         row["previous_txt"] = cz(inputs.previous, d)
         row["delta_txt"] = signed(round(inputs.value, d) - round(inputs.previous, d), d)
         row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc, swc)
-    norm = find_norm(metric, subject, need=NEED_SD, day=day, mass=inputs.mass)
-    if norm is not None:
-        row["norm"] = norm
-        row["norm_txt"] = f"{cz(norm.mean, d)} ± {cz(norm.sd, d)}"
-        row["z_txt"] = signed(norm.z_score(inputs.value), 1)
-    pct_norm = find_norm(metric, subject, need=NEED_PERCENTILES, day=day, mass=inputs.mass)
-    if pct_norm is not None and (position := pct_norm.percentile_position(inputs.value)):
-        row["norm_pct"] = pct_norm
-        row["pct_txt"] = position["text"]
-    if own is not None and (band := own.band_for(subject, metric, row["qualifiers"],
-                                                 day=day)) is not None:
-        row["own"] = band
-        row["own_txt"] = f"P25–P75 {band.range_txt}"
-        row["own_pos"] = band.position(inputs.value)["text"]
+    compare(row, subject, day, norms or NormIndex(own_data=own_org), protocol=protocol,
+            mass=inputs.mass)
     return row
 
 
-def _own_data(user):
-    """Vlastní data pracoviště pro zkoušku – jen v laboratoři (zvenku se měření nečtou)."""
+def own_data_org(user):
+    """Pracoviště s vlastními daty pro zkoušku – jen v laboratoři (zvenku se měření nečtou)."""
     from apps.core import entrance
 
     org = user.organization
-    if org is None or not org.reference_enabled or entrance.is_outer():
-        return None
-    from apps.analytics.reference import ReferenceIndex
-
-    return ReferenceIndex(org)
+    return org if org is not None and org.reference_enabled and not entrance.is_outer() else None
 
 
 def _indicator_for(sport, metric):
@@ -177,8 +165,8 @@ def evaluate(sport, inputs: Inputs, user) -> dict:
 
     day = timezone.localdate()
     metric = inputs.metric
-    subject = _stand_in(sport, inputs, day)
-    row = _row(metric, inputs, subject, day, own=_own_data(user))
+    subject = stand_in(sport.organization_id, sport, inputs, day)
+    row = result_row(metric, inputs, subject, day, own_org=own_data_org(user))
     unit = sport_profile._unit(metric)
 
     indicator = _indicator_for(sport, metric)
@@ -206,7 +194,7 @@ def evaluate(sport, inputs: Inputs, user) -> dict:
 
     return {"inputs": inputs, "who": who(inputs), "metric": metric,
             "value_txt": row["value_txt"] + unit, "position": position, "change": change,
-            "rules": _rules(sport, inputs, subject, row, day, user),
+            "rules": rules_for(sport, inputs, subject, row, day, user),
             "meaning": _meaning(sport, indicator, judged, subject, day)}
 
 
@@ -216,8 +204,11 @@ def _cz(value, metric, extra: int = 0) -> str:
 
 # --- pravidla ------------------------------------------------------------------------------------
 
-def _rules(sport, inputs: Inputs, subject, row, day, user) -> dict:
-    """Pravidla sportu na ukazatel: která by dala nález, a proč ostatní ne."""
+def rules_for(sport, inputs: Inputs, subject, row, day, user) -> dict:
+    """
+    Pravidla na ukazatel (obecná a pro ``sport``; bez sportu jen obecná): která by dala nález,
+    a proč ostatní ne.
+    """
     from django.db.models import Q
 
     from apps.analytics.services import NEED_SD, NormIndex, find_norm
@@ -228,14 +219,15 @@ def _rules(sport, inputs: Inputs, subject, row, day, user) -> dict:
     rules = (Rule.objects.filter(Q(organization__isnull=True) | Q(organization=user.organization))
              .filter(Q(applies_to_sport__isnull=True) | Q(applies_to_sport=sport))
              .filter(status__in=LIVE_RULES).order_by("-status", "name"))
-    entry = {"metric": metric, "value": inputs.value, "side": "", "mode": "", "speed": None,
-             "segment": "", "protocol": None, "date": day,
+    entry = {"metric": metric, "value": inputs.value, **row["qualifiers"],
+             "protocol": row.get("protocol"), "date": day,
              "mdc": row["mdc"].value if row["mdc"] is not None else None}
     previous = ({row["key"]: {"value": inputs.previous, "date": None}}
                 if inputs.previous is not None else {})
     context = engine.trial_context(day, subject, {row["key"]: entry}, previous)
     has_sd = find_norm(metric, subject, need=NEED_SD, day=day, norms=NormIndex(),
-                       mass=inputs.mass) is not None
+                       mass=inputs.mass, protocol=row.get("protocol"),
+                       **{k: row["qualifiers"][k] for k in ("side", "mode", "speed")}) is not None
 
     fired, quiet, other = [], [], 0
     for rule in rules:

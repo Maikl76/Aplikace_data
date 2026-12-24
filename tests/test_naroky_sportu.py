@@ -187,10 +187,11 @@ def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     assert "n = 8" in indicator["basis"]
     html = services.render_html(report)
     assert "pod úrovní skupiny pracoviště" in html and "data-vlastni-data" in html
-    # tabulka výsledků: srovnání s vlastními daty místo normy, norma se neuvádí ve zdrojích
+    # tabulka výsledků ukáže obě zvolená srovnání, vlastní data první; norma je i ve zdrojích
     cmj = next(r for b in services.report_context(report)["results"] for r in b["rows"]
                if r["metric"].code == "cmj_height")
-    assert cmj["own"].n == 8 and cmj["own_pos"] == "pod P25" and cmj["norm_ref"] is None
+    assert cmj["own"].n == 8 and cmj["own_pos"] == "pod P25" and cmj["norm_ref"] == 1
+    assert [c["kind"] for c in cmj["comparisons"]] == ["nasi", "norma"]
     # model dostane totéž co zpráva – i to, podle čeho se rozhodlo
     _, data = narrative.report_facts(report)
     assert data["profil_sportu"]["schopnosti"][0]["postaveni"] == "rezerva"

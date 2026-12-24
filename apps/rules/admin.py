@@ -21,7 +21,7 @@ class RuleAdmin(admin.ModelAdmin):
         ("Verze a rozhodnutí", {
             "fields": ("reason", "proposed_by_name", "decided_by_name", "decided_at",
                        "decision_reason", "replaced_by"),
-            "description": "Verze a stavy se mění v aplikaci (Metodika testování → Pravidla), "
+            "description": "Verze a stavy se mění v aplikaci (Metodika testování → Další nastavení → Pravidla), "
                            "kde se zapíše i kdo a proč.",
         }),
         ("Podmínka", {

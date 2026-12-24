@@ -1,11 +1,26 @@
 # Pravidla
 
 Pravidla jsou automatické hodnocení výsledků testovacího dne (Metodika
-testování → Pravidla). Každé pravidlo je podmínka – třeba „poměr IR/ER při
+testování → Další nastavení → Pravidla). Každé pravidlo je podmínka – třeba „poměr IR/ER při
 210 °/s je pod 1,0“. Když sedí, zpráva dostane **nález** (větu s čísly),
 **doporučení** a **citaci článku**, který práh dokládá. Je to jediné místo,
 kde ve zprávě vznikají hodnoticí věty s čísly; jazykový model je smí jen
 převyprávět.
+
+## Upozornění u výsledku
+
+Obyčejné upozornění se nastaví u produktu v otázce **Kdy má zpráva upozornit a co doporučit?**
+(`docs/metodika.md`): *Když je výška výskoku [menší než] [25] cm, napiš upozornění a doporuč …*
+Uložené **hned platí** (zapisuje ho metodik odpovědný za produkt) a je to obyčejné pravidlo – je
+v přehledu, má verze a historii. Navíc umí:
+
+- **horší než běžné rozmezí** místo čísla: hodnota je v horší čtvrtině srovnávací skupiny (podmínka
+  `z` s hranicí ± 0,6745 SD, stejná hranice jako věta „pod běžným rozmezím“ ve zprávě); potřebuje
+  normu s průměrem a SD;
+- **Bez upozornění** – vědomé rozhodnutí, že na výsledek zpráva neupozorňuje (`MetricDef.no_alert`);
+- hranici a doporučení z článku má předvyplněné.
+
+Kód: `apps/rules/simple.py`. Formulář pravidla níže je pro složitější podmínky a pro sport.
 
 ## Pravidlo jednou větou
 
@@ -32,8 +47,8 @@ Formulář pravidla je věta:
   strana a režim. Věta se přenese do prvního řádku; *Zpět na jednoduchou
   větu* jde, když je podmínka jedna hodnota ukazatele. Pravidlo, které větou
   napsat nejde, se otevře rovnou ve staviteli.
-- **Pravidlo z hranice v článku** – na stránce zařazeného článku je u každé
-  hranice z podkladů AI tlačítko *Vytvořit pravidlo*: věta se předvyplní
+- **Pravidlo z hranice v článku** – v Podrobnostech zařazeného článku je u každé
+  hranice z podkladů AI tlačítko *Vytvořit pravidlo* (rychleji *Použít* mezi nálezy): věta se předvyplní
   (ukazatel podle ukazatelů článku, porovnání, hodnota), text nálezu i s
   významem hranice (bez čísel), článek jako zdroj s větou z článku a důvod
   vzniku. Stranový rozdíl a změna se otevřou ve staviteli.
@@ -61,9 +76,9 @@ Uložené pravidlo má:
 5. **Zdroje** – zařazené články z knihovny (zpráva je u nálezu vždy cituje),
    nebo vlastní zkušenost jednou větou.
 
-Na stránce jsou kroky: platná pravidla → zápis (špatně zapsané pravidlo se
-přeskočí) → zdroje (článek, nebo vlastní zkušenost) → zkouška na datech (posledních 30 testovacích dnů; u dne,
-kde pravidlo nesedlo, aplikace řekne proč).
+V přehledu je u pravidla označené, když je špatně zapsané (přeskočí se), nemá zdroj nebo mu chybí MDC
+či norma. *Zkouška na datech* projde posledních 30 testovacích dnů; u dne, kde pravidlo nesedlo,
+aplikace řekne proč.
 
 ## Stavy a verze (historie jako u MDC)
 
@@ -254,9 +269,12 @@ jen čte), souhrn za období (nálezy znovu nepočítá) ani genetickou zprávu
 
 ## Kdo co nastavuje
 
-- Pravidlo pro sport: metodik toho sportu (oprávnění *nastavení sportů*, sport
-  v rozsahu účtu), nebo správce.
-- Pravidlo pro všechny sporty: správce nebo účet se všemi sporty.
+- **Metodik produktu** (oprávnění *nastavení testů*): pravidla na ukazatelích svých produktů –
+  obecná i pro sport, který má v rozsahu účtu. Pravidlo s dotazníkem, semaforem nebo genotypem
+  nestojí na ukazatelích jednoho produktu, to píše metodik sportu nebo správce.
+- **Metodik sportu** (oprávnění *nastavení sportů*): jakákoli pravidla pro své sporty; pravidlo pro
+  všechny sporty jen účet bez omezení na sporty.
+- Správce smí vše. Rozhoduje `apps/rules/rights.py`.
 - Ostatní pravidla jen čtou. Změny jsou v historii verzí i v auditu.
 
 ## Vzorová pravidla a přenos

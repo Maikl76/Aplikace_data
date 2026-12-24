@@ -1,7 +1,7 @@
 """
 MDC a SWC jednoho ukazatele – obecná hodnota a hodnoty pro skupiny sportovců.
 
-Metodika testování → MDC → ukazatel. Na jedné stránce:
+Metodika testování → Další nastavení → MDC → ukazatel. Na jedné stránce:
 
 - platné hodnoty (obecná a pro skupiny – sport či zaměření, pohlaví, věk,
   úroveň, strana, test) se zdrojem a s tím, kdo a kdy rozhodl;
@@ -15,8 +15,7 @@ pracuje pro své sporty (co doplní, platí pro jeho sport), správce a účet s
 všemi sporty pro obecnou hodnotu nebo pro vybraný sport.
 
 Rozhoduje vždy ten, kdo za oblast odpovídá: o hodnotě pro sport metodik toho
-sportu (jako u norem), o obecné hodnotě správce nebo metodik se všemi sporty
-odpovědný za produkt. Navrhnout smí každý s nastavením testů nebo sportů.
+sportu (jako u norem), o obecné hodnotě správce nebo metodik odpovědný za produkt. Navrhnout smí každý s nastavením testů nebo sportů.
 Pravidla jsou v apps.catalog.thresholds.
 """
 
@@ -96,13 +95,15 @@ def _sports(user):
     return thresholds.user_sports(user)
 
 
-def context_for(request) -> dict:
+def context_for(request, *, general: bool = False) -> dict:
     """
     Pro koho se v MDC pracuje: sport (metodik s výběrem sportů vždy svůj sport),
-    nebo obecné hodnoty (None) – správce a účet se všemi sporty, dokud sport nevybere.
+    nebo obecné hodnoty (None) – správce a metodik produktu, dokud sport nevybere.
+    ``general`` = stránka s obecnými hodnotami (MDC, normy); jinde se vybírá jen ze sportů.
     """
     sports = list(_sports(request.user))
-    restricted = thresholds.restricted_to_sports(request.user)
+    restricted = (thresholds.only_sports(request.user) if general
+                  else thresholds.restricted_to_sports(request.user))
     wanted = (request.POST.get("pro") if request.method == "POST" else None) \
         or request.GET.get("pro") or ""
     sport = next((s for s in sports if str(s.pk) == wanted), None)
@@ -127,8 +128,7 @@ def deciders(user, metric, sport) -> list[str]:
     responsibility = access.Responsibility(user.organization)
     if sport is not None:
         return responsibility.for_sport(sport.pk)
-    test_kind = set(responsibility.for_products(product_codes(metric)))
-    return [name for name in responsibility.all_sports if name in test_kind]
+    return responsibility.for_products(product_codes(metric))
 
 
 def product_codes(metric) -> list[str]:
@@ -293,7 +293,7 @@ def _rows(metric, kind):
 def mdc_metric(request, pk):
     metric = _metric(request, pk)
     user = request.user
-    context = context_for(request)
+    context = context_for(request, general=True)
     sport = context["sport"]
     may_propose = thresholds.may_propose(user)
     if request.method == "POST":
@@ -365,7 +365,7 @@ def mdc_metric(request, pk):
 
 def _not_yours(request, metric, sport, record_sport=None):
     who = (f"o hodnotě pro {record_sport.phrase} rozhoduje jeho metodik" if record_sport is not None
-           else "o obecné hodnotě rozhoduje správce nebo metodik se všemi sporty odpovědný za "
+           else "o obecné hodnotě rozhoduje správce nebo metodik odpovědný za "
                 "produkt")
     messages.error(request, f"Tady jen navrhujete – {who}.")
     return redirect(_url(metric, "navrhy", sport))
@@ -464,7 +464,7 @@ def _add(request, metric, sport):
         return redirect(_url(metric, sport=sport))
     record_audit(request, metric, record, "návrh")
     who = ("metodik tohoto sportu" if record.sport_id
-           else "správce nebo metodik se všemi sporty odpovědný za produkt")
+           else "správce nebo metodik odpovědný za produkt")
     messages.success(request, f"Návrh {record.get_kind_display()} {_cz(record.value)} pro "
                               f"„{record.scope_label}“ uložen – rozhodne {who}.")
     return redirect(_url(metric, "navrhy", sport))

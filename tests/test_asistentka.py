@@ -25,6 +25,7 @@ from apps.assistant.models import AssistantQuestion
 from apps.core import access
 from apps.core.middleware import section_rule
 from apps.core.models import Organization, Role, User
+from apps.evidence.models import Article
 from apps.genetics.models import GeneCard
 from apps.genetics.seed import seed_domains
 from apps.measurements.models import TestSession
@@ -78,7 +79,7 @@ def test_kazdy_krok_ma_vetu_proc(org):
             for step in section.steps(user):
                 assert todo.why(section.key, step["title"]), (section.key, step["title"])
                 seen += 1
-    assert seen > 25
+    assert seen > 15
 
 
 def test_co_ted_podle_role(org):
@@ -88,10 +89,10 @@ def test_co_ted_podle_role(org):
     assert "pracoviste" in groups and not {"metodika", "testy", "sporty"} & set(groups)
     items = groups["pracoviste"]["required"]
     assert items and all(i["why"] and i["url"] for i in items)
-    # normy, pravidla a genetiku má správce podrobně ve vlastních částech – ne dvakrát
+    # metodika je u správce jeden krok Produkty; genetiku má ve vlastní části – ne dvakrát
     shown = {i["title"] for i in items + groups["pracoviste"]["optional"]}
-    assert "Kolegové" in shown and not {"Normy a pravidla", "Genetika"} & shown
-    assert {"normy", "pravidla", "genetika"} <= set(groups)
+    assert {"Kolegové", "Produkty"} <= shown and "Genetika" not in shown
+    assert set(groups) <= {"dnes", "pracoviste", "genetika"} and "genetika" in groups
     assert data["pending"] == sum(len(g["required"]) for g in data["groups"])
     assert not data["read_only"]
 
@@ -101,11 +102,10 @@ def test_co_ted_podle_role(org):
 
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
     met = {g["key"]: g for g in todo.overview(metodik)["groups"]}
-    # metodik má dva postupy podle toho, za co odpovídá (metodik testu, metodik sportu)
-    assert {"testy", "sporty", "pravidla"} <= set(met) and "pracoviste" not in met
-    # krok, který nastavuje správce, metodik vidí bez tlačítka
-    blocked = [i for g in met.values() for i in g["required"] + g["optional"] if i["blocked"]]
-    assert blocked and all(not i["url"] for i in blocked)
+    # metodik: jeden další krok u svých produktů a články; stav pracoviště je pro správce
+    assert "metodika" in met and "pracoviste" not in met
+    assert [i["title"] for i in met["metodika"]["required"]] == ["Produkty"]
+    assert met["metodika"]["required"][0]["url"].startswith("/sporty/produkty/")
 
     vyzkumnik, _ = _user(org, Role.RESEARCHER, "vyzkumnik")
     assert todo.overview(vyzkumnik)["read_only"]
@@ -180,12 +180,12 @@ def test_panel_vyzkumnika_nic_nenastavuje(org):
 
 def test_pruvodci_podle_opravneni(org):
     admin, _ = _user(org, Role.ADMIN, "spravce")
-    assert [t["key"] for t in tours.for_user(admin)] == ["pracoviste", "den", "pravidlo",
-                                                         "karta", "import"]
+    assert [t["key"] for t in tours.for_user(admin)] == [
+        "pracoviste", "produkt", "clanek", "den", "pravidlo", "karta", "import"]
     laborant, _ = _user(org, Role.LAB, "laborant")
     assert [t["key"] for t in tours.for_user(laborant)] == ["den", "import"]
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
-    assert [t["key"] for t in tours.for_user(metodik)] == ["pravidlo"]
+    assert [t["key"] for t in tours.for_user(metodik)] == ["produkt", "clanek", "pravidlo"]
     vyzkumnik, _ = _user(org, Role.RESEARCHER, "vyzkumnik")
     assert tours.for_user(vyzkumnik) == []
 
@@ -460,6 +460,8 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
                                severity=Severity.LOW, finding_template="Výskok je nízký.",
                                condition={"metric": "cmj_m", "op": "<", "value": 20})
     card = _card(_variant(org), texts=False)                        # chybějící texty = úkoly revize
+    article = Article.objects.create(title="Studie skoku", status="approved", ai_podklady={
+        "spolehlivost": [{"velicina": "x", "statistika": "MDC", "hodnota": 2, "citace": "MDC 2."}]})
     urls = {
         tours.SUBJECT: reverse("subject_detail", args=[den["subject"].pk]),
         tours.SESSION: reverse("session_detail", args=[session.pk]),
@@ -470,19 +472,24 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
         tours.CARD_STEP: reverse("genetics_card_step", args=[card.pk, "gen"]),
         tours.TASK: reverse("genetics_review_task", args=[card.pk]),
         tours.SUMMARY: reverse("genetics_review_summary", args=[card.pk]),
+        tours.PRODUCT: tours.example(admin, "produkt"),
+        tours.RESULT: tours.example(admin, "vysledek"),
+        tours.FINDINGS: reverse("article_findings", args=[article.pk]),
     }
+    assert urls[tours.PRODUCT] == reverse("product_detail", args=["force_plate"])
+    assert urls[tours.RESULT].startswith(reverse("result_setup", args=[den["cmj_m"].pk]) + "?otazka=popis")
     for path, url in urls.items():
-        assert re.search(path, url), (path, url)
+        assert re.search(path, url.partition("?")[0]), (path, url)
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 44
+    assert len(steps) == 55
     assert _pages(client, steps, urls) == len(steps) - 2            # bez dvou kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),
                        ("pravidlo", tours.RULE), ("karta", tours.CARD), ("revize", tours.TASK),
                        ("krok-karty", tours.CARD_STEP), ("souhrn", tours.SUMMARY),
-                       ("sportovec", tours.SUBJECT)):
+                       ("sportovec", tours.SUBJECT), ("clanek", tours.FINDINGS)):
         assert tours.example(admin, kind) == urls[path], kind
     # i cíle „otevřít a ukázat“ z odpovědí a z „Co teď“
     for key, target in targets.for_user(admin).items():

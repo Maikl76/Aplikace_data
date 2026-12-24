@@ -1,5 +1,5 @@
 """
-Tréninkové zóny u testu (Metodika testování → Testy → test → Tréninkové zóny).
+Tréninkové zóny u testu (Metodika testování → Další nastavení → Testy → test → Tréninkové zóny).
 
 Metodik testu zapne zóny a vybere: zatížení (výkon na kole a veslařském trenažéru, rychlost
 na běžeckém pásu), z jakých prahů se zóny počítají, metody laktátových prahů a tabulku zón.

@@ -5,10 +5,7 @@
 {% include "catalog/_tabs.html" with tab="odpovednosti" %}
 <div class="mb-4">
   <h1 class="text-2xl font-semibold">Kdo za co odpovídá</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Metodiku testování nastavují dvě odpovědnosti, každá v pevném pořadí – další krok stojí na předchozím.
-    <strong>Metodik testu</strong> odpovídá za produkty: produkt (co klient absolvuje a dostane) → testy → ukazatele → MDC → popisy pro klienta.
-    <strong>Metodik sportu</strong> odpovídá za sporty a zaměření: zaměření → baterie (vybírá hotové testy) → nároky sportu → postavení → MDC pro sport → pravidla a poznatky.
-    Správce smí všechno a určuje, kdo za co odpovídá; za co nikdo neodpovídá, nastavuje jen on.</p>
+  <p class="text-sm text-muted mt-1 max-w-3xl"><strong>Metodik produktu</strong> rozhoduje o všem, co zpráva o výsledcích produktu řekne. <strong>Metodik sportu</strong> upřesňuje, co se pro jeho sport liší. Správce smí všechno a určuje, kdo za co odpovídá; za co nikdo neodpovídá, nastavuje jen on.</p>
 </div>
 
 <section class="card p-4 mb-4" data-vy>
@@ -33,11 +30,10 @@
 
 <section class="card mb-4" data-odpovednost="produkty">
   <div class="p-4 pb-3">
-    <h2 class="card-title">Produkty – metodik testu</h2>
-    {% include "catalog/_lane_chips.html" with steps=test_steps label="Postup metodika testu" %}
+    <h2 class="card-title">Produkty</h2>
   </div>
   <div class="od-tabulka">
-    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Produkt</span><span>Odpovídá</span><span>Stav</span><span>Co chybí</span></div>
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Produkt</span><span>Odpovídá</span><span>Stav</span><span>Co je na řadě</span></div>
     {% for r in data.kinds %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný produkt teď neodpovídáte.{% else %}Zatím žádný produkt – založíte ho v <a class="link" href="{% url 'products' %}">Produktech</a>.{% endif %}</p>{% endfor %}
   </div>
 </section>
@@ -45,11 +41,10 @@
 {% if moduly.sporty %}
 <section class="card mb-4" data-odpovednost="sporty">
   <div class="p-4 pb-3">
-    <h2 class="card-title">Sporty a zaměření – metodik sportu</h2>
-    {% include "catalog/_lane_chips.html" with steps=sport_steps label="Postup metodika sportu" %}
+    <h2 class="card-title">Sporty a zaměření</h2>
   </div>
   <div class="od-tabulka">
-    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Sport</span><span>Odpovídá</span><span>Stav</span><span>Co chybí</span></div>
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Sport</span><span>Odpovídá</span><span>Stav</span><span>Co je na řadě</span></div>
     {% for r in data.sports %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný sport teď neodpovídáte.{% else %}Zatím žádný sport ani zaměření – založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.{% endif %}</p>{% endfor %}
   </div>
 </section>
@@ -62,7 +57,7 @@
     <p class="text-xs text-muted mt-1">Garant ručí za texty genových karet a schvaluje je i souvislosti s genotypem; karty upravují určení metodici.</p>
   </div>
   <div class="od-tabulka">
-    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Oblast</span><span>Garant</span><span>Stav</span><span>Co chybí</span></div>
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Oblast</span><span>Garant</span><span>Stav</span><span>Co je na řadě</span></div>
     {% for r in data.domains %}{% include "catalog/_responsibility_row.html" with who_label="Garant" %}{% endfor %}
   </div>
 </section>
@@ -73,7 +68,7 @@
   <div class="p-4 pb-3"><h2 class="card-title">Knihovna článků</h2>
     <p class="text-xs text-muted mt-1">Do zpráv, pravidel a poznatků jdou jen zařazené články; zařazuje je, kdo smí knihovnu upravovat (a správce).</p></div>
   <div class="od-tabulka">
-    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Knihovna</span><span>Upravují</span><span>Stav</span><span>Co chybí</span></div>
+    <div class="od-radek od-hlavicka" aria-hidden="true"><span>Knihovna</span><span>Upravují</span><span>Stav</span><span>Co je na řadě</span></div>
     {% include "catalog/_responsibility_row.html" with r=data.library who_label="Upravují" %}
   </div>
 </section>

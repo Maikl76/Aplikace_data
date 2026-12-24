@@ -1,13 +1,63 @@
 # Vědecké články ve zprávách
 
-Knihovna článků je v aplikaci v menu **Články** (spravuje ji
-správce; ostatní ji vidí jen ke čtení). Do zprávy ani k jazykovému modelu
-se nedostane nic, co člověk nezařadil.
+Knihovna článků je v aplikaci v menu **Články** (upravuje ji správce
+a metodik s oprávněním *články*; ostatní ji čtou). Do zprávy ani k jazykovému
+modelu se nedostane nic, co člověk nepotvrdil.
+
+## Ve třech krocích
+
+1. **Nahrát PDF**, nebo vložit DOI či odkaz na PubMed – přímo na stránce Články. Údaje doplní
+   aplikace a článek se rovnou otevře. Z PDF se přečte celý článek, podle DOI jen abstrakt.
+2. **Co jsme v článku našli** (`/clanky/<pk>/nalezy/`) – u každého nálezu *Použít*, *Upravit*, nebo
+   *Nepoužít*; *Použít vše* najednou. Co aplikace nenašla, doplní člověk.
+3. **Hotovo** – stránka ukáže, kolik vět teď zpráva u výsledků umí, a nabídne *Doplnit zbytek*
+   (otázka u výsledku, která ještě chybí; `docs/metodika.md`).
+
+Přečtené články, které na někoho čekají, jsou na stránce Články nahoře (*Čeká na vás*).
+
+## Co jsme v článku našli
+
+Nálezy jsou čísla a zjištění, která AI z článku vypsala s doslovnou větou a aplikace větu v textu
+ověřila (`Article.ai_podklady`). Každý odpovídá na jednu ze čtyř otázek u výsledku:
+
+| Nález | Otázka | Co z něj po *Použít* vznikne |
+|---|---|---|
+| hodnoty skupiny (průměr ± SD, percentily) | Je to hodně, nebo málo? | norma |
+| chyba měření (MDC, nebo spočítaná ze SEM, typické chyby, ICC a SD) | Je změna skutečná? | MDC |
+| hranice (pod 25 cm častější zranění) | Kdy má zpráva upozornit? | pravidlo s článkem jako zdrojem |
+| co funguje v tréninku | Co doporučit | věta doporučení u upozornění výsledku |
+| proč na tom záleží | Co to číslo znamená? | věta v popisu pro klienta |
+
+- **Použít** hned platí, když za výsledek odpovídá ten, kdo klikl (`docs/odpovednosti.md`) – u záznamu
+  je kdo, kdy a věta článku. Od ostatních je to **návrh**; u nálezu je napsané, kdo rozhodne,
+  a odpovědný metodik ho přijme u článku nebo u výsledku.
+- **Vrátit** záznam vyřadí a znovu platí, co platilo předtím; historie zůstane. **Upravit** změní
+  výsledek, skupinu, čísla nebo větu; u hodnot z článku o jednom sportu i to, že mají platit pro
+  všechny.
+- **Kterého výsledku se nález týká**, aplikace pozná podle názvu (nejdřív ukazatele článku, pak
+  hlavní výsledky). Když ne, zeptá se. Hodnoty v jiné jednotce přepočte; když převod nezná, nebo když
+  chybí rozptyl, napíše proč nález použít nejde.
+- **Doplnit vlastní informaci:** hodnoty skupiny, chyba měření, hranice, doporučení, věta pro klienta,
+  nebo poznámka k článku jen pro laboratoř. Větu z článku aplikace v textu vyhledá a řekne, když tam
+  není. Vlastní informace se používá stejně jako nález a jde *Odebrat*.
+- **Nové zpracování** článku rozhodnutí neztratí: klíčem nálezu je otisk jeho obsahu
+  (`Article.nalezy`, přenáší se s katalogem).
+- Použitý článek se zařadí do knihovny a naváže na výsledek; co AI vypsala o článku (hlavní zjištění,
+  populace…), se doplní do prázdných polí.
+
+Dole na stránce je zbytek, který se do vět o výsledku nehodí: hodnoty odečtené z grafu, *O metodice
+testu* (zdůvodnění), *Výsledky, které u nás nejsou* a nové přečtení článku. Údaje, populaci, témata
+a štítky má odkaz **Podrobnosti článku** (`/clanky/<pk>/`).
+
+Kód: `apps/evidence/findings.py`, `apps/evidence/finding_views.py`, šablony
+`templates/evidence/findings.html`, `_finding.html`, `_finding_fields.html`, `findings_done.html`;
+testy `tests/test_clanky_nalezy.py`.
 
 ## Jak se článek dostane do zprávy
 
 | Cesta | Kdy | Ve zprávě |
 |---|---|---|
+| **Nález** | metodik ho u článku nebo u výsledku použil | srovnání, posouzení změny, upozornění nebo doporučení u výsledku |
 | **Pravidlo** | pravidlo, ke kterému je článek připojený, u měření našlo nález | v citovaných zdrojích vždy |
 | **Téma** | článek se vztahuje k ukazateli nebo testu, který se u sportovce měřil | jen když na něj souhrn nebo komentář odkazuje číslem [n] |
 | **Poznatek** | z článku je schválený poznatek pro schopnost, kterou sport sportovce vyžaduje | jako věta v části *Co to znamená pro váš sport* (proč na schopnosti záleží, směr tréninku) – viz [naroky-sportu.md](naroky-sportu.md) |
@@ -46,7 +96,8 @@ populace to uvést.
 
 ## Hledání a filtry
 
-Nad seznamem článků je panel filtrů:
+Pole nad knihovnou hledá hned, ostatní filtry jsou pod odkazem *Filtry*. U článku je vidět, u kterého
+výsledku se použil a kolik věcí čeká na rozhodnutí.
 
 - **Hledat** – název, autoři, časopis, DOI/PMID, text hlavního zjištění,
   štítky,
@@ -72,23 +123,24 @@ stejného sportu dostane takový článek k tématu přednostně.
 
 ## Přidání článku
 
-1. **Přidat článek** → vložte DOI, PMID nebo odkaz na PubMed / doi.org →
-   **Doplnit údaje**. Název, autoři, časopis, rok, abstrakt a návrh úrovně
+Obvyklá cesta je nahoře na stránce Články: *Nahrát PDF*, nebo DOI a *Přidat*
+(`article_from_pdf`, `article_from_doi`). Formulář *Zapsat článek ručně* je pro články, které
+nejsou v PubMedu ani v PDF, a pro ruční doplnění:
+
+1. Vložte DOI, PMID nebo odkaz na PubMed / doi.org → **Doplnit údaje**. Název, autoři, časopis, rok, abstrakt a návrh úrovně
    evidence (podle typu publikace) se stáhnou z PubMedu; článek, který
    v PubMedu není, se dohledá v Crossrefu. Odchází jen DOI/PMID.
-   Článek bez DOI (sborník, starší nebo český časopis) přidáte z PDF –
-   **Nahrát PDF** (níže).
+   Článek bez DOI (sborník, starší nebo český časopis) přidáte z PDF (níže).
 2. Doplňte **hlavní zjištění**, **omezení** a **populaci** – nebo je nechte
    navrhnout AI (*Uložit a zpracovat pomocí AI*, níže).
 3. V části **Kdy se článek použije** zaškrtněte ukazatele a testy (témata),
    případně pravidla – AI je navrhne v témže kroku.
-4. Uložte a v seznamu **Zařaďte**. Zařazený článek bez hlavního zjištění
+4. Uložte – otevře se *Co jsme v článku našli*. Zařazený článek bez hlavního zjištění
    aplikace ohlásí – model by znal jen jeho název.
 
 ### Článek bez DOI – z PDF
 
-Na stránce *Přidat článek* je pod hledáním podle DOI **Nahrát PDF a
-zpracovat pomocí AI** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
+Na stránce Články **Nahrát PDF** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
 
 - **DOI v PDF.** Většina časopisů ho tiskne na první stranu, často je
   i v metadatech souboru. Aplikace ho najde sama a údaje stáhne z PubMedu
@@ -99,8 +151,8 @@ zpracovat pomocí AI** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
 - **Bez DOI** (nebo bez internetu) vypíše **název, autory, zdroj a rok**
   AI při zpracování článku. Aplikace pak ověří, že v textu první strany
   doslova stojí; co nenajde, vypíše: *V textu první strany jsem nenašel:
-  rok – ověřte podle článku.* Údaje jsou předvyplněné ve formuláři
-  a **platí až po uložení**. Do té doby má článek prozatímní název
+  rok – ověřte podle článku.* Údaje jsou předvyplněné v Podrobnostech článku
+  a **platí až po uložení** nebo po prvním *Použít*. Do té doby má článek prozatímní název
   *Článek z PDF: jméno souboru*.
 - **Abstrakt** se vezme přímo z textu za nadpisem *Abstract* (*Abstrakt*,
   *Summary*, *Souhrn*) – bez AI. Když článek nadpis nemá, vypíše abstrakt
@@ -117,8 +169,9 @@ zpracovat pomocí AI** (`article_from_pdf`, `apps/evidence/pdf_article.py`).
 
 ### Zpracování pomocí AI (jedno tlačítko)
 
-V kroku *Co z článku dostane jazykový model* je **Uložit a zpracovat pomocí
-AI** (`apps/evidence/ai_draft.py`). Model článek zpracuje na pozadí ve
+Spustí se samo po nahrání PDF nebo přidání podle DOI; znovu ho spustí *Přečíst článek* dole na
+stránce nálezů, nebo **Uložit a zpracovat pomocí AI** v Podrobnostech článku
+(`apps/evidence/ai_draft.py`). Model článek zpracuje na pozadí ve
 **dvou krocích** a celý text článku dostane jen jednou:
 
 1. **Čtení článku** – z celého textu: hlavní zjištění, omezení, úroveň
@@ -151,7 +204,8 @@ výsledek kroku 1 zůstane a stránka napíše proč.
   aplikace napíše, kolik tokenů má a na kolik kontext zvýšit. Zaškrtnutím
   *jen z abstraktu* jde článek zpracovat i s menším kontextem (bez omezení
   z textu článku). Krok 2 je krátký – celý článek už nedostává.
-- **Návrh platí až po uložení.** Do té doby je jen předvyplněný ve
+- **Návrh platí až po uložení** (nebo po *Použít* a *Hotovo* na stránce nálezů – tehdy se doplní
+  do prázdných polí). Do té doby je jen předvyplněný ve
   formuláři a zprávy pracují s původním textem. *Zahodit návrh* vrátí
   původní text. Navržené ukazatele, testy a pravidla jsou zaškrtnuté
   **k dosavadnímu výběru** (nic se neodškrtne) se značkou *AI* a jednou
@@ -222,8 +276,9 @@ tabulky.
 
 ### Ukazatele, které v katalogu nejsou
 
-Když článek měří něco, co pracoviště v katalogu nemá, ukáže krok *Kdy se
-článek použije* rámeček **V článku jsou ukazatele, které v katalogu nejsou**:
+Když článek měří něco, co pracoviště v katalogu nemá, je to na stránce nálezů dole v části
+**Výsledky, které u nás nejsou** (*Přidat k testu*) a v Podrobnostech článku v rámečku
+**V článku jsou ukazatele, které v katalogu nejsou**:
 název, jednotka, čím se měří, produkt, zda je lepší vyšší nebo nižší
 hodnota a věta z článku. Model navíc upozorní, když veličina možná odpovídá
 ukazateli, který v katalogu už je (*Možná odpovídá ukazateli …*), aby
@@ -231,7 +286,7 @@ nevznikla dvojice; veličinu se stejným názvem jako ukazatel v katalogu
 aplikace nenabídne vůbec.
 
 - **Doplnit do katalogu** otevře formulář testu: u nového testu s
-  předvyplněným názvem, produktem a řádkem nové metriky, u testu, který
+  předvyplněným názvem, produktem a řádkem nového ukazatele, u testu, který
   už v katalogu je, s řádkem přidaným na konec. Ukazatel v aplikaci vždy
   patří k testu – proto formulář testu, ne samostatný ukazatel.
 - Po uložení testu se článek na nový ukazatel a test **naváže sám**
@@ -246,8 +301,9 @@ aplikace nenabídne vůbec.
 
 **Pravidlo** dá ve zprávě nález a doporučení, když hodnota sportovce překročí
 hranici z článku. **Poznatek** je věta pro sportovce a trenéra – proč na
-schopnosti ve sportu záleží a jaký směr tréninku pomáhá. Obojí jde do zpráv
-až po schválení metodikem sportu nebo správcem.
+schopnosti ve sportu záleží a jaký směr tréninku pomáhá. Hranici použijete rychleji přímo mezi
+nálezy (*Použít*); část **Pravidla a poznatky z článku** v Podrobnostech článku je pro návrhy, které
+AI připraví hromadně a které se schvalují zvlášť, a pro poznatky pro sport.
 
 - **Podklady.** Při *Uložit a zpracovat pomocí AI* vypíše AI z celého textu
   článku (krok 1) i **hranice pro rozhodnutí** (veličina, hranice, co
@@ -289,17 +345,17 @@ který k podkladům připsala AI, citovat nejde (`citovatelne` v
 
 ### Normy z článku
 
-Referenční hodnoty jsou na stránce článku v části **Normy z článku** jako
-předvyplněné návrhy normy (ukazatel, podmínky platnosti, průměr ± SD nebo
-percentily). Zkontrolujete a dáte *Navrhnout normu* – návrh jde do Norem
-ke schválení. Hodnoty, které článek ukazuje jen v grafu, odečtete klikáním
-(*Odečíst z grafu*); taková norma je označená jako přibližná. Podrobně
+Hodnoty skupin jsou mezi nálezy – *Použít* z nich udělá normu. Podrobnější formulář (úroveň,
+hmotnost, percentily, test) je v Podrobnostech článku v části **Normy z článku** (*Navrhnout normu*).
+Hodnoty, které článek ukazuje jen v grafu, odečtete klikáním (*Odečíst hodnoty z grafu*); čekají pak
+u článku na *Použít* a jsou označené jako přibližné. Podrobně
 v `docs/normy.md` (Normy z článku).
 
 ### Zdůvodnění metodiky
 
-Článek může doložit, proč laboratoř test používá a jak ho provádí. Stránka
-článku má část **Zdůvodnění metodiky** se třemi otázkami o testu:
+Článek může doložit, proč laboratoř test používá a jak ho provádí. Na stránce nálezů je to dole
+v části **O metodice testu** (*Uložit k testu*), v Podrobnostech článku v části **Zdůvodnění
+metodiky** se třemi otázkami o testu:
 
 - **Proč tento test** – co test měří a proč na tom záleží (platnost,
   souvislost s výkonem nebo se zraněním);
@@ -317,7 +373,7 @@ nenajde, napíše to).
 
 Kdo o testu rozhoduje (správce, metodik odpovědný za produkt), uloží
 zdůvodnění rovnou platné. Od ostatních je to návrh: odpovědný metodik ho
-schválí na stránce článku nebo u testu (Metodika testování → Testy → test,
+schválí na stránce článku nebo u testu (Metodika testování → Další nastavení → Testy → test,
 část *Zdůvodnění z článků*) a vidí ho i v *Kdo za co odpovídá*. Platné
 zdůvodnění jde vyřadit (a vrátit). U testu jsou platná zdůvodnění po třech
 otázkách s odkazem na článek. Do zpráv pro klienty nejde – je to podklad
@@ -358,7 +414,7 @@ nejsou (starší časopisy, disertace), z PDF – bez dohadovaných DOI.
   z literatury* u norem a MDC daného ukazatele.
 - K tenisovým článkům je připravený i **návrh nároků sportu a poznatků**
   (`katalog/naroky/tenis.json`, 8 schopností a 12 poznatků s doslovnou větou
-  z abstraktu). Načte se tlačítkem v *Metodika testování → Nároky sportu →
+  z abstraktu). Načte se tlačítkem v *Metodika testování → Další nastavení → Nároky sportu →
   Tenis* jako návrh ke schválení – viz [naroky-sportu.md](naroky-sportu.md).
 - Hlavní zjištění a omezení balík nevyplňuje – doplní je kurátor, nebo
   návrh AI v kroku 3 knihovny. PDF článků v repozitáři nejsou (licence); pro

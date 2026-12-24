@@ -37,9 +37,10 @@ from apps.evidence.models import Article
 from apps.measurements.models import Mode, Side, TestSession
 from apps.subjects.models import Sport
 
-from . import engine, souvislosti, versions
+from . import engine, rights, souvislosti, versions
 from .engine import KINDS, OPERATORS, RuleError, validate_condition, validate_template
 from .models import Rule, RuleArticle, Severity
+from .simple import FINDING_WORDS, OPERATOR_WORDS, default_finding, default_name, free_code
 from .steps import (
     _cz,
     _shared,
@@ -48,7 +49,6 @@ from .steps import (
     metric_codes,
     panel_variants,
     rule_status,
-    rule_steps,
     unit_text,
 )
 
@@ -80,15 +80,6 @@ MAX_WINDOW = 365
 
 # Jednoduchá věta (výchozí podoba formuláře) a stavitel (složitější podmínka).
 SENTENCE, BUILDER = "veta", "stavitel"
-# operátor slovy ve větě „Když … [je menší než] …“
-OPERATOR_WORDS = {"<": "je menší než", "<=": "je nejvýš", ">": "je větší než",
-                  ">=": "je aspoň", "==": "je rovno", "!=": "není rovno"}
-# výchozí text nálezu („Výška výskoku 28,5 cm je pod hranicí 30 cm.“) a název pravidla
-FINDING_WORDS = {"<": "je pod hranicí", "<=": "je na hranici nebo pod ní",
-                 ">": "je nad hranicí", ">=": "je na hranici nebo nad ní",
-                 "==": "je rovno hranici", "!=": "se liší od hranice"}
-NAME_WORDS = {"<": "pod", "<=": "nejvýš", ">": "nad", ">=": "aspoň", "==": "rovno",
-              "!=": "jiné než"}
 SOURCE_ARTICLE, SOURCE_EXPERIENCE = "clanek", "zkusenost"
 SENTENCE_ERRORS = {
     "Podmínka 1: vyberte ukazatel.": "Ve větě vyberte ukazatel.",
@@ -166,12 +157,12 @@ def rule_list(request):
     # filtr přehledu: pravidla napříč metodikami (souvislosti), nebo jen s genotypem
     shown_filter = request.GET.get("druh", "")
     shown_filter = shown_filter if shown_filter in FILTERS else ""
-    can_edit = setup.can_edit_sports(user)
+    can_edit, can_ai = rights.may_write(user), setup.can_edit_sports(user)
     from apps.genetics.services import may_view_genotypes
 
     sees_genetics = may_view_genotypes(user)
     for r in status["rules"]:
-        r.editable = can_edit and access.sport_allowed(user, r.applies_to_sport_id)
+        r.editable = rights.may_edit_rule(user, r)
         # počet nálezů pravidla s genotypem jen s přístupem ke genetice (prozradil by genotypy)
         r.count_hidden = r.genetic and not sees_genetics
     # návrhy AI čekají ve vlastní frontě; v tabulce jsou pravidla, o kterých už se rozhodlo
@@ -195,15 +186,15 @@ def rule_list(request):
     return render(request, "rules/list.html", {
         "rules": decided, "filter": shown_filter, "filter_label": FILTERS.get(shown_filter, ""),
         "filter_counts": counts,
-        "steps": rule_steps(user, status), "proposals": proposals, "rejected": rejected,
-        "can_edit": can_edit, "active": len(status["active"]),
+        "proposals": proposals, "rejected": rejected,
+        "can_edit": can_edit, "can_ai": can_ai, "active": len(status["active"]),
         "restricted": access.scope(user) is not None,
         "ai_available": ai.available(), "ai_reason": "" if ai.available() else ai.unavailable_reason(),
         "runs": runs, "running": [r for r in runs if r.status == "bezi" and not r.stalled],
-        "ai_metrics": _ai_metrics(user) if can_edit else [],
-        "ai_sports": list(Sport.objects.for_user(user).order_by("name")) if can_edit else [],
+        "ai_metrics": _ai_metrics(user) if can_ai else [],
+        "ai_sports": list(Sport.objects.for_user(user).order_by("name")) if can_ai else [],
         "general_allowed": access.sport_allowed(user, None),
-        "model_choices": _model_choices() if can_edit and ai.available() else [],
+        "model_choices": _model_choices() if can_ai and ai.available() else [],
     })
 
 
@@ -291,11 +282,10 @@ def rule_ai_state(request, pk):
 def rule_ai_decide(request, pk):
     """Návrh AI: schválit (zapne s důvodem), nebo odmítnout (zůstane v historii)."""
     user = request.user
-    if not setup.can_edit_sports(user):
-        return _denied(request, "Návrhy schvaluje správce nebo metodik sportu.")
     rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk)
-    if not access.sport_allowed(user, rule.applies_to_sport_id):
-        return _denied(request, "Tenhle návrh schvaluje metodik jeho sportu nebo správce.")
+    if not rights.may_edit_rule(user, rule):
+        return _denied(request, "Tenhle návrh schvaluje metodik produktu, metodik jeho sportu "
+                                "nebo správce.")
     action, reason = request.POST.get("akce"), request.POST.get("duvod", "").strip()
     back = reverse("rules_settings") + "#navrhy-ai"
     try:
@@ -528,28 +518,6 @@ def _form_data(rule, post=None) -> dict:
     return data
 
 
-def default_finding(condition: dict, metrics: dict) -> str:
-    """
-    Text nálezu, když ho metodik nenapíše: „{metric} {value_txt} cm je pod hranicí
-    {threshold_txt} cm.“ – jen u věty (jedna hodnota ukazatele), jinak prázdný.
-    """
-    metric = metrics.get(condition.get("metric")) if "metric" in condition else None
-    op = condition.get("op")
-    if metric is None or op not in FINDING_WORDS:
-        return ""
-    unit = f" {unit_text(metric)}" if unit_text(metric) else ""
-    return f"{{metric}} {{value_txt}}{unit} {FINDING_WORDS[op]} {{threshold_txt}}{unit}."
-
-
-def default_name(condition: dict, metrics: dict) -> str:
-    """Název z podmínky: „Výška výskoku pod 30 cm“; složená podmínka slovy (zkrácená)."""
-    metric = metrics.get(condition.get("metric")) if "metric" in condition else None
-    if metric is not None and condition.get("op") in NAME_WORDS:
-        unit = f" {unit_text(metric)}" if unit_text(metric) else ""
-        return f"{metric.name} {NAME_WORDS[condition['op']]} {_cz(condition.get('value'))}{unit}"
-    return describe(condition, metrics)[:200]
-
-
 THRESHOLD_KINDS = {"asymetrie": "asymmetry", "zmena": "change"}
 
 
@@ -591,16 +559,6 @@ def from_threshold(article, index: int, metrics: dict) -> dict | None:
     return data
 
 
-def _free_code(user, code: str) -> str:
-    """Kód odvozený z názvu, který ještě není: pod_30, pod_30_2, pod_30_3…"""
-    if not Rule.objects.filter(_shared(user), code=code).exists():
-        return code
-    n = 2
-    while Rule.objects.filter(_shared(user), code=f"{code[:60]}_{n}").exists():
-        n += 1
-    return f"{code[:60]}_{n}"
-
-
 def _parse(data: dict, rule, metrics: dict, sports, user,
            variants: dict | None = None) -> tuple[dict, list[str]]:
     errors = []
@@ -637,7 +595,7 @@ def _parse(data: dict, rule, metrics: dict, sports, user,
             if name:
                 errors.append("Kód pravidla nejde odvodit – napište ho (např. pomer_ir_er).")
         elif not typed:
-            code = _free_code(user, code)
+            code = free_code(user.organization, name)
         elif Rule.objects.filter(_shared(user), code=code).exists():
             errors.append(f"Pravidlo s kódem „{code}“ už existuje – zvolte jiný kód.")
     else:
@@ -749,8 +707,8 @@ def _decide(request, rule):
 @login_required
 def rule_edit(request, pk=None):
     user = request.user
-    if not setup.can_edit_sports(user):
-        return _denied(request, "Pravidla zapisuje správce nebo metodik sportu.")
+    if not rights.may_write(user):
+        return _denied(request, "Pravidla zapisuje metodik produktu, metodik sportu nebo správce.")
     rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk) if pk else None
     back_article = _back_article(request)
     if rule is not None and not rule.is_current:
@@ -758,9 +716,9 @@ def rule_edit(request, pk=None):
         messages.info(request, f"Verze {rule.version} je starší a nahrazená – otevírá se aktuální "
                                f"verze {latest.version}; starší najdete v historii.")
         return redirect(_rule_url(latest, back_article, "historie"))
-    if rule is not None and not access.sport_allowed(user, rule.applies_to_sport_id):
-        return _denied(request, "Tohle pravidlo upravuje správce nebo metodik jeho sportu – "
-                                "váš rozsah ho nezahrnuje.")
+    if rule is not None and not rights.may_edit_rule(user, rule):
+        return _denied(request, "Tohle pravidlo upravuje metodik produktu, metodik jeho sportu "
+                                "nebo správce – váš rozsah ho nezahrnuje.")
     if rule is not None and request.method == "POST" and \
             request.POST.get("akce") in ("zapnout", "vyradit", "odmitnout"):
         return _decide(request, rule)
@@ -770,9 +728,11 @@ def rule_edit(request, pk=None):
     if request.method == "POST":
         data = _form_data(None, request.POST)
         values, errors = _parse(data, rule, metrics, sports, user, variants)
-        if not errors and not access.sport_allowed(
-                user, values["applies_to_sport"].pk if values.get("applies_to_sport") else None):
-            errors.append("Vyberte sport ze svého rozsahu – pravidlo napříč sporty zapisuje správce.")
+        if not errors and not rights.may_edit(
+                user, values["condition"],
+                values["applies_to_sport"].pk if values.get("applies_to_sport") else None):
+            errors.append("Vyberte sport ze svého rozsahu – pravidlo napříč sporty zapisuje "
+                          "metodik produktu, ve kterém se ukazatel měří, nebo správce.")
         if not errors:
             created, bumped, links = rule is None, False, None
             try:
@@ -821,7 +781,9 @@ def rule_edit(request, pk=None):
     for version in history:
         version.condition_text = describe(version.condition, metrics)
     return render(request, "rules/form.html", {
-        "rule": rule, "data": data, "links": links, "restricted": access.scope(user) is not None,
+        "rule": rule, "data": data, "links": links,
+        # obecné pravidlo smí i metodik produktu s výběrem sportů (na svých ukazatelích)
+        "restricted": access.scope(user) is not None and not setup.can_edit(user),
         "metrics": [m for m in metrics.values() if m.is_active], "sports": sports,
         "severities": Severity.choices, "kinds": KIND_LABELS, "operators": list(OPERATORS),
         "sides": Side.choices, "modes": MODES, "palette": palette(),
@@ -872,7 +834,7 @@ def genetics_state(rule, user) -> dict | None:
 
 def _may_see_rule_genetics(user, rule) -> bool:
     """Stránku schválení vidí správce, kdo pravidla upravuje, a garant dotčené oblasti."""
-    if access.manage(user) or setup.can_edit_sports(user):
+    if access.manage(user) or rights.may_write(user):
         return True
     return any(d.guarantors.filter(pk=user.pk).exists() for d in souvislosti.domains_for(rule))
 
@@ -888,7 +850,7 @@ def rule_genetics(request, pk):
     rule = get_object_or_404(Rule.objects.filter(_shared(user)), pk=pk)
     if not souvislosti.uses_genetics(rule.condition):
         messages.info(request, "Pravidlo genotyp nečte – schválení garantem nepotřebuje.")
-        return (redirect("rule_edit", pk=pk) if setup.can_edit_sports(user)
+        return (redirect("rule_edit", pk=pk) if rights.may_edit_rule(user, rule)
                 else redirect("genetics_home"))
     if not _may_see_rule_genetics(user, rule):
         return _denied(request, "Schválení pravidla s genotypem vidí správce, metodik pravidel "
@@ -922,19 +884,17 @@ def rule_genetics(request, pk):
         "condition_text": describe(rule.condition, metrics),
         "methodologies": souvislosti.methodologies(rule.condition),
         "links": list(rule.rule_articles.select_related("article")),
-        "may_edit": setup.can_edit_sports(user) and access.sport_allowed(
-            user, rule.applies_to_sport_id),
+        "may_edit": rights.may_edit_rule(user, rule),
     })
 
 
 @login_required
 @require_POST
 def rule_delete(request, pk):
-    if not setup.can_edit_sports(request.user):
-        return _denied(request, "Pravidla maže správce nebo metodik sportu.")
     rule = get_object_or_404(Rule.objects.filter(_shared(request.user)), pk=pk)
-    if not access.sport_allowed(request.user, rule.applies_to_sport_id):
-        return _denied(request, "Tohle pravidlo maže správce nebo metodik jeho sportu.")
+    if not rights.may_edit_rule(request.user, rule):
+        return _denied(request, "Tohle pravidlo maže metodik produktu, metodik jeho sportu nebo "
+                                "správce.")
     label = rule.name
     from apps.core import entrance
 
@@ -1091,8 +1051,9 @@ def rule_test(request, pk=None):
     from apps.genetics.services import may_view_genotypes
 
     user = request.user
-    if not setup.can_edit_sports(user):
-        return _denied(request, "Zkoušku pravidel spouští správce nebo metodik sportu.")
+    if not rights.may_write(user):
+        return _denied(request, "Zkoušku pravidel spouští metodik produktu, metodik sportu nebo "
+                                "správce.")
     status = rule_status(user)
     # pravidlo s genotypem zkouší jen účet s přístupem ke genetice – i „sedí“ by genotyp prozradilo
     sees_genetics = may_view_genotypes(user)

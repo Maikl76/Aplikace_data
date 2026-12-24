@@ -21,18 +21,22 @@ Obě čísla se mezi skupinami sportovců liší:
 
 ## Kde a kdo
 
-**Metodika testování → MDC.** Nahoře je výběr **Pro koho** – pro koho
+Obecnou MDC u hlavního výsledku nastavíte nejrychleji u produktu v otázce **Je změna skutečná?**
+(`docs/metodika.md`): hodnota z článku, spočítaná z vlastních opakovaných měření, nebo zapsaná.
+
+Všechny hodnoty, hodnoty pro sport a skupiny, SWC a historie jsou v **Metodika testování → Další
+nastavení → MDC.** Nahoře je výběr **Pro koho** – pro koho
 právě pracujete:
 
-- **Metodik s výběrem sportů** (Kolegové → Přístup → sporty) pracuje vždy
+- **Metodik sportu** (bez nastavení testů) pracuje vždy
   pro svůj sport. Nahoře je „Pro koho: Atletika“ a věta „Co tu doplníte,
   platí pro sport Atletika“. Sloupce přehledu jsou „MDC – Atletika“
   a „SWC – Atletika“, tlačítko „Uložit MDC – Atletika“. Stránka ukazatele
   začíná kartou „Pro sport Atletika teď platí“ – vlastní hodnota, nebo
   obecná – a jmény těch, kdo o hodnotách pro atletiku rozhodují („tady
   rozhodujete vy“). Ve formulářích jsou jen jeho sporty.
-- **Správce a metodik se všemi sporty** volí „Obecné hodnoty (všichni)“,
-  nebo konkrétní sport.
+- **Správce a metodik produktu** volí „Obecné hodnoty (všichni)“,
+  nebo konkrétní sport ze svého rozsahu.
 
 Přehled ukazuje u každého ukazatele hodnotu pro zvolený kontext. U sportu bez
 vlastní hodnoty je pro informaci i obecná („obecná 1,8“). Chybějící hodnotu
@@ -40,16 +44,16 @@ jde doplnit rovnou v přehledu (se zdrojem) – uloží se pro zvolený sport,
 nebo jako obecná. Platnou hodnotu mění stránka ukazatele (**skupiny
 a návrhy**) – s odůvodněním a historií.
 
-**Rozhoduje vždy ten, kdo za oblast odpovídá:**
+**Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
+- **metodik odpovědný za produkt ukazatele** – o obecné hodnotě i o hodnotě pro sport, který má
+  v rozsahu účtu; sám, bez dalšího schválení;
 - o **hodnotě pro sport** (i o upřesnění pro jeho část, např. ženy
-  15–19 let) **metodik toho sportu** – stejně jako o normách sportu;
-- o **obecné hodnotě** (pro všechny sporty) **správce, nebo metodik se
-  všemi sporty odpovědný za produkt ukazatele** – obecná hodnota mění
-  výstupy všech sportů.
+  15–19 let) také **metodik toho sportu** – stejně jako o normách sportu;
+- správce smí vše.
 
 Ostatní kolegové s nastavením testů nebo sportů mohou přidat **návrh**
-(druhý názor s vlastním zdrojem). Metodik s výběrem sportů obecnou hodnotu
+(druhý názor s vlastním zdrojem). Metodik sportu obecnou hodnotu
 jen navrhne – ve formuláři zvolí „všechny sporty (obecná – jen jako návrh)“.
 Stejná pravidla platí pro normy (*docs/normy.md*).
 
@@ -116,7 +120,7 @@ Každá hodnota má **zdroj**:
 - **Z vlastních dat:** *spočítat z dat* u ukazatele. Odhad ze sportu
   (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
   metodik sportu. Odhad ze všech sportovců je obecná hodnota – uloží ho
-  správce nebo metodik se všemi sporty odpovědný za produkt. Výsledek ze
+  správce nebo metodik odpovědný za produkt. Výsledek ze
   strany (L/P) platí pro tuto stranu. Odhad rovnou platí; předchozí hodnota
   zůstane v historii.
 - **Z literatury (AI):** *Navrhnout z literatury* pro zvolenou skupinu.

@@ -716,6 +716,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-chip.worse { background: var(--warn-soft); color: var(--warn); }
 .zz-chip.shift { background: var(--accent-soft); color: var(--text); }
 .zz-pokus { font-size: .78rem; color: var(--muted); }
+.zz-veta { font-size: .88rem; line-height: 1.4; margin-top: .35rem; color: var(--text-2); }
 /* co to znamená pro sport: čtyři části závěru a karty schopností */
 .zz-zaver { display: grid; gap: .7rem; }
 @media (min-width: 640px) { .zz-zaver { grid-template-columns: 1fr 1fr; } }
@@ -1007,3 +1008,92 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .veta-ukazatel { flex: 1 1 16rem; min-width: 12rem; max-width: 26rem; }
 .veta-operator { flex: 0 1 11rem; width: auto; }
 .veta-hodnota { flex: 0 0 7rem; width: 7rem; }
+
+/* Metodika: čtyři otázky u výsledku a kroky produktu (docs/metodika.md) */
+.vys-mrizka { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (min-width: 900px) { .vys-mrizka { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .vys-mrizka > aside { position: sticky; top: 5rem; } }
+.vys-kroky { display: flex; gap: .4rem; margin: 1rem 0 1.1rem; padding: 0; list-style: none; }
+.vys-kroky li { flex: 1 1 0; min-width: 0; border-top: 5px solid var(--border); border-radius: 3px 3px 0 0; }
+.vys-kroky li.hotovo { border-top-color: var(--good); }
+.vys-kroky li.ted { border-top-color: var(--accent); }
+.vys-kroky a, .vys-kroky span.vys-kroky-stoji { display: block; padding: .35rem .15rem .3rem 0; font-size: .82rem; line-height: 1.3;
+  color: var(--text-2); }
+.vys-kroky a:hover { color: var(--accent-strong); text-decoration: underline; }
+.vys-kroky li.ted a, .vys-kroky li.ted span { color: var(--text); font-weight: 600; }
+@media (max-width: 640px) {
+  .vys-kroky a, .vys-kroky span.vys-kroky-stoji { min-height: 1.75rem; }
+  .vys-kroky li:not(.ted) .vys-kroky-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .vys-kroky li.ted { flex: 3 1 0; }
+}
+.vys-seznam { list-style: none; padding: 0; margin: .75rem 0 0; }
+.vys-seznam > li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .35rem .75rem;
+  padding: .65rem 0; border-top: 1px solid var(--border); }
+.vys-seznam > li:first-child { border-top: 0; }
+.vys-akce { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: 1.25rem; }
+.vys-akce .link { background: none; border: 0; cursor: pointer; padding: .5rem 0; font-size: .92rem; }
+
+/* možnost k zaškrtnutí nebo výběru: celý rámeček je klikací */
+.vyber { display: flex; gap: .7rem; align-items: flex-start; border: 1px solid var(--border); border-radius: 10px;
+  padding: .7rem .85rem; margin-top: .55rem; cursor: pointer; }
+div.vyber { cursor: default; }
+.vyber > input { margin: .28rem 0 0; width: 1.05rem; height: 1.05rem; flex: none; accent-color: var(--accent); }
+.vyber:has(> input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.vyber:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vyber.je-zamcena { cursor: default; opacity: .75; }
+.vyber strong { font-weight: 600; }
+.vyber-citace { margin-top: .25rem; padding-left: .55rem; border-left: 3px solid var(--border); overflow-wrap: anywhere; }
+.vyber-pole { margin: .5rem 0 0 1.75rem; padding: .25rem 0 .5rem .9rem; border-left: 3px solid var(--accent-soft); }
+.vyber-prazdna { border: 1px dashed var(--border-strong); border-radius: 10px; padding: .7rem .85rem; margin-top: .55rem; }
+.skupina-pole { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem .75rem; align-items: end; }
+.skupina-pole.dve { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+@media (max-width: 640px) { .vyber-pole { margin-left: 0; } }
+
+/* ukázka zprávy vedle otázky */
+.ukazka-zpravy { padding: 1rem 1.15rem 1.15rem; border-left: 4px solid var(--accent); }
+.ukazka-cislo { font-size: 1.45rem; font-weight: 650; line-height: 1.25; margin-top: .35rem; }
+.ukazka-veta { margin-top: .55rem; padding: .5rem .7rem; border-radius: 8px; font-size: .93rem; line-height: 1.45; }
+.ukazka-veta.je { background: var(--good-soft); }
+.ukazka-veta.neni { border: 1px dashed var(--border-strong); color: var(--text-2); }
+.ukazka-veta.je.ted { background: var(--accent-soft); }
+.ukazka-veta.neni.ted { border-color: var(--accent); }
+.veta-upozorneni { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; }
+.veta-upozorneni .input { width: auto; margin-top: 0; }
+.veta-upozorneni input.input { width: 6rem; }
+
+/* seznam produktů: název, jak daleko je, jedno tlačítko */
+.pr-seznam { list-style: none; margin: 0; padding: 0; }
+.pr-seznam > li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .85rem 0; border-top: 1px solid var(--border); }
+.pr-seznam > li:first-child { border-top: 0; }
+.pr-seznam > li.je-modul { padding-left: 1.25rem; }
+.pr-seznam .pr-radek-text { flex: 1 1 16rem; }
+.pr-seznam .btn { min-width: 6.5rem; justify-content: center; }
+.vys-tecky { display: inline-flex; gap: .25rem; margin-left: .4rem; vertical-align: middle; }
+.vys-tecky i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--border-strong); }
+.vys-tecky i.ano { background: var(--good); }
+
+/* nálezy z článku: vlevo co článek říká, vpravo rozhodnutí */
+.nalezy-seznam { list-style: none; margin: .75rem 0 0; padding: 0; }
+.cl-nalez { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: flex-start; justify-content: space-between;
+  padding: .9rem 0; border-top: 1px solid var(--border); scroll-margin-top: 5rem; }
+.cl-nalez .nalez-text { flex: 1 1 18rem; min-width: 0; }
+.nalez-akce { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .85rem; max-width: 100%; }
+.nalez-akce .link { background: none; border: 0; cursor: pointer; padding: .4rem 0; }
+.cl-nalez.je-rozhodnuty .nalez-text { opacity: .8; }
+.nalez-uprava { flex: 1 1 100%; border-left: 3px solid var(--accent-soft); padding: .25rem 0 .25rem .9rem; }
+.nalez-uprava .link { background: none; border: 0; cursor: pointer; }
+details > summary.btn { list-style: none; width: max-content; }
+details > summary.btn::-webkit-details-marker { display: none; }
+/* články: nahrání PDF jedním tlačítkem (pole souboru je skryté v popisku) */
+.clanek-vklad { display: grid; gap: .75rem; justify-items: start; }
+.clanek-vklad label.btn { cursor: pointer; position: relative; }
+.clanek-vklad label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Metodika testování: tři místa místo třinácti záložek */
+.ml-lista.ml-tri { padding: .5rem; margin-bottom: 1.1rem; border-radius: 1rem; }
+.ml-lista.ml-tri .ml-mrizka { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+@media (max-width: 560px) {
+  .ml-lista.ml-tri .ml-tab { flex-direction: column; justify-content: center; text-align: center; gap: .25rem; padding: .4rem .3rem; font-size: .66rem; letter-spacing: 0; }
+  .ml-lista.ml-tri .ml-ikona { width: 1.6rem; height: 1.6rem; }
+}
+.dalsi-mrizka { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1000px) { .dalsi-mrizka { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

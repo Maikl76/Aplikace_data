@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ article.short_cite }} – Články – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="clanky" %}
+<a href="{% url 'article_list' %}" class="text-sm link">← Články</a>
+<h1 class="text-2xl font-semibold mt-1">Článek je zpracovaný</h1>
+<p class="text-sm text-2 mt-1 max-w-3xl">{{ article.title }}</p>
+<div class="vys-mrizka mt-4">
+  <section class="card p-5" data-clanek-hotov>
+    {% if states %}
+      <h2 class="card-title">{% if used %}Použito: {{ used }} {% if used == 1 %}věc{% elif used < 5 %}věci{% else %}věcí{% endif %}{% else %}Návrhy čekají na odpovědného metodika{% endif %}</h2>
+      {% if used and proposed %}<p class="text-sm text-2 mt-1">Dalších {{ proposed }} čeká na odpovědného metodika.</p>{% endif %}
+      <ul class="vys-seznam">
+        {% for s in states %}<li data-vysledek="{{ s.metric.code }}"><span class="min-w-0"><strong>{{ s.metric.name }}</strong>: zpráva umí {{ s.done }} {{ s.total|ze }} vět{% if s.missing %}<span class="block text-sm text-muted">chybí: {% for q in s.missing %}{{ q.short }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <h2 class="card-title">Článek je v knihovně</h2>
+      <p class="text-sm text-2 mt-1">Do zpráv z něj nic nejde. Kdykoli se k němu můžete vrátit.</p>
+    {% endif %}
+    <div class="vys-akce">
+      {% if upcoming %}<a class="btn btn-primary" href="{{ next_url }}" data-doplnit-zbytek>Doplnit zbytek</a>{% endif %}
+      <a class="{% if upcoming %}link{% else %}btn btn-primary{% endif %}" href="{% url 'article_list' %}">Zpět na články</a>
+      <a class="link" href="{% url 'article_findings' article.pk %}">Vrátit se k nálezům</a>
+    </div>
+  </section>
+  {% if preview %}<aside id="ukazka">{% include "catalog/_result_preview.html" %}</aside>{% endif %}
+</div>
+{% endblock %}

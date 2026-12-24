@@ -247,7 +247,7 @@ Věta je v tiskové zprávě, v PDF i v živé verzi.
 
 ## Šablony zpráv
 
-**Metodika testování → Šablony zpráv**: výchozí skladba pro produkt, pro
+**Metodika testování → Další nastavení → Šablony zpráv**: výchozí skladba pro produkt, pro
 sport nebo zaměření (či obecně) a pro čtenáře – sportovec, trenér, lékař.
 Koncept zprávy vznikne podle nejkonkrétnější šablony:
 

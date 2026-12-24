@@ -1,0 +1,56 @@
+{% load ui %}
+{% if alert.active %}
+  <p class="text-sm text-2 mt-1">Zpráva teď upozorní, když {{ metric.name|maly_zacatek }}:</p>
+  <ul class="vys-seznam" data-upozorneni>
+    {% for r in alert.active %}
+      <li>
+        <span class="min-w-0"><strong>{% if r.words %}{{ r.words }}{% else %}{{ r.name }}{% endif %}</strong>{% if r.applies_to_sport %} <span class="badge">jen {{ r.applies_to_sport.name }}</span>{% endif %}
+          {% if r.recommendation_template %}<span class="block text-sm text-2">{{ r.recommendation_template }}</span>{% endif %}
+          {% if r.article %}<span class="block text-xs text-muted">{{ r.article.short_cite }}</span>{% elif r.experience %}<span class="block text-xs text-muted">{{ r.experience }}</span>{% endif %}</span>
+        {% if r.editable %}<span class="flex flex-wrap gap-2 shrink-0">
+          {% if r.sentence %}<a class="link text-sm" href="?otazka=upozorneni{% if product %}&amp;produkt={{ product.code }}{% endif %}&amp;pravidlo={{ r.pk }}#veta">Upravit</a>{% else %}<a class="link text-sm" href="{% url 'rule_edit' r.pk %}">Upravit</a>{% endif %}
+          <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="pravidlo" value="{{ r.pk }}"><button name="akce" value="zrusit" class="link text-sm">Zrušit</button></form>
+        </span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="text-sm text-2 mt-1">{% if alert.form.limit %}Hranice je z článku {{ alert.form.limit.article.short_cite }}. Můžete ji změnit.{% elif metric.no_alert %}Teď je nastaveno bez upozornění.{% else %}Napište hranici, od které má zpráva klienta upozornit, a co mu doporučit.{% endif %}</p>
+{% endif %}
+{% for r in alert.proposals %}
+  <div class="vyber" data-navrh-pravidla>
+    <span class="min-w-0"><span class="badge badge-warn">návrh{% if r.proposed_by_name %} – {{ r.proposed_by_name }}{% endif %}</span> <strong>{% if r.words %}{{ r.words }}{% else %}{{ r.name }}{% endif %}</strong>
+      {% if r.recommendation_template %}<span class="block text-sm text-2">{{ r.recommendation_template }}</span>{% endif %}
+      {% if r.editable %}<form method="post" class="mt-2 flex flex-wrap gap-2">{% csrf_token %}<input type="hidden" name="pravidlo" value="{{ r.pk }}"><button name="akce" value="prijmout" class="btn btn-sm">Použít</button><button name="akce" value="odmitnout" class="link text-sm">Nepoužít</button></form>{% endif %}</span>
+  </div>
+{% endfor %}
+
+{% if adding %}
+<form method="post" class="mt-3" id="veta" x-data="{ op: '{{ alert.form.op|escapejs }}' }">
+  {% csrf_token %}
+  {% if alert.form.rule %}<input type="hidden" name="pravidlo" value="{{ alert.form.rule.pk }}">{% endif %}
+  {% if alert.form.limit %}<input type="hidden" name="nalez" value="{{ alert.form.limit.key }}">{% endif %}
+  <p class="veta-upozorneni">Když {{ metric.name|maly_zacatek }}
+    <select name="operator" class="input" aria-label="Porovnání" x-model="op">{% for value, label in alert.operators %}<option value="{{ value }}" {% if value == alert.form.op %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <span class="whitespace-nowrap" x-show="op !== 'horsi'"><input name="prah" value="{{ alert.form.value }}" class="input" inputmode="decimal" maxlength="12" aria-label="Hranice{% if unit %} ({{ unit }}){% endif %}"> {{ unit }}</span>, napiš upozornění.</p>
+  <label class="block mt-3"><span class="text-sm font-medium">A doporuč</span>
+    <textarea name="doporuceni" rows="2" maxlength="1000" class="input mt-1" placeholder="např. Zvážit plyometrický trénink.">{{ alert.form.text }}</textarea></label>
+  {% if not alert.form.limit %}
+    <label class="block mt-3"><span class="text-sm font-medium">Odkud hranice je</span> <span class="text-xs text-muted">(nepovinné)</span>
+      <input name="odkud" value="{{ alert.form.source }}" maxlength="300" class="input mt-1" placeholder="např. zkušenost z našich měření"></label>
+  {% endif %}
+  <div class="vys-akce">
+    <button name="akce" value="pouzit" class="btn btn-primary" data-pouzit>Použít a dál</button>
+    {% if alert.active %}<button name="akce" value="preskocit" class="link" formnovalidate>Nechat, jak je</button>
+    {% else %}<button name="akce" value="bez" class="link" formnovalidate data-bez>Bez upozornění</button><button name="akce" value="preskocit" class="link" formnovalidate data-preskocit>{% if current.answered %}Nechat, jak je{% else %}Přeskočit{% endif %}</button>{% endif %}
+  </div>
+  <div hx-post="{{ request.get_full_path }}" hx-trigger="load, input from:closest form delay:500ms, change from:closest form delay:100ms"
+       hx-include="closest form" hx-vals='{"nahled": "1"}' hx-target="#ukazka" hx-swap="innerHTML" hx-sync="this:replace" hidden></div>
+</form>
+{% else %}
+<form method="post" class="vys-akce">{% csrf_token %}
+  <button name="akce" value="preskocit" class="btn btn-primary">Pokračovat</button>
+  <a class="link" href="?otazka=upozorneni{% if product %}&amp;produkt={{ product.code }}{% endif %}&amp;pravidlo=nove#veta">Přidat další upozornění</a>
+</form>
+{% endif %}
+<p class="text-xs mt-3"><a class="link" href="{% url 'rule_new' %}">Složitější pravidlo</a> <span class="text-muted">(víc výsledků najednou, strana, změna, dotazník)</span></p>

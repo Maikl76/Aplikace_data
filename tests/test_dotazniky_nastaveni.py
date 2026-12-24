@@ -46,7 +46,7 @@ def _question(**extra):
     return data
 
 
-def test_prehled_dotazniku_s_kroky(org):
+def test_prehled_dotazniku(org):
     _, client = _user(org, Role.ADMIN, "spravce")
     _, lab = _user(org, Role.LAB, "laborant")
     url = reverse("questionnaires_settings")
@@ -55,9 +55,8 @@ def test_prehled_dotazniku_s_kroky(org):
     text = page.content.decode()
     assert "Nový dotazník" in text and "RPE" in text and "po každém testu" in text
     assert "u sportovce v Genetice" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Dotazníky"]["done"] and steps["Dotazníky"]["url"] == reverse("questionnaire_new")
-    assert steps["Otázky"]["done"] and not steps["Vyplnění"]["done"] and steps["Vyplnění"]["optional"]
+    # vede sem Další nastavení, ne administrace
+    assert f'href="{url}"' in client.get(reverse("method_settings")).content.decode()
     text = lab.get(url).content.decode()
     assert "Nový dotazník" not in text and "Dotazníky pracoviště" in text
     assert lab.get(reverse("questionnaire_new")).status_code == 403
@@ -66,8 +65,6 @@ def test_prehled_dotazniku_s_kroky(org):
     empty = Questionnaire.objects.create(organization=org, code="prazdny", name="Prázdný")
     page = client.get(url)
     assert "bez otázek" in page.content.decode()
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Otázky"]["done"] and steps["Otázky"]["count"] == 1
     Question.objects.create(questionnaire=empty, code="x", text="Jedna?", kind="choice",
                             options=[{"code": "a", "label": "A"}])
     assert "méně než dvě možnosti" in client.get(url).content.decode()
@@ -183,8 +180,6 @@ def test_dotaznik_s_otazkami_se_zalozi_nabidne_v_testovacim_dni_a_chrani(org):
     client.post(edit, {"name": "Únava a spánek", "description": "", "is_active": "",
                        f"q{spanek.pk}_order": "5", f"q{unava.pk}_order": "1"})
     assert [x.code for x in questionnaires.available(org)] == ["ranni"]
-    steps = {s["title"]: s for s in client.get(reverse("questionnaires_settings")).context["steps"]}
-    assert steps["Vyplnění"]["done"]
 
 
 def test_otazka_se_scenarem_genove_karty_drzi_kody_moznosti(org):

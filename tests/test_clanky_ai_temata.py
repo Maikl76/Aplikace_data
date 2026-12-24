@@ -62,7 +62,7 @@ def test_porovnani_s_katalogem_z_vysledku_cteni(mereni, model):  # noqa: F811
     model.replies = [json.dumps(CTENI, ensure_ascii=False),
                      "```json\n" + json.dumps(NAVRH, ensure_ascii=False) + "\n```"]
     response = admin.post(f"/clanky/{article.pk}/", _form(article, akce="ai", metrics=[grip.pk]))
-    assert response.url == f"/clanky/{article.pk}/"
+    assert response.url == f"/clanky/{article.pk}/nalezy/"
     assert len(model.requests) == 2
 
     body = model.requests[1]["body"]
@@ -206,7 +206,7 @@ def test_novy_ukazatel_z_clanku_do_noveho_testu(mereni, model):  # noqa: F811
         "new_rule": "nejlepsi", "new_decimals": "1", "primary": "on", "sides": ["B"]})
     response = admin.post("/sporty/testy/novy/", {**post, "clanek": article.pk, "navrh": "0"},
                           follow=True)
-    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     metric = MetricDef.objects.get(name="Rychlost podání")
     protocol = Protocol.objects.get(name="Rychlost podání – radar")
     assert metric.family == "field" and metric.unit == "km/h" and metric.direction == "higher"
@@ -216,7 +216,7 @@ def test_novy_ukazatel_z_clanku_do_noveho_testu(mereni, model):  # noqa: F811
     assert article.ai_draft["temata"]["nove"][0]["zalozeno"] == metric.pk
     html = response.content.decode()
     assert "je v katalogu a článek je na něj navázaný" in html
-    assert "založeno: Rychlost podání" in html
+    assert "přidáno: Rychlost podání" in html
     # podruhé už návrh není k dispozici – formulář testu je obyčejný
     again = admin.get(url, follow=True).content.decode()
     assert "už není k dispozici" in again and "data-ukazatel-z-clanku" not in again
@@ -243,7 +243,7 @@ def test_novy_ukazatel_z_clanku_do_existujiciho_testu(mereni, model):  # noqa: F
             "mclanek_new_unit": "km/h", "mclanek_new_dir": "higher", "mclanek_sides": ["B"],
             "clanek": article.pk, "navrh": "0"}
     response = admin.post(f"/sporty/testy/{iso.pk}/", post)
-    assert response.url == f"/clanky/{article.pk}/"
+    assert response.url == f"/clanky/{article.pk}/nalezy/"
     metric = MetricDef.objects.get(name="Rychlost podání")
     assert set(iso.protocol_metrics.values_list("metric__name", flat=True)) == {
         "Poměr IR/ER", "Rychlost podání"}
@@ -279,7 +279,7 @@ def test_ulozeni_testu_bez_radku_z_clanku_clanek_nemeni(mereni, model):  # noqa:
             "radek": ["0"], "m0_metric": str(grip.pk), "m0_primary": "on", "m0_sides": ["B"],
             "clanek": article.pk, "navrh": "0"}
     response = admin.post("/sporty/testy/novy/", post, follow=True)
-    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/"
+    assert response.redirect_chain[-1][0] == f"/clanky/{article.pk}/nalezy/"
     assert "Ukazatel z článku nepřibyl" in response.content.decode()
     article.refresh_from_db()
     assert not article.metrics.exists() and "zalozeno" not in article.ai_draft["temata"]["nove"][0]

@@ -161,21 +161,22 @@ register(BlockType(
 register(BlockType(
     "naroky", "Co to znamená pro váš sport", "Přehled",
     "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu sportovce "
-    "(Metodika testování → Nároky sportu). Bez platných nároků sportu se část neukáže.",
+    "(Metodika testování → Další nastavení → Nároky sportu). Bez platných nároků sportu se část neukáže.",
     _t("naroky"), mandatory=WITH_REASON, new=True,
     options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),)))
 register(BlockType(
     "vysledky", "Výsledky testů", "Výsledky",
     "Tabulky všech testů dne: hodnota, minule, změna proti MDC, norma.",
     _t("vysledky"),
-    options=(Option("jen_klicove", "Jen klíčové ukazatele", default=False),
+    options=(Option("vety", "Výsledky ve větách (co znamenají, srovnání, změna)"),
+             Option("jen_klicove", "Jen klíčové ukazatele", default=False),
              Option("co_znamenaji", "Co ukazatele znamenají (věty z Popisů pro klienta)"),
              Option("vysvetlivky", "Vysvětlivky k tabulkám (MDC, SWC, norma)"))))
 register(BlockType(
     "zony", "Tréninkové zóny", "Výsledky",
     "Prahy ze zátěžového testu (ventilační VT1 a VT2, laktátové LT1 a LT2) a tréninkové zóny "
     "v tepu a výkonu nebo rychlosti; graf průběhu testu (laktát, okysličení svalu SmO2). "
-    "Jen u testů se zónami (Metodika testování → Testy → Tréninkové zóny).",
+    "Jen u testů se zónami (Metodika testování → Další nastavení → Testy → Tréninkové zóny).",
     _t("zony"), mandatory=WITH_REASON, new=True,
     options=(Option("prahy", "Tabulka prahů"),
              Option("graf", "Graf průběhu testu (laktát, SmO2)"),
@@ -679,7 +680,7 @@ EMPTY_NOTES = {
     "naroky": "Sport nebo zaměření sportovce nemá platné nároky sportu (Metodika testování → "
               "Nároky sportu).",
     "zony": "Den nemá test s tréninkovými zónami, nebo test zatím nemá prahy ani stupně "
-            "(Metodika testování → Testy → test → Tréninkové zóny).",
+            "(Metodika testování → Další nastavení → Testy → test → Tréninkové zóny).",
     "souvislosti": "U tohoto dne nesedí žádné pravidlo, které spojuje víc metodik (souvislost "
                    "s genetikou jen ve zprávě pro sportovce nebo lékaře s vydanou genetickou "
                    "zprávou a souhlasem).",

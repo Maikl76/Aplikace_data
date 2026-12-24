@@ -45,7 +45,7 @@ class TestKind(TimeStampedModel):
     produktů). Nový produkt založí kterýkoli metodik a rovnou za něj odpovídá.
     Kód se po založení nemění, takže přejmenování nerozbije přístupy ani katalog.
 
-    Testy jsou samostatné (Metodika testování → Testy); produkt je jen výběr
+    Testy jsou samostatné (Metodika testování → Další nastavení → Testy); produkt je jen výběr
     testů (``protocols``) a jeden test může být v kolika produktech je potřeba.
     Přidání ani odebrání testu z produktu test nemění. Test nastavuje správce
     a metodik, který odpovídá za některý produkt, ve kterém test je
@@ -161,7 +161,7 @@ class Protocol(CatalogModel):
                   "Hodí se u zátěžových testů – Wingate, spiroergometrie, terénní běhy.")
     # Stupňovaný zátěžový test s tréninkovými zónami (apps/analytics/zones.py): zatížení
     # (výkon / rychlost), z jakých prahů jsou zóny, metody laktátových prahů a tabulka zón.
-    # Prázdné = test zóny nepočítá. Nastavuje metodik u testu (Metodika testování → Testy).
+    # Prázdné = test zóny nepočítá. Nastavuje metodik u testu (Metodika testování → Další nastavení → Testy).
     zones = models.JSONField(
         "tréninkové zóny", null=True, blank=True,
         help_text="Nastavení zón a prahů stupňovaného testu; prázdné = test zóny nepočítá.")
@@ -252,6 +252,17 @@ class MetricDef(CatalogModel):
     # laboratoř schválí (Nastavení → Popisy pro klienta).
     athlete_text = models.TextField("co to znamená – pro sportovce", blank=True)
     coach_text = models.TextField("co to znamená – pro trenéra", blank=True)
+
+    # Čtyři otázky u výsledku (apps.catalog.answers, docs/metodika.md): co číslo znamená, je to
+    # hodně nebo málo, je změna skutečná, kdy upozornit. Normy, MDC a pravidla mají vlastní
+    # záznamy; tady je jen to, co jinde zapsat nejde.
+    own_data = models.BooleanField(
+        "srovnávat s našimi sportovci", null=True, blank=True,
+        help_text="Ve zprávě pásmo z vlastních měření. Prázdné = podle nastavení pracoviště "
+                  "(metodik se ještě nerozhodl).")
+    no_alert = models.BooleanField(
+        "bez upozornění", default=False,
+        help_text="Metodik rozhodl, že u výsledku zpráva na žádnou hranici neupozorňuje.")
 
     # Rozlišení skutečné změny od šumu měření. Bez těchto dvou čísel
     # nelze u opakovaného měření říct, jestli "o 2,31 vyšší" něco znamená.
@@ -555,10 +566,11 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     jasné, proti čemu se sportovec porovnává, a zpráva to neobhájí.
 
     Pro jednu skupinu (sport, pohlaví, věk, úroveň, strana, režim, rychlost,
-    test) platí vždy jen jedna norma; ostatní jsou návrhy (od kolegy, od AI
-    z literatury). O normě sportu rozhoduje metodik toho sportu, o obecné
-    normě správce nebo metodik se všemi sporty odpovědný za produkt testu
-    (apps.catalog.norms). Nahrazená a vyřazená norma zůstává v historii.
+    test) platí vždy jen jedna norma z literatury a jedny vlastní hodnoty
+    laboratoře (lab_value) – zpráva pak ukáže obojí; ostatní jsou návrhy (od
+    kolegy, od AI z literatury). O obecné normě rozhoduje metodik odpovědný za
+    produkt testu, o normě sportu i metodik toho sportu (apps.catalog.norms).
+    Nahrazená a vyřazená norma zůstává v historii.
     """
 
     Status = ReviewStatus
@@ -609,6 +621,10 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     article = models.ForeignKey("evidence.Article", verbose_name="článek z knihovny",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="norms")
+    lab_value = models.BooleanField(
+        "vlastní hodnoty laboratoře", default=False,
+        help_text="Hodnoty zapsala laboratoř sama (ne z článku). Ve zprávě mohou stát vedle "
+                  "normy z literatury pro tutéž skupinu.")
     note = models.TextField("poznámka", blank=True)
     detail = models.TextField("jak norma vznikla", blank=True,
                               help_text="Populace studie, věta ze zdroje, výhrady.")
@@ -817,7 +833,7 @@ class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
     (stejně jako u norem, viz apps.catalog.thresholds). Pro jednu skupinu je
     platná vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, z normy,
     od AI z literatury). O hodnotě pro sport rozhoduje metodik toho sportu,
-    o obecné hodnotě správce nebo metodik se všemi sporty odpovědný za produkt
+    o obecné hodnotě správce nebo metodik odpovědný za produkt
     testu (apps.catalog.thresholds.may_decide). Nahrazená a vyřazená hodnota
     zůstává v historii i s odůvodněním.
 

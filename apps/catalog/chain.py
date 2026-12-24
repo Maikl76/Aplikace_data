@@ -1,6 +1,6 @@
 """
 Hodnocení sportu – jak spolu souvisí nastavení metodiky pro jeden sport
-(Metodika testování → Hodnocení sportu, docs/hodnoceni-sportu.md).
+(Metodika testování → Další nastavení → Hodnocení sportu, docs/hodnoceni-sportu.md).
 
 Zpráva o naměřené hodnotě odpovídá na pět otázek; na každou jedna část metodiky:
 

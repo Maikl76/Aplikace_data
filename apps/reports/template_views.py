@@ -1,5 +1,5 @@
 """
-Šablony zpráv (Metodika testování → Šablony zpráv): výchozí skladba zprávy
+Šablony zpráv (Metodika testování → Další nastavení → Šablony zpráv): výchozí skladba zprávy
 pro produkt, pro sport nebo zaměření (či obecně) a pro čtenáře.
 
 - Šablonu produktu (jen zpráva z testovacího dne) upravuje metodik produktu

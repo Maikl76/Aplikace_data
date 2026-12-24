@@ -17,13 +17,13 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">1</span>
-      <div><h2 class="card-title">Ukazatel</h2><p class="text-sm text-muted">Ke kterému ukazateli norma patří. Klíčové ukazatele jdou na kartu sportovce a do týmového přehledu, u nich chybí norma nejvíc.</p></div>
+      <div><h2 class="card-title">Ukazatel</h2><p class="text-sm text-muted">Ke kterému ukazateli norma patří. U hlavních výsledků chybí norma nejvíc.</p></div>
     </div>
     <label class="block max-w-md">
       <span class="text-sm font-medium">Ukazatel</span>
       <select name="metric" required class="input mt-1" {% if replace %}disabled{% endif %}>
         <option value="">— vyberte —</option>
-        <optgroup label="Klíčové ukazatele">{% for m in key_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
+        <optgroup label="Hlavní výsledky">{% for m in key_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
         <optgroup label="Ostatní ukazatele">{% for m in other_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
       </select>
       {% if replace %}<input type="hidden" name="metric" value="{{ data.metric }}"><span class="text-xs text-muted">Nová verze patří k témuž ukazateli.</span>{% endif %}

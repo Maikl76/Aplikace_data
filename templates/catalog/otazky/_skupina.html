@@ -1,0 +1,19 @@
+{# Hodnoty skupiny: pohlaví, věk, průměr, rozptyl, počet (vlastní hodnoty, úprava nálezu z článku). #}
+<div class="skupina-pole">
+  <label class="block"><span class="text-sm font-medium">Pro koho</span>
+    <select name="pohlavi" class="input mt-1">
+      <option value="">ženy i muži</option>
+      <option value="F" {% if typed.pohlavi == "F" %}selected{% endif %}>ženy</option>
+      <option value="M" {% if typed.pohlavi == "M" %}selected{% endif %}>muži</option>
+    </select></label>
+  <label class="block"><span class="text-sm font-medium">Věk od</span>
+    <input name="vek_od" value="{{ typed.vek_od|default_if_none:'' }}" inputmode="numeric" maxlength="3" class="input mt-1" placeholder="18"></label>
+  <label class="block"><span class="text-sm font-medium">Věk do</span>
+    <input name="vek_do" value="{{ typed.vek_do|default_if_none:'' }}" inputmode="numeric" maxlength="3" class="input mt-1" placeholder="30"></label>
+  <label class="block"><span class="text-sm font-medium">Průměr{% if unit %} ({{ unit }}){% endif %}</span>
+    <input name="prumer" value="{{ typed.prumer|default_if_none:'' }}" inputmode="decimal" maxlength="12" class="input mt-1"></label>
+  <label class="block"><span class="text-sm font-medium">Rozptyl (SD)</span>
+    <input name="sd" value="{{ typed.sd|default_if_none:'' }}" inputmode="decimal" maxlength="12" class="input mt-1"></label>
+  <label class="block"><span class="text-sm font-medium">Počet lidí</span>
+    <input name="n" value="{{ typed.n|default_if_none:'' }}" inputmode="numeric" maxlength="6" class="input mt-1" placeholder="nepovinné"></label>
+</div>

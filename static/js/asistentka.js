@@ -30,7 +30,10 @@
     revize: "Ukazuji na poslední rozpracované kartě.",
     souhrn: "Ukazuji na poslední rozpracované kartě.",
     davka: "Ukazuji na posledním nahraném souboru.",
-    sportovec: "Ukazuji na posledním založeném sportovci."
+    sportovec: "Ukazuji na posledním založeném sportovci.",
+    produkt: "Ukazuji na produktu, který je na řadě.",
+    vysledek: "Ukazuji na výsledku, který je na řadě.",
+    clanek: "Ukazuji na posledním přečteném článku."
   };
   var ARROW = '<svg class="asist-sipka" viewBox="0 0 24 24" aria-hidden="true">' +
               '<path d="M12 2.5 21 12.5h-5.5V21.5h-7V12.5H3z" fill="currentColor" stroke="#fff" ' +

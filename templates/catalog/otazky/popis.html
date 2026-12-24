@@ -1,0 +1,7 @@
+<p class="text-sm text-2 mt-1">Jedna věta pro klienta.{% if source %} Návrh už je napsaný ({{ source }}), stačí ho potvrdit nebo přepsat.{% endif %}</p>
+<form method="post" class="mt-3">
+  {% csrf_token %}
+  <label class="block"><span class="text-sm font-medium">Věta pro klienta</span>
+    <textarea name="popis" rows="3" maxlength="{{ max_text }}" class="input mt-1" placeholder="např. Jak vysoko vyskočíte. Ukazuje výbušnou sílu nohou.">{{ text }}</textarea></label>
+  {% include "catalog/otazky/_akce.html" %}
+</form>

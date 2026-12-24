@@ -115,6 +115,10 @@ class Article(TimeStampedModel):
     # Uložením formuláře nezmizí: jsou z nich návrhy pravidel a poznatků po zařazení
     # článku, i když PDF v aplikaci uložené není.
     ai_podklady = models.JSONField("podklady AI pro pravidla a poznatky", null=True, blank=True)
+    # Co s tím metodik udělal na stránce Co jsme v článku našli (apps/evidence/findings.py):
+    # rozhodnutí u jednotlivých nálezů (použito, nepoužito – kdo a kdy), vlastní doplněné
+    # informace a kdo článek dokončil. Jen celá jména, ne přihlašovací.
+    nalezy = models.JSONField("rozhodnutí o nálezech z článku", null=True, blank=True)
     ai_writing_model = models.CharField("návrh píše model", max_length=120, blank=True)
     ai_writing_started_at = models.DateTimeField("návrh se začal psát", null=True, blank=True)
     # Co model právě navrhuje: "" = hlavní zjištění, omezení a populaci (krok 3),
@@ -361,7 +365,7 @@ class InsightRun(TimeStampedModel):
 class Justification(TimeStampedModel):
     """
     Zdůvodnění metodiky z článku – co článek dokládá o testu laboratoře (Články → článek
-    → Zdůvodnění metodiky; u testu v Metodice testování → Testy).
+    → Zdůvodnění metodiky; u testu v Metodice testování → Další nastavení → Testy).
 
     Tři otázky, na které metodik testu odpovídá literaturou: **proč tento test** (co
     měří a proč na tom záleží), **jak se měří** (postup) a **jak přesně měří**

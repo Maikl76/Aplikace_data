@@ -257,15 +257,16 @@ def test_stranka_odectu_z_grafu(lab):
     response = lab["client"].get(reverse("article_graph", args=[lab["article"].pk]))
     html = response.content.decode()
     assert response.status_code == 200 and "data-odecet" in html
-    assert "Odečíst normu z grafu" in html and "js/odecet-grafu.js" in html
+    assert "Odečíst hodnoty z grafu" in html and "js/odecet-grafu.js" in html
     assert 'name="body" value="[]"' in html and "Nejvýš 12 skupin" in html
 
 
 def test_normy_odectene_z_grafu(lab):
     article, client = lab["article"], lab["client"]
     response = client.post(reverse("article_graph", args=[article.pk]), _graph(lab), follow=True)
-    assert response.redirect_chain[-1][0].endswith(f"/clanky/{article.pk}/#normy-z-clanku")
-    assert any(m.startswith("Odečteno 2") for m in _messages(response))
+    assert response.redirect_chain[-1][0].endswith(f"/clanky/{article.pk}/nalezy/#z-grafu")
+    assert "Odečteno, zkontrolujte čísla a řekněte, jestli je použít (2)." in _messages(response)
+    assert "Hodnoty odečtené z grafu" in response.content.decode()
 
     first, second = Norm.objects.filter(article=article).order_by("pk")
     assert (first.mean, first.sd, first.sex, first.age_min, first.age_max, first.sample_size) == (
@@ -278,8 +279,8 @@ def test_normy_odectene_z_grafu(lab):
     assert first.ai == {"z_clanku": "graf", "kde": "Obr. 2, str. 5", "skupina": "juniorky U19",
                         "kalibrace": CALIBRATION}
     assert first.source_citation.startswith("Dvorak C") and first.source_doi == "10.1000/skok"
-    # na stránce článku je seznam odečtených norem s označením
-    html = response.content.decode()
+    # v Podrobnostech článku je seznam odečtených norem s označením
+    html = client.get(reverse("article_edit", args=[article.pk])).content.decode()
     assert "odečteno z grafu</span>" in html and html.count("data-norma-z-clanku") == 2
     # kdo o návrhu rozhoduje, vidí, že hodnota je odečtená z grafu (ne „AI z literatury“)
     url = reverse("norm_metric", args=[lab["metric"].pk]) + f"?pro={lab['florbal'].pk}"

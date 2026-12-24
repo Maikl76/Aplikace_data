@@ -26,7 +26,7 @@ def test_odkazy_vedou_na_existujici_stranky(client, org):
     user = User.objects.create(username="lab", organization=org, role=Role.LAB)
     client.force_login(user)
     html = client.get("/o-aplikaci/").content.decode()
-    kapitoly = set(re.findall(r'<section id="([^"]+)"', html))
+    kapitoly = set(re.findall(r'<(?:section|h3) id="([^"]+)"', html))     # i nadpisy v kapitole
     for odkaz in set(re.findall(r'href="([^"]+)"', html)):
         if odkaz.startswith("#"):
             assert odkaz[1:] in kapitoly, f"chybí kapitola {odkaz}"

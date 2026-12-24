@@ -6,7 +6,7 @@
 <div class="mb-5">
   <div class="eyebrow">Metodika testování</div>
   <h1 class="text-2xl font-semibold">Interní referenční hodnoty{% if sport %} – {{ sport.name }}{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý klíčový ukazatel a skupinu sportovců stejného sportu, pohlaví a věku v den měření (podle pravidel sportu i úrovně), z poslední hodnoty dne každého sportovce. <strong>O postavení hodnoty rozhoduje jako první</strong>: ve zprávě (srovnání v tabulce výsledků i v části Co to znamená pro váš sport) platí vlastní data, má-li skupina aspoň minimum sportovců; jinak norma a nakonec cílové pásmo metodika (<a class="link" href="{% url 'about' %}#vyhodnoceni">jak se rozhoduje</a>). V laboratoři je pásmo i v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD) a v týmovém přehledu.</p>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý hlavní výsledek a skupinu sportovců stejného sportu, pohlaví a věku v den měření (podle pravidel sportu i úrovně), z poslední hodnoty dne každého sportovce. <strong>O postavení hodnoty rozhoduje jako první</strong>: ve zprávě (srovnání v tabulce výsledků i v části Co to znamená pro váš sport) platí vlastní data, má-li skupina aspoň minimum sportovců; jinak norma a nakonec cílové pásmo metodika (<a class="link" href="{% url 'about' %}#vyhodnoceni">jak se rozhoduje</a>). V laboratoři je pásmo i v dlaždicích a grafech na kartě sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD) a v týmovém přehledu.</p>
 </div>
 
 <nav class="card p-3 mb-4" aria-label="Pro koho" data-kontext>
@@ -20,7 +20,7 @@
     {% else %}Obecná pravidla platí pro každý sport, který nemá vlastní. Vlastní pravidla sportu nastavuje jeho metodik po výběru sportu.{% endif %}</p>
 </nav>
 
-{% steps steps heading="Postup u interních referencí" may_act=is_admin %}
+{% steps steps heading="Stav interních referencí" may_act=is_admin %}
 
 <div class="grid lg:grid-cols-3 gap-4 mb-5">
   <section class="card p-4" id="pracoviste">
@@ -111,7 +111,7 @@
 <div class="card overflow-x-auto" id="skupiny">
   <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
     <h2 class="card-title">Skupiny a jejich pásma{% if preview %} <span class="badge badge-warn">náhled</span>{% endif %}</h2>
-    <span class="text-xs text-muted">{{ summary.usable }} použitelných z {{ summary.groups }}{% if not sport %} · sporty z vašeho rozsahu{% endif %}</span>
+    <span class="text-xs text-muted">{{ summary.usable }} použitelných {{ summary.groups|ze }}{% if not sport %} · sporty z vašeho rozsahu{% endif %}</span>
   </div>
   <table class="table text-sm">
     <thead><tr><th>Ukazatel</th><th>Sport / zaměření</th><th>Pohlaví</th>{% if show_level %}<th>Úroveň</th>{% endif %}<th>Věk</th><th class="text-right">n</th><th class="text-right">P25</th><th class="text-right">medián</th><th class="text-right">P75</th><th></th></tr></thead>
@@ -134,7 +134,7 @@
           <td>{% if r.ok %}<span class="badge badge-good">používá se</span>{% else %}<span class="badge" title="Skupina má méně než {{ r.min }} sportovců">málo sportovců</span>{% endif %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="{% if show_level %}10{% else %}9{% endif %}" class="text-muted py-6">Zatím žádná skupina: buď do výpočtu nevstupuje žádný sportovec (souhlasy), interní reference jsou vypnuté, nebo chybí měření klíčových ukazatelů.</td></tr>
+        <tr><td colspan="{% if show_level %}10{% else %}9{% endif %}" class="text-muted py-6">Zatím žádná skupina: buď do výpočtu nevstupuje žádný sportovec (souhlasy), interní reference jsou vypnuté, nebo chybí měření hlavních výsledků.</td></tr>
       {% endfor %}
     </tbody>
   </table>

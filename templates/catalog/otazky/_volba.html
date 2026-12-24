@@ -1,0 +1,9 @@
+{# Jedna nabídnutá možnost; druh = checkbox | radio, pole = jméno pole formuláře. #}
+<label class="vyber{% if volba.locked %} je-zamcena{% endif %}">
+  <input type="{{ druh }}" name="{{ pole }}" value="{{ volba.value }}" {% if volba.checked %}checked{% endif %} {% if volba.locked %}disabled{% endif %}{% if volba.scope %} data-skupina="{{ volba.scope }}"{% endif %}>
+  <span class="min-w-0"><strong>{{ volba.title }}</strong>
+    {% if volba.source %}<span class="block text-sm text-2">{{ volba.source }}</span>{% endif %}
+    {% if volba.note %}<span class="block text-xs text-muted">{{ volba.note }}</span>{% endif %}
+    {% if volba.locked %}<span class="block text-xs text-muted">{{ volba.locked }}</span>{% endif %}
+    {% if volba.quote %}<span class="block text-xs text-muted vyber-citace">„{{ volba.quote|truncatechars:220 }}“</span>{% endif %}</span>
+</label>

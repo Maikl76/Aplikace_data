@@ -113,7 +113,6 @@ def test_seznam_hleda_podle_stitku_a_ukaze_je(org):
     from django.urls import reverse
 
     from apps.core.models import Role
-    from apps.evidence.steps import library_steps
     from tests.test_genetika import _user
 
     _, client = _user(org, Role.ADMIN, "spravce")
@@ -123,8 +122,7 @@ def test_seznam_hleda_podle_stitku_a_ukaze_je(org):
     text = page.content.decode()
     assert page.status_code == 200
     assert "Guest" in text and "Kilpel" not in text          # FTO článek štítek CYP1A2 nemá
-    assert 'href="?stitek=rs762551"' in text                # štítek je odkaz na filtr
-    assert "navrženo" in text and "karta CYP1A2" in text    # vazba na kartu je vidět
+    assert "karta CYP1A2" in text                           # vazba na kartu je vidět
     assert '<option value="rs762551"' in text and '<option value="výkon a trénink"' in text
 
     # filtr Štítek: přesná shoda i s diakritikou; hledání ve štítcích nehledí na velikost písmen
@@ -135,11 +133,9 @@ def test_seznam_hleda_podle_stitku_a_ukaze_je(org):
     assert pmids(stitek="ACE") == pmids(stitek="rs1799752") and "23358679" in pmids(stitek="ACE")
     assert pmids(q="GENETIKA") >= pmids(stitek="genetika") and "29509641" in pmids(q="GENETIKA")
     # vazba na kartu je téma: knihovna článek nehlásí jako nepoužitý
-    bez_vazby = client.get(reverse("article_list") + "?chybi=vazba").content.decode()
-    assert "10.1249/MSS.0000000000001596" not in bez_vazby    # Guest 2018 má kartu
+    bez_vazby = pmids(chybi="vazba")
+    assert "29509641" not in bez_vazby                        # Guest 2018 má kartu
     assert "33388079" in bez_vazby                            # stanovisko ISSN kartu nemá
-    tema = library_steps()[2]
-    assert tema["done"] or "genovou kartu" in tema["text"]
     guest = Article.objects.get(pmid="29509641")
     assert guest.card_genes == ["CYP1A2"]
 

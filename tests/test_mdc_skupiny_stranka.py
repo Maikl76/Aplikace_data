@@ -95,7 +95,8 @@ def test_nahradit_predvyplni_skupinu(lab):  # noqa: F811
 def _sport_methodologist(lab, username, sport):  # noqa: F811
     user = User.objects.create(username=username, first_name="Eva", last_name="Metodická",
                                organization=lab["org"], role=Role.METHODOLOGIST)
-    access.grant(user, configured=True, all_sports=False)
+    # čistě metodička sportu: bez nastavení testů – o obecných hodnotách rozhoduje metodik produktu
+    access.grant(user, configured=True, all_sports=False, settings_tests=False)
     user.access.sports.set([sport])
     access.forget(user)
     return user
@@ -122,8 +123,7 @@ def test_metodik_sportu_pracuje_pro_svuj_sport(lab):  # noqa: F811
     page = client.get(_url(metric)).content.decode()
     assert "hodnota pro sport Florbal" in page
 
-    # jiný sport nezadá; obecnou hodnotu jen navrhne (rozhodne správce nebo metodik
-    # se všemi sporty odpovědný za druh testu)
+    # jiný sport nezadá; obecnou hodnotu jen navrhne (rozhodne správce nebo metodik produktu)
     response = client.post(_url(metric), _form(lab, platna="1", value="1,5",
                                                sport=lab["hokej"].pk), follow=True)
     assert "Vyberte sport ze svého rozsahu" in response.content.decode()
@@ -131,7 +131,7 @@ def test_metodik_sportu_pracuje_pro_svuj_sport(lab):  # noqa: F811
     assert "všechny sporty (obecná – jen jako návrh)" in page
     response = client.post(_url(metric), _form(lab, platna="1", value="1,6", sport=""),
                            follow=True)
-    assert "rozhodne správce nebo metodik se všemi sporty" in response.content.decode()
+    assert "rozhodne správce nebo metodik odpovědný za produkt" in response.content.decode()
     proposal = ChangeThreshold.objects.get(metric=metric, value=1.6)
     assert proposal.status == Status.PROPOSED and proposal.sport is None
     general = thresholds.propose(metric, "mdc", value=2.9, source_kind="literatura",

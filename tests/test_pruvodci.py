@@ -148,12 +148,13 @@ def test_stav_pracoviste_pocita_z_dat(org):
     assert page.status_code == 200
     steps = {s["title"]: s for s in page.context["steps"]}
     assert not steps["Kolegové"]["done"] and steps["Kolegové"]["admin_only"]
-    assert not steps["Postup metodika sportu"]["done"]
+    assert not steps["Produkty"]["done"] and "Založte první produkt" in steps["Produkty"]["text"]
+    assert steps["Sporty"]["optional"]
     assert steps["Přístroje a import"]["optional"] and steps["Objednávky"]["optional"]
     assert page.context["next_step"]["title"] == "Kolegové"
     assert "Nastavení pracoviště" in page.content.decode()
     # přehled správce upozorní, kolik kroků čeká
-    assert client.get(reverse("dashboard")).context["nastaveni_ceka"] >= 3
+    assert client.get(reverse("dashboard")).context["nastaveni_ceka"] >= 2
 
     User.objects.create(username="kolega", organization=org, role=Role.LAB)
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
@@ -162,25 +163,33 @@ def test_stav_pracoviste_pocita_z_dat(org):
     battery.items.create(protocol=protocol)
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
     # produkt s testem nejdřív chce popis pro klienta (co absolvuje a co dostane)
-    assert "Další: Produkt – U produktu" in steps["Postup metodika testu"]["text"]
-    TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
+    assert steps["Produkty"]["text"] == \
+        "Force plate: Doplňte, co klient absolvuje a co dostane."
     # bez metodiků nastavuje produkty i sporty správce – „nikdo neodpovídá“ není úkol
     assert steps["Kolegové"]["done"] and steps["Kdo za co odpovídá"]["done"]
-    lane = steps["Postup metodika testu"]
-    assert not lane["done"] and "Další: MDC – 1 z 1 klíčových ukazatelů nemá MDC" in lane["text"]
-    metric.mdc = 1.5
-    metric.save()
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert steps["Postup metodika testu"]["done"]                   # popisy jsou volitelné
 
-    # bez klíčového ukazatele
+    def product():
+        page = client.get(reverse("workplace"))
+        return {s["title"]: s for s in page.context["steps"]}["Produkty"]
+
+    kind = TestKind.objects.get(code="force_plate")
+    TestKind.objects.filter(pk=kind.pk).update(description="Co klient absolvuje.",
+                                               output="Co klient dostane.")
+    # pak otázky u výsledku, jedna po druhé, s odkazem přímo na ni
+    answered = {"athlete_text": "Jak vysoko vyskočíte.", "own_data": True, "mdc": 1.5,
+                "no_alert": True}
+    for (field, value), question in zip(answered.items(), (
+            "popis", "srovnani", "zmena", "upozorneni"), strict=True):
+        now = product()
+        assert not now["done"] and f"otazka={question}&" in now["url"], question
+        MetricDef.objects.filter(pk=metric.pk).update(**{field: value})
+    assert product()["done"]
+
+    # bez hlavního výsledku
     ProtocolMetric.objects.update(is_primary=False)
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    lane = steps["Postup metodika testu"]
-    assert not lane["done"] and "Testy bez klíčového ukazatele: „CMJ“" in lane["text"]
-    assert lane["url"] == reverse("test_edit", args=[protocol.pk])
-    assert lane["button"] == "Doplnit ukazatele"
+    now = product()
+    assert not now["done"] and "Vyberte hlavní výsledek testu CMJ." in now["text"]
+    assert now["url"] == reverse("product_detail", args=["force_plate"]) + "?krok=3"
 
 
 def test_stav_pracoviste_vidi_i_laborant_a_vyzkumnik(org):

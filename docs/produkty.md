@@ -10,7 +10,7 @@ test pro tréninkové zóny, diagnostika svalové síly nebo Y-Balance test. Má
 - **název**,
 - **co klient absolvuje** – jednou dvěma větami, co klient v laboratoři dělá,
 - **co klient dostane** – výstup: výsledky, tréninkové zóny, doporučení…,
-- **testy** – výběr ze samostatných testů (Metodika testování → Testy); jeden
+- **testy** – výběr ze samostatných testů (Metodika testování → Další nastavení → Testy); jeden
   test může být ve více produktech,
 - **odpovědného metodika** – nastavuje testy, ukazatele, MDC a popisy
   produktu,
@@ -34,31 +34,30 @@ produktů (`Access.families`).
 
 ## Stránky
 
-- **Přehled** je tabulka: produkt (modul odsazený pod svým produktem), co
-  klient dostane, testy, kdo odpovídá a vpravo vždy viditelná tlačítka
-  *Otevřít* a *Smazat*; šipkami se mění pořadí. Nahoře *Nový produkt* – po
-  založení se otevře jeho stránka.
-- **Stránka produktu** má tři části: *Pro klienta* (název, co klient
-  absolvuje, co dostane, volitelný modul – *Uložit*), *Testy v produktu*
-  (u každého testu jeho ukazatele a tlačítko *Odebrat*; pod seznamem *Přidat
-  test* a *Nový test*) a *Kdo za produkt odpovídá*. Vpravo nahoře *Smazat
-  produkt*.
+- **Seznam**: u produktu název, kolik má testů a hlavních výsledků, kdo za něj odpovídá, jak daleko
+  je (*připraveno*, *zpráva umí 3 z 8 vět*, *bez testů*) a jedno tlačítko – *Začít*, *Pokračovat*,
+  *Otevřít* –, které vede tam, kde se má pokračovat. Modul je odsazený pod svým produktem. Metodik
+  má svoje produkty nahoře, ostatní sbalené. Dole *Nový produkt*.
+- **Stránka produktu** má tři kroky (`?krok=1|2|3`): *Pro klienta* (název, co klient absolvuje a co
+  dostane) → *Testy* (zaškrtnout) → *Co zpráva řekne* (hlavní výsledky, u každého čtyři otázky,
+  a ukázka zprávy). Podrobně `docs/metodika.md`.
+- **Další možnosti produktu** (sbalené dole): kdo za produkt odpovídá, volitelný modul, které části
+  zpráva má, pořadí v seznamu, smazání.
 
 ## Testy jsou samostatné
 
-Testy jsou jeden společný seznam (Metodika testování → Testy) a produkt je jen
+Testy jsou jeden společný seznam (Metodika testování → Další nastavení → Testy) a produkt je jen
 jejich **výběr** (`TestKind.protocols`). Jeden test může být v kolika
 produktech je potřeba. Přidáním ani odebráním z produktu se test nemění,
 nemaže a naměřená data zůstávají.
 
-- Na stránce produktu: *Přidat test* (výběr ze všech testů, které pracoviště
-  měří) a *Odebrat* u každého testu.
+- V kroku *Testy* se testy zaškrtávají ze všech, které pracoviště měří. Test bez hlavního výsledku
+  se zeptá, který to je. *Test v seznamu není* založí nový.
 - V úpravě testu: *V produktech* – zaškrtnutím test do produktu přidáte,
   odškrtnutím odeberete. Produkty, za které neodpovídáte, jsou vidět, ale
   zaškrtnout nejdou.
 - Na stránce Testy je u každého testu, ve kterých produktech je (odkazy).
-- *Nový test* na stránce produktu otevře formulář testu se zaškrtnutým
-  produktem a po uložení se vrátí na produkt.
+- Nový test založený od produktu má produkt zaškrtnutý a po uložení se aplikace vrátí na krok *Testy*.
 - **Kdo test nastavuje** (ukazatele, MDC, popisy pro klienta, import,
   zdůvodnění): správce a metodik, který odpovídá za některý produkt, ve kterém
   test je (`access.test_allowed`, `access.metric_allowed` – ukazatel smí, kdo
@@ -74,8 +73,8 @@ nemaže a naměřená data zůstávají.
 
 Modul (`TestKind.parent`) patří k jednomu samostatnému produktu; modul sám
 moduly nemá a produkt, který moduly má, modulem být nemůže (jedna úroveň).
-V přehledu je modul odsazený pod svým produktem a stránka produktu ukazuje
-jeho *Volitelné moduly*.
+V seznamu je modul odsazený pod svým produktem a stránka produktu ukazuje
+jeho *Volitelné moduly*. Nastavuje se v *Dalších možnostech produktu*.
 
 Laktátový modul k zátěžovému testu: do modulu dejte **týž** zátěžový test jako do
 produktu. Stupně s laktátem se zapisují u testu (tabulka *Stupně testu*) a laktátové
@@ -119,7 +118,7 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
   kapitolách za produkt (v pořadí produktů; test ve více produktech jen pod
   prvním), testy mimo produkty na konci pod *Další testy*. S jedním produktem
   zůstávají výsledky bez kapitol. Totéž v živé verzi v portálu.
-- **Šablona produktu** (*Metodika testování → Šablony zpráv*, řádek produktu,
+- **Šablona produktu** (*Metodika testování → Další nastavení → Šablony zpráv*, řádek produktu,
   jen zpráva z testovacího dne): má přednost před šablonou sportu a obecnou;
   u víc produktů platí první v pořadí, který šablonu má. Upravuje ji správce
   a metodik produktu (*nastavení testů* a produkt v rozsahu). Náhled ukáže
@@ -155,14 +154,12 @@ Podrobně v [zprávách](zpravy.md#šablony-zpráv).
 - Stránku čte každý v laboratoři; měnit smí účet s oprávněním *Testy,
   ukazatele, MDC, popisy, přístroje* (`settings_tests`).
 
-## Postup metodika testu a Kdo za co odpovídá
+## Co je u produktu na řadě
 
-Produkt je první krok postupu metodika testu: **produkt → testy → ukazatele →
-MDC → popisy pro klienta** (`apps/catalog/responsibility.py`, `test_lane`).
-Krok *Produkt* je hotový, když má každý produkt s testy vyplněné, co klient
-absolvuje a co dostane (zpráva z produktu tím začíná), a když za každý
-produkt, jehož testy se měří, někdo odpovídá. Na stránce *Kdo za co odpovídá*
-je řádek za každý produkt s tím, co chybí, a s odkazem rovnou na produkt.
+Co chybí, počítá `apps/catalog/answers.py` (`ProductState`): popis pro klienta → testy → hlavní
+výsledek u každého testu → nezodpovězené otázky u výsledků. Stejnou větu ukazuje *Kdo za co
+odpovídá*, *Stav pracoviště* i Asistentka (`docs/odpovednosti.md`). Produkt je *připravený*, když má
+popis, testy a u všech hlavních výsledků všechny odpovědi; zpráva se ale vydá i z nehotového.
 
 ## Přenos nastavení
 

@@ -291,23 +291,29 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
     client.post(reverse("sport_list"), {"name": "Tenis"})
     assert not Sport.objects.filter(name="Tenis").exists()
 
-    # MDC: metodik florbalu doplňuje hodnoty pro florbal (jako normy); obecnou hodnotu
-    # pro všechny sporty nemění – tu mění správce nebo metodik se všemi sporty
+    # MDC: o svých ukazatelích rozhoduje metodik produktu sám – obecně i pro svůj sport;
+    # ukazatel cizího produktu ani cizí sport nezmění
     from apps.catalog.models import ChangeThreshold
 
     cmj_height = MetricDef.objects.get(code="cmj_height")
-    page = client.get(reverse("mdc_settings")).content.decode()
-    assert "MDC – Florbal" in page and "Uložit MDC – Florbal" in page
-    client.post(reverse("mdc_settings"), {f"mdc_{cmj_height.pk}": "1,5",
-                                          f"zdroj_{cmj_height.pk}": "studie"})
-    assert MetricDef.objects.get(pk=cmj_height.pk).mdc is None
+    vo2max = MetricDef.objects.get(code="vo2max")
+    assert "Uložit MDC</button>" in client.get(reverse("mdc_settings")).content.decode()
+    client.post(reverse("mdc_settings"), {
+        f"mdc_{cmj_height.pk}": "2,5", f"zdroj_{cmj_height.pk}": "studie",
+        f"mdc_{vo2max.pk}": "3", f"zdroj_{vo2max.pk}": "studie"})
+    assert MetricDef.objects.get(pk=cmj_height.pk).mdc == 2.5
+    assert MetricDef.objects.get(pk=vo2max.pk).mdc is None
+    florbal_url = reverse("mdc_settings") + f"?pro={florbal.pk}"
+    assert "Uložit MDC – Florbal" in client.get(florbal_url).content.decode()
+    client.post(florbal_url, {"pro": florbal.pk, f"mdc_{cmj_height.pk}": "1,5",
+                              f"zdroj_{cmj_height.pk}": "studie"})
     own = ChangeThreshold.objects.get(metric=cmj_height, sport=florbal)
     assert (own.value, own.status) == (1.5, ChangeThreshold.Status.ACTIVE)
     client.post(reverse("mdc_settings") + f"?pro={hokej.pk}",
                 {"pro": hokej.pk, f"mdc_{cmj_height.pk}": "2", f"zdroj_{cmj_height.pk}": "x"})
     assert not ChangeThreshold.objects.filter(metric=cmj_height, sport=hokej).exists()
 
-    # normy a pravidla: cizí sport jen ke čtení, napříč sporty jen správce
+    # normy: cizí sport jen ke čtení; obecnou normu svého ukazatele metodik produktu zapíše sám
     mine = Norm.objects.create(organization=org, metric=cmj_height, sport=florbal, mean=30, sd=3,
                                source_citation="Citace dostatečně dlouhá pro normu florbal")
     theirs = Norm.objects.create(organization=org, metric=cmj_height, sport=hokej, mean=40, sd=3,
@@ -320,13 +326,18 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
     assert "Tady jen navrhujete" in text
     assert Norm.objects.get(pk=theirs.pk).status == Norm.Status.ACTIVE
     assert "jen ke čtení" in client.get(metric_url).content.decode()
-    overview = client.get(reverse("norms_settings")).content.decode()
+    overview = client.get(reverse("norms_settings") + f"?pro={florbal.pk}").content.decode()
     assert "Normy – Florbal" in overview and "Obecné normy (všichni)" in overview
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": "", "mean": "31", "sd": "2",
                                       "platna": "1",
                                       "source_citation": "Citace dostatečně dlouhá pro normu napříč"})
-    general = Norm.objects.get(sport=None)                 # napříč sporty metodik jen navrhne
-    assert general.status == Norm.Status.PROPOSED
+    general = Norm.objects.get(sport=None)
+    assert general.status == Norm.Status.ACTIVE and general.decided_by == metodik
+    client.post(reverse("norm_new"), {"metric": vo2max.pk, "sport": "", "mean": "50", "sd": "5",
+                                      "platna": "1",
+                                      "source_citation": "Citace dostatečně dlouhá pro cizí produkt"})
+    foreign = Norm.objects.get(metric=vo2max)              # cizí produkt jen navrhne
+    assert foreign.status == Norm.Status.PROPOSED
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": florbal.pk, "mean": "31",
                                       "sd": "2", "platna": "1", "reason": "novější studie",
                                       "source_citation": "Citace dostatečně dlouhá pro normu"})
@@ -339,7 +350,16 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
                                finding_template="nález")
     assert client.get(reverse("rule_edit", args=[rule.pk])).status_code == 403
     assert "jen čtení" in client.get(reverse("rules_settings")).content.decode()
-    assert "všechny sporty" not in client.get(reverse("rule_new")).content.decode()
+    # obecné pravidlo: k ukazateli svého produktu ano, k cizímu ne; cizí sport se nenabízí
+    page = client.get(reverse("rule_new")).content.decode()
+    assert "všechny sporty" in page and ">Hokej<" not in page
+    sentence = {"podminka": "veta", "s_op": "<", "s_value": "20", "sport": "", "severity": "medium",
+                "finding_template": "", "recommendation_template": "Odraz.", "name": "", "code": "",
+                "zdroj": "zkusenost", "zkusenost": "Z měření v naší laboratoři.", "nra_count": "0"}
+    client.post(reverse("rule_new"), {**sentence, "s_metric": "cmj_height"})
+    assert Rule.objects.filter(applies_to_sport=None, condition__metric="cmj_height").count() == 1
+    client.post(reverse("rule_new"), {**sentence, "s_metric": "vo2max"})
+    assert not Rule.objects.filter(condition__metric="vo2max", organization=org).exists()
 
     # Přehled říká rozsah
     home = client.get(reverse("dashboard")).content.decode()

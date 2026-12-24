@@ -1,0 +1,13 @@
+{# Ukázka zprávy u nastavení výsledku (apps/catalog/result_preview.py). #}
+<section class="card ukazka-zpravy" data-ukazka aria-label="Ukázka zprávy">
+  <p class="text-xs text-muted">Takhle to bude ve zprávě ({{ preview.who }})</p>
+  <p class="ukazka-cislo">{{ preview.metric.name }} <span class="whitespace-nowrap">{{ preview.value }}</span></p>
+  <p class="text-xs text-muted">minule {{ preview.previous }}</p>
+  {% for line in preview.lines %}
+    {% if line.answered %}
+      {% for text in line.texts %}<p class="ukazka-veta je{% if line.current %} ted{% endif %}" data-veta="{{ line.key }}">{{ text }}</p>{% endfor %}
+    {% else %}
+      <p class="ukazka-veta neni{% if line.current %} ted{% endif %}" data-chybi="{{ line.key }}">Zatím neřekne, {{ line.missing }}.</p>
+    {% endif %}
+  {% endfor %}
+</section>

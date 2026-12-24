@@ -5,6 +5,7 @@ from apps.analytics import reference_views
 from apps.catalog import (
     chain_views,
     demand_views,
+    more_views,
     norm_views,
     questionnaire_views,
     responsibility_views,
@@ -28,6 +29,7 @@ urlpatterns = [
     path("nastaveni/provoz/", views.operations, name="operations"),
     path("nastaveni/prenos/", transfer_views.transfer_settings, name="transfer_settings"),
     path("nastaveni/prenos/<int:pk>/", transfer_views.transfer_preview, name="transfer_preview"),
+    path("nastaveni/metodika/", more_views.method_settings, name="method_settings"),
     path("nastaveni/odpovednosti/", responsibility_views.responsibilities,
          name="responsibilities"),
     path("nastaveni/hodnoceni/", chain_views.sport_chain, name="sport_chain"),

@@ -47,11 +47,15 @@ TASK = r"^/genetika/revize/karta/\d+/$"
 SUMMARY = r"^/genetika/revize/karta/\d+/souhrn/$"
 BATCH = r"^/import/\d+/$"
 SUBJECT = r"^/sportovci/\d+/$"
+PRODUCT = r"^/sporty/produkty/[-\w]+/$"
+RESULT = r"^/sporty/vysledky/\d+/$"
+FINDINGS = r"^/clanky/\d+/nalezy/$"
 
 # druh záznamu, pod kterým si prohlížeč řekne o příklad (adresu posledního záznamu)
 KINDS = {SESSION: "den", RUN: "provedeni", REPORT: "zprava", RULE: "pravidlo",
          CARD: "karta", CARD_STEP: "krok-karty", TASK: "revize", SUMMARY: "souhrn",
-         BATCH: "davka", SUBJECT: "sportovec"}
+         BATCH: "davka", SUBJECT: "sportovec", PRODUCT: "produkt", RESULT: "vysledek",
+         FINDINGS: "clanek"}
 
 
 @dataclass(frozen=True)
@@ -77,6 +81,12 @@ class Tour:
     intro: str
     steps: tuple | Callable     # kroky, nebo (user) -> kroky, když závisejí na účtu
     start: Callable | None = None   # (user) -> (první krok, věta k němu), když se nezačíná od 1.
+
+
+def _rules(user) -> bool:
+    from apps.rules import rights
+
+    return rights.may_write(user)
 
 
 def _cards(user) -> bool:
@@ -191,7 +201,7 @@ def _import_steps(user) -> tuple:
 
 TOURS = (
     Tour("pracoviste", "První nastavení pracoviště", access.manage,
-         "Projdeme hlavní místa nastavení: kolegové, sporty a baterie, testy, MDC a zálohy.",
+         "Projdeme hlavní místa nastavení: kolegové, produkty, články, další nastavení a zálohy.",
          (
              Step("Stav pracoviště", "Tady je vidět, co je nastavené a co chybí. Hlavní místa "
                   "teď projdeme – otevřu je sama.", "workplace", "#pruvodce"),
@@ -200,24 +210,65 @@ TOURS = (
              Step("Přístup kolegy", "Nový účet nic nevidí, dokud mu tímhle tlačítkem "
                   "nenastavíte, na které sporty vidí a co smí.", "colleagues",
                   'main table a[href*="pristup"]'),
-             Step("Sport a jeho baterie", "Sem napíšete nový sport nebo zaměření. U sportu pak "
-                  "vyberete testy – to je baterie a testovací den se podle ní předvyplní.",
-                  "sport_list", "#pridat-sport"),
-             Step("Testy a klíčové ukazatele", "Seznam testů. U každého je klíčový ukazatel – "
-                  "hlavní číslo do zprávy a přehledů; změníte ho tlačítkem upravit.",
-                  "test_list", "main table tbody tr a"),
-             Step("MDC", "MDC je nejmenší změna, kterou jde odlišit od chyby měření. Doplňte "
-                  "ji u klíčových ukazatelů i se zdrojem – bez ní zpráva neřekne „zlepšení“.",
-                  "mdc_settings", "main form table input"),
+             Step("Produkty", "Co laboratoř klientům nabízí. Tlačítko u produktu vede krok za "
+                  "krokem: co klient dostane, které testy se měří a co o výsledcích řekne "
+                  "zpráva.", "products", "main a.btn[data-otevrit-produkt] || #novy-produkt"),
+             Step("Články", "Tady nahrajete studii. Aplikace z ní vypíše, co jde ve zprávách "
+                  "použít, a vy u každé věci řeknete, jestli ji použít.", "article_list",
+                  "#pridat-clanek"),
+             Step("Další nastavení", "Testy, sporty a jejich baterie, dotazníky, šablony zpráv "
+                  "a všechny hodnoty i s historií. Pro běžnou přípravu produktu sem nemusíte.",
+                  "method_settings", "main .dalsi-mrizka"),
              Step("Zálohy", "Tady vidíte, kdy proběhla poslední záloha, a můžete ji spustit "
                   "hned. Záloha je jediná cesta zpět, když se něco pokazí.",
                   "operations", "main section"),
          )),
+    Tour("produkt", "Připravit produkt", lambda u: access.can(u, "settings_tests"),
+         "Od seznamu produktů ke čtyřem otázkám, ze kterých se skládá zpráva.",
+         (
+             Step("Otevřete produkt", "Klikněte na tlačítko u produktu. Otevře se přesně tam, "
+                  "kde se má pokračovat.", "products",
+                  "main a.btn-primary[data-otevrit-produkt] || main a.btn[data-otevrit-produkt]",
+                  CLICK),
+             Step("Tři kroky produktu", "Nahoře jsou tři kroky: co klient dostane, které testy "
+                  "se měří a co zpráva řekne. Hotový krok je zelený a na každý jde kliknout.",
+                  PRODUCT, "main .vys-kroky"),
+             Step("Jedno hlavní tlačítko", "Vyplňte, co stránka chce, a klikněte sem. Tlačítko "
+                  "uloží krok a otevře další – až k otázkám u výsledku.", PRODUCT,
+                  "main .vys-akce .btn-primary", CLICK),
+             Step("Čtyři otázky", "U každého hlavního výsledku odpovíte na čtyři otázky. Každá "
+                  "odpověď je ve zprávě jedna věta.", RESULT, "main .vys-kroky"),
+             Step("Ukázka zprávy", "Takhle to uvidí klient. Ukázka se mění hned, jak píšete, "
+                  "a nic neukládá.", RESULT, "#ukazka"),
+             Step("Použít a dál", "Odpověď uloží a otevře další otázku. Co teď nevíte, "
+                  "přeskočte – zpráva se vydá i bez toho.", RESULT,
+                  "main .vys-akce .btn-primary || main .vys-seznam a", CLICK),
+         )),
+    Tour("clanek", "Článek do zpráv", lambda u: access.can(u, "articles"),
+         "Od nahrání studie k tomu, co z ní zprávy použijí.",
+         (
+             Step("Nahrajte článek", "Klikněte sem a vyberte PDF článku. Máte-li jen DOI, vložte "
+                  "ho do pole pod tím a dejte Přidat.", "article_list",
+                  "main [data-nahrat-pdf]", CLICK),
+             Step("Co jsme v článku našli", "Čtení trvá asi minutu. Pak je tu seznam věcí "
+                  "do zpráv: u každé je otázka, na kterou odpovídá, a věta z článku. Řekněte "
+                  "Použít, Upravit, nebo Nepoužít.", FINDINGS,
+                  "main [data-pouzit-vse] || #nalezy"),
+             Step("Vlastní informace", "Co v článku je a aplikace to nenašla, doplníte tady.",
+                  FINDINGS, "#vlastni || #nalezy"),
+             Step("Hotovo", "Klikněte na Hotovo. Aplikace ukáže, co teď zpráva u výsledku umí, "
+                  "a nabídne doplnit zbytek.", FINDINGS, "main [data-hotovo] || #nalezy",
+                  CLICK),
+             Step("Co zpráva umí", "Tady je, kolik vět zpráva u výsledků řekne. Doplnit zbytek "
+                  "vede rovnou na otázku, která ještě chybí.", FINDINGS,
+                  "main [data-clanek-hotov] || #nalezy"),
+         )),
     Tour("den", "Testovací den až zpráva", lambda u: access.can(u, "measure"),
          "Jeden sportovec od založení dne přes zadání hodnot po zprávu.", _day_steps,
          start=_day_start),
-    Tour("pravidlo", "Nové pravidlo", lambda u: access.can(u, "settings_sports"),
-         "Pravidlo dělá z čísel nález a doporučení do zprávy – i napříč metodikami.",
+    Tour("pravidlo", "Složitější pravidlo", _rules,
+         "Obyčejné upozornění nastavíte u výsledku. Tady jde i stranový rozdíl, změna, dotazník "
+         "nebo víc podmínek najednou.",
          (
              Step("Nové pravidlo", "Klikněte na Nové pravidlo – otevře se formulář.",
                   "rules_settings", 'main a[href$="/pravidla/nove/"]', CLICK),
@@ -393,6 +444,37 @@ def _subject(user):
     return Subject.objects.for_user(user).filter(is_active=True).order_by("-pk").first()
 
 
+def _product_page(user) -> str:
+    """Produkt, který je na řadě (vlastní, nehotový) – jinak první, za který účet odpovídá."""
+    from apps.catalog import answers
+
+    states = [s for s in answers.products(user)
+              if access.manage(user) or access.family_allowed(user, s.kind.code)]
+    state = next((s for s in states if s.tests and not s.ready), None) or next(iter(states), None)
+    return reverse("product_detail", args=[state.kind.code]) if state is not None else ""
+
+
+def _result_page(user) -> str:
+    """První otázka u výsledku, který je na řadě."""
+    from apps.catalog import answers
+
+    states = [s for s in answers.products(user)
+              if s.results and (access.manage(user) or access.family_allowed(user, s.kind.code))]
+    if not states:
+        return ""
+    state = next((s for s in states if s.next_result), states[0])
+    result = state.next_result or state.results[0]
+    return answers.result_url(result.metric, result.next or answers.MEANING, state.kind)
+
+
+def _article(user):
+    """Přečtený článek, který čeká; jinak naposledy upravený."""
+    from apps.evidence.models import Article
+
+    articles = Article.objects.exclude(status=Article.Status.REJECTED).order_by("-updated_at")
+    return (articles.filter(ai_podklady__isnull=False).first() or articles.first())
+
+
 def _url(name: str, record, *extra) -> str:
     return reverse(name, args=[record.pk, *extra]) if record is not None else ""
 
@@ -409,6 +491,9 @@ EXAMPLES = {
     "souhrn": lambda u: _url("genetics_review_summary", _draft(u)),
     "davka": lambda u: _url("import_detail", _batch(u)),
     "sportovec": lambda u: _url("subject_detail", _subject(u)),
+    "produkt": _product_page,
+    "vysledek": _result_page,
+    "clanek": lambda u: _url("article_findings", _article(u)),
 }
 
 

@@ -1,0 +1,18 @@
+{# Pole nálezu podle druhu (úprava nálezu, vlastní informace); t = předvyplněné hodnoty. #}
+{% if druh == "srovnani" %}
+  {% include "catalog/otazky/_skupina.html" with typed=t %}
+  {% if sports and moduly.sporty %}<label class="block mt-3"><span class="text-sm font-medium">Platí pro</span>
+    <select name="sport" class="input mt-1 w-auto max-w-full"><option value="0">všechny sporty</option>{% for s in sports %}<option value="{{ s.pk }}" {% if s.pk == t.sport %}selected{% endif %}>jen {{ s.name }}</option>{% endfor %}</select></label>{% endif %}
+{% elif druh == "zmena" %}
+  <label class="block"><span class="text-sm font-medium">Chyba měření</span> <span class="text-xs text-muted">(v jednotce výsledku)</span>
+    <input name="mdc" value="{{ t.mdc }}" inputmode="decimal" maxlength="12" class="input mt-1 w-32"></label>
+{% elif druh == "hranice" %}
+  <p class="veta-upozorneni">Když je výsledek
+    <select name="operator" class="input" aria-label="Porovnání"><option value="&lt;">menší než</option><option value="&gt;" {% if t.operator == ">" or t.operator == ">=" %}selected{% endif %}>větší než</option></select>
+    <input name="prah" value="{{ t.prah }}" class="input" inputmode="decimal" maxlength="12" aria-label="Hranice">, napiš upozornění.</p>
+  <label class="block mt-3"><span class="text-sm font-medium">A doporuč</span> <span class="text-xs text-muted">(nepovinné)</span>
+    <textarea name="doporuceni" rows="2" maxlength="1000" class="input mt-1">{{ t.doporuceni }}</textarea></label>
+{% else %}
+  <label class="block"><span class="text-sm font-medium">{% if druh == "vyznam" %}Věta, co číslo znamená{% elif druh == "poznamka" %}Poznámka{% else %}Co má zpráva doporučit{% endif %}</span>
+    <textarea name="text" rows="2" maxlength="{% if druh == 'poznamka' %}500{% else %}300{% endif %}" class="input mt-1">{{ t.text }}</textarea></label>
+{% endif %}

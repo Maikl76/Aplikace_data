@@ -103,7 +103,7 @@ def test_navrh_z_pdf_az_po_ulozeni(mereni, model, media):  # noqa: F811
     model.replies = ["```json\n" + json.dumps(ODPOVED, ensure_ascii=False) + "\n```", NIC]
     response = admin.post(f"/clanky/{article.pk}/", _form(
         article, akce="ai", pdf_soubor=_pdf(), ulozit_pdf="1"))
-    assert response.url == f"/clanky/{article.pk}/"
+    assert response.url == f"/clanky/{article.pk}/nalezy/"
 
     # jedno tlačítko, dva kroky – celý text článku dostane model jen jednou
     assert len(model.requests) == 2
@@ -182,8 +182,8 @@ def test_pdf_jen_ulozit_bez_ai(mereni, media):  # noqa: F811
     admin = _admin(session)
     response = admin.post("/clanky/novy/", {"title": "S PDF", "status": "suggested",
                                                    "pdf_soubor": _pdf(), "ulozit_pdf": "1"})
-    assert response.url == "/clanky/"
     article = Article.objects.get()
+    assert response.url == f"/clanky/{article.pk}/nalezy/"        # po uložení se zůstane u článku
     assert article.pdf.name.startswith("clanky/")
     admin.post(f"/clanky/{article.pk}/", _form(article, smazat_pdf="1"))
     article.refresh_from_db()
@@ -283,7 +283,7 @@ def test_dlouhe_jmeno_pdf(mereni, model, media):  # noqa: F811
         "title": "Kinematics and serve speed", "status": "suggested", "akce": "ai",
         "pdf_soubor": _pdf(name=name), "ulozit_pdf": "1"})
     article = Article.objects.get()
-    assert response.url == f"/clanky/{article.pk}/"
+    assert response.url == f"/clanky/{article.pk}/nalezy/"
     assert article.pdf.name.startswith("clanky/brito_et_al_tvcivyq_-_2024_-_the_influence")
     assert len(article.pdf.name) < 100 and article.ai_draft["zdroj"] == ai_draft.SOURCE_PDF
 

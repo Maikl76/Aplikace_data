@@ -2,7 +2,7 @@
 Co aplikace ukazuje (Nastavení → Pracoviště a týmy → Co aplikace ukazuje; docs/moduly.md).
 
 Části Metodiky testování, které jde vypnout, aby aplikace byla jednodušší. Vypnutá část
-zmizí z menu (záložka Metodiky testování), z postupů, z Kdo za co odpovídá, z rad
+zmizí z menu (Další nastavení metodiky), z postupů, z Kdo za co odpovídá, z rad
 asistentky a z nápovědy; zprávy ji nepoužijí:
 
 - **Hodnocení sportu** – stránka, co ve sportu chybí, aby zpráva hodnotila;
@@ -36,18 +36,20 @@ class Module:
 
 MODULES = (
     Module("hodnoceni", "show_sport_chain", "Hodnocení sportu",
-           "Zmizí záložka Hodnocení sportu (co ve sportu chybí, aby zpráva hodnotila).",
+           "Z Dalšího nastavení zmizí Hodnocení sportu (co ve sportu chybí, aby zpráva "
+           "hodnotila).",
            (r"^/nastaveni/hodnoceni/",)),
     Module("mdc", "show_mdc", "MDC a SWC",
-           "Zmizí záložka MDC. Zprávy a karty u změny napíšou jen, o kolik se hodnota změnila "
-           "(vyšší, nižší) – bez posouzení, zda je změna skutečná.",
+           "U výsledků zmizí otázka „Je změna skutečná?“ a z Dalšího nastavení MDC. Zprávy "
+           "a karty u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší).",
            (r"^/nastaveni/mdc/",)),
     Module("naroky", "show_demands", "Nároky sportu",
-           "Zmizí záložka Nároky sportu a ze zpráv část „Co to znamená pro váš sport“.",
+           "Z Dalšího nastavení zmizí Nároky sportu a ze zpráv část „Co to znamená pro váš "
+           "sport“.",
            (r"^/nastaveni/naroky/",)),
     Module("sporty", "show_sports", "Zaměření a baterie",
-           "Zmizí záložka Zaměření a baterie; testuje se podle produktů nebo vlastní sady testů. "
-           "Sport u sportovce zůstane – podle něj platí normy.",
+           "Zmizí skládání testů pro sporty; testuje se podle produktů nebo vlastní sady testů. "
+           "Sport u sportovce zůstane, platí podle něj normy.",
            # seznam sportů (/sporty/) zůstává – sport u sportovce je potřeba pro normy
            (r"^/sporty/\d+/baterie/", r"^/sporty/baterie/", r"^/sporty/polozka/")),
 )

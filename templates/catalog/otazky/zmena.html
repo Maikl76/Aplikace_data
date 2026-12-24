@@ -1,0 +1,41 @@
+{% load ui %}
+<p class="text-sm text-2 mt-1">O kolik se musí výsledek změnit, aby to nebyla jen nepřesnost měření?</p>
+<form method="post" class="mt-3" x-data="{ volba: '{{ change.default|escapejs }}' }">
+  {% csrf_token %}
+  <fieldset>
+    <legend class="sr-only">Chyba měření</legend>
+    {% for volba in change.options %}
+      <label class="vyber">
+        <input type="radio" name="zmena" value="{{ volba.value }}" x-model="volba" {% if volba.value == change.default %}checked{% endif %}>
+        <span class="min-w-0"><strong>{{ volba.title }}</strong>
+          {% if volba.source %}<span class="block text-sm text-2">{{ volba.source }}</span>{% endif %}
+          {% if volba.note %}<span class="block text-xs text-muted">{{ volba.note }}</span>{% endif %}
+          {% if volba.quote %}<span class="block text-xs text-muted vyber-citace">„{{ volba.quote|truncatechars:220 }}“</span>{% endif %}</span>
+      </label>
+    {% endfor %}
+    {% if change.estimate %}
+      <label class="vyber{% if not change.estimate.ok %} je-zamcena{% endif %}">
+        <input type="radio" name="zmena" value="data" x-model="volba" {% if change.default == "data" %}checked{% endif %} {% if not change.estimate.ok %}disabled{% endif %}>
+        <span class="min-w-0"><strong>Spočítat z našich měření{% if change.estimate.ok %}: {{ change.estimate.value|floatformat:"-2" }} {{ unit }}{% endif %}</strong>
+          <span class="block text-sm text-2" data-odhad>{% if change.estimate.ok %}z opakovaných měření {{ change.estimate.people }} lidí
+            {% elif change.estimate.sides %}měří se zvlášť vlevo a vpravo, spočítáte ji v podrobném výpočtu
+            {% else %}zatím je málo lidí změřených dvakrát do 14 dnů ({{ change.estimate.people }} z {{ change.estimate.needed }}){% endif %}</span></span>
+      </label>
+    {% endif %}
+    <label class="vyber">
+      <input type="radio" name="zmena" value="rucne" x-model="volba" {% if change.default == "rucne" %}checked{% endif %}>
+      <span class="min-w-0"><strong>Zapíšu vlastní hodnotu</strong><span class="block text-sm text-2">číslo a odkud je</span></span>
+    </label>
+    <div class="vyber-pole" x-show="volba === 'rucne'" {% if change.default != "rucne" %}x-cloak{% endif %}>
+      <div class="skupina-pole dve">
+        <label class="block"><span class="text-sm font-medium">Chyba měření{% if unit %} ({{ unit }}){% endif %}</span>
+          <input name="mdc" value="{{ typed.mdc }}" inputmode="decimal" maxlength="12" class="input mt-1"></label>
+        <label class="block"><span class="text-sm font-medium">Odkud je</span>
+          <input name="odkud" value="{{ typed.odkud }}" maxlength="300" class="input mt-1" placeholder="např. údaj výrobce"></label>
+      </div>
+    </div>
+  </fieldset>
+  {% if change.groups %}<p class="text-xs text-muted mt-3">Vlastní hodnotu už mají: {% for g in change.groups %}{{ g.scope_label }} ({{ g.value|floatformat:"-2" }} {{ unit }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if change.estimate %}<p class="text-xs mt-2"><a class="link" href="{% url 'mdc_estimate' metric.pk %}">Podrobný výpočet z našich měření</a></p>{% endif %}
+  {% include "catalog/otazky/_akce.html" %}
+</form>

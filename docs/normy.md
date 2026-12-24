@@ -28,7 +28,8 @@ Za jakých podmínek norma platí (prázdné = bez omezení):
 Vyplněné kritérium platí jen tam, kde sedí: norma pro národní úroveň se
 nepoužije na rekreačního sportovce ani na sportovce bez úrovně, norma pro
 juniory ne na sportovce, jehož věk neznáme, a norma s hmotností ne na
-sportovce, který se ten den nevážil. Ze stejně konkrétních platí novější.
+sportovce, který se ten den nevážil. Ze stejně konkrétních má přednost norma
+z literatury před vlastními hodnotami laboratoře, pak novější.
 
 O postavení hodnoty rozhoduje norma až po vlastních datech pracoviště
 (docs/postaveni.md): vlastní data → norma → cílové pásmo.
@@ -40,31 +41,40 @@ normu s průměrem ± SD.
 
 ## Kde a kdo
 
-**Metodika testování → Normy.** Nahoře je výběr **Pro koho**:
+Obecnou normu u hlavního výsledku nastavíte nejrychleji u produktu v otázce **Je to hodně, nebo
+málo?** (`docs/metodika.md`): zaškrtnout hodnoty z článku, nebo zapsat vlastní hodnoty laboratoře –
+i víc najednou.
 
-- **Metodik s výběrem sportů** pracuje vždy pro svůj sport: „Normy –
+Všechny normy, normy jen pro sport a historie jsou v **Metodika testování → Další nastavení →
+Normy.** Nahoře je výběr **Pro koho**:
+
+- **Metodik sportu** (bez nastavení testů) pracuje vždy pro svůj sport: „Normy –
   Atletika“, u každého ukazatele normy atletiky (i upřesnění pro její část,
   např. ženy 15–19 let) a obecné normy, které platí, kde norma atletiky
   nesedí. Ve formulářích vybírá jen ze svých sportů.
-- **Správce a účet se všemi sporty** volí „Obecné normy (všichni)“, nebo
-  konkrétní sport.
+- **Správce a metodik produktu** volí „Obecné normy (všichni)“, nebo
+  konkrétní sport ze svého rozsahu.
 
 U ukazatele je stránka **normy a návrhy**: co pro zvolený kontext platí,
 platné normy (s tím, kolika aktivním sportovcům pracoviště dnes sedí), návrhy
 k rozhodnutí, návrh z literatury a historie.
 
-**Rozhoduje vždy ten, kdo za oblast odpovídá:**
+**Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
-- o **normě sportu** (i o upřesnění pro jeho část) **metodik toho sportu**;
-- o **obecné normě** (pro všechny sporty) **správce, nebo metodik se všemi
-  sporty odpovědný za produkt ukazatele** – obecná norma mění výstupy
-  všech sportů a o srovnatelnosti rozhoduje hlavně metoda měření.
+- **metodik odpovědný za produkt ukazatele** – o obecné normě i o normě pro sport, který má
+  v rozsahu účtu; sám, bez dalšího schválení;
+- o **normě sportu** (i o upřesnění pro jeho část) také **metodik toho sportu**;
+- správce smí vše.
 
 Ostatní kolegové s nastavením testů nebo sportů přidají **návrh**. Metodik
-s výběrem sportů obecnou normu jen navrhne („všechna (obecná norma – jen jako
+sportu obecnou normu jen navrhne („všechna (obecná norma – jen jako
 návrh)“). Laborant normy jen čte.
 
 ## Jedna platná norma pro skupinu
+
+Pro tutéž skupinu platí **jedna norma z literatury** a vedle ní může platit **jedna norma s vlastními
+hodnotami laboratoře** (`Norm.lab_value`, zapsaná u výsledku volbou *Zapíšu vlastní hodnoty*). Zpráva
+ukáže obě srovnání.
 
 - **Nová norma**: formulář v pěti částech (ukazatel, podmínky platnosti, hodnoty,
   zdroj, poznámka). „Uložit a platí“ ji použije u skupiny, za kterou
@@ -131,9 +141,11 @@ a abstrakty článků – nic o sportovcích.
 
 ## Normy z článku – z textu, z tabulek a z grafů
 
-Článek v knihovně má na své stránce (Články → článek) část **Normy z článku**:
+U článku (Články → článek) jsou hodnoty skupin mezi nálezy – *Použít* z nich udělá normu
+(`docs/clanky.md`, Co jsme v článku našli). Podrobný formulář je v Podrobnostech článku, část
+**Normy z článku**:
 
-- **Z textu a z tabulek.** Při *Uložit a zpracovat pomocí AI* (nejlépe
+- **Z textu a z tabulek.** Při čtení článku (nejlépe
   s nahraným PDF) vypíše AI hodnoty skupin sportovců – průměr ± SD nebo
   percentily – a podmínky skupiny: sport, pohlaví, věk, úroveň, hmotnost,
   počet. Ke každé hodnotě doslovnou větu nebo řádek tabulky; aplikace ověří,
@@ -141,7 +153,7 @@ a abstrakty článků – nic o sportovcích.
   formulář: zkontrolujte ukazatel a podmínky platnosti a dejte *Navrhnout
   normu*. U hodnoty je pak odkaz na návrh.
 - **Z grafu.** Když článek ukazuje průměry jen v grafu (sloupce nebo body
-  s chybovými úsečkami), dejte *Odečíst z grafu*: vložte snímek grafu
+  s chybovými úsečkami), dejte *Odečíst hodnoty z grafu*: vložte snímek grafu
   (Ctrl+V) nebo soubor, klikněte na svislé ose na dvě místa se známou hodnotou
   a napište je, pak u každé skupiny klikněte na průměr a na konec chybové
   úsečky (průměr + SD). Napište, kde v článku graf je (např. *Obr. 2,
@@ -149,7 +161,8 @@ a abstrakty článků – nic o sportovcích.
   jen čísla, místo v článku a body osy. Norma je označená **odečteno
   z grafu**: hodnota je přibližná.
 
-Návrh jde do Norem ke schválení jako každý jiný: zdrojem je článek, věta
+Hodnoty z grafu čekají u článku (*Použít*, *Nepoužít*); návrh z podrobného formuláře jde do Norem
+ke schválení jako každý jiný. Zdrojem je článek, věta
 z článku (u grafu místo v článku) je v *jak norma vznikla*. Rozhoduje, kdo za
 skupinu odpovídá; kdo rozhoduje, vidí u návrhu, odkud hodnota je. Navrhovat
 smí správce a metodik s nastavením testů nebo sportů (metodik s výběrem sportů

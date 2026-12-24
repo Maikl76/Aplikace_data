@@ -249,14 +249,15 @@ def test_zprava_fakta_text_a_vysvetlivky(org):
     assert "Od začátku sezóny" in html and "Osobní maximum" in html and "sezóna od září" in html
     assert ">Cíle<" in html and "zbývá více než chyba měření" in html
     assert "cíl 40,0 cm" in html and "začátek sezóny" in html
-    assert "Co ukazatele znamenají" in html and metric.athlete_text in html
+    # popis pro klienta je první věta u výsledku, za ním srovnání a změna
+    assert f'data-vety="{metric.code}"' in html and metric.athlete_text in html
     # nové maximum vede k větě v souhrnu; lékař vysvětlivky pro laiky nedostane
     _measure(org, subject, protocol, metric, date(2026, 5, 20), 39.0)
     newest = TestSession.objects.get(date=date(2026, 5, 20))
     facts = report_facts.build(newest, [], [])
     assert "Nové osobní maximum: výška výskoku." in narrative.compose(newest, [], [], facts)
     doctor = report_services.build_draft(newest, user=lab, audience=Audience.CLINICIAN)
-    assert "Co ukazatele znamenají" not in report_services.render_html(doctor)
+    assert metric.athlete_text not in report_services.render_html(doctor)
 
 
 def test_nastaveni_popisu_navrh_modelem_a_sezona(org, monkeypatch):
@@ -271,12 +272,8 @@ def test_nastaveni_popisu_navrh_modelem_a_sezona(org, monkeypatch):
     text = page.content.decode()
     assert "Popisy pro klienta" in text and f'name="s_{metric.pk}"' in text and f'name="p_{protocol.pk}"' in text
     assert "Jazykový model není zapnutý" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Popisy pro klienta"]["done"] and steps["Popisy pro klienta"]["count"] == 1
-    from apps.core.workplace import settings_sections
-
-    links = dict(next(s for s in settings_sections(admin) if s["title"] == "Testy a ukazatele")["links"])
-    assert links["Popisy pro klienta"] == url
+    assert page.context["key_missing"] == 1
+    assert url in client.get(reverse("method_settings")).content.decode()    # Další nastavení
 
     text = client.post(url, {"akce": "ulozit", f"s_{metric.pk}": "Jak vysoko vyskočíte.",
                              f"t_{metric.pk}": "Výkon nohou.", f"p_{protocol.pk}": "Vyskočíte třikrát."},
@@ -285,8 +282,7 @@ def test_nastaveni_popisu_navrh_modelem_a_sezona(org, monkeypatch):
     protocol.refresh_from_db()
     assert metric.athlete_text == "Jak vysoko vyskočíte." and metric.coach_text == "Výkon nohou."
     assert protocol.athlete_text == "Vyskočíte třikrát." and "3 popisy změněny" in text
-    steps = {s["title"]: s for s in client.get(url).context["steps"]}
-    assert steps["Popisy pro klienta"]["done"]
+    assert client.get(url).context["key_missing"] == 0
 
     # návrh modelem: jen chybějící, předvyplněný a neuložený, dokud se neuloží
     asked = []

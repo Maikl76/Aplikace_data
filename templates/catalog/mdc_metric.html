@@ -29,9 +29,9 @@
   </dl>
   <p class="text-xs text-muted mt-3">Upřesnění pro část sportu (např. ženy 15–19 let) má přednost – je v tabulkách níže. V produktech: {{ kind_label }}.</p>
   <p class="text-sm mt-2">{% if sport %}O hodnotách pro {{ sport.phrase }} rozhoduje jeho metodik (stejně jako o normách){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.
-    {% else %}O obecné hodnotě (pro všechny sporty) rozhoduje správce, nebo metodik se všemi sporty odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
+    {% else %}O obecné hodnotě (pro všechny sporty) rozhoduje správce, nebo metodik odpovědný za produkt s tímto ukazatelem ({{ kind_label }}){% if deciders %}: <strong>{{ deciders|join:", " }}</strong>{% endif %}.{% endif %}
     {% if may_decide %}<span class="badge badge-good">{% if sport %}tady rozhodujete vy{% else %}rozhodujete vy{% endif %}</span>{% elif may_propose %}<span class="badge">vy můžete přidat návrh</span>{% endif %}</p>
-  {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou hodnotu pro všechny sporty nastavuje správce nebo metodik se všemi sporty{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
+  {% if restricted %}<p class="text-xs text-muted mt-1">Obecnou hodnotu pro všechny sporty nastavuje správce nebo metodik odpovědný za produkt{% if general_deciders %} ({{ general_deciders|join:", " }}){% endif %}.</p>{% endif %}
 </section>
 
 {# --- platné hodnoty ---------------------------------------------------------- #}
@@ -53,7 +53,7 @@
             {% if may_propose %}<td class="text-xs whitespace-nowrap">{% if b.rows.general_may_decide %}
               <a class="link" href="?nahradit={% if b.rows.general_record %}{{ b.rows.general_record.pk }}{% endif %}&amp;druh={{ b.kind }}#pridat">{% if b.rows.general %}nahradit{% else %}doplnit{% endif %}</a>
               {% if b.rows.general_record %}{% include "catalog/_mdc_retire.html" with r=b.rows.general_record %}{% endif %}
-            {% else %}<span class="text-muted" title="Obecnou hodnotu mění správce nebo metodik se všemi sporty odpovědný za produkt">jen ke čtení</span>{% endif %}</td>{% endif %}
+            {% else %}<span class="text-muted" title="Obecnou hodnotu mění správce nebo metodik odpovědný za produkt">jen ke čtení</span>{% endif %}</td>{% endif %}
           </tr>
           {% for r in b.rows.groups %}
             <tr data-skupina="{{ r.pk }}"{% if sport and r.sport_id == sport.pk %} style="background: var(--accent-soft)"{% endif %}>
@@ -77,7 +77,7 @@
 <section class="card mb-4 p-4" id="navrhy">
   <h2 class="card-title">Návrhy k rozhodnutí{% if proposal_count %} <span class="badge badge-warn">{{ proposal_count }}</span>{% endif %}</h2>
   <p class="text-xs text-muted mt-0.5 mb-3">Od kolegů, z literatury (AI) a SWC z norem (0,2 × SD populace normy). Návrh nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá:
-    hodnotu pro sport metodik sportu, obecnou správce nebo metodik se všemi sporty odpovědný za produkt. Když pro skupinu už hodnota platí, přijetí návrhu ji nahradí – napište proč.</p>
+    hodnotu pro sport metodik sportu, obecnou správce nebo metodik odpovědný za produkt. Když pro skupinu už hodnota platí, přijetí návrhu ji nahradí – napište proč.</p>
   {% for r in proposals %}
     <article class="border-t py-3" style="border-color: var(--border)" data-navrh="{{ r.pk }}">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -99,7 +99,7 @@
           <button name="akce" value="prijmout" class="btn btn-sm btn-primary">{% icon "check" %}Přijmout</button>
           <button name="akce" value="odmitnout" class="btn btn-sm">Odmítnout</button>
         </form>
-      {% else %}<p class="text-xs text-muted mt-1">Rozhodne {% if r.sport_id %}metodik – {{ r.sport.phrase }}{% else %}správce nebo metodik se všemi sporty odpovědný za produkt{% endif %}.</p>{% endif %}
+      {% else %}<p class="text-xs text-muted mt-1">Rozhodne {% if r.sport_id %}metodik – {{ r.sport.phrase }}{% else %}správce nebo metodik odpovědný za produkt{% endif %}.</p>{% endif %}
     </article>
   {% endfor %}
   {% for s in norm_suggestions %}
@@ -119,7 +119,7 @@
           <button name="akce" value="prijmout_normu" class="btn btn-sm btn-primary">{% icon "check" %}Přijmout</button>
           <button name="akce" value="odmitnout_normu" class="btn btn-sm">Odmítnout</button>
         </form>
-      {% else %}<p class="text-xs text-muted mt-1">Rozhodne {% if s.norm.sport_id %}metodik – {{ s.norm.sport.phrase }}{% else %}správce nebo metodik se všemi sporty{% endif %}.</p>{% endif %}
+      {% else %}<p class="text-xs text-muted mt-1">Rozhodne {% if s.norm.sport_id %}metodik – {{ s.norm.sport.phrase }}{% else %}správce nebo metodik odpovědný za produkt{% endif %}.</p>{% endif %}
     </article>
   {% endfor %}
   {% if not proposals and not norm_suggestions %}<p class="text-sm text-muted">Žádné návrhy nečekají.</p>{% endif %}

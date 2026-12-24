@@ -68,8 +68,8 @@
       <span class="krok-cislo">3</span>
       <div>
         <h2 class="card-title">Naměřené hodnoty</h2>
-        <p class="text-sm text-muted">U každého sloupce vyberte, kterou metriku obsahuje. Co nepotřebujete,
-          nechte na „nepoužít“. Metrika v katalogu chybí? Vyberte <strong>＋ Nová metrika</strong>.
+        <p class="text-sm text-muted">U každého sloupce vyberte, který ukazatel obsahuje. Co nepotřebujete,
+          nechte na „nepoužít“. Ukazatel v katalogu chybí? Vyberte <strong>＋ Nový ukazatel</strong>.
           {% if not device.is_active %}Řádky označené <span class="badge badge-accent">návrh</span> aplikace předvyplnila podle názvu sloupce – zkontrolujte je.{% endif %}</p>
       </div>
     </div>
@@ -90,18 +90,18 @@
         <div class="min-w-0 space-y-2">
           <select name="c{{ c.i }}_metric" class="input" x-model="m[{{ c.i }}]">
             <option value="">— nepoužít —</option>
-            <optgroup label="Metriky testu {{ device.protocol.name }}">
+            <optgroup label="Ukazatele testu {{ device.protocol.name }}">
               <template x-for="o in metrikyTestu" :key="o[0]"><option :value="String(o[0])" x-text="o[1]" :selected="String(o[0]) === m[{{ c.i }}]"></option></template>
             </optgroup>
-            <optgroup label="Další metriky z katalogu">
+            <optgroup label="Další ukazatele z katalogu">
               <template x-for="o in metrikyOstatni" :key="o[0]"><option :value="String(o[0])" x-text="o[1]" :selected="String(o[0]) === m[{{ c.i }}]"></option></template>
             </optgroup>
-            <option value="nova" :selected="m[{{ c.i }}] === 'nova'">＋ Nová metrika…</option>
+            <option value="nova" :selected="m[{{ c.i }}] === 'nova'">＋ Nový ukazatel…</option>
           </select>
 
           <template x-if="m[{{ c.i }}] === 'nova'">
             <div class="grid sm:grid-cols-3 gap-2 p-3 rounded-lg" style="background: var(--surface-2)">
-              <label class="block sm:col-span-3"><span class="text-xs text-2">Název nové metriky</span>
+              <label class="block sm:col-span-3"><span class="text-xs text-2">Název nového ukazatele</span>
                 <input name="c{{ c.i }}_new_name" class="input mt-1" value="{{ c.new_name|default:c.bare }}" required></label>
               <label class="block"><span class="text-xs text-2">Jednotka</span>
                 <input name="c{{ c.i }}_new_unit" class="input mt-1" value="{{ c.new_unit|default:c.unit }}" placeholder="kg, %, g/cm²"></label>
@@ -109,8 +109,8 @@
                 <select name="c{{ c.i }}_new_dir" class="input mt-1">
                   {% for value, label in directions %}<option value="{{ value }}" {% if value == c.new_dir or not c.new_dir and value == "neutral" %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select></label>
-              <p class="text-xs text-muted sm:col-span-3">Metrika se založí v katalogu a přidá k testu {{ device.protocol.name }}.
-                Věrohodný rozsah jde doplnit později u testu (Metodika testování → Testy), MDC v záložce MDC.</p>
+              <p class="text-xs text-muted sm:col-span-3">Ukazatel se založí v katalogu a přidá k testu {{ device.protocol.name }}.
+                Věrohodný rozsah jde doplnit později u testu (Metodika testování → Další nastavení → Testy), chyba měření u výsledku v Produktech.</p>
             </div>
           </template>
 
@@ -131,7 +131,7 @@
                 <input name="c{{ c.i }}_segment" class="input mt-1" value="{{ c.segment }}" list="segmenty" placeholder="—"></label>
               <label class="block"><span class="text-xs text-2">Převod (násobek)</span>
                 <input name="c{{ c.i }}_factor" class="input mt-1" value="{{ c.factor|default:'1' }}" inputmode="decimal"></label>
-              <p class="text-xs text-muted sm:col-span-3">Převod: např. 0,001, když přístroj píše gramy a metrika je v kg.
+              <p class="text-xs text-muted sm:col-span-3">Převod: např. 0,001, když přístroj píše gramy a ukazatel je v kg.
                 Aplikace ho u známých jednotek nastaví sama.</p>
             </div>
           </details>
@@ -149,7 +149,7 @@
       <span class="krok-cislo">4</span>
       <div class="text-sm">
         <div><strong x-text="pocetPrirazenych()"></strong> sloupců se bude importovat
-          <span x-show="pocetNovych()" x-text="'(' + pocetNovych() + ' nových metrik)'"></span></div>
+          <span x-show="pocetNovych()" x-text="'(' + pocetNovych() + ' nových ukazatelů)'"></span></div>
         <div class="text-muted" x-show="!id.date_column">Chybí datum měření (krok 2).</div>
       </div>
     </div>

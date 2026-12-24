@@ -1,6 +1,8 @@
 # Hodnocení sportu – jak spolu souvisí nastavení metodiky
 
-*Metodika testování → Hodnocení sportu* (první záložka v části *jak hodnotíme*).
+*Metodika testování → Další nastavení → Hodnocení sportu* – kontrola jednoho sportu. Běžnou přípravu
+zprávy vede produkt a čtyři otázky u výsledku (`docs/metodika.md`); sem se chodí podívat, co se pro
+sport liší a co v něm ještě chybí.
 
 Zpráva o naměřené hodnotě odpovídá na pět otázek. Na každou odpovídá jedna část
 metodiky a každá stojí na té předchozí:
@@ -11,17 +13,15 @@ metodiky a každá stojí na té předchozí:
 | Je to hodně, nebo málo? | **Postavení** – vlastní data, jinak norma, jinak cílové pásmo z nároku | Interní reference, Normy, Nároky sportu |
 | Je změna skutečná? | **Změna** – MDC (prakticky významná: SWC) | MDC |
 | Má zpráva na něco upozornit? | **Pravidla** – nález a doporučení u hranice | Pravidla |
-| Proč a co s tím? | **Poznatky** – věta z literatury pro sportovce a trenéra | Články → Poznatky |
+| Proč a co s tím? | **Poznatky** – věta z literatury pro sportovce a trenéra | Další nastavení → Poznatky z článků |
 
 Stránka ukáže pro jeden sport, co z toho platí, co čeká na schválení a co
 chybí – a **co to udělá se zprávou**. Nic se tu nevyplňuje navíc: odkazy vedou
 na stránky, kde se to dělá (s vybraným sportem a s odkazem *zpět na Hodnocení
 sportu*).
 
-Hodnocení sportu je podrobný pohled na kroky 3–6 **postupu metodika sportu**
-(zaměření → baterie → nároky sportu → postavení → MDC pro sport → pravidla
-a poznatky). Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
-*Metodika testování → Kdo za co odpovídá* (`docs/odpovednosti.md`).
+Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
+*Metodika testování → Další nastavení → Kdo za co odpovídá* (`docs/odpovednosti.md`).
 
 ## Co na stránce je
 

@@ -188,10 +188,10 @@ def test_bez_prahu_vysvetli_proc_zony_chybi(lab):  # noqa: F811
 
 
 def test_zkratky_v_souhrnu_zustanou_velkymi_pismeny():
-    from apps.reports.narrative import _lower_first
+    from apps.core.cestina import maly_zacatek
 
-    assert _lower_first("VO2max") == "VO2max" and _lower_first("Výkon na LT2") == "výkon na LT2"
-    assert _lower_first("RSI modified") == "RSI modified"
+    assert maly_zacatek("VO2max") == "VO2max" and maly_zacatek("Výkon na LT2") == "výkon na LT2"
+    assert maly_zacatek("RSI modified") == "RSI modified"
 
 
 # --- okysličení svalu (SmO2) -------------------------------------------------------------

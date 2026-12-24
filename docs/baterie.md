@@ -2,11 +2,10 @@
 
 ## Metodika testování
 
-Sekce v menu (dřív *Sporty a testy*) sdružuje, **co měříme** (testy,
-dotazníky, zaměření a baterie), **jak hodnotíme** (MDC, normy, interní
-reference, pravidla) a **jak to vysvětlujeme** (popisy pro klienta). Lišta
-záložek nahoře má barvu podle těchto tří skupin. Adresy stránek se
-nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy fungují.
+Sekce má tři místa: **Produkty**, **Články** a **Další nastavení** (`docs/metodika.md`). Zaměření
+a baterie jsou v Dalším nastavení: baterie je upřesnění pro sport – testovat jde i jen podle
+produktu. Adresy stránek se nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy
+fungují.
 
 ## Produkty
 
@@ -138,7 +137,7 @@ bez strany u testu s levou a pravou stranou), se nepočítá – bublina ji zmí
 
 **Volitelný ukazatel.** Ukazatel, který se běžně neměří nebo ho přístroj
 neexportuje (např. výška u složení těla z DEXA), označte v nastavení testu
-(*Metodika testování → Testy → upravit*) zaškrtnutím **volitelná** vedle
+(*Metodika testování → Další nastavení → Testy → upravit*) zaškrtnutím **volitelná** vedle
 *klíčová*. Do vyplněnosti se pak nepočítá: test je hotový i bez něj
 a koncept zprávy vznikne. V zadávací tabulce má štítek *volitelné*
 a zadat ho jde dál; u hotového testu bublina vypíše volitelné, které

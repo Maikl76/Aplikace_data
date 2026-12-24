@@ -76,9 +76,10 @@ _PATHS = {
 # Části aplikace, jejichž stránky leží pod různými adresami: položka menu je
 # aktivní na kterékoli z nich (a jiná položka ji může vyloučit).
 SECTION_PATHS = {
-    # Metodika testování: zaměření a baterie a testy pod /sporty/, ostatní
-    # záložky (MDC, normy, …) historicky pod /nastaveni/.
-    "metodika": ("/sporty/", "/nastaveni/mdc/", "/nastaveni/normy/", "/nastaveni/pravidla/",
+    # Metodika testování: Produkty, testy a sporty pod /sporty/, ostatní stránky (Další
+    # nastavení, MDC, normy, …) historicky pod /nastaveni/. Články mají v menu svou položku.
+    "metodika": ("/sporty/", "/nastaveni/metodika/", "/nastaveni/mdc/",
+                 "/nastaveni/normy/", "/nastaveni/pravidla/",
                  "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/naroky/",
                  "/nastaveni/popisy/", "/nastaveni/odpovednosti/", "/nastaveni/hodnoceni/",
                  "/nastaveni/sablony-zprav/"),
@@ -242,3 +243,19 @@ def s_poctem(label, n):
     from apps.catalog.transfer import with_count
 
     return with_count(label, int(n or 0))
+
+
+@register.filter
+def ze(n) -> str:
+    """„ze 4“, „z 8“ – předložka podle toho, jak se číslo čte (apps/core/cestina.py)."""
+    from apps.core import cestina
+
+    return cestina.ze(n)
+
+
+@register.filter
+def maly_zacatek(name) -> str:
+    """Název do věty: malé první písmeno, zkratky zůstanou („výška výskoku (CMJ)“, „VO2max“)."""
+    from apps.core import cestina
+
+    return cestina.maly_zacatek(str(name))

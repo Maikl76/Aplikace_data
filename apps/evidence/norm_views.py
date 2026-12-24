@@ -3,9 +3,10 @@
 
 - návrh normy z hodnoty, kterou AI vypsala z textu nebo z tabulky článku (předvyplněné
   podmínky platnosti, hodnoty a věta z článku – člověk zkontroluje a uloží);
-- odečet hodnot z grafu (obrázek grafu, měřítko osy, kliky na průměr a konec SD).
+- odečet hodnot z grafu (obrázek grafu, měřítko osy, kliky na průměr a konec SD); odečtené
+  hodnoty čekají na stránce Co jsme v článku našli (Použít, Nepoužít).
 
-Návrh jde do Norem ke schválení – nic tu hned neplatí. Navrhovat smí, kdo smí navrhovat
+Návrh čeká na schválení – nic tu hned neplatí. Navrhovat smí, kdo smí navrhovat
 normy (správce, metodik s nastavením testů nebo sportů).
 """
 
@@ -100,7 +101,7 @@ def article_graph(request, pk):
     article = get_object_or_404(Article, pk=pk)
     if not norms.may_propose(request.user):
         messages.error(request, DENIED)
-        return redirect(_back(article))
+        return redirect("article_findings", pk=article.pk)
     metrics, sports = _choices(request)
     posted = {}
     if request.method == "POST":
@@ -139,9 +140,9 @@ def article_graph(request, pk):
                                        else {}})
                 record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="návrh",
                        clanek=article.pk, z_clanku=article_norms.FROM_GRAPH)
-            messages.success(request, f"Odečteno {len(prepared)} – návrhy norem jsou v Normách "
-                                      "a čekají na schválení.")
-            return redirect(_back(article))
+            messages.success(request, "Odečteno, zkontrolujte čísla a řekněte, jestli je "
+                                      f"použít ({len(prepared)}).")
+            return redirect(reverse("article_findings", args=[article.pk]) + "#z-grafu")
         for error in errors:
             messages.error(request, error)
         # odečtené skupiny zůstanou na stránce – po opravě stačí znovu odeslat

@@ -12,7 +12,7 @@ Znění pro klienta je **bez čísel a bez dávkování**: zpráva říká směr
 Čísla ze studie patří do pole „co studie zjistila“ (pro laboratoř).
 
 O poznatku pro sport rozhoduje metodik toho sportu (nebo správce), o obecném poznatku
-(pro všechny sporty) správce nebo metodik se všemi sporty.
+(pro všechny sporty) metodik produktů, metodik se všemi sporty nebo správce.
 """
 
 from __future__ import annotations
@@ -40,7 +40,9 @@ def may_decide(user, sport) -> bool:
         return True
     if sport is not None:
         return demands.may_edit(user, sport)
-    return protocol_setup.can_edit_sports(user) and access.sport_allowed(user, None)
+    # obecný poznatek: metodik produktu (nastavení testů), nebo metodik se všemi sporty
+    return protocol_setup.can_edit(user) or (protocol_setup.can_edit_sports(user)
+                                             and access.sport_allowed(user, None))
 
 
 def client_problem(text: str) -> str:

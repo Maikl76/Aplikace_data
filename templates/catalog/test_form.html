@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  {% if zpet_produkt %}<a href="{% url 'product_detail' zpet_produkt %}" class="text-sm link">← Zpět k produktu</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
+  {% if zpet_produkt %}<a href="{% url 'product_detail' zpet_produkt %}?krok=2" class="text-sm link">← Zpět k produktu</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{% if protocol %}{{ protocol.name }}{% else %}Nový test{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Zadávací formulář testu vznikne podle tohoto nastavení
     sám.{% if protocol %} Změny platí pro další měření – naměřená data zůstávají.{% endif %}</p>
@@ -18,10 +18,10 @@
 
 {% if z_clanku %}
   <div class="card p-4 mb-5 max-w-4xl text-sm" style="background: var(--accent-soft)" data-ukazatel-z-clanku>
-    <strong>Nový ukazatel z článku</strong> <a class="link" href="{% url 'article_edit' z_clanku.0.pk %}">{{ z_clanku.0 }}</a>.
+    <strong>Nový ukazatel z článku</strong> <a class="link" href="{% url 'article_findings' z_clanku.0.pk %}">{{ z_clanku.0 }}</a>.
     {% if z_clanku.2 %}Řádek „{{ z_clanku.2.nazev }}“ v kroku <em>Co se měří</em> je předvyplněný podle článku{% if z_clanku.2.citace %} („{{ z_clanku.2.citace|truncatechars:220 }}“){% endif %}.{% endif %}
     Doplňte, co z článku nejde poznat – desetinná místa, nejlepší nebo průměrný pokus, strany – a uložte. Článek se na nový ukazatel naváže sám
-    a vrátíte se k němu. <a class="link" href="{% url 'article_edit' z_clanku.0.pk %}">Zpět k článku bez změny</a>
+    a vrátíte se k němu. <a class="link" href="{% url 'article_findings' z_clanku.0.pk %}">Zpět k článku bez změny</a>
   </div>
 {% endif %}
 
@@ -90,10 +90,11 @@
     <div class="flex items-start gap-3 mb-2">
       <span class="krok-cislo">2</span>
       <div><h2 class="card-title">Co se měří</h2>
-        <p class="text-sm text-muted">Metriky testu v pořadí, v jakém se zadávají. Vyberte z katalogu,
-          nebo založte novou volbou <strong>＋ Nová metrika</strong>. Měří-li test přístroj s exportem do tabulky,
-          <strong>Načíst z exportu přístroje</strong> navrhne metriky ze sloupců souboru. <strong>Klíčová</strong> se ukazuje na kartě sportovce a v týmovém přehledu.
-          <strong>Volitelná</strong> se nepočítá do vyplněnosti testu – test je hotový i bez ní (např. výška, kterou přístroj neexportuje).</p></div>
+        <p class="text-sm text-muted">Ukazatele v pořadí, v jakém se zadávají. Vyberte z katalogu, nebo založte nový volbou
+          <strong>＋ Nový ukazatel</strong>. Měří-li test přístroj s exportem do tabulky, <strong>Načíst z exportu přístroje</strong> je
+          navrhne ze sloupců souboru.</p>
+        <p class="text-sm text-muted mt-1"><strong>Hlavní výsledek</strong> zpráva klientovi vysvětlí a ukazuje se na kartě sportovce.
+          <strong>Nepovinný</strong> ukazatel se zadávat nemusí, test je hotový i bez něj.</p></div>
     </div>
 
     <template x-for="(r, i) in radky" :key="r.key">
@@ -102,16 +103,16 @@
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-6 text-muted tabular-nums" x-text="(i + 1) + '.'"></span>
           <select :name="'m' + r.key + '_metric'" x-model="r.metric" @change="if (r.metric !== 'nova') r.region = oblasti[r.metric] || ''" class="input flex-1 min-w-[14rem]">
-            <option value="">— vyberte metriku —</option>
+            <option value="">— vyberte ukazatel —</option>
             <template x-for="g in skupiny" :key="g.name">
               <optgroup :label="g.name">
                 <template x-for="m in g.items" :key="m.id"><option :value="m.id" x-text="m.label" :selected="m.id === r.metric"></option></template>
               </optgroup>
             </template>
-            <option value="nova" :selected="r.metric === 'nova'">＋ Nová metrika…</option>
+            <option value="nova" :selected="r.metric === 'nova'">＋ Nový ukazatel…</option>
           </select>
-          <label class="flex items-center gap-1.5 text-sm"><input type="checkbox" :name="'m' + r.key + '_primary'" value="on" x-model="r.primary"> klíčová</label>
-          <label class="flex items-center gap-1.5 text-sm" title="Nepočítá se do vyplněnosti testu – test je hotový i bez ní"><input type="checkbox" :name="'m' + r.key + '_optional'" value="on" x-model="r.optional"> volitelná</label>
+          <label class="flex items-center gap-1.5 text-sm"><input type="checkbox" :name="'m' + r.key + '_primary'" value="on" x-model="r.primary"> hlavní výsledek</label>
+          <label class="flex items-center gap-1.5 text-sm" title="Nepočítá se do vyplněnosti testu – test je hotový i bez ní"><input type="checkbox" :name="'m' + r.key + '_optional'" value="on" x-model="r.optional"> nepovinný</label>
           <button type="button" class="btn btn-sm" title="Posunout výš" @click="posun(i, -1)" :disabled="i === 0">↑</button>
           <button type="button" class="btn btn-sm" title="Posunout níž" @click="posun(i, 1)" :disabled="i === radky.length - 1">↓</button>
           <button type="button" class="btn btn-sm" style="color: var(--bad)" title="Odebrat z testu" @click="radky.splice(i, 1)">✕</button>
@@ -119,7 +120,7 @@
 
         <template x-if="r.metric === 'nova'">
           <div class="grid sm:grid-cols-6 gap-2 p-3 rounded-lg ml-8" style="background: var(--surface-2)">
-            <label class="block sm:col-span-3"><span class="text-xs text-2">Název metriky</span>
+            <label class="block sm:col-span-3"><span class="text-xs text-2">Název ukazatele</span>
               <input :name="'m' + r.key + '_new_name'" x-model="r.new_name" class="input mt-1" placeholder="např. Čas na 20 m"></label>
             <label class="block"><span class="text-xs text-2">Jednotka</span>
               <input :name="'m' + r.key + '_new_unit'" x-model="r.new_unit" class="input mt-1" placeholder="s, kg, cm"></label>
@@ -178,7 +179,7 @@
       </div>
     </template>
     <div class="flex flex-wrap gap-2 mt-3">
-      <button type="button" class="btn" @click="pridat()">{% icon "plus" %}Přidat metriku</button>
+      <button type="button" class="btn" @click="pridat()">{% icon "plus" %}Přidat ukazatel</button>
       <button type="button" class="btn" @click="exp.open = !exp.open" :aria-expanded="exp.open" data-z-exportu>{% icon "upload" %}Načíst z exportu přístroje</button>
     </div>
     {% if protocol %}
@@ -190,8 +191,8 @@
 
     <div x-show="exp.open" x-cloak class="mt-3 p-4 rounded-lg space-y-3" style="background: var(--surface-2)" id="z-exportu">
       <p class="text-sm">Nahrajte jeden běžný export z přístroje (CSV nebo Excel). Aplikace přečte názvy sloupců,
-        sloupce se jménem, datem a dalšími údaji o člověku pozná a vynechá a ke sloupcům s čísly navrhne metriky –
-        z katalogu, nebo nové. Levá a pravá strana téže hodnoty se spojí do jedné metriky.
+        sloupce se jménem, datem a dalšími údaji o člověku pozná a vynechá a ke sloupcům s čísly navrhne ukazatele –
+        z katalogu, nebo nové. Levá a pravá strana téže hodnoty se spojí do jednoho ukazatele.
         Ze souboru se nic neukládá, jen názvy sloupců pro případné nastavení importu.</p>
       <div class="flex flex-wrap items-center gap-2">
         <input type="file" accept=".csv,.txt,.xlsx" x-ref="soubor" class="text-sm" aria-label="Export z přístroje">
@@ -210,18 +211,18 @@
                 <input type="checkbox" x-model="g.vybrano" class="mt-1" :aria-label="g.label">
                 <div class="min-w-0">
                   <span class="font-medium" x-text="g.label"></span>
-                  <span class="badge" :class="g.metric === 'nova' ? '' : 'badge-good'" x-text="g.metric === 'nova' ? 'nová metrika' : 'z katalogu'"></span>
+                  <span class="badge" :class="g.metric === 'nova' ? '' : 'badge-good'" x-text="g.metric === 'nova' ? 'nový ukazatel' : 'z katalogu'"></span>
                   <span class="block text-xs text-muted" x-text="g.columns.map(c => c.column + (c.sample ? ' = ' + c.sample : '')).join(' · ')"></span>
                 </div>
               </li>
             </template>
           </ul>
           <button type="button" class="btn btn-sm btn-primary" @click="pridatZExportu()">{% icon "plus" %}Přidat vybrané do testu</button>
-          <p class="text-xs text-muted">Zkontrolujte u nových metrik český název, <em>co je lepší</em> a věrohodný rozsah – to ze souboru poznat nejde.
+          <p class="text-xs text-muted">Zkontrolujte u nových ukazatelů český název, <em>co je lepší</em> a věrohodný rozsah – to ze souboru poznat nejde.
             Jednotku můžete změnit (např. g → kg) – import pak hodnoty sám převede.</p>
         </div>
       </template>
-      <p x-show="exp.pridano" class="text-sm" style="color: var(--good)" x-text="'Přidáno do testu: ' + exp.pridano + ' – najdete je výše v seznamu metrik.'"></p>
+      <p x-show="exp.pridano" class="text-sm" style="color: var(--good)" x-text="'Přidáno do testu: ' + exp.pridano + ' – najdete je výše v seznamu ukazatelů.'"></p>
       <div x-show="exp.soubor" class="space-y-2 pt-2 border-t" style="border-color: var(--border)">
         <label class="flex items-start gap-2 text-sm"><input type="checkbox" :name="exp.soubor ? 'nastavit_import' : ''" value="on" x-model="exp.importovat" class="mt-1">
           <span>Po uložení testu nastavit i <strong>import z tohoto přístroje</strong> – sloupce budou přiřazené, zbude určit sloupec se jménem a datem. Exporty pak stačí nahrát v Importu.</span></label>
@@ -253,7 +254,7 @@
 
   <div class="flex items-center gap-3">
     <button type="submit" class="btn btn-primary">{% icon "check" %}{% if protocol %}Uložit test{% else %}Založit test{% endif %}</button>
-    <a href="{% url 'test_list' %}" class="btn">Zrušit</a>
+    <a href="{% if zpet_produkt %}{% url 'product_detail' zpet_produkt %}?krok=2{% else %}{% url 'test_list' %}{% endif %}" class="btn">Zrušit</a>
   </div>
 </form>
 

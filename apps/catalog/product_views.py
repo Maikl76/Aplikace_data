@@ -2,7 +2,7 @@
 Produkty – Metodika testování → Produkty (docs/produkty.md).
 
 Produkt je diagnostika, kterou laboratoř klientovi nabízí: co klient absolvuje, co
-dostane a které testy se měří. Testy jsou samostatné (Metodika testování → Testy);
+dostane a které testy se měří. Testy jsou samostatné (Metodika testování → Další nastavení → Testy);
 produkt je jen jejich výběr (``TestKind.protocols``) a jeden test může být ve více
 produktech. Přidání ani odebrání testu z produktu test nemění, nemaže ani nebere
 naměřená data. Produkt je zároveň oblastí odpovědnosti: test (ukazatele, MDC, popisy)
@@ -10,11 +10,14 @@ nastavuje správce a metodik, který odpovídá za některý produkt, ve kterém
 (``Access.families`` = kódy produktů, totéž co v Kolegové → Přístup).
 
 Stránky:
-- přehled ``/sporty/produkty/`` – tabulka: produkt, co klient dostane, testy, kdo
-  odpovídá, tlačítka Otevřít a Smazat; nahoře Nový produkt, šipkami pořadí;
-- stránka produktu ``/sporty/produkty/<kód>/`` – Pro klienta (název, co absolvuje, co
-  dostane, volitelný modul), Testy v produktu (Odebrat, Přidat test, Nový test), Kdo za
-  produkt odpovídá.
+- seznam ``/sporty/produkty/`` – u každého produktu, jak daleko je, a jedno tlačítko (Začít,
+  Pokračovat, Otevřít), které vede přesně tam, kde se má pokračovat; dole Nový produkt;
+- stránka produktu ``/sporty/produkty/<kód>/?krok=1|2|3`` – tři kroky za sebou: co klient
+  absolvuje a dostane → které testy se měří → co zpráva o výsledcích řekne (čtyři otázky
+  u každého hlavního výsledku, apps/catalog/result_views.py). Volitelný modul, kdo za produkt
+  odpovídá, pořadí a smazání jsou sbalené v Dalších možnostech.
+
+Co je u produktu hotové a co je na řadě, počítá apps/catalog/answers.py.
 
 Kdo co smí:
 - nový produkt založí účet s nastavením testů (metodik) a rovnou za něj odpovídá;
@@ -36,14 +39,18 @@ from django.db import transaction
 from django.db.models import Count, Max
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.text import slugify
 
 from apps.core import access, entrance
 from apps.core.audit import record
 from apps.core.models import Access, AuditLog, Role, User
 
+from . import answers, result_preview
 from . import protocol_setup as setup
-from .models import MetricDef, Protocol, TestKind
+from .models import MetricDef, Protocol, ProtocolMetric, TestKind
+
+STEPS = {"1": "Pro klienta", "2": "Testy", "3": "Co zpráva řekne"}
 
 
 def may_manage(user, kind: TestKind) -> bool:
@@ -103,9 +110,10 @@ def _set_kind(request, target, kind: TestKind, *, add: bool, why: str) -> bool:
     return True
 
 
-def _anchor(kind: TestKind):
-    """Zpět na stránku produktu."""
-    return redirect("product_detail", code=kind.code)
+def _anchor(kind: TestKind, step=None):
+    """Zpět na stránku produktu (na krok, ze kterého se přišlo)."""
+    url = reverse("product_detail", args=[kind.code])
+    return redirect(f"{url}?krok={step}" if str(step or "") in STEPS else url)
 
 
 def _in_display_order(kinds: list) -> list:
@@ -133,26 +141,27 @@ def _parent_choices(kinds: list, kind: TestKind | None) -> list:
     return [k for k in kinds if k.parent_id is None and (kind is None or k.pk != kind.pk)]
 
 
-SHOWN_METRICS = 4          # kolik ukazatelů testu stránka vypíše (klíčové vždy)
+def _tests_for(kind: TestKind, organization, inside: set) -> list[dict]:
+    """
+    Testy k zaškrtnutí v kroku 2: v produktu první, u každého hlavní výsledek. Test bez
+    hlavního výsledku nabídne jeho výběr – bez něj by zpráva neměla co vysvětlit.
+    """
+    from apps.measurements import planning
 
-
-def _tests_of(kind: TestKind, user, can_edit: bool) -> list:
-    """Testy v produktu s ukazateli (klíčové první) a zda je účet smí nastavovat."""
-    mine = access.allowed_tests(user) if can_edit else set()
+    choices = {p.pk: p for p in planning.protocol_choices(organization)}
+    for protocol in kind.protocols.filter(is_active=True):
+        choices.setdefault(protocol.pk, protocol)
+    links: dict = {}
+    for pm in (ProtocolMetric.objects.filter(protocol__in=choices).select_related("metric")
+               .order_by("order")):
+        links.setdefault(pm.protocol_id, []).append(pm)
     rows = []
-    for p in (kind.protocols.filter(is_active=True)
-              .prefetch_related("protocol_metrics__metric").order_by("name", "-version")):
-        metrics = sorted(p.protocol_metrics.all(), key=lambda pm: (not pm.is_primary, pm.order))
-        # klíčové vždy, ostatní do čtyř – zbytek jen počtem (celý seznam je v úpravě testu)
-        shown = [pm for pm in metrics if pm.is_primary]
-        shown += [pm for pm in metrics if not pm.is_primary][:max(0, SHOWN_METRICS - len(shown))]
-        rest = [pm.metric.name for pm in metrics if pm not in shown]
-        rows.append({
-            "protocol": p,
-            "metrics": [{"name": pm.metric.name, "key": pm.is_primary} for pm in shown],
-            "more": len(rest), "more_names": ", ".join(rest),
-            "editable": can_edit and (mine is None or p.pk in mine),
-        })
+    for protocol in choices.values():
+        metrics = links.get(protocol.pk, [])
+        rows.append({"protocol": protocol, "inside": protocol.pk in inside,
+                     "key": ", ".join(pm.metric.name for pm in metrics if pm.is_primary),
+                     "metrics": [pm.metric for pm in metrics]})
+    rows.sort(key=lambda r: (not r["inside"], r["protocol"].name.lower()))
     return rows
 
 
@@ -195,66 +204,76 @@ def _people(kind, methodologists):
 
 @login_required
 def products(request):
-    """Přehled produktů v tabulce; nový produkt."""
+    """Seznam produktů: jak daleko který je a jedno tlačítko; nový produkt."""
     if request.method == "POST":
         return _post(request)
-    org = request.user.organization
-    methodologists = _methodologists(org)
-    # za všechny produkty: metodici s nastavením testů a „všemi produkty“ (jedna pravda)
-    everywhere = access.Responsibility(org).all_families
-    can_edit = setup.can_edit(request.user)
-    kinds = _in_display_order(list(TestKind.objects.select_related("parent")
-                                   .prefetch_related("protocols")))
-    usage = _usage(kinds)
-    outer = entrance.is_outer()
-    for kind in kinds:
-        siblings = _siblings(kinds, kind)
-        kind.prvni, kind.posledni = siblings[0] == kind, siblings[-1] == kind
-        kind.muze = may_manage(request.user, kind)
-        kind.moduly = [k for k in kinds if k.parent_id == kind.pk]
-        kind.testy = sorted((p for p in kind.protocols.all() if p.is_active),
-                            key=lambda p: p.name.lower())
-        kind.odpovidaji, _ = _people(kind, methodologists)
-        kind.smazat_text = _delete_warning(kind, usage[kind.pk], kind.moduly)
-    from .responsibility import test_lane
-
+    user = request.user
+    can_edit, is_admin = setup.can_edit(user), access.manage(user)
+    kinds = _in_display_order(list(TestKind.objects.select_related("parent")))
+    states = answers.products(user, kinds=kinds)
+    outer, first = entrance.is_outer(), None
+    for state in states:
+        state.may_manage = may_manage(user, state.kind)
+        state.open_url = (state.next_url if state.may_manage and not state.ready
+                          else reverse("product_detail", args=[state.kind.code]))
+        if first is None and state.may_manage and not state.ready and (state.mine or is_admin):
+            first = state
+    # metodik s výběrem produktů má svoje nahoře, ostatní sbalené
+    others = [] if is_admin or not any(s.mine for s in states) else \
+        [s for s in states if not s.mine]
     return render(request, "catalog/products.html", {
-        "kinds": kinds, "everywhere": everywhere, "is_admin": access.manage(request.user),
-        "can_edit": can_edit, "steps": test_lane(request.user),
-        "parents_new": _parent_choices(kinds, None),
-        "may_create": can_edit and not (outer and _gets_kind(request.user)),
-        "novy_jen_v_laboratori": can_edit and outer and _gets_kind(request.user),
-        "pristupy_jen_v_laboratori": outer})
+        "states": [s for s in states if s not in others], "others": others, "first": first,
+        "is_admin": is_admin, "can_edit": can_edit,
+        "has_methodologists": access.Responsibility(user.organization).active,
+        "may_create": can_edit and not (outer and _gets_kind(user)),
+        "novy_jen_v_laboratori": can_edit and outer and _gets_kind(user)})
 
 
 @login_required
 def product_detail(request, code):
-    """Stránka produktu: pro klienta, testy v produktu, kdo za produkt odpovídá."""
+    """Stránka produktu ve třech krocích: pro klienta → testy → co zpráva řekne."""
     kind = TestKind.objects.select_related("parent").filter(code=code).first()
     if kind is None:
         raise Http404("Produkt nebyl nalezen.")
     if request.method == "POST":
         return _post(request, kind)
-    from apps.measurements import planning
-
-    org = request.user.organization
-    can_edit = setup.can_edit(request.user)
+    user, org = request.user, request.user.organization
+    state = answers.product(user, kind)
+    step = request.GET.get("krok") or ""
+    step = step if step in STEPS else str(state.step)
     kinds = list(TestKind.objects.all())
-    tests = _tests_of(kind, request.user, can_edit)
-    inside = {t["protocol"].pk for t in tests} | set(kind.protocols.values_list("pk", flat=True))
-    methodologists = _methodologists(org)
-    responsible, candidates = _people(kind, methodologists)
+    siblings = _siblings(_in_display_order(kinds), kind)
+    responsible, candidates = _people(kind, _methodologists(org))
     modules = [k for k in kinds if k.parent_id == kind.pk]
-    return render(request, "catalog/product.html", {
-        "kind": kind, "tests": tests, "muze": may_manage(request.user, kind),
-        "can_edit": can_edit,
-        "to_add": [p for p in planning.protocol_choices(org) if p.pk not in inside],
+    context = {
+        "kind": kind, "state": state, "step": step, "muze": may_manage(user, kind),
+        "can_edit": setup.can_edit(user), "steps_nav": _steps_nav(state, step),
         "modules": modules, "parents": _parent_choices(kinds, kind),
         "responsible": responsible, "candidates": candidates,
         "everywhere": access.Responsibility(org).all_families,
-        "is_admin": access.manage(request.user),
+        "is_admin": access.manage(user), "prvni": siblings[0] == kind,
+        "posledni": siblings[-1] == kind,
         "smazat_text": _delete_warning(kind, _usage([kind])[kind.pk], modules),
-        "pristupy_jen_v_laboratori": entrance.is_outer()})
+        "pristupy_jen_v_laboratori": entrance.is_outer()}
+    if step == "2":
+        context["tests"] = _tests_for(kind, org, {t.pk for t in state.tests})
+    if step == "3":
+        shown = state.next_result or next(iter(state.results), None)
+        context.update(done=bool(request.GET.get("hotovo")), result_rows=[
+            {"state": r, "url": answers.result_url(r.metric, "", kind),
+             "next_url": answers.result_url(r.metric, r.next, kind) if r.next else "",
+             "questions": [{"q": q, "answered": r.answers[q.key]}
+                           for q in answers.questions(org)]} for r in state.results],
+            preview=(result_preview.build(shown.metric, user, state=shown) if shown else None))
+    return render(request, "catalog/product.html", context)
+
+
+def _steps_nav(state, step: str) -> list[dict]:
+    """Tři kroky nahoře na stránce: který je hotový a na kterém se stojí."""
+    done = {"1": state.described, "2": bool(state.tests) and not state.without_key,
+            "3": bool(state.results) and state.done == state.total}
+    return [{"n": n, "title": title, "done": done[n], "current": n == step}
+            for n, title in STEPS.items()]
 
 
 def _texts(request) -> dict:
@@ -309,9 +328,9 @@ def _post(request, kind: TestKind | None = None):
                modul_k=parent.name if parent else "")
         own = _set_kind(request, request.user, kind, add=True,
                         why=f"založil produkt {name} a odpovídá za něj")
-        messages.success(request, f"Produkt „{name}“ založen – teď do něj přidejte testy."
+        messages.success(request, f"Produkt „{name}“ založen."
                          + (" Odpovídáte za něj." if own else ""))
-        return _anchor(kind)
+        return _anchor(kind, 2 if texts["description"] and texts["output"] else 1)
 
     if kind is None:
         kind = TestKind.objects.filter(code=request.POST.get("produkt", "")).first()
@@ -322,8 +341,8 @@ def _post(request, kind: TestKind | None = None):
         messages.error(request, f"Produkt „{kind.name}“ upravuje správce nebo metodik, "
                                 "který za něj odpovídá.")
         return back
-    # šipky pořadí jsou v přehledu – tam se i vrací
-    anchor = back if request.POST.get("zpet") == "prehled" else _anchor(kind)
+    anchor = back if request.POST.get("zpet") == "prehled" else \
+        _anchor(kind, request.POST.get("krok"))
 
     if action == "upravit":
         texts = _texts(request)
@@ -333,7 +352,9 @@ def _post(request, kind: TestKind | None = None):
         if TestKind.objects.filter(name__iexact=texts["name"]).exclude(pk=kind.pk).exists():
             messages.error(request, f"Produkt „{texts['name']}“ už existuje.")
             return anchor
-        parent, error = _parent(request, kind)
+        # krok 1 volitelný modul neposílá (je v Dalších možnostech) – zůstává, jak je
+        parent, error = (_parent(request, kind) if "parent" in request.POST
+                         else (kind.parent, ""))
         if error:
             messages.error(request, error)
             return anchor
@@ -350,7 +371,26 @@ def _post(request, kind: TestKind | None = None):
                    drive=old_name if "name" in changed else "",
                    zmeneno=[labels[key] for key in changed])
             messages.success(request, f"Produkt „{kind.name}“ uložen.")
+        return _anchor(kind, 2) if request.POST.get("dal") else anchor
+
+    if action == "modul":
+        parent, error = _parent(request, kind)
+        if error:
+            messages.error(request, error)
+        elif parent != kind.parent:
+            kind.parent = parent
+            kind.save(update_fields=["parent", "updated_at"])
+            record(request, AuditLog.Action.UPDATE, kind, produkt=kind.name,
+                   zmeneno=["volitelný modul"])
+            messages.success(request, f"{kind.name} je volitelný modul k produktu {parent.name}."
+                             if parent else f"{kind.name} je samostatný produkt.")
         return anchor
+
+    if action == "testy":
+        return _save_tests(request, kind)
+
+    if action == "hlavni":
+        return _set_key_result(request, kind)
 
     if action in ("nahoru", "dolu"):
         kinds = list(TestKind.objects.all())
@@ -389,7 +429,7 @@ def _post(request, kind: TestKind | None = None):
                                       "není. Test sám i naměřená data zůstávají v Testech.")
         record(request, AuditLog.Action.UPDATE, kind, produkt=kind.name,
                **{"pridan_test" if action == "pridat_test" else "odebran_test": protocol.name})
-        return anchor
+        return _anchor(kind, 2)
 
     if action in ("pridat", "odebrat", "smazat") and entrance.is_outer():
         messages.error(request, ("Smazat produkt " if action == "smazat"
@@ -418,6 +458,54 @@ def _post(request, kind: TestKind | None = None):
 
     messages.error(request, "Neznámá akce.")
     return back
+
+
+def _save_tests(request, kind: TestKind):
+    """Krok 2: zaškrtnuté testy jsou v produktu, odškrtnuté z něj odejdou (samy zůstanou)."""
+    from apps.measurements import planning
+
+    offered = {p.pk: p for p in planning.protocol_choices(request.user.organization)}
+    inside = {p.pk: p for p in kind.protocols.filter(is_active=True)}
+    known = {**offered, **inside}
+    wanted = {int(pk) for pk in request.POST.getlist("testy") if pk.isdigit()} & set(known)
+    added, removed = wanted - set(inside), set(inside) - wanted
+    if not wanted:
+        messages.error(request, "Vyberte aspoň jeden test, který se v produktu měří.")
+        return _anchor(kind, 2)
+    kind.protocols.add(*added)
+    kind.protocols.remove(*removed)
+    if added or removed:
+        record(request, AuditLog.Action.UPDATE, kind, produkt=kind.name,
+               pridane_testy=[known[pk].name for pk in added],
+               odebrane_testy=[known[pk].name for pk in removed])
+        messages.success(request, "Testy produktu jsou uložené."
+                         + (" Odebrané testy zůstávají v Testech i s naměřenými daty."
+                            if removed else ""))
+    state = answers.product(request.user, kind)
+    if state.without_key:
+        messages.info(request, "Ještě vyberte hlavní výsledek: "
+                      + ", ".join(t.name for t in state.without_key) + ".")
+        return _anchor(kind, 2)
+    return _anchor(kind, 3)
+
+
+def _set_key_result(request, kind: TestKind):
+    """Hlavní výsledek testu, který žádný nemá – ten pak zpráva vysvětlí čtyřmi větami."""
+    protocol = kind.protocols.filter(pk=request.POST.get("test") or 0).first()
+    if protocol is None or not access.test_allowed(request.user, protocol):
+        messages.error(request, "Hlavní výsledek vybírá metodik, který za test odpovídá.")
+        return _anchor(kind, 2)
+    link = protocol.protocol_metrics.filter(metric=request.POST.get("ukazatel") or 0).first()
+    if link is None:
+        messages.error(request, "Vyberte, který výsledek testu je hlavní.")
+        return _anchor(kind, 2)
+    link.is_primary = True
+    link.save(update_fields=["is_primary"])
+    record(request, AuditLog.Action.UPDATE, protocol, test=protocol.name,
+           hlavni_vysledek=link.metric.name)
+    messages.success(request, f"Hlavní výsledek testu {protocol.name} je {link.metric.name}.")
+    state = answers.product(request.user, kind)
+    return _anchor(kind, 2 if state.without_key else 3)
 
 
 def _delete(request, kind: TestKind):

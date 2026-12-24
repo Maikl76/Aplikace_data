@@ -24,7 +24,7 @@ from apps.measurements import questionnaires
 
 from . import protocol_setup as setup
 from .models import Question, Questionnaire
-from .steps import question_problems, questionnaire_status, questionnaire_steps
+from .steps import question_problems, questionnaire_status
 
 Kind = Question.Kind
 KIND_HELP = [
@@ -70,7 +70,7 @@ def questionnaire_list(request):
     for q in status["questionnaires"]:
         q.used = where_used(q)
     return render(request, "catalog/questionnaires.html", {
-        "questionnaires": status["questionnaires"], "steps": questionnaire_steps(user, status),
+        "questionnaires": status["questionnaires"],
         "can_edit": setup.can_edit_sports(user), "active": len(status["active"]),
     })
 

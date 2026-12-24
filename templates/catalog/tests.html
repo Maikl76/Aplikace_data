@@ -6,16 +6,9 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Testy</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Co se v laboratoři měří: počet pokusů, pauza,
-      RPE a metriky. Zadávací formulář vznikne z nastavení sám. Úpravy nemění nic z toho, co už je naměřené.</p>
-    <p class="text-sm mt-1 max-w-2xl" data-poradi>Pořadí: <strong>produkt → test → ukazatele</strong> (klíčový je hlavní
-      číslo do zprávy) → MDC → popisy pro klienta. Testy jsou samostatné a jeden test může být ve více
-      <a class="link" href="{% url 'products' %}">produktech</a> – u každého testu je vidět, ve kterých. Nastavuje ho správce
-      a metodik produktu, ve kterém test je (<a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>).</p>
-    {% if moduly.sporty %}<p class="text-sm text-muted mt-1 max-w-2xl"><strong>Baterie</strong> (které testy se u sportu
-      nebo zaměření měří a v jakém pořadí) se skládají v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>
-      na kartě sportu nebo zaměření. Sloupec <em>V bateriích</em> ukazuje, kde už test je; zařadit ho jde
-      i odsud v <em>upravit → Do kterých baterií</em>.</p>{% endif %}
+    <p class="text-sm text-muted mt-1 max-w-2xl">Všechno, co laboratoř umí změřit. Test založený tady nebo u produktu je stejný test –
+      jeden může být ve více <a class="link" href="{% url 'products' %}">produktech</a>. Formulář pro zadávání hodnot vznikne z nastavení sám
+      a úpravy nemění nic z toho, co už je naměřené.</p>
   </div>
   <div class="flex flex-wrap gap-2">
     <a href="{% url 'products' %}" class="btn">{% icon "package" %}Produkty</a>
@@ -23,11 +16,10 @@
   </div>
 </div>
 
-{% steps steps heading="Postup metodika testu" may_act=read_only|yesno:"False,True" %}
 
 <div class="card overflow-x-auto">
   <table class="table">
-    <thead><tr><th>Test</th><th class="max-md:hidden">Přístroj</th><th class="text-right">Metrik</th>
+    <thead><tr><th>Test</th><th class="max-md:hidden">Přístroj</th><th class="text-right">Ukazatelů</th>
       <th class="text-right max-md:hidden">Pokusů</th>{% if moduly.sporty %}<th class="max-md:hidden">V bateriích</th>{% endif %}<th></th></tr></thead>
     <tbody>
       {% for p in protocols %}
@@ -36,8 +28,8 @@
             {% if not p.is_active %}<span class="badge">vypnutý</span>{% endif %}
             {% if p.rpe_after %}<span class="badge" title="Po testu se zaznamenává RPE">RPE</span>{% endif %}
             {% if p.zones %}<a class="badge" href="{% url 'test_zones' p.pk %}" title="Test počítá tréninkové zóny a prahy">zóny</a>{% endif %}
-            {% if p.bez_klicove %}<span class="badge badge-warn" title="Test je v baterii, ale žádná jeho metrika není klíčová – neukáže se na kartě sportovce ani v týmovém přehledu. Opravíte v Upravit: „klíčová“ u metriky.">{% if p.pocet_metrik %}bez klíčového ukazatele{% else %}bez ukazatelů{% endif %}</span>{% endif %}
-            <span class="block text-xs text-muted font-normal" data-v-produktech>{% if p.produkty %}v produktech: {% for k in p.produkty %}<a class="link" href="{% url 'product_detail' k.code %}">{{ k.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}mimo produkty{% endif %}{% if p.klicove %} · klíčová: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
+            {% if p.bez_klicove %}<span class="badge badge-warn" title="Zpráva nemá u testu co vysvětlit. Vyberte hlavní výsledek v Upravit.">{% if p.pocet_metrik %}bez hlavního výsledku{% else %}bez ukazatelů{% endif %}</span>{% endif %}
+            <span class="block text-xs text-muted font-normal" data-v-produktech>{% if p.produkty %}v produktech: {% for k in p.produkty %}<a class="link" href="{% url 'product_detail' k.code %}">{{ k.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}mimo produkty{% endif %}{% if p.klicove %} · hlavní výsledek: {{ p.klicove|join:", " }}{% endif %}{% if p.metodici %} · metodik: {{ p.metodici }}{% endif %}</span></td>
           <td class="text-2 max-md:hidden">{{ p.device|default:"—" }}</td>
           <td class="text-right tabular-nums">{{ p.pocet_metrik }}</td>
           <td class="text-right tabular-nums max-md:hidden">{{ p.default_trials }}</td>

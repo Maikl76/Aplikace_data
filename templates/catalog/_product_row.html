@@ -1,0 +1,10 @@
+{% load ui %}
+{# Řádek produktu: název, kolik toho má, jak daleko je a jedno tlačítko. #}
+<li id="produkt-{{ s.kind.code }}" data-produkt="{{ s.kind.code }}"{% if s.kind.parent_id %} class="je-modul"{% endif %}>
+  <div class="min-w-0 pr-radek-text">
+    <a class="font-medium link" href="{% url 'product_detail' s.kind.code %}">{{ s.kind.name }}</a>
+    <p class="text-xs text-muted">{% if s.kind.parent_id %}volitelný modul k produktu {{ s.kind.parent.name }} · {% endif %}{% if s.tests %}{{ s.tests_text }}{% else %}zatím bez testů{% endif %}{% if s.people %} · odpovídá {{ s.people|join:", " }}{% elif has_methodologists %} · <span style="color: var(--warn)">nikdo neodpovídá</span>{% endif %}</p>
+  </div>
+  <span class="badge {% if s.ready %}badge-good{% elif s.started %}badge-warn{% endif %}" data-stav>{{ s.status }}</span>
+  <a class="btn btn-sm{% if s == first %} btn-primary{% endif %}" href="{{ s.open_url }}" data-otevrit-produkt aria-label="{% if s.ready or not s.may_manage %}Otevřít{% elif s.started %}Pokračovat{% else %}Začít{% endif %}: {{ s.kind.name }}">{% if s.ready or not s.may_manage %}Otevřít{% elif s.started %}Pokračovat{% else %}Začít{% endif %}</a>
+</li>

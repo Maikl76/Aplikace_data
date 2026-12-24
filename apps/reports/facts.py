@@ -415,7 +415,7 @@ def _key_metrics(session) -> list[dict]:
         qualifiers = {"side": entry["side"], "mode": entry.get("mode", ""),
                       "speed": entry.get("speed"), "segment": entry.get("segment", "")}
         band = (norms.own.band_for(session.subject, metric, qualifiers, day=session.date)
-                if norms.own is not None else None)
+                if norms.own is not None and metric.own_data is not False else None)
         if band is not None:
             item["vuci_vlastnim_datum"] = (f"{band.position(entry['value'])['text']} "
                                            "skupiny sportovců pracoviště")
@@ -424,10 +424,42 @@ def _key_metrics(session) -> list[dict]:
             item["postaveni_podle"] = "vlastní data"
         elif "vuci_norme" in item or "postaveni_v_percentilech" in item:
             item["postaveni_podle"] = "norma"
+        # metodik může zvolit víc srovnání: vedle hlavní normy i druhá opora (vlastní hodnoty
+        # laboratoře, nebo norma z literatury)
+        if other := _other_comparison(metric, entry["value"], session.subject, norm or pct,
+                                      where_norm):
+            item["dalsi_srovnani"] = other
 
         out.append(item)
         if len(out) >= MAX_METRICS:
             break
+    return out
+
+
+def _other_comparison(metric, value, subject, main, where) -> dict | None:
+    """
+    Druhá opora srovnání, když metodik zvolil normu z literatury i vlastní hodnoty laboratoře:
+    ta, která není hlavní (``main``). Jinak None.
+    """
+    from .results import against_norms
+
+    if main is None:
+        return None
+    found = against_norms(metric, value, subject, lab=not main.lab_value, **where)
+    if found is None:
+        return None
+    norm, pct = found["norm"], found["norm_pct"]
+    source = norm or pct
+    out = {"podle": "vlastní hodnoty laboratoře" if source.lab_value else "norma z literatury",
+           "zdroj": source.short_source}
+    if norm is not None:
+        out |= {"prumer": round(norm.mean, metric.decimals),
+                "z_skore": round(norm.z_score(value), 1),
+                "slovy": _norm_words(norm.z_score(value), metric)}
+    if pct is not None:
+        out["percentil"] = found["pct_txt"]
+    if not source.is_general:
+        out["plati_pro"] = source.scope_label
     return out
 
 

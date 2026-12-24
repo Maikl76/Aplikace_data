@@ -509,6 +509,10 @@ def report_context(report) -> dict:
         results.protocol_results(session, norms=norms, hidden=hidden), context["produkty"])
     context["conditions"] = results.session_conditions(session)
     context["metric_texts"] = _metric_texts(report, context["results"])
+    # klíčové výsledky ve větách: co číslo znamená, je to hodně nebo málo, je změna skutečná
+    from . import sentences
+
+    sentences.attach(context["results"], context["metric_texts"])
     # dlouhodobě: od začátku sezóny, osobní maximum, za 12 měsíců; cíle k datu měření
     context["long_term"] = [r for r in results.long_term(session, norms=norms)
                             if r["metric"].code not in hidden]

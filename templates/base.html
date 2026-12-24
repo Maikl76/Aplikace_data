@@ -94,12 +94,12 @@
         {% nav_link "about" "Nápověda" "info" %}
       </div>
       {% elif vnejsi_vchod %}
-      {# vnější vchod (z internetu): jen nastavení – Metodika testování, genové karty, články #}
+      {# vnější vchod (z internetu): jen nastavení – Metodika testování, články, genové karty #}
       <div class="nav-skupina">
         {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" css="nav-hlavni" %}
-        {% nav_link "sport_list" "Metodika testování" "target" "metodika" %}
-        {% nav_link "genetics_home" "Genové karty" "dna" %}
+        {% nav_link "products" "Metodika testování" "target" "metodika" %}
         {% nav_link "article_list" "Články" "book" %}
+        {% nav_link "genetics_home" "Genové karty" "dna" %}
       </div>
       <div class="nav-skupina">
         {% nav_link "about" "O aplikaci" "info" %}
@@ -119,9 +119,9 @@
         {% nav_link "report_list" "Zprávy" "file" %}
       </div>
       <div class="nav-skupina">
+        {% nav_link "products" "Metodika testování" "target" "metodika" %}
         {% nav_link "article_list" "Články" "book" %}
         {% if pristup.measure %}{% nav_link "import_list" "Import" "upload" %}{% endif %}
-        {% nav_link "sport_list" "Metodika testování" "target" "metodika" %}
       </div>
       <div class="nav-skupina">
         {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" %}

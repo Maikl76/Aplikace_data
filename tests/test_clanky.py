@@ -333,13 +333,15 @@ def test_pridani_clanku_v_aplikaci(mereni, monkeypatch):  # noqa: F811
 
     # Stejný článek podruhé → odkaz na existující.
     again = admin.get("/clanky/novy/?hledat=29910432")
-    assert again.url == f"/clanky/{article.pk}/"
+    assert again.url == f"/clanky/{article.pk}/nalezy/"
     dup = admin.post("/clanky/novy/", {"title": "x", "doi": "10.3390/sports5040072",
                                               "status": "suggested"})
     assert "už v knihovně je" in dup.content.decode()
 
     page = admin.get("/clanky/").content.decode()
-    assert "Influence of DSI" in page and "navrženo" in page and "Poměr IR/ER" in page
+    assert "Influence of DSI" in page and "Poměr IR/ER" in page
+    navrzene = admin.get("/clanky/?stav=suggested").content.decode()
+    assert "Zařadit" in navrzene and "Zamítnout" in navrzene        # rozhodnout jde ze seznamu
     admin.post(f"/clanky/{article.pk}/stav/", {"stav": "approved",
                                                        "next": "https://zle.example/"})
     article.refresh_from_db()
@@ -434,7 +436,7 @@ def test_filtry_clanku(mereni):  # noqa: F811
     page = admin.get("/clanky/", {"razeni": "dukaz"})
     assert [a.title for a in page.context["articles"]][0] == "Fotbalistky"
     html = admin.get("/clanky/", {"sport": tenis.pk}).content.decode()
-    assert "Zrušit filtry (1)" in html and "2 články" in html
+    assert "Zrušit filtry" in html and "(2 ze 3)" in html
     assert baseball.population_text() == "baseball, tenis"
 
 
@@ -493,5 +495,5 @@ def test_clanky_v_menu_a_stare_adresy(mereni):  # noqa: F811
     assert 'href="/clanky/"' in page
     assert admin.get("/sporty/clanky/?stav=approved").url == "/clanky/?stav=approved"
     assert admin.get("/sporty/clanky/5/").url == "/clanky/5/"
-    assert 'href="/clanky/"' not in admin.get("/sporty/testy/").content.decode().split(
-        "<main")[-1]
+    # v Metodice testování je druhá ze tří záložek
+    assert 'href="/clanky/" class="ml-tab' in admin.get("/sporty/testy/").content.decode()

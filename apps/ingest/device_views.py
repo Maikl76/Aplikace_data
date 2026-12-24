@@ -152,7 +152,7 @@ def device_edit(request, pk):
             record(request, AuditLog.Action.UPDATE, device, **result)
             text = f"Přístroj „{device.name}“ je připravený – importuje {result['sloupcu']} sloupců"
             if result["novych_metrik"]:
-                text += f", nových metrik v katalogu: {result['novych_metrik']}"
+                text += f", nových ukazatelů v katalogu: {result['novych_metrik']}"
             messages.success(request, text + ". Soubory z něj teď stačí nahrát v Importu, "
                                              "aplikace je pozná sama.")
             return redirect(_back(request.user))
@@ -224,7 +224,7 @@ def _read_mappings(post, header, identity, metrics) -> tuple[list, list[str]]:
             if item.new_direction not in Direction.values:
                 item.new_direction = Direction.NEUTRAL
             if not item.new_name:
-                errors.append(f"Sloupec „{column}“: napište název nové metriky.")
+                errors.append(f"Sloupec „{column}“: napište název nového ukazatele.")
                 continue
         else:
             item.metric = metrics.get(int(choice)) if choice.isdigit() else None

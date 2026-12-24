@@ -720,3 +720,77 @@ ABILITIES = [
      "Výsledek testu, který napodobuje výkon přímo ve sportu (úder, hod, podání, čas).",
      ["serve_speed", "cas_vykonu"]),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Co číslo znamená – návrh věty pro klienta (otázka 1 na stránce výsledku,
+# docs/metodika.md). Věta se jen nabídne: do zprávy jde, až ji metodik
+# potvrdí nebo přepíše. Bez čísel, hodnocení a slibů.
+# ---------------------------------------------------------------------------
+
+CLIENT_SENTENCES = {
+    "cmj_height": "Jak vysoko vyskočíte z pohupu. Ukazuje výbušnou sílu nohou.",
+    "sj_height": "Jak vysoko vyskočíte z podřepu bez pohupu. Ukazuje sílu nohou bez pomoci "
+                 "pružnosti svalů a šlach.",
+    "cmj_peak_power_bm": "Výkon při výskoku přepočtený na kilogram hmotnosti. Ukazuje, jak "
+                         "rychle umíte použít sílu nohou.",
+    "sj_peak_power_bm": "Výkon při výskoku z podřepu přepočtený na kilogram hmotnosti. Ukazuje, "
+                        "jak rychle umíte použít sílu nohou.",
+    "cmj_rsi_mod": "Poměr výšky výskoku a času, který na odraz potřebujete. Ukazuje, jak rychle "
+                   "se dokážete odrazit.",
+    "imtp_peak_force": "Největší síla, jakou vyvinete tahem proti pevné ose. Ukazuje maximální "
+                       "sílu, hlavně nohou a zad.",
+    "imtp_peak_force_bm": "Největší síla v tahu přepočtená na kilogram hmotnosti, takže jde "
+                          "srovnat i různě těžké lidi.",
+    "dsi": "Poměr síly při výskoku k vaší maximální síle. Napovídá, jestli teď víc pomůže "
+           "silový, nebo rychlostní trénink.",
+    "eur": "Poměr výskoku s pohupem a bez něj. Ukazuje, jak dobře využijete pružnost svalů "
+           "a šlach.",
+    "sls_cop_area": "Jak velkou plochu opíše vaše těžiště při stoji na jedné noze. Menší plocha "
+                    "znamená klidnější stoj.",
+    "sls_total_excursion": "Jak dlouhou dráhu opíše vaše těžiště při stoji na jedné noze. "
+                           "Kratší dráha znamená klidnější stoj.",
+    "sls_mean_velocity": "Jak rychle se při stoji na jedné noze vyrovnáváte. Pomalejší pohyb "
+                         "znamená klidnější stoj.",
+    "grip_strength": "Jak silně stisknete ruku. Souvisí s celkovou silou těla.",
+    "shoulder_ir_torque": "Síla, kterou rameno vytáčí paži dovnitř, třeba při hodu nebo podání.",
+    "shoulder_er_torque": "Síla, kterou rameno vytáčí paži ven. Tyto svaly paži brzdí a chrání "
+                          "rameno při hodu a podání.",
+    "ir_er_ratio": "Poměr síly svalů, které vytáčejí paži dovnitř a ven. Ukazuje, jestli je síla "
+                   "kolem ramene vyvážená.",
+    "body_mass": "Vaše hmotnost v den měření. Sama nic nehodnotí, přepočítávají se podle ní "
+                 "další výsledky.",
+    "body_fat_pct": "Jaká část vaší hmotnosti připadá na tuk.",
+    "lean_mass": "Kolik vážíte bez tuku. Jsou to hlavně svaly, kosti a voda.",
+    "sprint_30m": "Jak rychle zvládnete krátký sprint. Ukazuje zrychlení a rychlost.",
+    "sprint_10m": "Jak rychle zvládnete první metry sprintu. Ukazuje start a zrychlení.",
+    "sprint_5m": "Jak rychle vyrazíte ze startu. Ukazuje schopnost rychle se rozeběhnout.",
+    "serve_speed": "Jak rychle letí míč po vašem podání.",
+    "boxlift_spine_flex_lift": "Jak moc se vám ohne páteř při zvedání břemene. Menší ohnutí "
+                               "znamená, že víc práce odvedou nohy.",
+    "vo2max": "Kolik kyslíku dokáže vaše tělo využít při největší námaze. Je to hlavní ukazatel "
+              "vytrvalosti.",
+    "hr_max": "Nejvyšší tep, kterého jste v testu dosáhli. Vychází z něj nastavení tréninku.",
+    "max_speed": "Nejvyšší rychlost, kterou jste v testu udrželi.",
+    "max_power": "Nejvyšší výkon, který jste v testu udrželi.",
+    "vt1_speed": "Rychlost, do které zvládnete běžet dlouho a v klidu mluvit.",
+    "vt2_speed": "Rychlost, nad kterou už tempo dlouho neudržíte.",
+    "vt1_power": "Výkon, do kterého zvládnete šlapat dlouho a v klidu mluvit.",
+    "vt2_power": "Výkon, nad kterým už tempo dlouho neudržíte.",
+    "vt1_hr": "Tep, do kterého zvládnete cvičit dlouho a v klidu mluvit.",
+    "vt2_hr": "Tep, nad kterým už tempo dlouho neudržíte.",
+    "lt1_speed": "Rychlost, do které zvládnete běžet dlouho bez větší únavy.",
+    "lt2_speed": "Rychlost, nad kterou se začnete rychle unavovat.",
+    "lt1_power": "Výkon, do kterého zvládnete šlapat dlouho bez větší únavy.",
+    "lt2_power": "Výkon, nad kterým se začnete rychle unavovat.",
+    "lt1_hr": "Tep, do kterého zvládnete cvičit dlouho bez větší únavy.",
+    "lt2_hr": "Tep, nad kterým se začnete rychle unavovat.",
+    "lactate_max": "Kolik laktátu měla krev po největší námaze. Ukazuje, jak naplno svaly "
+                   "pracovaly.",
+    "wingate_pmax_th": "Nejvyšší výkon v krátkém šlapání naplno, přepočtený na kilogram "
+                       "hmotnosti. Ukazuje, jak rychle umíte použít sílu.",
+    "wingate_work_th": "Kolik práce odvedete v krátkém šlapání naplno na kilogram hmotnosti. "
+                       "Ukazuje, jak dlouho vysoký výkon udržíte.",
+    "wingate_fatigue_index": "O kolik výkon během krátkého šlapání naplno klesne. Menší pokles "
+                             "znamená, že vysoký výkon udržíte déle.",
+}

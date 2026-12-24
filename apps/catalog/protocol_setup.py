@@ -110,7 +110,7 @@ def read_rows(post, organization) -> list[MetricRow]:
             row.new_min = _number(post.get(prefix + "new_min"))
             row.new_max = _number(post.get(prefix + "new_max"))
             if not row.new_name:
-                raise TestSetupError("U nové metriky chybí název.")
+                raise TestSetupError("U nového ukazatele chybí název.")
         else:
             row.metric = metrics.get(choice)
             if row.metric is None:
@@ -148,7 +148,7 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
     if not name:
         raise TestSetupError("Napište název testu.")
     if not rows:
-        raise TestSetupError("Přidejte do testu aspoň jednu metriku – co se v něm měří.")
+        raise TestSetupError("Přidejte do testu aspoň jeden ukazatel – co se v něm měří.")
     same = Protocol.objects.filter(name__iexact=name)
     if protocol is not None:
         same = same.exclude(pk=protocol.pk)
@@ -156,8 +156,8 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
         raise TestSetupError(f"Test s názvem „{name}“ už v katalogu je.")
     used = [r.metric.pk for r in rows if r.metric]
     if len(used) != len(set(used)):
-        raise TestSetupError("Stejná metrika je v testu dvakrát – každou přidejte jen jednou "
-                             "(strany a části těla nastavíte u ní).")
+        raise TestSetupError("Stejný ukazatel je v testu dvakrát – každý přidejte jen jednou "
+                             "(strany a části těla nastavíte u něj).")
 
     created = protocol is None
     if created:

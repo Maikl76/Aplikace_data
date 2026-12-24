@@ -25,10 +25,10 @@
     <h2 class="card-title">Co zpráva pro {{ sport.phrase }} teď umí</h2>
     {% with s=data.summary %}
       <ul class="text-sm mt-2 space-y-1">
-        <li>Postavení (je to hodně, nebo málo): <strong>{{ s.position }} z {{ s.metrics }}</strong> ukazatelů</li>
-        <li>Skutečná změna (MDC): <strong>{{ s.change }} z {{ s.metrics }}</strong> ukazatelů</li>
+        <li>Postavení (je to hodně, nebo málo): <strong>{{ s.position }} {{ s.metrics|ze }}</strong> ukazatelů</li>
+        <li>Skutečná změna (MDC): <strong>{{ s.change }} {{ s.metrics|ze }}</strong> ukazatelů</li>
         <li>Platná pravidla: <strong>{{ s.rules }}</strong>{% if s.warnings %} · <span style="color: var(--bad)">nesedne kvůli chybějící MDC nebo normě: {{ s.warnings }}</span>{% endif %}</li>
-        <li>Schopnosti s poznatkem z literatury: <strong>{{ s.abilities_with_insights }} z {{ s.abilities }}</strong></li>
+        <li>Schopnosti s poznatkem z literatury: <strong>{{ s.abilities_with_insights }} {{ s.abilities|ze }}</strong></li>
       </ul>
     {% endwith %}
     {% with p=data.pending %}{% if p.normy or p.mdc or p.pravidla %}

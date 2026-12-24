@@ -1,8 +1,7 @@
 """
-Metodika testování → Kdo za co odpovídá: souhrnný seznam – produkty a sporty
-(a genetické oblasti a knihovna článků, kdo je vidí), kdo za ně odpovídá a co chybí,
-v pořadí postupů metodika testu a metodika sportu (apps/catalog/responsibility.py,
-docs/odpovednosti.md). Jen čtení – nic se tu nemění.
+Metodika testování → Další nastavení → Kdo za co odpovídá: souhrnný seznam – produkty a sporty
+(a genetické oblasti a knihovna článků, kdo je vidí), kdo za ně odpovídá a co je na řadě
+(apps/catalog/responsibility.py, docs/odpovednosti.md). Jen čtení – nic se tu nemění.
 """
 
 from django.contrib import messages
@@ -26,8 +25,6 @@ def responsibilities(request):
     return render(request, "catalog/responsibilities.html", {
         "tab": "odpovednosti", "data": shown, "mine": mine,
         "todo": data["todo"], "nobody": data["nobody"],
-        "test_steps": responsibility.test_lane(user, data["kinds"]),
-        "sport_steps": responsibility.sport_lane(user, data["sports"]),
         "is_admin": access.manage(user),
         "may_colleagues": access.manage(user) and entrance.url_visible("/kolegove/"),
     })

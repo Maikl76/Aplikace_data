@@ -24,7 +24,7 @@ fungují jako u ostatních zpráv; vydaná zpráva drží snímek HTML. Pravidla
 v souhrnu znovu nevyhodnocují – nálezy patří k testovacím dnům.
 
 Souhrn je **stavebnice z bloků** jako zpráva z měření: skladbu připraví
-šablona sportu a čtenáře (Metodika testování → Šablony zpráv, druh *Souhrn
+šablona sportu a čtenáře (Metodika testování → Další nastavení → Šablony zpráv, druh *Souhrn
 za období*), metodik ji u konceptu upraví ve skladateli (třeba přidá
 *3 hlavní zprávy* za období nebo vlastní graf, skryje cíle), model může
 navrhnout skladbu s důvody a doporučení v období jde skrýt jen s důvodem.
