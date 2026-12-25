@@ -17,6 +17,7 @@ from django.conf import settings as django_settings
 from django.core.management import CommandError, call_command
 
 from apps.core import backup
+from apps.core import misto as misto_module
 
 MB = 1_000_000
 
@@ -56,7 +57,7 @@ def kvota(misto, monkeypatch):
 
     def missing(folder, size):
         return 0 if limit["mb"] is None else max(0, _used(misto) + size - limit["mb"] * MB)
-    monkeypatch.setattr(backup, "missing_space", missing)
+    monkeypatch.setattr(misto_module, "missing_space", missing)
     return limit
 
 
@@ -164,17 +165,17 @@ def test_napul_zkopirovane_soubory_nejsou_zaloha(misto, monkeypatch):
 
 
 def test_zkouska_mista_pozna_kvotu_i_jinou_chybu(tmp_path, monkeypatch):
-    assert backup.missing_space(tmp_path, 3 * MB) == 0 and not list(tmp_path.iterdir())
+    assert misto_module.missing_space(tmp_path, 3 * MB) == 0 and not list(tmp_path.iterdir())
 
     def failing(code):
         def fsync(fd):
             raise OSError(code, "chyba")
         return fsync
     monkeypatch.setattr(os, "fsync", failing(errno.EDQUOT))
-    assert backup.missing_space(tmp_path, MB) >= 1
+    assert misto_module.missing_space(tmp_path, MB) >= 1
     monkeypatch.setattr(os, "fsync", failing(errno.EIO))
     with pytest.raises(OSError):
-        backup.missing_space(tmp_path, MB)
+        misto_module.missing_space(tmp_path, MB)
     assert not list(tmp_path.iterdir())
 
 
@@ -209,12 +210,27 @@ def test_stare_staticke_soubory_se_uklidi(settings, tmp_path, monkeypatch, capsy
     assert "Smazáno starých statických souborů: 2" in capsys.readouterr().out
 
 
+def test_uvolneni_mista_z_prikazove_radky(misto, kvota, capsys):
+    """Skript aktualizace si řekne o místo dřív, než jde spustit Django; stačí mu i méně."""
+    _backups(misto, 4)
+    kvota["mb"] = 7                     # 4 MB záloh, volné 3
+    assert misto_module.main([str(misto), "90", "5"]) == 0
+    assert "smazáno nejstarších záloh: 2" in capsys.readouterr().out
+    assert len(backup.listed(misto)) == 2
+    assert misto_module.main([str(misto), "90"]) == 1
+    assert "Na disku už není místo" in capsys.readouterr().out
+    assert len(backup.listed(misto)) == 2
+
+
 def test_skript_aktualizace_bez_zalohy_nepokracuje():
-    """Když se záloha nepovede, skript na databázi nesáhne a řekne, co zabírá místo."""
+    """Když se záloha nebo knihovny nepovedou, skript na databázi nesáhne a řekne proč."""
     path = Path(django_settings.BASE_DIR) / "deploy" / "pa-update.sh"
     script = path.read_text(encoding="utf-8")
     assert subprocess.run(["bash", "-n", str(path)], check=False).returncode == 0
-    guard = script.index('if ! "$PY" manage.py zalohovat')
-    assert "--uvolnit-misto" in script and "--ponechat 5" in script
-    assert guard < script.index("AKTUALIZACE NEPROBĚHLA") < script.index("exit 1", guard) < (
-        script.index('"$PY" manage.py migrate', guard))
+    libraries = script.index('"$PY" deploy/knihovny.py requirements/demo.txt')
+    made = script.index('"$PY" manage.py zalohovat')
+    assert "--ponechat 5" in script and "--uvolnit-misto \\\n            || zastaveno" in script
+    # knihovny (bez nich nejde ani záloha) → záloha → teprve potom databáze
+    assert libraries < made < script.index('"$PY" manage.py migrate', made)
+    stop = script[script.index("zastaveno() {"):script.index("case \"$MODE\" in")]
+    assert "AKTUALIZACE NEPROBĚHLA" in stop and "exit 1" in stop and "Reload" in stop

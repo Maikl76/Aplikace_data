@@ -17,7 +17,6 @@ PythonAnywhere má kvótu; když je plná, ``make_room`` nejdřív smaže nejsta
 jinak by se nová záloha, a s ní i aktualizace, už nikdy nepovedla.
 """
 
-import errno
 import os
 import shutil
 import sqlite3
@@ -29,12 +28,8 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.text import slugify
 
-from . import envfile
-
-PREFIX = "ftvs-zaloha-"
-DAILY = "denni"                     # podsložka denních záloh (apps/core/maintenance.py)
-NO_SPACE = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
-NO_SPACE_TEXT = "Na disku už není místo"
+from . import envfile, misto
+from .misto import DAILY, NO_SPACE, NO_SPACE_TEXT, PREFIX, folders, listed  # noqa: F401
 
 
 class BackupError(Exception):
@@ -77,71 +72,6 @@ def database_file(database=None) -> Path:
     return path
 
 
-def listed(root) -> list[Path]:
-    """Zálohy ve složce od nejstarší (podle názvu = podle času)."""
-    root = Path(root)
-    return sorted(p for p in root.glob(f"{PREFIX}*") if p.is_dir()) if root.is_dir() else []
-
-
-def _folders(root: Path) -> list[Path]:
-    """Složky záloh téže instalace: před aktualizací a denní."""
-    return [root.parent, root] if root.name == DAILY else [root, root / DAILY]
-
-
-# --- místo na disku ---------------------------------------------------------------------------
-
-def missing_space(folder: Path, size: int) -> int:
-    """
-    Kolik bajtů chybí, aby se do složky vešlo ještě ``size`` (0 = vejde se). Zkouší se to
-    zápisem: volné místo disku o kvótě účtu nic neříká a při plné kvótě hlásí SQLite jen
-    „disk I/O error“.
-    """
-    probe, block, written = folder / ".zkouska-mista", os.urandom(1 << 20), 0
-    try:
-        with open(probe, "wb", buffering=0) as f:
-            while written < size:
-                done = f.write(block[:size - written])
-                if not done:
-                    break
-                written += done
-            os.fsync(f.fileno())
-    except OSError as exc:
-        if exc.errno not in NO_SPACE:
-            raise
-        return max(size - written, 1)
-    finally:
-        probe.unlink(missing_ok=True)
-    return size - written
-
-
-def _size(folder: Path) -> int:
-    """Kolik místa uvolní smazání zálohy – soubory sdílené s jinou zálohou nic."""
-    stats = [p.stat() for p in folder.rglob("*") if p.is_file()]
-    return sum(s.st_size for s in stats if s.st_nlink == 1)
-
-
-def make_room(root: Path, size: int) -> int:
-    """
-    Smaže nejstarší zálohy, dokud se nevejde ``size`` bajtů. Nejnovější záloha před
-    aktualizací i nejnovější denní zůstanou vždy; když by smazání nestačilo, nesmaže se
-    nic. Vrací, kolik jich smazal.
-    """
-    removed = 0
-    while missing := missing_space(root, size):
-        old = sorted((p for folder in _folders(root) for p in listed(folder)[:-1]),
-                     key=lambda p: p.name)
-        if sum(_size(p) for p in old) < missing:
-            raise BackupError(f"{NO_SPACE_TEXT}: chybí asi {missing / 1_000_000 + 1:.0f} MB "
-                              "a smazání starších záloh by nestačilo.")
-        for folder in old:
-            missing -= _size(folder)
-            shutil.rmtree(folder)
-            removed += 1
-            if missing <= 0:
-                break
-    return removed
-
-
 # --- záloha -----------------------------------------------------------------------------------
 
 def _links_work(previous: Path | None, folder: Path) -> bool:
@@ -182,7 +112,7 @@ def _failure(what: str, exc, target: Path, size: int) -> BackupError:
     """Srozumitelná chyba: když došlo místo, řekne to; jinak původní hlášení."""
     shutil.rmtree(target, ignore_errors=True)       # napůl hotová záloha by vypadala jako dobrá
     try:
-        full = bool(missing_space(target.parent, size))
+        full = bool(misto.missing_space(target.parent, size))
     except OSError:
         full = False
     if full:
@@ -209,7 +139,7 @@ def backup_sqlite(*, root=None, keep: int = 10, label: str = "", database=None,
     media, size, freed = Path(settings.MEDIA_ROOT), source_path.stat().st_size, 0
     try:
         root.mkdir(parents=True, exist_ok=True)
-        previous = max((p for folder in _folders(root) for p in listed(folder)),
+        previous = max((p for folder in folders(root) for p in listed(folder)),
                        key=lambda p: p.name, default=None)
         if not _links_work(previous, root):
             previous = None
@@ -218,8 +148,10 @@ def backup_sqlite(*, root=None, keep: int = 10, label: str = "", database=None,
             if p.is_file() and not _unchanged(p, media, previous)) if media.is_dir() else 0)
         if free_space:
             # + místo, které potřebuje úprava databáze po záloze (přestavění velké tabulky)
-            freed = make_room(root, need + 2 * size + 10_000_000)
+            freed = misto.make_room(root, need + 2 * size + 10_000_000)
         target.mkdir()
+    except misto.NoRoom as exc:
+        raise BackupError(str(exc)) from exc
     except OSError as exc:
         what = (f"{NO_SPACE_TEXT}, záloha se nevešla" if exc.errno in NO_SPACE
                 else f"Složku pro zálohu {target} nejde vytvořit")

@@ -207,6 +207,12 @@ a řekne kolik. Nestačí-li to, skončí dřív, než na databázi sáhne, a vy
 místa zabírá. Soubory, které se nezměnily (PDF článků), jsou ve všech zálohách uložené
 jen jednou. Po aktualizaci se smažou i staré verze stylů a skriptů.
 
+**Knihovny.** Instalace, kterou přeruší plný disk, nechá knihovnu napůl: pip tvrdí, že je
+nová, ale běží stará a aktualizace skončí nesrozumitelnou chybou (třeba *module
+'django.db.migrations' has no attribute …*). Skript proto knihovny před instalací i po ní
+zkontroluje (`deploy/knihovny.py`), poškozené nainstaluje znovu a nepovede-li se to, vrátí
+původní. Stačí tedy pustit aktualizaci ještě jednou.
+
 Když se kvůli plnému disku nestáhne ani nová verze (*Disk quota exceeded*), nebo se
 zálohou skončí starší verze skriptu (*disk I/O error*), smažte nejdřív nejstarší zálohu
 a pusťte aktualizaci znovu:
@@ -386,6 +392,7 @@ Nejčastější příčiny:
 | stránka bez stylů | neproběhl `collectstatic` (krok 6) |
 | nejde se přihlásit | heslo `admin` se bere z `.env` jen při prvním `bootstrap_demo`; změna pak `python manage.py changepassword admin`. Kolegovi pošle správce nový odkaz na stránce *Kolegové* |
 | *disk I/O error* při záloze, *Disk quota exceeded*, *marshal data too short* | účet má plnou kvótu – viz *Místo na disku* v části *Aktualizace po změnách* |
+| *has no attribute*, *No module named* při aktualizaci | knihovna zůstala po přerušené instalaci napůl; pusťte `bash deploy/pa-update.sh` znovu, opraví ji |
 | po aktualizaci chybí data | `bash deploy/pa-update.sh --obnovit` vrátí stav před poslední aktualizací |
 | aplikace je prázdná a přidání sportu či klienta skončí chybou | účet nemá vyplněnou organizaci; aktualizace ji doplní sama, jinak v administraci u uživatele vyberte organizaci |
 | *Administrace genetiky* (nebo jiná nová část administrace) hlásí „nenalezeno“ | skupiny oprávnění rolí jsou ze starší verze; aktualizace je srovná sama, jinak `python manage.py seed_roles` (superuživatele se netýká) |

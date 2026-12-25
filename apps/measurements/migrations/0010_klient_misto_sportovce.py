@@ -49,13 +49,20 @@ class Migration(migrations.Migration):
                 verbose_name="klient",
             ),
         ),
-        migrations.AlterConstraint(
-            model_name="testsession",
-            name="uniq_session_per_day",
-            constraint=models.UniqueConstraint(
-                fields=("subject", "date"),
+        # jen nové znění hlášky, databáze se nemění (totéž co AlterConstraint, který ale
+        # starší Django nezná – na PythonAnywhere se na tom aktualizace zastavila)
+        migrations.SeparateDatabaseAndState(state_operations=[
+            migrations.RemoveConstraint(
+                model_name="testsession",
                 name="uniq_session_per_day",
-                violation_error_message="Tento klient už má v ten den testovací den – testy přidejte do něj.",
             ),
-        ),
+            migrations.AddConstraint(
+                model_name="testsession",
+                constraint=models.UniqueConstraint(
+                    fields=("subject", "date"),
+                    name="uniq_session_per_day",
+                    violation_error_message="Tento klient už má v ten den testovací den – testy přidejte do něj.",
+                ),
+            ),
+        ]),
     ]

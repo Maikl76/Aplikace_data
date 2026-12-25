@@ -34,6 +34,20 @@ main() {
     local MODE="${1:-}"
     export DJANGO_SETTINGS_MODULE=config.settings.prod
 
+    # Konec bez změny databáze: co se stalo a co kolik místa zabírá.
+    zastaveno() {
+        {
+            echo
+            echo "AKTUALIZACE NEPROBĚHLA: $1"
+            echo "Databáze se nezměnila, vaše data jsou, jak byla."
+            echo "V záložce Web teď neklikejte na Reload, dokud aktualizace neprojde celá."
+            echo "Kolik místa co zabírá:"
+            du -sh "$BACKUPS" "$VENV" "$APP/.git" "$APP/media" "$APP/staticfiles" "$DB" \
+                "$HOME/.cache" "$HOME/.local" 2>/dev/null | sort -rh || true
+        } >&2
+        exit 1
+    }
+
     case "$MODE" in
         ""|--nova-data|--obnovit) ;;
         *) echo "Neznámý přepínač „$MODE“. Povolené: --nova-data, --obnovit." >&2; exit 1 ;;
@@ -87,15 +101,30 @@ main() {
 
     if [ "$MODE" != "--obnovit" ]; then
         echo "Stahuji novou verzi..."
-        git pull --ff-only
-
-        echo "Doinstalovávám knihovny..."
-        "$VENV/bin/pip" install --no-cache-dir --quiet -r requirements/demo.txt
+        if ! git pull --ff-only; then       # nejspíš plný disk – uvolnit místo a ještě jednou
+            "$PY" -m apps.core.misto "$BACKUPS" 40 || true
+            git pull --ff-only
+        fi
     fi
     # Přeložené soubory Pythonu: při plném disku zůstávají useknuté („marshal data too
     # short“) a aplikace by s nimi nenaběhla. Vytvoří se znovu, až bude po záloze místo.
     find "$APP/apps" "$APP/config" -name __pycache__ -type d -prune -exec rm -rf {} +
     export PYTHONDONTWRITEBYTECODE=1
+
+    if [ "$MODE" != "--obnovit" ]; then
+        echo "Doinstalovávám knihovny..."
+        # Pozná i knihovnu, kterou instalace přerušená plným diskem nechala napůl.
+        local KOD=0
+        "$PY" deploy/knihovny.py requirements/demo.txt || KOD=$?
+        if [ "$KOD" = 3 ]; then
+            echo "Na instalaci nestačí místo na disku, uvolňuji ho a zkouším to znovu..."
+            "$PY" -m apps.core.misto "$BACKUPS" 90 45 || true
+            KOD=0
+            "$PY" deploy/knihovny.py requirements/demo.txt || KOD=$?
+        fi
+        [ "$KOD" = 0 ] || zastaveno "knihovny se nepodařilo nainstalovat."
+        "$PY" -c 'import django; print("Django", django.get_version())'
+    fi
 
     # Tajný klíč Djanga je v produkčním nastavení povinný – bez něj by se
     # nespustil ani následující příkaz. Chybí-li nebo je ukázkový, doplní se.
@@ -119,17 +148,8 @@ main() {
         echo "Zálohuji databázi a nahrané soubory..."
         local LABEL="pred-aktualizaci"
         [ "$MODE" = "--obnovit" ] && LABEL="pred-obnovou"
-        if ! "$PY" manage.py zalohovat --cil "$BACKUPS" --ponechat 5 --popis "$LABEL" --uvolnit-misto; then
-            {
-                echo
-                echo "AKTUALIZACE NEPROBĚHLA: bez zálohy se databáze nemění. Vaše data jsou, jak byla."
-                echo "V záložce Web teď neklikejte na Reload, dokud aktualizace neprojde celá."
-                echo "Kolik místa co zabírá:"
-                du -sh "$BACKUPS" "$VENV" "$APP/.git" "$APP/media" "$APP/staticfiles" "$DB" \
-                    "$HOME/.cache" "$HOME/.local" 2>/dev/null | sort -rh || true
-            } >&2
-            exit 1
-        fi
+        "$PY" manage.py zalohovat --cil "$BACKUPS" --ponechat 5 --popis "$LABEL" --uvolnit-misto \
+            || zastaveno "záloha se nepovedla a bez ní se databáze nemění."
     fi
     unset PYTHONDONTWRITEBYTECODE
     # Denních záloh stačí na účtu s kvótou méně; vlastní hodnota v .env zůstane.
