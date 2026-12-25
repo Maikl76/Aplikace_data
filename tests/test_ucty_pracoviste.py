@@ -1,4 +1,4 @@
-"""Účet bez pracoviště: dřív prázdná aplikace a chyba při přidání sportu i sportovce."""
+"""Účet bez pracoviště: dřív prázdná aplikace a chyba při přidání sportu i klienta."""
 
 import importlib
 
@@ -54,10 +54,10 @@ def test_ucet_vidi_data_a_prida_sport_i_sportovce(db, settings):
     access.grant(user, settings_sports=True)   # nový sport zakládá metodik sportu nebo správce
     client = Client()
     client.force_login(user)
-    assert "FTVS-0001" in client.get("/sportovci/").content.decode()
+    assert "FTVS-0001" in client.get("/klienti/").content.decode()
     assert client.post("/sporty/", {"name": "Florbal"}).status_code == 302
     assert Sport.objects.filter(organization=org, name="Florbal").exists()
-    response = client.post("/sportovci/novy/", {
+    response = client.post("/klienti/novy/", {
         "first_name": "Karel", "last_name": "Test", "birth_date": "2001-02-03", "sex": "M",
         "sport": Sport.objects.get().pk, "level": "trained", "consents": ["testing"]})
     assert response.status_code == 302 and client.get(response.url).status_code == 200

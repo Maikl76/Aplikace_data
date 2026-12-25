@@ -1,9 +1,9 @@
 """
 Pořadí rozhodování o postavení hodnoty (docs/postaveni.md): 1. vlastní data pracoviště
-(interní reference – sportovci stejné skupiny, má-li skupina aspoň minimum sportovců),
+(interní reference – klienti stejné skupiny, má-li skupina aspoň minimum klientů),
 2. norma, 3. cílové pásmo metodika; jinak „nelze posoudit“. Stejné pořadí ve zprávě
 (tests/test_naroky_sportu.py), v Hodnocení sportu i ve Zkoušce na hodnotě – zkouška bere
-vlastní data jen v laboratoři, zvenku se měření sportovců nečtou. Smyšlená data.
+vlastní data jen v laboratoři, zvenku se měření klientů nečtou. Smyšlená data.
 """
 
 from apps.catalog import chain, chain_try
@@ -36,7 +36,7 @@ def test_judge_poradi_a_ukazatel_bez_smeru():
     judged = sport_profile.judge(row)
     assert (judged["kind"], judged["standing"]) == ("vlastni_data", "nad")
     assert judged["words"] == "nad úrovní skupiny pracoviště"
-    assert judged["basis"] == "sportovci pracoviště: Florbal · ženy · 18–23 let, n = 12"
+    assert judged["basis"] == "klienti pracoviště: Florbal · ženy · 18–23 let, n = 12"
     # bez vlastních dat, normy i pásma: nelze posoudit
     row["own"] = None
     judged = sport_profile.judge(row)
@@ -58,7 +58,7 @@ def test_hodnoceni_sportu_ukazuje_poradi(lab, monkeypatch):  # noqa: F811
     data = chain.build(lab["tenis"], lab["admin"])
     cmj = data["abilities"][0]["rows"][0]["position"]
     assert cmj.state == chain.OK
-    assert cmj.text == "vlastní data (2 skupiny sportovců pracoviště)"
+    assert cmj.text == "vlastní data (2 skupiny klientů pracoviště)"
     assert cmj.detail.startswith("jinak obecná norma")
     assert cmj.url.startswith("/nastaveni/reference/?pro=")
     # poměr: pásmo metodika; s obecnou normou rozhodne norma a pásmo je až potom

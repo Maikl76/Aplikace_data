@@ -74,7 +74,7 @@ MEASUREMENT_MONTHS = 12
 KIND_ORDER = [k for k, _ in Recommendation.Kind.choices]
 MAX_WORDS = 160
 CAFFEINE_KEY = "kofein_mg_kg"
-MEASUREMENT_NOTE = ("Měření popisuje aktuální stav sportovce a má přednost před genotypem; "
+MEASUREMENT_NOTE = ("Měření popisuje aktuální stav klienta a má přednost před genotypem; "
                     "genotyp nepotvrzuje ani nevysvětluje.")
 MODE_NOTE = {
     "hodnoty": "Měření z testování jsou u oblastí uvedena vedle genotypu (test, datum, kvalita; "
@@ -106,7 +106,7 @@ def _value(number, metric) -> str:
 
 
 def _availability(subject, protocol) -> dict | None:
-    """Má sportovec z posledního roku výsledek testu? Jen hodnoty, bez výkladu."""
+    """Má klient z posledního roku výsledek testu? Jen hodnoty, bez výkladu."""
     from apps.analytics import queries
     from apps.measurements.models import ProtocolRun
 
@@ -247,7 +247,7 @@ def _phenotype(subject, domain, *, until, norms, cache) -> list[dict]:
 
 
 def _fatigue(subject, until) -> list[dict]:
-    """Subjektivní únava v testovacích dnech a RPE po testech – jak je sportovec uvedl."""
+    """Subjektivní únava v testovacích dnech a RPE po testech – jak je klient uvedl."""
     rows = []
     sessions = (TestSession.objects.filter(subject=subject, date__lte=until, date__gte=_window(until))
                 .order_by("-date", "-pk")[:5])
@@ -319,7 +319,7 @@ def _compare_runs(run, control) -> list[dict]:
 def _goal(answers: dict, subject, chosen: str | None = None) -> dict:
     """
     Cíl klienta: poslední odpověď na jedinou otázku, kterou zpráva potřebuje (u klienta
-    genetiky), jinak z dotazníku; sport a zaměření z dotazníku, jinak z karty sportovce.
+    genetiky), jinak z dotazníku; sport a zaměření z dotazníku, jinak z karty klienta.
     """
     out = {}
     for code, label in (("hlavni_sport", "sport"), ("zamereni", "zamereni"), ("cil", "cil"),
@@ -365,7 +365,7 @@ def _questionnaire(response) -> dict | None:
 
 def _context_for(card, genotype: str, answers: dict, measurement=None) -> list[dict]:
     """
-    Aktivní scénáře: z dotazníku ty, které spouští odpověď sportovce; s měřením
+    Aktivní scénáře: z dotazníku ty, které spouští odpověď klienta; s měřením
     ty, jejichž podmínka (zápis jako u pravidel) sedí na poslední testovací den.
     """
     out = []
@@ -953,7 +953,7 @@ def check_release(report) -> None:
     if sample is None or not sample.is_usable:
         raise ReportError("Genetickou zprávu lze vydat jen z ověřeného vzorku.")
     if not genetics.consent_state(report.subject).valid:
-        raise ReportError("Sportovec nemá platný souhlas s genetickými daty – zpráva se nevydá.")
+        raise ReportError("Klient nemá platný souhlas s genetickými daty – zpráva se nevydá.")
     if problems := text_problems(report):
         raise ReportError("Text zprávy obsahuje nepřípustný výrok: „"
                           + "“, „".join(problems) + "“. Upravte souhrn nebo komentář.")
@@ -974,14 +974,14 @@ def build_draft(sample, *, user, audience, supersedes=None, model=None) -> Repor
     from apps.reports import services as report_services
 
     if audience not in AUDIENCES:
-        raise GeneticsReportError("Genetická zpráva je jen pro sportovce nebo pro lékaře; "
+        raise GeneticsReportError("Genetická zpráva je jen pro klienta nebo pro lékaře; "
                                   "trenér genetiku nedostává.")
     if not sample.is_usable:
         raise GeneticsReportError("Zprávu lze sestavit jen z ověřeného vzorku (ověřte "
                                   "příslušnost výsledku).")
     state = genetics.consent_state(sample.subject)
     if not state.valid:
-        raise GeneticsReportError("Sportovec nemá platný souhlas s genetickými daty.")
+        raise GeneticsReportError("Klient nemá platný souhlas s genetickými daty.")
     if state.blocked_reason:
         raise GeneticsReportError(state.blocked_reason)
     organization = sample.subject.organization
@@ -1029,7 +1029,7 @@ def build_draft(sample, *, user, audience, supersedes=None, model=None) -> Repor
 def released_for(subject, audience):
     """
     Vydaná genetická zpráva, na kterou smí zpráva z měření pro tohoto čtenáře navázat:
-    jen pro sportovce nebo lékaře (trenér genetiku nedostává), jen s platným souhlasem
+    jen pro klienta nebo lékaře (trenér genetiku nedostává), jen s platným souhlasem
     a jen zpráva pro téhož čtenáře (stejné karty, vzorek, dohledatelnost). Jinak None.
     """
     if audience not in AUDIENCES or not genetics.consent_state(subject).valid:
@@ -1042,7 +1042,7 @@ def released_for(subject, audience):
 
 def context_for_testing(report) -> dict | None:
     """
-    Souvislost s genetickým vyšetřením pro zprávu z měření: jen pro sportovce
+    Souvislost s genetickým vyšetřením pro zprávu z měření: jen pro klienta
     nebo lékaře, jen s platným souhlasem a jen z vydané genetické zprávy pro
     téhož čtenáře (stejné karty, stejný vzorek, stejná dohledatelnost).
     """

@@ -4,7 +4,7 @@ Založení databáze v PostgreSQL při instalaci serveru (volá server/sprava.py
 Účtem správce databáze (postgres) založí databázi ftvs a dva obyčejné účty:
 ftvs – vlastník databáze, připojuje se jím vnitřní vchod a aktualizace,
 ftvs_vnejsi – vnější vchod; práva na tabulky mu potom nastaví „manage.py vnejsi_prava“
-(jen nastavení, žádná data sportovců). Hesla přicházejí v proměnných prostředí, ať
+(jen nastavení, žádná data klientů). Hesla přicházejí v proměnných prostředí, ať
 nejsou vidět v seznamu procesů:
 FTVS_PG_ADMIN_PASSWORD, FTVS_PG_OWNER_PASSWORD, FTVS_PG_OUTER_PASSWORD.
 """

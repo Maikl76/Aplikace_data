@@ -237,7 +237,7 @@ def _subject(request, pk):
 @login_required
 @require_POST
 def report_create(request, pk):
-    """Koncept genetické zprávy z ověřeného vzorku – pro sportovce nebo pro lékaře."""
+    """Koncept genetické zprávy z ověřeného vzorku – pro klienta nebo pro lékaře."""
     from apps.reports import llm
     from apps.reports.ai_models import is_offered
 

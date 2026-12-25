@@ -23,7 +23,7 @@ potvrzený není – jinak by po načtení nešly opisovat výsledky.
 a kdo rozhodl revizní záznam, přijde jako jméno; s účtem se spáruje, jen
 když tu je účet se stejným přihlašovacím i celým jménem. Soubor v repozitáři
 (ulozit-katalog) nese jen jména, přihlašovací jména ne. Vzorky a genotypy
-sportovců do katalogu nepatří nikdy.
+klientů do katalogu nepatří nikdy.
 """
 
 import json

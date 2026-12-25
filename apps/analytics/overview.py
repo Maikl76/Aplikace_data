@@ -1,5 +1,5 @@
 """
-Přehled na kartě sportovce: hlavní čísla s trendem a minigrafem.
+Přehled na kartě klienta: hlavní čísla s trendem a minigrafem.
 
 Jedna dlaždice = jedna klíčová metrika (u metrik se stranami přednostně
 celek / obě strany). Stav změny se určuje stejně jako ve zprávě – proti

@@ -2,25 +2,25 @@
 {% load ui %}
 {% block title %}Nápověda{% endblock %}
 {% block content %}
-{% comment %}Nápověda pro klienta (sportovec, rodič, trenér): jen to, co v portálu opravdu vidí.
+{% comment %}Nápověda portálu (klient, rodič, trenér): jen to, co v portálu opravdu vidí.
 Návod pro laboratoř (O aplikaci) je jiná stránka – klient by v něm našel odkazy, které mu nejdou otevřít.{% endcomment %}
 <div class="mb-5">
-  <div class="eyebrow">{% if coach %}Portál trenéra{% else %}Portál sportovce{% endif %}</div>
+  <div class="eyebrow">{% if coach %}Portál trenéra{% else %}Portál klienta{% endif %}</div>
   <h1 class="text-2xl font-semibold">Nápověda</h1>
-  <p class="text-sm text-muted mt-1">{% if coach %}Jak pracovat s výsledky sportovců, kteří s vámi sdílejí.{% else %}Jak číst výsledky a zprávy z testování a co všechno si tu můžete nastavit sami.{% endif %}</p>
+  <p class="text-sm text-muted mt-1">{% if coach %}Jak pracovat s výsledky klientů, kteří s vámi sdílejí.{% else %}Jak číst výsledky a zprávy z testování a co všechno si tu můžete nastavit sami.{% endif %}</p>
 </div>
 
 <div class="space-y-4 max-w-3xl text-sm napoveda-klient">
 {% if coach %}
   <section class="card p-4" id="sportovci">
-    <h2 class="card-title mb-2">Moji sportovci</h2>
-    <p>Na stránce <a class="link" href="{% url 'coach_home' %}">Moji sportovci</a> vidíte jen ty, kdo vám sdílení svých výsledků <strong>sami potvrdili</strong>. O sdílení požádáte kódem sportovce (např. FTVS-0012) – sportovec ho má na své QR kartě a ve svém účtu. Žádost pak potvrdí ve svém účtu; do té doby u vás není vidět.</p>
-    <p>Sportovec může sdílení kdykoli odvolat. Od té chvíle zmizí z vašeho seznamu včetně zpráv.</p>
+    <h2 class="card-title mb-2">Moji klienti</h2>
+    <p>Na stránce <a class="link" href="{% url 'coach_home' %}">Moji klienti</a> vidíte jen ty, kdo vám sdílení svých výsledků <strong>sami potvrdili</strong>. O sdílení požádáte kódem klienta (např. FTVS-0012) – klient ho má na své QR kartě a ve svém účtu. Žádost pak potvrdí ve svém účtu; do té doby u vás není vidět.</p>
+    <p>Klient může sdílení kdykoli odvolat. Od té chvíle zmizí z vašeho seznamu včetně zpráv.</p>
   </section>
 
   <section class="card p-4" id="karta">
-    <h2 class="card-title mb-2">Karta sportovce</h2>
-    <p>Po kliknutí na sportovce uvidíte:</p>
+    <h2 class="card-title mb-2">Karta klienta</h2>
+    <p>Po kliknutí na klienta uvidíte:</p>
     <ul>
       <li><strong>Klíčové ukazatele</strong> – poslední hodnota, změna proti minulému měření a jak si stojí proti začátku sezóny a osobnímu maximu.</li>
       <li><strong>Doporučení z poslední zprávy</strong> – co laboratoř doporučila; plnění posoudí při dalším měření.</li>
@@ -28,13 +28,13 @@ Návod pro laboratoř (O aplikaci) je jiná stránka – klient by v něm našel
       <li><strong>Postava a stranové rozdíly</strong> – kde se měřilo a kde je rozdíl mezi levou a pravou stranou.</li>
       <li><strong>Měření</strong> a <strong>Zprávy pro trenéra</strong>.</li>
     </ul>
-    <p>Zdravotní údaje, genetiku a zprávy určené jen sportovci nebo lékaři nevidíte.</p>
+    <p>Zdravotní údaje, genetiku a zprávy určené jen klientovi nebo lékaři nevidíte.</p>
   </section>
 
   <section class="card p-4" id="tym">
     <h2 class="card-title mb-2">Přehled týmu a týmové zprávy</h2>
-    <p>Pod seznamem sportovců je <strong>přehled podle baterie testů</strong>: u každého sportovce poslední hodnota klíčových ukazatelů a změna proti minule, dole průměr skupiny.</p>
-    <p><strong>Týmovou zprávu</strong> vám laboratoř vydá za skupinu a období. Otevřít jde, dokud s vámi sdílejí všichni sportovci, kteří v ní jsou – když někdo sdílení ukončí, požádejte laboratoř o novou.</p>
+    <p>Pod seznamem klientů je <strong>přehled podle baterie testů</strong>: u každého klienta poslední hodnota klíčových ukazatelů a změna proti minule, dole průměr skupiny.</p>
+    <p><strong>Týmovou zprávu</strong> vám laboratoř vydá za skupinu a období. Otevřít jde, dokud s vámi sdílejí všichni klienti, kteří v ní jsou – když někdo sdílení ukončí, požádejte laboratoř o novou.</p>
   </section>
 {% else %}
   <section class="card p-4" id="co-tu-je">
@@ -44,7 +44,7 @@ Návod pro laboratoř (O aplikaci) je jiná stránka – klient by v něm našel
       <li><a class="link" href="{% url 'portal_consents_home' %}"><strong>Souhlasy a sdílení</strong></a> – komu svoje výsledky ukazujete, jaké souhlasy laboratoř eviduje a kdo se na vaše data díval.</li>
       <li><a class="link" href="{% url 'portal_account' %}"><strong>Účet</strong></a> – změna hesla.</li>
     </ul>
-    <p>Když je pod jedním účtem víc sportovců (například rodič a děti), nejdřív si vyberete, čí výsledky chcete vidět.</p>
+    <p>Když je pod jedním účtem víc klientů (například rodič a děti), nejdřív si vyberete, čí výsledky chcete vidět.</p>
   </section>
 {% endif %}
 
@@ -62,7 +62,7 @@ Návod pro laboratoř (O aplikaci) je jiná stránka – klient by v něm našel
 
   <section class="card p-4" id="zpravy">
     <h2 class="card-title mb-2">Zprávy</h2>
-    <p>Zprávu vydává laboratoř po vyhodnocení měření. Najdete ji v části <strong>{% if coach %}Zprávy pro trenéra na kartě sportovce{% else %}Zprávy pro vás{% endif %}</strong>; o nové zprávě vám může přijít e‑mail (bez jména a výsledků, jen s odkazem na přihlášení).</p>
+    <p>Zprávu vydává laboratoř po vyhodnocení měření. Najdete ji v části <strong>{% if coach %}Zprávy pro trenéra na kartě klienta{% else %}Zprávy pro vás{% endif %}</strong>; o nové zprávě vám může přijít e‑mail (bez jména a výsledků, jen s odkazem na přihlášení).</p>
     <ul>
       <li><strong>Živá verze</strong> se otevře jako první – je udělaná pro telefon: nahoře souhrn, pak karty ukazatelů s vysvětlením „Co to znamená“, vývoj v grafech, nálezy a doporučení.</li>
       <li><strong>Tisková podoba</strong> (tlačítko nahoře) ukáže zprávu jako dokument. Tlačítkem <strong>Vytisknout nebo uložit jako PDF</strong> ji vytisknete, nebo si ji uložíte do telefonu či počítače – v okně tisku zvolte jako tiskárnu „Uložit jako PDF“.</li>
@@ -100,7 +100,7 @@ Návod pro laboratoř (O aplikaci) je jiná stránka – klient by v něm našel
     <ul>
       {% if coach %}<li>Účet trenéra zakládá laboratoř; heslo si nastavíte z odkazu, který od ní dostanete.</li>
       {% else %}<li>Účet vzniká z pozvánky od laboratoře (odkaz nebo QR kód). Přihlašovací jméno je váš e‑mail.</li>
-      <li>Další sportovec pod stejným účtem (druhé dítě): otevřete jeho pozvánku, když jste přihlášeni, a potvrďte ji.</li>{% endif %}
+      <li>Další klient pod stejným účtem (druhé dítě): otevřete jeho pozvánku, když jste přihlášeni, a potvrďte ji.</li>{% endif %}
       <li>Heslo změníte na stránce <a class="link" href="{% url 'portal_account' %}">Účet</a>.</li>
       {% if coach %}<li>Zapomenuté heslo: požádejte laboratoř – pošle vám nový odkaz pro nastavení hesla.</li>
       {% elif email_enabled %}<li>Zapomenuté heslo: na přihlašovací stránce zvolte <strong>Přihlásit se e‑mailem bez hesla</strong> – přijde vám odkaz, kterým se přihlásíte (platí 30 minut), a heslo si pak na stránce Účet nastavíte nové.</li>

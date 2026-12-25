@@ -17,7 +17,7 @@ Podporované tvary podmínky
     {"change": "cmj_height", "op": "<", "value": 0, "require_mdc": true}
     {"change": "imtp_peak_force", "op": "<", "value": 0, "against": "vychozi"}
     („against“: „minule“ = proti minulému měření (výchozí), „vychozi“ = proti
-    výchozímu měření sportovce – bez něj podmínka nesedí)
+    výchozímu měření klienta – bez něj podmínka nesedí)
     {"z": "vo2max", "op": "<", "value": -1.0}           # z-skóre proti normě
     {"answer": "ranni.spanek_h", "op": "<", "value": 6}  # odpověď v dotazníku dne
     („dotaznik.otazka“, nebo jen kód otázky – pak v kterémkoli dotazníku dne)
@@ -216,7 +216,7 @@ def _validate(condition, *, metrics=None, variants=None) -> None:
         raise RuleError("„require_mdc“ musí být true nebo false.")
     if "against" in condition and condition["against"] not in AGAINST:
         raise RuleError("„against“ je „minule“ (proti minulému měření) nebo „vychozi“ "
-                        "(proti výchozímu měření sportovce).")
+                        "(proti výchozímu měření klienta).")
 
 
 def _validate_genotype(condition, variants=None) -> None:
@@ -256,7 +256,7 @@ def validate_contraindication(contraindication) -> None:
     if unknown := sorted(set(contraindication) - {"load_restriction"}):
         raise RuleError(f"Neznámé klíče v kontraindikaci: {', '.join(unknown)}. "
                         'Podporované je jen {"load_restriction": true} '
-                        "(pravidlo se potlačí, když má sportovec platné omezení zátěže).")
+                        "(pravidlo se potlačí, když má klient platné omezení zátěže).")
     if not isinstance(contraindication["load_restriction"], bool):
         raise RuleError("„load_restriction“ musí být true nebo false.")
 
@@ -415,8 +415,8 @@ def evaluate(condition, context) -> list[dict]:
 def trial_context(day, subject, values: dict, previous: dict) -> dict:
     """
     Kontext pro zkoušku pravidel na zadané hodnotě (Hodnocení sportu → Zkouška na
-    hodnotě): jen zadané hodnoty smyšleného sportovce. Výchozí měření, stranové rozdíly,
-    dotazníky, semafor ani genotyp tu nejsou – nic se nečte z dat sportovců.
+    hodnotě): jen zadané hodnoty smyšleného klienta. Výchozí měření, stranové rozdíly,
+    dotazníky, semafor ani genotyp tu nejsou – nic se nečte z dat klientů.
     """
     from types import SimpleNamespace
 
@@ -465,8 +465,8 @@ class _Context(dict):
 def _genotypes(session) -> dict:
     """
     Genotypy pro podmínku „genotyp“: jen s platným souhlasem s genetikou a jen z poslední
-    vydané genetické zprávy sportovce – schválené karty, ověřený vzorek, stejné genotypy,
-    jaké sportovec dostal. Bez toho žádné, a pravidlo s genotypem nesedí. {rsID: řádek}.
+    vydané genetické zprávy klienta – schválené karty, ověřený vzorek, stejné genotypy,
+    jaké klient dostal. Bez toho žádné, a pravidlo s genotypem nesedí. {rsID: řádek}.
     """
     from django.utils import timezone
 
@@ -501,7 +501,7 @@ def _build_context(session, window_days: int = 0) -> dict:
     # s časovým oknem poslední hodnota každého ukazatele za N dní (u každé její datum)
     values = (queries.window_metric_values(session, window_days) if window_days
               else queries.session_metric_values(session))
-    # MDC, která pro sportovce platí – skupina podle sportu, věku v den měření,
+    # MDC, která pro klienta platí – skupina podle sportu, věku v den měření,
     # strany a testu, jinak obecná hodnota ukazatele
     for entry in values.values():
         entry.setdefault("date", session.date)
@@ -690,7 +690,7 @@ def _eval_asymmetry(condition, context) -> list[dict]:
 def _eval_change(condition, context) -> list[dict]:
     """
     Změna proti předchozímu měření, s "against": "vychozi" proti výchozímu
-    měření sportovce. Bez MDC se o ní nic netvrdí.
+    měření klienta. Bez MDC se o ní nic netvrdí.
     """
     compare = _op(condition)
     threshold = condition["value"]

@@ -1,5 +1,5 @@
 """
-Ruční založení a úprava sportovce v aplikaci.
+Ruční založení a úprava klienta v aplikaci.
 
 Jméno, datum narození a kontakt jdou do šifrované identity, provozní
 záznam nese jen kód, sport, kategorii a rok narození. Navíc se uloží
@@ -25,9 +25,9 @@ def _tokens(text: str) -> frozenset:
 
 def find_duplicates(organization, first_name, last_name, birth_date, *, exclude=None):
     """
-    Sportovci se stejným jménem (pořadí slov a diakritika nehrají roli).
+    Klienti se stejným jménem (pořadí slov a diakritika nehrají roli).
 
-    Vrací (stejné jméno i datum narození, jen stejné jméno). U sportovce
+    Vrací (stejné jméno i datum narození, jen stejné jméno). U klienta
     bez uloženého data narození se porovná aspoň rok.
     """
     wanted = _tokens(f"{first_name} {last_name}")
@@ -117,8 +117,8 @@ def _apply(subject, identity, organization, data):
 
 def may_create(user) -> bool:
     """
-    Nového sportovce založí účet s oprávněním Sportovci, který vidí jména (zadává se jméno
-    a duplicity se hlídají podle něj). Podle toho se nabízí odkaz „Založit nového sportovce“.
+    Nového klienta založí účet s oprávněním Klienti, který vidí jména (zadává se jméno
+    a duplicity se hlídají podle něj). Podle toho se nabízí odkaz „Založit nového klienta“.
     """
     from apps.core import access
 
@@ -168,11 +168,11 @@ def initial(subject, *, identity: bool = True) -> dict:
 # ---------------------------------------------------------------------------
 
 class SubjectError(Exception):
-    """Akci se sportovcem nejde provést – uživatel se musí dozvědět proč."""
+    """Akci s klientem nejde provést – uživatel se musí dozvědět proč."""
 
 
 def has_data(subject) -> bool:
-    """Má sportovec naměřená data nebo zprávy? Pak ho smazat nejde."""
+    """Má klient naměřená data nebo zprávy? Pak ho smazat nejde."""
     return (subject.sessions.exists() or subject.reports.exists()
             or subject.team_reports.exists())
 
@@ -185,12 +185,12 @@ def set_active(subject, active: bool) -> None:
 @transaction.atomic
 def delete_subject(subject) -> None:
     """
-    Smazání – jen sportovec bez měření a zpráv (třeba založený omylem).
+    Smazání – jen klient bez měření a zpráv (třeba založený omylem).
     Longitudinální data se nesmí ztratit omylem; s daty jen deaktivace
     nebo anonymizace.
     """
     if has_data(subject):
-        raise SubjectError(f"Sportovce {subject.code} nelze smazat – má naměřená data nebo "
+        raise SubjectError(f"Klienta {subject.code} nelze smazat – má naměřená data nebo "
                            f"zprávy. Použijte deaktivaci, nebo anonymizaci (výmaz osobních "
                            f"údajů podle GDPR).")
     from . import accounts
@@ -222,7 +222,7 @@ def anonymize(subject) -> list[str]:
     if SubjectIdentity.objects.filter(subject=subject).delete()[0]:
         done.append("jméno, datum narození a kontakt")
     if accounts.deactivate_orphans(users):
-        done.append("účet sportovce / zástupce (vypnut)")
+        done.append("účet klienta / zástupce (vypnut)")
     if subject.sharings.filter(status=Sharing.Status.ACTIVE).update(
             status=Sharing.Status.REVOKED, decided_at=timezone.now()):
         done.append("sdílení s trenérem (odvoláno)")
@@ -252,7 +252,7 @@ def anonymize(subject) -> list[str]:
     raw = raw_files_with(subject)
     if raw:
         done.append(f"POZOR: {raw} původních souborů z přístrojů obsahuje jméno dál – "
-                    f"nemění se (jsou v nich i další sportovci); je-li třeba, smažte je ručně")
+                    f"nemění se (jsou v nich i další klienti); je-li třeba, smažte je ručně")
     subject.note = f"Osobní údaje vymazány {timezone.localdate():%d.%m.%Y} (anonymizace)."
     subject.is_active = False
     subject.save(update_fields=["source_key", "note", "is_active"])
@@ -260,7 +260,7 @@ def anonymize(subject) -> list[str]:
 
 
 def raw_files_with(subject) -> int:
-    """Původní exporty z přístrojů, ve kterých sportovec je (jméno v nich zůstává)."""
+    """Původní exporty z přístrojů, ve kterých klient je (jméno v nich zůstává)."""
     from django.db.models import Q
 
     from apps.measurements.models import RawFile

@@ -28,7 +28,7 @@
 
 {% if summary.overdue %}
   <div class="card px-4 py-3 mb-5 text-sm flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--warn)">
-    <span class="flex-1">{{ summary.overdue }} {% if summary.overdue == 1 %}sportovec má{% elif summary.overdue < 5 %}sportovci mají{% else %}sportovců má{% endif %} prošlý termín dalšího měření – domluvte nový a zapište ho do některého dne.</span>
+    <span class="flex-1">{{ summary.overdue }} {% if summary.overdue == 1 %}klient má{% elif summary.overdue < 5 %}klienti mají{% else %}klientů má{% endif %} prošlý termín dalšího měření – domluvte nový a zapište ho do některého dne.</span>
     <a href="{% url 'subject_list' %}?na_rade=1" class="btn btn-sm">Kdo je na řadě</a>
   </div>
 {% endif %}
@@ -50,7 +50,7 @@
           {% for g in d.groups %}
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
               <a href="{{ g.url }}" class="font-medium link">{{ g.label }}</a>
-              <span class="text-2 tabular-nums">{{ g.sessions|length }} {% if g.sessions|length == 1 %}sportovec{% elif g.sessions|length < 5 %}sportovci{% else %}sportovců{% endif %}</span>
+              <span class="text-2 tabular-nums">{{ g.sessions|length }} {% if g.sessions|length == 1 %}klient{% elif g.sessions|length < 5 %}klienti{% else %}klientů{% endif %}</span>
               {% if g.done %}<span class="badge badge-good">{{ g.done }} hotovo</span>{% endif %}
               {% if g.started %}<span class="badge badge-accent">{{ g.started }} rozpracováno</span>{% endif %}
               {% if g.waiting %}<span class="badge">{{ g.waiting }} čeká</span>{% endif %}
@@ -71,7 +71,7 @@
               <a href="{% url 'subject_detail' p.subject.pk %}#plan" class="font-medium link">{{ p.jmeno }}</a>
               <span class="text-2">termín dalšího měření{% if p.subject.sport %} · {{ p.subject.sport }}{% endif %}</span>
               {% with badge=p.badge %}<span class="badge {{ badge.0 }}">{{ badge.1 }}</span>{% endwith %}
-              {% if may_measure %}<a href="{% url 'session_create' %}?sportovec={{ p.subject.pk }}" class="btn btn-sm">{% icon "plus" %}Nové měření</a>{% endif %}
+              {% if may_measure %}<a href="{% url 'session_create' %}?klient={{ p.subject.pk }}" class="btn btn-sm">{% icon "plus" %}Nové měření</a>{% endif %}
             </div>
           {% endfor %}
           {% if d.unreported %}

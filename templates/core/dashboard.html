@@ -4,7 +4,7 @@
 <div class="mb-5">
   <div class="eyebrow">{{ dnes_datum|date:"l j. F Y" }}</div>
   <h1 class="text-2xl font-semibold">Přehled laboratoře</h1>
-  {% if ceka_na_pristup %}<p class="text-sm mt-2 p-3 rounded-lg" style="background: var(--warn-soft); color: var(--warn)" data-ceka-na-pristup>Správce vám ještě nenastavil přístup – zatím nevidíte sportovce ani objednávky a nic neupravíte. Ozvěte se mu; nastaví vám ho v Kolegové → Přístup.</p>{% elif rozsah %}<p class="text-sm text-muted mt-1">Váš rozsah: <strong>{{ rozsah }}</strong>. Vidíte jen sportovce, měření a zprávy těchto sportů{% if not pristup.names %}, pod kódy{% endif %}.</p>{% endif %}
+  {% if ceka_na_pristup %}<p class="text-sm mt-2 p-3 rounded-lg" style="background: var(--warn-soft); color: var(--warn)" data-ceka-na-pristup>Správce vám ještě nenastavil přístup – zatím nevidíte klienty ani objednávky a nic neupravíte. Ozvěte se mu; nastaví vám ho v Kolegové → Přístup.</p>{% elif rozsah %}<p class="text-sm text-muted mt-1">Váš rozsah: <strong>{{ rozsah }}</strong>. Vidíte jen klienty, měření a zprávy těchto sportů{% if not pristup.names %}, pod kódy{% endif %}.</p>{% endif %}
 </div>
 
 {% if nastaveni_ceka %}
@@ -110,10 +110,10 @@
         {% if p.subject.sport %}<span class="text-xs text-muted">{{ p.subject.sport }}</span>{% endif %}
         {% with b=p.badge %}<span class="badge {{ b.0 }}">{{ b.1 }}</span>{% endwith %}
         <span class="flex-1 min-w-0 text-xs text-2">{{ p.text }}</span>
-        {% if may_act and pristup.measure %}<a href="{% url 'session_create' %}?sportovec={{ p.subject.pk }}" class="btn btn-sm">{% icon "plus" %}Nové měření</a>{% endif %}
+        {% if may_act and pristup.measure %}<a href="{% url 'session_create' %}?klient={{ p.subject.pk }}" class="btn btn-sm">{% icon "plus" %}Nové měření</a>{% endif %}
       </li>
     {% empty %}
-      <li class="px-4 py-4 text-sm text-muted border-t" style="border-color: var(--border)">Nikdo není na řadě. Termín dalšího měření plyne z intervalu u baterie sportu nebo zaměření (Metodika testování) nebo z plánu na kartě sportovce.</li>
+      <li class="px-4 py-4 text-sm text-muted border-t" style="border-color: var(--border)">Nikdo není na řadě. Termín dalšího měření plyne z intervalu u baterie sportu nebo zaměření (Metodika testování) nebo z plánu na kartě klienta.</li>
     {% endfor %}
   </ul>
   <p class="px-4 pb-3 text-xs text-muted">{% if email_enabled %}Připomínky e‑mailem odcházejí samy 14 dní před termínem a při prošlém termínu; Přehled je kontroluje jednou denně.{% if pripominky_dnes %} Dnes odesláno: {{ pripominky_dnes.sent|length }}.{% endif %}{% else %}Poštovní server není nastavený – připomínky se neposílají, termín předejte sami.{% endif %}</p>

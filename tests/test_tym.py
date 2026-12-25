@@ -103,7 +103,7 @@ def test_stranka_a_csv(tym):
     response = client.get(f"/tym/?baterie={battery.pk}&format=csv")
     text = response.content.decode("utf-8-sig")
     assert response["Content-Type"].startswith("text/csv")
-    assert text.splitlines()[0].startswith("Sportovec;Výška výskoku (CMJ) [cm]")
+    assert text.splitlines()[0].startswith("Klient;Výška výskoku (CMJ) [cm]")
     assert "FTVS-0001;35,5;01.09.2026" in text
 
 

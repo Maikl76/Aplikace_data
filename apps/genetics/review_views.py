@@ -3,7 +3,7 @@ Odborné poznámky ke kartám a souhrn karty k potvrzení garantem.
 
 Přehled karet s postupem → jeden úkol na obrazovce (co je špatně, kde se text
 ve zprávě objeví, zdroje karty, akce s odůvodněním) → souhrn karty: co se
-změnilo proti původnímu znění, jak to uvidí sportovec, rozhodnutí revize
+změnilo proti původnímu znění, jak to uvidí klient, rozhodnutí revize
 a tlačítko pro garanta. Úkoly připravuje metodik určený pro oblast, kartu
 schvaluje garant oblasti (services.approve). Revizi dělá jen ten, kdo smí karty
 oblasti upravovat: správce, garant oblasti a metodik určený pro oblast

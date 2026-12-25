@@ -1,6 +1,6 @@
 """
 Dávka 8: sledovaná složka s exporty z přístroje. Hlídač nový soubor načte
-do importu; když sportovce jednoznačně pozná a den je naplánovaný, uloží ho
+do importu; když klienta jednoznačně pozná a den je naplánovaný, uloží ho
 sám; jinak import čeká na kontrolu. Složka se nikam nepřesouvá, totéž se
 nezpracuje dvakrát.
 """
@@ -35,7 +35,7 @@ def lab(db, settings):
 
 
 def _planned(org, code="FTVS-0001", vald_id="uuid-1", day=date(2026, 8, 21)):
-    """Sportovec, kterého VALD zná, s naplánovaným dnem (prázdný test CMJ)."""
+    """Klient, kterého VALD zná, s naplánovaným dnem (prázdný test CMJ)."""
     subject = Subject.objects.create(organization=org, code=code)
     SubjectExternalId.objects.create(subject=subject, system="vald", value=vald_id)
     session = TestSession.objects.create(organization=org, subject=subject, date=day)
@@ -81,7 +81,7 @@ def test_jednoznacny_export_se_ulozi_sam_ostatni_cekaji(lab, tmp_path):
     assert watch.scan(org, directory=tmp_path, settle=0) == []
     assert WatchedFile.objects.count() == 1
 
-    # kopie téhož souboru = už importováno; neznámý sportovec čeká na kontrolu
+    # kopie téhož souboru = už importováno; neznámý klient čeká na kontrolu
     _write(tmp_path, "export1_kopie.xlsx", (tmp_path / "export1.xlsx").read_bytes())
     _write(tmp_path, "export2.xlsx", forcedecks([
         ("Jana Nová", "uuid-2", "01.01.2005", T1, "Trial 1", cmj(28.0)),
@@ -94,7 +94,7 @@ def test_jednoznacny_export_se_ulozi_sam_ostatni_cekaji(lab, tmp_path):
     waiting = outcomes["export2.xlsx"].batch
     assert waiting.status == ImportBatch.Status.PARSED and Subject.objects.count() == 1
 
-    # známý sportovec, ale den není naplánovaný – taky čeká
+    # známý klient, ale den není naplánovaný – taky čeká
     _write(tmp_path, "export3.xlsx", forcedecks([
         ("Petr Novák", "uuid-1", "19.05.2003", datetime(2026, 9, 2, 10, 0), "Trial 1", cmj(35.0)),
     ]))

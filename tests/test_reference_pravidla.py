@@ -172,7 +172,7 @@ def test_stranka_jen_sporty_z_rozsahu_a_male_skupiny_bez_cisel(lab):  # noqa: F8
     assert "Florbal" in html and "Tenis" not in html
     _, admin = _user(org, Role.ADMIN, "spravce")
     html = admin.get(reverse("reference_settings")).content.decode()
-    assert "Tenis" in html and "málo sportovců" in html and "čísla až od 8 sportovců" in html
+    assert "Tenis" in html and "málo klientů" in html and "čísla až od 8 klientů" in html
     # z P25 a P75 dvou sportovkyň (32,5 a 35,5) by šly dopočítat obě hodnoty
     assert "32,5" not in html and "35,5" not in html
 

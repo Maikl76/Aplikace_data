@@ -56,9 +56,9 @@ def _active_subject(user, raw):
 
 def _subject_options(form, user) -> list[dict]:
     """
-    Sportovci pro našeptávač ve formuláři (static/js/vyber_sportovce.js):
+    Klienti pro našeptávač ve formuláři (static/js/vyber_sportovce.js):
     „Příjmení Jméno (kód)“, kde sportuje, a slova k hledání bez diakritiky.
-    Jména jen ta, která účet smí vidět – ostatní sportovci jen pod kódem.
+    Jména jen ta, která účet smí vidět – ostatní klienti jen pod kódem.
     """
     from apps.subjects.search import name_parts_for, plain
 
@@ -93,7 +93,7 @@ def _products_param(params):
 @login_required
 def session_create(request):
     """
-    Individuální testování: nový testovací den jednoho sportovce. Co se bude měřit –
+    Individuální testování: nový testovací den jednoho klienta. Co se bude měřit –
     produkt (i víc; den si je zapamatuje), nebo sada testů (baterie jeho sportu, jiná
     baterie, stejné testy jako minule) – testy předvyplní; jejich pořadí pak řídí
     zadávání.
@@ -103,8 +103,9 @@ def session_create(request):
     post = request.method == "POST"
     params = request.POST if post else request.GET
     day = _day(params.get("date") or params.get("datum"), timezone.localdate())
+    # „sportovec“ = starší odkazy (záložky) z doby před přejmenováním na klienta
     subject = _active_subject(request.user, params.get("subject") if post
-                              else request.GET.get("sportovec"))
+                              else request.GET.get("klient") or request.GET.get("sportovec"))
     setup = session_setup.build(request.user, subject, day=day, sada=params.get("sada"),
                                 checked=request.POST.getlist("protocols") if post else None,
                                 co=params.get("co"), produkty=_products_param(params))
@@ -150,8 +151,8 @@ def session_create(request):
 @login_required
 def session_battery(request):
     """
-    Po výběru sportovce, sady testů nebo data (HTMX): překreslí údaje
-    a upozornění ke sportovci, nabídku sad a testy.
+    Po výběru klienta, sady testů nebo data (HTMX): překreslí údaje
+    a upozornění ke klientovi, nabídku sad a testy.
     """
     from . import session_setup
 
@@ -269,7 +270,7 @@ def _team_choice(request, params) -> dict:
 @login_required
 def today(request):
     """
-    Týmové testování: skupina sportovců × testy toho, co se měří (produkty, nebo sada testů),
+    Týmové testování: skupina klientů × testy toho, co se měří (produkty, nebo sada testů),
     co je hotové a co chybí. Vybraným se založí testovací den – se zapamatovanými produkty.
     """
     from datetime import date as date_cls
@@ -299,7 +300,7 @@ def today(request):
             created += int(is_new)
             runs += planning.ensure_runs(session, protocols)
         messages.success(request, f"Založeno {created} testovacích dnů a {runs} testů "
-                                  f"pro {len(chosen)} sportovců.")
+                                  f"pro {len(chosen)} klientů.")
         return redirect(f"{request.path}?datum={day.isoformat()}&{choice['query']}")
 
     if protocols and subjects:
@@ -392,7 +393,7 @@ def week(request):
 
 @login_required
 def team(request):
-    """Týmový přehled: sportovci skupiny × klíčové ukazatele její baterie testů."""
+    """Týmový přehled: klienti skupiny × klíčové ukazatele její baterie testů."""
     from apps.analytics import readiness
     from apps.analytics.reference import ReferenceIndex
     from apps.analytics.team import AGAINST, MIN_GROUP, STALE_DAYS, columns_for, team_table
@@ -469,7 +470,7 @@ def team_baseline(request):
         count = baseline.clear_for_group(subjects)
         record(request, AuditLog.Action.UPDATE, battery, baterie=battery.label,
                vychozi_mereni=None, sportovcu=count)
-        messages.success(request, f"Výchozí měření zrušeno u {count} sportovců skupiny.")
+        messages.success(request, f"Výchozí měření zrušeno u {count} klientů skupiny.")
         return redirect(back)
     try:
         since = date_cls.fromisoformat(request.POST.get("od", "").strip())
@@ -480,7 +481,7 @@ def team_baseline(request):
     record(request, AuditLog.Action.UPDATE, battery, baterie=battery.label,
            vychozi_mereni_od=since.isoformat(),
            sportovci=[s.code for s in result["changed"]])
-    parts = [f"Výchozí měření nastaveno {len(result['changed'])} sportovcům "
+    parts = [f"Výchozí měření nastaveno {len(result['changed'])} klientům "
              f"(první měřený den od {since:%d.%m.%Y})."]
     if result["unchanged"]:
         parts.append(f"Beze změny: {len(result['unchanged'])}.")
@@ -503,7 +504,7 @@ def _team_csv(battery, columns, rows, *, against="minule"):
     writer = csv.writer(response, delimiter=";")
     # Proti výchozímu měření i změna a posouzení – podklad pro vyhodnocení studie.
     with_change = against == "vychozi"
-    header = ["Sportovec"]
+    header = ["Klient"]
     for c in columns:
         name = f"{c['metric'].name}{' – ' + c['label'] if c['label'] else ''}"
         header += [f"{name} [{c['unit']}]" if c["unit"] else name, f"{name} – datum"]
@@ -658,7 +659,7 @@ def _session_questionnaire(request, session):
 
 @login_required
 def session_questionnaire(request, pk):
-    """Operátor zapíše odpověď za sportovce (např. RPE nahlas)."""
+    """Operátor zapíše odpověď za klienta (např. RPE nahlas)."""
     session = get_object_or_404(TestSession.objects.for_user(request.user), pk=pk)
     questionnaire, run = _session_questionnaire(request, session)
     if request.method == "POST" and questionnaire:
@@ -676,7 +677,7 @@ def session_questionnaire(request, pk):
 
 @login_required
 def session_questionnaire_qr(request, pk):
-    """QR kód s odkazem, přes který dotazník vyplní sportovec na svém telefonu."""
+    """QR kód s odkazem, přes který dotazník vyplní klient na svém telefonu."""
     session = get_object_or_404(TestSession.objects.for_user(request.user), pk=pk)
     questionnaire, run = _session_questionnaire(request, session)
     if questionnaire is None:
@@ -693,7 +694,7 @@ def session_questionnaire_qr(request, pk):
 
 @login_required
 def session_questionnaire_form(request, pk, code):
-    """Vlastní dotazník k testovacímu dni vyplněný v laboratoři (za sportovce nebo s ním)."""
+    """Vlastní dotazník k testovacímu dni vyplněný v laboratoři (za klienta nebo s ním)."""
     session = get_object_or_404(TestSession.objects.for_user(request.user), pk=pk)
     questionnaire = next((q for q in questionnaires.available(session.organization)
                           if q.code == code), None)
@@ -726,7 +727,7 @@ def session_questionnaire_form(request, pk, code):
 
 def questionnaire_fill(request, token):
     """
-    Vyplnění dotazníku sportovcem – bez přihlášení, jen s podepsaným odkazem.
+    Vyplnění dotazníku klientem – bez přihlášení, jen s podepsaným odkazem.
     Neukazuje jméno ani výsledky, jen otázku.
     """
     from apps.catalog.models import Question, Questionnaire
@@ -824,7 +825,7 @@ def session_delete(request, pk):
         messages.error(request, f"{exc} Smazat jde jen prázdný testovací den; den, ve kterém "
                                 "už něco je, odstraní správce v administraci.")
         return redirect("session_detail", pk=pk)
-    messages.success(request, f"Testovací den {_date_text(day)} sportovce {code} byl smazán.")
+    messages.success(request, f"Testovací den {_date_text(day)} klienta {code} byl smazán.")
     return redirect("subject_detail", pk=subject_pk)
 
 
@@ -870,7 +871,7 @@ def run_device(request, pk):
 
 def _scoped_run(request, pk, *related):
     """
-    Provedení testu jen u sportovce v rozsahu účtu (pracoviště, sporty, týmy) –
+    Provedení testu jen u klienta v rozsahu účtu (pracoviště, sporty, týmy) –
     stejně jako testovací den. Mimo rozsah stránka „neexistuje“ a nic se nezapíše.
     """
     sessions = TestSession.objects.for_user(request.user)
@@ -1004,7 +1005,7 @@ def plural_cz(count: int, one: str, few: str, many: str) -> str:
 
 @login_required
 def session_device_done(request, pk):
-    """Shrnutí dne po posledním testu v režimu u přístroje; nabídne dalšího sportovce."""
+    """Shrnutí dne po posledním testu v režimu u přístroje; nabídne dalšího klienta."""
     session = get_object_or_404(
         TestSession.objects.for_user(request.user).select_related("subject"), pk=pk)
     from apps.reports.results import protocol_results
@@ -1033,7 +1034,7 @@ def session_device_done(request, pk):
 
 
 def _next_subject_run(session, user):
-    """Další sportovec téhož dne s testem bez hodnot: (jeho den, první takový test)."""
+    """Další klient téhož dne s testem bez hodnot: (jeho den, první takový test)."""
     from apps.subjects.search import label
 
     others = list(TestSession.objects.for_user(user).filter(date=session.date)
@@ -1185,7 +1186,7 @@ def _entry_context(run, *, columns: int | None = None, device: bool = False,
 def _in_battery_order(session, runs) -> list:
     """
     Testy v pořadí, v jakém se měří: baterie, se kterou byl den založen; den podle produktů
-    v pořadí produktů; jinak baterie sportu a kategorie sportovce. Ostatní testy za nimi
+    v pořadí produktů; jinak baterie sportu a kategorie klienta. Ostatní testy za nimi
     podle názvu.
     """
     from . import selection
@@ -1203,7 +1204,7 @@ def _in_battery_order(session, runs) -> list:
 
 
 def _battery_note(session) -> str:
-    """Baterie dne, když není ta, která sportovci podle sportu a kategorie patří."""
+    """Baterie dne, když není ta, která klientovi podle sportu a kategorie patří."""
     if not session.battery_id:
         return ""
     default = planning.battery_for(session.subject)

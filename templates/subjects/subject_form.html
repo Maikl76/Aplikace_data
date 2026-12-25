@@ -4,15 +4,15 @@
 <div class="mb-5">
   {% if subject %}
     <a href="{% url 'subject_detail' subject.pk %}" class="text-sm link">← {{ display_name }}</a>
-    <h1 class="text-2xl font-semibold mt-1">Údaje sportovce</h1>
+    <h1 class="text-2xl font-semibold mt-1">Údaje klienta</h1>
     <p class="text-sm text-muted mt-1">Kód <strong class="text-2">{{ subject.code }}</strong> se nemění – pod ním jsou všechna měření.</p>
   {% else %}
     {% if to_session %}<a href="{% url 'session_create' %}" class="text-sm link">← Nový testovací den</a>
-    {% else %}<a href="{% url 'subject_list' %}" class="text-sm link">← Sportovci</a>{% endif %}
-    <h1 class="text-2xl font-semibold mt-1">Nový sportovec</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Kód (např. FTVS-0012) dostane sportovec sám. Jméno, datum
+    {% else %}<a href="{% url 'subject_list' %}" class="text-sm link">← Klienti</a>{% endif %}
+    <h1 class="text-2xl font-semibold mt-1">Nový klient</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Kód (např. FTVS-0012) dostane klient sám. Jméno, datum
       narození a kontakt se ukládají šifrovaně a vidí je jen laborant a správce.{% if to_session %}
-      Po založení se vrátíte k testovacímu dni a sportovec bude vybraný.{% endif %}</p>
+      Po založení se vrátíte k testovacímu dni a klient bude vybraný.{% endif %}</p>
   {% endif %}
 </div>
 
@@ -26,7 +26,7 @@
     <div class="flex gap-2 items-start">
       <span style="color: var(--warn)">{% icon "alert" "w-5 h-5" %}</span>
       <div>
-        <strong>Sportovec se stejným jménem a datem narození už v aplikaci je:</strong>
+        <strong>Klient se stejným jménem a datem narození už v aplikaci je:</strong>
         <ul class="mt-1">
           {% for s in duplicates.exact %}
             <li><a class="link" href="{% url 'subject_detail' s.pk %}">{{ s.jmeno }} ({{ s.code }})</a>{% if s.sport %} · {{ s.sport }}{% endif %}</li>
@@ -45,7 +45,7 @@
 
   <section class="card p-5">
     <h2 class="card-title mb-3">Osobní údaje <span class="text-xs text-muted font-normal">– šifrovaně</span></h2>
-    {% if not form.identity %}<p class="text-sm text-muted mb-3" data-bez-identity>Jméno, datum narození a kontakty vidí a upravuje jen účet s oprávněním Jména sportovců – tady zůstanou beze změny. Přístup nastavuje správce v Kolegové → Přístup.</p>{% endif %}
+    {% if not form.identity %}<p class="text-sm text-muted mb-3" data-bez-identity>Jméno, datum narození a kontakty vidí a upravuje jen účet s oprávněním Jména klientů – tady zůstanou beze změny. Přístup nastavuje správce v Kolegové → Přístup.</p>{% endif %}
     <div class="grid sm:grid-cols-2 gap-4">
       {% for field in form %}{% if field.name in "first_name last_name birth_date" %}
         <label class="block">
@@ -112,7 +112,7 @@
 
   <section class="card p-5">
     <h2 class="card-title">Souhlasy</h2>
-    <p class="text-sm text-muted mb-3">Zaškrtněte, k čemu sportovec (u nezletilého zákonný zástupce) dal souhlas.
+    <p class="text-sm text-muted mb-3">Zaškrtněte, k čemu klient (u nezletilého zákonný zástupce) dal souhlas.
       {% if subject %}Odškrtnutí souhlas ode dneška odvolá.{% endif %}
       Podepsaný dokument jde přiložit v administraci.</p>
     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
@@ -125,7 +125,7 @@
   </section>
 
   <div class="flex flex-wrap items-center gap-4">
-    <button type="submit" class="btn btn-primary" {% if not has_key %}disabled{% endif %}>{% icon "check" %}{% if subject %}Uložit údaje{% else %}Založit sportovce{% endif %}</button>
+    <button type="submit" class="btn btn-primary" {% if not has_key %}disabled{% endif %}>{% icon "check" %}{% if subject %}Uložit údaje{% else %}Založit klienta{% endif %}</button>
     {% if duplicates.exact %}
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="confirm_duplicate" value="on"> Přesto uložit – je to jiný člověk</label>
     {% endif %}
@@ -140,36 +140,36 @@
         {% csrf_token %}
         {% if subject.is_active %}
           <button type="submit" name="akce" value="deaktivovat" class="btn btn-sm">Deaktivovat</button>
-          <span class="text-muted">Sportovec, který už nechodí: zmizí z výběrů (baterie, Týmové testování, našeptávač), měření a zprávy zůstanou. Jde vrátit.</span>
+          <span class="text-muted">Klient, který už nechodí: zmizí z výběrů (baterie, Týmové testování, našeptávač), měření a zprávy zůstanou. Jde vrátit.</span>
         {% else %}
           <button type="submit" name="akce" value="aktivovat" class="btn btn-sm">Znovu aktivovat</button>
-          <span class="text-muted">Sportovec je deaktivovaný.</span>
+          <span class="text-muted">Klient je deaktivovaný.</span>
         {% endif %}
       </form>
 
       {% if may_manage %}
         {% if not has_data %}
           <form method="post" action="{% url 'subject_action' subject.pk %}" class="pt-4 border-t" style="border-color: var(--border)"
-                onsubmit="return confirm('Sportovce {{ subject.code }} nevratně smazat?')">
+                onsubmit="return confirm('Klienta {{ subject.code }} nevratně smazat?')">
             {% csrf_token %}
-            <div class="font-medium" style="color: var(--bad)">Smazat sportovce</div>
-            <p class="text-muted mb-2">Sportovec nemá žádná měření ani zprávy (třeba založený omylem) – smaže se úplně, i se souhlasy.</p>
+            <div class="font-medium" style="color: var(--bad)">Smazat klienta</div>
+            <p class="text-muted mb-2">Klient nemá žádná měření ani zprávy (třeba založený omylem) – smaže se úplně, i se souhlasy.</p>
             <div class="flex flex-wrap items-center gap-2">
               <input name="potvrzeni" class="input w-44" placeholder="opište {{ subject.code }}" autocomplete="off">
               <button type="submit" name="akce" value="smazat" class="btn btn-sm" style="color: var(--bad)">Smazat</button>
             </div>
           </form>
         {% else %}
-          <p class="pt-4 border-t text-muted" style="border-color: var(--border)">Smazat nejde – sportovec má naměřená data nebo zprávy a ty se nesmí ztratit. Použijte deaktivaci, nebo anonymizaci.</p>
+          <p class="pt-4 border-t text-muted" style="border-color: var(--border)">Smazat nejde – klient má naměřená data nebo zprávy a ty se nesmí ztratit. Použijte deaktivaci, nebo anonymizaci.</p>
         {% endif %}
         <form method="post" action="{% url 'subject_action' subject.pk %}" class="pt-4 border-t" style="border-color: var(--border)"
-              onsubmit="return confirm('Nevratně vymazat osobní údaje sportovce {{ subject.code }}?')">
+              onsubmit="return confirm('Nevratně vymazat osobní údaje klienta {{ subject.code }}?')">
           {% csrf_token %}
           <div class="font-medium" style="color: var(--bad)">Anonymizovat (výmaz osobních údajů podle GDPR)</div>
           <p class="text-muted mb-2">Nevratně se smaže jméno, datum narození, kontakt, údaje z objednávek (jméno, zranění, kontakt),
             identifikátory v přístrojích a podepsané dokumenty souhlasů. Měření a vydané zprávy zůstanou pod kódem {{ subject.code }} –
-            k člověku je už nic nepřiřadí. Sportovec se zároveň deaktivuje.
-            Původní soubory z přístrojů (např. export z VALD) se nemění – bývají v nich i další sportovci; aplikace řekne,
+            k člověku je už nic nepřiřadí. Klient se zároveň deaktivuje.
+            Původní soubory z přístrojů (např. export z VALD) se nemění – bývají v nich i další klienti; aplikace řekne,
             kolik jich jméno obsahuje.</p>
           <div class="flex flex-wrap items-center gap-2">
             <input name="potvrzeni" class="input w-44" placeholder="opište {{ subject.code }}" autocomplete="off">

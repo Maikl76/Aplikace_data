@@ -216,7 +216,7 @@ def test_dva_stejna_jmena_se_neparuji_naslepo(lab):
                    "boxlift.xlsx")
     info = list(batch.summary["subjects"].values())[0]
     assert info["kod"] is None
-    assert "víc sportovcům" in info["upozorneni"]
+    assert "víc klientům" in info["upozorneni"]
 
 
 def test_opakovany_import_nezdvoji_a_aktualizuje(lab):

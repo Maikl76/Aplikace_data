@@ -18,7 +18,7 @@
 <div class="card overflow-x-auto">
   <table class="table">
     <thead>
-      <tr><th>Sportovec</th><th>Číslo</th><th class="max-md:hidden">Pro koho</th><th>Měření</th><th>Stav</th><th class="max-md:hidden">Vydáno</th><th class="max-md:hidden">Otevřeno</th>{% if may_delete %}<th></th>{% endif %}</tr>
+      <tr><th>Klient</th><th>Číslo</th><th class="max-md:hidden">Pro koho</th><th>Měření</th><th>Stav</th><th class="max-md:hidden">Vydáno</th><th class="max-md:hidden">Otevřeno</th>{% if may_delete %}<th></th>{% endif %}</tr>
     </thead>
     <tbody>
       {% for r in reports %}
@@ -77,5 +77,5 @@
   </div>
   <p class="text-xs text-muted mt-2">Týmovou zprávu založíte v <a class="link" href="{% url 'team' %}#tymova-zprava">Týmovém přehledu</a> (skupina, trenér, období).</p>
 {% endif %}
-<p class="text-xs text-muted mt-3">Smazat jde jen koncept – zprávu, která nikdy nebyla vydaná. Vydaná zpráva zůstává v archivu; vydanou omylem lze na její stránce stáhnout z oběhu (zmizí z portálu sportovce i trenéra).</p>
+<p class="text-xs text-muted mt-3">Smazat jde jen koncept – zprávu, která nikdy nebyla vydaná. Vydaná zpráva zůstává v archivu; vydanou omylem lze na její stránce stáhnout z oběhu (zmizí z portálu klienta i trenéra).</p>
 {% endblock %}

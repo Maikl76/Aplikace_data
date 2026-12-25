@@ -24,11 +24,11 @@ Za jakých podmínek norma platí (prázdné = bez omezení):
   srovnatelná (výška výskoku z doby letu a z impulzu síly se systematicky
   liší).
 
-**Pro sportovce platí nejkonkrétnější platná norma, která na něj sedí.**
+**Pro klienta platí nejkonkrétnější platná norma, která na něj sedí.**
 Vyplněné kritérium platí jen tam, kde sedí: norma pro národní úroveň se
-nepoužije na rekreačního sportovce ani na sportovce bez úrovně, norma pro
-juniory ne na sportovce, jehož věk neznáme, a norma s hmotností ne na
-sportovce, který se ten den nevážil. Ze stejně konkrétních má přednost norma
+nepoužije na rekreační úroveň ani na klienta bez úrovně, norma pro
+juniory ne na klienta, jehož věk neznáme, a norma s hmotností ne na
+klienta, který se ten den nevážil. Ze stejně konkrétních má přednost norma
 z literatury před vlastními hodnotami laboratoře, pak novější.
 
 O postavení hodnoty rozhoduje norma až po vlastních datech pracoviště
@@ -56,7 +56,7 @@ Normy.** Nahoře je výběr **Pro koho**:
   konkrétní sport ze svého rozsahu.
 
 U ukazatele je stránka **normy a návrhy**: co pro zvolený kontext platí,
-platné normy (s tím, kolika aktivním sportovcům pracoviště dnes sedí), návrhy
+platné normy (s tím, kolika aktivním klientům pracoviště dnes sedí), návrhy
 k rozhodnutí, návrh z literatury a historie.
 
 **Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
@@ -137,7 +137,7 @@ stejná cesta jako u MDC:
 **Pozor:** průměr ± SD ve studii popisuje jen její vzorek. Normou je, když
 vzorek odpovídá skupině, je dost velký a měřil se stejnou metodou – proto je
 u návrhu shoda a výhrady. Modelu odchází jen popis ukazatele, testu a skupiny
-a abstrakty článků – nic o sportovcích.
+a abstrakty článků – nic o klientech.
 
 ## Normy z článku – z textu, z tabulek a z grafů
 

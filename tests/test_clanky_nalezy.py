@@ -219,7 +219,7 @@ def test_druhe_upozorneni_na_stejnou_stranu_jen_vedome(lab):  # noqa: F811
 
 
 def test_clanek_zvenku_od_zacatku_do_konce(lab, settings):  # noqa: F811
-    """Vnější vchod (metodik doma): nálezy, použití, vlastní informace i Hotovo bez dat sportovců."""
+    """Vnější vchod (metodik doma): nálezy, použití, vlastní informace i Hotovo bez dat klientů."""
     from tests.test_vchody import _client as outer_client
     from tests.test_vchody import outer
 

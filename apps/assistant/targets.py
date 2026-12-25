@@ -27,7 +27,7 @@ class Target:
 
 TARGETS = (
     Target("prehled", "Přehled – denní postup", "dashboard", selector="#pruvodce"),
-    Target("sportovci", "Sportovci", "subject_list"),
+    Target("sportovci", "Klienti", "subject_list"),
     Target("tym", "Týmový přehled", "team"),
     Target("individualni", "Individuální testování – založit testovací den", "session_create",
            "measure", "#hledat-sportovce"),

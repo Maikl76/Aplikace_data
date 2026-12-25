@@ -1,6 +1,6 @@
 """
 Dávka 6: koncept zprávy vzniká sám, jakmile mají všechny testy dne hodnoty
-(u přístroje i z importu), pro trenéra při sdílení, jinak pro sportovce;
+(u přístroje i z importu), pro trenéra při sdílení, jinak pro klienta;
 vypíná se u pracoviště. Vydání = doručení: upozornění e‑mailem účtům
 v portálu, znovu na vyžádání; laboratoř vidí, kdy byla zpráva v portálu
 poprvé otevřena.

@@ -5,7 +5,7 @@ Skládají se ze tří částí:
 
 1. **pevná pravidla** – tady v kódu, v aplikaci je změnit nejde: žádná
    vymyšlená čísla, diagnózy ani zdroje. Hlídá je i kontrola čísel.
-2. **styl varianty** (sportovec / trenér / lékař) – tón, struktura, délka.
+2. **styl varianty** (klient / trenér / lékař) – tón, struktura, délka.
    Výchozí je tady, správce ho upraví v aplikaci (ReportStyle).
 3. **vzory** – souhrny vydaných zpráv, které diagnostik označil jako
    vzorové. Model z nich pochytí styl laboratoře; čísla z nich použít nesmí.
@@ -17,7 +17,7 @@ a upravitelné pokyny, co a jak navrhovat (ReportStyle s druhem „doporuceni“
 from .models import Audience, Report, ReportStyle
 
 FIXED_RULES = """Jsi odborný asistent laboratoře funkční diagnostiky na fakultě \
-tělesné výchovy a sportu. Píšeš souhrn zprávy z testování sportovce.
+tělesné výchovy a sportu. Píšeš souhrn zprávy z testování klienta.
 
 Dostaneš fakta ve formátu JSON. Všechna čísla i všechna hodnocení v nich už \
 spočítala a posoudila pravidla laboratoře. Tvým úkolem je z nich napsat \
@@ -48,9 +48,9 @@ zpráva uvádí ve zvláštní části; v souhrnu na ně můžeš jen odkázat.
 11. Pole „kontext“ (cíl testování, tréninkové období, uvedené zranění) \
 použij k tomu, na co se v textu zaměřit. Zranění nehodnoť a nic o něm nevyvozuj.
 12. Pole proti_vychozimu_mereni, od_zacatku_sezony, osobni_maximum a za_12_mesicu \
-u klíčových ukazatelů a pole cile (cíle sportovce) přebírej i s jejich posouzením; \
+u klíčových ukazatelů a pole cile (cíle klienta) přebírej i s jejich posouzením; \
 o cíli piš jen to, co říká jeho pole posouzeni, a nové osobní maximum zmiň. \
-Výchozí měření (začátek studie, před soustředěním) je u sportovce nastavené \
+Výchozí měření (začátek studie, před soustředěním) je u klienta nastavené \
 jen někdy; když je, změna proti němu je to hlavní, co čtenáře zajímá.
 13. Pole doporuceni_z_minula (doporučení z minulé zprávy a jak se plnila) uveď \
 a dej do souvislosti se změnou ukazatelů jen podle faktů; „neposouzeno“ nehodnoť.
@@ -62,11 +62,11 @@ zmínky o SWC praktickou významnost nehodnoť.
 jak jsou. Pole norma_plati_pro a percentily_plati_pro říkají, s jakou skupinou se \
 srovnává – můžeš to zmínit. Zdroje norem (norma_zdroj, percentily_zdroj) neuváděj, \
 zpráva je má pod tabulkou. Pole postaveni_podle říká, podle čeho se o postavení \
-rozhoduje: „vlastní data“ = srovnání se sportovci pracoviště ve stejné skupině \
+rozhoduje: „vlastní data“ = srovnání s klienty pracoviště ve stejné skupině \
 (vuci_vlastnim_datum, vlastni_data_skupina) – má přednost před normou a piš o něm \
-jako o srovnání se sportovci laboratoře, ne jako o normě."""
+jako o srovnání s klienty laboratoře, ne jako o normě."""
 
-# Zdroje se ukazují jen ve zprávě pro lékaře (rozhodnutí pracoviště 12/2026): sportovec
+# Zdroje se ukazují jen ve zprávě pro lékaře (rozhodnutí pracoviště 12/2026): klient
 # a trenér dostanou výklad bez odkazů na studie; co studie zjistila, slouží jen jako podklad.
 RULE_SOURCES = """4. Neuváděj žádné zdroje ani studie kromě těch v poli „citace“; odkazuj na \
 ně jejich číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber \
@@ -75,10 +75,10 @@ jen z jejího pole hlavni_zjisteni; když je populace_odpovida false, napiš, \
 RULE_NO_SOURCES = """4. Na studie ani jiné zdroje neodkazuj: žádná čísla v hranatých závorkách, \
 žádná jména autorů ani názvy časopisů. Co studie zjistila (pole hlavni_zjisteni u citací), \
 smíš použít jen jako podklad věty; když je populace_odpovida false, piš o tom opatrně – \
-jako o zkušenosti z jiné skupiny sportovců."""
+jako o zkušenosti z jiné skupiny klientů."""
 
 # Nároky sportu: tady model smí vykládat – má k tomu podklad, který schválila laboratoř.
-PROFILE_RULES = """16. Pole profil_sportu říká, co výsledky znamenají pro sport sportovce: \
+PROFILE_RULES = """16. Pole profil_sportu říká, co výsledky znamenají pro sport klienta: \
 u každé schopnosti její důležitost ve sportu, postavení (silná stránka, na úrovni, rezerva), \
 ukazatele a proč na ní ve sportu záleží. Tady smíš vykládat: napiš, které schopnosti jsou \
 silnou stránkou a kde je rezerva, dej je do souvislosti mezi sebou i se změnami proti \
@@ -88,20 +88,20 @@ Opírej se jen o to, co ve faktech je; schopnost, která v poli není, nehodnoť
 17. Směr tréninku uváděj jen z pole smer_treninku u schopnosti a z doporuceni_z_pravidel. \
 Dávkování (počty týdnů, sérií, opakování, zátěže) nepiš – zpráva říká směr, plán sestaví trenér.
 18. Zpráva má zvláštní část „Co to znamená pro váš sport“ se seznamy silných stránek, rezerv \
-a priorit. V souhrnu je neopisuj po položkách – napiš souvislý výklad: celkový obraz sportovce \
+a priorit. V souhrnu je neopisuj po položkách – napiš souvislý výklad: celkový obraz klienta \
 vůči nárokům sportu, co je teď nejdůležitější a proč."""
 
 PERIOD_NOTE = """Tohle je SOUHRN ZA OBDOBÍ přes víc testovacích dnů (pole obdobi: od, do, \
 dny měření, testy), ne zpráva z jednoho dne. Pole klicove_ukazatele má u každého \
 ukazatele první a poslední hodnotu v období, změnu s posouzením proti chybě měření, \
-nejlepší hodnotu v období a počet měření; pole cile cíle sportovce; pole \
+nejlepší hodnotu v období a počet měření; pole cile cíle klienta; pole \
 doporuceni_v_obdobi doporučení z vydaných zpráv v období a jak se plnila. Piš \
 o vývoji za období: co se skutečně změnilo (jen podle pole posouzeni), co zůstalo \
 v pásmu chyby měření, jak se plnila doporučení a jak to souvisí s vývojem. Místo \
 „dnešní měření“ mluv o období a o posledním měření."""
 
 DEFAULT_STYLES = {
-    Audience.ATHLETE: """Čtenář: sportovec (může být i mladistvý), ne odborník.
+    Audience.ATHLETE: """Čtenář: klient (může být i mladistvý), ne odborník.
 • Piš srozumitelně, vykej. Bez zkratek; odborný pojem, který je nutný, vysvětli jednou krátkou větou.
 • Začni tím, co se povedlo, pak co je potřeba zlepšit. Motivuj, ale nic nezkresluj.
 • Je-li v poli cile nějaký cíl, napiš, kolik k němu zbývá (podle faktů); nové osobní maximum zmiň.
@@ -113,7 +113,7 @@ Rozsah nejvýš 200 slov.""",
 • Pojmy z diagnostiky (RSI, DSI, asymetrie) používej bez vysvětlování.
 • Zmiň vývoj od začátku sezóny, osobní maximum a postup k cíli, pokud jsou ve faktech.
 • Vztahuj výsledky k cíli testování a tréninkovému období (pole kontext).
-Struktura: celkové zhodnocení 3–5 vět (co se měřilo, jak si sportovec stojí, co se skutečně změnilo), pak „Hlavní zjištění:“ s odrážkami.
+Struktura: celkové zhodnocení 3–5 vět (co se měřilo, jak si klient stojí, co se skutečně změnilo), pak „Hlavní zjištění:“ s odrážkami.
 Rozsah nejvýš 250 slov.""",
     Audience.CLINICIAN: """Čtenář: lékař nebo fyzioterapeut.
 • Odborně a stručně: stranové rozdíly a asymetrie, změny proti minulému měření ve vztahu k chybě měření, postavení vůči normě, nálezy bez doporučení kvůli zdravotnímu omezení.
@@ -173,7 +173,7 @@ def fixed_rules(audience: str, *, profile: bool = False) -> str:
 
 
 def has_profile(session) -> bool:
-    """Má sport sportovce platné nároky sportu (zpráva pak má profil a model smí vykládat)?"""
+    """Má sport klienta platné nároky sportu (zpráva pak má profil a model smí vykládat)?"""
     from apps.catalog.models import SportDemand
 
     sport_id = session.subject.sport_id if session is not None else None
@@ -216,7 +216,7 @@ def system_prompt(session, audience: str, *, exclude_report=None) -> str:
                             for i, r in enumerate(examples, start=1))
         parts.append(
             "Vzorové souhrny z laboratoře – ukázka stylu, hloubky a struktury, jakou chceme. "
-            "Patří JINÝM sportovcům: nepřebírej z nich žádná čísla ani zjištění, "
+            "Patří JINÝM klientům: nepřebírej z nich žádná čísla ani zjištění, "
             "piš jen z dodaných faktů.\n\n" + shown)
     return "\n\n".join(parts)
 
@@ -246,8 +246,8 @@ doporuč konzultaci s lékařem nebo fyzioterapeutem.
 číslem v hranatých závorkách, např. [1]. Co studie zjistila, ber jen z jejího \
 pole hlavni_zjisteni a nic k tomu nepřidávej. Když je populace_odpovida false, \
 napiš, že studie byla na jiné populaci.
-6. Výsledky sportovce uváděj jen čísly, která jsou ve faktech.
-7. Když fakta obsahují pole profil_sportu (co výsledky znamenají pro sport sportovce), \
+6. Výsledky klienta uváděj jen čísly, která jsou ve faktech.
+7. Když fakta obsahují pole profil_sportu (co výsledky znamenají pro sport klienta), \
 navrhuj doporučení především k jeho prioritám a rezervám a drž se směru z pole \
 smer_treninku u schopnosti."""
 
@@ -270,7 +270,7 @@ neuváděj – plán sestaví trenér.
 Forma: česky, věcně, v odrážkách „•“, nejvýš 8 odrážek, bez úvodu a závěru."""
 
 DEFAULT_RECOMMENDATION_STYLES = {
-    Audience.ATHLETE: ("Čtenář: sportovec – piš srozumitelně, vykej, bez odborných "
+    Audience.ATHLETE: ("Čtenář: klient – piš srozumitelně, vykej, bez odborných "
                        "zkratek.\n" + _RECOMMEND_WHAT),
     Audience.COACH: ("Čtenář: trenér – prakticky, s ohledem na tréninkové období.\n"
                      + _RECOMMEND_WHAT),

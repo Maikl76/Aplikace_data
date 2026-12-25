@@ -47,12 +47,12 @@ obrazovku bez menu:
 
 - nahoře postup baterií (hotové testy zeleně, aktuální zvýrazněný, „test 2 z 5“),
 - táž mřížka pokusů, stopky a pauza, RPE po zátěžovém testu přímo pod mřížkou
-  s výzvou zeptat se, než sportovec odejde,
+  s výzvou zeptat se, než klient odejde,
 - velká tlačítka *Uložit hodnoty* a *Uložit a další test: …*; Enter skáče na
   další políčko (číselná klávesnice tabletu nemá tabulátor),
 - po posledním testu **shrnutí dne**: co má hodnoty, co chybí, nestabilní
   pokusy, hodnoty mimo rozsah, chybějící RPE, odkaz na koncept zprávy
-  a tlačítko **Další sportovec** (první test bez hodnot u dalšího sportovce
+  a tlačítko **Další klient** (první test bez hodnot u dalšího klienta
   téhož dne). *Opustit režim* vrátí běžnou obrazovku s menu.
 
 Adresy: `/mereni/provedeni/<id>/u-pristroje/` a `/mereni/<den>/u-pristroje/hotovo/`.
@@ -77,8 +77,8 @@ je u takové metriky poznámka „nejlepší pokus“.
 - **Po testu** – u protokolů se zaškrtnutým „po testu zaznamenat RPE“ (Wingate,
   spiroergometrie) je škála přímo pod zadávací mřížkou.
 - **Kdykoli v testovacím dni** – karta *RPE* vpravo: vyberte, po čem (test, nebo
-  celý den), a buď klepněte na číslo a **Zapsat**, nebo **Vyplní sportovec (QR)**.
-- **Sportovec na svém telefonu** – naskenuje QR kód a vybere číslo. Nepřihlašuje se,
+  celý den), a buď klepněte na číslo a **Zapsat**, nebo **Vyplní klient (QR)**.
+- **Klient na svém telefonu** – naskenuje QR kód a vybere číslo. Nepřihlašuje se,
   stránka neukazuje jméno ani výsledky. Odkaz platí 12 hodin. Opakované vyplnění
   přepíše předchozí odpověď.
 
@@ -87,18 +87,18 @@ a obojí dostává i jazykový model jako kontext.
 
 Další dotazníky (wellness, spánek…) se připraví v *Nastavení → Dotazníky*
 (otázky: škála, číslo, ano/ne, výběr, text) a v testovacím dni se nabídnou
-pod **Další dotazníky** – vyplní je operátor, nebo sportovec přes QR kód.
+pod **Další dotazníky** – vyplní je operátor, nebo klient přes QR kód.
 
 ## Prostředí
 
 V testovacím dni karta **Prostředí** – teplota a vlhkost. Jdou zadat i při
 zakládání dne. Objeví se v hlavičce zprávy.
 
-## QR karty sportovců
+## QR karty klientů
 
-Na kartě sportovce ikona QR, v **Týmovém přehledu** tlačítko **QR karty** pro celou
+Na kartě klienta ikona QR, v **Týmovém přehledu** tlačítko **QR karty** pro celou
 skupinu (tisk 2 karty vedle sebe). Naskenováním karty tabletem se otevře dnešní
-testovací den sportovce; když ještě není, aplikace nabídne ho založit podle baterie.
+testovací den klienta; když ještě není, aplikace nabídne ho založit podle baterie.
 
 ## Tablet a telefony v síti laboratoře
 

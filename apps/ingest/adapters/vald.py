@@ -121,7 +121,7 @@ def _birth_date(value) -> date | None:
     return None
 
 
-# --- identita sportovce ----------------------------------------------------------
+# --- identita klienta ----------------------------------------------------------
 
 def normalize_name(name: str) -> str:
     """„Matěj  Čika“ → „matej cika“: bez diakritiky, malými, jedna mezera."""
@@ -131,7 +131,7 @@ def normalize_name(name: str) -> str:
 
 
 def identity_ids(name: str, birth: date | None) -> dict:
-    """Hashe pro párování se sportovci – jméno samotné se nikam neukládá."""
+    """Hashe pro párování s klienty – jméno samotné se nikam neukládá."""
     normalized = normalize_name(name)
     ids = {}
     if normalized:

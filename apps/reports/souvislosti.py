@@ -6,7 +6,7 @@ příznak ``_souvislost`` a „co se sešlo“ (``_casti``: metodika, test, ukaz
 datum). Ve zprávě má vlastní kapitolu – co se sešlo, co z toho plyne (text nálezu),
 další krok (doporučení pravidla) a zdroje (články pravidla) – místo řádku mezi nálezy.
 
-Souvislost s genetikou (``_genetika``) uvidí jen čtenář, který smí genetiku: sportovec
+Souvislost s genetikou (``_genetika``) uvidí jen čtenář, který smí genetiku: klient
 nebo lékař s platným souhlasem a s vydanou genetickou zprávou pro téhož čtenáře
 (genetics.report.released_for). Trenér jen souvislosti bez genetiky. Jazykový model
 dostane schválený text souvislosti a části bez genotypu – genotypy samotné ne.

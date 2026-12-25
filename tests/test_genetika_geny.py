@@ -165,7 +165,7 @@ def test_prazdna_ani_zakazana_odpoved_se_neulozi(lab):
     ForbiddenStatement.objects.create(card=None, text="jste univerzální typ")
     response = _post(lab, DOES, uprav_odpoved="1", text_odpoved="  ")
     assert response.status_code == 200 and "nic nezbylo" in response.content.decode()
-    typed = "Jste univerzální typ sportovce."
+    typed = "Jste univerzální typ klienta."
     page = _post(lab, DOES, uprav_odpoved="1", text_odpoved=typed).content.decode()
     assert "výrok, který zpráva nesmí říct" in page and typed in page      # napsané nezmizí
     page = _post(lab, DOES, uprav_odpoved="1", text_odpoved="Text [OVĚŘIT].").content.decode()

@@ -7,14 +7,14 @@
   <h1 class="text-2xl font-semibold mt-1">Zkouška na datech{% if rule %}: {{ rule.name }}{% else %}: všechna platná pravidla{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Pravidlo se vyhodnotí nad posledními {{ limit }} testovacími dny pracoviště tak, jak by to udělala zpráva – nic se neukládá, do zpráv se nic nezapíše. U dne, kde pravidlo nesedlo, je vidět proč: ukazatel se neměřil, chybí minulé měření nebo norma, nebo hodnoty práh nesplnily.</p>
   {% if rule %}<p class="text-sm mt-2"><span class="text-muted">Podmínka:</span> {{ rule.condition_text }}{% if rule.window_days %} <span class="text-muted">· hodnoty za posledních {{ rule.window_days }} dní</span>{% endif %}{% if rule.applies_to_sport %} <span class="text-muted">· jen sport {{ rule.applies_to_sport.name }}</span>{% endif %}{% if not rule.is_active %} <span class="badge">vypnuté – zkouška běží i tak</span>{% endif %}{% if rule.genetic and rule.genetics_pending %} <span class="badge badge-warn">čeká na garanta genetiky – zkouška běží i tak</span>{% endif %}</p>{% endif %}
-  {% if skipped %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}<span>{% if rule %}Pravidlo čte genotyp – zkoušku na datech sportovců spouští jen účet s přístupem ke genetice (i to, že pravidlo sedí, by genotyp prozradilo).{% else %}Pravidla s genotypem ({{ skipped|length }}) se nezkoušejí – zkouší je jen účet s přístupem ke genetice.{% endif %}</span></p>{% endif %}
+  {% if skipped %}<p class="text-sm mt-2 flex gap-1.5" style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}<span>{% if rule %}Pravidlo čte genotyp – zkoušku na datech klientů spouští jen účet s přístupem ke genetice (i to, že pravidlo sedí, by genotyp prozradilo).{% else %}Pravidla s genotypem ({{ skipped|length }}) se nezkoušejí – zkouší je jen účet s přístupem ke genetice.{% endif %}</span></p>{% endif %}
 </div>
 
 {% if rows %}
   <p class="text-sm mb-3">Sedí u <strong>{{ hits }}</strong> z {{ sessions }} dnů.{% if not rule and not rules %} Žádné platné pravidlo se správným zápisem.{% endif %}</p>
   <div class="card overflow-x-auto">
     <table class="table text-sm">
-      <thead><tr><th>Den</th><th>Sportovec</th><th>Výsledek</th></tr></thead>
+      <thead><tr><th>Den</th><th>Klient</th><th>Výsledek</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr>

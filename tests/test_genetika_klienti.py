@@ -151,7 +151,7 @@ def test_seznam_radi_podle_toho_co_chybi(org, lab):
 
 
 def test_klient_se_souhlasem_z_portalu_je_v_seznamu_sam(org, lab):
-    services.grant_consent(lab["subject"], by=None, note="uděleno v účtu sportovce")
+    services.grant_consent(lab["subject"], by=None, note="uděleno v účtu klienta")
     assert [c.subject for c in clients.clients(lab["laborant"])] == [lab["subject"]]
     page = lab["client"].get(f"{lab['url']}?krok=souhlas").content.decode()
     assert "Souhlas dal klient sám v portálu" in page

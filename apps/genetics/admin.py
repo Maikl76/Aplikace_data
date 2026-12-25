@@ -268,7 +268,7 @@ def _decrypted(token: str) -> str:
 
 @admin.register(GeneticSample)
 class GeneticSampleAdmin(admin.ModelAdmin):
-    """Vzorky se zadávají v aplikaci (karta sportovce → Genetika); tady jen přehled."""
+    """Vzorky se zadávají v aplikaci (karta klienta → Genetika); tady jen přehled."""
 
     list_display = ("subject", "panel", "status", "reported_on", "verified_by", "created_at")
     list_filter = ("status", "panel")

@@ -31,7 +31,7 @@ from apps.core.models import Role
 from tests.test_asistentka import _user, org  # noqa: F401  (fixtura: pracoviště)
 
 ROOT = Path(__file__).resolve().parent.parent
-CARD = ["Zpět", "Další", "Sportovec ještě není v aplikaci", "Ukončit průvodce"]
+CARD = ["Zpět", "Další", "Klient ještě není v aplikaci", "Ukončit průvodce"]
 CLICK = ["Zpět", "Přeskočit", "Ukončit průvodce"]
 
 
@@ -109,8 +109,8 @@ def test_knihovny_pro_hlas_jsou_volitelne():
      {"kind": "button", "label": "Pokračovat v průvodci"}),
     ("Zopakuj to", {"tour": True, "labels": CARD}, {"kind": "repeat"}),
     # tlačítko řečené svým popiskem
-    ("Sportovec není v aplikaci", {"tour": True, "labels": CARD},
-     {"kind": "button", "label": "Sportovec ještě není v aplikaci"}),
+    ("Klient není v aplikaci", {"tour": True, "labels": CARD},
+     {"kind": "button", "label": "Klient ještě není v aplikaci"}),
     # krok, který je na uživateli, hlas neodklikne
     ("Další", {"tour": True, "labels": CLICK}, {"kind": "say", "text": voice.ON_YOU}),
     ("Zpět", {"tour": True, "labels": ["Další", "Ukončit průvodce"]},
@@ -172,7 +172,7 @@ def test_vyklad_toho_co_bylo_receno(text, situation, expected):
     # tlačítko jde říct popiskem jen celým (nebo skoro celým), ne jedním slovem ani kouskem
     ("Hotovo!", {"tour": True, "labels": ["Zpět", "Hotovo", "Ukončit průvodce"]}),
     ("V aplikaci.", {"tour": True, "labels": CARD}),
-    ("Sportovec.", {"tour": True, "labels": CARD}),
+    ("Klient.", {"tour": True, "labels": CARD}),
     ("", {}),
     ("…", {}),
 ])

@@ -33,7 +33,7 @@ HINTS = {
                   "podle genotypu nejsou doloženy – pište obecný postup pro všechny, nebo "
                   "budoucí měření s testem z katalogu.",
     "kontext": "Odpověď v dotazníku genotyp nepotvrzuje ani nevyvrací. Text scénáře má "
-               "mluvit o zkušenosti sportovce vedle genotypu, ne „odpověď potvrzuje profil“.",
+               "mluvit o zkušenosti klienta vedle genotypu, ne „odpověď potvrzuje profil“.",
     "vyroky": "Jeden výrok na řádek. Aplikace ho nepustí do textu karty, do souhrnu od "
               "modelu ani do komentáře diagnostika.",
     "zdroje": "Každé tvrzení v kartě má mít zdroj. Řádek důkazů říká, co zdroj dokládá, "

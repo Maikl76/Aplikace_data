@@ -160,7 +160,7 @@ def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     """
     Pořadí rozhodování (docs/postaveni.md): vlastní data pracoviště → norma → cílové pásmo.
     Vlastní data rozhodnou sama, bez volby ve skladbě zprávy – když je pracoviště má zapnutá
-    a skupina má aspoň minimum sportovců.
+    a skupina má aspoň minimum klientů.
     """
     from apps.catalog.models import BatteryItem, Protocol, TestBattery
     from apps.subjects.models import Sex, Subject
@@ -182,7 +182,7 @@ def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     indicator = row["indicators"][0]
     assert (indicator["kind"], indicator["words"]) == ("vlastni_data",
                                                        "pod úrovní skupiny pracoviště")
-    assert indicator["basis"].startswith("sportovci pracoviště: Florbal · ženy")
+    assert indicator["basis"].startswith("klienti pracoviště: Florbal · ženy")
     # skupina: osm sportovkyň se souhlasem (měřená sportovkyně souhlas s výzkumem nemá)
     assert "n = 8" in indicator["basis"]
     html = services.render_html(report)
@@ -197,7 +197,7 @@ def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     assert data["profil_sportu"]["schopnosti"][0]["postaveni"] == "rezerva"
     fact = next(m for m in data["klicove_metriky"] if m["metrika"] == "Výška výskoku (CMJ)")
     assert fact["postaveni_podle"] == "vlastní data"
-    assert fact["vuci_vlastnim_datum"] == "pod P25 skupiny sportovců pracoviště"
+    assert fact["vuci_vlastnim_datum"] == "pod P25 skupiny klientů pracoviště"
     assert "postaveni_podle" in prompts.system_prompt(report.session, report.audience)
 
     # bez vlastních dat rozhoduje norma (30 ± 4 → nad), bez normy pásmo metodika
@@ -321,7 +321,7 @@ def test_vypnuta_cast_neni_ve_zprave_ani_ve_faktech(lab):  # noqa: F811
     assert "profil_sportu" in narrative.report_facts(report)[1]
     before = blocks.facts_signature(blocks.composition_of(report), blocks.report_kind(report))
     report.composition = [{**e, "zap": e["blok"] != "naroky",
-                           "duvod": "sportovec je v rekonvalescenci" if e["blok"] == "naroky"
+                           "duvod": "klient je v rekonvalescenci" if e["blok"] == "naroky"
                            else e["duvod"]} for e in blocks.composition_of(report)]
     report.save()
     assert "Co to znamená pro" not in services.render_html(report)

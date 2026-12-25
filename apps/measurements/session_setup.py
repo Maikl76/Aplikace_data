@@ -1,5 +1,5 @@
 """
-Individuální testování: nový testovací den jednoho sportovce.
+Individuální testování: nový testovací den jednoho klienta.
 
 Než se začne měřit, má být vidět, kdo to je (sport, kategorie, tým), co platí
 (omezení zátěže od lékaře, souhlas s testováním), kdy se měřil naposledy a co se
@@ -51,7 +51,7 @@ def _measured_count(battery) -> int:
 
 def _mode(co, sada, *, last, last_kinds, default_battery, offered) -> str:
     """
-    Produkt, nebo sada testů: zvolené; jinak produkty z minula, baterie, která sportovci
+    Produkt, nebo sada testů: zvolené; jinak produkty z minula, baterie, která klientovi
     patří, stejné testy jako minule (den bez produktů) a nakonec produkty (když nějaké
     jsou co měřit).
     """
@@ -69,9 +69,9 @@ def _mode(co, sada, *, last, last_kinds, default_battery, offered) -> str:
 def build(user, subject, *, day, sada: str | None = None, checked=None, co=None,
           produkty=None) -> dict:
     """
-    Co ukázat při zakládání dne: údaje a upozornění ke sportovci, co se bude měřit
+    Co ukázat při zakládání dne: údaje a upozornění ke klientovi, co se bude měřit
     (``co``: produkt – vybrané ``produkty``, jinak produkty z minula; sada – zvolená
-    ``sada``, jinak baterie, která sportovci patří) a testy.
+    ``sada``, jinak baterie, která klientovi patří) a testy.
     ``checked`` – zaškrtnuté testy, když se formulář vrací s chybou nebo se jen
     změnilo datum (zaškrtnutí zůstane, jak ho operátor upravil).
     """
@@ -180,7 +180,7 @@ def build(user, subject, *, day, sada: str | None = None, checked=None, co=None,
     sady_own = [{"value": str(b.pk),
                  "label": _battery_label(b) + " · "
                  + _plural(_measured_count(b), "test", "testy", "testů")
-                 + (" · patří sportovci" if default is not None and b.pk == default.pk else "")}
+                 + (" · patří klientovi" if default is not None and b.pk == default.pk else "")}
                 for b in options["own"]]
     sady_other = [{"value": str(b.pk),
                    "label": _battery_label(b, with_sport=True) + " · "
@@ -208,7 +208,7 @@ def build(user, subject, *, day, sada: str | None = None, checked=None, co=None,
 
 
 def _about(user, subject, *, day, last, consent) -> dict:
-    """Sportovec v jedné větě, poslední měření a plán, upozornění před měřením."""
+    """Klient v jedné větě, poslední měření a plán, upozornění před měřením."""
     from apps.core import access
     from apps.external.models import ExternalExam
     from apps.subjects.retest import plan_for
@@ -252,19 +252,19 @@ def _about(user, subject, *, day, last, consent) -> dict:
                      + " Před zátěžovými testy (výskoky, sprint, IMTP, Wingate, "
                        "spiroergometrie) ověřte, co lékař dovolil."),
             "url": reverse("subject_detail", args=[subject.pk]) + "#vysetreni",
-            "link": "Vyšetření na kartě sportovce"})
+            "link": "Vyšetření na kartě klienta"})
     if not consent.has(subject, consent.Scope.TESTING):
         warnings.append({
             "tone": "warn",
-            "text": "Sportovec nemá platný souhlas s funkčním testováním – zapište ho "
-                    "v údajích sportovce.",
+            "text": "Klient nemá platný souhlas s funkčním testováním – zapište ho "
+                    "v údajích klienta.",
             "url": edit_url, "link": "Upravit údaje" if edit_url else ""})
     from apps.core import modules
 
     if not subject.sport_id and modules.enabled("sporty", user.organization):
         warnings.append({
             "tone": "accent",
-            "text": "Sportovec nemá zadaný sport, proto se nenabízí baterie jeho sportu.",
+            "text": "Klient nemá zadaný sport, proto se nenabízí baterie jeho sportu.",
             "url": edit_url, "link": "Doplnit sport" if edit_url else ""})
     existing = TestSession.objects.filter(subject=subject, date=day).first()
     if existing is not None:

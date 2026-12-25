@@ -10,7 +10,7 @@ MDC) a s normou. Tady se k řadě hodnot jedné metriky dopočítá:
 * **osobní maximum** – nejlepší hodnota řady podle žádoucího směru a jak
   daleko od ní je poslední měření,
 * **vývoj za období** – změna za posledních 12 měsíců a počet měření,
-* **proti výchozímu měření** – když ho má sportovec nastavené (začátek studie,
+* **proti výchozímu měření** – když ho má klient nastavené (začátek studie,
   před soustředěním; viz baseline.py).
 
 Všechno se posuzuje stejně jako změna proti minule: proti MDC. Bez MDC se
@@ -41,7 +41,7 @@ def has_season(sport) -> bool:
     """
     Má zaměření sezónu? Sport ano (měsíc začátku u sportu, jinak leden); jiné
     zaměření ne – srovnání od začátku sezóny se u něj nepočítá ani neukazuje.
-    Sportovec bez zaměření počítá jako dřív s kalendářním rokem.
+    Klient bez zaměření počítá jako dřív s kalendářním rokem.
     """
     return getattr(sport, "is_sport", True)
 
@@ -83,9 +83,9 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
     Pro řadu ``points`` [(datum, hodnota)] od nejstaršího vrátí srovnání
     posledního měření se začátkem sezóny, osobním maximem, vývojem za
     období a (s ``baseline_date``) s výchozím měřením. Každý klíč je None,
-    když není s čím srovnávat. ``mdc`` = hodnota pro sportovce (řada z
+    když není s čím srovnávat. ``mdc`` = hodnota pro klienta (řada z
     primary_metric_series ji nese); bez ní obecná hodnota ukazatele. ``swc``
-    (také pro sportovce) doplní, zda je skutečná změna prakticky významná.
+    (také pro klienta) doplní, zda je skutečná změna prakticky významná.
     """
     from apps.catalog.thresholds import UNSET, resolve
     from apps.reports.results import change_verdict, signed

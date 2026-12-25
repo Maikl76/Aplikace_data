@@ -74,10 +74,10 @@ def test_sada_testu_podle_kategorie_jina_baterie_a_poradi(lab):
     hrac = Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej,
                                   category="Dorost")
 
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert checked_codes(html) == ["sj", "wingate"]                     # baterie kategorie
     assert f'<option value="{dorost.pk}" selected>' in html
-    assert "patří sportovci" in html
+    assert "patří klientovi" in html
     assert f'<option value="{obecna.pk}">' in html                      # jiná baterie sportu
     assert "Baterie jiných sportů" in html and f'<option value="{host.pk}">' in html
     assert "1.</span> Wingate" in html                                  # pořadí baterie
@@ -110,7 +110,7 @@ def test_stejne_testy_jako_minule(lab):
     for code in ("sprint30", "grip"):
         ProtocolRun.objects.create(session=minule, protocol=protocol(code))
 
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert f"Stejné testy jako {minule.date:%d.%m.%Y} · 2 testy" in html
     assert f"Poslední testovací den {minule.date:%d.%m.%Y}" in html
     part = client.get("/mereni/novy/baterie/", {"subject": hrac.pk, "sada": "minule"})
@@ -120,7 +120,7 @@ def test_stejne_testy_jako_minule(lab):
     bez = Sport.objects.create(organization=org, code="judo", name="Judo")
     hrac.sport = bez
     hrac.save()
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert checked_codes(html) == ["grip", "sprint30"]
     assert "„Judo“ zatím nemá baterii testů" in html
 
@@ -134,7 +134,7 @@ def test_testy_ciziho_pracoviste_se_nenabizeji(lab):
                                       family=TestFamily.OTHER)
     hrac = Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej)
 
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert "Náš test" in html and "Cizí test" not in html
     response = client.post("/mereni/novy/", {"subject": hrac.pk, "date": "2026-09-01",
                                              "protocols": [tajny.pk]})
@@ -155,7 +155,7 @@ def test_upozorneni_pred_merenim(lab):
     hrac = Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej)
     today = timezone.localdate()
 
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert "nemá platný souhlas s funkčním testováním" in html
     assert "Platné omezení zátěže" not in html
     assert "Zatím žádný testovací den" in html
@@ -169,7 +169,7 @@ def test_upozorneni_pred_merenim(lab):
                                 note="bez skoků")
     den = TestSession.objects.create(organization=org, subject=hrac, date=today)
     ProtocolRun.objects.create(session=den, protocol=protocol("cmj"))
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert "nemá platný souhlas" not in html
     assert "Platné omezení zátěže (plné omezení zátěže)" in html and "bez skoků." in html
     assert "border-left-color: var(--bad)" in html
@@ -282,8 +282,8 @@ def test_vyber_sportovce_psanim_prijmeni(lab, settings):
     assert data[bez_jmena.pk]["label"] == "FTVS-0002" and data[bez_jmena.pk]["jmeno"] == []
     assert 'name="subject" x-ref="hodnota" value=""' in html and "js/vyber_sportovce.js" in html
 
-    # z karty sportovce předvybraný; po chybě formuláře zůstane vybraný
-    html = client.get(f"/mereni/novy/?sportovec={jana.pk}").content.decode()
+    # z karty klienta předvybraný; po chybě formuláře zůstane vybraný
+    html = client.get(f"/mereni/novy/?klient={jana.pk}").content.decode()
     assert f"vyberSportovce('{jana.pk}')" in html and f'x-ref="hodnota" value="{jana.pk}"' in html
     html = client.post("/mereni/novy/", {"subject": jana.pk, "date": "zítra"}).content.decode()
     assert f"vyberSportovce('{jana.pk}')" in html

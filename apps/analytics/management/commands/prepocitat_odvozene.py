@@ -1,6 +1,6 @@
 """
 Přepočítá odvozené ukazatele (DSI) u všech testovacích dnů a laktátové prahy ze stupňů
-testů se zónami (metodik mohl metodu prahů změnit i zvenku, kde se data sportovců nečtou).
+testů se zónami (metodik mohl metodu prahů změnit i zvenku, kde se data klientů nečtou).
 """
 
 from django.core.management.base import BaseCommand

@@ -1,7 +1,7 @@
 """
 Výzkumné použití genetiky: anonymizovaný export a vlastní frekvence genotypů.
 
-Jen sportovci s platným souhlasem s výzkumem (sekundární použití,
+Jen klienti s platným souhlasem s výzkumem (sekundární použití,
 anonymizovaně) a zároveň s genetickými daty. Export nenese kód ani jméno:
 osoba má náhodně vypadající stálý identifikátor odvozený tajným klíčem
 instance, věk je v pásmech, data měření jen po měsících, z dotazníku jdou
@@ -53,9 +53,9 @@ def _valid_consent(subject, scope) -> bool:
 
 def eligible_subjects(organization, user=None) -> list:
     """
-    Sportovci s ověřeným vzorkem a platným souhlasem s výzkumem i genetikou.
+    Klienti s ověřeným vzorkem a platným souhlasem s výzkumem i genetikou.
     S účtem jen ti v jeho rozsahu (sporty, týmy) – export ani frekvence nesmí
-    vynést data sportovců, které účet nevidí.
+    vynést data klientů, které účet nevidí.
     """
     base = Subject.objects.for_user(user) if user is not None else Subject.objects.all()
     rows = (base.filter(organization=organization, genetic_samples__status=GeneticSample.Status.VERIFIED)
@@ -137,10 +137,10 @@ def questionnaire_rows(subjects) -> list[dict]:
 
 README = """Anonymizovaný výzkumný export genetiky a měření – {org}, {date}
 
-Zahrnuti jsou jen sportovci s platným souhlasem se sekundárním použitím pro výzkum
+Zahrnuti jsou jen klienti s platným souhlasem se sekundárním použitím pro výzkum
 a se zpracováním genetických dat, s ověřeným výsledkem genotypizace. Počet osob: {n}.
 
-Identifikátor „id“ je stálý hash bez vazby na kód sportovce; vazbu nelze obnovit bez
+Identifikátor „id“ je stálý hash bez vazby na kód klienta; vazbu nelze obnovit bez
 tajného klíče instance aplikace. Věk je v pásmech, měření jen po měsících, z dotazníku
 jen volby a čísla (volný text se neexportuje).
 
@@ -159,11 +159,11 @@ u konkrétní osoby. Data slouží výzkumu, ne hodnocení jednotlivce.
 def build_export(organization, user=None) -> tuple[bytes, int]:
     """
     ZIP se čtyřmi CSV a README. Vrací (obsah, počet osob); pod minimum vyhodí ValueError.
-    S účtem jen sportovci v jeho rozsahu (README to uvede).
+    S účtem jen klienti v jeho rozsahu (README to uvede).
     """
     subjects = eligible_subjects(organization, user)
     if len(subjects) < MIN_SUBJECTS:
-        raise ValueError(f"Export se vydá až od {MIN_SUBJECTS} sportovců s platným souhlasem "
+        raise ValueError(f"Export se vydá až od {MIN_SUBJECTS} klientů s platným souhlasem "
                          f"s výzkumem i genetikou a ověřeným vzorkem (teď {len(subjects)}).")
     tables = {
         "sportovci.csv": subject_rows(subjects),
@@ -176,7 +176,7 @@ def build_export(organization, user=None) -> tuple[bytes, int]:
         text = README.format(org=organization.name, n=len(subjects),
                              date=timezone.localdate().strftime("%d.%m.%Y"))
         if user is not None and (scope := access.scope_text(user)):
-            text += f"\nRozsah: jen sportovci v rozsahu účtu, který export stáhl ({scope}).\n"
+            text += f"\nRozsah: jen klienti v rozsahu účtu, který export stáhl ({scope}).\n"
         archive.writestr("README.txt", text)
         for name, rows in tables.items():
             archive.writestr(name, _csv(rows))

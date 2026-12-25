@@ -58,13 +58,13 @@ KIND_LABELS = [
                                       "= každý ukazatel měřený oboustranně"),
     ("change", "Změna proti minulému / výchozímu měření",
      "rozdíl proti poslednímu dřívějšímu měření téhož ukazatele, nebo proti výchozímu "
-     "měření sportovce; bez MDC se o změně nic netvrdí"),
-    ("z", "Z-skóre vůči normě", "o kolik SD se hodnota liší od normy, která sportovci sedí"),
-    ("answer", "Odpověď v dotazníku", "odpověď sportovce v dotazníku dne (ranní připravenost, "
+     "měření klienta; bez MDC se o změně nic netvrdí"),
+    ("z", "Z-skóre vůči normě", "o kolik SD se hodnota liší od normy, která klientovi sedí"),
+    ("answer", "Odpověď v dotazníku", "odpověď klienta v dotazníku dne (ranní připravenost, "
                                       "RPE) proti prahu; „nevím“ nikdy nesedí"),
     ("readiness", "Semafor připravenosti", "počet signálů dne: odpovědi za prahem a klíčové "
                                            "ukazatele zhoršené nad MDC; 4 a víc = červená"),
-    ("genotype", "Genotyp (genetika)", "genotyp z poslední vydané genetické zprávy sportovce "
+    ("genotype", "Genotyp (genetika)", "genotyp z poslední vydané genetické zprávy klienta "
                                        "(jen s platným souhlasem); jen spolu s podmínkou "
                                        "z měření nebo dotazníku – pravidlo pak schvaluje i garant "
                                        "genetické oblasti"),
@@ -960,7 +960,7 @@ def _genotype_reason(rule, context) -> str:
 
     genotypes = context["genotypes"]
     if not genotypes:
-        return ("sportovec nemá platný souhlas s genetikou a vydanou genetickou zprávu – "
+        return ("klient nemá platný souhlas s genetikou a vydanou genetickou zprávu – "
                 "genotyp se nečte")
     for part in souvislosti.parts(rule.condition):
         code = part.get("genotype")
@@ -1002,7 +1002,7 @@ def why_not(rule, session, metrics: dict) -> str:
         return "odpověď podmínku nesplnila" + (f": {shown}" if shown else "")
     if ("change" in kinds and _against_baseline(rule.condition)
             and not context["baseline"]):
-        return ("sportovec nemá výchozí měření starší než tento den – změna proti němu "
+        return ("klient nemá výchozí měření starší než tento den – změna proti němu "
                 "se nepočítá")
     measured = {}
     window = getattr(rule, "window_days", 0) or 0
@@ -1032,7 +1032,7 @@ def why_not(rule, session, metrics: dict) -> str:
                       speed=entry["speed"], protocol=entry.get("protocol"), day=session.date,
                       norms=context["norms"], need="sd") is not None
             for entries in measured.values() for _, entry in entries):
-        return "na sportovce nesedí žádná norma ukazatele; naměřeno: " + "; ".join(values)
+        return "na klienta nesedí žádná norma ukazatele; naměřeno: " + "; ".join(values)
     return "hodnoty podmínku nesplnily: " + "; ".join(values)
 
 

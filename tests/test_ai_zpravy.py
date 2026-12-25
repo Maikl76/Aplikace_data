@@ -46,10 +46,10 @@ def test_varianta_urci_pokyny_nadpis_i_fakta(mereni, model):  # noqa: F811
     user, session = mereni
     model.reply = VERNY
     report = services.build_draft(session, user=user, audience=Audience.ATHLETE)
-    assert report.audience == "sportovec" and report.audience_for == "pro sportovce"
+    assert report.audience == "sportovec" and report.audience_for == "pro klienta"
     system = _system(model)
-    assert "Čtenář: sportovec" in system and "Používej výhradně čísla" in system
-    assert '"ctenar": "sportovec"' in model.requests[0]["body"]["messages"][1]["content"]
+    assert "Čtenář: klient" in system and "Používej výhradně čísla" in system
+    assert '"ctenar": "klient"' in model.requests[0]["body"]["messages"][1]["content"]
     # Nová verze drží variantu.
     report.status = Report.Status.RELEASED
     report.save()
@@ -216,4 +216,4 @@ def test_vytvoreni_zpravy_pro_vybraneho_ctenare(mereni):  # noqa: F811
     report = Report.objects.get()
     assert response.url == f"/zpravy/{report.pk}/" and report.audience == "sportovec"
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "pro sportovce" in page and "Další varianty" in page
+    assert "pro klienta" in page and "Další varianty" in page

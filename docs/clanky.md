@@ -63,13 +63,13 @@ testy `tests/test_clanky_nalezy.py`.
 |---|---|---|
 | **Nález** | metodik ho u článku nebo u výsledku použil | srovnání, posouzení změny, upozornění nebo doporučení u výsledku |
 | **Pravidlo** | pravidlo, ke kterému je článek připojený, u měření našlo nález | v citovaných zdrojích vždy |
-| **Téma** | článek se vztahuje k ukazateli nebo testu, který se u sportovce měřil | jen když na něj souhrn nebo komentář odkazuje číslem [n] |
-| **Poznatek** | z článku je schválený poznatek pro schopnost, kterou sport sportovce vyžaduje | jako věta v části *Co to znamená pro váš sport* (proč na schopnosti záleží, směr tréninku) – viz [naroky-sportu.md](naroky-sportu.md) |
+| **Téma** | článek se vztahuje k ukazateli nebo testu, který se u klienta měřil | jen když na něj souhrn nebo komentář odkazuje číslem [n] |
+| **Poznatek** | z článku je schválený poznatek pro schopnost, kterou sport klienta vyžaduje | jako věta v části *Co to znamená pro váš sport* (proč na schopnosti záleží, směr tréninku) – viz [naroky-sportu.md](naroky-sportu.md) |
 
 **Citované zdroje a čísla [n] má jen zpráva pro lékaře** nebo fyzioterapeuta.
-Ve zprávě pro sportovce a trenéra zdroje nejsou: model články dostane jako
+Ve zprávě pro klienta a trenéra zdroje nejsou: model články dostane jako
 podklad, ale neodkazuje na ně (a kdyby odkaz napsal, aplikace ho odstraní).
-Sportovec a trenér dostanou z literatury schválené poznatky jako věty.
+Klient a trenér dostanou z literatury schválené poznatky jako věty.
 
 U témat dostane model nejvýš 8 článků. Přednost mají ukazatele, které se
 proti minulému měření změnily víc než o chybu měření (MDC) nebo mají
@@ -89,7 +89,7 @@ Jen to, co ověřil člověk:
   článku; interní poznámka kurátora se modelu neposílá – bývá knihovnická),
 - **omezení** – malý vzorek, jiná populace, jen korelace…,
 - **úroveň evidence** a **populace studie** (sport, pohlaví, věk, úroveň, n),
-- zda populace **odpovídá sportovci** (pohlaví, věk v den testování),
+- zda populace **odpovídá klientovi** (pohlaví, věk v den testování),
 - **proč je článek u zprávy** (k nálezu, k ukazateli se změnou…).
 
 Abstrakt model nedostává – vykládal by si ho po svém. Čísla, která napíšete
@@ -108,8 +108,8 @@ výsledku se použil a kolik věcí čeká na rozhodnutí.
 - **Sport** – všechny sporty z katalogu pracoviště, v závorce počet článků;
   sport studie zaškrtnete u článku v části *Na kom se studie dělala*, sport
   mimo katalog se píše do pole *jiný sport*,
-- **Pro věk sportovce** a **Pohlaví** – studie, jejichž populace na takového
-  sportovce sedí (studie bez údaje se ukazují vždy),
+- **Pro věk klienta** a **Pohlaví** – studie, jejichž populace na takového
+  klienta sedí (studie bez údaje se ukazují vždy),
 - **Test**, **Ukazatel** – témata článku; nabídka je celý aktivní katalog
   pracoviště s počtem článků, téma zaškrtnete u článku v části *Kdy se
   článek použije*,
@@ -122,7 +122,7 @@ výsledku se použil a kolik věcí čeká na rozhodnutí.
 - **Řazení** – nejnovější studie, naposledy přidané, nejsilnější důkaz, název.
 
 Filtry jdou kombinovat se stavem (navrženo / zařazeno / zamítnuto); seznam
-se stránkuje po 30. Sport studie má i praktický účinek: sportovec ze
+se stránkuje po 30. Sport studie má i praktický účinek: klient ze
 stejného sportu dostane takový článek k tématu přednostně.
 
 ## Přidání článku
@@ -303,8 +303,8 @@ aplikace nenabídne vůbec.
 
 ### Pravidla a poznatky z článku
 
-**Pravidlo** dá ve zprávě nález a doporučení, když hodnota sportovce překročí
-hranici z článku. **Poznatek** je věta pro sportovce a trenéra – proč na
+**Pravidlo** dá ve zprávě nález a doporučení, když hodnota klienta překročí
+hranici z článku. **Poznatek** je věta pro klienta a trenéra – proč na
 schopnosti ve sportu záleží a jaký směr tréninku pomáhá. Hranici použijete rychleji přímo mezi
 nálezy (*Použít*); část **Pravidla a poznatky z článku** v Podrobnostech článku je pro návrhy, které
 AI připraví hromadně a které se schvalují zvlášť, a pro poznatky pro sport.

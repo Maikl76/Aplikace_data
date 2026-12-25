@@ -84,7 +84,7 @@ def daily_steps(user, today=None) -> list[dict]:
              button="Zadat nebo nahrát" if may_measure else "",
              count=len(without_values) or None),
         step(3, "Kontrola", not checks,
-             ("; ".join(checks) + ". Pokud je sportovec ještě v laboratoři, test zopakujte."
+             ("; ".join(checks) + ". Pokud je klient ještě v laboratoři, test zopakujte."
               if checks else "Nic k zopakování ani k doplnění."),
              url=reverse("session_detail", args=[issue_session.pk]) if issue_session
              else reverse("session_list"),
@@ -105,7 +105,7 @@ def daily_steps(user, today=None) -> list[dict]:
                   else reverse("report_list")),
              button="Zaznamenat předání", count=len(undelivered) or None),
         step(6, "Na řadě", not due,
-             (f"{len(due)} sportovců má termín dalšího měření do 30 dnů"
+             (f"{len(due)} klientů má termín dalšího měření do 30 dnů"
               + (f", {len(overdue)} už prošel" if overdue else "") + "." if due
               else "Nikdo nemá termín dalšího měření do 30 dnů."),
              url=reverse("subject_list") + "?na_rade=1", button="Kdo je na řadě",

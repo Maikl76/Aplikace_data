@@ -2,7 +2,7 @@
 Importní pipeline: soubor -> staging -> kontrola -> uložení.
 
 Import nikdy nezapisuje rovnou do provozních tabulek. Nejdřív se všechno
-rozparsuje do stagingu a označí příznaky ("neznámý sportovec", "mimo
+rozparsuje do stagingu a označí příznaky ("neznámý klient", "mimo
 věrohodný rozsah"), člověk to potvrdí, teprve pak se to uloží.
 
 Zdrojový soubor se archivuje a identifikuje otiskem obsahu – tentýž soubor
@@ -183,7 +183,7 @@ def _parse_into(batch, adapter, data: bytes, *, protocol=None) -> ImportBatch:
     return batch
 
 
-# Pořadí, ve kterém se sportovec páruje: od nejspolehlivějšího.
+# Pořadí, ve kterém se klient páruje: od nejspolehlivějšího.
 MATCH_ORDER = [
     (SubjectExternalId.System.VALD, "ID ve VALD"),
     (SubjectExternalId.System.DEVICE, "ID v přístroji"),
@@ -194,11 +194,11 @@ MATCH_ORDER = [
 
 def _match_subjects(organization, subjects_in_file: dict) -> dict:
     """
-    Najde sportovce z aplikace ke každé osobě v souboru.
+    Najde klienta z aplikace ke každé osobě v souboru.
 
     Vrací {subject_key: (Subject | None, jak se našel, upozornění)}. Shoda
     jen podle jména platí, jen když je jednoznačná – dva Novákové znamenají
-    raději nového sportovce ke kontrole než data u cizího člověka.
+    raději nového klienta ke kontrole než data u cizího člověka.
     """
     wanted = {(system, info["ids"][system])
               for info in subjects_in_file.values()
@@ -222,7 +222,7 @@ def _match_subjects(organization, subjects_in_file: dict) -> dict:
                 found, how = next(iter(candidates)), label
                 break
             if len(candidates) > 1:
-                warning = (f"Podle {label} odpovídá víc sportovcům "
+                warning = (f"Podle {label} odpovídá víc klientům "
                            f"({', '.join(sorted(s.code for s in candidates))}).")
         if found is None and key in legacy:
             found, how = legacy[key], "dřívější import"
@@ -260,7 +260,7 @@ def _stage_rows(batch, rows, *, protocol=None):
         row_protocol = protocols.get(row.protocol_code) or protocol
 
         # Příznaky se vyhodnocují nezávisle a vybere se ten nejzávažnější.
-        # Dřív to byla jedna větev if/elif a "nový sportovec" tím přebil
+        # Dřív to byla jedna větev if/elif a "nový klient" tím přebil
         # "mimo rozsah" – nesmyslná hodnota u nově zakládané osoby prošla
         # bez povšimnutí.
         problems: list[tuple[str, str]] = []
@@ -277,7 +277,7 @@ def _stage_rows(batch, rows, *, protocol=None):
                              "Test už je v aplikaci – při uložení se hodnoty aktualizují."))
         if subject is None:
             problems.append((StagedMeasurement.Flag.UNKNOWN_SUBJECT,
-                             "Sportovec zatím neexistuje – při uložení se založí nový."))
+                             "Klient zatím neexistuje – při uložení se založí nový."))
 
         flag = problems[0][0] if problems else StagedMeasurement.Flag.OK
         message = " ".join(text for _, text in problems)
@@ -397,7 +397,7 @@ def summarize(batch) -> dict:
 
 def scope_problem(batch, user) -> str:
     """
-    Účet s rozsahem po sportech nesmí importem uložit sportovce mimo rozsah
+    Účet s rozsahem po sportech nesmí importem uložit klienta mimo rozsah
     ani založit nového (nový by neměl sport a vypadl by z každého rozsahu).
     Vrací větu pro uživatele, nebo prázdný řetězec.
     """
@@ -415,22 +415,22 @@ def scope_problem(batch, user) -> str:
         return ""
     parts = []
     if outside:
-        parts.append(f"{len(outside)} sportovců mimo váš rozsah sportů")
+        parts.append(f"{len(outside)} klientů mimo váš rozsah sportů")
     if new_keys:
-        parts.append(f"{len(new_keys)} nových sportovců, které účet s omezeným rozsahem nezakládá")
-    return ("Import nejde uložit: " + " a ".join(parts) + ". V náhledu je přiřaďte ke sportovcům "
+        parts.append(f"{len(new_keys)} nových klientů, které účet s omezeným rozsahem nezakládá")
+    return ("Import nejde uložit: " + " a ".join(parts) + ". V náhledu je přiřaďte ke klientům "
             "ve svém rozsahu, nebo import předejte kolegovi s přístupem ke všem sportům.")
 
 
 def assignment_choices(batch, user) -> list[dict]:
     """
-    Sportovci ze souboru a koho jim lze v náhledu přiřadit.
+    Klienti ze souboru a koho jim lze v náhledu přiřadit.
 
     Nabízí se hlavně ten, kdo má ve dnech ze souboru naplánované testování
-    (Týmové testování, schválená objednávka) – tak se export spáruje i se
-    sportovcem, kterého VALD zná pod jinak napsaným jménem. Import spuštěný
-    z testovacího dne předvybere jeho sportovce, pokud je to jednoznačné;
-    import spuštěný z Týmového testování nabídne sportovce skupiny.
+    (Týmové testování, schválená objednávka) – tak se export spáruje i s
+    klientem, kterého VALD zná pod jinak napsaným jménem. Import spuštěný
+    z testovacího dne předvybere jeho klienta, pokud je to jednoznačné;
+    import spuštěný z Týmového testování nabídne klienty skupiny.
     """
     from apps.subjects.search import names_for
 
@@ -451,7 +451,7 @@ def assignment_choices(batch, user) -> list[dict]:
                    .select_related("subject"))
     target_subject = Subject.objects.filter(organization=batch.organization,
                                             pk=target.get("subject")).first()
-    # skupina z Týmového testování: její sportovci jsou v nabídce hned za naplánovanými
+    # skupina z Týmového testování: její klienti jsou v nabídce hned za naplánovanými
     group = list(Subject.objects.filter(organization=batch.organization,
                                         pk__in=target.get("subjects") or []))
     pool = {s.subject for s in planned} | ({target_subject} if target_subject else set())
@@ -505,7 +505,7 @@ def _tokens(name) -> frozenset:
     return frozenset(normalize_name(name or "").split())
 
 
-SKIP = "preskocit"   # volba v náhledu: tohoto sportovce ze souboru neimportovat
+SKIP = "preskocit"   # volba v náhledu: tohoto klienta ze souboru neimportovat
 
 
 def skipped_keys(batch) -> set[str]:
@@ -513,7 +513,7 @@ def skipped_keys(batch) -> set[str]:
 
 
 def set_skipped(batch, keys) -> None:
-    """Zapamatuje, kteří sportovci ze souboru se při uložení přeskočí."""
+    """Zapamatuje, kteří klienti ze souboru se při uložení přeskočí."""
     summary = dict(batch.summary or {})
     if set(keys) != set(summary.get("preskocit") or []):
         summary["preskocit"] = sorted(keys)
@@ -523,8 +523,8 @@ def set_skipped(batch, keys) -> None:
 
 def apply_assignments(batch, assignments: dict, user) -> int:
     """
-    Ruční přiřazení z náhledu: {klíč ze souboru: pk sportovce | None = nový
-    | SKIP = neimportovat}. Přeskočený sportovec se při uložení vynechá
+    Ruční přiřazení z náhledu: {klíč ze souboru: pk klienta | None = nový
+    | SKIP = neimportovat}. Přeskočený klient se při uložení vynechá
     i s hodnotami; soubor jde kdykoli nahrát znovu.
     """
     changed = 0
@@ -545,7 +545,7 @@ def apply_assignments(batch, assignments: dict, user) -> int:
 
 
 def restrict_to_subject(batch, subject_id) -> set[str]:
-    """„Načíst jen tohoto sportovce“: klíče všech ostatních ze souboru, které se přeskočí."""
+    """„Načíst jen tohoto klienta“: klíče všech ostatních ze souboru, které se přeskočí."""
     keys = set(batch.staged.values_list("subject_key", flat=True).distinct())
     mine = set(batch.staged.filter(subject_id=subject_id)
                .values_list("subject_key", flat=True).distinct())
@@ -607,7 +607,7 @@ def commit_batch(batch, *, user, default_date=None, skip_out_of_range=False) -> 
     result["preskoceni_sportovci"] = len({r.subject_key for r in rows if r.subject_key in skipped})
     rows = [r for r in rows if r.subject_key not in skipped]
 
-    # 1) sportovci – existující doplnit o nové identifikátory, chybějící založit
+    # 1) klienti – existující doplnit o nové identifikátory, chybějící založit
     subjects: dict[str, Subject] = {}
     for row in rows:
         if row.subject_key in subjects:
@@ -777,7 +777,7 @@ def _mark_primary_runs(pairs: set[tuple]):
 
 
 def _learn_ids(subject, ids: dict):
-    """Zapamatuje si, jak sportovce zná zdroj – příště ho pozná sám."""
+    """Zapamatuje si, jak klienta zná zdroj – příště ho pozná sám."""
     for system, value in ids.items():
         if value and system in SubjectExternalId.System.values:
             SubjectExternalId.objects.get_or_create(subject=subject, system=system,
@@ -785,7 +785,7 @@ def _learn_ids(subject, ids: dict):
 
 
 def _fill_birth_date(subject, attrs: dict):
-    """Dřív založený sportovec bez data narození ho dostane z exportu, který ho má."""
+    """Dřív založený klient bez data narození ho dostane z exportu, který ho má."""
     from datetime import date
 
     from django.conf import settings
@@ -800,7 +800,7 @@ def _fill_birth_date(subject, attrs: dict):
 
 def _create_subject(batch, row, info: dict, legacy_attrs: dict, result: dict) -> Subject:
     """
-    Nový sportovec dostane pseudonymní kód. Jméno se uloží jen do šifrované
+    Nový klient dostane pseudonymní kód. Jméno se uloží jen do šifrované
     identity (a jen když je nastavený šifrovací klíč); provozní tabulky
     nesou jen kód.
     """

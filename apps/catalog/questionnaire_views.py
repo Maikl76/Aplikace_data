@@ -1,7 +1,7 @@
 """
 Dotazníky v aplikaci místo administrace: přehled s kroky (co chybí),
-dotazník (název, pokyn pro sportovce, aktivní, pořadí otázek a náhled,
-jak ho sportovec uvidí) a otázka (znění, druh odpovědi, možnosti nebo
+dotazník (název, pokyn pro klienta, aktivní, pořadí otázek a náhled,
+jak ho klient uvidí) a otázka (znění, druh odpovědi, možnosti nebo
 škála s popisky, povinnost a stavy „nevím“ / „netýká se“).
 
 Kódy dotazníků a otázek jsou klíče, přes které se k nim dostávají odpovědi
@@ -31,7 +31,7 @@ KIND_HELP = [
     (Kind.SCALE, "Škála", "celá čísla od–do, body mohou mít popisky (RPE: 0 klid … 10 maximální)"),
     (Kind.NUMBER, "Číslo", "volná hodnota, případně s jednotkou (hodin týdně, kg)"),
     (Kind.YESNO, "Ano / ne", "dvě odpovědi; „nevím“ a „netýká se“ se nabízejí zvlášť"),
-    (Kind.CHOICE, "Jedna možnost", "sportovec vybere jednu z nabídky"),
+    (Kind.CHOICE, "Jedna možnost", "klient vybere jednu z nabídky"),
     (Kind.MULTI, "Více možností", "může zaškrtnout víc najednou"),
     (Kind.TEXT, "Text", "volná odpověď"),
 ]
@@ -53,12 +53,12 @@ def _code(text: str, length: int = 64) -> str:
 def where_used(questionnaire) -> str:
     """Kde se dotazník v aplikaci nabízí – ať je jasné, k čemu který je."""
     if questionnaire.code == questionnaires.RPE:
-        return "po každém testu v testovacím dni (zapíše operátor, nebo sportovec přes QR kód)"
+        return "po každém testu v testovacím dni (zapíše operátor, nebo klient přes QR kód)"
     if questionnaire.code in questionnaires.STANDALONE:
-        return "u sportovce v Genetice, před genetickou zprávou (laboratoř i portál)"
+        return "u klienta v Genetice, před genetickou zprávou (laboratoř i portál)"
     if not questionnaire.is_active:
         return "vypnutý – nikde se nenabízí"
-    return "v testovacím dni pod Další dotazníky (operátor, nebo sportovec přes QR kód)"
+    return "v testovacím dni pod Další dotazníky (operátor, nebo klient přes QR kód)"
 
 
 # --- přehled ---------------------------------------------------------------------------------
@@ -78,7 +78,7 @@ def questionnaire_list(request):
 # --- dotazník --------------------------------------------------------------------------------
 
 def _questionnaire(user, pk):
-    if entrance.is_outer():                # vyplnění jsou data sportovců – jen v laboratoři
+    if entrance.is_outer():                # vyplnění jsou data klientů – jen v laboratoři
         questionnaire = get_object_or_404(Questionnaire.objects.filter(_shared(user)), pk=pk)
         questionnaire.vyplneni = None
         return questionnaire
@@ -91,7 +91,7 @@ def _questionnaire(user, pk):
 
 def _questions(questionnaire) -> list:
     rows = questionnaire.questions.annotate(scenaru=Count("gene_scenarios", distinct=True))
-    if not entrance.is_outer():            # odpovědi jsou data sportovců – jen v laboratoři
+    if not entrance.is_outer():            # odpovědi jsou data klientů – jen v laboratoři
         rows = rows.annotate(odpovedi=Count("answers", distinct=True))
     rows = list(rows.order_by("order", "pk"))
     for q in rows:

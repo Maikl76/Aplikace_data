@@ -7,8 +7,8 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Normy{% if sport %} – {{ sport.name }}{% endif %}</h1>
-    <p class="text-sm text-muted mt-1 max-w-3xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (z-skóre – o kolik SD se sportovec liší) a percentily (postavení, např. P50–P75).
-      Norma platí jen tam, kde sedí její kritéria – sport nebo zaměření, pohlaví, věk, úroveň, strana, režim, rychlost, test; pro sportovce platí nejkonkrétnější platná norma.
+    <p class="text-sm text-muted mt-1 max-w-3xl">Referenční hodnoty, proti kterým zpráva staví výsledek: průměr ± SD (z-skóre – o kolik SD se klient liší) a percentily (postavení, např. P50–P75).
+      Norma platí jen tam, kde sedí její kritéria – sport nebo zaměření, pohlaví, věk, úroveň, strana, režim, rychlost, test; pro klienta platí nejkonkrétnější platná norma.
       Pro jednu skupinu platí vždy jen jedna norma, další jsou návrhy. Každá norma má zdroj.</p>
   </div>
   {% if can_edit %}<a href="{% url 'norm_new' %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="btn btn-primary">{% icon "plus" %}Nová norma</a>{% endif %}

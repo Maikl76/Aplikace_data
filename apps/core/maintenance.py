@@ -15,7 +15,7 @@ první otevření Přehledu v daný den (MAINTENANCE_IN_WEB). Co a kdy
 proběhlo, je u pracoviště (maintenance_at, maintenance_log) a vidí to
 Nastavení → Provoz a zálohy i krok ve Stavu pracoviště.
 
-E-mail správci nikdy nenese jména ani výsledky sportovců – jen počty.
+E-mail správci nikdy nenese jména ani výsledky klientů – jen počty.
 """
 
 import logging
@@ -253,12 +253,12 @@ def status(organization, *, today=None) -> dict:
     week_text = (f"{week['sessions']} {plural(week['sessions'], 'testovací den', 'testovací dny', 'testovacích dnů')} "
                  f"({week['measured']} s hodnotami), "
                  f"{week['released']} {plural(week['released'], 'vydaná zpráva', 'vydané zprávy', 'vydaných zpráv')}, "
-                 f"{week['subjects']} {plural(week['subjects'], 'nový sportovec', 'noví sportovci', 'nových sportovců')}, "
+                 f"{week['subjects']} {plural(week['subjects'], 'nový klient', 'noví klienti', 'nových klientů')}, "
                  f"{week['imports']} {plural(week['imports'], 'uložený import', 'uložené importy', 'uložených importů')}")
     waiting_text = (f"{waiting['drafts']} {plural(waiting['drafts'], 'koncept zprávy', 'koncepty zpráv', 'konceptů zpráv')}, "
                     f"{waiting['imports']} {plural(waiting['imports'], 'import', 'importy', 'importů')} na kontrolu, "
                     f"{waiting['remarks']} {plural(waiting['remarks'], 'připomínka', 'připomínky', 'připomínek')} kolegů, "
-                    f"{waiting['due']} {plural(waiting['due'], 'sportovec', 'sportovci', 'sportovců')} na řadě "
+                    f"{waiting['due']} {plural(waiting['due'], 'klient', 'klienti', 'klientů')} na řadě "
                     "k dalšímu měření")
     return {
         "today": today, "since": since, "sqlite": sqlite,
@@ -351,7 +351,7 @@ def status_message(organization, info: dict, *, base_url: str = "") -> tuple[str
     base = (base_url or settings.PUBLIC_BASE_URL or "").rstrip("/")
     lines += ["", "Podrobnosti: " + (base + reverse("operations") if base
                                      else "Nastavení → Provoz a zálohy v aplikaci")]
-    lines.append("Tento e-mail neobsahuje jména ani výsledky sportovců.")
+    lines.append("Tento e-mail neobsahuje jména ani výsledky klientů.")
     return f"Stav pracoviště {organization.name} – týden do {info['today']:%d.%m.%Y}", "\n".join(lines)
 
 

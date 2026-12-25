@@ -92,7 +92,7 @@
         <button type="submit" name="akce" value="schvalit" class="btn btn-primary w-full">{% icon "check" %}Schválit a založit testování</button>
         <button type="submit" name="akce" value="zamitnout" class="btn w-full"
                 onclick="return confirm('Opravdu zamítnout? Termín se uvolní.')">Zamítnout</button>
-        <p class="text-xs text-muted">Schválením se najdou nebo založí sportovci (jméno šifrovaně), uloží souhlasy a na termín se založí testovací dny s objednanými testy.</p>
+        <p class="text-xs text-muted">Schválením se najdou nebo založí klienti (jméno šifrovaně), uloží souhlasy a na termín se založí testovací dny s objednanými testy.</p>
       </form>
     {% elif booking.decision_note %}
       <section class="card p-4 text-sm"><h2 class="card-title mb-1">Zpráva klientovi</h2><p class="whitespace-pre-line text-2">{{ booking.decision_note }}</p></section>

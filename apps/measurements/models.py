@@ -49,7 +49,7 @@ class TestSession(OrgScopedModel):
         RETURN = "rtp", "Návrat po zranění"
         UNKNOWN = "", "Neuvedeno"
 
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.PROTECT, related_name="sessions")
     date = models.DateField("datum", db_index=True)
     location = models.CharField("místo", max_length=120, blank=True)
@@ -66,7 +66,7 @@ class TestSession(OrgScopedModel):
     note = models.TextField("poznámka", blank=True)
     # Podle které baterie byl den založen (Individuální i Týmové testování).
     # Řídí pořadí testů při zadávání a v režimu u přístroje; prázdné = baterie
-    # sportu a kategorie sportovce.
+    # sportu a kategorie klienta.
     battery = models.ForeignKey("catalog.TestBattery", verbose_name="baterie testů",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="sessions")
@@ -84,12 +84,12 @@ class TestSession(OrgScopedModel):
         verbose_name_plural = "testovací dny"
         ordering = ["-date"]
         indexes = [models.Index(fields=["subject", "-date"])]
-        # Jeden sportovec má v jeden den jeden testovací den. Druhý by rozdělil
+        # Jeden klient má v jeden den jeden testovací den. Druhý by rozdělil
         # měření do dvou zpráv a shodil zakládání dne ze skupiny.
         constraints = [
             models.UniqueConstraint(
                 fields=["subject", "date"], name="uniq_session_per_day",
-                violation_error_message="Tento sportovec už má v ten den testovací den – "
+                violation_error_message="Tento klient už má v ten den testovací den – "
                                         "testy přidejte do něj."),
         ]
 
@@ -271,15 +271,15 @@ class RawFile(TimeStampedModel):
 class QuestionnaireResponse(TimeStampedModel):
     """
     Vyplněný dotazník. Buď k testovacímu dni (RPE, případně po konkrétním
-    testu), nebo samostatně ke sportovci (dotazník ke genetickému vyšetření).
-    Vyplnit ho může operátor, nebo sportovec sám (QR kód, portál).
+    testu), nebo samostatně ke klientovi (dotazník ke genetickému vyšetření).
+    Vyplnit ho může operátor, nebo klient sám (QR kód, portál).
     """
 
     class Source(models.TextChoices):
         OPERATOR = "operator", "Zadal operátor"
-        SUBJECT = "sportovec", "Vyplnil sportovec"
+        SUBJECT = "sportovec", "Vyplnil klient"
 
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.CASCADE, related_name="questionnaire_responses")
     session = models.ForeignKey(TestSession, verbose_name="testovací den",
                                 on_delete=models.CASCADE, related_name="responses",

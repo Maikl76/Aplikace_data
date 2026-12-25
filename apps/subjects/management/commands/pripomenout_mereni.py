@@ -2,7 +2,7 @@
 Připomínky dalšího měření z příkazové řádky: pro plánovanou úlohu
 (PythonAnywhere, Plánovač úloh ve Windows) nebo při startu spustit.bat.
 Totéž dělá Přehled jednou denně sám; příkaz se hodí tam, kde Přehled
-nikdo neotvírá. Připomínka témuž sportovci odejde nejdřív po 30 dnech,
+nikdo neotvírá. Připomínka témuž klientovi odejde nejdřív po 30 dnech,
 takže opakované spuštění nic nerozešle dvakrát.
 """
 
@@ -15,7 +15,7 @@ from apps.subjects.models import Subject
 
 
 class Command(BaseCommand):
-    help = "Rozešle e-mailem připomínky dalšího měření sportovcům, kterým se blíží termín."
+    help = "Rozešle e-mailem připomínky dalšího měření klientům, kterým se blíží termín."
 
     def add_arguments(self, parser):
         parser.add_argument("--dny", type=int, default=retest.REMIND_DAYS_BEFORE,
@@ -37,7 +37,7 @@ class Command(BaseCommand):
                 plans = [p for p in retest.plans_for(
                     Subject.objects.filter(organization=org, is_active=True))
                     if p.is_due and p.days_left <= options["dny"]]
-                self.stdout.write(f"{org.short_name}: {len(plans)} sportovců na řadě")
+                self.stdout.write(f"{org.short_name}: {len(plans)} klientů na řadě")
                 for plan in plans:
                     addresses = retest.recipients(plan.subject)
                     self.stdout.write(f"  {plan.subject.code}: {plan.badge()[1]}, "

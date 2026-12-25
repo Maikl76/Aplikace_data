@@ -66,7 +66,7 @@ NEED_PERCENTILES = "percentily"  # percentily: postavení „mezi P50 a P75“
 
 class NormIndex:
     """
-    Platné normy načtené jedním dotazem pro celou zprávu nebo kartu sportovce.
+    Platné normy načtené jedním dotazem pro celou zprávu nebo kartu klienta.
 
     Hledání normy běželo pro každý řádek tabulky zvlášť – u zprávy přes
     sto dotazů. Tady se načtou jednou a dál se jen vybírá v paměti.
@@ -74,7 +74,7 @@ class NormIndex:
 
     ``own_data`` = pracoviště, jehož vlastní data (interní reference) rozhodují
     o postavení dřív než norma (docs/postaveni.md) – jen ve zprávě a v laboratoři,
-    nikdy na vnějším vchodu (čte měření sportovců). ``own_metrics`` = jen tyto ukazatele
+    nikdy na vnějším vchodu (čte měření klientů). ``own_metrics`` = jen tyto ukazatele
     (ukázka jednoho výsledku nečte měření všech).
     """
 
@@ -89,7 +89,7 @@ class NormIndex:
         self._mass: dict = {}
 
     def mass_on(self, subject, day):
-        """Hmotnost sportovce v den měření (jednou na sportovce a den)."""
+        """Hmotnost klienta v den měření (jednou na klienta a den)."""
         key = (getattr(subject, "pk", None), day)
         if key not in self._mass:
             self._mass[key] = body_mass_on(subject, day)
@@ -111,7 +111,7 @@ class NormIndex:
 
     @property
     def thresholds(self):
-        """MDC a SWC pro skupiny sportovců – načtou se, až je někdo potřebuje."""
+        """MDC a SWC pro skupiny klientů – načtou se, až je někdo potřebuje."""
         if self._thresholds is None:
             from apps.catalog.thresholds import ThresholdIndex
 
@@ -124,8 +124,8 @@ UNSET = object()
 
 def body_mass_on(subject, day):
     """
-    Hmotnost sportovce v den měření – hodnota dne ukazatele tělesná hmotnost (body_mass)
-    z platných pokusů toho dne; None, když se ten den nevážil (nebo sportovec není uložený).
+    Hmotnost klienta v den měření – hodnota dne ukazatele tělesná hmotnost (body_mass)
+    z platných pokusů toho dne; None, když se ten den nevážil (nebo klient není uložený).
     """
     from django.utils import timezone
 
@@ -156,22 +156,22 @@ def _usable(norm, need) -> bool:
 def find_norm(metric, subject, *, side="", mode="", speed=None, protocol=None, day=None,
               norms=None, need=None, mass=UNSET, lab=None):
     """
-    Nejkonkrétnější platná norma, která na sportovce a měření sedí (věk v den
+    Nejkonkrétnější platná norma, která na klienta a měření sedí (věk v den
     ``day``, jinak dnes) a má hodnoty pro daný účel: ``need="sd"`` průměr ± SD
     (z-skóre, pásmo v grafu, pravidla), ``need="percentily"`` percentily
     (postavení), bez ``need`` jakékoli použitelné hodnoty. Norma bez hodnot
     pro daný účel tak nezastíní obecnější normu, která je má.
 
     Norma s vyplněným kritériem platí jen tam, kde kritérium sedí: norma
-    pro mezinárodní úroveň se nepoužije na rekreačního sportovce (ani na
-    sportovce bez vyplněné úrovně), norma pro levou stranu ne na pravou
-    a norma pro juniory ne na sportovce, jehož věk neznáme. Prázdné
+    pro mezinárodní úroveň se nepoužije na rekreační úroveň (ani na
+    klienta bez vyplněné úrovně), norma pro levou stranu ne na pravou
+    a norma pro juniory ne na klienta, jehož věk neznáme. Prázdné
     kritérium = norma platí obecně. Ze stejně konkrétních platí novější
     (models.GroupScope – stejně jako u MDC a SWC).
 
-    Podmínka hmotnosti (Norm.mass_min/mass_max) se porovná s hmotností sportovce
+    Podmínka hmotnosti (Norm.mass_min/mass_max) se porovná s hmotností klienta
     v den měření – zjistí se, až když ji některá norma potřebuje; ``mass`` ji může
-    zadat přímo (smyšlený sportovec ve Zkoušce na hodnotě).
+    zadat přímo (smyšlený klient ve Zkoušce na hodnotě).
 
     ``lab``: None = kterákoli norma, False = jen z literatury, True = jen vlastní hodnoty
     laboratoře (Norm.lab_value) – zpráva ukazuje obojí vedle sebe.

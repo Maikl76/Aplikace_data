@@ -2,7 +2,7 @@
 Podklady pro MDC a normy z celého textu článku.
 
 - při zpracování článku AI vypíše čísla spolehlivosti měření (ICC, SEM, MDC, TE, CV,
-  SWC, SD) a průměry skupin sportovců (± SD), vždy s doslovnou větou; aplikace ověří,
+  SWC, SD) a průměry skupin klientů (± SD), vždy s doslovnou větou; aplikace ověří,
   že věta v textu stojí a čísla v ní;
 - stránka článku je ukáže a řekne, kde z nich vzniknou návrhy;
 - návrh MDC a normy z literatury je dostane spolu s abstraktem (články knihovny

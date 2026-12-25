@@ -36,7 +36,7 @@ def import_list_steps(user, batches, watched=None) -> list[dict]:
              button="Zkontrolovat", count=len(parsed) or None),
         step(4, "Výsledky v testovacích dnech", bool(committed),
              (f"Poslední uložený import {committed[0].created_at:%d.%m.%Y}; hodnoty jsou "
-              "v testovacích dnech sportovců." if committed else "Po uložení importu."),
+              "v testovacích dnech klientů." if committed else "Po uložení importu."),
              url=reverse("session_list"), button="Přehled testování", optional=True),
         step(5, "Sledovaná složka", bool(watched and watched["running"]),
              _watch_text(watched), url="#slozka", button="Sledovaná složka", optional=True,
@@ -67,9 +67,9 @@ def import_detail_steps(batch, sportovci, problems) -> list[dict]:
         step(1, "Nahráno", True, f"Soubor načten {batch.created_at:%d.%m.%Y %H:%M}; nic se "
                                   "ještě nezapsalo." if not committed else
              f"Soubor načten {batch.created_at:%d.%m.%Y}.", url="#nahled"),
-        step(2, "Sportovci rozpoznáni", not unmatched,
+        step(2, "Klienti rozpoznáni", not unmatched,
              (f"{len(unmatched)} nepoznaných – vyberte, komu výsledky patří; příště je aplikace "
-              "pozná sama." if unmatched else "Všichni sportovci ze souboru jsou přiřazení."),
+              "pozná sama." if unmatched else "Všichni klienti ze souboru jsou přiřazení."),
              url="#sportovci", button="Přiřadit" if unmatched and not committed else "",
              count=len(unmatched) or None),
         step(3, "Vyžaduje pozornost", not problems,
@@ -82,7 +82,7 @@ def import_detail_steps(batch, sportovci, problems) -> list[dict]:
               "Zapíše hodnoty do testovacích dnů; opakovaný import nic nezdvojí."),
              url="#ulozit", button="" if committed else "Uložit"),
         step(5, "Kam se zapsalo", committed,
-             ("Hodnoty jsou v testovacích dnech sportovců; zprávy vytvoříte tam." if committed
+             ("Hodnoty jsou v testovacích dnech klientů; zprávy vytvoříte tam." if committed
               else "Po uložení."),
              url=reverse("session_list"), button="Testovací dny" if committed else "",
              optional=True),

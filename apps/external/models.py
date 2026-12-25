@@ -8,7 +8,7 @@ dokumentace. FTVS nikdy nedrží zdravotnická data – žádné diagnózy,
 Tahle tabulka je jediná výjimka a záměrně minimální: neukládá NÁLEZ,
 jen PROVOZNÍ DŮSLEDEK (je / není omezení zátěže a nepovinně kde – např.
 levé koleno, aby ho laboratoř viděla na postavě). To stačí jako pojistka,
-aby aplikace nedoporučila plyometrii sportovci s omezením, a přitom
+aby aplikace nedoporučila plyometrii klientovi s omezením, a přitom
 o zdravotním stavu neví nic.
 """
 
@@ -40,7 +40,7 @@ class ExternalExam(TimeStampedModel):
         RIGHT = "R", "pravá"
         BOTH = "B", "obě strany"
 
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.CASCADE, related_name="external_exams")
     exam_type = models.CharField("typ vyšetření", max_length=12, choices=ExamType.choices)
     date = models.DateField("datum")
@@ -94,7 +94,7 @@ class ExternalExam(TimeStampedModel):
 
         Rozhoduje nejnovější vyšetření, které o omezení něco říká („Neuvedeno“
         se přeskočí). Novější „Bez omezení“ tak zruší starší omezení – lékař
-        sportovce uvolnil a aplikace nesmí dál tvrdit opak.
+        klienta uvolnil a aplikace nesmí dál tvrdit opak.
         """
         latest = (cls.objects.filter(subject=subject)
                   .exclude(load_restriction=cls.Restriction.UNKNOWN)

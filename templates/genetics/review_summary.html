@@ -37,7 +37,7 @@
 
 <div class="grid lg:grid-cols-2 gap-4">
   <section class="card p-4">
-    <h2 class="card-title mb-2">Jak to uvidí sportovec</h2>
+    <h2 class="card-title mb-2">Jak to uvidí klient</h2>
     {% for g in genotypes %}
       <div class="mb-3"><span class="badge badge-accent">{{ g.label }}</span><p class="text-sm mt-1 whitespace-pre-line">{{ g.text.client_text|default:"— text chybí —" }}</p></div>
     {% endfor %}

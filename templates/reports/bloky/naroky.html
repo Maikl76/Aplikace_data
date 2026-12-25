@@ -38,7 +38,7 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="vysvetlivka">Schopnosti a jejich důležitost určují nároky {% if p.is_sport %}sportu{% else %}zaměření{% endif %}, které stanovila laboratoř. Postavení se bere proti cílovému pásmu, jinak proti normě pro skupinu sportovce nebo proti sportovcům pracoviště (prostřední polovina skupiny = na úrovni).</p>
+    <p class="vysvetlivka">Schopnosti a jejich důležitost určují nároky {% if p.is_sport %}sportu{% else %}zaměření{% endif %}, které stanovila laboratoř. Postavení se bere proti cílovému pásmu, jinak proti normě pro skupinu klienta nebo proti klientům pracoviště (prostřední polovina skupiny = na úrovni).</p>
   {% endif %}
   {% if p.sources %}
     <p class="vysvetlivka"><strong>Podklady pro důležitost schopností a směr tréninku:</strong> {{ p.sources|join:"; " }}.</p>

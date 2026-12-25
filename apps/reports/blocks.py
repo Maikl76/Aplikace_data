@@ -146,7 +146,7 @@ def register(block: BlockType) -> BlockType:
 
 register(BlockType(
     "hlavicka", "Hlavička", "Přehled",
-    "Číslo zprávy, sportovec, sport, věk v den měření, datum a podmínky dne.",
+    "Číslo zprávy, klient, sport, věk v den měření, datum a podmínky dne.",
     _t("hlavicka"), numbered=False, mandatory=ALWAYS, fixed="prvni",
     options=(Option("podminky", "Podmínky dne (fáze sezóny, únava, prostředí, dotazníky)"),)))
 register(BlockType(
@@ -160,7 +160,7 @@ register(BlockType(
     _t("souhrn"), kinds=ALL))
 register(BlockType(
     "naroky", "Co to znamená pro váš sport", "Přehled",
-    "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu sportovce "
+    "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu klienta "
     "(Metodika testování → Další nastavení → Nároky sportu). Bez platných nároků sportu se část neukáže.",
     _t("naroky"), mandatory=WITH_REASON, new=True,
     options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),)))
@@ -207,7 +207,7 @@ register(BlockType(
     "souvislosti", "Souvislosti mezi metodikami", "Hodnocení",
     "Nálezy pravidel, která spojují výsledky různých metodik (spiroergometrie, síla, "
     "dotazník, genotyp): co se sešlo, co z toho plyne, další krok a zdroje. Souvislost "
-    "s genetikou jen pro čtenáře, který smí genetiku (sportovec, lékař se souhlasem).",
+    "s genetikou jen pro čtenáře, který smí genetiku (klient, lékař se souhlasem).",
     _t("souvislosti"), mandatory=WITH_REASON))
 register(BlockType(
     "doporuceni", "Doporučení", "Hodnocení",
@@ -216,7 +216,7 @@ register(BlockType(
     options=(Option("minula", "Plnění doporučení z minulé zprávy"),)))
 register(BlockType(
     "genetika", "Souvislost s genetickým vyšetřením", "Kontext",
-    "Jen když má sportovec vydanou genetickou zprávu, souhlas a čtenář smí genetiku vidět.",
+    "Jen když má klient vydanou genetickou zprávu, souhlas a čtenář smí genetiku vidět.",
     _t("genetika")))
 register(BlockType(
     "citace", "Citované zdroje", "Kontext",
@@ -237,7 +237,7 @@ register(BlockType(
     _t("hlavni_zpravy"), kinds=ALL, numbered=False, new=True,
     options=(Option("pocet", "Kolik zpráv", kind="int", default=3, min=1, max=5),)))
 register(BlockType(
-    "profil", "Profil sportovce", "Přehled",
+    "profil", "Profil klienta", "Přehled",
     "Paprskový graf klíčových ukazatelů v percentilech normy nebo skupiny – silné a slabé "
     "stránky na jeden pohled (vně = lepší).",
     _t("profil"), new=True,
@@ -258,8 +258,8 @@ register(BlockType(
              Option("pocet_dnu", "Kolik posledních dnů", kind="int", default=6, min=2, max=12))))
 register(BlockType(
     "skupina", "Postavení ve skupině", "Hodnocení",
-    "Kde sportovec leží ve své skupině (interní reference): prostřední polovina skupiny, "
-    "medián a počet – nikdy jednotliví sportovci.",
+    "Kde klient leží ve své skupině (interní reference): prostřední polovina skupiny, "
+    "medián a počet – nikdy jednotliví klienti.",
     _t("skupina"), new=True, options=(_caption(),)))
 register(BlockType(
     "akcni_plan", "Akční plán", "Hodnocení",
@@ -272,11 +272,11 @@ register(BlockType(
              Option("minula", "Plnění minulých doporučení", default=False))))
 register(BlockType(
     "jak_test_probiha", "Jak testy probíhají", "Kontext",
-    "Co sportovec při testech dne dělá – věty z Popisů pro klienta.",
+    "Co klient při testech dne dělá – věty z Popisů pro klienta.",
     _t("jak_test_probiha"), new=True))
 register(BlockType(
     "qr", "Živá verze (QR kód)", "Kontext",
-    "QR kód a adresa živé verze zprávy v portálu (grafy na dotek) – zpráva pro sportovce "
+    "QR kód a adresa živé verze zprávy v portálu (grafy na dotek) – zpráva pro klienta "
     "a trenéra, s veřejnou adresou aplikace.",
     _t("qr"), numbered=False, new=True))
 register(BlockType(
@@ -309,7 +309,7 @@ register(BlockType(
 
 register(BlockType(
     "obdobi_hlavicka", "Hlavička", "Přehled",
-    "Číslo zprávy, sportovec, sport, věk na konci období, období, dny měření a testy.",
+    "Číslo zprávy, klient, sport, věk na konci období, období, dny měření a testy.",
     _t("obdobi_hlavicka"), kinds=(PERIOD,), numbered=False, mandatory=ALWAYS, fixed="prvni"))
 register(BlockType(
     "obdobi_prehled", "Klíčové ukazatele za období", "Výsledky",
@@ -329,7 +329,7 @@ register(BlockType(
              _caption(above=True))))
 register(BlockType(
     "obdobi_cile", "Cíle", "Vývoj",
-    "Cíle sportovce: cílová hodnota, aktuálně, kolik zbývá a posouzení.",
+    "Cíle klienta: cílová hodnota, aktuálně, kolik zbývá a posouzení.",
     _t("obdobi_cile"), kinds=(PERIOD,)))
 register(BlockType(
     "obdobi_doporuceni", "Doporučení v období", "Hodnocení",
@@ -341,27 +341,27 @@ register(BlockType(
 
 register(BlockType(
     "tym_hlavicka", "Hlavička", "Přehled",
-    "Číslo zprávy, skupina, trenér, období, počet sportovců a testy.",
+    "Číslo zprávy, skupina, trenér, období, počet klientů a testy.",
     _t("tym_hlavicka"), kinds=(TEAM,), numbered=False, mandatory=ALWAYS, fixed="prvni"))
 register(BlockType(
     "tym_tabulka", "Přehled týmu", "Výsledky",
-    "Sportovci × klíčové ukazatele: poslední hodnota v období a změna proti minulému "
+    "Klienti × klíčové ukazatele: poslední hodnota v období a změna proti minulému "
     "měření posouzená proti MDC.",
     _t("tym_tabulka"), kinds=(TEAM,),
     options=(Option("postaveni", "Barva podle postavení v týmu (od 4 hodnot)"),
              Option("vysvetlivky", "Vysvětlivky k tabulce"))))
 register(BlockType(
     "tym_rozlozeni", "Rozložení týmu", "Výsledky",
-    "U každého klíčového ukazatele hodnoty sportovců v období, medián a prostřední "
+    "U každého klíčového ukazatele hodnoty klientů v období, medián a prostřední "
     "polovina týmu.",
     _t("tym_rozlozeni"), kinds=(TEAM,), options=(_caption(),)))
 register(BlockType(
     "tym_pozor", "Na koho se zaměřit", "Hodnocení",
-    "Sportovci se skutečným zhoršením (nad MDC) a kdo v období chyběl.",
+    "Klienti se skutečným zhoršením (nad MDC) a kdo v období chyběl.",
     _t("tym_pozor"), kinds=(TEAM,)))
 register(BlockType(
     "tym_plan", "Další testování", "Hodnocení",
-    "Kdy má který sportovec další měření: termín, po termínu, naplánováno.",
+    "Kdy má který klient další měření: termín, po termínu, naplánováno.",
     _t("tym_plan"), kinds=(TEAM,)))
 
 
@@ -402,7 +402,7 @@ def _preset(*entries) -> list[dict]:
 def _presets_testing() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Dosavadní podoba zprávy", _preset(*DEFAULTS[TESTING])),
-        ("sportovec", "Pro sportovce – stručně a srozumitelně", _preset(
+        ("sportovec", "Pro klienta – stručně a srozumitelně", _preset(
             "hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil", "naroky",
             ("zony", {"prahy": False}),
             ("vyvoj", {"tabulka": False, "max_grafu": 4}),
@@ -427,7 +427,7 @@ def _presets_testing() -> list[tuple[str, str, list[dict]]]:
 def _presets_period() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Dosavadní podoba souhrnu", _preset(*DEFAULTS[PERIOD])),
-        ("sportovec", "Pro sportovce – co se za období změnilo", _preset(
+        ("sportovec", "Pro klienta – co se za období změnilo", _preset(
             "obdobi_hlavicka", "hlavni_zpravy", "souhrn",
             ("obdobi_prehled", {"vysvetlivky": False}), ("obdobi_vyvoj", {"max_grafu": 6}),
             "obdobi_cile", "obdobi_doporuceni", "dolozka")),
@@ -667,22 +667,22 @@ EMPTY_NOTES = {
     "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy (u souhrnu za období jde jen "
                     "vývoj a dva ukazatele proti sobě).",
     "pripravenost": "Den nemá dotazník ani dost ukazatelů pro semafor.",
-    "skupina": "Interní reference nejsou zapnuté, nebo je skupina sportovce menší než minimum.",
+    "skupina": "Interní reference nejsou zapnuté, nebo je skupina klienta menší než minimum.",
     "kvalita": "Den nemá výsledky testů.",
     "akcni_plan": "Není co plánovat – bez termínu, doporučení i zaměření.",
     "jak_test_probiha": "Testy dne nemají popis – doplňte ho v Popisech pro klienta.",
-    "qr": "Jen zpráva pro sportovce nebo trenéra a jen s veřejnou adresou aplikace "
+    "qr": "Jen zpráva pro klienta nebo trenéra a jen s veřejnou adresou aplikace "
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
     "produkty": "Den nemá produkty – vybírají se při zakládání testovacího dne (Co budete "
                 "měřit?), nebo v testovacím dni tlačítkem Přidat produkt.",
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
-    "naroky": "Sport nebo zaměření sportovce nemá platné nároky sportu (Metodika testování → "
+    "naroky": "Sport nebo zaměření klienta nemá platné nároky sportu (Metodika testování → "
               "Nároky sportu).",
     "zony": "Den nemá test s tréninkovými zónami, nebo test zatím nemá prahy ani stupně "
             "(Metodika testování → Další nastavení → Testy → test → Tréninkové zóny).",
     "souvislosti": "U tohoto dne nesedí žádné pravidlo, které spojuje víc metodik (souvislost "
-                   "s genetikou jen ve zprávě pro sportovce nebo lékaře s vydanou genetickou "
+                   "s genetikou jen ve zprávě pro klienta nebo lékaře s vydanou genetickou "
                    "zprávou a souhlasem).",
 }
 

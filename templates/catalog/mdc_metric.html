@@ -7,7 +7,7 @@
   <a href="{% url 'mdc_settings' %}{% if sport %}?pro={{ sport.pk }}{% endif %}#mdc-{{ metric.pk }}" class="text-sm link">← MDC u ukazatelů</a>
   <h1 class="text-2xl font-semibold mt-1">{{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-3xl">MDC a SWC se mohou lišit podle sportu, věku, pohlaví, úrovně, strany i testu.
-    Pro sportovce platí <strong>nejkonkrétnější hodnota, která na něj sedí</strong> (jako u norem); když žádná nesedí, obecná.
+    Pro klienta platí <strong>nejkonkrétnější hodnota, která na něj sedí</strong> (jako u norem); když žádná nesedí, obecná.
     Pro jednu skupinu platí vždy jen jedna hodnota – ostatní jsou návrhy.</p>
 </div>
 
@@ -131,7 +131,7 @@
   <h2 class="card-title">Navrhnout z literatury (AI)</h2>
   <p class="text-xs text-muted mt-0.5 mb-3 max-w-3xl">Aplikace prohledá knihovnu článků a PubMed, jazykový model z abstraktů vypíše čísla reliability (MDC, SEM, ICC, SD) s doslovnou větou ze zdroje.
     Aplikace ověří, že věta i číslo ve zdroji opravdu jsou, MDC ze SEM nebo ICC dopočítá sama a ohodnotí shodu se skupinou. Výsledek přijde jako návrhy (nejvýš tři).
-    Odchází jen popis ukazatele, testu a skupiny – nic o sportovcích.</p>
+    Odchází jen popis ukazatele, testu a skupiny – nic o klientech.</p>
   {% if ai.available %}
     <form method="post" class="space-y-3">{% csrf_token %}
       <input type="hidden" name="akce" value="navrh_ai"><input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">

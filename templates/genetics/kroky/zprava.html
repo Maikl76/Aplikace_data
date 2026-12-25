@@ -12,7 +12,7 @@
       <a class="link" href="{% url 'report_detail' released.pk %}">PDF, předání a e-mail</a>
     </div>
     <h3 class="card-title mt-6">Podrobná zpráva pro lékaře</h3>
-    <p class="text-sm text-2 mt-1">Odborné texty, důkazy a očíslované zdroje. Připravuje se, jen když si o ni {{ slova.kdo }} řekne.{% if not handover %} K vydání je potřeba souhlas s předáním zprávy lékaři (karta sportovce).{% endif %}</p>
+    <p class="text-sm text-2 mt-1">Odborné texty, důkazy a očíslované zdroje. Připravuje se, jen když si o ni {{ slova.kdo }} řekne.{% if not handover %} K vydání je potřeba souhlas s předáním zprávy lékaři (karta klienta).{% endif %}</p>
     {% if doctor %}<div class="vys-akce"><a class="btn" href="{% url 'report_detail' doctor.pk %}">Otevřít {{ doctor.report_number }}</a></div>
     {% else %}<form method="post" action="{% url 'genetics_report_create' subject.pk %}" class="vys-akce">{% csrf_token %}<input type="hidden" name="vzorek" value="{{ client.usable.pk }}"><input type="hidden" name="pro" value="lekar"><button class="btn" data-lekar>Připravit zprávu pro lékaře</button></form>{% endif %}
   {% else %}

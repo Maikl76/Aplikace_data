@@ -2,7 +2,7 @@
 Dávka 18: smazat jde jen koncept (zpráva, která nikdy nebyla vydaná) – jeho
 číslo se už nepřidělí a den si smazání pamatuje, takže koncept sám znovu
 nevznikne. Vydanou zprávu nesmaže nikdo; vydanou omylem lze stáhnout z oběhu:
-zmizí z portálu sportovce i trenéra, v laboratoři zůstane v archivu s důvodem.
+zmizí z portálu klienta i trenéra, v laboratoři zůstane v archivu s důvodem.
 """
 
 from datetime import timedelta
@@ -138,7 +138,7 @@ def test_druhy_koncept_pro_tehoz_ctenare_nevznikne(org):
     # podruhé pro téhož čtenáře: žádný nový koncept, otevře se ten první a řekne proč
     again = client.post(create, {"pro": "sportovec"}, follow=True)
     assert Report.objects.count() == 1 and again.redirect_chain[-1][0] == first.url
-    assert f"Koncept pro sportovce k tomuto dni už existuje ({draft.report_number})" \
+    assert f"Koncept pro klienta k tomuto dni už existuje ({draft.report_number})" \
         in again.content.decode()
     # jiný čtenář je jiná zpráva
     client.post(create, {"pro": "trener"})
@@ -270,7 +270,7 @@ def test_stazeni_z_obehu_skryje_zpravu_v_portalu_a_necha_ji_v_archivu(org):
     log = AuditLog.objects.filter(action=AuditLog.Action.UPDATE, object_id=str(report.pk)).latest("pk")
     assert log.detail["akce"] == "stazeni_z_obehu" and "chybné hodnoty" in log.detail["duvod"]
 
-    # sportovec ji v portálu nevidí – seznam, zpráva ani PDF
+    # klient ji v portálu nevidí – seznam, zpráva ani PDF
     assert report.report_number not in athlete_client.get(portal).content.decode()
     assert athlete_client.get(portal_report).status_code == 404
     assert athlete_client.get(reverse("portal_report_pdf", args=[d["subject"].pk, report.pk])).status_code == 404
@@ -283,7 +283,7 @@ def test_stazeni_z_obehu_skryje_zpravu_v_portalu_a_necha_ji_v_archivu(org):
     assert coach_client.get(coach_view).status_code == 404
     assert coach_client.get(reverse("coach_report_pdf", args=[d["subject"].pk, coach_report.pk])).status_code == 404
 
-    # v laboratoři zůstává v archivu: stránka, seznam, filtr, karta sportovce, testovací den
+    # v laboratoři zůstává v archivu: stránka, seznam, filtr, karta klienta, testovací den
     page = client.get(detail)
     text = page.content.decode()
     assert "Zpráva je stažená z oběhu" in text and "chybné hodnoty CMJ" in text
@@ -350,7 +350,7 @@ def test_koncept_a_predana_zprava_pri_stazeni(org):
     page = client.get(reverse("report_detail", args=[released.pk])).content.decode()
     assert "Zpráva už byla předána" in page
     response = client.post(reverse("report_withdraw", args=[released.pk]),
-                           {"duvod": "záměna sportovce"}, follow=True)
+                           {"duvod": "záměna klienta"}, follow=True)
     assert "Už byla předána (AKESO)" in _messages(response)
     text = response.content.decode()
     assert "Před stažením už byla předána" in text and "AKESO" in text

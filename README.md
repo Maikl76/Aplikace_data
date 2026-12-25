@@ -1,7 +1,7 @@
 # Platforma pro funkční testování – FTVS UK
 
 Sběr dat z přístrojů (force plate, dynamometrie, spiroergometrie, složení
-těla), opakované měření sportovců v čase, srovnání s normami a vydávání
+těla), opakované měření klientů v čase, srovnání s normami a vydávání
 zprávy s doporučeními podloženými literaturou.
 
 Zpráva se předává poskytovateli zdravotních služeb (AKESO) jako podklad.
@@ -27,7 +27,7 @@ make up                       # http://localhost:8000
 ```
 
 Přihlášení po `make seed`: `admin` / `demo-heslo-1234` (jen pro vývoj); portál
-sportovce `sportovec`, rodiče `rodic`, trenéra `trener` a metodika `metodik` se stejným heslem.
+klienta `klient`, rodiče `rodic`, trenéra `trener` a metodika `metodik` se stejným heslem.
 
 Bez `make` jsou to tytéž příkazy přes
 `docker compose run --rm web python manage.py <příkaz>`.
@@ -79,7 +79,7 @@ baterie testů, Týmové testování, Přehled na týden a týmový přehled v [
 stopky, RPE, QR karty a tablet v síti v [docs/terenni-testovani.md](docs/terenni-testovani.md),
 plán opakování, Kdo je na řadě a připomínky v [docs/opakovane-mereni.md](docs/opakovane-mereni.md),
 výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vychozi-mereni-a-pripravenost.md](docs/vychozi-mereni-a-pripravenost.md),
-MDC a SWC pro skupiny sportovců (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
+MDC a SWC pro skupiny klientů (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
 pravidla (nálezy a doporučení do zpráv, souvislosti mezi metodikami včetně genotypu), jejich stavy a historie verzí v [docs/pravidla.md](docs/pravidla.md),
 zprávy jako stavebnice z bloků, skladba u zprávy, šablony pro sport a čtenáře, živá verze v portálu, AI návrh skladby, úpravy zprávy (oprava hodnoty ze zprávy, skrytí či přeformulování nálezu s důvodem) a týmová zpráva pro trenéra v [docs/zpravy.md](docs/zpravy.md),
 nároky sportu (co ve sportu rozhoduje), část zprávy „Co to znamená pro váš sport“ a poznatky z článků v [docs/naroky-sportu.md](docs/naroky-sportu.md),
@@ -94,9 +94,9 @@ aplikace funguje a zprávu ukáže v HTML; PDF nevyrobí a řekne to.
 
 ## Zásady, které tvarují kód
 
-**Vyvíjí se na syntetických datech.** Reálná data sportovců nepatří na
+**Vyvíjí se na syntetických datech.** Reálná data klientů nepatří na
 notebook – poprvé se objeví až na fakultním serveru. `seed_demo` vygeneruje
-fiktivní sportovce; pro testování na reálných tvarech dat stávající Excely
+fiktivní klienty; pro testování na reálných tvarech dat stávající Excely
 nejdřív anonymizujte.
 
 **Metrika je záznam v databázi, ne konstanta v kódu.** Nový test se zakládá
@@ -112,7 +112,7 @@ jejich průměr. Raw export z přístroje se archivuje a nikdy nepřepisuje.
 **Bez MDC se netvrdí zlepšení.** Změna, která nepřesáhne nejmenší
 detekovatelnou změnu, je šum měření – a zpráva to takhle řekne.
 
-**V provozních tabulkách není jméno.** Sportovec vystupuje pod pseudonymem;
+**V provozních tabulkách není jméno.** Klient vystupuje pod pseudonymem;
 identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 
 ## Struktura
@@ -120,7 +120,7 @@ identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 | Modul | Obsah |
 |---|---|
 | `apps/core` | organizace, uživatelé, role, audit, scoping |
-| `apps/subjects` | sportovci, oddělená identita, souhlasy |
+| `apps/subjects` | klienti, oddělená identita, souhlasy |
 | `apps/catalog` | protokoly, metriky, normy – hlavní obyvatel administrace |
 | `apps/measurements` | testovací dny, pokusy, měření, zdrojové soubory |
 | `apps/ingest` | adaptéry na formáty přístrojů, staging, validace |
@@ -160,7 +160,7 @@ Co se při tom děje:
   `Vnitrni rotace koncentricka (210°/s)` jsou ve skutečnosti dvě metriky ×
   dva režimy × dvě rychlosti. Mapování je v `apps/catalog/seed_data.py`
   (`LEGACY_COLUMN_MAP`).
-- **Jména se neukládají.** Sportovec dostane pseudonymní kód `FTVS-nnnn`
+- **Jména se neukládají.** Klient dostane pseudonymní kód `FTVS-nnnn`
   a hash identifikace, díky kterému se příští import téže osoby spáruje.
   Staging drží jméno jen pro náhled a po uložení se maže.
 - **Nezmapované sloupce se ohlásí.** Tiše zahozený sloupec je při migraci
@@ -213,31 +213,31 @@ Přístup*; viz [docs/pristupy.md](docs/pristupy.md). Výchozí šablony:
 | Role | Co smí (výchozí) |
 |---|---|
 | **Správce** | vše včetně uživatelů, přístupů a provozu |
-| **Laborant / diagnostik** | zadávat a opravovat měření, importovat, sportovci, koncepty zpráv (i jejich smazání) – pro přidělené sporty, se jmény; **nevydává a nesmí mazat měření** |
+| **Laborant / diagnostik** | zadávat a opravovat měření, importovat, klienti, koncepty zpráv (i jejich smazání) – pro přidělené sporty, se jmény; **nevydává a nesmí mazat měření** |
 | **Metodik** | odpovídá za sporty a metodiky měření: baterie, normy, pravidla, testy a MDC, vydává zprávy pro své sporty; bez jmen |
-| **Výzkumník** | jen číst; identitu sportovců nevidí. Aplikace mu každé uložení odmítne. |
-| **Sportovec / zákonný zástupce** | vlastní portál `/muj/`: své výsledky, zprávy pro sportovce, dotazníky, souhlasy a sdílení s trenérem; účet vzniká z pozvánky (karta sportovce, potvrzení objednávky) nebo odkazem na e‑mail uložený v laboratoři (viz [docs/portal.md](docs/portal.md)) |
-| **Trenér** | vlastní portál `/trener/`: jen sportovci, kteří mu sdílení potvrdili, jménem; trendy, přehled skupiny, zprávy pro trenéra; o sdílení žádá kódem sportovce |
+| **Výzkumník** | jen číst; identitu klientů nevidí. Aplikace mu každé uložení odmítne. |
+| **Klient / zákonný zástupce** | vlastní portál `/muj/`: své výsledky, zprávy pro klienta, dotazníky, souhlasy a sdílení s trenérem; účet vzniká z pozvánky (karta klienta, potvrzení objednávky) nebo odkazem na e‑mail uložený v laboratoři (viz [docs/portal.md](docs/portal.md)) |
+| **Trenér** | vlastní portál `/trener/`: jen klienti, kteří mu sdílení potvrdili, jménem; trendy, přehled skupiny, zprávy pro trenéra; o sdílení žádá kódem klienta |
 
 Do administrace se dostane jen uživatel s příznakem **„Stav týmu"**
 (`is_staff`).
 
-**Trenéři a sportovci do administrace nepatří.** Administrace Djanga umí
+**Trenéři a klienti do administrace nepatří.** Administrace Djanga umí
 oprávnění na úrovni modelu, ne řádku — trenér by v ní viděl všechny týmy.
 Pracují v portálu (`/muj/`, `/trener/`), který hlídá, na čí data vidí
 (`apps/subjects/access.py`); účet trenéra zakládá správce na stránce
-Kolegové, účet sportovce vzniká z pozvánky.
+Kolegové, účet klienta vzniká z pozvánky.
 
 **Hádání hesla.** Po pěti špatných pokusech se dvojice účet + adresa na
 čtvrt hodiny zamkne (django-axes, bez internetu, záznam v databázi).
 
-### Mazání sportovce
+### Mazání klienta
 
-Sportovce s naměřenými daty databáze smazat nedovolí a je to záměr:
+Klienta s naměřenými daty databáze smazat nedovolí a je to záměr:
 v longitudinálních datech by chyběl navždy. Místo toho **Deaktivovat** —
 zmizí ze seznamů, data zůstanou.
 
-Pro **výmaz podle GDPR** smažte jeho záznam v *Identity sportovců*. Měření
+Pro **výmaz podle GDPR** smažte jeho záznam v *Identity klientů*. Měření
 pak zůstanou, ale už je nelze spojit s konkrétní osobou — což je u
 výzkumných dat obvykle to, co se po výmazu požaduje.
 
@@ -264,12 +264,12 @@ mřížka už při psaní (`static/js/zadavani.js`, po uložení totéž ze serv
 
 **Režim u přístroje** (`/mereni/provedeni/<id>/u-pristroje/`) je táž mřížka
 na celé obrazovce bez menu: postup baterií, velká tlačítka *Uložit a další
-test*, RPE pod mřížkou, po posledním testu shrnutí dne a *Další sportovec*.
+test*, RPE pod mřížkou, po posledním testu shrnutí dne a *Další klient*.
 Viz `docs/terenni-testovani.md`.
 
 **Sledovaná složka**: s `IMPORT_WATCH_DIR` v `.env` spouští `spustit.bat`
 hlídač (`manage.py hlidat_slozku`), který nové exporty z přístroje načte do
-Importu a jednoznačné (poznaný sportovec, naplánovaný den) uloží sám. Viz
+Importu a jednoznačné (poznaný klient, naplánovaný den) uloží sám. Viz
 `docs/import-vald.md`.
 
 **Denní údržba** (`manage.py udrzba`, spouští ji `spustit.bat`, na serveru
@@ -280,13 +280,13 @@ pracoviště (bez jmen). Stav je v Nastavení → Provoz a zálohy. Viz
 
 **Interní referenční hodnoty** (`apps/analytics/reference.py`): pásmo
 P25–P75 z vlastních měření pracoviště podle sportu, pohlaví a věku, od
-minimálního počtu sportovců a podle souhlasů; jen v laboratoři (karta
-sportovce, týmový přehled), nikdy do zprávy ani do portálu. Viz
+minimálního počtu klientů a podle souhlasů; jen v laboratoři (karta
+klienta, týmový přehled), nikdy do zprávy ani do portálu. Viz
 `docs/interni-reference.md`.
 
 ## Grafy
 
-Karta sportovce ukazuje vývoj klíčových metrik a asymetrii z posledního
+Karta klienta ukazuje vývoj klíčových metrik a asymetrii z posledního
 měření. Figury se skládají v Pythonu (`apps/analytics/charts.py`) a do
 prohlížeče jdou jako JSON, kde je vykreslí plotly.js.
 
@@ -330,7 +330,7 @@ Doporučení vzniká ve třech vrstvách a v tomhle pořadí:
    skládá ze šablon. Návod v [`docs/lokalni-ai.md`](docs/lokalni-ai.md).
 
 **Kontraindikace.** Pravidlo může mít `{"load_restriction": true}` — pokud má
-sportovec platné omezení zátěže z `external.ExternalExam`, doporučení se
+klient platné omezení zátěže z `external.ExternalExam`, doporučení se
 nevydá. Nález se ale nezahazuje: uloží se s důvodem, aby bylo doložitelné,
 že pravidlo sedělo a proč se nic nedoporučilo.
 
@@ -344,7 +344,7 @@ naváže. Viz `docs/souhrn-za-obdobi.md`.
 **Vydání je nevratné.** Koncept → vydání (vědomý krok) → předání. Vydanou
 zprávu nelze upravit; oprava se řeší novou verzí, která tu starou nahrazuje.
 Bez platného souhlasu (`Consent.Scope.REPORT_HANDOVER`) se zpráva nepředá.
-Zpráva je pod pseudonymem; jméno sportovce do ní laborant nebo správce přidá
+Zpráva je pod pseudonymem; jméno klienta do ní laborant nebo správce přidá
 vědomě zaškrtnutím u konkrétní zprávy – takovou zprávu pak v aplikaci otevřou
 zase jen oni, trenér či lékař ji dostane předáním.
 Ke každé se ukládá otisk vstupů a verze pravidel, takže jde zpětně
@@ -367,7 +367,7 @@ Hotové:
 - analytická vrstva (MDC/SWC, asymetrie, výběr normy)
 - import z původního Excelu: adaptér, staging s kontrolou, web i příkaz
 - zadávání měření generované z definice protokolu, uzpůsobené tabletu
-- grafy na kartě sportovce
+- grafy na kartě klienta
 - pravidla, evidence, generování a vydávání zpráv
 - Docker pro vývoj i provoz, 71 testů
 

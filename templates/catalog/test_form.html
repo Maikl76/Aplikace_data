@@ -93,7 +93,7 @@
         <p class="text-sm text-muted">Ukazatele v pořadí, v jakém se zadávají. Vyberte z katalogu, nebo založte nový volbou
           <strong>＋ Nový ukazatel</strong>. Měří-li test přístroj s exportem do tabulky, <strong>Načíst z exportu přístroje</strong> je
           navrhne ze sloupců souboru.</p>
-        <p class="text-sm text-muted mt-1"><strong>Hlavní výsledek</strong> zpráva klientovi vysvětlí a ukazuje se na kartě sportovce.
+        <p class="text-sm text-muted mt-1"><strong>Hlavní výsledek</strong> zpráva klientovi vysvětlí a ukazuje se na kartě klienta.
           <strong>Nepovinný</strong> ukazatel se zadávat nemusí, test je hotový i bez něj.</p></div>
     </div>
 
@@ -146,7 +146,7 @@
         <div class="ml-8 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" x-show="r.metric">
           <span class="text-muted">Strany:</span>
           {% for value, label in sides %}<label class="flex items-center gap-1.5"><input type="checkbox" :name="'m' + r.key + '_sides'" value="{{ value }}" x-model="r.sides"> {{ label }}</label>{% endfor %}
-          <label class="flex items-center gap-1.5" title="Kde se ukazatel ukáže na postavě sportovce. Celkový ukazatel (VO2max, sprint) na postavu nepatří; u segmentů složení těla rozhoduje segment.">
+          <label class="flex items-center gap-1.5" title="Kde se ukazatel ukáže na postavě klienta. Celkový ukazatel (VO2max, sprint) na postavu nepatří; u segmentů složení těla rozhoduje segment.">
             <span class="text-muted">Na postavě:</span>
             <select :name="'m' + r.key + '_region'" x-model="r.region" class="input py-1 text-sm">
               <option value="">celkový ukazatel (ne na postavě)</option>
@@ -238,7 +238,7 @@
     <div class="flex items-start gap-3 mb-3">
       <span class="krok-cislo">3</span>
       <div><h2 class="card-title">Do kterých baterií</h2>
-        <p class="text-sm text-muted">Test se pak předvyplní každému novému testovacímu dni sportovců daného sportu (kategorie).
+        <p class="text-sm text-muted">Test se pak předvyplní každému novému testovacímu dni klientů daného sportu (kategorie).
           Nepovinné – zařadit jde i později v Zaměření a baterie.</p></div>
     </div>
     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">

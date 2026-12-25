@@ -85,7 +85,7 @@
           {% if r.pdf %}<a href="{% url 'portal_report_pdf' subject.pk r.pk %}" class="btn btn-sm" title="Stáhnout PDF">{% icon "download" %}</a>{% endif %}
         </li>
       {% empty %}
-        <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">Zatím žádná vydaná zpráva pro sportovce. Zprávy pro trenéra nebo lékaře se tu neukazují.</li>
+        <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">Zatím žádná vydaná zpráva pro klienta. Zprávy pro trenéra nebo lékaře se tu neukazují.</li>
       {% endfor %}
     </ul>
   </section>

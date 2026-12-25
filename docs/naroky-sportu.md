@@ -58,28 +58,28 @@ a oprávnění *nastavení sportů*) a správce; číst smí každý z laborato�
 
 ### O co se opírá postavení
 
-U každého ukazatele stránka říká, o co se postavení sportovce opře:
+U každého ukazatele stránka říká, o co se postavení klienta opře:
 
 1. **cílové pásmo** nároku (má přednost) – pod pásmem, v pásmu, nad pásmem;
    u ukazatele, kde je nižší hodnota lepší, obráceně; u ukazatele s optimem
    nebo bez směru je hodnota mimo pásmo rezervou na obě strany;
-2. jinak **norma**, která pro sportovce platí (sport, pohlaví, věk, úroveň):
+2. jinak **norma**, která pro klienta platí (sport, pohlaví, věk, úroveň):
    pod 25. percentilem pod úrovní, nad 75. nad úrovní, mezi tím na úrovni;
 3. bez pásma i normy **postavení posoudit nejde** – stránka to napíše
    a krok *Opora pro postavení* počítá, kolika ukazatelů se to týká.
 
 **Pořadí rozhodování** (docs/postaveni.md): o postavení ukazatele rozhoduje
-nejdřív **srovnání se sportovci pracoviště** (vlastní data – interní reference),
-má-li skupina sportovce aspoň minimum sportovců, pak **norma** a nakonec
+nejdřív **srovnání s klienty pracoviště** (vlastní data – interní reference),
+má-li skupina klienta aspoň minimum klientů, pak **norma** a nakonec
 **cílové pásmo** nároku. Žádná volba ve skladbě zprávy k tomu není potřeba.
 
-Cílové pásmo vyplňujte tam, kde platí pro všechny sportovce sportu (poměry
+Cílové pásmo vyplňujte tam, kde platí pro všechny klienty sportu (poměry
 a indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je
 lepší norma.
 
 ## Co to znamená pro váš sport (část zprávy)
 
-Blok zprávy z testovacího dne. Ukáže se, jen když sport sportovce má platné
+Blok zprávy z testovacího dne. Ukáže se, jen když sport klienta má platné
 nároky; ve skladbě je povinný (skrýt jde s důvodem) a do uložených šablon
 a konceptů se zařadí sám.
 
@@ -106,7 +106,7 @@ karta ohlásí; u zprávy se souvislostí s genetikou prochází upravený záv�
 kontrolou nepřípustných výroků.
 
 **Zdroje.** Odkud je cílové pásmo a ze kterých článků jsou poznatky, ukazuje
-jen zpráva pro lékaře. Sportovec a trenér zdroje nevidí.
+jen zpráva pro lékaře. Klient a trenér zdroje nevidí.
 
 **Vydání a nová verze.** Při vydání se profil i závěr zmrazí se zprávou –
 pozdější změna nároků, norem ani poznatků vydanou zprávu nezmění. Strojově
@@ -133,13 +133,13 @@ beze změny.
 
 ## Poznatky z článků
 
-*Články → Poznatky z článků.* Článek sám do zprávy sportovce nejde; jde do
+*Články → Poznatky z článků.* Článek sám do zprávy klienta nejde; jde do
 ní **poznatek**, který z něj někdo vytáhl a který schválil metodik sportu.
 
 | Druh | K čemu ve zprávě |
 |---|---|
 | **Co ve sportu rozhoduje** | věta, proč na schopnosti ve sportu záleží (když ji nárok sportu nemá vlastní); podklad pro nároky sportu |
-| **Co funguje v tréninku** | směr tréninku u schopnosti, která je u sportovce rezervou (nejvýš dva směry) |
+| **Co funguje v tréninku** | směr tréninku u schopnosti, která je u klienta rezervou (nejvýš dva směry) |
 
 Poznatek má: článek, druh, sport (nebo obecný – pro všechny sporty),
 schopnost, **co studie zjistila** (pro laboratoř, s čísly a s tím, kdo ve
@@ -176,14 +176,14 @@ poznatek zůstává v historii – model ho z téhož článku znovu nenavrhne.
 Schválený jde vrátit mezi návrhy; úprava schváleného poznatku, která by do
 znění pro klienta vnesla dávkování, ho mezi návrhy vrátí sama.
 
-Do zprávy jde poznatek schválený, ze zařazeného článku, pro sport sportovce
+Do zprávy jde poznatek schválený, ze zařazeného článku, pro sport klienta
 nebo obecný – poznatek pro sport má přednost před obecným, pak rozhoduje
-shoda populace studie se sportovcem a síla důkazu.
+shoda populace studie s klientem a síla důkazu.
 
 ## Zdroje jen pro lékaře
 
 Čísla zdrojů `[n]` a seznam citovaných zdrojů má jen zpráva pro lékaře
-nebo fyzioterapeuta (rozhodnutí pracoviště 12/2026). U zprávy pro sportovce
+nebo fyzioterapeuta (rozhodnutí pracoviště 12/2026). U zprávy pro klienta
 a trenéra model dostane články dál jako podklad, ale pokyn mu odkazy
 zakazuje, a kdyby je přesto napsal, aplikace je z textu odstraní.
 

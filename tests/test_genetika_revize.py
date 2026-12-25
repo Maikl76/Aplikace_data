@@ -172,7 +172,7 @@ def test_obrazovky_revize_a_schvaleni_garantem(karta, org):
     # souhrn: blokující úkoly brání poslat garantovi
     summary = reverse("genetics_review_summary", args=[card.pk])
     text = client.get(summary).content.decode()
-    assert "Zbývají 3 blokující úkoly" in text and "Jak to uvidí sportovec" in text
+    assert "Zbývají 3 blokující úkoly" in text and "Jak to uvidí klient" in text
     assert "Text pro genotyp CC (RR)" in text and "Ověřeno ve zdroji karty." in text
     client.post(summary, {"akce": "k_revizi"})
     card.refresh_from_db()

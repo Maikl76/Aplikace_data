@@ -3,7 +3,7 @@ Stránka výsledku (docs/metodika.md): čtyři otázky, každá odpověď je ve 
 
 - co to číslo znamená: věta pro klienta, nabídne se návrh z katalogu nebo z článku;
 - je to hodně, nebo málo: víc srovnání najednou (články, vlastní hodnoty laboratoře, naši
-  sportovci); co je zaškrtnuté, platí, odškrtnuté přejde do historie; pro stejnou skupinu jen
+  klienti); co je zaškrtnuté, platí, odškrtnuté přejde do historie; pro stejnou skupinu jen
   jedny hodnoty z článků;
 - je změna skutečná: chyba měření zapsaná, z článku, nebo spočítaná z našich měření;
 - kdy upozornit a co doporučit: věta „Když je … menší než …“, víc upozornění, nebo vědomě bez;
@@ -158,7 +158,7 @@ def test_ctyri_otazky_za_sebou_a_pak_dalsi_vysledek(lab):
     assert response.url == _url(metric, "srovnani")
     metric.refresh_from_db()
     assert metric.athlete_text == VETA
-    # 2. srovnání se dvěma oporami najednou: vlastní hodnoty a naši sportovci
+    # 2. srovnání se dvěma oporami najednou: vlastní hodnoty a naši klienti
     response = eva.post(_url(metric, "srovnani"), {
         "akce": "pouzit", "srovnani": ["vlastni", "nasi"], **OWN})
     assert response.url == _url(metric, "zmena")
@@ -259,7 +259,7 @@ def test_vic_srovnani_najednou_a_odskrtnuti(lab):
     # články, ze kterých jsou hodnoty, patří k výsledku
     assert metric in article.metrics.all()
 
-    # podruhé: ženy zůstanou, muži a naši sportovci se odškrtnou, vlastní hodnoty zůstanou
+    # podruhé: ženy zůstanou, muži a naši klienti se odškrtnou, vlastní hodnoty zůstanou
     page = eva.get(_url(metric, "srovnani")).context["compare"]
     values = {c.title: c.value for c in page.literature + page.lab}
     assert all(c.checked for c in page.literature + page.lab)
@@ -319,7 +319,7 @@ def test_nasi_sportovci_vypnute_pracoviste(lab):
     page = eva.get(_url(lab["height"], "srovnani"))
     assert not page.context["compare"].own["enabled"]
     assert "má pracoviště vypnuté" in page.content.decode()
-    # zaškrtnuté „naši sportovci“ z podvrženého formuláře odpovědí není
+    # zaškrtnuté „naši klienti“ z podvrženého formuláře odpovědí není
     html = eva.post(_url(lab["height"], "srovnani"), {"akce": "pouzit", "srovnani": "nasi"}
                     ).content.decode()
     assert "Vyberte aspoň jedno srovnání" in html
@@ -338,7 +338,7 @@ def test_kolik_nasich_sportovcu_uz_je(lab):
     # ukázka zprávy srovnání rovnou ukáže
     eva.post(_url(lab["height"], "srovnani"), {"akce": "pouzit", "srovnani": "nasi"})
     page = eva.get(_url(lab["height"])).content.decode()
-    assert "Mezi našimi sportovci" in page
+    assert "Mezi našimi klienty" in page
 
 
 # --- je změna skutečná -------------------------------------------------------------------------------

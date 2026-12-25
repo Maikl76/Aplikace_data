@@ -9,7 +9,7 @@ a na přesný prvek – tlačítko, odkaz, pole – ukáže šipkou. Krok řík�
 * **na co ukázat** (``target``): selektor přesného prvku;
 * **co s ním** (``action``): podívat se, kliknout, nebo vyplnit. Po kliknutí uživatele
   jde průvodce dál sám; u vyplnění po tlačítku Další, nebo jakmile má hodnotu pole
-  ``ready`` (vybraný sportovec, zvolený soubor).
+  ``ready`` (vybraný klient, zvolený soubor).
 
 Asistentka sama nic neukládá ani nezakládá – kliká uživatel. Otevřít stránku ale smí.
 U záznamu použije ten, na kterém uživatel v průvodci byl, odkaz na otevřené stránce,
@@ -19,9 +19,9 @@ server v rozsahu účtu). Stav průvodce drží prohlížeč (sessionStorage).
 Průvodce nesmí skončit ve slepé uličce ani tam, kde ještě nic není. K tomu slouží
 **odbočka** (``side``): kroky mimo hlavní řadu a číslování, na které se jde tlačítkem
 z karty kroku (``offer``), nebo když tam uživatel dojde sám. „Testovací den až zpráva“ tak
-umí i sportovce, který v aplikaci ještě není – a na pracovišti bez sportovce jeho založením
+umí i klienta, který v aplikaci ještě není – a na pracovišti bez klienta jeho založením
 rovnou začíná (``Tour.start``). Kroky mohou záviset na účtu (``Tour.steps`` jako funkce):
-kdo sportovce zakládat nesmí, odbočku nedostane.
+kdo klienta zakládat nesmí, odbočku nedostane.
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ RUN = r"^/mereni/provedeni/\d+/$"
 REPORT = r"^/zpravy/\d+/$"
 RULE = r"^/nastaveni/pravidla/\d+/$"
 GENE = r"^/genetika/geny/\d+/$"
-CLIENT = r"^/genetika/sportovec/\d+/$"
+CLIENT = r"^/genetika/klient/\d+/$"
 BATCH = r"^/import/\d+/$"
-SUBJECT = r"^/sportovci/\d+/$"
+SUBJECT = r"^/klienti/\d+/$"
 PRODUCT = r"^/sporty/produkty/[-\w]+/$"
 RESULT = r"^/sporty/vysledky/\d+/$"
 FINDINGS = r"^/clanky/\d+/nalezy/$"
@@ -91,22 +91,22 @@ def _cards(user) -> bool:
     return access.manage(user) or services.may_manage_cards(user)
 
 
-_PICK = Step("Vyberte sportovce", "Začněte psát příjmení, jméno nebo kód a vyberte sportovce "
+_PICK = Step("Vyberte klienta", "Začněte psát příjmení, jméno nebo kód a vyberte klienta "
              "z nabídky.", "session_create", "#hledat-sportovce", FILL,
              ready="main input[name=subject]")
 
-# Odbočka: sportovec, který v aplikaci ještě není. Založí se a formulář dne se vrátí s ním
-# vybraným (?zpet=mereni). Karta sportovce je tu pro případ, že na ni uživatel dojde jinudy.
-NEW_ATHLETE = "nový sportovec"
+# Odbočka: klient, který v aplikaci ještě není. Založí se a formulář dne se vrátí s ním
+# vybraným (?zpet=mereni). Karta klienta je tu pro případ, že na ni uživatel dojde jinudy.
+NEW_ATHLETE = "nový klient"
 _ATHLETE = (
-    Step("Údaje sportovce", "Vyplňte jméno, příjmení, datum narození a pohlaví, níž sport. "
-         "Kód dostane sportovec sám.", "subject_new?zpet=mereni",
+    Step("Údaje klienta", "Vyplňte jméno, příjmení, datum narození a pohlaví, níž sport. "
+         "Kód dostane klient sám.", "subject_new?zpet=mereni",
          "main form input[name=first_name]", FILL, side=NEW_ATHLETE),
-    Step("Založte sportovce", "Klikněte na Založit sportovce. Vrátíte se k testovacímu dni "
-         "a sportovec už bude vybraný.", "subject_new?zpet=mereni",
+    Step("Založte klienta", "Klikněte na Založit klienta. Vrátíte se k testovacímu dni "
+         "a klient už bude vybraný.", "subject_new?zpet=mereni",
          "main form button[type=submit]", CLICK, side=NEW_ATHLETE),
-    Step("Nové měření", "Tohle je karta sportovce. Klikněte na Nové měření.", SUBJECT,
-         'main a[href*="/mereni/novy/?sportovec="]', CLICK, side=NEW_ATHLETE),
+    Step("Nové měření", "Tohle je karta klienta. Klikněte na Nové měření.", SUBJECT,
+         'main a[href*="/mereni/novy/?klient="]', CLICK, side=NEW_ATHLETE),
 )
 
 # Odbočka: den založený bez testů (sport bez baterie). Průvodce na ni přejde sám, když krok
@@ -116,8 +116,8 @@ _DAY = (
     Step("Vyberte testy", "Zaškrtněte testy, které dnes děláte. Má-li sport baterii, jsou "
          "zaškrtnuté předem – stačí je zkontrolovat.", "session_create", "#testy-dne", FILL),
     Step("Založte testovací den", "Klikněte na Založit testovací den – otevře se den "
-         "sportovce.", "session_create", "main form button[type=submit]", CLICK),
-    Step("Testovací den", "Tohle je testovací den sportovce. Kroky říkají, co je "
+         "klienta.", "session_create", "main form button[type=submit]", CLICK),
+    Step("Testovací den", "Tohle je testovací den klienta. Kroky říkají, co je "
          "hotové a co chybí.", SESSION, "#pruvodce"),
     Step("Vyberte test", "V tomhle dni zatím není žádný test. Vyberte ho ze seznamu.",
          SESSION, "#pridat-test[data-prvni] select", FILL, ready="#pridat-test select",
@@ -141,21 +141,21 @@ _DAY = (
 
 
 def _day_steps(user) -> tuple:
-    """Kroky dne. Účet, který smí zakládat sportovce, má navíc odbočku „nový sportovec“."""
+    """Kroky dne. Účet, který smí zakládat klienta, má navíc odbočku „nový klient“."""
     from apps.subjects.services import may_create
 
     if not may_create(user):
         return (_PICK, *_DAY)
-    return (replace(_PICK, offer="Sportovec ještě není v aplikaci"), *_ATHLETE, *_DAY)
+    return (replace(_PICK, offer="Klient ještě není v aplikaci"), *_ATHLETE, *_DAY)
 
 
 def _day_start(user) -> tuple[int, str]:
-    """Na pracovišti bez sportovce není koho vybrat – průvodce začne jeho založením."""
+    """Na pracovišti bez klienta není koho vybrat – průvodce začne jeho založením."""
     from apps.subjects.models import Subject
 
     first = next((i for i, step in enumerate(_day_steps(user)) if step.side), 0)
     if first and not Subject.objects.for_user(user).filter(is_active=True).exists():
-        return first, "V aplikaci zatím není žádný sportovec – nejdřív ho založíme."
+        return first, "V aplikaci zatím není žádný klient – nejdřív ho založíme."
     return 0, ""
 
 
@@ -172,12 +172,12 @@ _DEVICE = Step("Přidejte přístroj", "Klikněte na Přidat přístroj. Otevře
 _IMPORT = (
     Step("Načtěte soubor", "Klikněte na Načíst a zkontrolovat. Zatím se nic neukládá – "
          "jen se připraví náhled.", "import_list", "#nahrat button[type=submit]", CLICK),
-    Step("Sportovci v souboru", "Zkontrolujte, že aplikace poznala správné sportovce. "
+    Step("Klienti v souboru", "Zkontrolujte, že aplikace poznala správné klienty. "
          "Koho nezná, založí jako nového.", BATCH, "#sportovci"),
     Step("Uložte", "Klikněte na Uložit do databáze. Hodnoty se zapíšou do testovacích "
          "dnů; den, který neexistuje, vznikne sám.", BATCH,
          "#ulozit button[type=submit]", CLICK),
-    Step("Kam se zapsalo", "Po uložení jsou hodnoty v testovacích dnech sportovců. "
+    Step("Kam se zapsalo", "Po uložení jsou hodnoty v testovacích dnech klientů. "
          "Klikněte na Přehled testování.", "import_list",
          '#pruvodce a[href$="/mereni/"]', CLICK),
     Step("Testovací dny", "Tady jsou testovací dny; ten z importu poznáte podle data "
@@ -260,7 +260,7 @@ TOURS = (
                   "main [data-clanek-hotov] || #nalezy"),
          )),
     Tour("den", "Testovací den až zpráva", lambda u: access.can(u, "measure"),
-         "Jeden sportovec od založení dne přes zadání hodnot po zprávu.", _day_steps,
+         "Jeden klient od založení dne přes zadání hodnot po zprávu.", _day_steps,
          start=_day_start),
     Tour("pravidlo", "Složitější pravidlo", _rules,
          "Obyčejné upozornění nastavíte u výsledku. Tady jde i stranový rozdíl, změna, dotazník "

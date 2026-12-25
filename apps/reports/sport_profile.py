@@ -1,13 +1,13 @@
 """
-Profil sportovce vůči nárokům sportu – co výsledky znamenají pro jeho sport.
+Profil klienta vůči nárokům sportu – co výsledky znamenají pro jeho sport.
 
 Samotné výsledky říkají, co se naměřilo. Aby zpráva řekla, **co z toho plyne**, potřebuje
 vědět, které schopnosti v daném sportu rozhodují (nároky sportu, apps.catalog.SportDemand)
-a jak si v nich sportovec stojí:
+a jak si v nich klient stojí:
 
 1. každý ukazatel nároku se posoudí v pořadí rozhodování (docs/postaveni.md): nejdřív
-   **vlastní data** (interní reference – sportovci pracoviště stejného sportu, pohlaví a věku,
-   má-li skupina aspoň minimum sportovců), pak **norma**, která pro sportovce platí, a nakonec
+   **vlastní data** (interní reference – klienti pracoviště stejného sportu, pohlaví a věku,
+   má-li skupina aspoň minimum klientů), pak **norma**, která pro klienta platí, a nakonec
    **cílové pásmo** nároku (hranice metodika); bez všeho postavení posoudit nejde;
 2. ze svých ukazatelů dostane schopnost verdikt: silná stránka / na úrovni / rezerva;
 3. rezervy se seřadí podle důležitosti schopnosti ve sportu – první tři jsou **priority**;
@@ -78,7 +78,7 @@ def _against_target(value: float, metric, indicator) -> tuple[str, str, float]:
 
 
 def _against_norm(row) -> tuple[str, str, float, str] | None:
-    """Hodnota proti normě sportovce: (postavení, slovně, jak daleko, s kým se srovnává)."""
+    """Hodnota proti normě klienta: (postavení, slovně, jak daleko, s kým se srovnává)."""
     from .block_data import _better_outward, percentile_of
 
     position = percentile_of(row)
@@ -102,7 +102,7 @@ def _against_norm(row) -> tuple[str, str, float, str] | None:
 def _against_group(row, band) -> tuple[str, str, float, str]:
     """Hodnota proti skupině pracoviště (vlastní data, interní reference, P25–P75)."""
     metric, value = row["metric"], row["value"]
-    group = f"sportovci pracoviště: {band.group_text}, n = {band.n}"
+    group = f"klienti pracoviště: {band.group_text}, n = {band.n}"
     spread = (band.p75 - band.p25) or abs(band.p50) or 1.0
     tier = band.position(value)["tier"]
     if tier == "low":
@@ -212,7 +212,7 @@ def _insights(sport, abilities, subject, day) -> dict:
 
 def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
     """
-    Profil sportovce v testovacím dni vůči platným nárokům jeho sportu – nebo None, když
+    Profil klienta v testovacím dni vůči platným nárokům jeho sportu – nebo None, když
     sport žádné platné nároky nemá (zpráva pak tuhle část nemá).
 
     ``rows`` jsou řádky výsledků zprávy (results.protocol_results, i s vlastními daty
@@ -383,7 +383,7 @@ def edited_parts(report) -> dict | None:
 
 
 def for_report(report, profile: dict | None) -> dict | None:
-    """Profil pro zprávu: s úpravou diagnostika, bez zdrojů pro sportovce a trenéra."""
+    """Profil pro zprávu: s úpravou diagnostika, bez zdrojů pro klienta a trenéra."""
     from .models import Audience
 
     if profile is None:

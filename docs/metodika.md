@@ -35,7 +35,7 @@ ní ukázka zprávy. Každá odpověď je ve zprávě **jedna věta**.
 | Otázka | Co se vybírá | Kam se uloží | Co řekne zpráva |
 |---|---|---|---|
 | **Co to číslo znamená?** | jedna věta pro klienta; u známých ukazatelů je návrh | `MetricDef.athlete_text` | „Jak vysoko vyskočíte z místa.“ |
-| **Je to hodně, nebo málo?** | s kým srovnat – **i víc najednou**: hodnoty z článků, vlastní hodnoty laboratoře, naši sportovci | normy (`Norm`, vlastní hodnoty `lab_value`), `MetricDef.own_data` | „V běžném rozmezí pro ženy 18–30 let (28,2–34,2 cm).“ |
+| **Je to hodně, nebo málo?** | s kým srovnat – **i víc najednou**: hodnoty z článků, vlastní hodnoty laboratoře, naši klienti | normy (`Norm`, vlastní hodnoty `lab_value`), `MetricDef.own_data` | „V běžném rozmezí pro ženy 18–30 let (28,2–34,2 cm).“ |
 | **Je změna skutečná?** | chyba měření: z článku, z našich opakovaných měření, nebo zapsaná | MDC (`ChangeThreshold`, `MetricDef.mdc`) | „Skutečné zhoršení o 3,5 cm (víc než chyba měření 2,6 cm).“ |
 | **Kdy má zpráva upozornit a co doporučit?** | věta „Když je … menší než …, napiš upozornění a doporuč …“, i víc upozornění, nebo vědomě *Bez upozornění* | pravidlo (`Rule`), `MetricDef.no_alert` | nález a doporučení |
 

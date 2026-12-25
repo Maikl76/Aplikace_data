@@ -1,5 +1,5 @@
 """
-Sportovci, jejich identita a souhlasy.
+Klienti, jejich identita a souhlasy.
 
 Zásada: v provozních tabulkách nefiguruje jméno, jen pseudonymní ``code``.
 Jméno žije v ``SubjectIdentity``, šifrovaně a s vlastním oprávněním.
@@ -24,7 +24,7 @@ class Sex(models.TextChoices):
 
 class Sport(OrgScopedModel):
     """
-    Zaměření sportovce: sport (florbal, tenis), nebo jiné zaměření bez sportu
+    Zaměření klienta: sport (florbal, tenis), nebo jiné zaměření bez sportu
     (kondice a zdraví, armádní testování) – pro rekreanty a skupiny, které
     nesportují závodně. Na zaměření se váže baterie testů, normy, pravidla,
     týmy i rozsah účtu; druh mění popisky („Sport“ / „Zaměření“) a jiné
@@ -64,7 +64,7 @@ class Sport(OrgScopedModel):
 
     @property
     def kind_label(self) -> str:
-        """Nadpis u sportovce: „Sport“, nebo „Zaměření“."""
+        """Nadpis u klienta: „Sport“, nebo „Zaměření“."""
         return "Sport" if self.is_sport else "Zaměření"
 
     @property
@@ -105,7 +105,7 @@ class Subject(OrgScopedModel):
     sex = models.CharField("pohlaví", max_length=1, choices=Sex.choices, default=Sex.OTHER)
     birth_year = models.PositiveSmallIntegerField("rok narození", null=True, blank=True,
                                                   help_text="Jen rok. Přesné datum je šifrovaně "
-                                                            "v identitě sportovce.")
+                                                            "v identitě klienta.")
     category = models.CharField("kategorie", max_length=60, blank=True,
                                 help_text="Věková nebo výkonnostní kategorie, např. „dorost“. "
                                           "Podle ní se vybírá baterie testů.")
@@ -137,8 +137,8 @@ class Subject(OrgScopedModel):
         help_text="Např. „začátek studie“, „před soustředěním“.")
 
     class Meta:
-        verbose_name = "sportovec"
-        verbose_name_plural = "sportovci"
+        verbose_name = "klient"
+        verbose_name_plural = "klienti"
         ordering = ["code"]
         constraints = [
             models.UniqueConstraint(fields=["organization", "code"], name="uniq_subject_code_per_org"),
@@ -186,7 +186,7 @@ class Subject(OrgScopedModel):
 
 class SubjectExternalId(TimeStampedModel):
     """
-    Jak sportovce znají přístroje a jiné systémy – např. ID ve VALD Hubu.
+    Jak klienta znají přístroje a jiné systémy – např. ID ve VALD Hubu.
 
     Import podle toho pozná, komu soubor patří, i když se jméno ve zdroji
     napíše jinak. Identifikátory odvozené ze jména se ukládají jen jako
@@ -194,13 +194,13 @@ class SubjectExternalId(TimeStampedModel):
     """
 
     class System(models.TextChoices):
-        VALD = "vald", "VALD – ID sportovce"
+        VALD = "vald", "VALD – ID klienta"
         EXTID = "extid", "VALD – ExtId"
         DEVICE = "pristroj", "ID v jiném přístroji"
         NAME_BIRTH = "hash_jmeno_narozeni", "Jméno a datum narození (hash)"
         NAME = "hash_jmeno", "Jméno (hash)"
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec", on_delete=models.CASCADE,
+    subject = models.ForeignKey(Subject, verbose_name="klient", on_delete=models.CASCADE,
                                 related_name="external_ids")
     system = models.CharField("systém", max_length=32, choices=System.choices)
     value = models.CharField("hodnota", max_length=128, db_index=True)
@@ -223,11 +223,11 @@ class SubjectIdentity(TimeStampedModel):
     Přístup se loguje do auditu.
     """
 
-    subject = models.OneToOneField(Subject, verbose_name="sportovec",
+    subject = models.OneToOneField(Subject, verbose_name="klient",
                                    on_delete=models.CASCADE, related_name="identity")
-    # Účet sportovce (role Sportovec). Vazba účet–sportovec je osobní údaj,
+    # Účet klienta (role Klient). Vazba účet–klient je osobní údaj,
     # proto bydlí tady v trezoru, ne v provozních tabulkách.
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name="účet sportovce",
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, verbose_name="účet klienta",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="own_identity")
     first_name_enc = models.TextField("jméno (šifrovaně)", blank=True)
@@ -239,8 +239,8 @@ class SubjectIdentity(TimeStampedModel):
                                       help_text="Umožňuje přesné vyhledání bez dešifrování.")
 
     class Meta:
-        verbose_name = "identita sportovce"
-        verbose_name_plural = "identity sportovců"
+        verbose_name = "identita klienta"
+        verbose_name_plural = "identity klientů"
 
     def __str__(self):
         return f"identita {self.subject.code}"
@@ -289,11 +289,11 @@ class SubjectIdentity(TimeStampedModel):
 
 class Guardian(TimeStampedModel):
     """
-    Zákonný zástupce nezletilého sportovce: účet, který za něj vidí výsledky
+    Zákonný zástupce nezletilého klienta: účet, který za něj vidí výsledky
     a spravuje souhlasy. Jeden rodič může zastupovat víc dětí.
     """
 
-    identity = models.ForeignKey(SubjectIdentity, verbose_name="sportovec",
+    identity = models.ForeignKey(SubjectIdentity, verbose_name="klient",
                                  on_delete=models.CASCADE, related_name="guardians")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="účet zástupce",
                              on_delete=models.CASCADE, related_name="guardian_of")
@@ -316,7 +316,7 @@ class Goal(TimeStampedModel):
     mají dlaždice a grafy (celek / obě strany), a posuzuje se proti MDC.
     """
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec", on_delete=models.CASCADE,
+    subject = models.ForeignKey(Subject, verbose_name="klient", on_delete=models.CASCADE,
                                 related_name="goals")
     metric = models.ForeignKey("catalog.MetricDef", verbose_name="ukazatel",
                                on_delete=models.PROTECT, related_name="goals")
@@ -348,13 +348,13 @@ class RetestReminder(TimeStampedModel):
     vidět, kdy a kam odešla. Adresy se neukládají, jen jejich počet.
     """
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec", on_delete=models.CASCADE,
+    subject = models.ForeignKey(Subject, verbose_name="klient", on_delete=models.CASCADE,
                                 related_name="retest_reminders")
     due_date = models.DateField("termín, ke kterému se připomínalo", null=True, blank=True)
     sent_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="poslal",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="+", help_text="Prázdné = automaticky.")
-    manual = models.BooleanField("ručně z karty sportovce", default=False)
+    manual = models.BooleanField("ručně z karty klienta", default=False)
     recipients = models.PositiveSmallIntegerField("počet adres", default=1)
 
     class Meta:
@@ -368,16 +368,16 @@ class RetestReminder(TimeStampedModel):
 
 class AccountInvitation(TimeStampedModel):
     """
-    Pozvánka k účtu: odkaz nebo QR, který laboratoř předá sportovci nebo
+    Pozvánka k účtu: odkaz nebo QR, který laboratoř předá klientovi nebo
     zákonnému zástupci. Jednorázová, s omezenou platností – vytištěný kód
     nesmí po roce otevřít účet někomu jinému.
     """
 
     class Kind(models.TextChoices):
-        ATHLETE = "athlete", "sportovec"
+        ATHLETE = "athlete", "klient"
         GUARDIAN = "guardian", "zákonný zástupce"
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec", on_delete=models.CASCADE,
+    subject = models.ForeignKey(Subject, verbose_name="klient", on_delete=models.CASCADE,
                                 related_name="invitations")
     kind = models.CharField("pro koho", max_length=10, choices=Kind.choices)
     token = models.CharField("klíč odkazu", max_length=64, unique=True)
@@ -405,20 +405,20 @@ class AccountInvitation(TimeStampedModel):
 
 class Sharing(TimeStampedModel):
     """
-    Sdílení výsledků sportovce s trenérem.
+    Sdílení výsledků klienta s trenérem.
 
-    Platí jen potvrzené sportovcem (nebo zákonným zástupcem) v jeho účtu –
+    Platí jen potvrzené klientem (nebo zákonným zástupcem) v jeho účtu –
     tým v aplikaci je organizační skupina laboratoře, ne právní titul k datům.
-    Trenér vidí sportovce jen po dobu aktivního sdílení, pak ani pod kódem.
+    Trenér vidí klienta jen po dobu aktivního sdílení, pak ani pod kódem.
     """
 
     class Status(models.TextChoices):
-        REQUESTED = "requested", "čeká na potvrzení sportovcem"
+        REQUESTED = "requested", "čeká na potvrzení klientem"
         ACTIVE = "active", "aktivní"
         REVOKED = "revoked", "odvoláno"
         DECLINED = "declined", "odmítnuto"
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec", on_delete=models.CASCADE,
+    subject = models.ForeignKey(Subject, verbose_name="klient", on_delete=models.CASCADE,
                                 related_name="sharings")
     coach = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="trenér",
                               on_delete=models.CASCADE, related_name="sharings",
@@ -468,7 +468,7 @@ class Consent(TimeStampedModel):
         MICROBIOME = "microbiome", "Mikrobiom"
         COACH = "coach", "Sdílení výsledků s trenérem"
 
-    subject = models.ForeignKey(Subject, verbose_name="sportovec",
+    subject = models.ForeignKey(Subject, verbose_name="klient",
                                 on_delete=models.CASCADE, related_name="consents")
     scope = models.CharField("rozsah", max_length=20, choices=Scope.choices)
     granted_on = models.DateField("uděleno")

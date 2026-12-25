@@ -131,7 +131,7 @@ def test_clanek_k_tematu_a_seznam_zdroju(mereni, model):  # noqa: F811
 
 def test_zdroje_jen_ve_zprave_pro_lekare(mereni, model):  # noqa: F811
     """
-    Sportovec ani trenér zdroje nepotřebují: článek zůstává podkladem pro model, ale čísla
+    Klient ani trenér zdroje nepotřebují: článek zůstává podkladem pro model, ale čísla
     [n] ani seznam zdrojů ve zprávě nejsou – ani když je model přesto napíše.
     """
     user, session = mereni

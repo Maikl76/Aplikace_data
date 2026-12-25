@@ -2,14 +2,14 @@
 Týmová zpráva pro trenéra (TeamReport).
 
 Jedna zpráva = jedna skupina (baterie testů sportu) × jeden trenér × období.
-Obsahuje jen sportovce skupiny, kteří s tím trenérem výsledky sdílejí – stejně
+Obsahuje jen klienty skupiny, kteří s tím trenérem výsledky sdílejí – stejně
 jako jeho portál. Data se počítají z týmového přehledu (apps/analytics/team):
 poslední hodnota do konce období, změna proti minulému měření posouzená proti
-MDC stejně jako ve zprávě sportovce. Nic se tu nehodnotí navíc.
+MDC stejně jako ve zprávě klienta. Nic se tu nehodnotí navíc.
 
-Data (``compute``) jsou čistý JSON s kódy sportovců: koncept je počítá živě,
+Data (``compute``) jsou čistý JSON s kódy klientů: koncept je počítá živě,
 vydání je zmrazí do ``TeamReport.snapshot``. Jména se doplní až při zobrazení
-(``names``) podle toho, kdo zprávu čte – trenér vidí jména sportovců, kteří
+(``names``) podle toho, kdo zprávu čte – trenér vidí jména klientů, kteří
 s ním sdílejí, laboratoř podle svého oprávnění, jinak kódy. Do zmrazených dat
 ani k jazykovému modelu se jméno nedostane.
 """
@@ -36,7 +36,7 @@ def _day(value) -> str:
 # --- kdo do zprávy patří ------------------------------------------------------------
 
 def group_subjects(user, battery) -> list:
-    """Aktivní sportovci skupiny (sport a kategorie baterie) v rozsahu účtu."""
+    """Aktivní klienti skupiny (sport a kategorie baterie) v rozsahu účtu."""
     from apps.subjects.models import Subject
 
     subjects = Subject.objects.for_user(user).filter(sport=battery.sport, is_active=True)
@@ -46,7 +46,7 @@ def group_subjects(user, battery) -> list:
 
 
 def coaches_for(user, battery) -> list[tuple]:
-    """Trenéři, se kterými sdílí výsledky aspoň jeden sportovec skupiny: [(trenér, počet)]."""
+    """Trenéři, se kterými sdílí výsledky aspoň jeden klient skupiny: [(trenér, počet)]."""
     from apps.subjects.models import Sharing
 
     ids = [s.pk for s in group_subjects(user, battery)]
@@ -61,7 +61,7 @@ def coaches_for(user, battery) -> list[tuple]:
 
 
 def shared_with(subjects, coach) -> list:
-    """Jen sportovci, kteří s trenérem právě sdílejí (a jsou aktivní)."""
+    """Jen klienti, kteří s trenérem právě sdílejí (a jsou aktivní)."""
     from apps.subjects.access import subject_ids_for
 
     ids = subject_ids_for(coach) or set()
@@ -165,7 +165,7 @@ def compute(subjects, battery, date_from: date, date_to: date, *, today: date | 
 
 
 def _changes(cols, rows) -> list[dict]:
-    """U každého ukazatele: kolik sportovců změřených v období se skutečně zlepšilo / zhoršilo."""
+    """U každého ukazatele: kolik klientů změřených v období se skutečně zlepšilo / zhoršilo."""
     out = []
     for index, col in enumerate(cols):
         cells = [r["bunky"][index] for r in rows
@@ -177,24 +177,24 @@ def _changes(cols, rows) -> list[dict]:
 
 
 def _highlights(cols, rows) -> list[dict]:
-    """Hlavní zprávy týmu: kolik sportovců se u ukazatele skutečně zlepšilo / zhoršilo."""
+    """Hlavní zprávy týmu: kolik klientů se u ukazatele skutečně zlepšilo / zhoršilo."""
     measured = [r for r in rows if r["v_obdobi"]]
     counts = [(c["nazev"], c["lepsi"], c["horsi"], c["n"]) for c in _changes(cols, rows)]
     items = []
     for name, better, _, n in sorted(counts, key=lambda c: -c[1]):
         if better:
             items.append({"druh": "zlepseni", "nadpis": f"Zlepšení: {name}",
-                          "text": f"{better} z {n} sportovců se skutečně zlepšilo (nad chybou "
+                          "text": f"{better} z {n} klientů se skutečně zlepšilo (nad chybou "
                                   f"měření)."})
     for name, _, worse, n in sorted(counts, key=lambda c: -c[2]):
         if worse:
             items.append({"druh": "zhorseni", "nadpis": f"Zhoršení: {name}",
-                          "text": f"{worse} z {n} sportovců se skutečně zhoršilo (nad chybou "
+                          "text": f"{worse} z {n} klientů se skutečně zhoršilo (nad chybou "
                                   f"měření)."})
     absent = len(rows) - len(measured)
     if absent:
         items.append({"druh": "info", "nadpis": "V období neměřeno",
-                      "text": f"{absent} z {len(rows)} sportovců nemá v období měření."})
+                      "text": f"{absent} z {len(rows)} klientů nemá v období měření."})
     if not any(i["druh"] in ("zlepseni", "zhorseni") for i in items):
         items.insert(0, {"druh": "stabilni", "nadpis": "Výsledky týmu jsou stabilní",
                          "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
@@ -208,7 +208,7 @@ def compose(data: dict) -> str:
     """Souhrn týmové zprávy ze šablony – jen počty, žádná jména ani kódy."""
     n, m = data["sportovcu"], data["mereno"]
     parts = [f"Skupina {data['skupina']}, období {data['od']} – {data['do']}: výsledky s trenérem "
-             f"sdílí {n} {narrative.plural(n, 'sportovec', 'sportovci', 'sportovců')}, měření "
+             f"sdílí {n} {narrative.plural(n, 'klient', 'klienti', 'klientů')}, měření "
              f"v období má {m} z nich"
              + (f" ({', '.join(data['testy'])})" if data["testy"] else "") + "."]
     changes = [c for c in data.get("zmeny", []) if c["lepsi"] or c["horsi"]]
@@ -226,8 +226,8 @@ def compose(data: dict) -> str:
     absent = data["sportovcu"] - data["mereno"]
     if absent:
         parts.append(f"V období nemá měření {absent} "
-                     f"{narrative.plural(absent, 'sportovec', 'sportovci', 'sportovců')}.")
-    parts.append("Hodnoty jednotlivých sportovců jsou v tabulce týmu níže.")
+                     f"{narrative.plural(absent, 'klient', 'klienti', 'klientů')}.")
+    parts.append("Hodnoty jednotlivých klientů jsou v tabulce týmu níže.")
     return "\n\n".join(parts)
 
 
@@ -249,11 +249,11 @@ def build_draft(battery, coach, *, date_from: date, date_to: date, user) -> Team
         raise ReportError("Období: datum „od“ musí být před datem „do“.")
     subjects = shared_with(group_subjects(user, battery), coach)
     if not subjects:
-        raise ReportError("S tímto trenérem nesdílí výsledky žádný sportovec skupiny.")
+        raise ReportError("S tímto trenérem nesdílí výsledky žádný klient skupiny.")
     data = compute(subjects, battery, date_from, date_to)
     if not data["mereno"]:
         raise ReportError(f"V období {date_from:%d.%m.%Y} – {date_to:%d.%m.%Y} nemá měření "
-                          f"žádný sportovec skupiny, který s trenérem sdílí.")
+                          f"žádný klient skupiny, který s trenérem sdílí.")
     organization = battery.sport.organization
     type(organization).objects.select_for_update().get(pk=organization.pk)
     composition, source = blocks.composition_for(organization, blocks.TEAM, Audience.COACH,
@@ -272,7 +272,7 @@ def build_draft(battery, coach, *, date_from: date, date_to: date, user) -> Team
 
 
 def current_data(report) -> dict:
-    """Vydaná zpráva = zmrazená data; koncept se počítá živě (jen ze sportovců, kteří sdílejí)."""
+    """Vydaná zpráva = zmrazená data; koncept se počítá živě (jen z klientů, kteří sdílejí)."""
     if report.snapshot:
         return report.snapshot
     subjects = shared_with(list(report.subjects.all()), report.coach)
@@ -290,7 +290,7 @@ def release(report, *, user) -> TeamReport:
     # kdo mezitím sdílení ukončil, do zprávy nepatří
     subjects = shared_with(list(report.subjects.all()), report.coach)
     if not subjects:
-        raise ReportError("S trenérem už nesdílí výsledky žádný sportovec zprávy.")
+        raise ReportError("S trenérem už nesdílí výsledky žádný klient zprávy.")
     report.subjects.set(subjects)
     report.snapshot = compute(subjects, report.battery, report.period_from, report.period_to)
     report.status = TeamReport.Status.RELEASED
@@ -348,7 +348,7 @@ def _notify(report) -> bool:
 # --- zobrazení ----------------------------------------------------------------------
 
 def coach_may_open(report, coach) -> bool:
-    """Trenér zprávu otevře, jen dokud s ním sdílí všichni sportovci ve zprávě."""
+    """Trenér zprávu otevře, jen dokud s ním sdílí všichni klienti ve zprávě."""
     if report.coach_id != coach.pk or not report.is_released:
         return False
     subjects = list(report.subjects.all())
@@ -356,7 +356,7 @@ def coach_may_open(report, coach) -> bool:
 
 
 def names(report, data: dict, viewer) -> dict:
-    """{pk sportovce: jméno nebo kód} podle toho, kdo zprávu čte."""
+    """{pk klienta: jméno nebo kód} podle toho, kdo zprávu čte."""
     from apps.subjects.models import Subject
 
     if viewer is None:

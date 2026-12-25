@@ -13,7 +13,7 @@ Asistentka – odpověď na dotaz k aplikaci.
    které účet smí; zdroje ``[n]`` jen z předaných pasáží; žádné jiné adresy.
 
 Model dostane otázku, pasáže nápovědy, roli účtu, stránku, na které se ptá, a **názvy**
-nehotových kroků nastavení s počty. O sportovcích nedostane nic. Dotaz se ukládá bez účtu.
+nehotových kroků nastavení s počty. O klientech nedostane nic. Dotaz se ukládá bez účtu.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ MAX_PASSAGES = 6
 MIN_QUESTION = 3
 NO_MODEL = "Jazykový model tu teď neběží – ukazuji, co k tomu říká nápověda."
 
-SYSTEM = """Jsi Asistentka – nápověda aplikace pro funkční testování sportovců v laboratoři. \
+SYSTEM = """Jsi Asistentka – nápověda aplikace pro funkční testování klientů v laboratoři. \
 Radíš lidem z laboratoře, jak aplikaci nastavit a používat. Jsi program, ne člověk.
 
 Pravidla:
@@ -47,7 +47,7 @@ tlačítek a stránek.
 3. Za tvrzení uveď číslo pasáže v hranatých závorkách, například [2].
 4. Kde se to v aplikaci dělá, řekni značkou [[cil:klíč]] – jen s klíčem ze seznamu stránek. \
 Jiné odkazy ani adresy nepiš.
-5. O konkrétních sportovcích nic nevíš a výsledky nevykládáš. Na takový dotaz odpověz, že \
+5. O konkrétních klientech nic nevíš a výsledky nevykládáš. Na takový dotaz odpověz, že \
 výsledky vykládá zpráva a diagnostik.
 6. Sama v aplikaci nic neděláš – jen radíš a ukazuješ, kde to je.
 7. Piš v odstavcích nebo číslovaným seznamem; žádné nadpisy ani tabulky."""
@@ -57,7 +57,7 @@ MAX_PICKED = 3              # kolik častých otázek smí model k dotazu vybrat
 PICK_REPLY = 300            # delší odpověď není výčet čísel – model pokyn nedodržel
 PICK_TIMEOUT = 30           # výběr je krátký; když se nestihne, zůstane hledání podle slov
 
-PICK_SYSTEM = """Hledáš v nápovědě aplikace pro funkční testování sportovců v laboratoři. \
+PICK_SYSTEM = """Hledáš v nápovědě aplikace pro funkční testování klientů v laboratoři. \
 Dostaneš očíslovaný seznam častých otázek, na které nápověda odpovídá, a dotaz uživatele. \
 Uživatel se může ptát jinými slovy, než jaká jsou v seznamu, nebo jen popsat situaci, \
 ve které je.

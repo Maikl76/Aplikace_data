@@ -1,7 +1,7 @@
 """
 Šifrování oddělené identity.
 
-Jméno a kontakt sportovce se ukládají šifrovaně, klíč žije v konfiguraci
+Jméno a kontakt klienta se ukládají šifrovaně, klíč žije v konfiguraci
 aplikace, ne v databázi. Šifrovaný sloupec nejde prohledávat, proto se
 vedle ukládá hash pro přesné vyhledání ("najdi Nováka").
 """

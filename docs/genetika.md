@@ -30,7 +30,7 @@ Jak modul odpovídá obsahovým podkladům v02 a co zůstává k rozhodnutí:
   smaže genotypy i hlavní cíl, vydané zprávy zůstávají.
 - **Genotypy leží šifrovaně vlastním klíčem** (`GENETICS_ENCRYPTION_KEY`,
   jiný než klíč identity). Vidí je jen správce a účet s přístupem ke genetice
-  sportovců (Kolegové → Přístup). Trenér genetiku nevidí nikdy, výzkumník vidí
+  klientů (Kolegové → Přístup). Trenér genetiku nevidí nikdy, výzkumník vidí
   texty genů, ne genotypy.
 - **Aplikace zápis laboratoře nehádá.** Viz *Jak laboratoř píše výsledky*.
 - **Žádné genetické skóre, žádné doporučení sportu podle genů.** Měření genotyp
@@ -104,8 +104,8 @@ nevrátila zpět.
 ## Klienti: tři kroky ke zprávě
 
 Seznam *Klienti* řadí nahoru ty, komu do zprávy chybí nejmíň, a u každého má
-jedno tlačítko. Klient se přidá ze sportovců, nebo se objeví sám, když dá souhlas
-v portálu. Stránka klienta (`/genetika/sportovec/<id>/`, i z karty sportovce)
+jedno tlačítko. Kdo v seznamu ještě není, přidá se ze všech klientů, nebo se
+objeví sám, když dá souhlas v portálu. Stránka klienta (`/genetika/klient/<id>/`, i z karty klienta)
 ukáže vždy jen krok, který je na řadě:
 
 1. **Souhlas** – laboratoř zapíše podepsaný, nebo ho klient potvrdí v portálu.
@@ -181,9 +181,9 @@ dokončí v administraci; seed existující otázky nepřepisuje.
 - Otázky mají druh (škála, číslo, ano/ne, jedna nebo více možností, text)
   a mohou nabízet **nevím** a **netýká se**. Tyto stavy jsou plnohodnotné
   odpovědi a nikdy se nepřekládají na „ne“.
-- Vyplňuje ho sportovec v portálu (Souhlasy a sdílení → Genetika, až po
+- Vyplňuje ho klient v portálu (Souhlasy a sdílení → Genetika, až po
   udělení souhlasu), nebo laboratoř u klienta ve třetím kroku → *Celý
-  dotazník* (s volbou, zda odpovědi dával sportovec sám). Každé vyplnění je
+  dotazník* (s volbou, zda odpovědi dával klient sám). Každé vyplnění je
   nový záznam; bere se nejnovější.
 - **Scénáře karet** („Výstup odpovědi: …“) se napojují na otázku a odpověď
   (v průvodci kartou volba *spouští odpověď…*; uloženo jako *otázka* a *shoda odpovědi*, např.
@@ -264,7 +264,7 @@ pozadí; obrazovka úkolu se během přípravy sama obnovuje.
 - Model dostane **jen obsah karty**: texty, zdroje S1… s abstraktem, hlavním
   zjištěním, omezením a úrovní evidence z knihovny článků, nepřípustné
   výroky a **kandidátní články z PubMedu** k variantě (rsID + sport, výkon,
-  trénink; jen ty, které karta ještě nemá). Nic o sportovcích.
+  trénink; jen ty, které karta ještě nemá). Nic o klientech.
 - **Nový zdroj** smí navrhnout jen z kandidátů z PubMedu (v textu
   `[NOVÝ ZDROJ]`). Po přijetí se přidá jako další zdroj karty (S…) s názvem
   „Nový zdroj z PubMedu (návrh AI) – k ověření“ a jako **navržený článek**
@@ -365,12 +365,12 @@ PubMedu a DOI – záznam je bez abstraktu, zjištění doplní garant.
 ## Ukázkové vzorky ve zkušebním provozu
 
 Ve zkušebním provozu (DEMO_MODE) založí aktualizace prvním třem dospělým
-sportovcům podle kódu souhlas s genetickými daty a jeden vzorek
+klientům podle kódu souhlas s genetickými daty a jeden vzorek
 s fiktivními genotypy pro aktivní panel (`ukazkova_genetika`). Vzorek je
 označený jako fiktivní a **nepotvrzený**: že výsledek patří klientovi, potvrdí
-člověk ve druhém kroku, stejně jako u skutečného výsledku. Nezletilé sportovce
+člověk ve druhém kroku, stejně jako u skutečného výsledku. Nezletilé klienty
 příkaz přeskočí a napíše proč. Mimo zkušební provoz se nic neděje, vzorky
-jde založit jen vyjmenovaným sportovcům:
+jde založit jen vyjmenovaným klientům:
 
     python manage.py ukazkova_genetika --kody FTVS-0001 FTVS-0003
 
@@ -410,7 +410,7 @@ Přenese se:
 Nepřenáší se účty – **garanty oblastí přiřaďte v cílové instanci znovu**
 (Genetika → Další nastavení → Kdo za co odpovídá) –, PDF článků, nepotvrzené návrhy AI (k článkům
 i k revizi karet; v cílové instanci se dají vytvořit znovu) a historie změn.
-Vzorky, genotypy, souhlasy a zprávy sportovců do balíčku nepatří nikdy.
+Vzorky, genotypy, souhlasy a zprávy klientů do balíčku nepatří nikdy.
 
 Genetika se **zrcadlí**: načtení ji srovná podle balíčku. Interakce, obecné
 nepřípustné výroky a vlastní oblasti bez karet, které v balíčku nejsou (ve
@@ -447,7 +447,7 @@ nepopisuje jako potvrzení nebo vysvětlení genotypu.
 - **Pokus s kofeinem.** U provedení testu (stránka zadávání → *Podmínky provedení*) se
   zapíše dávka v mg/kg. Zpráva takové provedení porovná s nejbližším provedením téhož
   testu bez kofeinu.
-- **Souvislost ve zprávě z testování.** Zpráva z testování pro sportovce nebo lékaře
+- **Souvislost ve zprávě z testování.** Zpráva z testování pro klienta nebo lékaře
   dostane část *Souvislost s genetickým vyšetřením*: číslo a datum vydané genetické
   zprávy a zjištěné genotypy. Bez vydané zprávy, bez souhlasu a pro trenéra se neobjeví.
 
@@ -470,7 +470,7 @@ přednost před genotypem. Podrobně v [pravidlech](pravidla.md#souvislosti-mezi
   „všechny zároveň“ vedle podmínky z měření nebo dotazníku – nikdy sama ani
   ve „aspoň jedna“ (výklad genotypu patří do karty). Scénář karty genotyp
   nečte.
-- **Kdo ji uvidí.** Jen sportovec a lékař s platným souhlasem a s vydanou
+- **Kdo ji uvidí.** Jen klient a lékař s platným souhlasem a s vydanou
   genetickou zprávou pro téhož čtenáře; trenér nikdy. Bez souhlasu (nebo po
   jeho odvolání) se genotyp nečte a souvislost nevznikne.
 - **Nepřípustné výroky** (globální i ze schválených karet) se kontrolují při
@@ -484,7 +484,7 @@ přednost před genotypem. Podrobně v [pravidlech](pravidla.md#souvislosti-mezi
 Stránka *Genetika → Další nastavení → Výzkum* (`/genetika/vyzkum/`; správce, nebo
 účet s přístupem ke genetice i k exportům) nabízí **anonymizovaný export** (ZIP) a **jak časté
 jsou výsledky u klientů laboratoře**. Do obojího
-vstupují jen sportovci s platným souhlasem **se sekundárním použitím pro
+vstupují jen klienti s platným souhlasem **se sekundárním použitím pro
 výzkum** a zároveň **s genetickými daty** a s ověřeným vzorkem.
 
 - Export obsahuje `sportovci.csv` (pohlaví, věkové pásmo, sport, úroveň),

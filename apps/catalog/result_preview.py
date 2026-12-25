@@ -5,7 +5,7 @@ klientovi, a co zatím ne.
 Věty skládají stejné funkce jako zpráva (reports.sentences, reports.results, rules.engine),
 takže metodik vidí přesně to, co klient dostane. Smyšlený klient se vybere tak, aby na něj
 vybrané hodnoty platily (pohlaví, věk, sport), a hodnota tak, aby bylo vidět i upozornění.
-O skutečných sportovcích se nečte nic; srovnání s našimi sportovci je jen v laboratoři.
+O skutečných klientech se nečte nic; srovnání s našimi klienty je jen v laboratoři.
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
     texts = {MEANING: [metric.athlete_text.strip()], COMPARE: sentences.comparisons(row),
              CHANGE: [sentences.change(row)], ALERT: _alerts(metric, fired, rules)}
     if not texts[COMPARE] and state.answers.get(COMPARE):
-        texts[COMPARE] = ["Srovnání s našimi sportovci se ukáže samo, až jich bude dost."
+        texts[COMPARE] = ["Srovnání s našimi klienty se ukáže samo, až jich bude dost."
                           if metric.own_data else
                           "Srovnání se ukáže u klientů, pro které vybrané hodnoty platí."]
     lines = [{"key": q.key, "answered": state.answers[q.key], "current": q.key == current,

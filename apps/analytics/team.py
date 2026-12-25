@@ -1,20 +1,20 @@
 """
-Týmový přehled: sportovci × klíčové ukazatele baterie testů.
+Týmový přehled: klienti × klíčové ukazatele baterie testů.
 
 Každá buňka nese dvě informace, které se nesmí plést:
 
-* **změna proti minulému měření** téhož sportovce – posuzuje se proti MDC
+* **změna proti minulému měření** téhož klienta – posuzuje se proti MDC
   stejně jako ve zprávě (šipka a slovo),
 * **postavení v týmu** – o kolik směrodatných odchylek je poslední hodnota
   nad nebo pod průměrem skupiny, s ohledem na to, zda je u ukazatele
   lepší vyšší, nebo nižší hodnota (barva pozadí).
 
 Postavení v týmu je jen orientační: srovnává se to, co skupina naposledy
-naměřila, a při malém počtu sportovců nic neříká – proto se počítá až
+naměřila, a při malém počtu klientů nic neříká – proto se počítá až
 od MIN_GROUP hodnot.
 
 Třetí, volitelná informace je **interní reference laboratoře** (pásmo
-P25–P75 ze sportovců pracoviště téhož sportu, pohlaví a věku v den měření;
+P25–P75 z klientů pracoviště téhož sportu, pohlaví a věku v den měření;
 skupiny podle pravidel sportu, viz reference.py): v popisku buňky, kde
 v pásmu hodnota leží, a v patičce pásmo nejčastější skupiny. Jen pro
 orientaci, nikdy do zprávy.
@@ -39,7 +39,7 @@ def columns_for(protocols) -> list[dict]:
 
     U oboustranných metrik jeden sloupec (celek), u čistě stranových dva
     (L, P). Z víc režimů a rychlostí se bere první – přehled má být
-    na jednu obrazovku, podrobnosti jsou na kartě sportovce.
+    na jednu obrazovku, podrobnosti jsou na kartě klienta.
     """
     cols = []
     for protocol in protocols:
@@ -75,12 +75,12 @@ AGAINST = {"minule": "minulému měření", "vychozi": "výchozímu měření"}
 def team_table(subjects, columns, *, today, reference=None, against: str = "minule",
                until=None) -> dict:
     """
-    Řádky (sportovec a buňky) a souhrn sloupců (průměr, SD, počet).
+    Řádky (klient a buňky) a souhrn sloupců (průměr, SD, počet).
     S ``reference`` (ReferenceIndex) navíc postavení vůči internímu pásmu
     v buňkách a pásmo nejčastější skupiny v souhrnu sloupce.
 
     ``against`` říká, s čím se změna v buňce srovnává: „minule“ s předchozím
-    měřením, „vychozi“ s výchozím měřením sportovce (kdo ho nemá, nebo se ten
+    měřením, „vychozi“ s výchozím měřením klienta (kdo ho nemá, nebo se ten
     den ukazatel neměřil, je bez posouzení). ``until`` = jen měření do toho dne
     (týmová zpráva za období).
     """
@@ -89,15 +89,15 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
 
     from .overview import VERDICTS
 
-    # patička: pásmo nejčastější skupiny týmu – přes jejího sportovce, stejně jako u buňky
+    # patička: pásmo nejčastější skupiny týmu – přes jejího klienta, stejně jako u buňky
     representative = reference.representative(subjects) if reference is not None else None
-    # MDC pro každého sportovce zvlášť (skupina podle sportu, věku, strany, testu)
+    # MDC pro každého klienta zvlášť (skupina podle sportu, věku, strany, testu)
     thresholds = ThresholdIndex(metric_ids={c["metric"].pk for c in columns})
 
     wanted = {_key(c["protocol"].pk, c["metric"].pk, c["side"], c["mode"], c["speed"],
                    c["segment"]): i
               for i, c in enumerate(columns)}
-    # (sportovec, sloupec) -> {den: [hodnoty]}
+    # (klient, sloupec) -> {den: [hodnoty]}
     days = defaultdict(lambda: defaultdict(list))
     measurements = (Measurement.objects
                     .filter(trial__protocol_run__session__subject__in=subjects,

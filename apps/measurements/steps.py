@@ -33,7 +33,7 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
 
     runs = [r for r in runs if r.protocol.code not in planning.DERIVED_PROTOCOLS]
     # den podle produktů: testy vybrané při zakládání (co se neměří, operátor odškrtl);
-    # jinak baterie dne nebo sportu sportovce (jen se zapnutým Zaměřením a bateriemi)
+    # jinak baterie dne nebo sportu klienta (jen se zapnutým Zaměřením a bateriemi)
     kinds = list(session.products.all())
     battery = None
     if not kinds and modules.enabled("sporty", session.organization):
@@ -92,7 +92,7 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
              url="#dotazniky", button="Zapsat RPE", optional=not rpe_any,
              count=len(rpe_needed) or None),
         step(5, "Kontrola", bool(measured) and not empty and not checks,
-             ("; ".join(checks) + ". Pokud je sportovec ještě tady, test zopakujte."
+             ("; ".join(checks) + ". Pokud je klient ještě tady, test zopakujte."
               if checks else ("Nic k zopakování." if measured else "Po zadání hodnot.")),
              url="#pokusy" if unstable else "#nahrat", button="Zkontrolovat",
              count=(len(unstable) + suspicious) or None),
@@ -104,9 +104,9 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
               "Koncept k tomuto dni byl smazán, sám už nevznikne – založíte ho tlačítkem "
               "Vytvořit zprávu." if session.draft_deleted else
               "Koncept vznikne sám, až budou všechny testy vyplněné; ručně ho založíte pro "
-              "sportovce, trenéra nebo lékaře. Nic se tím nevydává."
+              "klienta, trenéra nebo lékaře. Nic se tím nevydává."
               if getattr(session.organization, "auto_draft", False) else
-              "Vytvořte koncept pro sportovce, trenéra nebo lékaře; nic se tím nevydává."),
+              "Vytvořte koncept pro klienta, trenéra nebo lékaře; nic se tím nevydává."),
              url=reverse("report_detail", args=[drafts[0].pk]) if drafts else "#nova-zprava",
              button="Ke konceptu" if drafts else "Vytvořit zprávu"),
         step(7, "Doporučení z minula", followup is None or followup["done"],

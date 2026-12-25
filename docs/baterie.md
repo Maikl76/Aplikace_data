@@ -18,7 +18,7 @@ nenabízí.
 
 ## Zaměření: sport, nebo jiné zaměření
 
-Zaměření sportovce je **sport** (florbal, tenis), nebo **jiné zaměření** bez
+Zaměření klienta je **sport** (florbal, tenis), nebo **jiné zaměření** bez
 sportu – pro rekreanty a skupiny, které nesportují závodně (kondice
 a zdraví, zdravá záda, senioři, armádní testování). Druh se volí při
 zakládání (*Zaměření a baterie* → název + druh → *Přidat*) a jde změnit
@@ -26,14 +26,14 @@ u zaměření (*Druh* → *Uložit*).
 
 Jiné zaměření funguje stejně jako sport: má baterii (i po kategoriích),
 normy, pravidla, týmy, metodika i rozsah účtu. Druh mění popisky – na
-kartě, ve zprávě a v genetické zprávě je u sportovce „Sport: florbal“, nebo
-„Zaměření: Kondice a zdraví“; ve formuláři sportovce jsou sporty a jiná
+kartě, ve zprávě a v genetické zprávě je u klienta „Sport: florbal“, nebo
+„Zaměření: Kondice a zdraví“; ve formuláři klienta jsou sporty a jiná
 zaměření ve dvou skupinách. **Jiné zaměření nemá sezónu**: u zaměření se
 nenastavuje začátek sezóny a srovnání *od začátku sezóny* se u jeho
-sportovců nepočítá ani neukazuje (dlaždice na kartě, portál, zpráva, text
+klientů nepočítá ani neukazuje (dlaždice na kartě, portál, zpráva, text
 od AI, čára v grafu); zůstává srovnání proti minulému a výchozímu měření,
 osobní maximum a vývoj za 12 měsíců. Měsíc nastavený dřív u sportu se při
-přepnutí na jiné zaměření neztratí – vrátí se, když z něj bude zase sport. Rekreační sportovec konkrétního sportu (např.
+přepnutí na jiné zaměření neztratí – vrátí se, když z něj bude zase sport. Rekreační klient konkrétního sportu (např.
 běžec) zaměření nepotřebuje: sport běh a úroveň *Rekreační*.
 
 Druh zaměření se přenáší s katalogem i s přenosem nastavení.
@@ -41,9 +41,9 @@ Druh zaměření se přenáší s katalogem i s přenosem nastavení.
 ## Baterie testů
 
 Pro každý sport nebo zaměření určíte, které testy se měří a v jakém pořadí.
-Baterie může být i pro **kategorii** (např. hokej – dorost); sportovec
+Baterie může být i pro **kategorii** (např. hokej – dorost); klient
 s touto kategorií dostane ji, ostatní baterii celého sportu nebo zaměření.
-Kategorie se nastavuje u sportovce (úprava údajů).
+Kategorie se nastavuje u klienta (úprava údajů).
 
 - **Přidat test:** výběr pod baterií → Přidat. Krok *Baterie testů* v postupu
   nastavení (*Přidat testy*) skočí rovnou na první sport nebo zaměření, kterému
@@ -54,27 +54,27 @@ Kategorie se nastavuje u sportovce (úprava údajů).
 - **Smazat** (odkaz u sportu nebo zaměření; správce nebo účet se všemi sporty): nejdřív
   stránka s tím, co se smaže s ním – baterie, týmy, normy a pravidla platná jen
   pro tento sport, odkaz u článků a sport v rozsahu dat účtů (účet, který by
-  pak neviděl nikoho, jmenuje). Sport se **sportovci** (i neaktivními) smazat
-  nejde – sportovce převeďte do jiného sportu, nebo sport nechte; stejně tak,
+  pak neviděl nikoho, jmenuje). Sport s **klienty** (i neaktivními) smazat
+  nejde – klienty převeďte do jiného sportu, nebo sport nechte; stejně tak,
   když pravidla sportu už vytvořila nálezy ve zprávách. Naměřená data se
   nemažou nikdy; smazání jde do auditu.
 
 Baterie se přenáší s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`).
 
-## Individuální testování (nový testovací den jednoho sportovce)
+## Individuální testování (nový testovací den jednoho klienta)
 
 V menu nad Týmovým testováním, tlačítkem vpravo nahoře, nebo *Nové měření*
-na kartě sportovce (`apps/measurements/session_setup.py`).
+na kartě klienta (`apps/measurements/session_setup.py`).
 
 Co se bude měřit, se vybírá v *Co budete měřit?* – produkt, nebo sada testů
 (`docs/produkty.md`, část *Testování podle produktů*). Baterie je jedna ze sad.
 
-Po výběru sportovce se ukáže:
+Po výběru klienta se ukáže:
 
 - **kdo to je:** sport, kategorie, tým; poslední testovací den a jeho testy,
   plán dalšího měření;
 - **upozornění:** platné **omezení zátěže** od lékaře (z externího vyšetření,
-  plné omezení červeně), chybějící souhlas s funkčním testováním, sportovec
+  plné omezení červeně), chybějící souhlas s funkčním testováním, klient
   bez sportu, a že ve zvolený den už testovací den má – pak se nový nezaloží,
   zaškrtnuté testy se jen doplní do existujícího.
 
@@ -82,7 +82,7 @@ Po výběru sportovce se ukáže:
 
 | volba | co zaškrtne |
 |---|---|
-| baterie sportu (ta, která sportovci patří podle kategorie, je první) | testy baterie v jejím pořadí |
+| baterie sportu (ta, která klientovi patří podle kategorie, je první) | testy baterie v jejím pořadí |
 | jiná baterie téhož sportu | třeba obecná místo kategorie |
 | stejné testy jako minule | testy posledního testovacího dne před zvoleným datem |
 | bez předvyplnění | nic, testy vyberete sami |
@@ -96,16 +96,16 @@ testy sdílené nebo vlastní tohoto pracoviště (ne cizí); odvozené ukazatel
 
 Testovací den si zapamatuje, **podle které baterie vznikl** – její pořadí
 pak platí při zadávání, v režimu u přístroje i v Týmovém testování. Den
-založený podle jiné baterie, než jaká sportovci patří, to má v záhlaví.
+založený podle jiné baterie, než jaká klientovi patří, to má v záhlaví.
 Platné omezení zátěže je vidět i v testovacím dni.
 
-**Zopakovat poslední den** (karta sportovce, nebo *Zopakovat dnes* v detailu
+**Zopakovat poslední den** (karta klienta, nebo *Zopakovat dnes* v detailu
 minulého dne) založí dnešní testovací den se stejnými testy, jaké měl ten
 minulý – i s testy mimo baterii; přenese se místo a fáze sezóny, hodnoty
 ne. Když dnešní den už existuje, jen se do něj doplní chybějící testy.
-Hodí se, když se sportovec vrací na kontrolu a má se měřit totéž.
+Hodí se, když se klient vrací na kontrolu a má se měřit totéž.
 
-**Den nebo test založený omylem.** Testovací den pro jiného sportovce, se
+**Den nebo test založený omylem.** Testovací den pro jiného klienta, se
 špatným datem nebo založený dvakrát jde smazat tlačítkem **Smazat testovací
 den** úplně dole na jeho stránce – dokud je **prázdný**: bez hodnot, dotazníků
 a RPE, zpráv, posouzených doporučení a nahraných souborů z přístroje. Test
@@ -120,7 +120,7 @@ odstranit jen správce v administraci.
 
 Vyberete skupinu (sport, kategorii, nebo tým), den a co se bude měřit – produkty,
 nebo sadu testů (baterii sportu skupiny, nebo testy ručně; `docs/produkty.md`).
-Vidíte všechny sportovce skupiny proti vybraným testům:
+Vidíte všechny klienty skupiny proti vybraným testům:
 
 - **hotovo** – hodnotu má každý ukazatel testu (vypočtené ukazatele se
   nepočítají, volitelné taky ne, hodnota z neplatného pokusu taky ne),
@@ -144,7 +144,7 @@ a zadat ho jde dál; u hotového testu bublina vypíše volitelné, které
 zůstaly prázdné. Hodnota jen ve volitelném ukazateli dělá test
 rozpracovaným (něco zadané je, povinné chybí).
 
-Zaškrtnete sportovce a **Založit testování pro vybrané** – každému vznikne
+Zaškrtnete klienty a **Založit testování pro vybrané** – každému vznikne
 testovací den se všemi testy baterie. Hodnoty pak zadáte ručně, nebo
 nahrajete export z přístroje: **import doplní hodnoty do založených testů**
 (nevznikne vedle nich druhý).
@@ -154,7 +154,7 @@ Vypočtené ukazatele (DSI, EUR) se v baterii nezakládají, dopočítají se sa
 Pod tabulkou jsou dvě akce **za celou skupinu**:
 
 - **Export za celou skupinu** – jeden export z přístroje pro všechny. V náhledu
-  importu jsou sportovci skupiny v nabídce přiřazení první (i ti, kdo ten den
+  importu jsou klienti skupiny v nabídce přiřazení první (i ti, kdo ten den
   založený nemají), řádky bez data se zapíší k vybranému dni a hodnoty se
   doplní do založených testů. Po uložení se aplikace vrátí do Dnešního
   testování (z testovacího dne zase do něj).
@@ -183,19 +183,19 @@ nezadává – plánuje se v Týmovém testování a v Objednávkách.
 
 ## Týmový přehled
 
-Menu **Týmový přehled** ukáže všechny aktivní sportovce skupiny (sport, případně
+Menu **Týmový přehled** ukáže všechny aktivní klienty skupiny (sport, případně
 kategorie podle baterie) a v sloupcích klíčové ukazatele testů baterie –
 tedy metriky, které mají v katalogu u protokolu zaškrtnuté „klíčová metrika“.
 
-V každé buňce je poslední hlavní měření sportovce (opakování po zátěži se
+V každé buňce je poslední hlavní měření klienta (opakování po zátěži se
 nepočítá) a dvě informace, které se nepletou:
 
-- **šipka** – změna proti minulému měření téhož sportovce, posouzená proti MDC
+- **šipka** – změna proti minulému měření téhož klienta, posouzená proti MDC
   stejně jako ve zprávě (bez MDC se o zlepšení nemluví),
 - **barva pozadí** – postavení v týmu: zelená = o 1 SD a víc lepší než průměr
   skupiny, oranžová = o 1 SD a víc horší. Bere se ohled na to, zda je lepší
   vyšší, nebo nižší hodnota (u plochy CoP je lepší menší). Počítá se až od
-  4 změřených sportovců.
+  4 změřených klientů.
 
 Hodnoty starší než 120 dní jsou zašedlé. Podrobnosti (datum, změna, odchylka
 od průměru) se ukážou po najetí myší. Klepnutím na záhlaví se řadí, tlačítko

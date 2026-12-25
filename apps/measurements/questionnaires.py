@@ -1,9 +1,9 @@
 """
-Dotazníky: RPE k testovacímu dni a samostatné dotazníky ke sportovci
+Dotazníky: RPE k testovacímu dni a samostatné dotazníky ke klientovi
 (dotazník ke genetickému vyšetření).
 
 Jeden vyplněný dotazník k testovacímu dni = jeden den a případně jeden test
-(„RPE po Wingate“); když se vyplní znovu, přepíše se – sportovec se mohl
+(„RPE po Wingate“); když se vyplní znovu, přepíše se – klient se mohl
 překliknout. Samostatný dotazník se ukládá vždy znovu (zůstává historie,
 použije se nejnovější).
 
@@ -19,7 +19,7 @@ from apps.catalog.models import Question, Questionnaire
 from .models import Answer, QuestionnaireResponse
 
 RPE = "rpe"
-STANDALONE = ("genetika",)   # dotazníky ke sportovci (ne k testovacímu dni); kód z apps.genetics.seed
+STANDALONE = ("genetika",)   # dotazníky ke klientovi (ne k testovacímu dni); kód z apps.genetics.seed
 STATES = {"unknown": Answer.State.UNKNOWN, "na": Answer.State.NA}
 TEXT_MAX = 2000
 
@@ -37,7 +37,7 @@ def questionnaire(code: str, organization=None):
 
 def available(organization) -> list:
     """
-    Vlastní dotazníky k testovacímu dni (aktivní, mimo RPE a dotazníky ke sportovci);
+    Vlastní dotazníky k testovacímu dni (aktivní, mimo RPE a dotazníky ke klientovi);
     vlastní verze pracoviště má přednost před sdílenou se stejným kódem.
     """
     scope = Q(organization__isnull=True)
@@ -73,7 +73,7 @@ def save(session, questionnaire, values: dict, *, run=None, source) -> Questionn
 
 @transaction.atomic
 def save_standalone(subject, questionnaire, values: dict, *, source) -> QuestionnaireResponse:
-    """Samostatný dotazník ke sportovci – vždy nový záznam, historie zůstává."""
+    """Samostatný dotazník ke klientovi – vždy nový záznam, historie zůstává."""
     response = QuestionnaireResponse.objects.create(subject=subject, questionnaire=questionnaire,
                                                     source=source)
     for question in questionnaire.questions.all():
@@ -213,8 +213,8 @@ def rpe_for_run(run):
     return answer
 
 
-# --- odkaz pro sportovce ------------------------------------------------
-# Sportovec vyplní dotazník na svém telefonu bez přihlášení. Odkaz je
+# --- odkaz pro klienta ------------------------------------------------
+# Klient vyplní dotazník na svém telefonu bez přihlášení. Odkaz je
 # podepsaný (nejde podvrhnout jiný testovací den) a platí jen omezenou
 # dobu. Stránka neukazuje jméno ani žádné výsledky – jen otázku.
 

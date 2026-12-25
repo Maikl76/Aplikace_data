@@ -7,7 +7,7 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Dotazníky</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Co sportovec vyplňuje: RPE po každém testu, dotazník genetiky před genetickou zprávou a vlastní dotazníky pracoviště (únava, spánek, bolest), které se nabídnou v testovacím dni. Otázky jsou data – škála, číslo, ano/ne, výběr nebo text, vždy s možností „nevím“ a „netýká se“, které se nikdy nepočítají jako „ne“.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Co klient vyplňuje: RPE po každém testu, dotazník genetiky před genetickou zprávou a vlastní dotazníky pracoviště (únava, spánek, bolest), které se nabídnou v testovacím dni. Otázky jsou data – škála, číslo, ano/ne, výběr nebo text, vždy s možností „nevím“ a „netýká se“, které se nikdy nepočítají jako „ne“.</p>
   </div>
   {% if can_edit %}<a href="{% url 'questionnaire_new' %}" class="btn btn-primary">{% icon "plus" %}Nový dotazník</a>{% endif %}
 </div>
@@ -37,5 +37,5 @@
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Odpovědi se ukládají ke sportovci a dni (RPE i k testu); „nevím“ a „netýká se“ jsou stavy bez hodnoty. Dotazníky se přenášejí s katalogem (ulozit-katalog / nacist-katalog).</p>
+<p class="text-xs text-muted mt-3">Odpovědi se ukládají ke klientovi a dni (RPE i k testu); „nevím“ a „netýká se“ jsou stavy bez hodnoty. Dotazníky se přenášejí s katalogem (ulozit-katalog / nacist-katalog).</p>
 {% endblock %}

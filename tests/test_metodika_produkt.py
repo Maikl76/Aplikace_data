@@ -48,7 +48,7 @@ def test_stav_produktu_pocita_odpovedi_ne_baterie(lab):  # noqa: F811
         athlete_text="Popis.", mdc=2.0, own_data=True, no_alert=True)
     state = _state(lab)
     assert state.ready and state.status == "připraveno" and state.next_url == _detail(step=3)
-    # naši sportovci platí jako odpověď, jen když je pracoviště má zapnuté
+    # naši klienti platí jako odpověď, jen když je pracoviště má zapnuté
     Organization.objects.update(reference_enabled=False)
     assert _state(lab).todo == "Výška výskoku: Je to hodně, nebo málo?"
     # norma bez použitelných hodnot odpověď není, s hodnotami ano
@@ -176,7 +176,7 @@ def test_dalsi_nastaveni_ma_vsechno_a_jen_to_co_se_pouziva(lab, settings):  # no
     assert not {"mdc", "naroky", "poznatky", "hodnoceni"} & set(links) and "sporty" in links
     Organization.objects.update(show_mdc=True, show_demands=True, show_sport_chain=True,
                                 show_sports=True)
-    # z internetu nejsou interní reference (počítají se z měření sportovců)
+    # z internetu nejsou interní reference (počítají se z měření klientů)
     with outer(settings):
         client = outer_client(User.objects.get(pk=lab["eva"].pk))
         links = _links(client.get(url).content.decode())

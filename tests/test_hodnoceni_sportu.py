@@ -144,7 +144,7 @@ def test_retez_pro_sport(lab):
     assert ratio["position"].state == chain.OK
     assert ratio["position"].text == "cílové pásmo 0,75–1,00"
     assert grip["position"].state == chain.PARTIAL and "Tenis · ženy" in grip["position"].text
-    assert "ostatních sportovců" in grip["position"].impact
+    assert "ostatních klientů" in grip["position"].impact
     assert sprint["position"].state == chain.PROPOSED
 
     # změna: MDC platí, SWC chybí; MDC chybí; návrh MDC
@@ -192,7 +192,7 @@ def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):
     cell = data["abilities"][0]["genetics"]
     assert cell.state == chain.PARTIAL and "zpráva mluví o genech ACTN3" in cell.text
     assert "souvislost (pravidlo s genotypem) zatím není" in cell.detail
-    assert cell.warnings == ["Genetická zpráva u oblasti neřekne, kde sportovec stojí "
+    assert cell.warnings == ["Genetická zpráva u oblasti neřekne, kde klient stojí "
                              "v ukazateli Výška výskoku – chybí norma."]
 
 

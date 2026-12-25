@@ -183,7 +183,7 @@ def for_subject(user, subject) -> Client:
 
 def clients(user) -> list[Client]:
     """
-    Klienti genetiky, které účet vidí: nejdřív ti, komu chybí nejmíň, hotoví na konci. Sportovec
+    Klienti genetiky, které účet vidí: nejdřív ti, komu chybí nejmíň, hotoví na konci. Klient
     vyřazený z aktivních (nebo s vymazanými údaji) na nic nečeká; jeho stránka jde otevřít dál.
     """
     from apps.subjects.search import names_for

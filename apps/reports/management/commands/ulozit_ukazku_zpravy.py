@@ -29,7 +29,7 @@ class Command(BaseCommand):
             if report is None:
                 raise CommandError(
                     "Není žádná vydaná zpráva od jazykového modelu z ukázkových dat. "
-                    "Zapněte LM Studio, u ukázkového sportovce (FTVS-00xx) vytvořte "
+                    "Zapněte LM Studio, u ukázkového klienta (FTVS-00xx) vytvořte "
                     "zprávu a vydejte ji.")
         try:
             path = demo_reports.export(report)

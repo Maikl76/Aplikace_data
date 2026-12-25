@@ -33,7 +33,7 @@ def booking_steps(request) -> list[dict]:
              f"{new} nových žádostí čeká." if new else "Žádná žádost nečeká.",
              url=reverse("booking_list"), button="Vyřídit", count=new or None),
         step(5, "Po schválení", approved > 0,
-             "Schválená žádost založí sportovce a testovací dny; v den testování je najdete "
+             "Schválená žádost založí klienty a testovací dny; v den testování je najdete "
              "v Týmovém testování.",
              url=reverse("today"), button="Týmové testování", optional=True),
     ]

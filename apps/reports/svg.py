@@ -1,7 +1,7 @@
 """
 Grafy do zprávy jako statické SVG.
 
-Karta sportovce kreslí grafy v prohlížeči (plotly.js). Zpráva ale musí
+Karta klienta kreslí grafy v prohlížeči (plotly.js). Zpráva ale musí
 vypadat stejně na obrazovce, na papíře i v PDF – a WeasyPrint JavaScript
 nespouští. Proto se tu grafy skládají přímo jako SVG na serveru.
 
@@ -58,7 +58,7 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     ``goal`` je čárkovaná čára cíle, ``season_from`` tečkovaná svislá čára
     začátku sezóny (jen když leží uvnitř zobrazeného období). ``baseline``
     (datum, hodnota) je výchozí měření: od jeho dne modré pásmo ± MDC
-    a čárkovaná čára výchozí hodnoty. ``mdc`` = hodnota pro sportovce
+    a čárkovaná čára výchozí hodnoty. ``mdc`` = hodnota pro klienta
     (řada ji nese); bez ní obecná hodnota ukazatele.
     """
     from apps.catalog.thresholds import UNSET, resolve
@@ -279,7 +279,7 @@ def _wrap(label: str, width: int = 18) -> list[str]:
 
 def radar_svg(axes) -> str:
     """
-    Profil sportovce: paprsek = klíčový ukazatel, vzdálenost od středu =
+    Profil klienta: paprsek = klíčový ukazatel, vzdálenost od středu =
     postavení v percentilech (vně = lepší, u „čím méně, tím lépe“ obráceně).
     Kruhy P25, P50, P75; prostřední polovina srovnávací skupiny je šedé mezikruží.
     """
@@ -325,7 +325,7 @@ def radar_svg(axes) -> str:
                      f'<title>{escape(tooltip)}</title></circle>')
     parts.append(_text(width - 8, height - 8, "vně = lepší · šedé = P25–P75", size=10,
                        anchor="end"))
-    return _svg(width, height, parts, label="Profil sportovce")
+    return _svg(width, height, parts, label="Profil klienta")
 
 
 def percentile_bars_svg(axes) -> str:
@@ -360,7 +360,7 @@ def percentile_bars_svg(axes) -> str:
 def band_rows_svg(items) -> str:
     """
     Postavení ve skupině: šedý pruh = prostřední polovina skupiny (P25–P75),
-    svislá čárka = medián, tečka = sportovec. Každý ukazatel má vlastní měřítko.
+    svislá čárka = medián, tečka = klient. Každý ukazatel má vlastní měřítko.
     """
     label_w, width, row_h, top = 220, 680, 40, 8
     height = top + row_h * len(items) + 8
@@ -400,7 +400,7 @@ def band_rows_svg(items) -> str:
 
 def team_strip_svg(items) -> str:
     """
-    Rozložení týmu: u každého ukazatele tečka = jeden sportovec (hodnota v období),
+    Rozložení týmu: u každého ukazatele tečka = jeden klient (hodnota v období),
     šedý pruh = prostřední polovina týmu (P25–P75), svislá čárka = medián. Bez jmen –
     kdo je kde, ukazuje tabulka týmu. Každý ukazatel má vlastní měřítko.
     """

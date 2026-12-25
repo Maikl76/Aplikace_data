@@ -11,8 +11,8 @@
 
 {% if not groups %}
   <div class="card p-6 text-sm">
-    Zatím tu nejsou aktivní sportovci se sportem nebo zaměřením, které váš účet vidí. Skupinu tvoří sport,
-    jeho kategorie nebo tým – nastavíte je u sportovce (úprava údajů).
+    Zatím tu nejsou aktivní klienti se sportem nebo zaměřením, které váš účet vidí. Skupinu tvoří sport,
+    jeho kategorie nebo tým – nastavíte je u klienta (úprava údajů).
   </div>
 {% else %}
 {# U koho a co se měří: skupina + Co budete měřit (apps/measurements/views.py: _team_choice) #}
@@ -35,7 +35,7 @@
       <div class="flex flex-wrap gap-2 mt-2" data-produkty>
         {% for p in products %}<label class="vyber-cip{% if p.checked %} je-vybrany{% endif %}"><input type="checkbox" name="produkty" value="{{ p.code }}"{% if p.checked %} checked{% endif %} onchange="this.form.submit()"> {{ p.name }}{% if p.module %} <span class="text-xs text-muted">modul</span>{% endif %}</label>{% endfor %}
       </div>
-      <p class="text-xs text-muted mt-1">Testy vybraných produktů budou sloupce tabulky; vybraným sportovcům se den založí s nimi a zapamatuje si produkty.</p>
+      <p class="text-xs text-muted mt-1">Testy vybraných produktů budou sloupce tabulky; vybraným klientům se den založí s nimi a zapamatuje si produkty.</p>
     {% else %}
       <label class="block mt-2"><span class="sr-only">Sada testů</span>
         <select name="sada" class="input w-auto" onchange="this.form.submit()" data-sada>
@@ -65,11 +65,11 @@
   </div>
 {% elif not rows %}
   <div class="card p-6 text-sm text-2">
-    Ve skupině {{ group_label }} zatím nejsou žádní aktivní sportovci.
+    Ve skupině {{ group_label }} zatím nejsou žádní aktivní klienti.
   </div>
 {% else %}
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-    <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">sportovců</div></div>
+    <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">klientů</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ protocols|length }}</div><div class="text-sm text-muted">{% if protocols|length == 1 %}test{% elif protocols|length <= 4 %}testy{% else %}testů{% endif %}</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ hotovo }} <span class="kpi-unit">/ {{ celkem }}</span></div><div class="text-sm text-muted">změřeno</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ bez_zpravy|length }}</div><div class="text-sm text-muted">hotových dnů bez zprávy</div></div>
@@ -85,7 +85,7 @@
           <tr>
             <th class="w-8"><input type="checkbox" x-model="vse" title="Vybrat všechny"
                 @change="$el.closest('table').querySelectorAll('.vyber').forEach(c => c.checked = vse)"></th>
-            <th>Sportovec</th>
+            <th>Klient</th>
             {% for p in protocols %}<th class="text-center whitespace-nowrap">{{ p.name }}</th>{% endfor %}
             <th></th>
           </tr>
@@ -134,7 +134,7 @@
     {% if may_measure %}
       <section class="card p-4">
         <h2 class="card-title mb-1">Export za celou skupinu</h2>
-        <p class="text-sm text-2 mb-3">Jeden export z přístroje pro všechny: v náhledu se sportovci
+        <p class="text-sm text-2 mb-3">Jeden export z přístroje pro všechny: v náhledu se klienti
           skupiny nabídnou první, řádky bez data se zapíší k {{ day|date:"j. n." }} a hodnoty se doplní
           do založených testů. Po uložení se vrátíte sem.</p>
         {% include "measurements/_upload_export.html" with skupina_datum=day skupina_baterie=battery.pk|default:"" skupina=group skupina_dotaz=query label="Nahrát export za skupinu" %}
@@ -153,8 +153,8 @@
           <input type="hidden" name="datum" value="{{ day|date:'Y-m-d' }}">
           {% include "measurements/_tym_vyber.html" %}
           <select name="pro" class="input w-auto" title="Pro koho jsou zprávy">
-            <option value="">podle sdílení (trenér, jinak sportovec)</option>
-            <option value="sportovec">pro sportovce</option>
+            <option value="">podle sdílení (trenér, jinak klient)</option>
+            <option value="sportovec">pro klienta</option>
             <option value="trener">pro trenéra</option>
             <option value="lekar">pro lékaře</option>
           </select>

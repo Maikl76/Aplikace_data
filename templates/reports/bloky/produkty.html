@@ -1,6 +1,6 @@
 {# Co klient absolvoval a co dostává – produkty dne (Metodika testování → Produkty). Zpráva jimi začíná. #}
 <section class="produkty-zpravy" data-produkty-zpravy>
-  <h2>{% if report.audience == "sportovec" %}Co jste absolvovali a co dostáváte{% else %}Co sportovec absolvoval a co dostává{% endif %}</h2>
+  <h2>{% if report.audience == "sportovec" %}Co jste absolvovali a co dostáváte{% else %}Co klient absolvoval a co dostává{% endif %}</h2>
   {% for p in b.data.items %}
     <div class="produkt-zpravy">
       <p><strong>{{ p.nazev }}</strong>{% if p.modul_k %} <span class="pokusy">– volitelný modul k produktu {{ p.modul_k }}</span>{% endif %}</p>

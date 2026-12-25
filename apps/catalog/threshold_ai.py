@@ -25,7 +25,7 @@ Stejnou cestou hledá návrhy norem apps.catalog.norm_ai (sdílí kandidáty,
 kontrolu vět a čísel, převod jednotek a hodnocení shody se skupinou).
 
 Odchází jen popis ukazatele, testu a skupiny a abstrakty článků – nic
-o sportovcích. Bez internetu (PubMed) se použije jen knihovna článků.
+o klientech. Bez internetu (PubMed) se použije jen knihovna článků.
 """
 
 import json
@@ -62,7 +62,7 @@ populaci (sport, věk) přidej jen do jednoho z dotazů.
 
 Odpověz POUZE platným JSON: {"dotazy": ["...", "..."]}"""
 
-EXTRACT_PROMPT = """Jsi odborný asistent metodika laboratoře funkční diagnostiky sportovců. \
+EXTRACT_PROMPT = """Jsi odborný asistent metodika laboratoře funkční diagnostiky klientů. \
 Z abstraktů článků vypíšeš čísla o chybě měření (reliabilitě) ukazatele, aby metodik mohl \
 stanovit MDC nebo SWC pro skupinu sportovců. Návrh posoudí a přijme člověk; ty nic \
 nerozhoduješ.
@@ -270,7 +270,7 @@ def metric_facts(metric, scope: dict) -> dict:
 
 
 def _facts(metric, kind: str, scope: dict) -> dict:
-    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o sportovcích."""
+    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o klientech."""
     record = ChangeThreshold(metric=metric, kind=kind, value=0, **scope)
     group = group_facts(record, scope)
     return {
@@ -471,7 +471,7 @@ def _compute(stats: dict, metric, kind: str, issues: list) -> dict | None:
     if "SWC" in stats and (v := _in_units(stats["SWC"], metric, issues, "SWC")) is not None:
         return done(v, "SWC uvedená ve studii", [stats["SWC"]["sentence"]], method="jine")
     if "SD" in stats and (v := _in_units(stats["SD"], metric, issues, "SD")) is not None:
-        return done(0.2 * v, f"SWC = 0,2 × SD mezi sportovci ({v:g} {metric.unit})".strip(),
+        return done(0.2 * v, f"SWC = 0,2 × SD mezi klienty ({v:g} {metric.unit})".strip(),
                     [stats["SD"]["sentence"]], method="sd02")
     return None
 

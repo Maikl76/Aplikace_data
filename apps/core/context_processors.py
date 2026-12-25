@@ -46,7 +46,7 @@ def read_only(request):
     user = getattr(request, "user", None)
     logged = bool(user and user.is_authenticated and not user.is_superuser)
     return {"read_only": logged and user.role in READ_ONLY,
-            # portál sportovce/trenéra má vlastní menu, bez hledání a laboratorních akcí
+            # portál klienta/trenéra má vlastní menu, bez hledání a laboratorních akcí
             "portal": logged and user.role in PORTAL_HOME}
 
 

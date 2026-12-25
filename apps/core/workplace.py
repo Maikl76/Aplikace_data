@@ -243,7 +243,7 @@ def settings_sections(user) -> list[dict]:
         section("Přenos nastavení",
                 "Balíček se vším, co se tu nastavuje (katalog, normy, pravidla, články, genetika, "
                 "sporty, nabídka): stáhnout tady a nahrát v druhé instanci, nebo naopak. "
-                "Bez sportovců a měření.",
+                "Bez klientů a měření.",
                 url=reverse("transfer_settings"), button="Přenos nastavení", admin_only=True),
     ])
 

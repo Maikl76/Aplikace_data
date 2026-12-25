@@ -48,7 +48,7 @@ USED = "Tenhle kód už byl použit. Počkejte, až aplikace v telefonu ukáže 
 NO_DEVICE_OUTSIDE = ("Z internetu se přihlásíte až s kódem z telefonu. Nastavte si ho "
                      "z počítače v laboratoři: Můj účet → Kód z telefonu.")
 PORTAL_OUTSIDE = ("Z internetu se přihlašují jen účty laboratoře a jen k nastavení. "
-                  "Portál sportovce a trenéra je dostupný v laboratoři.")
+                  "Portál klienta a trenéra je dostupný v laboratoři.")
 
 
 # --- výpočet kódu ------------------------------------------------------------------------
@@ -241,7 +241,7 @@ def offered() -> bool:
 
 
 def exempt(user) -> bool:
-    """Portál sportovce a trenéra kód nemá (z internetu se do něj stejně nedá)."""
+    """Portál klienta a trenéra kód nemá (z internetu se do něj stejně nedá)."""
     from . import access
 
     return user.role in access.PORTAL_ROLES and not user.is_superuser

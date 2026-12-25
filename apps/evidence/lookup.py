@@ -6,7 +6,7 @@ Bibliografické údaje a abstrakt se stáhnou z PubMedu (NCBI E-utilities);
 jsou veřejné a zdarma, bez registrace. Na počítači bez internetu (offline
 server) dohledání nejde – údaje se vyplní ručně nebo přijdou s katalogem.
 
-Odchází jen DOI nebo PMID článku, nic o sportovcích.
+Odchází jen DOI nebo PMID článku, nic o klientech.
 """
 
 import json

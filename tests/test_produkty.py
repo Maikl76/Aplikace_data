@@ -176,7 +176,7 @@ def test_testy_jsou_samostatne_pridat_odebrat_a_kdo_je_nastavuje(lab):  # noqa: 
     petr = _metodik(org, "petr", [TestFamily.FORCE_PLATE])
     cmj = Protocol.objects.get(code="cmj", organization=None)
     measured = TestSession.objects.filter(protocol_runs__protocol=cmj).count()
-    assert measured                                       # cmj se měřil (data sportovců)
+    assert measured                                       # cmj se měřil (data klientů)
     assert _client(jana).get(reverse("test_edit", args=[cmj.pk])).status_code == 302
 
     # Jana přidá Petrův test do svého produktu – je v obou a Jana ho teď smí nastavovat

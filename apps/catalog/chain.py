@@ -6,11 +6,11 @@ Zpráva o naměřené hodnotě odpovídá na pět otázek; na každou jedna čá
 
 1. **Nároky sportu** – záleží na tom v tomto sportu? (schopnost, důležitost, ukazatele)
 2. **Postavení** – je to hodně, nebo málo? V pořadí rozhodování (docs/postaveni.md):
-   vlastní data (sportovci pracoviště ve stejné skupině), pak norma, která na sportovce
+   vlastní data (klienti pracoviště ve stejné skupině), pak norma, která na klienta
    sedí, a nakonec cílové pásmo z nároků (hranice metodika).
 3. **Změna** – je skutečná? MDC; prakticky významná: SWC.
 4. **Pravidla** – má zpráva na něco upozornit? Nález a doporučení u hranice.
-5. **Poznatky** – proč a co s tím? Věta pro sportovce a trenéra.
+5. **Poznatky** – proč a co s tím? Věta pro klienta a trenéra.
 
 Části na sobě závisejí: pravidlo na změnu bez MDC nesedne, pravidlo na z-skóre bez
 normy s průměrem a SD také ne, ukazatel bez vlastních dat, normy i pásma skončí
@@ -22,7 +22,7 @@ navíc. Souvislost je pravidlo s genotypem, které schválili garanti dotčenýc
 Sloupec vidí jen účet s přístupem ke genetice.
 
 Výpočet čte jen katalog (a na vnitřním vchodu souhrn interních referencí) – nic
-o jednotlivých sportovcích.
+o jednotlivých klientech.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ ORDER = (
 IMPACT = {
     "postaveni": "Zpráva neřekne, jestli je hodnota hodně, nebo málo – schopnost bude "
                  "„nelze posoudit“.",
-    "postaveni_cast": "U ostatních sportovců sportu zpráva postavení neposoudí.",
+    "postaveni_cast": "U ostatních klientů sportu zpráva postavení neposoudí.",
     "zmena": "Zpráva neřekne, jestli je změna skutečná, nebo jen chyba měření.",
     "swc": "Zpráva nepozná, jestli je změna prakticky významná.",
     "pravidla": "U ukazatele zpráva neupozorní na žádnou hranici – nevadí, když ji "
@@ -106,13 +106,13 @@ def link(name: str, *args, sport=None, anchor: str = "", **params) -> str:
 # --- pokrytí skupiny (normy, MDC a SWC) ---------------------------------------------------------
 
 def _limited(record) -> bool:
-    """Platí jen pro část sportovců (pohlaví, věk, úroveň)? Strana, režim a test ne."""
+    """Platí jen pro část klientů (pohlaví, věk, úroveň)? Strana, režim a test ne."""
     return bool(record.sex or record.age_min or record.age_max or record.level)
 
 
 def coverage(records, sport) -> tuple[str, object | None]:
     """
-    Jak platné záznamy pokrývají sportovce sportu: ("sport" | "obecna" | "cast" | "",
+    Jak platné záznamy pokrývají klienty sportu: ("sport" | "obecna" | "cast" | "",
     záznam). Záznam pro sport má přednost před obecným; omezený na pohlaví, věk nebo
     úroveň pokrývá jen část.
     """
@@ -254,8 +254,8 @@ class _Context:
     def position(self, metric, indicator) -> Cell:
         """
         Postavení v pořadí rozhodování: vlastní data → norma → cílové pásmo. Hlavní text je
-        první opora, která platí; „jinak …“ říká, na co se padá u sportovce, na kterého
-        první opora nesedí (skupina pracoviště nebo norma jen pro část sportovců).
+        první opora, která platí; „jinak …“ říká, na co se padá u klienta, na kterého
+        první opora nesedí (skupina pracoviště nebo norma jen pro část klientů).
         """
         sport = self.sport
         url = link("norm_metric", metric.pk, sport=sport)
@@ -265,10 +265,10 @@ class _Context:
         kind, norm = coverage(active, sport)
         groups = self.reference.get(metric.pk, 0)
         target = indicator is not None and indicator.has_target
-        bases = []          # (text, detail, url, platí pro všechny sportovce sportu?)
+        bases = []          # (text, detail, url, platí pro všechny klienty sportu?)
         if groups:
-            bases.append((f"vlastní data ({_groups(groups)} sportovců pracoviště)",
-                          "srovnání se sportovci pracoviště ve stejné skupině",
+            bases.append((f"vlastní data ({_groups(groups)} klientů pracoviště)",
+                          "srovnání s klienty pracoviště ve stejné skupině",
                           link("reference_settings", sport=sport), False))
         if kind in ("sport", "obecna"):
             bases.append((f"norma pro {sport.name}" if kind == "sport" else "obecná norma",
@@ -404,7 +404,7 @@ class _Context:
             if row["metric"].pk not in domain_metrics:
                 continue
             if row["position"].state not in (OK,):
-                warnings.append(f"Genetická zpráva u oblasti neřekne, kde sportovec stojí "
+                warnings.append(f"Genetická zpráva u oblasti neřekne, kde klient stojí "
                                 f"v ukazateli {row['metric'].name} – chybí norma.")
             if row["change"].state not in (OK,):
                 warnings.append(f"Genetická zpráva u oblasti neřekne, zda je změna "

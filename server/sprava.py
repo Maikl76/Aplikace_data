@@ -215,7 +215,7 @@ def processes(server: Server, version: str = "") -> list[Process]:
         proxy = settings.get("SERVER_OUTER_BEHIND_PROXY", "").lower() in ("1", "true", "yes", "ano")
         extra = {"SERVER_BEHIND_PROXY": "True" if proxy else "False"}
         if settings.get("DATABASE_URL_OUTER"):
-            # vlastní databázový účet bez práv na data sportovců (manage.py vnejsi_prava)
+            # vlastní databázový účet bez práv na data klientů (manage.py vnejsi_prava)
             extra["DATABASE_URL"] = settings["DATABASE_URL_OUTER"]
         outer, encrypted = entrance("vnejsi", "OUTER", settings["SERVER_OUTER"], extra)
         if not encrypted and not proxy:
@@ -1004,7 +1004,7 @@ TWO_FACTOR_INSIDE=False
 
 # --- databáze a soubory ----------------------------------------------------------------------
 DATABASE_URL={database}
-# Účet vnějšího vchodu bez práv na data sportovců (jen PostgreSQL; nastavuje instalace).
+# Účet vnějšího vchodu bez práv na data klientů (jen PostgreSQL; nastavuje instalace).
 DATABASE_URL_OUTER={database_outer}
 MEDIA_ROOT={media}
 BACKUP_DIR={backups}

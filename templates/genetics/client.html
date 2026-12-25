@@ -5,7 +5,7 @@
 {% include "genetics/_tabs.html" with tab="klienti" %}
 <a href="{% url 'genetics_clients' %}" class="text-sm link">← Klienti</a>
 <h1 class="text-2xl font-semibold mt-1">{{ client.name }}</h1>
-<p class="text-sm text-muted mt-1">{% if client.name != subject.code %}{{ subject.code }}{% endif %}{% if subject.age %}{% if client.name != subject.code %} · {% endif %}{{ subject.age }} let{% endif %}{% if subject.sport %}{% if subject.age or client.name != subject.code %}, {% endif %}{{ subject.sport.name }}{% endif %} · <a class="link" href="{% url 'subject_detail' subject.pk %}">karta sportovce</a></p>
+<p class="text-sm text-muted mt-1">{% if client.name != subject.code %}{{ subject.code }}{% endif %}{% if subject.age %}{% if client.name != subject.code %} · {% endif %}{{ subject.age }} let{% endif %}{% if subject.sport %}{% if subject.age or client.name != subject.code %}, {% endif %}{{ subject.sport.name }}{% endif %} · <a class="link" href="{% url 'subject_detail' subject.pk %}">karta klienta</a></p>
 
 <ol class="vys-kroky" aria-label="Kroky genetického vyšetření">
   {% for s in steps %}

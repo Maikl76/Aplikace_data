@@ -4,7 +4,7 @@ Kroky průvodce: jeden tvar pro celou aplikaci.
 Krok se nikdy neodškrtává ručně – stav plyne z dat. Každý krok říká
 jednou větou, co chybí, a má tlačítko, které vede přímo tam. Značka
 {% steps %} (apps/core/templatetags/ui.py) je vykreslí všude stejně:
-v genetice, v přehledu, u sportovce, v nastavení pracoviště.
+v genetice, v přehledu, u klienta, v nastavení pracoviště.
 
 Krok je slovník s klíči:
   n, title, done, text          – povinné

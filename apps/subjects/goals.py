@@ -2,7 +2,7 @@
 Cíle klíčových ukazatelů.
 
 Diagnostik s trenérem nastaví cílovou hodnotu ukazatele a dokdy. Karta
-sportovce, portál i zpráva pak ukážou postup k cíli: kolik zbývá a zda je
+klienta, portál i zpráva pak ukážou postup k cíli: kolik zbývá a zda je
 rozdíl nad chybou měření (MDC). Cíl se vyhodnocuje nad hodnotou dne téže
 řady, jakou mají dlaždice a grafy (celek / obě strany).
 """
@@ -18,7 +18,7 @@ from .models import Goal
 
 
 def metric_choices(subject):
-    """Klíčové ukazatele: napřed z baterie sportovce, pak ostatní klíčové v katalogu."""
+    """Klíčové ukazatele: napřed z baterie klienta, pak ostatní klíčové v katalogu."""
     from apps.measurements.planning import battery_for
 
     shared = MetricDef.objects.filter(protocol_metrics__is_primary=True, is_active=True)
@@ -51,7 +51,7 @@ def series_for(subject, metric, *, until=None) -> list:
 
 
 def meets(metric, value: float, target: float, mdc=None) -> bool:
-    """Splněno? U ukazatele bez směru stačí být od cíle blíž než MDC (pro sportovce)."""
+    """Splněno? U ukazatele bez směru stačí být od cíle blíž než MDC (pro klienta)."""
     if metric.direction == Direction.HIGHER:
         return value >= target
     if metric.direction == Direction.LOWER:
@@ -83,7 +83,7 @@ class Progress:
         self.target = self.goal.target_value
         self.current = self.points[-1][1] if self.points else None
         self.current_date = self.points[-1][0] if self.points else None
-        # MDC, která pro sportovce platí (skupina podle sportu a věku), jinak obecná
+        # MDC, která pro klienta platí (skupina podle sportu a věku), jinak obecná
         from apps.catalog.thresholds import mdc_for, value
 
         self.mdc = value(mdc_for(self.metric, self.goal.subject, day=self.current_date))
@@ -183,7 +183,7 @@ class Progress:
 
 
 def goals_for(subject, *, until=None, today=None) -> list[Progress]:
-    """Platné cíle sportovce s postupem (``until`` omezí měření – pro zprávu)."""
+    """Platné cíle klienta s postupem (``until`` omezí měření – pro zprávu)."""
     goals = list(Goal.objects.filter(subject=subject, is_active=True).select_related("metric"))
     return [Progress(g, series_for(subject, g.metric, until=until), today=today) for g in goals]
 

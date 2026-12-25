@@ -105,9 +105,9 @@ def request_decide(request, pk):
             created = sum(1 for p in participants if p.subject.note.endswith(booking.number))
             invitations = services.invitations_for(participants, request.user)
             messages.success(request, f"Objednávka schválena: {len(participants)} testovacích dnů"
-                                      f" založeno ({created} nových sportovců)."
+                                      f" založeno ({created} nových klientů)."
                                       + (f" Pozvánky k účtu: {len(invitations)} – v e-mailu "
-                                         "klientovi a na kartě sportovce." if invitations else ""))
+                                         "klientovi a na kartě klienta." if invitations else ""))
             event = "schvalena"
         else:
             services.reject(booking, request.user, note=note)

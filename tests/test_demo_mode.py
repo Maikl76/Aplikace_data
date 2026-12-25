@@ -69,11 +69,11 @@ def test_varovny_pruh_jen_v_ukazce(client, uzivatel, settings):
     client.force_login(uzivatel)
 
     settings.DEMO_MODE = True
-    html = client.get("/sportovci/").content.decode()
+    html = client.get("/klienti/").content.decode()
     assert "Nevkládejte sem reálná data" in html and "ZKUŠEBNÍ PROVOZ" in html
 
     settings.DEMO_MODE = False
-    assert "Nevkládejte sem reálná data" not in client.get("/sportovci/").content.decode()
+    assert "Nevkládejte sem reálná data" not in client.get("/klienti/").content.decode()
 
 
 def test_zdravotni_endpoint_hlasi_databazi(client, db):
@@ -83,7 +83,7 @@ def test_zdravotni_endpoint_hlasi_databazi(client, db):
 
 
 def _generovani(Subject):
-    """Vygenerovaní sportovci – bez „sportovců“ založených jen pro ukázkové zprávy od AI."""
+    """Vygenerovaní klienti – bez „klientů“ založených jen pro ukázkové zprávy od AI."""
     return Subject.objects.exclude(code__endswith="-AI")
 
 

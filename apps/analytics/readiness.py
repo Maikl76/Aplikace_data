@@ -7,7 +7,7 @@ Jednoduché „jak je na tom dnes“ z toho, co se ten den změřilo a vyplnilo:
   u otázky (ranní dotazník: spánek pod 6 h, ospalost KSS 7 a víc, únava,
   bolest svalů; práh je v Nastavení → Dotazníky u otázky),
 * **výkonové signály** – klíčový ukazatel testu se proti výchozímu měření
-  (když ho sportovec nemá, proti minulému) zhoršil víc, než je MDC. Ukazatele
+  (když ho klient nemá, proti minulému) zhoršil víc, než je MDC. Ukazatele
   bez žádoucího směru (hmotnost) se neberou – o připravenosti nic neříkají.
 
 Počet signálů dá barvu: 0–1 zelená, 2–3 oranžová, 4 a víc červená. Ukazatel
@@ -94,7 +94,7 @@ def _main_keys(values: dict, primary: dict) -> dict:
 
 
 def _mdc_for(session, entry):
-    """MDC pro sportovce: z kontextu pravidel (už spočítaná), jinak skupina nebo obecná."""
+    """MDC pro klienta: z kontextu pravidel (už spočítaná), jinak skupina nebo obecná."""
     if "mdc" in entry:
         return entry["mdc"]
     from apps.catalog.thresholds import mdc_for, value
@@ -194,8 +194,8 @@ def for_session(session, *, values=None, previous=None, baseline_values=None) ->
 
 def latest_for(subjects) -> dict:
     """
-    Semafor posledního testovacího dne každého sportovce (do týmového přehledu):
-    {pk sportovce: semafor, nebo None}. Starší den se nehledá – včerejší
+    Semafor posledního testovacího dne každého klienta (do týmového přehledu):
+    {pk klienta: semafor, nebo None}. Starší den se nehledá – včerejší
     připravenost dnes neplatí, a proto se ukazuje i s datem.
     """
     from apps.measurements.models import TestSession

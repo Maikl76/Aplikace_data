@@ -1,4 +1,4 @@
-{# Hlavička souhrnu za období: číslo zprávy, sportovec, věk na konci období, období, dny měření a testy. #}
+{# Hlavička souhrnu za období: číslo zprávy, klient, věk na konci období, období, dny měření a testy. #}
 <div class="hlavicka">
   <h1>{{ report.title }}</h1>
   <div class="meta">
@@ -9,7 +9,7 @@
 </div>
 
 <table>
-  <tr><th style="width:35%">Sportovec</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
+  <tr><th style="width:35%">Klient</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
   {% if subject.sport %}<tr><th>{{ subject.sport.kind_label }}</th><td>{{ subject.sport }}</td></tr>{% endif %}
   <tr><th>Pohlaví / věk</th><td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let na konci období{% endif %}</td></tr>
   <tr><th>Období</th><td>{{ period.from|date:"d.m.Y" }} – {{ period.to|date:"d.m.Y" }}</td></tr>

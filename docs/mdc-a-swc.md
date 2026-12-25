@@ -1,11 +1,11 @@
-# MDC a SWC pro skupiny sportovců
+# MDC a SWC pro skupiny klientů
 
 **MDC** (nejmenší detekovatelná změna) říká, od kolika je změna mezi dvěma
 měřeními větší než chyba měření. Bez ní zpráva neřekne „zlepšení“, jen že
 změnu nelze odlišit od chyby. **SWC** (nejmenší prakticky významná změna)
 říká, od kolika má změna praktický význam.
 
-Obě čísla se mezi skupinami sportovců liší:
+Obě čísla se mezi skupinami klientů liší:
 
 - **MDC je vlastnost měření** – přístroj, protokol, testující a populace.
   Počítá se z typické chyby (SEM) z opakovaného měření:
@@ -14,7 +14,7 @@ Obě čísla se mezi skupinami sportovců liší:
   Když se SEM počítá z ICC (SEM = SD · √(1 − ICC)), závisí i na tom, jak
   různorodý byl vzorek (Hopkins 2000,
   [DOI](https://doi.org/10.2165/00007256-200030010-00001)).
-- **SWC je vlastnost populace** – obvykle 0,2 × SD mezi sportovci (malý
+- **SWC je vlastnost populace** – obvykle 0,2 × SD mezi klienty (malý
   efekt). Homogenní elitní tým má malou SD, a tedy malé SWC. U individuálních
   sportů se odvozuje z variability výkonu mezi závody (Hopkins, Hawley,
   Burke 1999, [DOI](https://doi.org/10.1097/00005768-199903000-00018)).
@@ -71,7 +71,7 @@ kritéria jako u norem; prázdné kritérium znamená bez omezení:
   měří),
 - test (přístroj) – když se ukazatel měří ve víc testech.
 
-**Pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí.**
+**Pro klienta platí nejkonkrétnější platná hodnota, která na něj sedí.**
 Například florbalistka 17 let: nejdřív „florbal · ženy · 15–19 let“, když
 není, tak „florbal“, a nakonec obecná hodnota. Platí to všude, kde se MDC
 používá:
@@ -79,19 +79,19 @@ používá:
 - tabulka výsledků ve zprávě, srovnání se sezónou, s maximem a s výchozím
   měřením;
 - pásmo „výchozí ± MDC“ v grafech;
-- týmový přehled, postava, karta sportovce, semafor připravenosti;
+- týmový přehled, postava, karta klienta, semafor připravenosti;
 - cíle („v dosahu“) a pravidla doporučení („změna nad MDC“);
 - podklady pro AI zprávu (`mdc`, a u skupinové hodnoty i `mdc_plati_pro`).
 
 **SWC ve zprávách:** skutečnou změnu (nad MDC) zpráva doplní praktickou
-významností, když je pro sportovce stanovena SWC:
+významností, když je pro klienta stanovena SWC:
 
 - „zlepšení, prakticky významné“ – změna je větší než SWC;
 - „zlepšení, ale prakticky malé (pod SWC)“ – změna je skutečná, ale menší
   než SWC.
 
 Platí v tabulce výsledků, ve srovnání se sezónou, maximem, výchozím měřením
-a za 12 měsíců, na kartě sportovce, v souhrnu za období a v genetické zprávě.
+a za 12 měsíců, na kartě klienta, v souhrnu za období a v genetické zprávě.
 Podklady pro AI zprávu mají `swc` (a `swc_plati_pro`) a posouzení
 „prakticky významná změna (nad SWC)“ / „menší než nejmenší prakticky
 významná změna (SWC)“. Model má pokyn malou změnu nezveličovat. Změna menší
@@ -119,7 +119,7 @@ Každá hodnota má **zdroj**:
   i s citací normy. Přijmout, nebo odmítnout (odmítnutá se znovu nenabídne).
 - **Z vlastních dat:** *spočítat z dat* u ukazatele. Odhad ze sportu
   (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
-  metodik sportu. Odhad ze všech sportovců je obecná hodnota – uloží ho
+  metodik sportu. Odhad ze všech klientů je obecná hodnota – uloží ho
   správce nebo metodik odpovědný za produkt. Výsledek ze
   strany (L/P) platí pro tuto stranu. Odhad rovnou platí; předchozí hodnota
   zůstane v historii.
@@ -152,7 +152,7 @@ Každá hodnota má **zdroj**:
    článek pak přijde do knihovny jako *navržený, k ověření*.
 
 Modelu odchází jen popis ukazatele, testu a skupiny a abstrakty článků –
-nic o sportovcích. Hledání běží na pozadí (minutu či dvě); stav je na
+nic o klientech. Hledání běží na pozadí (minutu či dvě); stav je na
 stránce ukazatele. Pro všechny ukazatele sportu bez MDC najednou:
 *Hodnocení sportu → Doplnit návrhy z knihovny* (`docs/hodnoceni-sportu.md`). Bez jazykového modelu se tlačítko nenabízí a stránka
 řekne proč. Bez internetu (offline server) se projde jen knihovna článků.

@@ -18,7 +18,7 @@
 
 <section class="card p-5 mt-4 max-w-3xl" id="pravidla-s-genotypem">
   <h2 class="card-title">Pravidla, která spojují gen s testem</h2>
-  <p class="text-sm text-2 mt-1">Zpráva z testování pak u výsledku zmíní i gen. Začne platit, až ho schválí garant každé dotčené oblasti; uvidí ho jen sportovec nebo lékař se souhlasem.</p>
+  <p class="text-sm text-2 mt-1">Zpráva z testování pak u výsledku zmíní i gen. Začne platit, až ho schválí garant každé dotčené oblasti; uvidí ho jen klient nebo lékař se souhlasem.</p>
   <ul class="pr-seznam mt-1">
     {% for r in genetic_rules %}
       <li><div class="min-w-0 pr-radek-text">{% if r.may_open %}<a class="link font-medium" href="{% url 'rule_genetics' r.pk %}">{{ r.name }}</a>{% else %}<span class="font-medium">{{ r.name }}</span>{% endif %}

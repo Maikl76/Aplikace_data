@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 <div class="mb-5">
-  <div class="eyebrow">Portál sportovce</div>
+  <div class="eyebrow">Portál klienta</div>
   <h1 class="text-2xl font-semibold">{% if souhlasy %}Souhlasy a sdílení{% else %}Moje výsledky{% endif %}</h1>
 </div>
 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -17,7 +17,7 @@
     </a>
   {% empty %}
     <div class="card p-6 text-sm text-muted sm:col-span-2 lg:col-span-3">
-      K vašemu účtu zatím není připojený žádný sportovec. Požádejte laboratoř o pozvánku.
+      K vašemu účtu zatím není připojený žádný klient. Požádejte laboratoř o pozvánku.
     </div>
   {% endfor %}
 </div>

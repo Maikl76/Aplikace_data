@@ -1,12 +1,12 @@
 /*
-  Individuální testování: výběr sportovce psaním příjmení, jména nebo kódu.
+  Individuální testování: výběr klienta psaním příjmení, jména nebo kódu.
 
-  Hledá se v prohlížeči v seznamu sportovců, který stránka dostala (jména jen
+  Hledá se v prohlížeči v seznamu klientů, který stránka dostala (jména jen
   ta, která účet smí vidět): bez ohledu na diakritiku a velikost písmen, slovo
   jména od začátku („nov“ najde Novákovou, i Svobodovou-Novákovou), kód kdekoli,
   sport, kategorie a tým od začátku slova; víc slov se musí shodovat všechna
   („nov ja“). Shoda v příjmení je první, pak abecedně podle příjmení. Vybraný
-  sportovec se zapíše do skrytého pole „subject“ a HTMX překreslí údaje a testy.
+  klient se zapíše do skrytého pole „subject“ a HTMX překreslí údaje a testy.
 */
 
 function bezDiakritiky(text) {
@@ -15,7 +15,7 @@ function bezDiakritiky(text) {
 
 function vyberSportovce(vychozi) {
   return {
-    sportovci: [], vysledky: [], dalsi: 0, aktivni: -1, dotaz: "", vybrany: null,
+    klienti: [], vysledky: [], dalsi: 0, aktivni: -1, dotaz: "", vybrany: null,
     otevreno: false, chyba: "", limit: 30,
 
     init: function () {
@@ -36,7 +36,7 @@ function vyberSportovce(vychozi) {
         form.addEventListener("submit", function (e) {
           if (!self.$refs.hodnota.value) {
             e.preventDefault();
-            self.chyba = "Vyberte sportovce – začněte psát jeho příjmení.";
+            self.chyba = "Vyberte klienta – začněte psát jeho příjmení.";
             self.$refs.vstup.focus();
           }
         });
@@ -44,7 +44,7 @@ function vyberSportovce(vychozi) {
     },
 
     hledat: function () {
-      // Kdo po výběru přepíše text, výběr ruší (a údaje o sportovci zmizí).
+      // Kdo po výběru přepíše text, výběr ruší (a údaje o klientovi zmizí).
       if (this.vybrany && this.dotaz !== this.vybrany.label) {
         this.vybrany = null;
         this.nastavit("");
@@ -77,7 +77,7 @@ function vyberSportovce(vychozi) {
       if (!this.otevreno) { this.hledat(); return; }
       if (!this.vysledky.length) return;
       this.aktivni = (this.aktivni + krok + this.vysledky.length) % this.vysledky.length;
-      var el = document.getElementById("sportovec-" + this.vysledky[this.aktivni].id);
+      var el = document.getElementById("klient-" + this.vysledky[this.aktivni].id);
       if (el) el.scrollIntoView({ block: "nearest" });
     },
 

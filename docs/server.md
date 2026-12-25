@@ -6,13 +6,13 @@ model. Dostane se na něj dvěma vchody:
 | | Vnitřní vchod | Vnější vchod |
 |---|---|---|
 | Odkud | počítače a tablety v laboratoři | internet, odkudkoli |
-| Co umí | celá aplikace: sportovci, měření, zprávy, nastavení | jen přihlášení a nastavení: Metodika testování, genové karty, články |
+| Co umí | celá aplikace: klienti, měření, zprávy, nastavení | jen přihlášení a nastavení: Metodika testování, genové karty, články |
 | Přihlášení | heslo | heslo **a kód z telefonu** |
 | Spojení | http v síti laboratoře | vždy šifrované (https) |
 
-Sportovci, měření, zprávy, genetické výsledky, import, objednávky, zálohy, účty kolegů
+Klienti, měření, zprávy, genetické výsledky, import, objednávky, zálohy, účty kolegů
 ani administrace z vnějšího vchodu dostupné nejsou – **žádnému účtu, ani správci**. Portál
-sportovce a trenéra tak funguje jen v laboratoři; zprávy se předávají vytištěné nebo jako PDF.
+klienta a trenéra tak funguje jen v laboratoři; zprávy se předávají vytištěné nebo jako PDF.
 
 Jazykový model běží na serveru. Zprávy píše jen z laboratoře; pomocníci v nastavení
 (návrhy norem, poznatky z článků) ho používají i z vnějšího vchodu a nic neodchází ven.
@@ -27,7 +27,7 @@ chyba nestačila:
 2. **Dotazy.** Strážce v aplikaci nepustí žádný dotaz na tabulku, která není vyjmenovaná
    jako nastavení – ani z úlohy na pozadí.
 3. **Databáze.** Na serveru s PostgreSQL se vnější vchod připojuje vlastním účtem, který na
-   tabulky s daty sportovců nemá žádná práva. Data nevydá ani při chybě v aplikaci.
+   tabulky s daty klientů nemá žádná práva. Data nevydá ani při chybě v aplikaci.
 
 Seznamy jsou obráceně, než je zvykem: vyjmenované je to, co vnější vchod *smí*. Nová
 stránka i nová tabulka je zvenku nedostupná, dokud ji někdo vědomě nepovolí
@@ -46,11 +46,11 @@ s IT fakulty.
 
 ## Co se z vnějšího vchodu nedá
 
-Části nastavení, které se počítají z dat sportovců nebo se týkají serveru:
+Části nastavení, které se počítají z dat klientů nebo se týkají serveru:
 
 - interní reference, odhad MDC z vlastních měření, zkouška pravidla na skutečných
   testovacích dnech, náhled šablony zprávy, test z exportu přístroje,
-- počty „sedí na N sportovců“, počty vyplnění a nálezů (místo nich je pomlčka),
+- počty „sedí na N klientů“, počty vyplnění a nálezů (místo nich je pomlčka),
 - mazání dotazníku, otázky, pravidla, baterie testů a zaměření – zvenku není vidět, zda už
   na nich visí data, takže platí opatrnější odpověď a smazat jdou jen z laboratoře (vypnout
   a vyřadit jdou i zvenku),
@@ -91,7 +91,7 @@ aplikace ještě běžela, zkouška to napíše):
 - `http://localhost:8000` – vnitřní vchod: přihlaste se a v *Můj účet → Kód z telefonu* si
   kód nastavte,
 - `http://localhost:8001` – vnější vchod: přihlaste se heslem a kódem; uvidíte jen nastavení
-  a adresy se sportovci odmítne.
+  a adresy s klienty odmítne.
 
 S připsaným `sit` (`vyzkouset-vchody.bat sit`) jde vnější vchod otevřít i z telefonu na
 domácí Wi‑Fi. Nic se neinstaluje; po zavření okna je vše jako dřív.
@@ -261,7 +261,7 @@ Ověřeno skutečným během (na Linuxu, se smyšlenými daty): balíček s knih
 bez internetu → oba vchody (vnější šifrovaně) → přihlášení heslem a kódem přes síť →
 aktualizace za běhu → schválně rozbitá verze a samočinný návrat → ruční návrat, záloha,
 zastavení. Pojistka v databázi je ověřená na skutečném PostgreSQL: účet vnějšího vchodu
-data sportovců nepřečte, ani když se strážce v aplikaci vypne.
+data klientů nepřečte, ani když se strážce v aplikaci vypne.
 
 **Neověřeno skutečným během:** části vázané na Windows – dávkové soubory, naplánovaná
 úloha pro samočinné spouštění, brána Windows, instalace knihoven na Windows a PDF přes

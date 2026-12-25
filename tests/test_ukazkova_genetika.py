@@ -52,7 +52,7 @@ def test_vzorky_dostanou_prvni_tri_dospeli(ukazka):
     assert any(g.raw != g.value for g in sample.genotypes.all())  # i zápis v notaci laboratoře
     rows = {s.subject.code: tuple(g.value for g in s.genotypes.order_by("variant__rsid"))
             for s in GeneticSample.objects.all()}
-    assert len(set(rows.values())) == 3                         # sportovci se liší
+    assert len(set(rows.values())) == 3                         # klienti se liší
 
     again = _run()
     assert "nových vzorků 0" in again and GeneticSample.objects.count() == 3

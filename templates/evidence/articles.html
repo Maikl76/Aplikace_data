@@ -64,7 +64,7 @@
           <select name="dukaz" class="input mt-1" @change="$el.form.requestSubmit()"><option value="">všechny</option>{% for value, label in levels %}<option value="{{ value }}" {% if f.dukaz == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
         <label class="block"><span class="text-xs text-2">Pohlaví</span>
           <select name="pohlavi" class="input mt-1" @change="$el.form.requestSubmit()"><option value="">všechna</option><option value="F" {% if f.pohlavi == "F" %}selected{% endif %}>pro ženy</option><option value="M" {% if f.pohlavi == "M" %}selected{% endif %}>pro muže</option></select></label>
-        <label class="block"><span class="text-xs text-2">Pro věk sportovce</span>
+        <label class="block"><span class="text-xs text-2">Pro věk klienta</span>
           <input name="vek" type="number" min="5" max="99" value="{{ f.vek }}" class="input mt-1" placeholder="např. 17" @change="$el.form.requestSubmit()"></label>
         <label class="block"><span class="text-xs text-2">K doplnění</span>
           <select name="chybi" class="input mt-1" @change="$el.form.requestSubmit()"><option value="">—</option><option value="zjisteni" {% if f.chybi == "zjisteni" %}selected{% endif %}>chybí hlavní zjištění</option><option value="vazba" {% if f.chybi == "vazba" %}selected{% endif %}>bez vazby (do zpráv se nedostane)</option><option value="sport" {% if f.chybi == "sport" %}selected{% endif %}>bez sportu</option></select></label>

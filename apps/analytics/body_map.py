@@ -1,5 +1,5 @@
 """
-Postava sportovce: co se kde na těle měřilo a jak se to mění.
+Postava klienta: co se kde na těle měřilo a jak se to mění.
 
 Postava je neutrální ilustrace – její tvar se podle čísel nemění (žádné
 „tloustnutí“ ani „hubnutí“), mění se jen barvy a popisky. Na postavu patří jen
@@ -20,7 +20,7 @@ Vrstvy (všechno z dat, nic se nezadává ručně):
   výsledků, ne zdravotních údajů.
 
 Strany: měření dominantní / nedominantní strany se převede podle dominantní strany
-sportovce; oboustranná hodnota ukazatele končetiny patří oběma stranám.
+klienta; oboustranná hodnota ukazatele končetiny patří oběma stranám.
 """
 
 import unicodedata
@@ -301,7 +301,7 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
     from apps.reports.results import change_verdict, signed
 
     baseline = getattr(subject, "baseline_date", None)
-    # MDC pro sportovce (skupina podle sportu, věku, strany), jinak obecná
+    # MDC pro klienta (skupina podle sportu, věku, strany), jinak obecná
     thresholds = ThresholdIndex(metric_ids={s.metric.pk for s in series})
     if basis == "vychozi" and baseline is None:
         return None
@@ -454,7 +454,7 @@ def build(subject, *, session_date=None, restriction: bool = False,
     """
     Všechny vrstvy postavy. ``session_date`` = postava k testovacímu dni (zpráva):
     jen měření do toho dne, strany a změny z toho dne. Bez něj stav k dnešku (karta
-    sportovce, portál trenéra). ``restriction`` přidá vrstvu omezení zátěže.
+    klienta, portál trenéra). ``restriction`` přidá vrstvu omezení zátěže.
     """
     if threshold_pct is None:
         from apps.reports.results import ASYMMETRY_THRESHOLD_PCT
@@ -477,8 +477,8 @@ def build(subject, *, session_date=None, restriction: bool = False,
     notes = []
     if any(s.side in (Side.DOMINANT, Side.NONDOMINANT) for s in series) and not getattr(
             subject, "dominant_side", ""):
-        notes.append("Část měření je zapsaná jako dominantní / nedominantní strana a sportovec "
+        notes.append("Část měření je zapsaná jako dominantní / nedominantní strana a klient "
                      "nemá zapsanou dominantní stranu – na postavě jsou na obou stranách. "
-                     "Doplňte ji v Upravit sportovce.")
+                     "Doplňte ji v Upravit klienta.")
     return {"layers": layers, "has_data": bool(series), "as_of": ref, "notes": notes,
             "threshold": threshold_pct}

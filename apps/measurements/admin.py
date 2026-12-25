@@ -44,7 +44,7 @@ class MeasurementAdmin(admin.ModelAdmin):
     autocomplete_fields = ["metric"]
     list_select_related = True
 
-    @admin.display(description="sportovec", ordering="trial__protocol_run__session__subject__code")
+    @admin.display(description="klient", ordering="trial__protocol_run__session__subject__code")
     def sportovec(self, obj):
         return obj.trial.protocol_run.session.subject.code
 

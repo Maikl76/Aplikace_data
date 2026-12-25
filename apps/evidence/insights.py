@@ -6,7 +6,7 @@ schválil metodik sportu:
 
 - **co ve sportu rozhoduje** – proč na schopnosti ve sportu záleží (věta u silných stránek
   a rezerv, podklad pro nároky sportu);
-- **co funguje v tréninku** – směr tréninku pro schopnost, která je u sportovce rezervou.
+- **co funguje v tréninku** – směr tréninku pro schopnost, která je u klienta rezervou.
 
 Znění pro klienta je **bez čísel a bez dávkování**: zpráva říká směr, plán sestaví trenér.
 Čísla ze studie patří do pole „co studie zjistila“ (pro laboratoř).

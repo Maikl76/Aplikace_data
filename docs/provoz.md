@@ -23,13 +23,13 @@ nesedí (stará nebo chybějící záloha, málo místa, údržba neběží).
 2. **Úklid starých importů**: nedokončené a zrušené importy starší než
    30 dní se smažou i se souborem (uložené importy nikdy).
 3. **Připomínky dalšího měření** (totéž, co dělal Přehled a příkaz
-   `pripomenout_mereni`): e‑mail sportovcům, kterým se blíží termín.
+   `pripomenout_mereni`): e‑mail klientům, kterým se blíží termín.
 4. **Stav správci e‑mailem** jednou týdně (`STATUS_MAIL_WEEKDAY`,
    0 = pondělí): za posledních 7 dní počty testovacích dnů, vydaných
-   zpráv, nových sportovců a importů; co čeká (koncepty, importy na
+   zpráv, nových klientů a importů; co čeká (koncepty, importy na
    kontrolu, připomínky kolegů, kdo je na řadě); záloha, místo na disku,
    chyby (importy, které nešly načíst; selhaná záloha), jazykový model,
-   hlídač sledované složky. **Bez jmen a výsledků sportovců.** Jde
+   hlídač sledované složky. **Bez jmen a výsledků klientů.** Jde
    správcům pracoviště, kteří mají v účtu e‑mail; bez poštovního serveru
    (`EMAIL_HOST`) neodejde a stav je jen v aplikaci.
 
@@ -48,7 +48,7 @@ Ručně: v *Provoz a zálohy* má správce tlačítka **Zálohovat teď**,
 `--stav`).
 
 Zálohu dál kopírujte **mimo počítač** (šifrovaný disk, síťové úložiště):
-obsahuje jména sportovců (databáze + `.env`). Jednou za čtvrt roku obnovu
+obsahuje jména klientů (databáze + `.env`). Jednou za čtvrt roku obnovu
 vyzkoušejte – návrat ze zálohy je v `docs/vice-pocitacu.md`
 a `deploy/pythonanywhere.md`.
 

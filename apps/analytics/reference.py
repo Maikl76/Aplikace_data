@@ -1,9 +1,9 @@
 """
 Interní referenční hodnoty laboratoře.
 
-Z vlastních měření pracoviště: pro klíčový ukazatel a skupinu sportovců
+Z vlastních měření pracoviště: pro klíčový ukazatel a skupinu klientů
 (sport, pohlaví, věkové pásmo, případně úroveň) medián a pásmo P25–P75
-z poslední hodnoty dne každého sportovce.
+z poslední hodnoty dne každého klienta.
 
 Jak se skupiny tvoří, určují pravidla (catalog.ReferenceRule): obecná pravidla
 pracoviště (nastavuje správce), nebo vlastní pravidla sportu (nastavuje metodik
@@ -11,19 +11,19 @@ toho sportu) – věková pásma, věk přesně nebo podle ročníku, co s malou
 skupinou, rozlišení úrovně, stáří hodnot a minimum skupiny (jen vyšší než
 minimum pracoviště, nejméně REFERENCE_MIN_FLOOR).
 
-Věk se bere v den měření – u sportovců ve skupině i u sportovce, jehož hodnotu
+Věk se bere v den měření – u klientů ve skupině i u klienta, jehož hodnotu
 srovnáváme: výsledek naměřený v 17 letech se srovnává se sedmnáctiletými, i když
-je sportovci dnes 18. Mládež do 18 let se ve výchozím nastavení s dospělými
+je klienti dnes 18. Mládež do 18 let se ve výchozím nastavení s dospělými
 nemíchá: malá věková skupina dospělých se sloučí do skupiny „dospělí“, mládež
 pásmo nedostane.
 
 Nemá zdroj a nejde citovat jako norma, ale o postavení hodnoty rozhoduje jako
 první (docs/postaveni.md): ve zprávě srovnání v tabulce výsledků a v části Co to
 znamená pro váš sport (vlastní data → norma → cílové pásmo). V laboratoři je
-i v dlaždicích a grafech na kartě sportovce a v týmovém přehledu. Z koho se počítá, určuje
-nastavení pracoviště: výchozí jsou jen sportovci s platným souhlasem se
+i v dlaždicích a grafech na kartě klienta a v týmovém přehledu. Z koho se počítá, určuje
+nastavení pracoviště: výchozí jsou jen klienti s platným souhlasem se
 sekundárním použitím pro výzkum; správce může přepnout na všechny aktivní
-sportovce, pokud to souhlasy pracoviště pokrývají.
+klienty, pokud to souhlasy pracoviště pokrývají.
 """
 
 import statistics
@@ -56,7 +56,7 @@ LEVEL_LABEL = {value: label.lower() for value, label in Subject.Level.choices}
 LEVEL_ORDER = {value: i for i, value in enumerate(Subject.Level.values)}
 SmallGroup = ReferenceRule.SmallGroup
 
-# Sloučené skupiny pro malý počet sportovců (v přehledu za věkovými pásmy).
+# Sloučené skupiny pro malý počet klientů (v přehledu za věkovými pásmy).
 ADULTS = f"dospělí ({ADULT_AGE}+)"
 YOUTH = f"mládež do {ADULT_AGE} let"
 ALL_AGES = "všechny věky"
@@ -65,7 +65,7 @@ POOLS = (ADULTS, YOUTH, ALL_AGES)
 
 @dataclass
 class Band:
-    """Pásmo jedné skupiny: P25–P75 a medián z poslední hodnoty dne každého sportovce."""
+    """Pásmo jedné skupiny: P25–P75 a medián z poslední hodnoty dne každého klienta."""
 
     metric: MetricDef
     qualifiers: dict
@@ -131,7 +131,7 @@ def pool_keys(rule: ReferenceRule, age) -> list[tuple[int, str]]:
     Skupiny, do kterých hodnota patří, v pořadí, v jakém se zkouší: věkové pásmo,
     pak sloučená skupina pro malý počet podle pravidla. (pořadí v přehledu, klíč)
 
-    Sloučená skupina, která by měla stejné sportovce jako pásmo samo (pásmo
+    Sloučená skupina, která by měla stejné klienty jako pásmo samo (pásmo
     „18 a více let“ a skupina „dospělí“), se vynechá.
     """
     bands = rule.bands()
@@ -182,7 +182,7 @@ class ReferenceIndex:
             else:
                 self.rules[sport_id] = rule
         self.min_subjects = self.general.effective_min(organization)
-        self.candidates = 0     # aktivních sportovců pracoviště
+        self.candidates = 0     # aktivních klientů pracoviště
         self.included = 0       # kolik z nich do výpočtu vstupuje (souhlasy)
         self.candidates_by_sport: Counter = Counter()
         self.included_by_sport: Counter = Counter()
@@ -190,7 +190,7 @@ class ReferenceIndex:
         self._groups = None
         self._order: dict = {}
         self._pool_of: dict = defaultdict(set)    # sloučená skupina -> věkové skupiny jejích členů
-        self._pool_always: set = set()            # sloučená skupina sportovců bez známého věku
+        self._pool_always: set = set()            # sloučená skupina klientů bez známého věku
         self._bands: dict = {}
         self._sports: dict[int, str] = {}
 
@@ -270,7 +270,7 @@ class ReferenceIndex:
                              "trial__protocol_run__session__date",
                              "trial__protocol_run__protocol_id",
                              "metric_id", "side", "mode", "speed", "segment", "value"))
-        # (sportovec, ukazatel, kvalifikátory) -> den -> test -> hodnoty pokusů
+        # (klient, ukazatel, kvalifikátory) -> den -> test -> hodnoty pokusů
         buckets = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
         for subject_id, day, protocol_id, metric_id, side, mode, speed, segment, value in rows:
             key = (subject_id, metric_id, canonical_side(side), mode or "", speed, segment or "")
@@ -284,7 +284,7 @@ class ReferenceIndex:
             rule = self.rule_for(subject.sport_id)
             if not rule.enabled:
                 continue
-            day = max(by_day)                     # poslední hodnota dne sportovce
+            day = max(by_day)                     # poslední hodnota dne klienta
             cutoff = self._cutoff(rule)
             if cutoff is not None and day < cutoff:
                 continue                          # starší, než pravidla sportu připouštějí
@@ -311,7 +311,7 @@ class ReferenceIndex:
     def _needed(self, key) -> bool:
         """
         Má skupina smysl ukazovat? Věková ano; sloučená jen tehdy, když se na ni
-        opravdu padá – některá věková skupina jejích členů nemá dost sportovců.
+        opravdu padá – některá věková skupina jejích členů nemá dost klientů.
         """
         if key[-1] not in POOLS or key in self._pool_always:
             return True
@@ -327,7 +327,7 @@ class ReferenceIndex:
     # --- použití -------------------------------------------------------------------
 
     def band(self, metric, qualifiers, sport_id, sex, level, label) -> Band | None:
-        """Pásmo skupiny, má-li dost sportovců (minimum podle pravidel sportu); jinak None."""
+        """Pásmo skupiny, má-li dost klientů (minimum podle pravidel sportu); jinak None."""
         self._load()
         key = self._key(metric, qualifiers, sport_id, sex, level, label)
         if key not in self._bands:
@@ -342,7 +342,7 @@ class ReferenceIndex:
 
     def band_for(self, subject, metric, qualifiers=None, *, day=None) -> Band | None:
         """
-        Pásmo pro hodnotu sportovce naměřenou v den ``day`` (bez něj dnes): skupina
+        Pásmo pro hodnotu klienta naměřenou v den ``day`` (bez něj dnes): skupina
         podle jeho sportu, pohlaví, úrovně a věku v ten den; při malém počtu sloučená
         skupina podle pravidel sportu (mládež ve výchozím nastavení žádnou).
         """
@@ -387,7 +387,7 @@ class ReferenceIndex:
 
     def representative(self, subjects):
         """
-        Sportovec nejčastější skupiny (sport, pohlaví, úroveň, věkové pásmo dnes) – pro
+        Klient nejčastější skupiny (sport, pohlaví, úroveň, věkové pásmo dnes) – pro
         patičku týmového přehledu; pásmo pro něj jde stejnou cestou jako u buňky.
         """
         groups: dict = defaultdict(list)
@@ -408,9 +408,9 @@ class ReferenceIndex:
 
     def overview(self, sport_ids=None) -> list[dict]:
         """
-        Skupiny sportů ``sport_ids`` (None = všech) s počtem sportovců. P25, medián
+        Skupiny sportů ``sport_ids`` (None = všech) s počtem klientů. P25, medián
         a P75 jen u skupin, které se používají: z čísel malé skupiny by šly dopočítat
-        hodnoty jednotlivých sportovců.
+        hodnoty jednotlivých klientů.
         """
         self._load()
         rows = []
@@ -442,7 +442,7 @@ class ReferenceIndex:
         return rows
 
     def summary(self, sport_ids=None) -> dict:
-        """Počty pro kroky: skupiny (použitelné), sportovci ve výpočtu – za sporty ``sport_ids``."""
+        """Počty pro kroky: skupiny (použitelné), klienti ve výpočtu – za sporty ``sport_ids``."""
         self._load()
         groups = usable = 0
         for key, values in self._groups.items():
@@ -478,9 +478,9 @@ def rules_text(index: ReferenceIndex, sport=None) -> str:
         parts.append("rozlišuje se úroveň")
     if rule.max_years:
         parts.append(f"hodnoty nejvýš {rule.max_years} let staré")
-    parts.append(f"skupina od {rule.effective_min(index.organization)} sportovců")
+    parts.append(f"skupina od {rule.effective_min(index.organization)} klientů")
     if not rule.enabled:
-        parts.append("u sportovců sportu se neukazuje")
+        parts.append("u klientů sportu se neukazuje")
     return f"{who}: " + "; ".join(parts) + "."
 
 
@@ -491,11 +491,11 @@ def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> lis
     research = index.source == Organization.ReferenceSource.RESEARCH
     enough = s["included"] >= s["min"]
     whose = f" ({sport.phrase})" if sport is not None else ""
-    source_text = (f"{s['included']} z {s['candidates']} aktivních sportovců{whose} vstupuje do "
+    source_text = (f"{s['included']} z {s['candidates']} aktivních klientů{whose} vstupuje do "
                    f"výpočtu ({index.source_label}).")
     if research and not enough:
-        source_text += (" Platný souhlas s výzkumem má málo sportovců: buď souhlasy doplňte, "
-                        "nebo správce přepne na všechny aktivní sportovce, pokud to souhlasy "
+        source_text += (" Platný souhlas s výzkumem má málo klientů: buď souhlasy doplňte, "
+                        "nebo správce přepne na všechny aktivní klienty, pokud to souhlasy "
                         "pracoviště pokrývají.")
     if not index.enabled:
         use = step(4, "Použití", False, "Interní reference jsou pro celé pracoviště vypnuté – "
@@ -509,7 +509,7 @@ def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> lis
                    "Vlastní data rozhodují o postavení hodnoty jako první – ve zprávě "
                    "(srovnání v tabulce výsledků i v části Co to znamená pro váš sport), "
                    "jinak norma. Pásmo P25–P75 je i v dlaždicích a grafech na kartě "
-                   "sportovce (v grafu jen tam, kde pro sportovce není norma s průměrem ± SD) "
+                   "klienta (v grafu jen tam, kde pro klienta není norma s průměrem ± SD) "
                    "a v týmovém přehledu.",
                    url="#pracoviste", button="Nastavit", optional=True, admin_only=True)
     return [
@@ -518,9 +518,9 @@ def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> lis
         step(2, "Pravidla skupin", True, rules_text(index, sport), url="#pravidla",
              button="Pravidla", optional=True),
         step(3, "Skupiny", s["usable"] > 0,
-             (f"{s['usable']} z {s['groups']} skupin má aspoň {s['min']} sportovců – jen ty se "
+             (f"{s['usable']} z {s['groups']} skupin má aspoň {s['min']} klientů – jen ty se "
               "použijí." if s["groups"] else
-              "Zatím žádné měření klíčových ukazatelů u sportovců, kteří do výpočtu vstupují."),
+              "Zatím žádné měření klíčových ukazatelů u klientů, kteří do výpočtu vstupují."),
              url="#skupiny", button="Ke skupinám", count=(s["groups"] - s["usable"]) or None),
         use,
     ]

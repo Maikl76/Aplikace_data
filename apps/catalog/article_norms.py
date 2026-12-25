@@ -1,7 +1,7 @@
 """
 Normy z článku (Články → článek → Normy z článku; docs/normy.md, docs/clanky.md).
 
-Normu – průměr ± SD nebo percentily skupiny sportovců – jde z článku dostat dvěma cestami:
+Normu – průměr ± SD nebo percentily skupiny klientů – jde z článku dostat dvěma cestami:
 
 - **z textu a z tabulek** ji vypíše AI při zpracování článku (podklady „referenční
   hodnoty“): každá skupina s doslovnou větou nebo řádkem tabulky, ve kterém aplikace

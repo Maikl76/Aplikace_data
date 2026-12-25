@@ -26,7 +26,7 @@ class DemoReportError(Exception):
 
 
 def check(report):
-    """Do veřejné ukázky smí jen vydaná zpráva sportovce bez jména (ukázková data)."""
+    """Do veřejné ukázky smí jen vydaná zpráva klienta bez jména (ukázková data)."""
     from apps.reports.models import Report
 
     if report.status != Report.Status.RELEASED or not report.rendered_html:
@@ -34,9 +34,9 @@ def check(report):
                               f"jen vydaná zpráva – ta se už nemění.")
     if hasattr(report.subject, "identity"):
         raise DemoReportError(
-            f"Sportovec {report.subject.code} má uložené jméno – nejspíš jde o skutečného "
+            f"Klient {report.subject.code} má uložené jméno – nejspíš jde o skutečného "
             f"člověka. Do veřejné ukázky patří jen zprávy z vymyšlených ukázkových dat "
-            f"(sportovci FTVS-00xx bez jména).")
+            f"(klienti FTVS-00xx bez jména).")
     if not report.llm_model or report.llm_model == "šablona":
         raise DemoReportError(f"Zprávu {report.report_number} sestavila šablona, ne jazykový "
                               f"model. Vytvořte zprávu se zapnutým LM Studiem.")
@@ -65,7 +65,7 @@ def load_all(organization) -> int:
         number = PREFIX + data["report_number"]
         if Report.objects.filter(report_number=number).exists():
             continue
-        # Vlastní „sportovec“ jen pro ukázku – kódy FTVS-00xx v ukázce patří
+        # Vlastní „klient“ jen pro ukázku – kódy FTVS-00xx v ukázce patří
         # jiným vygenerovaným lidem a jejich karta by se zprávou nesouhlasila.
         subject, _ = Subject.objects.get_or_create(
             organization=organization, code=f"{data['subject_code']}-AI",

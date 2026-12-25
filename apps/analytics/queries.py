@@ -1,5 +1,5 @@
 """
-Dotazy, které krmí grafy na kartě sportovce, pravidla a zprávu.
+Dotazy, které krmí grafy na kartě klienta, pravidla a zprávu.
 
 Hodnota dne jednoho ukazatele
 -----------------------------
@@ -82,7 +82,7 @@ def primary_metric_series(subject, *, limit_metrics: int = 6, until=None, norms=
             # norma pro pásmo ± SD v grafu (věk v den posledního měření, jeho test)
             "norm": find_norm(metric, subject, side=side, mode=mode, speed=speed,
                               protocol=last_protocol, day=last_day, norms=norms, need=NEED_SD),
-            # MDC a SWC, které pro sportovce platí (skupina podle sportu, věku v den
+            # MDC a SWC, které pro klienta platí (skupina podle sportu, věku v den
             # posledního měření, strany a testu; jinak obecná hodnota ukazatele)
             "mdc": norms.thresholds.mdc(metric, subject, side=side, mode=mode, speed=speed,
                                         protocol=last_protocol, day=last_day),
@@ -144,7 +144,7 @@ def latest_asymmetries(subject, *, threshold_pct: float = 10.0):
 
 
 def has_side_data(subject) -> bool:
-    """Nese sportovec vůbec data se stranou? Historická data ji nemají."""
+    """Nese klient vůbec data se stranou? Historická data ji nemají."""
     return Measurement.objects.filter(
         trial__protocol_run__session__subject=subject,
         side__in=[Side.LEFT, Side.RIGHT],

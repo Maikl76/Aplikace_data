@@ -1,8 +1,8 @@
 """
 Hodnocení sportu → Zkouška na hodnotě: metodik zadá hodnotu (a minulou) pro smyšleného
-sportovce – pohlaví, věk, úroveň – a uvidí, co by řekla zpráva: postavení (cílové pásmo,
+klienta – pohlaví, věk, úroveň – a uvidí, co by řekla zpráva: postavení (cílové pásmo,
 jinak norma), změnu s MDC, která pravidla by dala nález a proč ostatní ne, a co to znamená
-pro sport. Stejné výpočty jako zpráva, jen z nastavení metodiky – žádná data sportovců,
+pro sport. Stejné výpočty jako zpráva, jen z nastavení metodiky – žádná data klientů,
 takže to jde i na vnějším vchodu. Smyšlená data.
 """
 
@@ -124,7 +124,7 @@ def test_stranka_a_vnejsi_vchod(lab, settings):  # noqa: F811
     bad = admin.get(f"/nastaveni/hodnoceni/?pro={tenis.pk}&zk_ukazatel={cmj.pk}&zk_hodnota=x")
     assert "Hodnota musí být číslo." in bad.content.decode()
 
-    # vnější vchod: zkouška ani přehled nesáhnou na data sportovců (strážce dotazů)
+    # vnější vchod: zkouška ani přehled nesáhnou na data klientů (strážce dotazů)
     with outer(settings):
         response = _outer_client(lab["admin"]).get(url)
         assert response.status_code == 200

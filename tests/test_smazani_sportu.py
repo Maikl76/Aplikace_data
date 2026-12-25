@@ -1,6 +1,6 @@
 """
 Smazání sportu nebo zaměření v Metodice testování: nejdřív přehled, co zmizí s ním a co mu
-brání (sportovci, nálezy ve zprávách); smí jen správce nebo účet se všemi sporty.
+brání (klienti, nálezy ve zprávách); smí jen správce nebo účet se všemi sporty.
 """
 
 from datetime import date
@@ -47,7 +47,7 @@ def test_sport_se_sportovci_smazat_nejde(lab):
     Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej, is_active=False)
     page = client.get(f"/sporty/{hokej.pk}/smazat/").content.decode()
     assert "Sport teď smazat nejde" in page
-    assert "Sport má 1 sportovce (z toho 1 neaktivní)" in page
+    assert "Sport má 1 klienta (z toho 1 neaktivní)" in page
     assert f"?sport={hokej.pk}" in page and "Smazat sport Lední hokej</button>" not in page
     response = client.post(f"/sporty/{hokej.pk}/smazat/")
     assert response.status_code == 200 and Sport.objects.filter(pk=hokej.pk).exists()
@@ -96,7 +96,7 @@ def test_smazani_sportu_s_bateriemi_tymy_normami_a_pravidly(lab):
                  "normy jen pro tento sport: 1", "pravidla jen pro tento sport: 1",
                  "sport z populace studie u článků: 1",
                  "sport z rozsahu dat účtů: Eva Malá, druhy",
-                 "odkaz na baterii u testovacích dnů jiných sportovců, které podle ní vznikly: 1"):
+                 "odkaz na baterii u testovacích dnů jiných klientů, které podle ní vznikly: 1"):
         assert line in page, line
     assert "Eva Malá má v rozsahu dat jen tento sport" in page     # neviděla by nikoho
 
@@ -110,7 +110,7 @@ def test_smazani_sportu_s_bateriemi_tymy_normami_a_pravidly(lab):
     assert list(article.sports.all()) == [florbal]
     assert list(access.profile(druhy).sports.all()) == [florbal]
     den.refresh_from_db()
-    assert den.battery is None and den.subject == host                 # den i sportovec zůstanou
+    assert den.battery is None and den.subject == host                 # den i klient zůstanou
     assert Protocol.objects.filter(code="cmj", organization=None).exists()
     entry = AuditLog.objects.get(action=AuditLog.Action.DELETE, object_type="Sport")
     assert entry.detail["sport"] == "Lední hokej" and entry.detail["baterie"] == 1

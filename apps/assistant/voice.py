@@ -47,7 +47,7 @@ MAX_LABELS = 12
 # Slovník pro Whisper: jen odborná slova, která by jinak pletl. Oslovení ani povely v něm
 # být nesmějí – co má model ve slovníku, umí si v šumu „domyslet“, a z hluku by tak vzniklo
 # falešné oslovení nebo povel (hlídá to test).
-WHISPER_PROMPT = ("Průvodce, testovací den, baterie testů, sportovec, zpráva, pravidlo, "
+WHISPER_PROMPT = ("Průvodce, testovací den, baterie testů, klient, zpráva, pravidlo, "
                   "genová karta, import z přístroje, CMJ, IMTP, MDC, SWC, RPE.")
 
 
@@ -260,7 +260,7 @@ def _press(action: str, labels: list[str]) -> dict:
 
 def _named_button(tokens: list[str], labels: list[str]) -> str:
     """
-    Tlačítko řečené jeho popiskem („sportovec ještě není v aplikaci“): všechna řečená slova
+    Tlačítko řečené jeho popiskem („klient ještě není v aplikaci“): všechna řečená slova
     jsou v popisku a pokrývají ho aspoň ze 60 %.
     """
     said = set(tokens)

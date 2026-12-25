@@ -5,7 +5,7 @@
 <div class="mb-5">
   <a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% else %}{% url 'norms_settings' %}{% endif %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="text-sm link">← {% if metric %}Normy – {{ metric.name }}{% else %}Normy{% endif %}</a>
   <h1 class="text-2xl font-semibold mt-1">{% if replace %}Nová verze normy pro „{{ replace.scope_label }}“{% else %}Nová norma nebo návrh{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, podmínky platnosti, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na rekreačního sportovce).
+  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, podmínky platnosti, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na klienta s rekreační úrovní).
     {% if replace %}Uložením „Uložit a platí“ dosavadní normu nahradíte – zůstane v historii i s vaším odůvodněním.{% endif %}</p>
 </div>
 
@@ -33,7 +33,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Podmínky platnosti</h2><p class="text-sm text-muted">Za jakých podmínek norma platí – populace ze zdroje. Co nevyplníte, norma neomezuje. Sportovec bez vyplněné úrovně na normu s úrovní nemá nárok{% if restricted %}; vybrat jde jen ze sportů, za které odpovídáte{% endif %}.</p></div>
+      <div><h2 class="card-title">Podmínky platnosti</h2><p class="text-sm text-muted">Za jakých podmínek norma platí – populace ze zdroje. Co nevyplníte, norma neomezuje. Klient bez vyplněné úrovně na normu s úrovní nemá nárok{% if restricted %}; vybrat jde jen ze sportů, za které odpovídáte{% endif %}.</p></div>
     </div>
     <div class="grid sm:grid-cols-3 gap-4">
       <label class="block"><span class="text-sm font-medium">Sport / zaměření</span>
@@ -96,7 +96,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">4</span>
-      <div><h2 class="card-title">Zdroj</h2><p class="text-sm text-muted">Bez zdroje nejde normu uložit: zpráva by neobhájila, proti čemu sportovce srovnává (zdroje použitých norem jsou ve zprávě pod tabulkou). Článek z knihovny předvyplní citaci a DOI.</p></div>
+      <div><h2 class="card-title">Zdroj</h2><p class="text-sm text-muted">Bez zdroje nejde normu uložit: zpráva by neobhájila, proti čemu klienta srovnává (zdroje použitých norem jsou ve zprávě pod tabulkou). Článek z knihovny předvyplní citaci a DOI.</p></div>
     </div>
     {% if articles %}
       <label class="block max-w-xl mb-3"><span class="text-sm font-medium">Článek z knihovny</span> <span class="text-xs text-muted">– nepovinné</span>

@@ -35,7 +35,7 @@ def test_trener_a_sportovec_maji_jen_svuj_portal(client, org):
                                                  "password": "tajne-heslo-1234"})
     assert response.status_code == 302
     assert client.get("/").url == "/trener/"
-    assert client.get("/sportovci/").url == "/trener/"
+    assert client.get("/klienti/").url == "/trener/"
     assert client.get("/trener/").status_code == 200
     client.force_login(_user(org, Role.ATHLETE))
     assert client.get("/").url == "/muj/"
@@ -45,10 +45,10 @@ def test_trener_a_sportovec_maji_jen_svuj_portal(client, org):
 def test_vyzkumnik_jen_cte(client, org):
     sport = Sport.objects.create(organization=org, code="tenis", name="Tenis")
     client.force_login(_user(org, Role.RESEARCHER))
-    page = client.get("/sportovci/")
+    page = client.get("/klienti/")
     assert page.status_code == 200 and "jen čtení" in page.content.decode()
 
-    response = client.post("/sportovci/novy/", {"code": "FTVS-0001", "sport": sport.pk})
+    response = client.post("/klienti/novy/", {"code": "FTVS-0001", "sport": sport.pk})
     assert response.status_code == 403 and "Jen čtení" in response.content.decode()
     assert not Subject.objects.exists()
     # Odhlásit se smí.
@@ -98,9 +98,9 @@ def test_dokument_souhlasu_jen_pres_aplikaci(client, org, settings, tmp_path):
 
     lab = _user(org, Role.LAB)
     client.force_login(lab)
-    page = client.get(f"/sportovci/{subject.pk}/upravit/").content.decode()
-    assert f"/sportovci/souhlas/{consent.pk}/dokument/" in page
-    response = client.get(f"/sportovci/souhlas/{consent.pk}/dokument/")
+    page = client.get(f"/klienti/{subject.pk}/upravit/").content.decode()
+    assert f"/klienti/souhlas/{consent.pk}/dokument/" in page
+    response = client.get(f"/klienti/souhlas/{consent.pk}/dokument/")
     assert response.status_code == 200
     assert b"".join(response.streaming_content).startswith(b"%PDF")
     assert AuditLog.objects.filter(action=AuditLog.Action.EXPORT, object_type="Consent",
@@ -109,12 +109,12 @@ def test_dokument_souhlasu_jen_pres_aplikaci(client, org, settings, tmp_path):
     # Přímá adresa /media/ nic nevydá a výzkumník dokument neotevře.
     assert client.get(consent.document.url).status_code == 404
     client.force_login(_user(org, Role.RESEARCHER))
-    assert client.get(f"/sportovci/souhlas/{consent.pk}/dokument/").status_code == 403
+    assert client.get(f"/klienti/souhlas/{consent.pk}/dokument/").status_code == 403
 
     # Cizí organizace souhlas nevidí.
     other = Organization.objects.create(name="Jiná", short_name="jina")
     client.force_login(_user(other, Role.ADMIN, "cizi"))
-    assert client.get(f"/sportovci/souhlas/{consent.pk}/dokument/").status_code == 404
+    assert client.get(f"/klienti/souhlas/{consent.pk}/dokument/").status_code == 404
 
 
 # --- nastavení ------------------------------------------------------------------

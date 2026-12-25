@@ -172,7 +172,7 @@ def _usage(kinds) -> dict:
 
     templates = dict(ReportTemplate.objects.filter(product__in=kinds).values_list("product")
                      .annotate(n=Count("pk")))
-    # testovací dny jsou data sportovců – z vnějšího vchodu se nepočítají (smazat jde stejně
+    # testovací dny jsou data klientů – z vnějšího vchodu se nepočítají (smazat jde stejně
     # jen z laboratoře)
     days = entrance.lab(lambda: dict(
         TestSession.products.through.objects.filter(testkind__in=kinds)

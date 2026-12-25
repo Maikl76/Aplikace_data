@@ -178,14 +178,14 @@ def test_skryty_ukazatel_zmizi_z_tabulek_faktu_a_postavy(lab):  # noqa: F811
     assert "Síla stisku" not in services.render_html(report)
     _, facts = narrative.report_facts(report)
     assert facts["asymetrie"] == []
-    # data zůstávají – pro analýzy, kartu sportovce a další zprávy
+    # data zůstávají – pro analýzy, kartu klienta a další zprávy
     assert Measurement.objects.filter(metric=lab["stisk"]).count() == 4
 
 
 def test_popis_ukazatele_a_testu_jen_v_teto_zprave(lab):  # noqa: F811
     lab["skok"].coach_text = "Výška výskoku ukazuje výbušnou sílu nohou."
     lab["skok"].save()
-    lab["protocol"].athlete_text = "Sportovec skočí třikrát z podřepu."
+    lab["protocol"].athlete_text = "Klient skočí třikrát z podřepu."
     lab["protocol"].save()
     report = _draft(lab)
     composition = [dict(e) for e in report.composition]
@@ -200,12 +200,12 @@ def test_popis_ukazatele_a_testu_jen_v_teto_zprave(lab):  # noqa: F811
                 label="Výška výskoku")
     adjust.save(report, kind=adjust.POPIS, key="cmj", action=adjust.PREPSAT,
                 text="Tři skoky z podřepu, ruce v bok.",
-                original="Sportovec skočí třikrát z podřepu.", user=lab["user"],
+                original="Klient skočí třikrát z podřepu.", user=lab["user"],
                 label="Výskok z podřepu")
     html = services.render_html(report)
     assert "Jak vysoko vyskočíte – měřítko odrazu." in html
     assert "Tři skoky z podřepu, ruce v bok." in html
-    assert "Sportovec skočí třikrát z podřepu." not in html
+    assert "Klient skočí třikrát z podřepu." not in html
     # katalog (Popisy pro klienta) se nezměnil
     lab["skok"].refresh_from_db()
     assert lab["skok"].coach_text == "Výška výskoku ukazuje výbušnou sílu nohou."

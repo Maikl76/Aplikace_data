@@ -1,5 +1,5 @@
 """
-Externí vyšetření na kartě sportovce místo administrace: lékařská
+Externí vyšetření na kartě klienta místo administrace: lékařská
 prohlídka či jiné vyšetření a jeho provozní důsledek – zda a dokdy platí
 omezení zátěže. Aplikace neukládá nálezy ani diagnózy; z omezení plyne
 jen to, že zpráva nevydá doporučení vyžadující zátěž.
@@ -26,7 +26,7 @@ FIELDS = ("exam_type", "date", "provider", "external_reference", "load_restricti
 
 
 def _may_edit(user) -> bool:
-    """Vyšetření zapisuje ten, kdo vidí identitu sportovce (laborant, správce)."""
+    """Vyšetření zapisuje ten, kdo vidí identitu klienta (laborant, správce)."""
     return user.is_superuser or user.sees_identity
 
 

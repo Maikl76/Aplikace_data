@@ -13,7 +13,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">1</span>
-      <div><h2 class="card-title">Znění</h2><p class="text-sm text-muted">Otázka tak, jak ji sportovec uvidí. Vysvětlení je drobný text pod ní; oddíl drží otázky pohromadě.</p></div>
+      <div><h2 class="card-title">Znění</h2><p class="text-sm text-muted">Otázka tak, jak ji klient uvidí. Vysvětlení je drobný text pod ní; oddíl drží otázky pohromadě.</p></div>
     </div>
     <div class="grid sm:grid-cols-2 gap-4">
       <label class="block sm:col-span-2"><span class="text-sm font-medium">Otázka</span>
@@ -88,7 +88,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">4</span>
-      <div><h2 class="card-title">Náhled</h2><p class="text-sm text-muted">Tak otázku uvidí sportovec{% if not question %} – podle naposledy uloženého stavu formuláře{% endif %}.</p></div>
+      <div><h2 class="card-title">Náhled</h2><p class="text-sm text-muted">Tak otázku uvidí klient{% if not question %} – podle naposledy uloženého stavu formuláře{% endif %}.</p></div>
     </div>
     <fieldset disabled class="max-w-2xl">{% with item=preview %}{% include "measurements/_question.html" %}{% endwith %}</fieldset>
   </section>
@@ -103,7 +103,7 @@
   {% if vnejsi_vchod %}
     <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Smazat otázku jde jen z počítače v laboratoři (odsud není vidět, zda už má odpovědi). Zrušit u ní povinnost můžete i odsud.</p>
   {% elif answers or scenarios %}
-    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Otázku používají odpovědi nebo scénáře, proto nejde smazat; zrušte u ní povinnost, aby ji sportovec mohl přeskočit.</p>
+    <p class="text-xs text-muted max-w-4xl -mt-2 mb-6">Otázku používají odpovědi nebo scénáře, proto nejde smazat; zrušte u ní povinnost, aby ji klient mohl přeskočit.</p>
   {% else %}
     <form method="post" action="{% url 'question_delete' questionnaire.pk question.pk %}" class="max-w-4xl -mt-2 mb-6" onsubmit="return confirm('Smazat otázku?')">{% csrf_token %}
       <button class="text-xs text-muted link">Smazat otázku</button>

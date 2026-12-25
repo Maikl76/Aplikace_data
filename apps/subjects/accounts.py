@@ -1,9 +1,9 @@
 """
-Účty sportovců a zákonných zástupců, pozvánky a sdílení s trenérem.
+Účty klientů a zákonných zástupců, pozvánky a sdílení s trenérem.
 
 Účet vzniká jen z pozvánky, kterou vystaví laboratoř (jinak by se kdokoli
-mohl zaregistrovat „jako“ sportovec). Sdílení s trenérem potvrzuje
-sportovec nebo zástupce ve svém účtu; laboratoř i trenér o něj mohou
+mohl zaregistrovat „jako“ klient). Sdílení s trenérem potvrzuje
+klient nebo zástupce ve svém účtu; laboratoř i trenér o něj mohou
 jen požádat.
 """
 
@@ -41,13 +41,13 @@ def valid_invitation(token: str):
 
 @transaction.atomic
 def accept_invitation(invitation, user):
-    """Připojí účet k sportovci podle druhu pozvánky a pozvánku spotřebuje."""
+    """Připojí účet k klientovi podle druhu pozvánky a pozvánku spotřebuje."""
     if user.role != Role.ATHLETE:
-        raise AccountError("Pozvánku může přijmout jen účet sportovce nebo zákonného zástupce.")
+        raise AccountError("Pozvánku může přijmout jen účet klienta nebo zákonného zástupce.")
     identity, _ = SubjectIdentity.objects.get_or_create(subject=invitation.subject)
     if invitation.kind == AccountInvitation.Kind.ATHLETE:
         if identity.user_id and identity.user_id != user.pk:
-            raise AccountError("Tento sportovec už svůj účet má.")
+            raise AccountError("Tento klient už svůj účet má.")
         identity.user = user
         identity.save(update_fields=["user", "updated_at"])
     else:
@@ -73,7 +73,7 @@ def register(invitation, *, email: str, password: str) -> User:
 
 
 def send_invitation(invitation, url: str, email: str = "") -> bool:
-    """E‑mail s odkazem na uložený kontakt sportovce. Bez nastaveného serveru nic."""
+    """E‑mail s odkazem na uložený kontakt klienta. Bez nastaveného serveru nic."""
     if not settings.EMAIL_HOST:
         return False
     if not email:
@@ -137,8 +137,8 @@ def user_from_login_link(token: str):
 def send_email_link(email: str, *, login_url, register_url, user=None) -> bool:
     """
     Druhá cesta k účtu, bez pozvánky od laboratoře. Komu patří e‑mail:
-    - účet sportovce/zástupce → odkaz pro přihlášení (30 minut),
-    - jen uložený kontakt sportovce → pozvánka k založení účtu (nezletilému
+    - účet klienta/zástupce → odkaz pro přihlášení (30 minut),
+    - jen uložený kontakt klienta → pozvánka k založení účtu (nezletilému
       pro zákonného zástupce),
     - nikomu → nic; stránka odpoví stejně, aby adresy nešlo zkoušet.
     """
@@ -176,7 +176,7 @@ def send_email_link(email: str, *, login_url, register_url, user=None) -> bool:
         lines.append(f"- {who}: {register_url(invitation.token)}")
     send_mail(
         "Přístup k výsledkům funkčního testování",
-        "Dobrý den,\n\nk tomuto e-mailu laboratoř FTVS UK eviduje testovaného sportovce. "
+        "Dobrý den,\n\nk tomuto e-mailu laboratoř FTVS UK eviduje testovaného klienta. "
         f"Účet si založíte odkazem (platí {INVITATION_DAYS} dní, jde použít jednou):\n\n"
         + "\n".join(lines)
         + "\n\nPokud jste o přístup nežádali, e-mail ignorujte.\n\n"
@@ -197,7 +197,7 @@ def coach_label(user) -> str:
 
 
 def request_sharing(subject, coach, *, by) -> Sharing:
-    """Žádost laboratoře nebo trenéra; platná bude až po potvrzení v účtu sportovce."""
+    """Žádost laboratoře nebo trenéra; platná bude až po potvrzení v účtu klienta."""
     sharing, _ = Sharing.objects.get_or_create(subject=subject, coach=coach)
     if sharing.status == Sharing.Status.ACTIVE:
         return sharing
@@ -221,7 +221,7 @@ def confirm_sharing(sharing, *, by) -> Sharing:
 
 
 def start_sharing(subject, coach, *, by) -> Sharing:
-    """Sdílení, které si sportovec zapne sám – je tím rovnou potvrzené."""
+    """Sdílení, které si klient zapne sám – je tím rovnou potvrzené."""
     sharing, _ = Sharing.objects.get_or_create(subject=subject, coach=coach,
                                                defaults={"requested_by": by})
     if sharing.status == Sharing.Status.ACTIVE:
@@ -248,7 +248,7 @@ def revoke_sharing(sharing, *, by) -> Sharing:
 
 
 def accounts_of(subject) -> dict:
-    """Kdo má k sportovci účet: vlastní účet a zákonní zástupci."""
+    """Kdo má k klientovi účet: vlastní účet a zákonní zástupci."""
     identity = SubjectIdentity.objects.filter(subject=subject).select_related("user").first()
     return {
         "athlete": identity.user if identity is not None else None,
@@ -261,29 +261,29 @@ def accounts_of(subject) -> dict:
 @transaction.atomic
 def unlink(subject, kind: str, user) -> bool:
     """
-    Odpojí účet od sportovce: vlastní účet (kind „athlete“), nebo zástupce
-    (kind „guardian“). Účet, kterému nezbyl žádný sportovec, se vypne –
-    vrací True. Sdílení s trenérem zůstává, potvrdil ho sportovec.
+    Odpojí účet od klienta: vlastní účet (kind „athlete“), nebo zástupce
+    (kind „guardian“). Účet, kterému nezbyl žádný klient, se vypne –
+    vrací True. Sdílení s trenérem zůstává, potvrdil ho klient.
     """
     identity = SubjectIdentity.objects.filter(subject=subject).first()
     if identity is None:
-        raise AccountError("Sportovec nemá žádný účet.")
+        raise AccountError("Klient nemá žádný účet.")
     if kind == "athlete":
         if identity.user_id != user.pk:
-            raise AccountError("Tento účet není účtem sportovce.")
+            raise AccountError("Tento účet není účtem klienta.")
         identity.user = None
         identity.save(update_fields=["user", "updated_at"])
     elif kind == "guardian":
         deleted, _ = Guardian.objects.filter(identity=identity, user=user).delete()
         if not deleted:
-            raise AccountError("Tento účet není zástupcem sportovce.")
+            raise AccountError("Tento účet není zástupcem klienta.")
     else:
         raise AccountError("Neznámý druh účtu.")
     return deactivate_orphans([user]) > 0
 
 
 def deactivate_orphans(users) -> int:
-    """Účty sportovce/zástupce, kterým nezbyl žádný sportovec, se vypnou."""
+    """Účty klienta/zástupce, kterým nezbyl žádný klient, se vypnou."""
     from .access import subject_ids_for
 
     count = 0

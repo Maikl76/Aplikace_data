@@ -7,7 +7,7 @@ verze. Původní znění z podkladů zůstává jako verze 1 „jen ke čtení�
 bylo kdykoli dohledatelné, co se při revizi změnilo a proč.
 
 Za každou oblast (výkon a trénink, pohybový aparát, regenerace…) odpovídá
-garant – metodik, který její karty schvaluje. Genotypy sportovců leží
+garant – metodik, který její karty schvaluje. Genotypy klientů leží
 šifrovaně vlastním klíčem, vždy za platným souhlasem „Genetická data“;
 odvolání souhlasu je smaže. Trenér genetiku nevidí nikdy.
 """
@@ -788,7 +788,7 @@ class GeneticSample(TimeStampedModel):
     """
     Vzorek a výsledek z laboratoře. Soubor s výsledkem se neukládá, jen
     reference a otisk; než se výsledek použije, diagnostik ověří, že
-    patří sportovci.
+    patří klientovi.
     """
 
     class Status(models.TextChoices):
@@ -797,7 +797,7 @@ class GeneticSample(TimeStampedModel):
         INVALID = "invalid", "Nevalidní vstup"
         WITHDRAWN = "withdrawn", "Souhlas odvolán – genotypy smazány"
 
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.CASCADE, related_name="genetic_samples")
     panel = models.ForeignKey(GenePanel, verbose_name="panel", on_delete=models.PROTECT,
                               related_name="samples")

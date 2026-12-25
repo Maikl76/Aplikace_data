@@ -26,7 +26,7 @@
       <img class="asist-postava" src="{% static_v 'img/asistentka/postava.webp' %}" alt="" width="98" height="106">
       <div class="asist-hlava-text">
         <div class="asist-jmeno">Asistentka</div>
-        <div class="asist-program">Program, ne člověk. Poradí s aplikací a ukáže, kde co je; o sportovcích nic neví a sama nic nemění.</div>
+        <div class="asist-program">Program, ne člověk. Poradí s aplikací a ukáže, kde co je; o klientech nic neví a sama nic nemění.</div>
       </div>
       <button type="button" class="asist-zavrit" data-asist-zavrit aria-label="Zavřít asistentku">{% icon "x" "w-4 h-4" %}</button>
     </div>
@@ -43,7 +43,7 @@
       {# Než se mikrofon zapne poprvé: co se s řečí děje. #}
       <div class="asist-hlas-souhlas" data-asist-hlas-souhlas hidden>
         {% if hlas.prepis == "browser" %}
-          <p><strong>Zkušební provoz:</strong> řeč rozpoznává váš prohlížeč a nahrávka se přitom posílá na servery jeho výrobce (Google, Microsoft). Používejte jen se smyšlenými daty a neříkejte jména sportovců.</p>
+          <p><strong>Zkušební provoz:</strong> řeč rozpoznává váš prohlížeč a nahrávka se přitom posílá na servery jeho výrobce (Google, Microsoft). Používejte jen se smyšlenými daty a neříkejte jména klientů.</p>
         {% else %}
           <p>Řeč se přepisuje <strong>v počítači, na kterém aplikace běží</strong> – žádná cizí služba ji nedostane. Nahrávka se neukládá.</p>
         {% endif %}

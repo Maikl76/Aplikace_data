@@ -3,7 +3,7 @@ Koncept zprávy sám.
 
 Jakmile jsou všechny testy dne vyplněné – hodnotu má každý ukazatel (odvozené
 testy a vypočtené ukazatele se nepočítají) –, vznikne koncept pro čtenáře, který dává smysl: pro trenéra,
-když sportovec sdílí výsledky s trenérem, jinak pro sportovce. Nic se
+když klient sdílí výsledky s trenérem, jinak pro klienta. Nic se
 nevydává – diagnostik koncept zkontroluje a vydá jako dosud. Vypíná se
 v Nastavení → Pracoviště a týmy.
 """
@@ -30,7 +30,7 @@ def session_complete(session) -> bool:
 
 
 def audience_for(session) -> str:
-    """Pro trenéra, když sportovec sdílí výsledky s trenérem; jinak pro sportovce."""
+    """Pro trenéra, když klient sdílí výsledky s trenérem; jinak pro klienta."""
     from apps.subjects.models import Sharing
 
     if Sharing.objects.filter(subject=session.subject, status=Sharing.Status.ACTIVE).exists():
@@ -65,7 +65,7 @@ def drafts_for(sessions, *, user, audience=None) -> dict:
     Koncepty pro víc testovacích dnů najednou (Týmové testování): jen pro
     kompletní dny bez zprávy. ``audience`` None = pro každého podle sdílení,
     jako u konceptu, který vzniká sám. Vrací počty: ``vytvoreno``,
-    ``uz_ma``, ``nekompletni`` a kódy sportovců, u kterých koncept nevznikl.
+    ``uz_ma``, ``nekompletni`` a kódy klientů, u kterých koncept nevznikl.
     """
     result = {"vytvoreno": 0, "uz_ma": 0, "nekompletni": 0, "chyby": []}
     for session in sessions:

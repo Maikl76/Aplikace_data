@@ -126,7 +126,7 @@ def test_zopakovat_den_zalozi_dnesek_se_stejnymi_testy(lab):
     ProtocolRun.objects.create(session=old, protocol=Protocol.objects.get(code="imtp"))
     ProtocolRun.objects.create(session=old, protocol=Protocol.objects.get(code="dsi"))
 
-    html = client.get(f"/sportovci/{a.pk}/").content.decode()
+    html = client.get(f"/klienti/{a.pk}/").content.decode()
     assert "Zopakovat poslední den" in html
 
     response = client.post(f"/mereni/{old.pk}/zopakovat/", follow=True)
@@ -141,7 +141,7 @@ def test_zopakovat_den_zalozi_dnesek_se_stejnymi_testy(lab):
     response = client.post(f"/mereni/{old.pk}/zopakovat/", follow=True)
     assert TestSession.objects.filter(subject=a).count() == 2
     assert "už existoval" in response.content.decode()
-    assert "Zopakovat poslední den" not in client.get(f"/sportovci/{a.pk}/").content.decode()
+    assert "Zopakovat poslední den" not in client.get(f"/klienti/{a.pk}/").content.decode()
     # na minulém dni je tlačítko, na dnešním ne
     assert "Zopakovat dnes" in client.get(f"/mereni/{old.pk}/").content.decode()
     assert "Zopakovat dnes" not in client.get(f"/mereni/{new.pk}/").content.decode()
@@ -209,7 +209,7 @@ def test_export_za_skupinu_nabidne_sportovce_a_vrati_se(lab):
 
     html = client.get(f"/import/{batch.pk}/").content.decode()
     assert "Nahráno z Týmového testování" in html and "skupina <strong>Florbal</strong>" in html
-    assert "FTVS-0002 – skupina Florbal" in html       # i sportovec bez založeného dne
+    assert "FTVS-0002 – skupina Florbal" in html       # i klient bez založeného dne
     assert f"FTVS-0001 (FTVS-0001) – testování {today:%d.%m.}" in html or \
         f"FTVS-0001 – testování {today:%d.%m.}" in html
 

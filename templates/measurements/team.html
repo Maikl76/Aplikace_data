@@ -28,7 +28,7 @@
 {% elif not rows %}
   <div class="card p-6 text-sm text-2">
     U sportu {{ battery.sport.name }}{% if battery.category %} v kategorii „{{ battery.category }}“{% endif %}
-    zatím nejsou žádní aktivní sportovci.
+    zatím nejsou žádní aktivní klienti.
   </div>
 {% elif not columns %}
   <div class="card p-6 text-sm text-2">
@@ -37,13 +37,13 @@
   </div>
 {% else %}
   {% if against == "vychozi" and not with_baseline %}
-    <div class="card px-4 py-3 mb-3 text-sm text-2">Nikdo ze skupiny zatím nemá výchozí měření – nastavte ho níže pro celou skupinu, nebo u sportovce na kartě (Testovací dny → Výchozí měření).</div>
+    <div class="card px-4 py-3 mb-3 text-sm text-2">Nikdo ze skupiny zatím nemá výchozí měření – nastavte ho níže pro celou skupinu, nebo u klienta na kartě (Testovací dny → Výchozí měření).</div>
   {% endif %}
   <div class="card overflow-x-auto tym">
     <table class="table" id="tym">
       <thead>
         <tr>
-          <th class="tym-prvni"><button type="button" class="tym-razeni" data-col="0">Sportovec</button></th>
+          <th class="tym-prvni"><button type="button" class="tym-razeni" data-col="0">Klient</button></th>
           {% if with_readiness %}<th class="text-center align-bottom"><button type="button" class="tym-razeni" data-col="1" title="Semafor připravenosti posledního testovacího dne – řadit">Připravenost</button></th>{% endif %}
           {% for c in columns %}
             <th class="text-right align-bottom">
@@ -124,26 +124,26 @@
     <span class="flex items-center gap-1.5"><span class="tym-stare tabular-nums">12,3</span>měřeno před víc než {{ stale_days }} dny</span>
   </div>
   <p class="text-xs text-muted mt-2">
-    Ukazuje se poslední hlavní měření každého sportovce; podrobnosti po najetí myší na hodnotu.
-    {% if against == "vychozi" %}Změna se srovnává s výchozím měřením každého sportovce ({{ with_baseline }} z {{ rows|length }} ho má); kdo ho nemá, je bez posouzení.{% endif %}
+    Ukazuje se poslední hlavní měření každého klienta; podrobnosti po najetí myší na hodnotu.
+    {% if against == "vychozi" %}Změna se srovnává s výchozím měřením každého klienta ({{ with_baseline }} z {{ rows|length }} ho má); kdo ho nemá, je bez posouzení.{% endif %}
     {% if with_readiness %}Připravenost je semafor posledního testovacího dne (dotazník dne a klíčové ukazatele proti výchozímu, bez něj proti minulému měření); klepnutím se otevře den.{% endif %}
-    Srovnání s týmem je orientační a počítá se až od {{ min_group }} změřených sportovců.
+    Srovnání s týmem je orientační a počítá se až od {{ min_group }} změřených klientů.
     Klepnutím na záhlaví sloupce se řadí.
-    {% if reference %}Řádek <em>interní</em> je referenční pásmo laboratoře (P25–P75 z vlastních měření sportovců pracoviště stejného sportu, pohlaví a věku v den měření – skupiny podle pravidel sportu); kde v něm sportovec leží, říká popisek buňky. Jen pro orientaci, necitovatelné – nikdy do zprávy. Nastavení: <a class="link" href="{% url 'reference_settings' %}">Interní reference</a>.{% endif %}
+    {% if reference %}Řádek <em>interní</em> je referenční pásmo laboratoře (P25–P75 z vlastních měření klientů pracoviště stejného sportu, pohlaví a věku v den měření – skupiny podle pravidel sportu); kde v něm klient leží, říká popisek buňky. Jen pro orientaci, necitovatelné – nikdy do zprávy. Nastavení: <a class="link" href="{% url 'reference_settings' %}">Interní reference</a>.{% endif %}
   </p>
 
   {% if may_set_baseline %}
   <details class="card mt-4" id="vychozi-skupiny">
-    <summary class="px-4 py-3 cursor-pointer card-title">Výchozí měření skupiny <span class="text-xs text-muted font-normal">({{ with_baseline }} z {{ rows|length }} sportovců ho má)</span></summary>
+    <summary class="px-4 py-3 cursor-pointer card-title">Výchozí měření skupiny <span class="text-xs text-muted font-normal">({{ with_baseline }} z {{ rows|length }} klientů ho má)</span></summary>
     <div class="px-4 pb-4 text-sm">
-      <p class="text-2">Výchozí měření je den, ke kterému se vztahují další měření – začátek studie, den před soustředěním. Každý sportovec skupiny dostane svůj první měřený testovací den od zvoleného data (ve studii s víc bloky má každý blok svá data). Kdo od data nic naměřeného nemá, zůstane beze změny. Jednotlivě se mění na kartě sportovce.</p>
+      <p class="text-2">Výchozí měření je den, ke kterému se vztahují další měření – začátek studie, den před soustředěním. Každý klient skupiny dostane svůj první měřený testovací den od zvoleného data (ve studii s víc bloky má každý blok svá data). Kdo od data nic naměřeného nemá, zůstane beze změny. Jednotlivě se mění na kartě klienta.</p>
       <form method="post" action="{% url 'team_baseline' %}" class="flex flex-wrap items-end gap-2 mt-3">{% csrf_token %}
         <input type="hidden" name="baterie" value="{{ battery.pk }}">
         <label class="block"><span class="text-xs text-2">první měření od</span><input type="date" name="od" required class="input mt-1 text-sm py-1.5" style="width: 11rem"></label>
         <label class="block"><span class="text-xs text-2">popis</span><input name="popis" maxlength="80" class="input mt-1 text-sm py-1.5" style="width: 16rem" placeholder="např. začátek studie"></label>
         <button class="btn btn-sm btn-primary mb-0.5">Nastavit celé skupině</button>
       </form>
-      {% if with_baseline %}<form method="post" action="{% url 'team_baseline' %}" class="mt-2">{% csrf_token %}<input type="hidden" name="baterie" value="{{ battery.pk }}"><input type="hidden" name="akce" value="zrusit"><button class="btn btn-sm" onclick="return confirm('Zrušit výchozí měření všem sportovcům skupiny?')">Zrušit výchozí měření celé skupině</button></form>{% endif %}
+      {% if with_baseline %}<form method="post" action="{% url 'team_baseline' %}" class="mt-2">{% csrf_token %}<input type="hidden" name="baterie" value="{{ battery.pk }}"><input type="hidden" name="akce" value="zrusit"><button class="btn btn-sm" onclick="return confirm('Zrušit výchozí měření všem klientům skupiny?')">Zrušit výchozí měření celé skupině</button></form>{% endif %}
     </div>
   </details>
   {% endif %}
@@ -151,7 +151,7 @@
   {% if team_report %}
   <section class="card mt-4 p-4" id="tymova-zprava">
     <h2 class="card-title">Týmová zpráva pro trenéra</h2>
-    <p class="text-sm text-2 mt-1 max-w-3xl">Zpráva o skupině za období pro jednoho trenéra – jen se sportovci, kteří s ním výsledky sdílejí: hlavní zprávy týmu, přehled sportovců s posouzením změn proti chybě měření, rozložení týmu, na koho se zaměřit a další testování. Trenér ji uvidí v portálu; jména jen svých sdílených sportovců.</p>
+    <p class="text-sm text-2 mt-1 max-w-3xl">Zpráva o skupině za období pro jednoho trenéra – jen s klienty, kteří s ním výsledky sdílejí: hlavní zprávy týmu, přehled klientů s posouzením změn proti chybě měření, rozložení týmu, na koho se zaměřit a další testování. Trenér ji uvidí v portálu; jména jen svých sdílených klientů.</p>
     {% if team_report.coaches %}
       {% if team_report.may_draft %}
         <form method="post" action="{% url 'team_report_create' %}" class="flex flex-wrap items-end gap-2 mt-3" data-jednou="Sestavuji…">{% csrf_token %}

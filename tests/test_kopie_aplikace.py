@@ -182,7 +182,7 @@ def test_po_nacteni_zustanou_lokalni_modely_a_vsichni_se_odhlasi(web):
 def test_prikaz_nacte_kopii_at_je_v_lokalni_databazi_cokoli(web, tmp_path, monkeypatch):
     """
     Kopii z webu má jít načíst vždy: příkaz ukáže, co nahradí, zazálohuje a nahradí –
-    i když v lokální databázi zůstali sportovci z dřívějšího importu studie.
+    i když v lokální databázi zůstali klienti z dřívějšího importu studie.
     """
     from types import SimpleNamespace
 
@@ -201,7 +201,7 @@ def test_prikaz_nacte_kopii_at_je_v_lokalni_databazi_cokoli(web, tmp_path, monke
     call_command("nacist_kopii", str(path), "--ano", stdout=out)
     text = out.getvalue()
     assert done == ["záloha", "kopie"]                         # nejdřív záloha, pak teprve kopie
-    assert "Tady je teď: sportovci 1," in text and "původní stav se předtím zazálohuje" in text
+    assert "Tady je teď: klienti 1," in text and "původní stav se předtím zazálohuje" in text
     assert "Hotovo: lokální verze je kopií PythonAnywhere" in text and "PRODEF" not in text
     assert not path.exists()                                   # stažený soubor s klíči se smaže
 

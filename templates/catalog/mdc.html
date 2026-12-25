@@ -24,7 +24,7 @@
         {% for r in rows %}
           <tr id="mdc-{{ r.metric.pk }}">
             <td class="font-medium">{{ r.metric.name }}{% if r.metric.unit %} <span class="text-muted font-normal">[{{ r.metric.unit }}]</span>{% endif %}{% if r.key %} <span class="badge badge-accent" title="Hlavní výsledek testu: zpráva ho klientovi vysvětlí">hlavní výsledek</span>{% endif %}
-              <a href="{% url 'mdc_estimate' r.metric.pk %}" class="link text-xs font-normal whitespace-nowrap ml-1" title="Typická chyba a MDC z opakovaných měření vašich sportovců">spočítat z dat</a></td>
+              <a href="{% url 'mdc_estimate' r.metric.pk %}" class="link text-xs font-normal whitespace-nowrap ml-1" title="Typická chyba a MDC z opakovaných měření vašich klientů">spočítat z dat</a></td>
             <td class="text-2 max-md:hidden">{{ r.tests|join:", " }}</td>
             <td>{% include "catalog/_mdc_cell.html" with value=r.mdc general=r.mdc_general name="mdc" %}</td>
             <td class="max-md:hidden">{% include "catalog/_mdc_cell.html" with value=r.swc general=r.swc_general name="swc" %}</td>

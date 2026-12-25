@@ -2,7 +2,7 @@
 Asistentka – pohledy: panel (co teď, průvodci, dotazy), dotaz a vyzvednutí odpovědi,
 hodnocení „pomohlo?“, přehled dotazů pro správce a hlas (řeč na text, čtení nahlas).
 
-Jen pro role laboratoře; portál sportovce a trenéra asistentku nemá (middleware je
+Jen pro role laboratoře; portál klienta a trenéra asistentku nemá (middleware je
 sem ani nepustí). Asistentka nic nemění – jediné, co ukládá, je anonymní dotaz.
 Nahrávka řeči se neukládá vůbec a řeč, která není oslovením, se zahodí.
 """

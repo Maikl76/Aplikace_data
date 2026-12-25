@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
@@ -89,7 +89,7 @@ def dashboard(request):
         "ceka_na_pristup": access.waiting(request.user),
         "objednavky": objednavky,
         "tiles": [
-            ("Aktivní sportovci", Subject.objects.for_user(request.user)
+            ("Aktivní klienti", Subject.objects.for_user(request.user)
              .filter(is_active=True).count(), "users"),
             ("Testovací dny za 30 dní", sessions.filter(
                 date__gte=today - timedelta(days=30)).count(), "calendar"),
@@ -139,6 +139,16 @@ def about(request):
         "llm_model": getattr(settings, "LLM_MODEL", ""),
         "llm_info": llm.describe(),
     })
+
+
+def old_address(request, rest="", new="/"):
+    """
+    Starší adresa stránky vede na dnešní (Sportovci → Klienti, 12/2026): záložky, odkazy
+    v odeslaných e‑mailech a hlavně vytištěné QR karty. Práva hlídá až nová adresa.
+    """
+    query = request.META.get("QUERY_STRING", "")
+    return redirect(new + rest + (f"?{query}" if query else ""),
+                    preserve_request=request.method not in ("GET", "HEAD"))
 
 
 def health(request):
@@ -282,7 +292,7 @@ def colleagues(request):
 def colleague_access(request, pk):
     """
     Přístup účtu kolegy (správce) po oblastech práce: role jako šablona, rozsah dat
-    (sporty, týmy, jména), sportovci a měření, zprávy, genetika (včetně oblastí, jejichž
+    (sporty, týmy, jména), klienti a měření, zprávy, genetika (včetně oblastí, jejichž
     genové karty účet upravuje, a garance oblastí), objednávky a nastavení. Nahoře
     živé shrnutí, co účet uvidí a smí; dole historie změn. Uložení přístup potvrdí.
     """
@@ -307,7 +317,7 @@ def colleague_access(request, pk):
                                pk=pk)
     if target.role == Role.COACH:
         messages.info(request, "Trenér má vlastní portál; na koho vidí, určuje sdílení potvrzené "
-                               "sportovcem.")
+                               "klientem.")
         return redirect("colleagues")
     profile = access.profile(target)
     sports = list(Sport.objects.filter(organization=org).order_by("name"))
@@ -384,7 +394,7 @@ def colleague_access(request, pk):
                nastaveni="pristup", sporty=[s.name for s in chosen_sports],
                tymy=[t.name for t in chosen_teams], **changes)
         if not profile.all_sports and not chosen_sports and target.role != Role.ADMIN:
-            messages.warning(request, "Účet nemá žádný sport – kolega neuvidí žádného sportovce. "
+            messages.warning(request, "Účet nemá žádný sport – kolega neuvidí žádného klienta. "
                                       "Vyberte sporty, nebo všechny sporty.")
         messages.success(request, f"Přístup účtu {target.get_username()} je uložený.")
         return redirect("colleagues")
@@ -437,7 +447,7 @@ def my_account(request):
     Můj účet: kdo jsem (jméno, přihlašovací jméno, role) a změna hesla – staré heslo
     a nové dvakrát, stejná pravidla jako při nastavení z odkazu. Po změně zůstane
     tohle přihlášení, ostatní přihlášení účtu (jiný počítač, telefon) se odhlásí.
-    Sportovec a trenér mají totéž v portálu (Účet).
+    Klient a trenér mají totéž v portálu (Účet).
     """
     from django.contrib import messages
     from django.contrib.auth import update_session_auth_hash
@@ -577,7 +587,7 @@ def organization_settings(request):
             sport_by_pk = {str(s.pk): s for s in sports}
             for team in teams:
                 if f"t{team.pk}_delete" in post:
-                    team.delete()  # sportovci zůstanou, jen bez týmu
+                    team.delete()  # klienti zůstanou, jen bez týmu
                     continue
                 team_name = post.get(f"t{team.pk}_name", team.name).strip()[:120]
                 sport = sport_by_pk.get(post.get(f"t{team.pk}_sport", ""))

@@ -1,4 +1,4 @@
-"""Kroky v portálu: sportovec (účet, souhlasy, sdílení, dotazník, výsledky) a trenér."""
+"""Kroky v portálu: klient (účet, souhlasy, sdílení, dotazník, výsledky) a trenér."""
 
 from django.urls import reverse
 
@@ -19,7 +19,7 @@ def athlete_steps(subject, *, pending, today_session, reports, sessions) -> list
     measured = [s for s in sessions if s.hodnot]
     consents_url = reverse("portal_consents", args=[subject.pk])
     return [
-        step(1, "Účet", True, "Jste přihlášeni a sportovec je připojený k vašemu účtu."),
+        step(1, "Účet", True, "Jste přihlášeni a klient je připojený k vašemu účtu."),
         step(2, "Souhlasy", consent,
              ("Souhlas s testováním platí." if consent else
               "Bez souhlasu s testováním laboratoř výsledky nezpracuje – zkontrolujte souhlasy."),
@@ -50,13 +50,13 @@ def coach_steps(subjects, pending, tables) -> list[dict]:
     subjects, pending = list(subjects), list(pending)
     return [
         step(1, "Žádost o sdílení", bool(subjects) or bool(pending),
-             (f"{len(subjects)} sportovců sdílí, {len(pending)} žádostí čeká."
+             (f"{len(subjects)} klientů sdílí, {len(pending)} žádostí čeká."
               if subjects or pending else
-              "Požádejte kódem sportovce – má ho na QR kartě a ve svém účtu."),
+              "Požádejte kódem klienta – má ho na QR kartě a ve svém účtu."),
              url="#zadost", button="Požádat"),
-        step(2, "Potvrzení sportovcem", not pending,
+        step(2, "Potvrzení klientem", not pending,
              (f"{len(pending)} žádostí čeká na potvrzení ve sportovcově účtu."
-              if pending else "Žádná žádost nečeká; sportovec může sdílení kdykoli odvolat."),
+              if pending else "Žádná žádost nečeká; klient může sdílení kdykoli odvolat."),
              count=len(pending) or None, optional=not pending),
         step(3, "Přehled týmu", bool(tables),
              ("Klíčové ukazatele baterie, poslední hodnota a změna proti minule."

@@ -84,7 +84,7 @@ def report_create(request, session_pk):
 
 @login_required
 def report_period_create(request, subject_pk):
-    """Souhrnná zpráva za období z karty sportovce: od, do, pro koho."""
+    """Souhrnná zpráva za období z karty klienta: od, do, pro koho."""
     from datetime import date
 
     from apps.subjects.models import Subject
@@ -311,7 +311,7 @@ def report_compose(request, pk):
 
 def compose_page(request, report, context, *, urls: dict, audit: dict):
     """
-    Skladatel pro zprávu sportovce i týmovou zprávu: řádky bloků vlevo, náhled
+    Skladatel pro zprávu klienta i týmovou zprávu: řádky bloků vlevo, náhled
     vpravo; uložit, přidat, odebrat, vrátit ze šablony, návrh od modelu.
     """
     from . import blocks, proposal
@@ -481,10 +481,10 @@ def _show_name(request):
 
 
 def _name_blocked(request, report):
-    """Zprávu se jménem sportovce neotevře role, která jméno vidět nesmí."""
+    """Zprávu se jménem klienta neotevře role, která jméno vidět nesmí."""
     if services.may_open(report, request.user):
         return None
-    messages.warning(request, f"Zpráva {report.report_number} obsahuje jméno sportovce – "
+    messages.warning(request, f"Zpráva {report.report_number} obsahuje jméno klienta – "
                               "otevřít ji může jen správce nebo laborant.")
     return redirect("report_detail", pk=report.pk)
 
@@ -507,7 +507,7 @@ def report_preview(request, pk):
         return HttpResponse(render_to_string(services.template_for(report), context))
     if (request.GET.get("zive") and not report.is_genetic
             and (report.rendered_web or report.is_editable)):
-        # živá verze, jak ji uvidí sportovec nebo trenér v portálu (vydaná = zmrazená;
+        # živá verze, jak ji uvidí klient nebo trenér v portálu (vydaná = zmrazená;
         # zpráva vydaná dřív bez živé verze se z dnešních dat nepřepočítá – tisková podoba)
         from django.utils.safestring import mark_safe
 
@@ -572,12 +572,12 @@ def report_release(request, pk):
 
 @login_required
 def report_notify(request, pk):
-    """Upozornění e‑mailem znovu – třeba až sportovec dostane účet, nebo trenér sdílení."""
+    """Upozornění e‑mailem znovu – třeba až klient dostane účet, nebo trenér sdílení."""
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
     if request.method != "POST":
         return redirect("report_detail", pk=pk)
     if report.status != Report.Status.RELEASED or report.audience == Audience.CLINICIAN:
-        messages.error(request, "Upozornit jde jen u vydané zprávy pro sportovce nebo trenéra.")
+        messages.error(request, "Upozornit jde jen u vydané zprávy pro klienta nebo trenéra.")
         return redirect("report_detail", pk=pk)
     sent = notify.notify_released(report, base_url=request.build_absolute_uri("/"))
     if sent:
@@ -687,7 +687,7 @@ def report_withdraw(request, pk):
     recipients = ", ".join(d.recipient for d in report.deliveries.all())
     messages.success(
         request,
-        f"Zpráva {report.report_number} je stažená z oběhu. Sportovec ani trenér ji v portálu "
+        f"Zpráva {report.report_number} je stažená z oběhu. Klient ani trenér ji v portálu "
         "neuvidí; v laboratoři zůstává v archivu."
         + (f" Už byla předána ({recipients}) – příjemce informujte sami, z jeho dokumentace "
            "ji stažení neodstraní." if recipients else ""))

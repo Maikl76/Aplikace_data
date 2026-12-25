@@ -40,7 +40,7 @@ class TestSessionForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.existing = None   # testovací den, který už pro sportovce a datum existuje
+        self.existing = None   # testovací den, který už pro klienta a datum existuje
         if user is not None:
             subjects = Subject.objects.for_user(user).filter(is_active=True)
             self.fields["subject"].queryset = subjects
@@ -78,7 +78,7 @@ class TestSessionForm(forms.ModelForm):
                              .exclude(pk=self.instance.pk).first())
             if self.existing is not None:
                 self.add_error("date", forms.ValidationError(
-                    "Tento sportovec už má v ten den testovací den – testy přidejte do něj.",
+                    "Tento klient už má v ten den testovací den – testy přidejte do něj.",
                     code="duplicate"))
         return cleaned
 

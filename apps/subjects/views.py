@@ -21,7 +21,7 @@ from .models import AccountInvitation, Goal, Sport, Subject, Team
 
 @login_required
 def subject_list(request):
-    """Seznam sportovců. Filtry přes HTMX – vrací se jen výsek tabulky."""
+    """Seznam klientů. Filtry přes HTMX – vrací se jen výsek tabulky."""
     qs = Subject.objects.for_user(request.user).select_related("sport", "team")
     inactive = qs.filter(is_active=False).count()
     show_inactive = bool(request.GET.get("neaktivni"))
@@ -64,7 +64,7 @@ _both_themes = charts.both_themes
 
 @login_required
 def subject_detail(request, pk):
-    """Karta sportovce – srdce aplikace: hlavní čísla, trendy, historie, zprávy."""
+    """Karta klienta – srdce aplikace: hlavní čísla, trendy, historie, zprávy."""
     subject = get_object_or_404(Subject.objects.for_user(request.user)
                                 .select_related("sport", "team"), pk=pk)
     record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code)
@@ -151,7 +151,7 @@ def subject_detail(request, pk):
 
 
 def _cards(request, subjects):
-    """Kartičky s QR kódem: naskenováním se otevře dnešní testování sportovce."""
+    """Kartičky s QR kódem: naskenováním se otevře dnešní testování klienta."""
     from apps.measurements import questionnaires
 
     subjects = search.label(subjects, request.user, subject=lambda s: s)
@@ -183,7 +183,7 @@ def team_qr(request):
 @login_required
 def subject_today(request, pk):
     """
-    Cíl QR kódu z kartičky: dnešní testovací den sportovce. Když ještě
+    Cíl QR kódu z kartičky: dnešní testovací den klienta. Když ještě
     neexistuje, nabídne ho založit – s produkty z minula, jinak podle baterie
     jeho sportu (se zapnutým Zaměřením a bateriemi).
     """
@@ -225,7 +225,7 @@ def _may_add_sport(user) -> bool:
 
 
 def _may_edit(user) -> bool:
-    """Sportovce zakládá a upravuje účet s oprávněním (přístup účtu: sportovci)."""
+    """Klienta zakládá a upravuje účet s oprávněním (přístup účtu: klienti)."""
     from apps.core import access
 
     return access.can(user, "subjects_edit")
@@ -315,11 +315,11 @@ def subject_new(request):
     from .forms import SubjectForm
 
     if not _may_edit(request.user):
-        messages.error(request, "Sportovce zakládá laborant nebo správce.")
+        messages.error(request, "Klienta zakládá laborant nebo správce.")
         return redirect("subject_list")
     if not request.user.sees_identity:
         # Založení znamená zadat jméno a kontrola duplicit by prozradila, kdo už v databázi je.
-        messages.error(request, "Nového sportovce zakládá účet s oprávněním Jména sportovců "
+        messages.error(request, "Nového klienta zakládá účet s oprávněním Jména klientů "
                                 "(zadává se jméno a hlídají se duplicity podle jména). Přístup "
                                 "nastavuje správce v Kolegové → Přístup.")
         return redirect("subject_list")
@@ -344,11 +344,11 @@ def subject_new(request):
         if duplicates is not None and "exact" not in duplicates:
             subject = services.create_subject(organization, form.cleaned_data)
             record(request, AuditLog.Action.CREATE, subject, subject_code=subject.code)
-            messages.success(request, f"Sportovec založen pod kódem {subject.code}.")
+            messages.success(request, f"Klient založen pod kódem {subject.code}.")
             _same_name_note(request, duplicates)
             if _to_session(request):
-                # přišel z formuláře testovacího dne – vrátit tam, sportovec už vybraný
-                return redirect(f"{reverse('session_create')}?sportovec={subject.pk}")
+                # přišel z formuláře testovacího dne – vrátit tam, klient už vybraný
+                return redirect(f"{reverse('session_create')}?klient={subject.pk}")
             return redirect("subject_detail", pk=subject.pk)
         return _form_page(request, form, duplicates=duplicates)
     if sport := request.GET.get("sport"):
@@ -357,7 +357,7 @@ def subject_new(request):
 
 
 def _to_session(request) -> bool:
-    """Nový sportovec se zakládá cestou k testovacímu dni (odkaz ve formuláři dne, průvodce)."""
+    """Nový klient se zakládá cestou k testovacímu dni (odkaz ve formuláři dne, průvodce)."""
     from apps.core import access
 
     return request.GET.get("zpet") == "mereni" and access.can(request.user, "measure")
@@ -373,7 +373,7 @@ def subject_edit(request, pk):
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
     if not _may_edit(request.user):
-        messages.error(request, "Údaje sportovce upravuje laborant nebo správce.")
+        messages.error(request, "Údaje klienta upravuje laborant nebo správce.")
         return redirect("subject_detail", pk=pk)
     # Bez oprávnění ke jménům se identita (jméno, narození, kontakty) nedešifruje ani nemění.
     identity = request.user.sees_identity
@@ -411,7 +411,7 @@ def subject_edit(request, pk):
 
 
 def _may_manage(user) -> bool:
-    """Smazat a anonymizovat sportovce smí jen správce."""
+    """Smazat a anonymizovat klienta smí jen správce."""
     from apps.core.models import Role
 
     return user.is_superuser or getattr(user, "role", "") == Role.ADMIN
@@ -419,7 +419,7 @@ def _may_manage(user) -> bool:
 
 @login_required
 def subject_action(request, pk):
-    """Deaktivace, smazání a anonymizace (výmaz osobních údajů) sportovce."""
+    """Deaktivace, smazání a anonymizace (výmaz osobních údajů) klienta."""
     from django.contrib import messages
 
     from . import services
@@ -430,12 +430,12 @@ def subject_action(request, pk):
     action = request.POST.get("akce", "")
     if action in ("deaktivovat", "aktivovat"):
         if not _may_edit(request.user):
-            messages.error(request, "Sportovce deaktivuje laborant nebo správce.")
+            messages.error(request, "Klienta deaktivuje laborant nebo správce.")
             return redirect("subject_detail", pk=pk)
         services.set_active(subject, action == "aktivovat")
         record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code,
                akce=action)
-        messages.success(request, f"Sportovec {subject.code} "
+        messages.success(request, f"Klient {subject.code} "
                                   + ("je znovu aktivní." if action == "aktivovat" else
                                      "je deaktivovaný – nenabízí se ve výběrech, data zůstala."))
         return redirect("subject_detail", pk=pk)
@@ -443,24 +443,24 @@ def subject_action(request, pk):
     if action not in ("smazat", "anonymizovat"):
         return redirect("subject_edit", pk=pk)
     if not _may_manage(request.user):
-        messages.error(request, "Smazat nebo anonymizovat sportovce smí jen správce.")
+        messages.error(request, "Smazat nebo anonymizovat klienta smí jen správce.")
         return redirect("subject_edit", pk=pk)
     if request.POST.get("potvrzeni", "").strip().upper() != subject.code.upper():
-        messages.error(request, f"Pro potvrzení opište kód sportovce ({subject.code}).")
+        messages.error(request, f"Pro potvrzení opište kód klienta ({subject.code}).")
         return redirect(reverse("subject_edit", args=[pk]) + "#dalsi-akce")
     code = subject.code
     try:
         if action == "smazat":
             record(request, AuditLog.Action.DELETE, subject, subject_code=code)
             services.delete_subject(subject)
-            messages.success(request, f"Sportovec {code} smazán.")
+            messages.success(request, f"Klient {code} smazán.")
             return redirect("subject_list")
         done = services.anonymize(subject)
     except services.SubjectError as exc:
         messages.error(request, str(exc))
         return redirect("subject_edit", pk=pk)
     record(request, AuditLog.Action.DELETE, subject, subject_code=code, anonymizace=done)
-    messages.success(request, f"Osobní údaje sportovce {code} vymazány"
+    messages.success(request, f"Osobní údaje klienta {code} vymazány"
                               + (f" ({', '.join(done)})" if done else "")
                               + ". Měření a zprávy zůstaly pod kódem.")
     return redirect("subject_detail", pk=pk)
@@ -474,7 +474,7 @@ def _with_coach_label(obj):
 
 @login_required
 def subject_invite(request, pk):
-    """Pozvánka k účtu sportovce nebo zákonného zástupce – odkaz a QR k předání."""
+    """Pozvánka k účtu klienta nebo zákonného zástupce – odkaz a QR k předání."""
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
     if request.method != "POST" or not _may_edit(request.user):
         return redirect("subject_detail", pk=pk)
@@ -489,7 +489,7 @@ def subject_invite(request, pk):
 @login_required
 def subject_baseline(request, pk):
     """
-    Výchozí měření sportovce: zvolený testovací den s hodnotami, nebo zrušit.
+    Výchozí měření klienta: zvolený testovací den s hodnotami, nebo zrušit.
     Další měření se s ním srovnávají proti MDC (zpráva, dlaždice, grafy, týmový
     přehled, pravidla).
     """
@@ -531,7 +531,7 @@ def subject_baseline(request, pk):
 
 @login_required
 def subject_retest(request, pk):
-    """Plán opakování u sportovce: podle baterie, vlastní interval, konkrétní termín; připomínka hned."""
+    """Plán opakování u klienta: podle baterie, vlastní interval, konkrétní termín; připomínka hned."""
     from django.contrib import messages
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
@@ -542,7 +542,7 @@ def subject_retest(request, pk):
         plan = retest.plan_for(subject)
         if plan.due is None:
             messages.error(request, "Bez termínu dalšího měření není co připomínat – nastavte "
-                                    "interval u baterie sportu, nebo plán u sportovce.")
+                                    "interval u baterie sportu, nebo plán u klienta.")
             return redirect(back)
         link = retest.booking_link(request.build_absolute_uri("/"))
         sent = retest.remind(plan, user=request.user, booking_url=link, manual=True)
@@ -555,7 +555,7 @@ def subject_retest(request, pk):
             messages.error(request, "Poštovní server není nastavený (EMAIL_HOST v .env) – "
                                     "připomínku předejte sami.")
         else:
-            messages.error(request, "Sportovec nemá uložený e‑mail ani zástupce s účtem; "
+            messages.error(request, "Klient nemá uložený e‑mail ani zástupce s účtem; "
                                     "doplňte kontakt v Upravit údaje.")
         return redirect(back)
     mode = request.POST.get("rezim", "baterie")
@@ -630,7 +630,7 @@ def subject_goal_delete(request, pk, gpk):
 
 @login_required
 def subject_account_remove(request, pk):
-    """Odpojí účet sportovce nebo zákonného zástupce (např. po dosažení plnoletosti)."""
+    """Odpojí účet klienta nebo zákonného zástupce (např. po dosažení plnoletosti)."""
     from django.contrib import messages
 
     from apps.core.models import User
@@ -650,8 +650,8 @@ def subject_account_remove(request, pk):
         return redirect(reverse("subject_detail", args=[pk]) + "#ucet")
     record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code,
            akce="odebrat_ucet", druh=kind, ucet=user.get_username())
-    messages.success(request, f"Účet {user.get_username()} už k sportovci {subject.code} nepatří"
-                     + (" a je vypnutý – nezbyl mu žádný sportovec." if deactivated else "."))
+    messages.success(request, f"Účet {user.get_username()} už k klientovi {subject.code} nepatří"
+                     + (" a je vypnutý – nezbyl mu žádný klient." if deactivated else "."))
     return redirect(reverse("subject_detail", args=[pk]) + "#ucet")
 
 
@@ -688,7 +688,7 @@ def subject_invitation(request, pk, inv_pk):
 
 @login_required
 def subject_sharing(request, pk):
-    """Laboratoř požádá o sdílení s trenérem; platit začne, až ho sportovec potvrdí v účtu."""
+    """Laboratoř požádá o sdílení s trenérem; platit začne, až ho klient potvrdí v účtu."""
     from django.contrib import messages
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
@@ -703,5 +703,5 @@ def subject_sharing(request, pk):
             else:
                 messages.success(request, f"Žádost o sdílení s trenérem "
                                           f"{accounts.coach_label(coach)} čeká na potvrzení "
-                                          f"sportovce v jeho účtu.")
+                                          f"klienta v jeho účtu.")
     return redirect(f"{reverse('subject_detail', args=[pk])}#ucet")

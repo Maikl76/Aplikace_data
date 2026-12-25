@@ -11,7 +11,7 @@ asistentky a z nápovědy; zprávy ji nepoužijí:
 - **Nároky sportu** – které schopnosti ve sportu rozhodují; zpráva bez části
   „Co to znamená pro váš sport“;
 - **Zaměření a baterie** – testuje se podle produktů nebo vlastní sady testů; sport
-  u sportovce zůstává (podle něj platí normy a interní reference).
+  u klienta zůstává (podle něj platí normy a interní reference).
 
 Výchozí je vše zapnuté. Přepínač je u pracoviště; výpočty bez účtu (zpráva na pozadí,
 příkazy správy) se řídí pracovišti instalace – část je vypnutá, když ji vypnula všechna
@@ -49,8 +49,8 @@ MODULES = (
            (r"^/nastaveni/naroky/",)),
     Module("sporty", "show_sports", "Zaměření a baterie",
            "Zmizí skládání testů pro sporty; testuje se podle produktů nebo vlastní sady testů. "
-           "Sport u sportovce zůstane, platí podle něj normy.",
-           # seznam sportů (/sporty/) zůstává – sport u sportovce je potřeba pro normy
+           "Sport u klienta zůstane, platí podle něj normy.",
+           # seznam sportů (/sporty/) zůstává – sport u klienta je potřeba pro normy
            (r"^/sporty/\d+/baterie/", r"^/sporty/baterie/", r"^/sporty/polozka/")),
 )
 BY_KEY = {m.key: m for m in MODULES}

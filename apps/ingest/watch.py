@@ -2,7 +2,7 @@
 Sledovaná složka s exporty z přístroje.
 
 Místo ručního nahrávání: hlídač (příkaz ``hlidat_slozku``, spouští ho
-spustit.bat) projde složku, nový export založí do importu a když sportovce
+spustit.bat) projde složku, nový export založí do importu a když klienta
 jednoznačně pozná a den má naplánovaný, rovnou ho uloží. Nejasné shody,
 neznámé ukazatele nebo hodnoty bez data nechá čekat na kontrolu – přesně
 jako po ručním nahrání. Složka se nastavuje v .env (IMPORT_WATCH_DIR);
@@ -122,7 +122,7 @@ def auto_commit_blocker(batch, user) -> str | None:
     rows = services.assignment_choices(batch, user)
     unmatched = [r for r in rows if r["selected"] is None]
     if unmatched:
-        return f"{len(unmatched)} sportovců ze souboru aplikace nepozná jednoznačně"
+        return f"{len(unmatched)} klientů ze souboru aplikace nepozná jednoznačně"
     services.apply_assignments(batch, {r["key"]: r["selected"] for r in rows}, user)
     pairs = set(batch.staged.filter(subject__isnull=False, session_date__isnull=False)
                 .values_list("subject_id", "session_date").distinct())

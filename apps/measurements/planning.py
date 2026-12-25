@@ -54,7 +54,7 @@ def protocol_label(protocol, names_seen: dict) -> str:
 def battery_options(subject, user) -> dict:
     """
     Baterie, ze kterých jde nový testovací den předvyplnit: nejdřív baterie
-    sportu sportovce (ta, která mu podle kategorie patří, první), pak baterie
+    sportu klienta (ta, která mu podle kategorie patří, první), pak baterie
     ostatních sportů v rozsahu účtu – třeba pro hosta z jiného sportu.
     """
     from apps.catalog.models import TestBattery
@@ -84,7 +84,7 @@ def session_protocols(session) -> list:
 
 
 def last_session(subject, *, before=None):
-    """Poslední testovací den sportovce s aspoň jedním testem (před datem ``before``)."""
+    """Poslední testovací den klienta s aspoň jedním testem (před datem ``before``)."""
     sessions = (TestSession.objects.filter(subject=subject)
                 .annotate(testu=Count("protocol_runs")).filter(testu__gt=0))
     if before is not None:
@@ -109,7 +109,7 @@ def ensure_runs(session, protocols) -> int:
 
 def repeat_session(source, *, day, user):
     """
-    Zopakovat testovací den: pro téhož sportovce vznikne den ``day`` se
+    Zopakovat testovací den: pro téhož klienta vznikne den ``day`` se
     stejnými testy a produkty (místo a fáze sezóny se přenesou; hodnoty ne). Když den
     už existuje, jen se do něj doplní chybějící testy.
     Vrací (den, nový?, počet přidaných testů).
@@ -131,7 +131,7 @@ def empty_run(session, protocol):
 
 def day_overview(subjects, protocols, day) -> list[dict]:
     """
-    Stav testovacího dne: pro každého sportovce a test „hotovo“, „rozpracováno“,
+    Stav testovacího dne: pro každého klienta a test „hotovo“, „rozpracováno“,
     „založeno“ nebo nic. Hotovo = všechny ukazatele testu mají hodnotu;
     rozpracováno = některé ano (completeness).
     """

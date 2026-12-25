@@ -73,7 +73,7 @@ testem – stupně s laktátem se zapisují u něj.
 
 Část **Tréninkové zóny** (za Výsledky testů) je povinná: ukáže se, jen když má den test
 se zónami a nějaké prahy nebo stupně; skrýt jde jen s důvodem. Volby: tabulka prahů, graf
-průběhu testu, věty „k čemu zóna slouží“. Šablona pro sportovce má prahy vypnuté,
+průběhu testu, věty „k čemu zóna slouží“. Šablona pro klienta má prahy vypnuté,
 šablona pro lékaře věty u zón.
 
 - Tisk/PDF: tabulka zón (tep, výkon nebo rychlost, tempo), tabulka prahů (VT1, VT2, LT1,
@@ -119,4 +119,4 @@ tak, že by písmo nešlo přečíst; úzký je kreslený rovnou na šířku dis
 
 Nastavení zón je součást testu (`Protocol.zones`) a přenáší se s katalogem. Nastavení
 z cizího souboru se zkontroluje; neplatná část se nahradí výchozí hodnotou. Stupně jsou
-data sportovců – jen v laboratoři (`measurements_stage`, vnější vchod je nečte).
+data klientů – jen v laboratoři (`measurements_stage`, vnější vchod je nečte).

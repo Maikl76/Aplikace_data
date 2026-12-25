@@ -23,5 +23,5 @@
   {% endfor %}
 </div>
 
-<p class="text-xs text-muted">Denní práci vede <a class="link" href="{% url 'dashboard' %}">Přehled</a>; jak co funguje, říká <a class="link" href="{% url 'about' %}">O aplikaci</a>. Co vám na postupu nesedí, napište jako připomínku, správce je sbírá.{% if user.is_staff %} Pro pokročilé: <a class="link" href="/admin/">administrace</a> (audit, identity sportovců, zákonní zástupci, externí vyšetření, technické záznamy).{% endif %}</p>
+<p class="text-xs text-muted">Denní práci vede <a class="link" href="{% url 'dashboard' %}">Přehled</a>; jak co funguje, říká <a class="link" href="{% url 'about' %}">O aplikaci</a>. Co vám na postupu nesedí, napište jako připomínku, správce je sbírá.{% if user.is_staff %} Pro pokročilé: <a class="link" href="/admin/">administrace</a> (audit, identity klientů, zákonní zástupci, externí vyšetření, technické záznamy).{% endif %}</p>
 {% endblock %}

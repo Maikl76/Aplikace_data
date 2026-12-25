@@ -61,7 +61,7 @@ testů a role a aplikaci spustí. Nakonec vypíše příkaz pro založení účt
 správce – spustit ho a zadat jméno a heslo.
 
 > **Hned potom zazálohujte `/opt/ftvs/.env`** (jinam než na server – např.
-> na šifrovaný disk v trezoru). Je v něm klíč k jménům sportovců: bez něj
+> na šifrovaný disk v trezoru). Je v něm klíč k jménům klientů: bez něj
 > nejdou jména přečíst ani ze zálohy databáze.
 
 Pak v prohlížeči v laboratoři otevřít `https://<adresa serveru>`, přihlásit

@@ -180,7 +180,7 @@ def team_report_preview(request, pk):
 
 @login_required
 def team_report_compose(request, pk):
-    """Skladba týmové zprávy – stejný skladatel jako u zprávy sportovce."""
+    """Skladba týmové zprávy – stejný skladatel jako u zprávy klienta."""
     from .views import compose_page
 
     report = _get(request, pk)
@@ -209,7 +209,7 @@ def coach_view(request, pk):
     report = get_object_or_404(TeamReport.objects.select_related("coach"), pk=pk,
                                coach=request.user, status=TeamReport.Status.RELEASED)
     if not team.coach_may_open(report, request.user):
-        raise Http404("Zpráva už není k dispozici – někdo ze sportovců ve zprávě sdílení "
+        raise Http404("Zpráva už není k dispozici – někdo z klientů ve zprávě sdílení "
                       "ukončil. O novou zprávu požádejte laboratoř.")
     if report.opened_at is None:
         TeamReport.objects.filter(pk=report.pk, opened_at__isnull=True).update(

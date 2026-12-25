@@ -7,16 +7,16 @@
    běžný export testů. Formát xlsx i csv.
 2. V aplikaci **Import** → vyberte jeden nebo víc souborů → *Načíst
    a zkontrolovat*. Formát se pozná sám.
-3. Na obrazovce kontroly zkontrolujte **sportovce v souboru** (kdo je nový,
+3. Na obrazovce kontroly zkontrolujte **klienty v souboru** (kdo je nový,
    podle čeho se kdo poznal) a **hodnoty mimo věrohodný rozsah**.
 4. *Uložit do databáze*.
 
 Co se stane při uložení:
 
-- každý test (sportovec + typ + čas) se uloží jako jedno provedení protokolu
+- každý test (klient + typ + čas) se uloží jako jedno provedení protokolu
   se všemi pokusy; bilaterální metriky i s levou a pravou stranou,
 - testovací den vznikne podle data testu,
-- nový sportovec dostane kód `FTVS-xxxx`; jméno se uloží do šifrované
+- nový klient dostane kód `FTVS-xxxx`; jméno se uloží do šifrované
   identity, rok narození a pohlaví do karty,
 - aplikace si zapamatuje jeho **ID ve VALD** – příště ho pozná sama, i když
   se jméno napíše jinak. HumanTrak ID nemá, tam se páruje podle jména
@@ -39,11 +39,11 @@ Nahrávání odpadne, když aplikace složku s exporty hlídá sama:
 Co hlídač dělá s novým souborem (`apps/ingest/watch.py`):
 
 - načte ho do Importu stejně jako ruční nahrání (nic se nezapisuje bez kontroly),
-- když aplikace **všechny sportovce ze souboru jednoznačně pozná** (ID ve
+- když aplikace **všechny klienty ze souboru jednoznačně pozná** (ID ve
   VALD, nebo jméno v jiném pořadí u někoho s naplánovaným testováním) a každý
   má na datum testu **naplánovaný testovací den** (Týmové testování), import
   rovnou **uloží**; hodnoty mimo rozsah se uloží označené jako jindy,
-- jinak import **čeká na kontrolu** v Importu – nepoznaný sportovec, neznámý
+- jinak import **čeká na kontrolu** v Importu – nepoznaný klient, neznámý
   ukazatel, hodnoty bez data, nenaplánovaný den,
 - soubor, který už byl importován, přeskočí; nerozpoznaný formát ohlásí
   jednou a víc se o něj nepokouší; rozepsaný soubor (mladší než 5 s) nechá
@@ -55,30 +55,30 @@ samo / čeká na kontrolu / přeskočeno / nešlo načíst) a v auditu pod účt
 „Sledovaná složka“. Karta také ukazuje, zda hlídač běží (poslední kontrola).
 Ruční kontrola jednou: `python manage.py hlidat_slozku --jednou`.
 
-## Když aplikace sportovce nepozná
+## Když aplikace klienta nepozná
 
-Export obsahuje všechny sportovce, kteří se ten den měřili; aplikace je
+Export obsahuje všechny klienty, kteří se ten den měřili; aplikace je
 zpracuje všechny najednou, každého do jeho testovacího dne. V kontrole před
-uložením má každý sportovec ze souboru výběr *Patří k*: poznaný je
+uložením má každý klient ze souboru výběr *Patří k*: poznaný je
 předvybraný, nepoznaného přiřadíte, nebo se založí jako nový. Volba
-**neimportovat – přeskočit** sportovce vynechá i s hodnotami (někdo z jiné
+**neimportovat – přeskočit** klienta vynechá i s hodnotami (někdo z jiné
 skupiny, nebo už načtený z jiného souboru). Při nahrání ze stránky testu
-nebo testovacího dne je navíc zaškrtnutí **Načíst jen tohoto sportovce**;
+nebo testovacího dne je navíc zaškrtnutí **Načíst jen tohoto klienta**;
 ostatní se přeskočí a soubor jde později nahrát znovu z Importu.
 
 Typicky nový klient z objednávky, kterého VALD zná pod jinak napsaným jménem
 („Nováková Jana“ × „Jana Nováková“, překlep). V náhledu importu je u každého
-sportovce ze souboru výběr **Patří k**:
+klienta ze souboru výběr **Patří k**:
 
 - nabízejí se ti, kdo mají ve dnech ze souboru naplánované testování
   (Týmové testování, schválená objednávka);
 - stejná jména v jiném pořadí aplikace navrhne sama (s poznámkou „zkontrolujte“);
-- „nový sportovec“ ho založí.
+- „nový klient“ ho založí.
 
-Po uložení si aplikace ID z VALD zapamatuje a příště sportovce pozná sama.
+Po uložení si aplikace ID z VALD zapamatuje a příště klienta pozná sama.
 
 Export jde nahrát i přímo z testovacího dne (tlačítko **Nahrát export
-z přístroje**) – v náhledu se pak předvybere sportovec toho dne. Datum se bere
+z přístroje**) – v náhledu se pak předvybere klient toho dne. Datum se bere
 z exportu, takže hodnoty se zapíšou do naplánovaných testů jen tehdy, když
 datum v exportu sedí s datem testovacího dne.
 
@@ -87,7 +87,7 @@ datum v exportu sedí s datem testovacího dne.
 Export nemusíte nahrávat přes menu Import:
 
 - **V testovacím dni** tlačítko *Nahrát export z přístroje* nahraje soubor
-  a náhled předvybere tohoto sportovce. Po uložení se aplikace vrátí do
+  a náhled předvybere tohoto klienta. Po uložení se aplikace vrátí do
   testovacího dne.
 - **Na stránce testu** je nad ručním zadáváním karta *Hodnoty z přístroje*
   s tlačítkem *Nahrát export k tomuto testu* (je i v režimu u přístroje):
@@ -103,13 +103,13 @@ Export nemusíte nahrávat přes menu Import:
   ruční zadání*; pak buď zadáte hodnoty ručně, nebo přidáte přístroj
   průvodcem (`docs/novy-pristroj.md`).
 - **V Týmovém testování** tlačítko *Nahrát export za skupinu* (pod tabulkou)
-  nahraje jeden export pro celou skupinu. V náhledu jsou sportovci skupiny
+  nahraje jeden export pro celou skupinu. V náhledu jsou klienti skupiny
   v nabídce přiřazení první – i ti, kdo ten den založený nemají –, řádky
   bez data se zapíší k vybranému dni a hodnoty se doplní do založených
   testů. Po uložení se aplikace vrátí do Týmového testování stejného dne
   a skupiny.
 
-V obou případech náhled říká, odkud se nahrávalo; sportovce, které aplikace
+V obou případech náhled říká, odkud se nahrávalo; klienty, které aplikace
 nepozná, přiřadíte stejně jako jindy.
 
 ## Opakované nahrání
@@ -159,5 +159,5 @@ Jména se ukládají šifrovaně a jen když je v `.env` šifrovací klíč
 (`IDENTITY_ENCRYPTION_KEY`). `spustit.bat` a `zalozit.bat` ho doplní samy.
 **Klíč zálohujte spolu s databází** – bez něj uložená jména nejdou přečíst.
 
-Skutečná data sportovců patří na laboratorní počítač nebo fakultní server,
+Skutečná data klientů patří na laboratorní počítač nebo fakultní server,
 ne na domácí notebook ani do veřejné ukázky (tam je nahrávání vypnuté).

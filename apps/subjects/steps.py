@@ -1,4 +1,4 @@
-"""Kroky u sportovce: údaje a souhlasy, účet, měření, zpráva, předání nebo sdílení, vyšetření, cíle."""
+"""Kroky u klienta: údaje a souhlasy, účet, měření, zpráva, předání nebo sdílení, vyšetření, cíle."""
 
 from django.urls import reverse
 
@@ -43,7 +43,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
         step(2, "Účet v portálu", has_account,
              ("Účet je založený." if has_account else
               "Pozvánka vystavena, čeká na založení účtu." if invited else
-              "Sportovec nebo zákonný zástupce dostane pozvánku – odkaz nebo QR kód."),
+              "Klient nebo zákonný zástupce dostane pozvánku – odkaz nebo QR kód."),
              url="#ucet", button="Pozvánka" if may_edit and not has_account else "",
              optional=True),
         step(3, "Měření", bool(measured) and not (plan and plan.status == "overdue"),
@@ -55,7 +55,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
               f"Naplánováno na {planned[0].date:%d.%m.%Y}, hodnoty zatím chybí." if planned else
               "Zatím žádné měření – nový testovací den se předvyplní podle baterie sportu."),
              url=(reverse("session_detail", args=[planned[0].pk]) if planned
-                  else reverse("session_create") + f"?sportovec={subject.pk}"),
+                  else reverse("session_create") + f"?klient={subject.pk}"),
              button="Zadat hodnoty" if planned else "Nové měření", count=len(planned) or None),
         step(4, "Zpráva", bool(released),
              (f"Vydáno: {', '.join(r.report_number for r in released)}." if released else
@@ -67,7 +67,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
         step(5, "Předání nebo sdílení", delivered or sharing,
              ("Zpráva předána." if delivered else "Sdílení s trenérem je aktivní." if sharing else
               "Předání lékaři se zaznamenává u vydané zprávy; sdílení s trenérem potvrzuje "
-              "sportovec ve svém účtu."),
+              "klient ve svém účtu."),
              url="#ucet", button="Sdílení s trenérem" if may_edit else "", optional=True),
         step(6, "Externí vyšetření", bool(exams),
              (f"Platné omezení zátěže ({restriction.get_load_restriction_display().lower()}) "

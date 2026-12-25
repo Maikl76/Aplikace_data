@@ -60,7 +60,7 @@ def _measure(run, metric, *values):
 
 @pytest.fixture
 def den(org):
-    """Florbal s baterií CMJ (s RPE) + IMTP, sportovec a dnešní testovací den jen s CMJ."""
+    """Florbal s baterií CMJ (s RPE) + IMTP, klient a dnešní testovací den jen s CMJ."""
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     cmj, cmj_m = _protocol(org, "cmj", rpe=True)
     imtp, imtp_m = _protocol(org, "imtp")

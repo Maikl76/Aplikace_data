@@ -1,6 +1,6 @@
 """
-Export s více sportovci: v kontrole lze sportovce přeskočit (neimportovat)
-a při nahrání od jednoho sportovce načíst jen jeho.
+Export s více klienti: v kontrole lze klienta přeskočit (neimportovat)
+a při nahrání od jednoho klienta načíst jen jeho.
 """
 
 from datetime import datetime
@@ -53,7 +53,7 @@ def test_sportovce_ze_souboru_lze_preskocit(lab):
     batch = ImportBatch.objects.get()
     html = client.get(f"/import/{batch.pk}/").content.decode()
     assert "neimportovat – přeskočit" in html
-    assert "Načíst jen tohoto sportovce" not in html      # bez cíle není koho
+    assert "Načíst jen tohoto klienta" not in html      # bez cíle není koho
     keys = _keys(batch)
 
     response = client.post(f"/import/{batch.pk}/ulozit/", {
@@ -63,7 +63,7 @@ def test_sportovce_ze_souboru_lze_preskocit(lab):
     run.refresh_from_db()
     assert run.trials.exists() and run.external_ref.startswith("vald:")
     text = response.content.decode()
-    assert "1 sportovec ze souboru přeskočen" in text
+    assert "1 klient ze souboru přeskočen" in text
     batch.refresh_from_db()
     assert batch.summary["preskocit"] == [keys["Beta Nová"]]
 
@@ -91,7 +91,7 @@ def test_nacist_jen_tohoto_sportovce_z_testu(lab):
                                     "file": _export(run.session.date)})
     batch = ImportBatch.objects.get()
     html = client.get(f"/import/{batch.pk}/").content.decode()
-    assert "Načíst jen tohoto sportovce (FTVS-0001)" in html
+    assert "Načíst jen tohoto klienta (FTVS-0001)" in html
     keys = _keys(batch)
 
     response = client.post(f"/import/{batch.pk}/ulozit/", {
@@ -101,4 +101,4 @@ def test_nacist_jen_tohoto_sportovce_z_testu(lab):
     assert Subject.objects.count() == 1
     run.refresh_from_db()
     assert run.trials.exists()
-    assert "1 sportovec ze souboru přeskočen" in response.content.decode()
+    assert "1 klient ze souboru přeskočen" in response.content.decode()

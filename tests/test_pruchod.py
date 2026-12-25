@@ -25,7 +25,7 @@ from apps.reports import services as report_services
 
 HREF = re.compile(r'''(?:href|hx-get)\s*=\s*(?:"([^"]*)"|'([^']*)')''', re.I)
 SKIP = re.compile(r"^(mailto:|tel:|javascript:|data:|#)|/ucet/odhlaseni|/static/|/media/|/admin/", re.I)
-PER_VIEW = 2          # adres jednoho pohledu (karta sportovce, testovací den…) stačí pár
+PER_VIEW = 2          # adres jednoho pohledu (karta klienta, testovací den…) stačí pár
 LIMIT = 220           # stránek na roli
 
 
@@ -114,7 +114,7 @@ def test_zadna_stranka_nekonci_chybou_ani_odeprenim(pracoviste):
 
 
 def test_klient_ma_vlastni_napovedu_bez_odkazu_do_laboratore(pracoviste):
-    """Sportovec a trenér nedostanou návod laboratoře; jejich nápověda odkazuje jen do portálu."""
+    """Klient a trenér nedostanou návod laboratoře; jejich nápověda odkazuje jen do portálu."""
     from apps.core.middleware import PORTAL_PREFIXES
 
     assert {"sportovec", "trenér"} <= set(pracoviste)
@@ -134,5 +134,5 @@ def test_klient_ma_vlastni_napovedu_bez_odkazu_do_laboratore(pracoviste):
         for link in local:
             assert urlsplit(link).path.startswith(PORTAL_PREFIXES[user.role]), \
                 f"{name}: odkaz {link} vede mimo portál"
-    # trenér nemá v nápovědě věci sportovce a naopak
+    # trenér nemá v nápovědě věci klienta a naopak
     assert "Portál trenéra" in page and "Sdílení s trenérem" not in page

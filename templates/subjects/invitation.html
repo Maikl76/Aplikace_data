@@ -10,7 +10,7 @@
 <div class="grid md:grid-cols-2 gap-4 max-w-4xl">
   <div class="card p-5 flex flex-col items-center gap-3">
     <div class="w-56 h-56 [&>svg]:w-full [&>svg]:h-full">{{ qr|safe }}</div>
-    <p class="text-sm text-center text-muted">Sportovec naskenuje telefonem, nebo odkaz opíše.</p>
+    <p class="text-sm text-center text-muted">Klient naskenuje telefonem, nebo odkaz opíše.</p>
   </div>
   <div class="card p-5 space-y-3">
     <label class="block"><span class="text-xs text-2">Odkaz</span>
@@ -20,9 +20,9 @@
         <button name="akce" value="email" class="btn btn-primary">Poslat na {{ email }}</button>
       </form>
     {% else %}
-      <p class="text-sm text-muted">{% if not email %}Sportovec nemá uložený e‑mail.{% else %}Odesílání e‑mailů není nastavené (EMAIL_HOST) – odkaz předejte jinak.{% endif %}</p>
+      <p class="text-sm text-muted">{% if not email %}Klient nemá uložený e‑mail.{% else %}Odesílání e‑mailů není nastavené (EMAIL_HOST) – odkaz předejte jinak.{% endif %}</p>
     {% endif %}
-    <p class="text-xs text-muted">Pozvánku předávejte jen té osobě, pro kterou je. Kdo ji otevře, uvidí výsledky sportovce.</p>
+    <p class="text-xs text-muted">Pozvánku předávejte jen té osobě, pro kterou je. Kdo ji otevře, uvidí výsledky klienta.</p>
     <a href="javascript:window.print()" class="btn btn-sm">{% icon "printer" %}Vytisknout</a>
   </div>
 </div>

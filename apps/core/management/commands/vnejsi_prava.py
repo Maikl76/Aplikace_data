@@ -1,5 +1,5 @@
 """
-Databázový účet vnějšího vchodu (PostgreSQL): práva jen na nastavení, žádná na data sportovců.
+Databázový účet vnějšího vchodu (PostgreSQL): práva jen na nastavení, žádná na data klientů.
 
     python manage.py vnejsi_prava ftvs_vnejsi              # vypíše příkazy, nic nemění
     python manage.py vnejsi_prava ftvs_vnejsi --pouzit     # nastaví práva (znovu po každé aktualizaci)
@@ -7,7 +7,7 @@ Databázový účet vnějšího vchodu (PostgreSQL): práva jen na nastavení, �
     python manage.py vnejsi_prava ftvs_vnejsi --overit     # zkontroluje, co účet v databázi opravdu smí
 
 Vnější vchod (apps/core/entrance.py) se k databázi připojuje tímhle účtem. Na tabulky
-se sportovci, měřeními, zprávami a genetickými výsledky nedostane žádné právo, takže je
+s klienty, měřeními, zprávami a genetickými výsledky nedostane žádné právo, takže je
 nevydá ani při chybě v aplikaci. Spouští se účtem vlastníka databáze (vnitřní vchod).
 Seznam tabulek je v apps/core/entrance.py; co tam není vyjmenované, je zakázané.
 """

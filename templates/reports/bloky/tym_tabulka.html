@@ -1,10 +1,10 @@
-{# Přehled týmu: sportovci × klíčové ukazatele – poslední hodnota v období a změna proti minulému měření (MDC). #}
+{# Přehled týmu: klienti × klíčové ukazatele – poslední hodnota v období a změna proti minulému měření (MDC). #}
 {% load bloky %}
 <h2>{{ b.cislo }}. Přehled týmu</h2>
 {% if data.sloupce %}
   <table class="vysledky tym">
     <thead>
-      <tr><th style="width:22%">Sportovec</th>
+      <tr><th style="width:22%">Klient</th>
         {% for c in data.sloupce %}<th class="cislo" style="text-align:right">{{ c.nazev }}{% if c.upresneni %}<br><span class="upresneni">{{ c.upresneni }}</span>{% endif %}{% if c.jednotka %} <span class="pokusy">[{{ c.jednotka }}]</span>{% endif %}</th>{% endfor %}
       </tr>
     </thead>
@@ -20,7 +20,7 @@
     </tbody>
   </table>
   {% if b.volby.vysvetlivky %}
-    <p class="vysvetlivka">Hodnota = poslední měření do konce období; pod ní změna proti minulému měření téhož sportovce: ↑ zlepšení a ↓ zhoršení přesahují chybu měření (MDC), ≈ je v pásmu chyby měření. Šedě hodnota změřená před obdobím (s datem).{% if b.volby.postaveni %} Podbarvení = postavení v týmu (o víc než 1 SD lépe nebo hůře než průměr týmu; jen od 4 hodnot).{% endif %}</p>
+    <p class="vysvetlivka">Hodnota = poslední měření do konce období; pod ní změna proti minulému měření téhož klienta: ↑ zlepšení a ↓ zhoršení přesahují chybu měření (MDC), ≈ je v pásmu chyby měření. Šedě hodnota změřená před obdobím (s datem).{% if b.volby.postaveni %} Podbarvení = postavení v týmu (o víc než 1 SD lépe nebo hůře než průměr týmu; jen od 4 hodnot).{% endif %}</p>
   {% endif %}
 {% else %}
   <p class="prazdne">Skupina nemá klíčové ukazatele (baterie testů bez klíčových ukazatelů).</p>

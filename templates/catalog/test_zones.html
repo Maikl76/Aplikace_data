@@ -4,7 +4,7 @@
 <div class="mb-5 max-w-4xl">
   <a href="{% url 'test_edit' protocol.pk %}" class="text-sm link">← {{ protocol.name }}</a>
   <h1 class="text-2xl font-semibold mt-1">Tréninkové zóny</h1>
-  <p class="text-sm text-muted mt-1">Zóny ukážou sportovci a trenérovi, v jakém tepu a výkonu (nebo rychlosti)
+  <p class="text-sm text-muted mt-1">Zóny ukážou klientovi a trenérovi, v jakém tepu a výkonu (nebo rychlosti)
     trénovat. Aplikace je spočítá z prahů zátěžového testu: <strong>ventilační prahy VT1 a VT2</strong> zapíše
     laborant ze softwaru spiroergometru, <strong>laktátové prahy LT1 a LT2</strong> spočítá aplikace ze stupňů
     testu s laktátem.</p>
@@ -117,7 +117,7 @@
             </template>
             <button type="button" class="btn btn-sm" @click="radky.splice(i, 1)" x-show="radky.length > 2" title="Odebrat zónu">Odebrat</button>
           </div>
-          <input name="zona_text" x-model="r.text" maxlength="200" class="input text-sm" placeholder="k čemu zóna slouží – věta pro sportovce a trenéra">
+          <input name="zona_text" x-model="r.text" maxlength="200" class="input text-sm" placeholder="k čemu zóna slouží – věta pro klienta a trenéra">
         </div>
       </template>
     </div>

@@ -1,16 +1,16 @@
-# Postava sportovce
+# Postava klienta
 
-Na kartě sportovce, v portálu trenéra a ve zprávě z testování je postava.
+Na kartě klienta, v portálu trenéra a ve zprávě z testování je postava.
 Ukazuje, **co se kde na těle měřilo a jak se to mění**. Je neutrální a podle
 čísel se nemění – žádné „tloustnutí“ ani „hubnutí“ podle hmotnosti nebo tuku.
 Mění se jen barvy a popisky.
 
-**Podklad podle pohlaví sportovce** (Upravit sportovce): ilustrace muže nebo
+**Podklad podle pohlaví klienta** (Upravit klienta): ilustrace muže nebo
 ženy, přes kterou jsou průsvitné barevné značky míst. Když pohlaví není
 uvedené (*Jiné / neuvedeno*), je místo ilustrace neutrální kresba z tvarů
 se stejnými vrstvami. Místa bez dat zůstanou na ilustraci čistá.
 
-Pohled je **zezadu**: levá strana sportovce je vlevo (nic se nepřepočítává
+Pohled je **zezadu**: levá strana klienta je vlevo (nic se nepřepočítává
 zrcadlově) a jsou vidět záda. Vedle barvy je vždy i text – popisek s vodicí
 čarou, tabulka vedle postavy a při najetí myší vysvětlení.
 
@@ -37,7 +37,7 @@ doplnila migrace; správce ji může změnit nebo smazat a aktualizace jeho volb
 nepřepíše.
 
 **Dominantní / nedominantní strana** (např. z importu složení těla) se převede
-podle dominantní strany sportovce (Upravit sportovce). Když ji sportovec nemá,
+podle dominantní strany klienta (Upravit klienta). Když ji klient nemá,
 je hodnota na obou stranách a karta na to upozorní.
 
 ## Vrstvy
@@ -90,6 +90,6 @@ ne zdravotních údajů.
   umístěnou postavu, jinak je potřeba znovu nastavit souřadnice v `FIGURES`
   (kontrola: vykreslit všechna místa najednou a porovnat s obrázkem).
   Rozměry hlídá test `test_podklady_postavy_v_repozitari`.
-- Šablona `templates/subjects/_postava.html` (karta sportovce i portál trenéra),
+- Šablona `templates/subjects/_postava.html` (karta klienta i portál trenéra),
   ve zprávě `templates/reports/report.html`.
 - Testy: `tests/test_postava.py`.

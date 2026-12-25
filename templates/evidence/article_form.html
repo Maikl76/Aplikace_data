@@ -168,10 +168,10 @@
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">{% if article %}3{% else %}4{% endif %}</span>
       <div><h2 class="card-title">Na kom se studie dělala</h2>
-        <p class="text-sm text-muted">Když populace nesedí na sportovce (pohlaví, věk v den testování), zpráva na to upozorní
+        <p class="text-sm text-muted">Když populace nesedí na klienta (pohlaví, věk v den testování), zpráva na to upozorní
           a model to musí říct.</p></div>
     </div>
-    {% include "evidence/_checks.html" with f=form.sports cls="mb-4" hint="Podle sportu se články filtrují a sportovci ze stejného sportu je model dostane přednostně." %}
+    {% include "evidence/_checks.html" with f=form.sports cls="mb-4" hint="Podle sportu se články filtrují a klientovi ze stejného sportu je model dostane přednostně." %}
     <div class="grid sm:grid-cols-3 gap-4">
       {% include "evidence/_field.html" with f=form.population_sport %}
       {% include "evidence/_field.html" with f=form.population_sex %}
@@ -186,7 +186,7 @@
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">{% if article %}4{% else %}5{% endif %}</span>
       <div><h2 class="card-title">Kdy se článek použije</h2>
-        <p class="text-sm text-muted"><strong>Témata</strong>: model článek dostane u každého sportovce, kterému se vybraný
+        <p class="text-sm text-muted"><strong>Témata</strong>: model článek dostane u každého klienta, kterému se vybraný
           ukazatel nebo test měřil (přednost mají ukazatele, které se skutečně změnily nebo mají stranový rozdíl).
           <strong>Pravidla</strong>: když pravidlo najde nález, článek se ve zprávě cituje vždy.</p></div>
     </div>
@@ -262,8 +262,8 @@
 {% if article %}
 <section class="card p-5 mt-5 max-w-4xl" id="pravidla-poznatky">
   <h2 class="card-title">Pravidla a poznatky z článku</h2>
-  <p class="text-sm text-muted mt-1 max-w-3xl"><strong>Pravidlo</strong> dá ve zprávě nález a doporučení, když hodnota sportovce
-    překročí hranici z článku. <strong>Poznatek</strong> je věta pro sportovce a trenéra – proč na schopnosti ve sportu záleží a jaký
+  <p class="text-sm text-muted mt-1 max-w-3xl"><strong>Pravidlo</strong> dá ve zprávě nález a doporučení, když hodnota klienta
+    překročí hranici z článku. <strong>Poznatek</strong> je věta pro klienta a trenéra – proč na schopnosti ve sportu záleží a jaký
     směr tréninku pomáhá. AI je navrhne z podkladů, které vypsala při zpracování článku; do zpráv jdou až po schválení metodikem sportu
     nebo správcem.</p>
 

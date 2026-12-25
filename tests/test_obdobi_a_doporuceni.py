@@ -125,7 +125,7 @@ def test_plneni_doporuceni_z_minule_zpravy(org):
     html = client.get(reverse("report_detail", args=[new.pk])).content.decode()
     assert "Plnění doporučení z minulé zprávy" in html and "částečně" in html
 
-    # portál: trenér i sportovec vidí doporučení z poslední zprávy pro sebe i plnění
+    # portál: trenér i klient vidí doporučení z poslední zprávy pro sebe i plnění
     coach = User.objects.create(username="trener", organization=org, role=Role.COACH)
     Sharing.objects.create(subject=subject, coach=coach, status=Sharing.Status.ACTIVE)
     portal = Client()
@@ -139,7 +139,7 @@ def test_plneni_doporuceni_z_minule_zpravy(org):
     identity.save()
     portal.force_login(athlete)
     html = portal.get(reverse("portal_subject", args=[subject.pk])).content.decode()
-    assert "Doporučení z poslední zprávy" not in html   # pro sportovce zatím žádná vydaná zpráva
+    assert "Doporučení z poslední zprávy" not in html   # pro klienta zatím žádná vydaná zpráva
     _released(first, lab, note="Protahovat.", audience=Audience.ATHLETE)
     html = portal.get(reverse("portal_subject", args=[subject.pk])).content.decode()
     assert "Doporučení z poslední zprávy" in html and "Protahovat." in html and "zatím neposouzeno" in html
@@ -163,7 +163,7 @@ def test_souhrnna_zprava_za_obdobi(org, settings):
     url = reverse("report_period_create", args=[subject.pk])
     text = client.post(url, {"od": "2026-04-01", "do": "2026-06-30", "pro": "trener"},
                        follow=True).content.decode()
-    assert "má sportovec 1 měření s hodnotami" in text and not Report.objects.filter(kind="obdobi").exists()
+    assert "má klient 1 měření s hodnotami" in text and not Report.objects.filter(kind="obdobi").exists()
     text = client.post(url, {"od": "2026-06-30", "do": "2026-01-01", "pro": "trener"}, follow=True).content.decode()
     assert "musí být před" in text
 

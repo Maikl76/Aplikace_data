@@ -470,7 +470,7 @@ def zone_table(setup: dict, anchors: dict, hr_points) -> tuple[list[Zone], str]:
         bounds.append(Point(load=load, hr=hr))
     loads = [b.load for b in bounds]
     if any(b <= a for a, b in zip(loads, loads[1:], strict=False)):
-        return [], ("hranice zón se překrývají – práh 1 je u sportovce příliš blízko prahu 2, "
+        return [], ("hranice zón se překrývají – práh 1 je u klienta příliš blízko prahu 2, "
                     "nebo nad ním")
     top = anchors.get("max")
     if top is not None and (top.load is None or (loads and top.load <= loads[-1])):

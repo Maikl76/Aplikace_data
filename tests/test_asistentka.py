@@ -4,7 +4,7 @@ Asistentka (12/2026): poradí, co teď (kroky napříč aplikací s větou proč
 
 Hlídá se hlavně to, co bylo rozhodnuto: jen pro laboratoř; asistentka sama nic nemění;
 jazykový model dostane otázku, pasáže nápovědy, roli, stránku a názvy nehotových kroků –
-nic o sportovcích ani o tazateli; odkázat smí jen na stránky, na které účet smí; dotaz
+nic o klientech ani o tazateli; odkázat smí jen na stránky, na které účet smí; dotaz
 se ukládá bez účtu a odpověď si vyzvedne jen prohlížeč, který se ptal.
 """
 
@@ -220,7 +220,7 @@ def test_krok_pruvodce_rika_kde_na_co_a_co_s_tim(org):
     main = [s for s in den_tour["steps"] if not s["side"]]
     first, second, third, fourth = main[:4]
     assert first["url"] == reverse("session_create") and first["action"] == tours.FILL
-    assert first["ready"] == "main input[name=subject]"      # po výběru sportovce jde dál sám
+    assert first["ready"] == "main input[name=subject]"      # po výběru klienta jde dál sám
     assert second["title"] == "Vyberte testy" and second["action"] == tours.FILL
     assert third["action"] == tours.CLICK                     # zakládá uživatel, ne průvodce
     assert fourth["kind"] == "den" and fourth["url"] == ""
@@ -233,21 +233,21 @@ def _den_tour(user) -> dict:
 
 def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     """
-    Nové pracoviště: sportovec ještě není, není koho vybrat – průvodce začne jeho založením.
-    Jakmile sportovec je, začíná výběrem a založení je odbočka z karty kroku. Účet, který
-    sportovce zakládat nesmí, kroky založení nedostane.
+    Nové pracoviště: klient ještě není, není koho vybrat – průvodce začne jeho založením.
+    Jakmile klient je, začíná výběrem a založení je odbočka z karty kroku. Účet, který
+    klienta zakládat nesmí, kroky založení nedostane.
     """
     admin, _ = _user(org, Role.ADMIN, "spravce")
-    # sportovci jiného pracoviště se nepočítají – tohle pracoviště pořád nemá koho vybrat
+    # klienti jiného pracoviště se nepočítají – tohle pracoviště pořád nemá koho vybrat
     Subject.objects.create(organization=Organization.objects.create(name="Jiné", short_name="jine"),
                            code="JINE-0001")
     tour = _den_tour(admin)
     steps = tour["steps"]
     start = steps[tour["start"]]
-    assert tour["start"] == 1 and start["side"] == tours.NEW_ATHLETE and "žádný sportovec" in tour["note"]
+    assert tour["start"] == 1 and start["side"] == tours.NEW_ATHLETE and "žádný klient" in tour["note"]
     assert start["url"] == reverse("subject_new") + "?zpet=mereni" and start["action"] == tours.FILL
     assert [s["title"] for s in steps if s["side"] == tours.NEW_ATHLETE] == [
-        "Údaje sportovce", "Založte sportovce", "Nové měření"]
+        "Údaje klienta", "Založte klienta", "Nové měření"]
     # den bez testů (sport bez baterie): odbočka před krokem „Otevřete test“
     titles = [s["title"] for s in steps]
     no_tests = [s for s in steps if s["side"] == tours.NO_TESTS]
@@ -260,10 +260,10 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     assert sport is None
     tour = _den_tour(admin)
     assert tour["start"] == 0 and tour["note"] == ""
-    assert tour["steps"][0]["offer"] == "Sportovec ještě není v aplikaci"
+    assert tour["steps"][0]["offer"] == "Klient ještě není v aplikaci"
     assert tour["steps"][1]["side"] == tours.NEW_ATHLETE
 
-    # laborant bez oprávnění Sportovci: žádná odbočka, žádné tlačítko
+    # laborant bez oprávnění Klienti: žádná odbočka, žádné tlačítko
     laborant, _ = _user(org, Role.LAB, "laborant", subjects_edit=False)
     tour = _den_tour(laborant)
     assert tour["start"] == 0 and tour["steps"][0]["offer"] == ""
@@ -271,40 +271,40 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     assert "sportovec" not in tours.kinds_for(laborant)
     bez_jmen, _ = _user(org, Role.LAB, "bez-jmen", names=False)      # jméno by zadat nemohl
     assert _den_tour(bez_jmen)["steps"][0]["offer"] == ""
-    # … a neaktivní sportovec se nepočítá (ve formuláři dne se nenabízí)
+    # … a neaktivní klient se nepočítá (ve formuláři dne se nenabízí)
     Subject.objects.filter(organization=org).update(is_active=False)
     assert _den_tour(admin)["start"] == 1
 
 
 def test_formular_dne_umi_sportovce_ktery_v_aplikaci_neni(org, den):  # noqa: F811
     """
-    Formulář testovacího dne nabízí založení sportovce; po založení se vrátí s ním vybraným
+    Formulář testovacího dne nabízí založení klienta; po založení se vrátí s ním vybraným
     (průvodce pak pokračuje výběrem testů). Kdo zakládat nesmí, odkaz nevidí.
     """
     _, client = _user(org, Role.LAB, "laborant")
     link = reverse("subject_new") + "?zpet=mereni"
     page = client.get(reverse("session_create")).content.decode()
-    assert page.count(f'href="{link}"') == 2 and "Založit nového sportovce" in page
+    assert page.count(f'href="{link}"') == 2 and "Založit nového klienta" in page
     assert 'id="testy-dne"' in page
     form = client.get(link).content.decode()
-    assert "← Nový testovací den" in form and "sportovec bude" in form
+    assert "← Nový testovací den" in form and "klient bude" in form
     response = client.post(link, subject_form(den["sport"]))
     subject = Subject.objects.latest("pk")
-    assert response.url == f"{reverse('session_create')}?sportovec={subject.pk}"
+    assert response.url == f"{reverse('session_create')}?klient={subject.pk}"
     back = client.get(response.url).content.decode()
     assert f'name="subject" x-ref="hodnota" value="{subject.pk}"' in back
-    # bez návratu (ze seznamu sportovců) vede založení na kartu sportovce jako dřív
+    # bez návratu (ze seznamu klientů) vede založení na kartu klienta jako dřív
     response = client.post(reverse("subject_new"), subject_form(den["sport"], last_name="Jiná"))
     assert response.url == reverse("subject_detail", args=[Subject.objects.latest("pk").pk])
-    assert "← Sportovci" in client.get(reverse("subject_new")).content.decode()
+    assert "← Klienti" in client.get(reverse("subject_new")).content.decode()
     _, bez_mereni = _user(org, Role.LAB, "bez-mereni", measure=False)
     response = bez_mereni.post(link, subject_form(den["sport"], last_name="Třetí"))
     assert response.url == reverse("subject_detail", args=[Subject.objects.latest("pk").pk])
-    # na kartě sportovce je tlačítko, na které průvodce ukáže, když se na ni dojde jinudy
+    # na kartě klienta je tlačítko, na které průvodce ukáže, když se na ni dojde jinudy
     card = client.get(response.url).content.decode()
-    assert _has(card, 'main a[href*="/mereni/novy/?sportovec="]')
+    assert _has(card, 'main a[href*="/mereni/novy/?klient="]')
 
-    # účet bez oprávnění Sportovci: odkaz není; bez sportovců stránka řekne, kdo je zakládá
+    # účet bez oprávnění Klienti: odkaz není; bez klientů stránka řekne, kdo je zakládá
     _, other = _user(org, Role.LAB, "bez-sportovcu", subjects_edit=False)
     page = other.get(reverse("session_create")).content.decode()
     assert link not in page and 'id="novy-sportovec"' not in page
@@ -312,8 +312,8 @@ def test_formular_dne_umi_sportovce_ktery_v_aplikaci_neni(org, den):  # noqa: F8
     assert link not in bez_jmen.get(reverse("session_create")).content.decode()
     Subject.objects.update(is_active=False)
     page = other.get(reverse("session_create")).content.decode()
-    assert "zatím není žádný sportovec" in page and "Kolegové → Přístup" in page and link not in page
-    assert "Založit prvního sportovce" in client.get(reverse("session_create")).content.decode()
+    assert "zatím není žádný klient" in page and "Kolegové → Přístup" in page and link not in page
+    assert "Založit prvního klienta" in client.get(reverse("session_create")).content.decode()
 
 
 def test_den_bez_testu_ma_znacku_pro_pruvodce(org, den):  # noqa: F811
@@ -505,7 +505,7 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
 
 
 def test_kroky_pruvodce_na_nahranem_souboru(db, settings):
-    """Import z přístroje: na náhledu nahraného souboru je seznam sportovců i tlačítko Uložit."""
+    """Import z přístroje: na náhledu nahraného souboru je seznam klientů i tlačítko Uložit."""
     from apps.ingest import services as ingest
     from tests.test_ingest import _legacy_excel
 
@@ -556,14 +556,14 @@ def test_priklad_zaznamu_jen_v_rozsahu_uctu(org, den):  # noqa: F811
 
 
 def test_definice_pruvodcu_neobsahuji_data(org, den):  # noqa: F811
-    """Do prohlížeče jdou jen kroky – žádný kód ani jméno sportovce, žádná adresa záznamu."""
+    """Do prohlížeče jdou jen kroky – žádný kód ani jméno klienta, žádná adresa záznamu."""
     _, client = _user(org, Role.ADMIN, "spravce")
     page = client.get(reverse("assistant_panel")).content.decode()
     assert "Stránky otevírám sama" in page and den["subject"].code not in page
     data = re.search(r'<script id="asist-pruvodci-data"[^>]*>(.*?)</script>', page, re.S).group(1)
     sent = json.loads(data)
-    assert [s["title"] for s in sent["den"]["steps"]][:2] == ["Vyberte sportovce",
-                                                             "Údaje sportovce"]
+    assert [s["title"] for s in sent["den"]["steps"]][:2] == ["Vyberte klienta",
+                                                             "Údaje klienta"]
     assert sent["den"]["start"] == 0 and sent["den"]["note"] == ""
     assert reverse("session_detail", args=[den["session"].pk]) not in data
     assert not re.search(r"/(mereni|zpravy|import|sportovci)/\d+/", data)   # záznamy jen na vyžádání
@@ -613,10 +613,10 @@ def test_o_aplikaci_rika_co_ted_plati(org, settings):
     ("co dělá denní údržba", "provoz.md", "Co údržba dělá"),
     ("Co je časové okno u pravidla?", "pravidla.md", "Časové okno"),
     ("Jak přidám nový test?", "o-aplikaci", "Jak přidám nový test?"),
-    ("Jak přidám sportovce?", "o-aplikaci", "Jak přidám nového sportovce?"),
+    ("Jak přidám klienta?", "o-aplikaci", "Jak přidám nového klienta?"),
     ("Jak smažu testovací den?", "o-aplikaci", "Založil jsem testovací den omylem"),
     ("jak vytisknu zprávu", "o-aplikaci", "Jak zprávu vytisknu nebo uložím jako PDF?"),
-    ("sportovkyně zapomněla heslo", "o-aplikaci", "Sportovec zapomněl heslo"),
+    ("sportovkyně zapomněla heslo", "o-aplikaci", "Klient zapomněl heslo"),
     ("Co znamená semafor připravenosti?", "o-aplikaci", "Semafor připravenosti"),
     ("ranní dotazník připravenosti", "vychozi-mereni-a-pripravenost.md", "Ranní dotazník"),
     ("Co jsou souvislosti mezi metodikami?", "pravidla.md", "Souvislosti mezi metodikami"),

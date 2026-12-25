@@ -86,7 +86,7 @@ function pauza() {
 /*
   Kontrola hned při zadávání: rozptyl pokusů a věrohodný rozsah se počítají
   v prohlížeči z toho, co je v políčkách – stejnými slovy, jaká pak napíše
-  server po uložení. Sportovec ještě stojí na desce, pokus jde změřit znovu.
+  server po uložení. Klient ještě stojí na desce, pokus jde změřit znovu.
 */
 function parseCislo(raw) {
   var text = String(raw || "").trim().replace(",", ".").replace(/\s/g, "");

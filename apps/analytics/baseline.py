@@ -1,5 +1,5 @@
 """
-Výchozí měření sportovce.
+Výchozí měření klienta.
 
 Den, ke kterému se vztahují další měření: začátek studie, den před
 soustředěním, první měření po návratu ze zranění. Změna proti němu se
@@ -10,7 +10,7 @@ Hodnota výchozího měření je hodnota dne z hlavního provedení testu: když
 ten den měřilo víckrát (před a po zátěži), platí první měření – stejně jako
 všude jinde v aplikaci.
 
-Výchozí měření je vlastnost sportovce, ne skupiny: ve studii s víc bloky
+Výchozí měření je vlastnost klienta, ne skupiny: ve studii s víc bloky
 má každý blok jiná data, a tak se pro skupinu nastavuje „první měřený den
 od data“ – každý dostane svůj.
 """
@@ -76,7 +76,7 @@ def values_for(session) -> dict:
 
 
 def set_baseline(subject, day, label: str = "") -> None:
-    """Nastaví (nebo s ``day=None`` zruší) výchozí měření sportovce."""
+    """Nastaví (nebo s ``day=None`` zruší) výchozí měření klienta."""
     subject.baseline_date = day
     subject.baseline_label = (label or "").strip()[:80] if day else ""
     subject.save(update_fields=["baseline_date", "baseline_label", "updated_at"])
@@ -104,7 +104,7 @@ def set_for_group(subjects, since: date, label: str = "") -> dict:
 
 
 def clear_for_group(subjects) -> int:
-    """Zruší výchozí měření celé skupině; vrátí, kolika sportovcům."""
+    """Zruší výchozí měření celé skupině; vrátí, kolika klientům."""
     count = 0
     for subject in subjects:
         if subject.baseline_date is not None:

@@ -15,7 +15,7 @@
     <a href="{% url 'login' %}" class="btn mt-4">Zpět na přihlášení</a>
   {% else %}
     <h1 class="text-lg font-semibold mb-1">Přihlášení e‑mailem</h1>
-    <p class="text-sm text-muted mb-4">Pro sportovce a rodiče. Zadejte e‑mail, který máte v laboratoři uložený. Máte‑li už účet, přijde odkaz pro přihlášení; jinak pozvánka k jeho založení.</p>
+    <p class="text-sm text-muted mb-4">Pro klienty a rodiče. Zadejte e‑mail, který máte v laboratoři uložený. Máte‑li už účet, přijde odkaz pro přihlášení; jinak pozvánka k jeho založení.</p>
     <form method="post" class="space-y-4">{% csrf_token %}
       <label class="block"><span class="text-sm text-2">E‑mail</span>
         <input type="email" name="email" class="input mt-1" autocomplete="email" required autofocus></label>

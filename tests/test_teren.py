@@ -1,4 +1,4 @@
-"""Terénní zadávání: pravidlo pokusů, čas min:s, RPE (operátor i sportovec přes QR), prostředí."""
+"""Terénní zadávání: pravidlo pokusů, čas min:s, RPE (operátor i klient přes QR), prostředí."""
 
 import re
 from datetime import date
@@ -173,18 +173,18 @@ def test_qr_karta_vede_na_dnesni_testovani(lab):
     battery = TestBattery.objects.create(organization=org, sport=hrac.sport)
     BatteryItem.objects.create(battery=battery, protocol=Protocol.objects.get(code="cmj"),
                                order=1)
-    karta = client.get(f"/sportovci/{hrac.pk}/qr/").content.decode()
+    karta = client.get(f"/klienti/{hrac.pk}/qr/").content.decode()
     assert "<svg" in karta and "FTVS-0001" in karta
-    assert "<svg" in client.get(f"/sportovci/qr-karty/?baterie={battery.pk}").content.decode()
+    assert "<svg" in client.get(f"/klienti/qr-karty/?baterie={battery.pk}").content.decode()
 
-    confirm = client.get(f"/sportovci/{hrac.pk}/dnes/").content.decode()
+    confirm = client.get(f"/klienti/{hrac.pk}/dnes/").content.decode()
     assert "Countermovement jump" in confirm
-    response = client.post(f"/sportovci/{hrac.pk}/dnes/")
+    response = client.post(f"/klienti/{hrac.pk}/dnes/")
     session = TestSession.objects.get(subject=hrac, date=timezone.localdate())
     assert response.url == f"/mereni/{session.pk}/"
     assert [r.protocol.code for r in session.protocol_runs.all()] == ["cmj"]
     # Podruhé už rovnou otevře existující den.
-    assert client.get(f"/sportovci/{hrac.pk}/dnes/").url == f"/mereni/{session.pk}/"
+    assert client.get(f"/klienti/{hrac.pk}/dnes/").url == f"/mereni/{session.pk}/"
 
 
 def test_katalog_prenese_dotazniky(lab):

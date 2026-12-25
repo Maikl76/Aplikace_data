@@ -7,7 +7,7 @@ pravidel. Oprava se proto řeší vydáním NOVÉ verze, nikdy přepsáním.
 
 Smazat jde jen koncept – zprávu, která nikdy nebyla vydaná. Vydanou zprávu
 nesmaže nikdo; vydanou omylem lze stáhnout z oběhu: zmizí z portálu
-sportovce i trenéra, v laboratoři zůstane v archivu s důvodem.
+klienta i trenéra, v laboratoři zůstane v archivu s důvodem.
 
 Zpráva obsahuje výhradně výsledky funkčního testování a končí větou,
 která přenáší posouzení kontraindikací na ošetřujícího lékaře.
@@ -31,13 +31,13 @@ DISCLAIMER = (
 class Audience(models.TextChoices):
     """Pro koho je zpráva – podle toho model volí jazyk, hloubku a strukturu."""
 
-    ATHLETE = "sportovec", "Sportovec"
+    ATHLETE = "sportovec", "Klient"
     COACH = "trener", "Trenér"
     CLINICIAN = "lekar", "Lékař / fyzioterapeut"
 
 
 # „pro koho“ ve 4. pádě – do nadpisů a odkazů
-AUDIENCE_FOR = {Audience.ATHLETE: "pro sportovce", Audience.COACH: "pro trenéra",
+AUDIENCE_FOR = {Audience.ATHLETE: "pro klienta", Audience.COACH: "pro trenéra",
                 Audience.CLINICIAN: "pro lékaře / fyzioterapeuta"}
 
 
@@ -58,7 +58,7 @@ class Report(OrgScopedModel):
         USABLE = "pouzitelny", "Použitelný – musel jsem upravit"
         REWRITTEN = "prepsano", "Nepoužitelný – přepsal jsem ho"
 
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.PROTECT, related_name="reports")
     session = models.ForeignKey("measurements.TestSession", verbose_name="testovací den",
                                 on_delete=models.PROTECT, related_name="reports",
@@ -71,7 +71,7 @@ class Report(OrgScopedModel):
     questionnaire_response = models.ForeignKey(
         "measurements.QuestionnaireResponse", verbose_name="vyplněný dotazník",
         on_delete=models.SET_NULL, null=True, blank=True, related_name="reports")
-    # Souhrn za období: víc testovacích dnů sportovce mezi dvěma daty.
+    # Souhrn za období: víc testovacích dnů klienta mezi dvěma daty.
     period_from = models.DateField("období od", null=True, blank=True)
     period_to = models.DateField("období do", null=True, blank=True)
     report_number = models.CharField("číslo zprávy", max_length=40, unique=True)
@@ -91,8 +91,8 @@ class Report(OrgScopedModel):
     # vědomě a jen rukou, která ho smí vidět; zprávu se jménem pak v aplikaci
     # otevřou zase jen takové role.
     show_name = models.BooleanField(
-        "jméno sportovce ve zprávě", default=False,
-        help_text="Zpráva uvede vedle kódu i jméno sportovce. Otevřít ji pak v aplikaci "
+        "jméno klienta ve zprávě", default=False,
+        help_text="Zpráva uvede vedle kódu i jméno klienta. Otevřít ji pak v aplikaci "
                   "smějí jen uživatelé, kteří jméno smějí vidět (správce, laborant).")
 
     # Otisk pro rekonstrukci: proč zpráva říká to, co říká.
@@ -196,7 +196,7 @@ class Report(OrgScopedModel):
                                     on_delete=models.PROTECT, null=True, blank=True,
                                     related_name="released_reports")
     # Stažení z oběhu: zpráva vydaná omylem nebo s chybou. Zůstává v archivu
-    # laboratoře, v portálu ji sportovec ani trenér nevidí.
+    # laboratoře, v portálu ji klient ani trenér nevidí.
     withdrawn_at = models.DateTimeField("staženo z oběhu", null=True, blank=True)
     withdrawn_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="stáhl",
                                      on_delete=models.PROTECT, null=True, blank=True,
@@ -526,13 +526,13 @@ class ReportTemplate(TimeStampedModel):
 class TeamReport(OrgScopedModel):
     """
     Týmová zpráva pro trenéra: skupina (baterie testů sportu) za období – jen
-    sportovci, kteří s tímto trenérem výsledky sdílejí. Skládá se z bloků jako
+    klienti, kteří s tímto trenérem výsledky sdílejí. Skládá se z bloků jako
     ostatní zprávy (blocks.TEAM).
 
-    Při vydání se zmrazí data (``snapshot``) s kódy sportovců – pozdější oprava
+    Při vydání se zmrazí data (``snapshot``) s kódy klientů – pozdější oprava
     hodnot zprávu nezmění. Jména se doplní až při zobrazení podle toho, kdo
-    zprávu čte: trenér vidí jména sportovců, kteří s ním sdílejí, laboratoř
-    podle svého oprávnění, jinak kódy. Když některý sportovec sdílení ukončí,
+    zprávu čte: trenér vidí jména klientů, kteří s ním sdílejí, laboratoř
+    podle svého oprávnění, jinak kódy. Když některý klient sdílení ukončí,
     trenér zprávu už neotevře.
     """
 
@@ -553,7 +553,7 @@ class TeamReport(OrgScopedModel):
     group_label = models.CharField("skupina", max_length=200, blank=True)
     period_from = models.DateField("období od")
     period_to = models.DateField("období do")
-    subjects = models.ManyToManyField("subjects.Subject", verbose_name="sportovci",
+    subjects = models.ManyToManyField("subjects.Subject", verbose_name="klienti",
                                       related_name="team_reports", blank=True)
     composition = models.JSONField("skladba", null=True, blank=True)
     composition_source = models.CharField("skladba podle", max_length=200, blank=True)
@@ -577,7 +577,7 @@ class TeamReport(OrgScopedModel):
                                    on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
 
-    # společné rozhraní se zprávou sportovce (bloky, šablony bloků, skladatel)
+    # společné rozhraní se zprávou klienta (bloky, šablony bloků, skladatel)
     is_team = True
     is_period = False
     is_genetic = False

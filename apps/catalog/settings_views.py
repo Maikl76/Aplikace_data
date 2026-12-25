@@ -188,7 +188,7 @@ def _estimate_params(request, user):
     sports = list(Sport.objects.for_user(user).order_by("name"))
     group = params.get("skupina", "")
     subjects = Subject.objects.for_user(user)
-    label = "všichni sportovci"
+    label = "všichni klienti"
     if group.startswith("tym-"):
         team = next((t for t in teams if f"tym-{t.pk}" == group), None)
         if team is not None:
@@ -228,14 +228,14 @@ def mdc_estimate(request, pk):
 
     metric = get_object_or_404(MetricDef.objects.filter(_shared(request.user)), pk=pk)
     params = _estimate_params(request, request.user)
-    # odhad pro sport ukládá metodik sportu, ze všech sportovců (obecný) metodik produktu
+    # odhad pro sport ukládá metodik sportu, ze všech klientů (obecný) metodik produktu
     editable = thresholds.may_decide(request.user, metric, _estimate_scope(params)["sport"])
     results = reliability.estimate(metric, params["subjects"], params["date_from"],
                                    params["date_to"], max_gap=params["max_gap"])
     if request.method == "POST":
         if not editable:
             return _denied(request, "Odhad pro sport ukládá metodik sportu, obecný (ze všech "
-                                    "sportovců) správce nebo metodik odpovědný "
+                                    "klientů) správce nebo metodik odpovědný "
                                     "za produkt." + access.HINT)
         chosen = next((r for r in results if r["ok"] and r["label"] == request.POST.get("kombinace", "")
                        ), None)
@@ -341,12 +341,12 @@ def _changed_text(post, name: str, current: str) -> tuple[str | None, bool]:
 @login_required
 def client_texts(request):
     """
-    Co ukazatel znamená (pro sportovce, pro trenéra) a jak test probíhá; návrh modelem.
+    Co ukazatel znamená (pro klienta, pro trenéra) a jak test probíhá; návrh modelem.
 
     Řádky se nezakládají tady – vznikají samy z katalogu: ukazatel nebo test přidaný
     v Testy je tu hned (v první tabulce, je-li test v baterii). Popis doplní každý
     metodik, kterého se týká: s nastavením testů u produktů, za které odpovídá,
-    s nastavením sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
+    s nastavením sportů u testů v bateriích svých sportů (popis čtou jeho klienti
     a trenéři). Správce vše. Text je jeden pro všechny sporty.
     """
     from apps.reports import llm
@@ -420,7 +420,7 @@ def client_texts(request):
                     if not row["editable"]:
                         continue
                     m, fields = row["metric"], []
-                    for prefix, field, label in (("s", "athlete_text", "pro sportovce"),
+                    for prefix, field, label in (("s", "athlete_text", "pro klienta"),
                                                  ("t", "coach_text", "pro trenéra")):
                         name = f"{prefix}_{m.pk}"
                         new, conflict = _changed_text(request.POST, name, getattr(m, field))

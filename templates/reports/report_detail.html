@@ -23,7 +23,7 @@
         <p class="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-2" id="doruceni">
           <span>{{ notice }}{% if report.audience != "lekar" %} {% if report.opened_at %}Otevřeno v portálu {{ report.opened_at|date:"d.m.Y H:i" }}.{% else %}V portálu zatím neotevřeno.{% endif %}{% endif %}</span>
           {% if report.audience != "lekar" and not read_only %}
-            <form method="post" action="{% url 'report_notify' report.pk %}" class="inline">{% csrf_token %}<button class="link" title="Pošle upozornění e‑mailem znovu – účtům sportovce a zástupců, nebo trenérům se sdílením">upozornit e‑mailem{% if report.notified_at %} znovu{% endif %}</button></form>
+            <form method="post" action="{% url 'report_notify' report.pk %}" class="inline">{% csrf_token %}<button class="link" title="Pošle upozornění e‑mailem znovu – účtům klienta a zástupců, nebo trenérům se sdílením">upozornit e‑mailem{% if report.notified_at %} znovu{% endif %}</button></form>
           {% endif %}
         </p>
       {% endif %}
@@ -33,7 +33,7 @@
     <div class="flex flex-wrap gap-2">
     {% if live_version %}
       <a href="{% url 'report_preview' report.pk %}?zive=1" target="_blank" class="btn"
-         title="Jak zprávu uvidí sportovec nebo trenér v portálu – na telefonu, s grafy na dotek">
+         title="Jak zprávu uvidí klient nebo trenér v portálu – na telefonu, s grafy na dotek">
         {% icon "chart" %}Živá verze</a>
     {% endif %}
     <a href="{% url 'report_preview' report.pk %}?okno=1" target="_blank" class="btn btn-primary"
@@ -41,7 +41,7 @@
       {% icon "file" %}Otevřít celou zprávu</a>
     </div>
   {% else %}
-    <span class="btn" style="opacity: .6; cursor: not-allowed" title="Zpráva uvádí jméno sportovce; otevřít ji může jen správce nebo laborant.">
+    <span class="btn" style="opacity: .6; cursor: not-allowed" title="Zpráva uvádí jméno klienta; otevřít ji může jen správce nebo laborant.">
       {% icon "file" %}Zpráva se jménem – jen správce a laborant</span>
   {% endif %}
 </div>
@@ -52,7 +52,7 @@
     <div>
       <strong>Zpráva je stažená z oběhu</strong>{% if report.withdrawn_at %} · {{ report.withdrawn_at|date:"d.m.Y H:i" }}{% endif %}{% if report.withdrawn_by %} · {{ report.withdrawn_by.get_full_name|default:report.withdrawn_by.username }}{% endif %}
       <div class="mt-1">Důvod: {{ report.withdrawn_reason|default:"neuveden" }}</div>
-      <div class="text-muted mt-1">Sportovec ani trenér ji v portálu nevidí. V laboratoři zůstává v archivu tak, jak byla vydána; opravenou zprávu vydáte jako novou verzi.</div>
+      <div class="text-muted mt-1">Klient ani trenér ji v portálu nevidí. V laboratoři zůstává v archivu tak, jak byla vydána; opravenou zprávu vydáte jako novou verzi.</div>
     </div>
   </div>
 {% endif %}
@@ -185,7 +185,7 @@
         {% if sport_profile.gaps %}
           <p class="text-xs mt-2" style="color: var(--warn)">U {{ sport_profile.gaps|length }} {% if sport_profile.gaps|length == 1 %}schopnosti{% else %}schopností{% endif %} nejde postavení posoudit – k ukazatelům chybí cílové pásmo i norma:
             {% for g in sport_profile.gaps %}{{ g.ability }}{% if not forloop.last %}, {% endif %}{% endfor %}.
-            Pásmo doplní metodik sportu v <a class="link" href="{% url 'sport_demands' %}?pro={{ subject.sport_id }}">Nárocích sportu</a>, normu v Normách; srovnání se sportovci pracoviště jde zapnout ve skladbě zprávy u této části.</p>
+            Pásmo doplní metodik sportu v <a class="link" href="{% url 'sport_demands' %}?pro={{ subject.sport_id }}">Nárocích sportu</a>, normu v Normách; srovnání s klienty pracoviště jde zapnout ve skladbě zprávy u této části.</p>
         {% endif %}
         <p class="text-xs text-muted mt-2">Tlačítko uloží i souhrn a komentář. Z čeho závěr vychází, spravuje metodik sportu: <a class="link" href="{% url 'sport_demands' %}?pro={{ subject.sport_id }}">nároky sportu</a> a <a class="link" href="{% url 'insight_list' %}?sport={{ subject.sport_id }}&amp;stav=schvaleno">schválené poznatky z článků</a>.</p>
       </section>
@@ -329,12 +329,12 @@
         {% if may_show_name %}
           <label class="flex items-start gap-2 mt-3 text-sm">
             <input type="checkbox" name="show_name" value="1" form="upravy" class="mt-1" {% if report.show_name %}checked{% endif %}>
-            <span>Uvést ve zprávě jméno sportovce ({{ report.jmeno }})
+            <span>Uvést ve zprávě jméno klienta ({{ report.jmeno }})
               <span class="block text-xs text-muted">Jinak je zpráva jen pod kódem {{ subject.code }}. Zprávu se jménem
                 pak v aplikaci otevře jen správce nebo laborant; trenér či lékař ji dostane předáním.</span></span>
           </label>
         {% elif report.show_name %}
-          <p class="text-sm mt-3" style="color: var(--warn)">Zpráva uvádí jméno sportovce – zapnul ho laborant nebo správce.</p>
+          <p class="text-sm mt-3" style="color: var(--warn)">Zpráva uvádí jméno klienta – zapnul ho laborant nebo správce.</p>
         {% endif %}
         <div class="mt-2 flex flex-wrap gap-2">
           <button type="submit" form="upravy" class="btn btn-primary">
@@ -456,7 +456,7 @@
         {% endif %}
         {% if report.audience == "lekar" and not ma_souhlas %}
           <p class="text-xs mt-2" style="color: var(--warn)">Zprávu pro lékaře lze vydat jen se souhlasem
-            s předáním zprávy poskytovateli zdravotních služeb – doplňte ho u sportovce.</p>
+            s předáním zprávy poskytovateli zdravotních služeb – doplňte ho u klienta.</p>
         {% endif %}
       </form>
       {% if pristup.reports_draft and not read_only %}
@@ -503,7 +503,7 @@
           </form>
         {% else %}
           <p class="text-sm" style="color: var(--warn)">
-            Sportovec nemá platný souhlas s předáním zprávy poskytovateli
+            Klient nemá platný souhlas s předáním zprávy poskytovateli
             zdravotních služeb. Předání není možné.
           </p>
         {% endif %}
@@ -541,7 +541,7 @@
           {% csrf_token %}
           <h2 class="card-title mb-2">Stáhnout z oběhu</h2>
           <p class="text-sm text-2 mb-3">
-            Pro zprávu vydanou omylem nebo s chybou. Zmizí sportovci i trenérovi z portálu;
+            Pro zprávu vydanou omylem nebo s chybou. Zmizí klientovi i trenérovi z portálu;
             v laboratoři zůstane v archivu jako stažená. Vydanou zprávu smazat nejde.
           </p>
           {% if report.deliveries.all %}

@@ -37,12 +37,12 @@
     {% if candidates %}
     <label class="block"><span class="text-sm font-medium">Kdo má mít genetické vyšetření</span>
       <select name="klient" class="input mt-1" required>
-        <option value="">vyberte ze sportovců</option>
+        <option value="">vyberte klienta</option>
         {% for pk, label in candidates %}<option value="{{ pk }}">{{ label }}</option>{% endfor %}
       </select></label>
     <div class="vys-akce"><button class="btn btn-primary">Přidat a pokračovat</button></div>
-    {% else %}<p class="text-sm text-muted">Všichni sportovci, které vidíte, už v seznamu jsou.</p>{% endif %}
-    <p class="text-sm text-muted mt-3">Klient, který v aplikaci ještě není, se nejdřív založí ve <a class="link" href="{% url 'subject_list' %}">Sportovcích</a>.</p>
+    {% else %}<p class="text-sm text-muted">Všichni klienti, které vidíte, už v seznamu jsou.</p>{% endif %}
+    <p class="text-sm text-muted mt-3">Klient, který v aplikaci ještě není, se nejdřív založí v <a class="link" href="{% url 'subject_list' %}">Klientech</a>.</p>
   </form>
 </details>
 {% endblock %}

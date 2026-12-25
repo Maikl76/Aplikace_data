@@ -1,4 +1,4 @@
-"""Jeden sportovec má v jeden den jeden testovací den."""
+"""Jeden klient má v jeden den jeden testovací den."""
 
 from datetime import date
 

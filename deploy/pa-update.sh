@@ -10,7 +10,7 @@
 #
 #     bash deploy/pa-update.sh --nova-data
 #
-# POZOR: smaže VŠECHNA data ukázky (účty, zprávy, sportovce, články,
+# POZOR: smaže VŠECHNA data ukázky (účty, zprávy, klienty, články,
 # objednávky…) a vygeneruje nová ukázková. Zeptá se a chce opsat SMAZAT.
 # Předtím se udělá záloha, takže to jde vrátit.
 #
@@ -52,7 +52,7 @@ main() {
             exit 1
         fi
         echo
-        echo "POZOR: --nova-data SMAŽE VŠECHNA data ukázky – účty, zprávy, sportovce,"
+        echo "POZOR: --nova-data SMAŽE VŠECHNA data ukázky – účty, zprávy, klienty,"
         echo "měření, články, objednávky, všechno, co jste tu zadali – a vygeneruje nová."
         echo "Pro běžnou aktualizaci spusťte skript BEZ --nova-data; data zůstanou."
         echo "Před smazáním se udělá záloha do $BACKUPS (vrátit: --obnovit)."
@@ -153,11 +153,11 @@ main() {
         "$PY" manage.py nacist_ukazky_zprav
         # Ukázkový přístroj DEXA pro průvodce „Nový přístroj“.
         "$PY" manage.py ukazkovy_pristroj
-        # Účty portálu (sportovec, rodic, trener), pokud chybí – existující nechá být.
+        # Účty portálu (klient, rodic, trener), pokud chybí – existující nechá být.
         "$PY" manage.py ukazkove_ucty
-        # Ukázkové genetické vzorky (fiktivní genotypy) prvním třem dospělým sportovcům – jen při DEMO_MODE.
+        # Ukázkové genetické vzorky (fiktivní genotypy) prvním třem dospělým klientům – jen při DEMO_MODE.
         "$PY" manage.py ukazkova_genetika
-        # Ukázkové výchozí měření a ranní dotazník (fiktivní odpovědi) prvním sportovcům – jen při DEMO_MODE.
+        # Ukázkové výchozí měření a ranní dotazník (fiktivní odpovědi) prvním klientům – jen při DEMO_MODE.
         "$PY" manage.py ukazkova_pripravenost
     fi
     "$PY" manage.py collectstatic --noinput --verbosity 0

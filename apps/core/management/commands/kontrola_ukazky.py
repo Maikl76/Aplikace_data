@@ -59,7 +59,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(
                 f"Účty bez pracoviště – v aplikaci neuvidí nic: {', '.join(missing)}. "
                 f"V administraci u nich vyberte organizaci."))
-        self.stdout.write(f"Obsah: sportovci {Subject.objects.count()}, sporty "
+        self.stdout.write(f"Obsah: klienti {Subject.objects.count()}, sporty "
                           f"{Sport.objects.count()}, zprávy {Report.objects.count()}, účty "
                           f"{User.objects.filter(is_active=True).count()}.")
 

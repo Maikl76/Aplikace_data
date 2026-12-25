@@ -19,7 +19,7 @@
     </div>
   </div>
   <div class="flex flex-wrap gap-2">
-    {% if pristup.measure %}<a href="{% url 'session_create' %}?sportovec={{ subject.pk }}" class="btn btn-primary">{% icon "plus" %}Nové měření</a>{% endif %}
+    {% if pristup.measure %}<a href="{% url 'session_create' %}?klient={{ subject.pk }}" class="btn btn-primary">{% icon "plus" %}Nové měření</a>{% endif %}
     {% if pristup.measure and repeat_session %}
       <form method="post" action="{% url 'session_repeat' repeat_session.pk %}">
         {% csrf_token %}
@@ -35,7 +35,7 @@
     {% endif %}
     <a href="{% url 'subject_qr' subject.pk %}" class="btn" title="QR karta – naskenováním otevřete dnešní testování">{% icon "qr" %}</a>
     {% if user.sees_identity or user.is_superuser %}
-      <a href="{% url 'subject_edit' subject.pk %}" class="btn" title="Upravit údaje sportovce (jméno, datum narození, sport, souhlasy)">{% icon "edit" %}</a>
+      <a href="{% url 'subject_edit' subject.pk %}" class="btn" title="Upravit údaje klienta (jméno, datum narození, sport, souhlasy)">{% icon "edit" %}</a>
     {% endif %}
   </div>
 </div>
@@ -103,7 +103,7 @@
   </div>
 {% elif not ma_strany and sessions %}
   <div class="card px-4 py-3 mb-8 text-sm text-2">
-    Tento sportovec nemá měření rozlišená na levou a pravou stranu — asymetrii
+    Tento klient nemá měření rozlišená na levou a pravou stranu — asymetrii
     spočítat nelze. Data z původní aplikace stranu nenesla; nová měření už ano.
   </div>
 {% endif %}
@@ -120,7 +120,7 @@
         {% with b=plan.badge %}{% if b.1 %}<span class="badge {{ b.0 }}">{{ b.1 }}</span>{% endif %}{% endwith %}
         <span class="flex-1 min-w-0 text-2">{{ plan.text }}</span>
         {% if may_edit and plan.due and plan.status != "planned" and plan.status != "booked" %}
-          <form method="post" action="{% url 'subject_retest' subject.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="akce" value="pripomenout"><button class="btn btn-sm" title="E‑mail na uložený kontakt sportovce a účty zástupců">Připomenout e‑mailem</button></form>
+          <form method="post" action="{% url 'subject_retest' subject.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="akce" value="pripomenout"><button class="btn btn-sm" title="E‑mail na uložený kontakt klienta a účty zástupců">Připomenout e‑mailem</button></form>
         {% endif %}
       </div>
       {% if may_edit %}
@@ -189,13 +189,13 @@
     <div class="px-4 pb-4 text-sm space-y-3">
       {% if accounts %}
         <div>
-          <span class="text-muted">Účet sportovce:</span>
-          {% if accounts.athlete %}<span class="badge badge-good">{{ accounts.athlete.get_username }}</span>{% if may_edit %}<form method="post" action="{% url 'subject_account_remove' subject.pk %}" class="inline" onsubmit="return confirm('Odpojit účet sportovce? Účet bez sportovce se vypne.')">{% csrf_token %}<input type="hidden" name="druh" value="athlete"><input type="hidden" name="uzivatel" value="{{ accounts.athlete.pk }}"><button class="text-xs link ml-1" title="Odpojit účet od sportovce">odebrat</button></form>{% endif %}{% else %}<span class="text-muted">žádný</span>{% endif %}
-          {% for g in accounts.guardians %}<span class="badge" title="zákonný zástupce">zástupce {{ g.get_username }}</span>{% if may_edit %}<form method="post" action="{% url 'subject_account_remove' subject.pk %}" class="inline" onsubmit="return confirm('Odebrat zákonného zástupce? Účet bez sportovce se vypne.')">{% csrf_token %}<input type="hidden" name="druh" value="guardian"><input type="hidden" name="uzivatel" value="{{ g.pk }}"><button class="text-xs link ml-1" title="Odebrat zástupce (např. po dosažení plnoletosti)">odebrat</button></form>{% endif %}{% endfor %}
+          <span class="text-muted">Účet klienta:</span>
+          {% if accounts.athlete %}<span class="badge badge-good">{{ accounts.athlete.get_username }}</span>{% if may_edit %}<form method="post" action="{% url 'subject_account_remove' subject.pk %}" class="inline" onsubmit="return confirm('Odpojit účet klienta? Účet bez klienta se vypne.')">{% csrf_token %}<input type="hidden" name="druh" value="athlete"><input type="hidden" name="uzivatel" value="{{ accounts.athlete.pk }}"><button class="text-xs link ml-1" title="Odpojit účet od klienta">odebrat</button></form>{% endif %}{% else %}<span class="text-muted">žádný</span>{% endif %}
+          {% for g in accounts.guardians %}<span class="badge" title="zákonný zástupce">zástupce {{ g.get_username }}</span>{% if may_edit %}<form method="post" action="{% url 'subject_account_remove' subject.pk %}" class="inline" onsubmit="return confirm('Odebrat zákonného zástupce? Účet bez klienta se vypne.')">{% csrf_token %}<input type="hidden" name="druh" value="guardian"><input type="hidden" name="uzivatel" value="{{ g.pk }}"><button class="text-xs link ml-1" title="Odebrat zástupce (např. po dosažení plnoletosti)">odebrat</button></form>{% endif %}{% endfor %}
           {% for i in accounts.invitations %}<a class="badge badge-warn" href="{% url 'subject_invitation' subject.pk i.pk %}" title="nepoužitá pozvánka">pozvánka · {{ i.get_kind_display }}</a>{% endfor %}
         </div>
         <form method="post" action="{% url 'subject_invite' subject.pk %}" class="flex flex-wrap gap-2">{% csrf_token %}
-          <button name="druh" value="athlete" class="btn btn-sm">{% icon "qr" %}Pozvánka pro sportovce</button>
+          <button name="druh" value="athlete" class="btn btn-sm">{% icon "qr" %}Pozvánka pro klienta</button>
           <button name="druh" value="guardian" class="btn btn-sm">{% icon "qr" %}Pozvánka pro zákonného zástupce</button>
         </form>
       {% endif %}
@@ -208,10 +208,10 @@
       {% if accounts and coaches %}
         <form method="post" action="{% url 'subject_sharing' subject.pk %}" class="flex flex-wrap items-center gap-2">{% csrf_token %}
           <select name="trener" class="input w-auto text-sm py-1.5">{% for c in coaches %}<option value="{{ c.pk }}">{{ c.trener }}</option>{% endfor %}</select>
-          <button class="btn btn-sm" title="Sdílení začne platit, až ho sportovec (nebo zástupce) potvrdí ve svém účtu">Požádat o sdílení</button>
+          <button class="btn btn-sm" title="Sdílení začne platit, až ho klient (nebo zástupce) potvrdí ve svém účtu">Požádat o sdílení</button>
         </form>
       {% endif %}
-      <p class="text-xs text-muted">Sdílení potvrzuje sportovec nebo zákonný zástupce ve svém účtu; trenér pak vidí jen jeho výsledky, trendy a zprávy pro trenéra.</p>
+      <p class="text-xs text-muted">Sdílení potvrzuje klient nebo zákonný zástupce ve svém účtu; trenér pak vidí jen jeho výsledky, trendy a zprávy pro trenéra.</p>
     </div>
   </section>
 
@@ -229,7 +229,7 @@
           <p class="text-xs text-2 mt-1">{{ g.text }}{% if g.goal.note %} <span class="text-muted">· {{ g.goal.note }}</span>{% endif %}</p>
         </li>
       {% empty %}
-        <li class="px-4 py-5 text-sm text-muted border-t" style="border-color: var(--border)">Žádný cíl. Cílovou hodnotu klíčového ukazatele domluvenou s trenérem uvidí sportovec i trenér v portálu a zpráva napíše, kolik zbývá.</li>
+        <li class="px-4 py-5 text-sm text-muted border-t" style="border-color: var(--border)">Žádný cíl. Cílovou hodnotu klíčového ukazatele domluvenou s trenérem uvidí klient i trenér v portálu a zpráva napíše, kolik zbývá.</li>
       {% endfor %}
     </ul>
     {% if may_edit and goal_metrics %}
@@ -296,7 +296,7 @@
             <label class="text-xs">Od<input type="date" name="od" value="{{ period_from|date:'Y-m-d' }}" class="input text-sm py-1 mt-0.5" style="width: 11rem" required></label>
             <label class="text-xs">Do<input type="date" name="do" value="{{ period_to|date:'Y-m-d' }}" class="input text-sm py-1 mt-0.5" style="width: 11rem" required></label>
           </div>
-          <label class="text-xs">Pro koho<select name="pro" class="input text-sm py-1 mt-0.5"><option value="sportovec">pro sportovce</option><option value="trener" selected>pro trenéra</option><option value="lekar">pro lékaře</option></select></label>
+          <label class="text-xs">Pro koho<select name="pro" class="input text-sm py-1 mt-0.5"><option value="sportovec">pro klienta</option><option value="trener" selected>pro trenéra</option><option value="lekar">pro lékaře</option></select></label>
           <div><button class="btn btn-sm btn-primary">Vytvořit koncept</button></div>
           <p class="text-xs text-muted">Víc testovacích dnů v jedné zprávě: první a poslední hodnota, nejlepší v období, hodnoty po měřeních, grafy, cíle a plnění doporučení. Nic se nevydává.</p>
         </form>

@@ -55,7 +55,7 @@
     <section class="card p-4 mt-4" id="rpe"{% if rpe_value is None %} style="border-color: var(--accent)"{% endif %}>
       <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <h2 class="card-title">RPE po testu <span class="text-muted font-normal text-sm">– {{ rpe_question.text|lower }}</span></h2>
-        <span class="text-sm {% if rpe_value is None %}font-medium{% else %}text-muted{% endif %}" style="{% if rpe_value is None %}color: var(--accent-strong){% endif %}">{% if rpe_value is None %}Zeptejte se, než sportovec odejde od přístroje.{% else %}Zapsáno: {{ rpe_value }}.{% endif %}</span>
+        <span class="text-sm {% if rpe_value is None %}font-medium{% else %}text-muted{% endif %}" style="{% if rpe_value is None %}color: var(--accent-strong){% endif %}">{% if rpe_value is None %}Zeptejte se, než klient odejde od přístroje.{% else %}Zapsáno: {{ rpe_value }}.{% endif %}</span>
       </div>
       <div class="rpe-skala">
         {% for value, label in rpe_question.points %}

@@ -6,7 +6,7 @@
   <div>
     <div class="eyebrow">Týmová zpráva pro trenéra · {{ report.get_status_display }}</div>
     <h1 class="text-2xl font-semibold">{{ report.report_number }} – {{ report.group_label }}</h1>
-    <p class="text-sm text-2 mt-1">Trenér {{ coach_name }} · období {{ report.period_text }} · výsledky sdílí {{ data.sportovcu }} sportovců, měření v období má {{ data.mereno }}</p>
+    <p class="text-sm text-2 mt-1">Trenér {{ coach_name }} · období {{ report.period_text }} · výsledky sdílí {{ data.sportovcu }} klientů, měření v období má {{ data.mereno }}</p>
   </div>
   <div class="flex flex-wrap gap-2">
     <a href="{% url 'team' %}{% if report.battery %}?baterie={{ report.battery.pk }}{% endif %}" class="btn">Týmový přehled</a>
@@ -39,11 +39,11 @@
       </section>
     {% endif %}
     <section class="card p-4">
-      <h2 class="card-title mb-2">Sportovci ve zprávě</h2>
+      <h2 class="card-title mb-2">Klienti ve zprávě</h2>
       <ul class="text-sm grid sm:grid-cols-2 gap-x-4 gap-y-1">
         {% for r in data.radky %}<li>{{ r|jmeno:jmena }}{% if not r.v_obdobi %} <span class="text-muted">– v období neměřeno</span>{% endif %}</li>{% endfor %}
       </ul>
-      <p class="text-xs text-muted mt-2">Jen sportovci skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, do vydání z konceptu vypadne; vydanou zprávu pak trenér už neotevře. Jména vidí trenér u svých sdílených sportovců, v laboratoři podle oprávnění – zpráva ukládá jen kódy.</p>
+      <p class="text-xs text-muted mt-2">Jen klienti skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, do vydání z konceptu vypadne; vydanou zprávu pak trenér už neotevře. Jména vidí trenér u svých sdílených klientů, v laboratoři podle oprávnění – zpráva ukládá jen kódy.</p>
     </section>
   </div>
 

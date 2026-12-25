@@ -1,5 +1,5 @@
 """
-Nové bloky zprávy: 3 hlavní zprávy, profil sportovce, vlastní graf, připravenost
+Nové bloky zprávy: 3 hlavní zprávy, profil klienta, vlastní graf, připravenost
 a dotazníky, postavení ve skupině, kvalita měření, akční plán, jak testy
 probíhají, živá verze (QR), vlastní text – a fakta pro model jen z bloků, které
 ve zprávě jsou (kontrola čísel pak nepustí do textu skrytou část).
@@ -123,7 +123,7 @@ def test_profil_sportovce_v_percentilech_normy(lab):
     cmj = next(a for a in block["data"]["axes"] if a["label"].startswith("Výška"))
     assert cmj["position"].startswith("≈ P") and 80 < cmj["raw"] < 90     # z ≈ +1,05
     html = services.render_html(report)
-    assert "Profil sportovce</h2>" in html and "<polygon" in html and "vně = lepší" in html
+    assert "Profil klienta</h2>" in html and "<polygon" in html and "vně = lepší" in html
 
 
 def test_vlastni_graf_vyvoj_dva_a_sloupce(lab):
@@ -139,7 +139,7 @@ def test_vlastni_graf_vyvoj_dva_a_sloupce(lab):
     assert "1. Výskok</h2>" in html and "2. Síla a výskok</h2>" in html
     assert "3. Sloupce</h2>" in html and "Popisek metodika." in html
     assert "Každý bod je jeden testovací den" in html
-    # skladatel nabídne ukazatele, které má sportovec změřené
+    # skladatel nabídne ukazatele, které má klient změřené
     client = Client()
     client.force_login(lab["user"])
     page = client.get(reverse("report_compose", args=[report.pk])).content.decode()
@@ -292,6 +292,6 @@ def test_profil_s_mene_nez_tremi_ukazateli_jako_pruhy_s_vlastni_vysvetlivkou(lab
     block, _ = _block(report, "profil")
     assert len(block["data"]["axes"]) == 1 and not block["data"]["radar"]
     html = services.render_html(report)
-    profil = html.split("Profil sportovce</h2>")[1].split("</figure>")[0]
+    profil = html.split("Profil klienta</h2>")[1].split("</figure>")[0]
     assert "<polygon" not in profil and "Poloha tečky na pruhu" in profil
     assert "vpravo = lepší" in profil and "mezikruží" not in profil

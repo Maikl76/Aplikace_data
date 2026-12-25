@@ -8,7 +8,7 @@ Každý návrh projde kontrolou (povolené řešení, nepřípustné výroky, zn
 k ověření, štítky zdrojů, čísla jen z podkladů); návrh s výhradou nejde
 přijmout jedním klikem, jen upravit. Model nic neschvaluje: návrh přijímá
 člověk, po jednom, a přijetí se zapíše do revizního záznamu („Návrh AI … přijat“).
-Odchází jen obsah karty a literatura – nic o sportovcích.
+Odchází jen obsah karty a literatura – nic o klientech.
 """
 
 import json
@@ -47,7 +47,7 @@ LABELS = {
 }
 
 PROMPT = """Jsi odborný asistent garantů genetických karet laboratoře funkční diagnostiky \
-sportovců. Navrhuješ řešení JEDNOHO úkolu revize karty. Návrh zkontroluje a přijme nebo \
+klientů. Navrhuješ řešení JEDNOHO úkolu revize karty. Návrh zkontroluje a přijme nebo \
 odmítne člověk; ty nic neschvaluješ.
 
 Dostaneš JSON: kartu (texty), zdroje karty (štítky S1… s citací, abstraktem a hlavním \

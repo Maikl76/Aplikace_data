@@ -38,7 +38,7 @@ class UserAdmin(BaseUserAdmin):
             "fields": ("first_name", "last_name", "email",
                        "organization", "role", "is_staff"),
             "description": "Do administrace se dostane jen uživatel "
-                           "s příznakem „Stav týmu“. Trenéři a sportovci "
+                           "s příznakem „Stav týmu“. Trenéři a klienti "
                            "ho mít nemají — ti pracují v samotné aplikaci, "
                            "která hlídá, na čí data vidí.",
         }),

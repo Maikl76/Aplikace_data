@@ -98,7 +98,7 @@ názvu sloupce a jednotky – zkontrolujte je.
 
 Export z přístroje nahrajte v **Importu** jako z VALD – aplikace ho pozná
 podle sloupců sama. Dál je to stejné: kontrola před uložením, párování
-sportovců (i s objednaným termínem), uložení.
+klientů (i s objednaným termínem), uložení.
 
 Jeden řádek exportu = jedno měření jednoho člověka. Víc řádků téhož
 člověka se stejným datem (a časem) jsou pokusy jednoho testu.

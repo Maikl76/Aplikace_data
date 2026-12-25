@@ -13,7 +13,7 @@ metodiky a každá stojí na té předchozí:
 | Je to hodně, nebo málo? | **Postavení** – vlastní data, jinak norma, jinak cílové pásmo z nároku | Interní reference, Normy, Nároky sportu |
 | Je změna skutečná? | **Změna** – MDC (prakticky významná: SWC) | MDC |
 | Má zpráva na něco upozornit? | **Pravidla** – nález a doporučení u hranice | Pravidla |
-| Proč a co s tím? | **Poznatky** – věta z literatury pro sportovce a trenéra | Další nastavení → Poznatky z článků |
+| Proč a co s tím? | **Poznatky** – věta z literatury pro klienta a trenéra | Další nastavení → Poznatky z článků |
 
 Stránka ukáže pro jeden sport, co z toho platí, co čeká na schválení a co
 chybí – a **co to udělá se zprávou**. Nic se tu nevyplňuje navíc: odkazy vedou
@@ -37,19 +37,19 @@ Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
   *Co to znamená pro váš sport*.
 
 Stav buňky: **platí**, **návrh čeká** (na schválení), **jen zčásti** (norma
-nebo MDC jen pro část sportovců – třeba jen ženy), **chybí**, u pravidel
+nebo MDC jen pro část klientů – třeba jen ženy), **chybí**, u pravidel
 **žádné** (nevadí, když literatura hranici neuvádí). U chybějící nebo částečné
 buňky je jedna věta, co to udělá se zprávou.
 
 ### Postavení
 
-Pořadí rozhodování (docs/postaveni.md): **vlastní data** (sportovci pracoviště
-ve stejné skupině, má-li skupina aspoň minimum sportovců), pak **norma**, která
-na sportovce sedí (norma pro sport, jinak obecná), a nakonec **cílové pásmo**
-nároku. Buňka ukáže první oporu, která platí, a „jinak …“ pro sportovce, na
-které nesedí; když platí jen vlastní data nebo norma jen pro část sportovců, je
+Pořadí rozhodování (docs/postaveni.md): **vlastní data** (klienti pracoviště
+ve stejné skupině, má-li skupina aspoň minimum klientů), pak **norma**, která
+na klienta sedí (norma pro sport, jinak obecná), a nakonec **cílové pásmo**
+nároku. Buňka ukáže první oporu, která platí, a „jinak …“ pro klienty, na
+které nesedí; když platí jen vlastní data nebo norma jen pro část klientů, je
 *jen zčásti*. Na vnějším vchodu (z internetu) se vlastní data nepočítají – čtou
-data sportovců.
+data klientů.
 
 ### Změna
 
@@ -77,7 +77,7 @@ Zásady, které platí vždy:
 - AI pravidla s genotypem **nenavrhuje** – souvislost zapíše metodik a schválí
   garant oblasti;
 - část zprávy *Co to znamená pro váš sport* je **bez genetiky**; genetika je
-  jen v kapitole *Souvislosti mezi metodikami* (vidí ji sportovec a lékař se
+  jen v kapitole *Souvislosti mezi metodikami* (vidí ji klient a lékař se
   souhlasem a vydanou genetickou zprávou, trenér jen negenetické) a v genetické
   zprávě.
 
@@ -113,13 +113,13 @@ přibude nebo se změní článek; normu a MDC jde hned zkusit i u ukazatele
 (*Navrhnout z literatury*). Doplnění nedokončené kvůli restartu aplikace se
 po 30 minutách bez pohybu uzavře jako nedokončené.
 
-Modelu odchází jen katalog a články – nic o sportovcích.
+Modelu odchází jen katalog a články – nic o klientech.
 
 ### Podklady z článků pro MDC a normy
 
 Při *Uložit a zpracovat pomocí AI* vypíše AI z celého textu článku i **čísla
 spolehlivosti měření** (ICC, SEM, MDC, TE, CV, SWC, SD) a **referenční
-hodnoty** (průměr ± SD skupiny sportovců) – vždy s doslovnou větou. Aplikace
+hodnoty** (průměr ± SD skupiny klientů) – vždy s doslovnou větou. Aplikace
 ověří, že věta v textu stojí a čísla v ní; co neprojde, zahodí. Návrh MDC
 a normy z literatury je pak dostane spolu s abstraktem (články s podklady
 první, i článek bez abstraktu). Citovat smí jen abstrakt a doslovné věty
@@ -129,13 +129,13 @@ v `docs/clanky.md`.
 ## Zkouška na hodnotě
 
 Dole na stránce: zadejte ukazatel, hodnotu (a minulou, chcete-li posouzení
-změny) a smyšleného sportovce – jen pohlaví, věk a úroveň. Uvidíte, co by
+změny) a smyšleného klienta – jen pohlaví, věk a úroveň. Uvidíte, co by
 o hodnotě řekla zpráva:
 
 - **postavení** – v pořadí vlastní data (jen v laboratoři), norma, která na
-  takového sportovce sedí (s z-skóre a percentilem), cílové pásmo; zkouška
+  takového klienta sedí (s z-skóre a percentilem), cílové pásmo; zkouška
   napíše, co rozhodlo;
-- **změna** – s MDC a SWC pro takového sportovce, nebo že ji zpráva neposoudí;
+- **změna** – s MDC a SWC pro takového klienta, nebo že ji zpráva neposoudí;
 - **pravidla** – která by dala nález (s textem nálezu a doporučení) a proč
   ostatní ne (hranice nepřekročena, chybí minulá hodnota, chybí MDC, chybí
   norma s SD); platná i navržená;
@@ -144,7 +144,7 @@ o hodnotě řekla zpráva:
   a u rezervy se směrem tréninku ze schválených poznatků.
 
 Počítá se stejnými funkcemi jako zpráva, jen z nastavení metodiky – **žádná
-data sportovců**, takže zkouška funguje i na vnějším vchodu. Pravidla, která
+data klientů**, takže zkouška funguje i na vnějším vchodu. Pravidla, která
 kombinují víc ukazatelů, stranový rozdíl nebo genotyp, se tu nezkouší –
 vyzkoušíte je v Pravidlech (*Vyzkoušet na datech*, jen v laboratoři).
 

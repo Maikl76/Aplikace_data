@@ -290,7 +290,7 @@ def _scenario_rows(card, original, metrics=None):
 
 
 def _variant_used(variant) -> bool:
-    """Má varianta schválenou kartu nebo výsledky sportovců? (zvenku se bere, že ano)"""
+    """Má varianta schválenou kartu nebo výsledky klientů? (zvenku se bere, že ano)"""
     from apps.core import entrance
 
     return (variant.cards.filter(status=GeneCard.Status.APPROVED).exists()

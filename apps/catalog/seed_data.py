@@ -342,7 +342,7 @@ LEGACY_META_COLUMNS = ["Identifikace", "Vek", "DatumMereni", "Pohlavi", "Sport"]
 # Pozor: prahy níže jsou ILUSTRATIVNÍ, aby bylo na čem ukázat, jak pravidla
 # fungují. NEJSOU to ověřené klinické hodnoty a nemají u sebe citace.
 #
-# Před použitím na reálných sportovcích je potřeba u každého pravidla:
+# Před použitím na reálných klientech je potřeba u každého pravidla:
 #   1. ověřit práh v literatuře nebo z vlastních dat,
 #   2. připojit citace (rules.RuleArticle),
 #   3. rozhodnout, pro který sport a populaci platí.
@@ -499,7 +499,7 @@ IMPORT_PROFILES = [
 # Doplňkové vlastnosti metrik. Zakládají se jen tam, kde zatím nic není –
 # úpravy v administraci se nepřepisují.
 #
-# ods: role v systému Outcome–Driver–Strategy (co sportovec dokázal / co to
+# ods: role v systému Outcome–Driver–Strategy (co klient dokázal / co to
 #      pohání / jak pohyb provedl).
 # cv:  orientační horní mez rozptylu pokusů téhož dne (variační koeficient
 #      v %). Vyšší rozptyl = pokus stojí za zopakování. Hodnoty jsou
@@ -541,7 +541,7 @@ METRIC_EXTRAS = {
 }
 
 
-# Dotazníky, které vyplňuje sportovec: RPE po testu a ranní připravenost
+# Dotazníky, které vyplňuje klient: RPE po testu a ranní připravenost
 # k testovacímu dni (semafor). Další se přidají v Nastavení → Dotazníky.
 # U otázky může být „signal“ (operátor, práh, slovy) – odpověď za prahem
 # je jeden signál semaforu připravenosti.
@@ -649,7 +649,7 @@ DSI_RULES = [
         "severity": "low",
         "finding_template": (
             "Dynamic Strength Index {value_txt} je pod orientační hranicí {threshold_txt}: "
-            "sportovec v dynamickém pohybu využije jen menší část své maximální síly."
+            "klient v dynamickém pohybu využije jen menší část své maximální síly."
         ),
         "recommendation_template": (
             "Zvážit důraz na balistický a rychlostně-silový trénink (skoky, odhody, "
@@ -665,11 +665,11 @@ DSI_RULES = [
         "severity": "low",
         "finding_template": (
             "Dynamic Strength Index {value_txt} je nad orientační hranicí {threshold_txt}: "
-            "sportovec v dynamickém pohybu využívá velkou část své maximální síly."
+            "klient v dynamickém pohybu využívá velkou část své maximální síly."
         ),
         "recommendation_template": (
             "Zvážit důraz na rozvoj maximální síly (těžký silový trénink); v dynamickém "
-            "projevu je sportovec vůči své maximální síle dobře využitý."
+            "projevu je klient vůči své maximální síle dobře využitý."
         ),
         "articles": ["10.3390/sports5040072", "10.3390/sports6040176"],
     },

@@ -43,7 +43,7 @@ class ConsentInline(admin.TabularInline):
 
 
 class ExternalIdInline(admin.TabularInline):
-    """Jak sportovce znají přístroje – import ho podle toho pozná."""
+    """Jak klienta znají přístroje – import ho podle toho pozná."""
 
     model = SubjectExternalId
     extra = 0
@@ -60,7 +60,7 @@ class SubjectAdmin(admin.ModelAdmin):
     actions = ["deaktivovat", "aktivovat"]
 
     def add_view(self, request, form_url="", extra_context=None):
-        """Nový sportovec se jménem a datem narození se zakládá v aplikaci."""
+        """Nový klient se jménem a datem narození se zakládá v aplikaci."""
         return redirect("subject_new")
 
     @admin.display(description="testovacích dnů")
@@ -70,17 +70,17 @@ class SubjectAdmin(admin.ModelAdmin):
     @admin.action(description="Deaktivovat (skryje ze seznamů, data zůstanou)")
     def deaktivovat(self, request, queryset):
         pocet = queryset.update(is_active=False)
-        self.message_user(request, f"Deaktivováno {pocet} sportovců. "
+        self.message_user(request, f"Deaktivováno {pocet} klientů. "
                                    f"Naměřená data zůstala zachovaná.")
 
     @admin.action(description="Aktivovat")
     def aktivovat(self, request, queryset):
         pocet = queryset.update(is_active=True)
-        self.message_user(request, f"Aktivováno {pocet} sportovců.")
+        self.message_user(request, f"Aktivováno {pocet} klientů.")
 
     def delete_model(self, request, obj):
         """
-        Sportovce s naměřenými daty databáze smazat nedovolí – vazby jsou
+        Klienta s naměřenými daty databáze smazat nedovolí – vazby jsou
         chráněné, aby se longitudinální data neztratila omylem. Místo
         nesrozumitelné chyby to řekneme srozumitelně.
         """
@@ -89,10 +89,10 @@ class SubjectAdmin(admin.ModelAdmin):
         except ProtectedError:
             self.message_user(
                 request,
-                f"Sportovce {obj.code} nelze smazat – má {obj.sessions.count()} "
+                f"Klienta {obj.code} nelze smazat – má {obj.sessions.count()} "
                 f"testovacích dnů s naměřenými daty. Použijte „Deaktivovat“. "
                 f"Pokud jde o výmaz podle GDPR, smažte jeho identitu "
-                f"(Identity sportovců); měření pak zůstanou anonymní.",
+                f"(Identity klientů); měření pak zůstanou anonymní.",
                 level=messages.ERROR,
             )
 
@@ -105,7 +105,7 @@ class SubjectAdmin(admin.ModelAdmin):
             except ProtectedError:
                 blokovano.append(obj.code)
         if smazano:
-            self.message_user(request, f"Smazáno {smazano} sportovců bez měření.")
+            self.message_user(request, f"Smazáno {smazano} klientů bez měření.")
         if blokovano:
             self.message_user(
                 request,
@@ -147,7 +147,7 @@ class SubjectIdentityAdmin(admin.ModelAdmin):
 
 @admin.register(Sharing)
 class SharingAdmin(admin.ModelAdmin):
-    """Sdílení potvrzuje sportovec v účtu – tady jen přehled a nouzové odvolání."""
+    """Sdílení potvrzuje klient v účtu – tady jen přehled a nouzové odvolání."""
 
     list_display = ("subject", "coach", "status", "decided_at")
     list_filter = ("status",)

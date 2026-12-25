@@ -1,8 +1,8 @@
 """
-Portál sportovce a zákonného zástupce: vlastní výsledky, zprávy pro
-sportovce, dotazníky, souhlasy a sdílení s trenérem, kdo se na data díval.
+Portál klienta a zákonného zástupce: vlastní výsledky, zprávy pro
+klienta, dotazníky, souhlasy a sdílení s trenérem, kdo se na data díval.
 
-Sportovec je subjektem údajů – má nárok na všechno o sobě, včetně toho,
+Klient je subjektem údajů – má nárok na všechno o sobě, včetně toho,
 kdo si jeho data zobrazil. Laboratoř tu nic nezadává; portál jen čte
 a mění souhlasy.
 """
@@ -86,7 +86,7 @@ def consents_home(request):
 
 
 def _tests_text(sessions) -> list:
-    """Testy, které sportovec absolvoval a mají popis pro klienta (Jak testy probíhají)."""
+    """Testy, které klient absolvoval a mají popis pro klienta (Jak testy probíhají)."""
     protocols = {run.protocol.pk: run.protocol for s in sessions for run in s.protocol_runs.all()}
     return sorted((p for p in protocols.values() if p.athlete_text), key=lambda p: p.name)
 
@@ -293,7 +293,7 @@ def _consent_action(request, subject):
 
 @athlete_required
 def genetics_questionnaire(request, pk):
-    """Celý dotazník genetiky je nepovinný; vyplňuje ho sportovec sám, jen s platným souhlasem."""
+    """Celý dotazník genetiky je nepovinný; vyplňuje ho klient sám, jen s platným souhlasem."""
     from apps.genetics import clients as genetic_clients
     from apps.genetics import seed
     from apps.genetics import services as genetics
@@ -344,12 +344,12 @@ def _genetics_goal(request, subject):
 
 
 def _genetics_consent(request, subject, action):
-    """Souhlas s genetikou dává a odvolává sportovec sám – jen dospělý."""
+    """Souhlas s genetikou dává a odvolává klient sám – jen dospělý."""
     from apps.genetics import services as genetics
 
     try:
         if action == "genetika_udelit":
-            genetics.grant_consent(subject, by=request.user, note="uděleno v účtu sportovce")
+            genetics.grant_consent(subject, by=request.user, note="uděleno v účtu klienta")
             messages.success(request, "Souhlas s genetickými daty je udělený. Kdykoli ho tady "
                                       "můžete odvolat, uložené výsledky se pak smažou.")
         else:
@@ -407,7 +407,7 @@ def _coach_subject(request, pk):
 
 @coach_required
 def coach_home(request):
-    """Moji sportovci: jen ti, kdo sdílení potvrdili. Žádost o další podle kódu."""
+    """Moji klienti: jen ti, kdo sdílení potvrdili. Žádost o další podle kódu."""
     from apps.analytics.team import columns_for, team_table
     from apps.measurements.planning import battery_for
 
@@ -428,7 +428,7 @@ def coach_home(request):
     pending = (Sharing.objects.filter(coach=request.user, status=Sharing.Status.REQUESTED)
                .select_related("subject").order_by("-created_at"))
 
-    # Týmový přehled po bateriích: sportovci téhož sportu vedle sebe.
+    # Týmový přehled po bateriích: klienti téhož sportu vedle sebe.
     tables = []
     by_battery = {}
     for s in rows:
@@ -466,16 +466,16 @@ def _coach_request(request):
     subject = Subject.objects.filter(organization=request.user.organization, code=code,
                                      is_active=True).first()
     if subject is None:
-        messages.error(request, f"Sportovec s kódem „{code}“ tu není. Kód má na své QR kartě "
+        messages.error(request, f"Klient s kódem „{code}“ tu není. Kód má na své QR kartě "
                                 "a ve svém účtu.")
         return
     sharing = accounts.request_sharing(subject, request.user, by=request.user)
     record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code,
            sdileni="zadost-trener")
     if sharing.status == Sharing.Status.ACTIVE:
-        messages.info(request, f"Sportovec {code} s vámi výsledky už sdílí.")
+        messages.info(request, f"Klient {code} s vámi výsledky už sdílí.")
     else:
-        messages.success(request, f"Žádost odeslána. Sportovec {code} ji uvidí ve svém účtu; "
+        messages.success(request, f"Žádost odeslána. Klient {code} ji uvidí ve svém účtu; "
                                   "výsledky uvidíte, až ji potvrdí.")
 
 
@@ -550,7 +550,7 @@ def coach_report_pdf(request, pk, report_pk):
 def register(request, token):
     """
     Založení účtu z pozvánky (odkaz nebo QR od laboratoře). Přihlášený
-    účet sportovce pozvánku jen přijme – rodič tak přidá druhé dítě.
+    účet klienta pozvánku jen přijme – rodič tak přidá druhé dítě.
     """
     invitation = accounts.valid_invitation(token)
     if invitation is None:
@@ -558,7 +558,7 @@ def register(request, token):
 
     if request.user.is_authenticated:
         if request.user.role != Role.ATHLETE:
-            messages.warning(request, "Pozvánka je pro účet sportovce. Odhlaste se "
+            messages.warning(request, "Pozvánka je pro účet klienta. Odhlaste se "
                                       "z pracovního účtu a otevřete ji znovu.")
             return redirect("dashboard")
         if request.method == "POST" and request.POST.get("akce") == "prijmout":
@@ -567,7 +567,7 @@ def register(request, token):
             except accounts.AccountError as exc:
                 messages.error(request, str(exc))
                 return redirect("portal_home")
-            messages.success(request, f"Sportovec {subject.code} je připojený k vašemu účtu.")
+            messages.success(request, f"Klient {subject.code} je připojený k vašemu účtu.")
             return redirect("portal_subject", pk=subject.pk)
         return render(request, "portal/register.html", {"invitation": invitation,
                                                         "attach": True})
@@ -602,7 +602,7 @@ LINK_REQUESTS_PER_HOUR = 5
 
 def email_link_request(request):
     """
-    Druhá cesta k účtu: sportovec nebo rodič zadá e‑mail. Má‑li účet, dostane
+    Druhá cesta k účtu: klient nebo rodič zadá e‑mail. Má‑li účet, dostane
     odkaz pro přihlášení; má‑li laboratoř jen jeho kontakt, dostane pozvánku.
     Odpověď je vždy stejná, aby nešlo zkoušet, které adresy laboratoř zná.
     """

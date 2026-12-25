@@ -46,7 +46,7 @@ class Group:
     """Testovací dny jedné skupiny (baterie) v jednom dni."""
 
     day: date
-    battery: object = None          # TestBattery, nebo None u sportovce bez baterie
+    battery: object = None          # TestBattery, nebo None u klienta bez baterie
     sessions: list = field(default_factory=list)
     names: list = field(default_factory=list)
 
@@ -80,7 +80,7 @@ class Group:
 
 
 def _batteries(subjects) -> dict:
-    """Baterie podle (sport, kategorie) jedním dotazem – stejný výběr jako u sportovce."""
+    """Baterie podle (sport, kategorie) jedním dotazem – stejný výběr jako u klienta."""
     from apps.catalog.models import TestBattery
 
     sports = {s.sport_id for s in subjects if s.sport_id}

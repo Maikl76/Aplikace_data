@@ -5,7 +5,7 @@
 <div class="mb-5">
   <a href="{% url 'questionnaires_settings' %}" class="text-sm link">← Dotazníky</a>
   <h1 class="text-2xl font-semibold mt-1">{% if questionnaire %}Dotazník: {{ questionnaire.name }}{% else %}Nový dotazník{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">{% if questionnaire %}Tři části: dotazník, otázky v pořadí, náhled. Nabízí se {{ used }}.{% if responses %} Má {{ responses }} vyplnění.{% endif %}{% else %}Nejdřív název a pokyn pro sportovce; otázky přidáte hned potom, jednu po druhé. Vlastní dotazník se nabídne v každém testovacím dni pod Další dotazníky.{% endif %}</p>
+  <p class="text-sm text-muted mt-1 max-w-2xl">{% if questionnaire %}Tři části: dotazník, otázky v pořadí, náhled. Nabízí se {{ used }}.{% if responses %} Má {{ responses }} vyplnění.{% endif %}{% else %}Nejdřív název a pokyn pro klienta; otázky přidáte hned potom, jednu po druhé. Vlastní dotazník se nabídne v každém testovacím dni pod Další dotazníky.{% endif %}</p>
 </div>
 
 <form method="post" class="space-y-5 max-w-4xl pb-6">
@@ -13,7 +13,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">1</span>
-      <div><h2 class="card-title">Dotazník</h2><p class="text-sm text-muted">Název vidí sportovec v nadpisu, pokyn pod ním. Vypnutý dotazník se nikde nenabízí, odpovědi zůstávají.</p></div>
+      <div><h2 class="card-title">Dotazník</h2><p class="text-sm text-muted">Název vidí klient v nadpisu, pokyn pod ním. Vypnutý dotazník se nikde nenabízí, odpovědi zůstávají.</p></div>
     </div>
     <div class="grid sm:grid-cols-2 gap-4">
       <label class="block"><span class="text-sm font-medium">Název</span>
@@ -21,7 +21,7 @@
       <label class="block"><span class="text-sm font-medium">Kód</span>
         {% if questionnaire %}<input value="{{ data.code }}" readonly class="input mt-1" style="background: var(--surface-2)"><span class="text-xs text-muted">Kód se u uloženého dotazníku nemění – odkazují na něj odpovědi.</span>
         {% else %}<input name="code" value="{{ data.code }}" maxlength="64" class="input mt-1" placeholder="prázdné = odvodí se z názvu">{% endif %}</label>
-      <label class="block sm:col-span-2"><span class="text-sm font-medium">Pokyn pro sportovce</span> <span class="text-xs text-muted">– nepovinné</span>
+      <label class="block sm:col-span-2"><span class="text-sm font-medium">Pokyn pro klienta</span> <span class="text-xs text-muted">– nepovinné</span>
         <textarea name="description" rows="2" maxlength="2000" class="input mt-1" placeholder="např. Odpovídejte podle posledních 7 dnů.">{{ data.description }}</textarea></label>
     </div>
     <label class="flex items-start gap-2 mt-4 text-sm"><input type="checkbox" name="is_active" class="mt-1" {% if data.is_active %}checked{% endif %}> <span><strong>Aktivní</strong> – dotazník se nabízí k vyplnění.{% if protected %} RPE a dotazník genetiky aplikace potřebuje; vypnutí je schová, ale nesmažou se.{% endif %}</span></label>
@@ -31,7 +31,7 @@
   <section class="card p-5" id="otazky">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Otázky</h2><p class="text-sm text-muted">V pořadí, v jakém je sportovec uvidí; stejný oddíl drží otázky pohromadě. Pořadí změníte číslem a uložíte; znění a druh odpovědi se upravují u otázky.</p></div>
+      <div><h2 class="card-title">Otázky</h2><p class="text-sm text-muted">V pořadí, v jakém je klient uvidí; stejný oddíl drží otázky pohromadě. Pořadí změníte číslem a uložíte; znění a druh odpovědi se upravují u otázky.</p></div>
     </div>
     {% if questions %}
       <table class="table text-sm">
@@ -59,7 +59,7 @@
   <section class="card p-5" id="nahled">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">3</span>
-      <div><h2 class="card-title">Náhled</h2><p class="text-sm text-muted">Tak dotazník uvidí sportovec (bez možnosti odpovídat).</p></div>
+      <div><h2 class="card-title">Náhled</h2><p class="text-sm text-muted">Tak dotazník uvidí klient (bez možnosti odpovídat).</p></div>
     </div>
     <fieldset disabled class="max-w-2xl">
       <h3 class="text-lg font-semibold leading-tight">{{ data.name }}</h3>

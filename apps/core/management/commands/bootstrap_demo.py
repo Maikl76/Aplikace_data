@@ -6,7 +6,7 @@ ještě nikdo není. Díky tomu je nasazení ukázky jedno kliknutí a další
 nasazení už do dat nesahají.
 
 Běží výhradně při zapnutém DEMO_MODE. V ostrém provozu se katalog zakládá
-vědomě příkazem seed_catalog, a vygenerovaní sportovci tam nemají co dělat.
+vědomě příkazem seed_catalog, a vygenerovaní klienti tam nemají co dělat.
 """
 
 from django.conf import settings

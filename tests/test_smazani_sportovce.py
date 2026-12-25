@@ -1,4 +1,4 @@
-"""Deaktivace, smazání a anonymizace (výmaz osobních údajů) sportovce v aplikaci."""
+"""Deaktivace, smazání a anonymizace (výmaz osobních údajů) klienta v aplikaci."""
 
 from datetime import date, datetime
 
@@ -22,23 +22,23 @@ def admin(lab):  # noqa: F811
 
 
 def _new(client, sport, **extra):
-    client.post("/sportovci/novy/", form(sport, **extra))
+    client.post("/klienti/novy/", form(sport, **extra))
     return Subject.objects.order_by("-pk").first()
 
 
 def test_deaktivace_a_seznam(lab):  # noqa: F811
     org, sport, client = lab
     subject = _new(client, sport)
-    response = client.post(f"/sportovci/{subject.pk}/akce/", {"akce": "deaktivovat"})
-    assert response.url == f"/sportovci/{subject.pk}/"
+    response = client.post(f"/klienti/{subject.pk}/akce/", {"akce": "deaktivovat"})
+    assert response.url == f"/klienti/{subject.pk}/"
     subject.refresh_from_db()
     assert not subject.is_active
-    page = client.get("/sportovci/").content.decode()
+    page = client.get("/klienti/").content.decode()
     assert "Nováková" not in page and "i neaktivní (1)" in page
-    page = client.get("/sportovci/?neaktivni=1").content.decode()
+    page = client.get("/klienti/?neaktivni=1").content.decode()
     assert "Nováková" in page and "neaktivní" in page
-    assert "neaktivní" in client.get(f"/sportovci/{subject.pk}/").content.decode()
-    client.post(f"/sportovci/{subject.pk}/akce/", {"akce": "aktivovat"})
+    assert "neaktivní" in client.get(f"/klienti/{subject.pk}/").content.decode()
+    client.post(f"/klienti/{subject.pk}/akce/", {"akce": "aktivovat"})
     subject.refresh_from_db()
     assert subject.is_active
 
@@ -52,19 +52,19 @@ def test_smazat_jen_bez_dat_a_jen_spravce(lab, admin, settings, tmp_path):  # no
     path = consent.document.path
 
     # Laborant smazat nesmí, a tlačítko ani nevidí.
-    assert "Smazat sportovce" not in lab_client.get(f"/sportovci/{subject.pk}/upravit/").content.decode()
-    lab_client.post(f"/sportovci/{subject.pk}/akce/", {"akce": "smazat",
+    assert "Smazat klienta" not in lab_client.get(f"/klienti/{subject.pk}/upravit/").content.decode()
+    lab_client.post(f"/klienti/{subject.pk}/akce/", {"akce": "smazat",
                                                        "potvrzeni": subject.code})
     assert Subject.objects.filter(pk=subject.pk).exists()
 
-    page = admin.get(f"/sportovci/{subject.pk}/upravit/").content.decode()
-    assert "Smazat sportovce" in page and "Anonymizovat" in page
+    page = admin.get(f"/klienti/{subject.pk}/upravit/").content.decode()
+    assert "Smazat klienta" in page and "Anonymizovat" in page
     # Bez opsaného kódu nic.
-    admin.post(f"/sportovci/{subject.pk}/akce/", {"akce": "smazat", "potvrzeni": "x"})
+    admin.post(f"/klienti/{subject.pk}/akce/", {"akce": "smazat", "potvrzeni": "x"})
     assert Subject.objects.filter(pk=subject.pk).exists()
-    response = admin.post(f"/sportovci/{subject.pk}/akce/", {
+    response = admin.post(f"/klienti/{subject.pk}/akce/", {
         "akce": "smazat", "potvrzeni": subject.code.lower()})
-    assert response.url == "/sportovci/"
+    assert response.url == "/klienti/"
     assert not Subject.objects.filter(pk=subject.pk).exists()
     assert not SubjectIdentity.objects.exists() and not Consent.objects.exists()
     import os
@@ -74,9 +74,9 @@ def test_smazat_jen_bez_dat_a_jen_spravce(lab, admin, settings, tmp_path):  # no
     # Se měřením smazat nejde.
     other = _new(lab_client, sport, first_name="Petr", last_name="Dvořák")
     TestSession.objects.create(organization=org, subject=other, date=date(2026, 3, 1))
-    page = admin.get(f"/sportovci/{other.pk}/upravit/").content.decode()
+    page = admin.get(f"/klienti/{other.pk}/upravit/").content.decode()
     assert "Smazat nejde" in page
-    response = admin.post(f"/sportovci/{other.pk}/akce/", {"akce": "smazat",
+    response = admin.post(f"/klienti/{other.pk}/akce/", {"akce": "smazat",
                                                            "potvrzeni": other.code}, follow=True)
     assert "nelze smazat" in response.content.decode()
     assert Subject.objects.filter(pk=other.pk).exists()
@@ -105,7 +105,7 @@ def test_anonymizace_vymaze_osobni_udaje(lab, admin):  # noqa: F811
     StagedMeasurement.objects.create(batch=batch, subject=subject, subject_hint="Nováková Jana",
                                      subject_key="k")
 
-    response = admin.post(f"/sportovci/{subject.pk}/akce/", {"akce": "anonymizovat",
+    response = admin.post(f"/klienti/{subject.pk}/akce/", {"akce": "anonymizovat",
                                                              "potvrzeni": subject.code},
                           follow=True)
     assert "1 původních souborů" in response.content.decode()
@@ -120,6 +120,6 @@ def test_anonymizace_vymaze_osobni_udaje(lab, admin):  # noqa: F811
     assert StagedMeasurement.objects.get().subject_hint == ""
     # Měření zůstalo pod kódem.
     assert TestSession.objects.filter(subject=subject).exists()
-    page = admin.get(f"/sportovci/{subject.pk}/").content.decode()
+    page = admin.get(f"/klienti/{subject.pk}/").content.decode()
     assert "Nováková" not in page and subject.code in page
     assert "údaje vymazány" in admin.get(f"/objednavky/{request.pk}/").content.decode()

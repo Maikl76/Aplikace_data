@@ -2,8 +2,8 @@
 Objednávky: přijetí žádosti, schválení a zamítnutí.
 
 Schválení je místo, kde se objednávka „přenese do aplikace“: najde
-sportovce (nebo ho založí), uloží souhlasy a založí testovací den
-s objednanými testy. Sportovce hledá stejně jako import z VALD – podle
+klienta (nebo ho založí), uloží souhlasy a založí testovací den
+s objednanými testy. Klienta hledá stejně jako import z VALD – podle
 hashe jména a data narození – takže klient, který už u nás byl, dostane
 nové testování ke své staré kartě.
 
@@ -156,7 +156,7 @@ MATCH_ORDER = [
 
 
 def match(participant: Participant, org) -> tuple[Subject | None, str]:
-    """Existující sportovec k účastníkovi. Shoda jen podle jména platí, jen když je jediná."""
+    """Existující klient k účastníkovi. Shoda jen podle jména platí, jen když je jediná."""
     ids = identity_ids(participant.full_name, participant.birth_date)
     for system, label in MATCH_ORDER:
         if not ids.get(system):
@@ -214,7 +214,7 @@ def _session_note(request, participant) -> str:
 
 @transaction.atomic
 def approve(request: BookingRequest, user, *, note: str = "") -> list[Participant]:
-    """Založí sportovce, souhlasy a testovací dny. Vrací účastníky s vazbami."""
+    """Založí klienty, souhlasy a testovací dny. Vrací účastníky s vazbami."""
     if request.status != BookingRequest.Status.NEW:
         raise BookingError("Schválit lze jen novou žádost.")
     org = request.organization
@@ -275,7 +275,7 @@ def reject(request: BookingRequest, user, *, note: str = ""):
 def invitations_for(participants, user) -> list[tuple]:
     """
     Pozvánky k účtu pro účastníky, kteří účet ještě nemají: nezletilému
-    pozvánka pro zákonného zástupce, dospělému pro sportovce. Nevyužitá
+    pozvánka pro zákonného zástupce, dospělému pro klienta. Nevyužitá
     platná pozvánka se použije znovu. Vrací dvojice (účastník, pozvánka).
     """
     from apps.subjects import accounts

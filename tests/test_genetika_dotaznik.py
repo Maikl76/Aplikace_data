@@ -127,13 +127,13 @@ def test_rpe_k_testovacimu_dni_zustava_a_nese_sportovce(org):
 def test_vyplneni_v_laboratori_a_v_portalu(org):
     lab, lab_client = _user(org, Role.LAB, "laborant")
     subject = _adult(org)
-    page = lab_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{subject.pk}/dotaznik/").content.decode()
     assert "Dotazník ke genetickému vyšetření" in page and "netýká se" in page
     assert 'name="q_vykonovy_profil"' in page and 'name="q_slozka"' in page
     # celý dotazník je nepovinný: uloží se i jen zčásti vyplněný
     assert "Celý dotazník je nepovinný" in page and "(nepovinné)" not in page
     data = {"q_hlavni_sport": "tenis", "q_zamereni": "rekreacni"}
-    response = lab_client.post(f"/genetika/sportovec/{subject.pk}/dotaznik/", data)
+    response = lab_client.post(f"/genetika/klient/{subject.pk}/dotaznik/", data)
     assert response.status_code == 302 and QuestionnaireResponse.objects.count() == 1
     assert questionnaires.latest(subject, "genetika").answers.filter(state="answered").count() == 2
     required = [q for q in questionnaires.questionnaire("genetika").questions.all() if q.required]
@@ -150,11 +150,11 @@ def test_vyplneni_v_laboratori_a_v_portalu(org):
         else:
             data[f"q_{q.code}"] = "text"
     data["vyplnil"] = "sportovec"
-    response = lab_client.post(f"/genetika/sportovec/{subject.pk}/dotaznik/", data)
+    response = lab_client.post(f"/genetika/klient/{subject.pk}/dotaznik/", data)
     assert response.status_code == 302
     saved = questionnaires.latest(subject, "genetika")
     assert saved.source == "sportovec" and saved.answers.filter(state="answered").count() == len(required)
-    page = lab_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{subject.pk}/dotaznik/").content.decode()
     assert "Naposledy vyplněno" in page and ">text</textarea>" in page
 
     # V portálu až po souhlasu; formulář je předvyplněný.
@@ -176,9 +176,9 @@ def test_vyplneni_v_laboratori_a_v_portalu(org):
     assert latest.answers_by_code()["hlavni_sport"].text == "běh"
     # Trenér ani výzkumník dotazník genetiky neotevřou.
     coach, coach_client = _user(org, Role.COACH, "trener")
-    assert coach_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").url == "/trener/"
+    assert coach_client.get(f"/genetika/klient/{subject.pk}/dotaznik/").url == "/trener/"
     researcher, r_client = _user(org, Role.RESEARCHER, "vyzkum")
-    assert r_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").status_code == 403
+    assert r_client.get(f"/genetika/klient/{subject.pk}/dotaznik/").status_code == 403
 
 
 def test_scenare_se_napoji_na_otazky_a_shoda_odpovedi(org):
@@ -220,7 +220,7 @@ def test_castecne_vyplneny_dotaznik_se_ulozi_a_predvyplni(org):
     """Co je vyplněné, zůstane a příště se předvyplní (laboratoř i portál); chybějící nevadí."""
     _, lab_client = _user(org, Role.LAB, "laborant")
     subject = _adult(org)
-    url = f"/genetika/sportovec/{subject.pk}/dotaznik/"
+    url = f"/genetika/klient/{subject.pk}/dotaznik/"
     data = {"q_hlavni_sport": "tenis", "q_zamereni": "rekreacni", "q_praxe_let": "12,5",
             "q_stres": "4", "q_kofein_davky__stav": "na", "q_slozka": ["silova"]}
     assert lab_client.post(url, data).status_code == 302
@@ -235,7 +235,7 @@ def test_castecne_vyplneny_dotaznik_se_ulozi_a_predvyplni(org):
     missing = questionnaires.latest(subject, "genetika").answers_by_code()["cil"]
     assert missing.state == "missing"                       # nikdy se nepočítá jako „ne“
 
-    # portál: totéž pro sportovce
+    # portál: totéž pro klienta
     athlete, athlete_client = _user(org, Role.ATHLETE, "jana@example.cz")
     identity = subject.identity
     identity.user = athlete

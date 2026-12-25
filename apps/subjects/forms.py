@@ -25,7 +25,7 @@ class _FocusIterator(ModelChoiceIterator):
 
 
 class FocusChoiceField(forms.ModelChoiceField):
-    """Výběr zaměření sportovce (sport, nebo jiné zaměření)."""
+    """Výběr zaměření klienta (sport, nebo jiné zaměření)."""
 
     iterator = _FocusIterator
 
@@ -43,7 +43,7 @@ class SubjectForm(forms.Form):
     new_sport = forms.CharField(label="nebo nový sport", max_length=100, required=False)
     team = forms.ModelChoiceField(label="Tým", queryset=Team.objects.none(), required=False,
                                   empty_label="— bez týmu —",
-                                  help_text="Skupina sportovců jednoho sportu; týmy zakládá "
+                                  help_text="Skupina klientů jednoho sportu; týmy zakládá "
                                             "správce v Nastavení → Pracoviště a týmy.")
     category = forms.CharField(label="Kategorie", max_length=60, required=False,
                                help_text="Např. dorost. Podle ní se vybírá baterie testů.")
@@ -62,7 +62,7 @@ class SubjectForm(forms.Form):
         initial=[Consent.Scope.TESTING, Consent.Scope.LONGITUDINAL])
     confirm_duplicate = forms.BooleanField(required=False)
 
-    # Šifrovaná identita: vidí a upravuje ji jen účet s oprávněním „Jména sportovců“.
+    # Šifrovaná identita: vidí a upravuje ji jen účet s oprávněním „Jména klientů“.
     IDENTITY_FIELDS = ("first_name", "last_name", "birth_date", "email", "phone",
                        "confirm_duplicate")
 

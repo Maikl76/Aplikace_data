@@ -14,12 +14,12 @@ posuzuje stejně jako změna proti minule – proti MDC ukazatele
 
 Kde se nastaví:
 
-- **u sportovce** – karta sportovce → *Testovací dny* → *Výchozí měření*:
+- **u klienta** – karta klienta → *Testovací dny* → *Výchozí měření*:
   testovací den s hodnotami a popis (např. „začátek studie“); tamtéž se
   zruší. Nebo přímo v testovacím dni tlačítkem *Nastavit tento den jako
   výchozí měření*;
 - **pro celou skupinu** – *Týmový přehled* → *Výchozí měření skupiny*:
-  každý sportovec dostane svůj **první měřený testovací den od zvoleného
+  každý klient dostane svůj **první měřený testovací den od zvoleného
   data**. Ve studii s víc bloky (každý blok jiné týdny) tak každý blok
   dostane svůj začátek. Kdo od data nic naměřeného nemá, zůstane beze změny.
 
@@ -31,7 +31,7 @@ Kde se výchozí měření projeví:
 
 | místo | co ukáže |
 |---|---|
-| dlaždice na kartě sportovce a v portálu | „proti výchozímu −4,5 cm (−11 %) · zhoršení“, u výchozího dne štítek *výchozí měření* |
+| dlaždice na kartě klienta a v portálu | „proti výchozímu −4,5 cm (−11 %) · zhoršení“, u výchozího dne štítek *výchozí měření* |
 | grafy vývoje (karta, portál, zpráva) | od výchozího dne čárkovaná čára a **modré pásmo výchozí ± MDC** – bod v pásmu se od výchozího neliší víc než chyba měření |
 | zpráva, *Vývoj v čase* | sloupec *Proti výchozímu* (změna, %, posouzení) a vysvětlivka |
 | fakta pro jazykový model | `proti_vychozimu_mereni` (datum, popis, hodnota, změna, procento, posouzení) |
@@ -47,7 +47,7 @@ všichni v rozsahu účtu), období a největší odstup měření ve dnech.
 
 Výpočet:
 
-1. Z každého sportovce se vezmou po sobě jdoucí měřené dny v období (nejvýš
+1. Z každého klienta se vezmou po sobě jdoucí měřené dny v období (nejvýš
    tolik dní od sebe, kolik je nastaveno) – každá dvojice je jeden pár.
 2. Páry se seskupí podle pořadí (1. → 2. den, 2. → 3. den …) a od rozdílů
    ve skupině se odečte její průměrná změna. Systematický posun celé skupiny
@@ -96,7 +96,7 @@ testovací den každého, klepnutím na den), a přes pravidla ve zprávě.
 
 Katalog má sdílený dotazník **Ranní připravenost** (`ranni`), který se
 nabízí v každém testovacím dni (*Další dotazníky* → *Vyplnit* nebo QR pro
-telefon sportovce):
+telefon klienta):
 
 | otázka | odpověď | signál |
 |---|---|---|
@@ -144,11 +144,11 @@ ne norma – každé pracoviště je může v Nastavení upravit.
 ## Zkušební provoz
 
 Příkaz `python manage.py ukazkova_pripravenost` (spouští ho sám
-`deploy/pa-update.sh`) v ukázce (DEMO_MODE) nastaví prvním sportovcům se
+`deploy/pa-update.sh`) v ukázce (DEMO_MODE) nastaví prvním klientům se
 třemi a víc měřenými dny výchozí měření na první z nich a k poslednímu dni
 vyplní ranní dotazník **fiktivními** odpověďmi (jeden červeně, jeden
 oranžově, ostatní zeleně). Kdo výchozí měření nebo dotazník už má, zůstane
-beze změny. Mimo ukázku jen pro vyjmenované sportovce (`--kody`).
+beze změny. Mimo ukázku jen pro vyjmenované klienty (`--kody`).
 
 ## Literatura
 

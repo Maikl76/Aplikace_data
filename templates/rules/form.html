@@ -6,7 +6,7 @@
   <a href="{% url 'rules_settings' %}" class="text-sm link">← Pravidla</a>
   {% if back_article %}<a href="{% url 'article_edit' back_article.pk %}#pravidla-poznatky" class="text-sm link ml-3" data-zpet-k-clanku>← Zpět k článku {{ back_article.title|truncatechars:70 }}</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{% if rule %}Pravidlo: {{ rule.name }} <span class="text-muted font-normal text-base">v{{ rule.version }}</span>{% else %}Nové pravidlo{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">Pravidlo napíše do zprávy nález a doporučení, když hodnota sportovce překročí hranici. Stačí věta a odkud hranice je; ostatní je v Dalších možnostech. Nálezy dává jen platné pravidlo – zapněte ho, až si hranicí budete jistí.{% if rule %} Změna podmínky, textů, závažnosti, kontraindikace nebo sportu založí novou verzi – dosavadní zůstane v historii i s nálezy, které vytvořila.{% endif %}</p>
+  <p class="text-sm text-muted mt-1 max-w-2xl">Pravidlo napíše do zprávy nález a doporučení, když hodnota klienta překročí hranici. Stačí věta a odkud hranice je; ostatní je v Dalších možnostech. Nálezy dává jen platné pravidlo – zapněte ho, až si hranicí budete jistí.{% if rule %} Změna podmínky, textů, závažnosti, kontraindikace nebo sportu založí novou verzi – dosavadní zůstane v historii i s nálezy, které vytvořila.{% endif %}</p>
   {% if condition_text %}<p class="text-sm mt-2"><span class="text-muted">Teď zapsáno:</span> {{ condition_text }}{% if rule.window_days %} <span class="text-muted">· hodnoty za posledních {{ rule.window_days }} dní</span>{% endif %}</p>{% endif %}
   {% if methodologies|length > 1 %}<p class="text-sm mt-1"><span class="badge badge-good">napříč metodikami</span> {{ methodologies|join:" + " }} – ve zprávě v kapitole <em>Souvislosti mezi metodikami</em> (co se sešlo, co z toho plyne, další krok, zdroje).</p>{% endif %}
 </div>
@@ -54,7 +54,7 @@
 {% if genetics %}
 <section class="card p-4 mb-5 max-w-4xl" id="genetika">
   <h2 class="card-title">Schválení garanty genetiky {% if genetics.ready %}<span class="badge badge-good">schváleno</span>{% else %}<span class="badge badge-warn">čeká na garanta</span>{% endif %}</h2>
-  <p class="text-sm text-muted mt-1">Pravidlo čte genotyp z vydané genetické zprávy. Nálezy dává, až je <strong>platné</strong> (zapíná metodik) <strong>a</strong> tuto verzi schválí <strong>garant každé dotčené genetické oblasti</strong>. Nová verze pravidla schválení nemá. Souvislost s genetikou uvidí ve zprávě jen sportovec nebo lékař se souhlasem a s vydanou genetickou zprávou, trenér ne.</p>
+  <p class="text-sm text-muted mt-1">Pravidlo čte genotyp z vydané genetické zprávy. Nálezy dává, až je <strong>platné</strong> (zapíná metodik) <strong>a</strong> tuto verzi schválí <strong>garant každé dotčené genetické oblasti</strong>. Nová verze pravidla schválení nemá. Souvislost s genetikou uvidí ve zprávě jen klient nebo lékař se souhlasem a s vydanou genetickou zprávou, trenér ne.</p>
   <ul class="text-sm mt-2 space-y-1">
     {% for d in genetics.domains %}
       <li>{% if d.approval %}{% icon "check" "w-4 h-4 inline" %}{% else %}<span class="text-muted">○</span>{% endif %} <strong>{{ d.domain.name }}</strong> –

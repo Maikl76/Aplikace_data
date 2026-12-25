@@ -2,10 +2,10 @@
 Popisy ukazatelů a testů pro klienta – návrh jazykovým modelem.
 
 Ukazatele mají odborný název a jednotku, ale ne větu pro laika. Model
-navrhne jednu větu „co to znamená“ pro sportovce a jednu pro trenéra
+navrhne jednu větu „co to znamená“ pro klienta a jednu pro trenéra
 (u testu, jak probíhá); laboratoř návrh zkontroluje a uloží – do té doby
 se v portálu ani ve zprávě nic neukazuje. Model nedostává žádná data
-sportovců, jen katalog.
+klientů, jen katalog.
 """
 
 import json
@@ -22,7 +22,7 @@ vyjadřuje a proč na něm záleží.
 - "trener": jedna věta pro trenéra – co ukazatel vyjadřuje a k čemu v tréninku \
 slouží; odborné pojmy mohou zůstat.
 Pro každý test napiš:
-- "sportovec": jedna až dvě věty, co sportovec při testu dělá a co se měří.
+- "sportovec": jedna až dvě věty, co klient při testu dělá a co se měří.
 
 Odpověz POUZE jedním objektem JSON, bez dalšího textu:
 {"ukazatele": {"kod": {"sportovec": "…", "trener": "…"}}, "testy": {"kod": {"sportovec": "…"}}}

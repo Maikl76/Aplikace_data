@@ -1,7 +1,7 @@
 """
 Kopie celé aplikace ze zkušebního provozu (PythonAnywhere) do lokální verze.
 
-Ve zkušebním provozu jsou jen smyšlení sportovci, takže se nic neslaďuje po
+Ve zkušebním provozu jsou jen smyšlení klienti, takže se nic neslaďuje po
 položkách: lokální verze dostane přesnou kopii – databázi, nahrané soubory
 a šifrovací klíče, kterými jsou v kopii zašifrovaná smyšlená jména a genotypy.
 Přenese se tak úplně všechno včetně smazaného a přejmenovaného, účtů
@@ -65,7 +65,7 @@ def counts() -> dict:
     from apps.genetics.models import GeneCard
     from apps.subjects.models import Subject
 
-    return {"sportovci": Subject.objects.count(), "testy": Protocol.objects.count(),
+    return {"klienti": Subject.objects.count(), "testy": Protocol.objects.count(),
             "normy": Norm.objects.count(), "články": Article.objects.count(),
             "genové karty": GeneCard.objects.count(), "účty": User.objects.count()}
 

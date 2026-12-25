@@ -97,7 +97,7 @@ def revoke_consent(subject, *, by=None) -> int:
 
 
 def purge_genotypes(subject) -> int:
-    """Smaže genotypy a cíl sportovce; vzorky zůstanou jako záznam bez dat."""
+    """Smaže genotypy a cíl klienta; vzorky zůstanou jako záznam bez dat."""
     deleted, _ = Genotype.objects.filter(sample__subject=subject).delete()
     GeneticClient.objects.filter(subject=subject).update(goal="", goal_at=None)
     GeneticSample.objects.filter(subject=subject).exclude(
@@ -115,7 +115,7 @@ def on_consent_deleted(sender, instance, **kwargs):
     if instance.scope == SCOPE:
         try:
             subject = instance.subject
-        except Exception:  # sportovec se maže celý – genotypy jdou s ním
+        except Exception:  # klient se maže celý – genotypy jdou s ním
             return
         if not consent_state(subject).valid:
             purge_genotypes(subject)
@@ -155,7 +155,7 @@ def record_sample(subject, panel, *, by, data: dict, genotypes: dict,
     if state.blocked_reason:
         raise ValueError(state.blocked_reason)
     if not state.valid:
-        raise ValueError("Sportovec nemá platný souhlas s genetickými daty.")
+        raise ValueError("Klient nemá platný souhlas s genetickými daty.")
     if not crypto.configured():
         raise ValueError(crypto.CHYBI)
     sample = GeneticSample.objects.create(
@@ -204,8 +204,8 @@ def invalidate_sample(sample, *, reason: str) -> GeneticSample:
 
 def summary_for(subject, user) -> dict:
     """
-    Pro kartu sportovce: stav souhlasu a vzorků, bez samotných genotypů. Účet
-    bez přístupu ke genetice se nedozví ani to, že sportovec genetický souhlas
+    Pro kartu klienta: stav souhlasu a vzorků, bez samotných genotypů. Účet
+    bez přístupu ke genetice se nedozví ani to, že klient genetický souhlas
     nebo vzorek má – i to je údaj o genetickém vyšetření.
     """
     if not may_view_genotypes(user):

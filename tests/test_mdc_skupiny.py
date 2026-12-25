@@ -1,7 +1,7 @@
 """
-MDC a SWC pro skupiny sportovců.
+MDC a SWC pro skupiny klientů.
 
-- pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
+- pro klienta platí nejkonkrétnější platná hodnota, která na něj sedí
   (sport, pohlaví, věk v den měření, úroveň, strana, test); jinak obecná
   hodnota ukazatele – stejně jako u norem;
 - pro jednu skupinu platí jen jedna hodnota; nahrazení a vyřazení chce
@@ -66,7 +66,7 @@ def test_nejkonkretnejsi_hodnota_ktera_sedi(lab):
     general = index.mdc(metric, lab["hokejista"], day=DAY)
     assert (general.value, general.is_general, general.label) == (3.0, True, "")
     assert general.source == "obecná literatura"
-    assert index.mdc(metric, None).value == 3.0                         # bez sportovce obecná
+    assert index.mdc(metric, None).value == 3.0                         # bez klienta obecná
     # věk se bere v den měření: v 19 letech do skupiny 15–19 ještě patří, ve 20 už ne
     assert index.mdc(metric, lab["junior"], day=date(2028, 10, 1)).value == 2.0
     assert index.mdc(metric, lab["junior"], day=date(2029, 10, 1)).value == 2.5
@@ -204,7 +204,7 @@ def test_skupinova_mdc_ve_zprave_podkladech_pravidlech_a_cilech(lab):
     assert engine.evaluate(condition, engine.build_context(florbal))[0]["mdc"] == 2.0
     assert engine.evaluate(condition, engine.build_context(hokej)) == []
 
-    # cíl: „v dosahu“ = zbývá méně než MDC, která pro sportovce platí
+    # cíl: „v dosahu“ = zbývá méně než MDC, která pro klienta platí
     Goal.objects.create(subject=lab["junior"], metric=metric, target_value=35.0)
     Goal.objects.create(subject=lab["hokejista"], metric=metric, target_value=35.0)
     junior = goals_module.goals_for(lab["junior"])[0]
@@ -283,7 +283,7 @@ def test_swc_ve_zprave_podkladech_a_souhrnu(lab):
     swc.refresh_from_db()
     assert swc.status == Status.REPLACED
 
-    # bez SWC pro sportovce se praktická významnost neposuzuje
+    # bez SWC pro klienta se praktická významnost neposuzuje
     hokej = _two_days(lab["hokejista"], 30.0, 34.0)
     assert verdict(hokej) == "zlepšení"
     item = next(i for i in facts._key_metrics(hokej) if i["metrika"] == metric.name)

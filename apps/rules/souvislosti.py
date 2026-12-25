@@ -11,7 +11,7 @@ další krok, zdroje) místo řádku mezi nálezy.
 - Pravidlo s genotypem dává nálezy, až tuto verzi schválí **garanti všech dotčených
   genetických oblastí** (``Rule.genetics_approvals``) – vedle běžného zapnutí metodikem.
   Texty pravidla s genotypem nesmí obsahovat nepřípustný výrok (genetika, ForbiddenStatement).
-- Souvislost s genetikou uvidí jen čtenář, který smí genetiku (sportovec a lékař
+- Souvislost s genetikou uvidí jen čtenář, který smí genetiku (klient a lékař
   s platným souhlasem a vydanou genetickou zprávou); trenér jen souvislosti bez genetiky
   (apps.reports.souvislosti).
 """

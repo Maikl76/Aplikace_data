@@ -46,12 +46,12 @@
 <body class="overflow-x-hidden" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
 {% if demo_mode %}
   <div class="bg-amber-500 text-black text-sm font-medium px-4 py-2 text-center">
-    ZKUŠEBNÍ PROVOZ — data jsou smyšlená. Nevkládejte sem reálná data sportovců.
+    ZKUŠEBNÍ PROVOZ — data jsou smyšlená. Nevkládejte sem reálná data klientů.
   </div>
 {% endif %}
 {% if vnejsi_vchod %}
   <div class="text-sm px-4 py-2 text-center" style="background: var(--surface-2); color: var(--text-2)" data-vnejsi-vchod>
-    Vnější vchod: odsud jde upravovat jen nastavení. Sportovci, měření a zprávy jsou dostupné z počítačů v laboratoři.
+    Vnější vchod: odsud jde upravovat jen nastavení. Klienti, měření a zprávy jsou dostupné z počítačů v laboratoři.
   </div>
   {% if vnejsi_bez_pristupu %}
   <div class="text-sm px-4 py-2 text-center" style="background: var(--warn-soft); color: var(--text)" data-bez-pristupu>
@@ -61,7 +61,7 @@
 {% endif %}
 {% if read_only %}
   <div class="text-sm px-4 py-2 text-center" style="background: var(--surface-2); color: var(--text-2)">
-    Role Výzkumník: jen čtení. Ukládání a změny jsou vypnuté, sportovci jsou vidět pod kódy.
+    Role Výzkumník: jen čtení. Ukládání a změny jsou vypnuté, klienti jsou vidět pod kódy.
   </div>
 {% endif %}
 
@@ -84,7 +84,7 @@
     <nav class="flex-1 min-h-0 overflow-y-auto p-3{% if portal %} space-y-1{% endif %}">
       {% if portal %}
       {% if user.role == "coach" %}
-      {% nav_link "coach_home" "Moji sportovci" "users" "/trener/" %}
+      {% nav_link "coach_home" "Moji klienti" "users" "/trener/" %}
       {% else %}
       {% nav_link "portal_home" "Moje výsledky" "activity" "/muj/" %}
       {% nav_link "portal_consents_home" "Souhlasy a sdílení" "check" "/muj/souhlasy/" %}
@@ -108,7 +108,7 @@
       {# skupiny oddělené čarou: přehledy · testování a zprávy · podklady · nastavení #}
       <div class="nav-skupina">
         {% nav_link "dashboard" "Přehled" "home" css="nav-hlavni" %}
-        {% nav_link "subject_list" "Sportovci" "users" %}
+        {% nav_link "subject_list" "Klienti" "users" %}
         {% nav_link "team" "Týmový přehled" "grid" %}
       </div>
       <div class="nav-skupina">
@@ -143,7 +143,7 @@
           <span class="block text-sm font-medium truncate">{{ user.get_full_name|default:user.get_username }}</span>
           <span class="block text-xs text-muted">{{ user.get_role_display }}</span>
         </span>
-        {# Můj účet (změna hesla) – sportovec a trenér mají Účet v portálu #}
+        {# Můj účet (změna hesla) – klient a trenér mají Účet v portálu #}
         <a href="{% if portal %}{% url 'portal_account' %}{% else %}{% url 'my_account' %}{% endif %}" class="text-muted hover:opacity-80" title="Můj účet – heslo{% if kod_z_telefonu %} a kód z telefonu{% endif %}" aria-label="Můj účet – heslo{% if kod_z_telefonu %} a kód z telefonu{% endif %}">
           {% icon "key" "w-5 h-5" %}
         </a>
@@ -169,7 +169,7 @@
         <div class="relative w-full max-w-[16rem]" x-data="{ open: false }" @click.outside="open = false"
              @keydown.escape.window="open = false">
           <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted">{% icon "search" "w-4 h-4" %}</span>
-          <input id="hledani" type="search" name="q" autocomplete="off" placeholder="Hledat sportovce"
+          <input id="hledani" type="search" name="q" autocomplete="off" placeholder="Hledat klienta"
                  class="search-input"
                  hx-get="{% url 'subject_search' %}" hx-trigger="input changed delay:200ms, focus"
                  hx-target="#vysledky-hledani" @focus="open = true" @input="open = true">
@@ -181,7 +181,7 @@
         {% endif %}
         <div class="ml-auto flex items-center gap-2">
           {% block topbar_actions %}
-            {% if not portal and not vnejsi_vchod and pristup.measure %}<a href="{% url 'session_create' %}" class="btn btn-primary btn-sm" title="Založit testovací den jednoho sportovce">{% icon "plus" %}<span class="hidden sm:inline">Individuální testování</span></a>{% endif %}
+            {% if not portal and not vnejsi_vchod and pristup.measure %}<a href="{% url 'session_create' %}" class="btn btn-primary btn-sm" title="Založit testovací den jednoho klienta">{% icon "plus" %}<span class="hidden sm:inline">Individuální testování</span></a>{% endif %}
           {% endblock %}
         </div>
       </div>

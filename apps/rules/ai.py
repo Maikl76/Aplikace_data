@@ -32,7 +32,7 @@ Jak to běží (na pozadí, jako návrhy MDC a norem z literatury):
    úprava založí novou verzi (v historii zůstane, co navrhla AI), odmítnutý
    návrh zůstane v historii.
 
-Odchází jen text článku a katalog – nic o sportovcích. Zkoušku na datech dělá
+Odchází jen text článku a katalog – nic o klientech. Zkoušku na datech dělá
 aplikace sama (apps.rules.engine), model ji nevidí.
 """
 
@@ -79,7 +79,7 @@ FIELD = re.compile(r"\{[^{}]*\}")
 
 PROMPT = """Jsi metodik laboratoře funkční diagnostiky na fakultě tělesné výchovy \
 a sportu. Z vědeckého článku navrhuješ PRAVIDLA pro automatické hodnocení výsledků \
-testování sportovce: když podmínka pravidla sedí, zpráva dostane nález (větu s čísly) \
+testování klienta: když podmínka pravidla sedí, zpráva dostane nález (větu s čísly) \
 a doporučení. Tvůj návrh zkontroluje a schválí metodik.
 
 Pravidla, která nesmíš porušit:
@@ -609,7 +609,7 @@ def summary(run) -> str:
     return f"Hotovo: {run.result_text}."
 
 
-# --- náhled textu návrhu (bez dat sportovců) --------------------------------------------------
+# --- náhled textu návrhu (bez dat klientů) --------------------------------------------------
 
 PLACEHOLDERS = {"value_txt": "hodnota", "value": "hodnota", "delta_txt": "změna",
                 "delta": "změna", "predchozi": "minule", "mdc_txt": "MDC", "mdc": "MDC",
@@ -626,7 +626,7 @@ class _Placeholder(dict):
 def preview(template: str, condition: dict, metrics: dict) -> str:
     """
     Text nálezu či doporučení k přečtení: práh, ukazatel a jednotka z podmínky,
-    hodnoty sportovce jako ‹hodnota› – žádná skutečná data (podklady se přenášejí).
+    hodnoty klienta jako ‹hodnota› – žádná skutečná data (podklady se přenášejí).
     """
     kind, code = _target(condition or {})
     metric = metrics.get(code)

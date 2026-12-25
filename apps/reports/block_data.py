@@ -1,6 +1,6 @@
 """
 Data nových bloků zprávy. Všechno se počítá z kontextu zprávy (report_context)
-a z dat sportovce do dne měření – nic se neodhaduje navíc a nic nehodnotí po
+a z dat klienta do dne měření – nic se neodhaduje navíc a nic nehodnotí po
 svém: posouzení změn je to samé jako v tabulkách (proti MDC a SWC), nálezy
 dávají pravidla. Blok bez dat vrátí None a ve zprávě se neukáže.
 """
@@ -187,7 +187,7 @@ def _change_item(row, druh, label) -> dict:
                     f"změna {row['delta_txt']}{unit} – {row['verdict']}."}
 
 
-# --- profil sportovce ----------------------------------------------------------------
+# --- profil klienta ----------------------------------------------------------------
 
 def _normal_percentile(z: float) -> float:
     return 50 * (1 + math.erf(z / math.sqrt(2)))
@@ -292,7 +292,7 @@ def _span(report, context=None):
 
 
 def metric_choices(report) -> list[tuple[int, str]]:
-    """Ukazatele, které má sportovec změřené do dne zprávy / v období (nabídka vlastního grafu)."""
+    """Ukazatele, které má klient změřené do dne zprávy / v období (nabídka vlastního grafu)."""
     span = _span(report)
     if span is None:
         return []
@@ -456,8 +456,8 @@ def _reference_index(report):
 
 def group_position(report, context, volby) -> dict | None:
     """
-    Kde sportovec leží ve své skupině (interní reference): prostřední polovina
-    skupiny (P25–P75), medián a počet sportovců – nikdy jednotlivci. Skupina
+    Kde klient leží ve své skupině (interní reference): prostřední polovina
+    skupiny (P25–P75), medián a počet klientů – nikdy jednotlivci. Skupina
     menší než minimum pracoviště se nepočítá (ReferenceIndex).
     """
     session = context.get("session")
@@ -564,7 +564,7 @@ def test_descriptions(report, context, volby) -> dict | None:
 # --- QR kód na živou verzi ----------------------------------------------------------
 
 def live_link(report) -> str:
-    """Adresa živé verze zprávy v portálu (sportovec nebo trenér); lékař portál nemá."""
+    """Adresa živé verze zprávy v portálu (klient nebo trenér); lékař portál nemá."""
     from django.conf import settings
     from django.urls import reverse
 

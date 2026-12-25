@@ -1,16 +1,16 @@
 """
 Ukázkové genetické vzorky pro zkušební provoz.
 
-Prvním třem dospělým sportovcům (podle kódu) zapíše souhlas s genetickými
+Prvním třem dospělým klientům (podle kódu) zapíše souhlas s genetickými
 daty a jeden vzorek s fiktivními genotypy pro aktivní panel. Vzorek zůstane
 neověřený: ověření příslušnosti je potvrzení diagnostika, že výsledek patří
 tomuto člověku, a to za něj skript dělat nemá. Kdo vzorek už má, zůstane
-beze změny; nezletilí a sportovci bez data narození se přeskočí, protože
+beze změny; nezletilí a klienti bez data narození se přeskočí, protože
 genetika je v aplikaci jen pro dospělé.
 
 Běží sám při aktualizaci zkušebního provozu (DEMO_MODE). Mimo ukázku se
-vzorky založí jen vyjmenovaným sportovcům (--kody), aby fiktivní data
-nikdy nevznikla u skutečného sportovce omylem.
+vzorky založí jen vyjmenovaným klientům (--kody), aby fiktivní data
+nikdy nevznikla u skutečného klienta omylem.
 """
 
 import datetime
@@ -32,7 +32,7 @@ CONSENT_NOTE = "ukázka – fiktivní souhlas pro zkušební provoz"
 def fictitious_genotypes(panel, index: int) -> dict:
     """
     Genotyp pro každou variantu panelu. Pořadí genotypů v kartě se posouvá
-    podle pořadí sportovce, takže se tři sportovci liší; každá druhá varianta
+    podle pořadí klienta, takže se tři klienti liší; každá druhá varianta
     dostane zápis v notaci laboratoře (např. RX místo CT), aby bylo vidět
     převod na kanonický zápis.
     """
@@ -56,18 +56,18 @@ def panel_for(org):
 
 
 class Command(BaseCommand):
-    help = ("Ukázkové genetické vzorky s fiktivními genotypy prvním třem dospělým sportovcům; "
+    help = ("Ukázkové genetické vzorky s fiktivními genotypy prvním třem dospělým klientům; "
             "jen při DEMO_MODE, jinde jen pro --kody.")
 
     def add_arguments(self, parser):
-        parser.add_argument("--pocet", type=int, default=3, help="Kolik sportovců má mít vzorek.")
+        parser.add_argument("--pocet", type=int, default=3, help="Kolik klientů má mít vzorek.")
         parser.add_argument("--kody", nargs="+", default=None,
-                            help="Kódy sportovců; mimo DEMO_MODE povinné.")
+                            help="Kódy klientů; mimo DEMO_MODE povinné.")
 
     def handle(self, *args, pocet=3, kody=None, **options):
         if not settings.DEMO_MODE and not kody:
             self.stdout.write("Jen v ukázce (DEMO_MODE=True) – nic se nezměnilo. Mimo ukázku "
-                              "zadejte sportovce: --kody FTVS-0001 FTVS-0003")
+                              "zadejte klienty: --kody FTVS-0001 FTVS-0003")
             return
         if not crypto.configured():
             self.stdout.write(crypto.CHYBI)
@@ -107,4 +107,4 @@ class Command(BaseCommand):
             created += 1
             self.stdout.write(f"{subject.code}: založen vzorek „{panel.name}“ "
                               f"s {sample.genotypes.count()} genotypy (neověřený).")
-        self.stdout.write(f"Ukázková genetika: nových vzorků {created}, sportovců se vzorkem {done}.")
+        self.stdout.write(f"Ukázková genetika: nových vzorků {created}, klientů se vzorkem {done}.")

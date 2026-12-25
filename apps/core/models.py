@@ -40,14 +40,14 @@ class Organization(TimeStampedModel):
     # Interní referenční hodnoty (vlastní data): z vlastních měření pracoviště;
     # o postavení hodnoty ve zprávě rozhodují jako první (docs/postaveni.md).
     class ReferenceSource(models.TextChoices):
-        RESEARCH = "vyzkum", "jen sportovci s platným souhlasem s výzkumem"
-        ALL = "vsichni", "všichni aktivní sportovci pracoviště"
+        RESEARCH = "vyzkum", "jen klienti s platným souhlasem s výzkumem"
+        ALL = "vsichni", "všichni aktivní klienti pracoviště"
 
     reference_enabled = models.BooleanField(
         "interní referenční hodnoty", default=True,
         help_text="Šedé pásmo P25–P75 z vlastních měření v grafech a v týmovém přehledu.")
     reference_min_subjects = models.PositiveSmallIntegerField(
-        "nejméně sportovců ve skupině", default=8,
+        "nejméně klientů ve skupině", default=8,
         help_text="Pod tento počet se skupina (sport, pohlaví, věk) nepoužije.")
     reference_source = models.CharField(
         "z koho se reference počítají", max_length=10, choices=ReferenceSource.choices,
@@ -98,7 +98,7 @@ class Role(models.TextChoices):
     METHODOLOGIST = "metodik", "Metodik (sporty a produkty)"
     RESEARCHER = "researcher", "Výzkumník (anonymizovaný pohled)"
     COACH = "coach", "Trenér (vlastní tým)"
-    ATHLETE = "athlete", "Sportovec / zákonný zástupce (vlastní výsledky)"
+    ATHLETE = "athlete", "Klient / zákonný zástupce (vlastní výsledky)"
 
 
 class User(AbstractUser):
@@ -126,14 +126,14 @@ class User(AbstractUser):
 
     @property
     def sees_identity(self) -> bool:
-        """Smí účet vidět jméno sportovce, ne jen pseudonym? Rozhoduje přístup účtu (access.py)."""
+        """Smí účet vidět jméno klienta, ne jen pseudonym? Rozhoduje přístup účtu (access.py)."""
         from . import access
 
         return access.can(self, "names")
 
     def save(self, *args, **kwargs):
         # Účet bez pracoviště by v aplikaci neviděl nic a založení sportu nebo
-        # sportovce by skončilo chybou. Pole je v administraci snadné přehlédnout
+        # klienta by skončilo chybou. Pole je v administraci snadné přehlédnout
         # (a createsuperuser se na něj neptá) – když je pracoviště jediné,
         # patří k němu každý účet.
         if self.organization_id is None and (org := default_organization()) is not None:
@@ -154,9 +154,9 @@ class OrgScopedQuerySet(models.QuerySet):
         """
         Jediné místo, kde se rozhoduje, na co uživatel vidí.
 
-        Laboratoř vidí své pracoviště. Sportovec a trenér jen sportovce,
+        Laboratoř vidí své pracoviště. Klient a trenér jen klienty,
         na které mají nárok (apps.subjects.access) – u tabulek bez vazby
-        na sportovce nic.
+        na klienta nic.
         """
         if user.is_superuser:
             return self
@@ -217,7 +217,7 @@ class AuditLog(models.Model):
     action = models.CharField("akce", max_length=20, choices=Action.choices)
     object_type = models.CharField("typ objektu", max_length=100)
     object_id = models.CharField("id objektu", max_length=64)
-    subject_code = models.CharField("kód sportovce", max_length=32, blank=True, db_index=True)
+    subject_code = models.CharField("kód klienta", max_length=32, blank=True, db_index=True)
     detail = models.JSONField("podrobnosti", default=dict, blank=True)
     ip_address = models.GenericIPAddressField("IP adresa", null=True, blank=True)
 
@@ -236,7 +236,7 @@ class Access(TimeStampedModel):
 
     Role je jen šablona výchozích hodnot (access.PRESETS); správce položky
     upraví u konkrétního účtu v Kolegové → Přístup. Správce má vždy vše,
-    portálové role (sportovec, trenér) záznam nemají – jejich rozsah určuje
+    portálové role (klient, trenér) záznam nemají – jejich rozsah určuje
     účet a sdílení (apps.subjects.access). O všem rozhoduje apps/core/access.py.
     """
 
@@ -255,13 +255,13 @@ class Access(TimeStampedModel):
                                    help_text="Užší než sporty; prázdné = všechny týmy sportů.")
     all_families = models.BooleanField("všechny produkty", default=True)
     families = models.JSONField("produkty (kódy)", default=list, blank=True)
-    names = models.BooleanField("jména sportovců", default=True)
+    names = models.BooleanField("jména klientů", default=True)
     genetics = models.BooleanField("genetika", default=False)
     exams = models.BooleanField("externí vyšetření", default=True)
     bookings = models.BooleanField("objednávky", default=True)
     # oprávnění
     measure = models.BooleanField("zadávat a importovat měření", default=True)
-    subjects_edit = models.BooleanField("sportovci, souhlasy, účty a sdílení", default=True)
+    subjects_edit = models.BooleanField("klienti, souhlasy, účty a sdílení", default=True)
     reports_draft = models.BooleanField("koncepty zpráv", default=True)
     reports_release = models.BooleanField("vydávat a předávat zprávy", default=False)
     settings_sports = models.BooleanField("sporty, baterie, normy, pravidla, dotazníky",

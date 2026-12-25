@@ -153,8 +153,8 @@ class Protocol(CatalogModel):
         "pauza mezi pokusy (s)", null=True, blank=True,
         help_text="Při zadávání se nabídne odpočet pauzy. Prázdné = bez odpočtu.")
     athlete_text = models.TextField(
-        "jak test probíhá – pro sportovce", blank=True,
-        help_text="Jedna až dvě věty laicky: co sportovec dělá a co test měří. Ukazuje se v portálu.")
+        "jak test probíhá – pro klienta", blank=True,
+        help_text="Jedna až dvě věty laicky: co klient dělá a co test měří. Ukazuje se v portálu.")
     rpe_after = models.BooleanField(
         "po testu zaznamenat RPE", default=False,
         help_text="Při zadávání se nabídne škála RPE (subjektivně vnímané úsilí). "
@@ -208,7 +208,7 @@ class Direction(models.TextChoices):
 
 class BodyRegion(models.TextChoices):
     """
-    Oblast těla na postavě (karta sportovce, zpráva, portál trenéra). Strana se bere
+    Oblast těla na postavě (karta klienta, zpráva, portál trenéra). Strana se bere
     z měření (levá, pravá, oboustranně); prázdná oblast = celkový ukazatel (VO2max,
     sprint, výška výskoku…), který na postavu nepatří.
     """
@@ -248,16 +248,16 @@ class MetricDef(CatalogModel):
     description = models.TextField("popis", blank=True,
                                    help_text="Text do legendy zprávy.")
     # Co ukazatel znamená pro laika – do portálu a do vysvětlivek zprávy.
-    # Jedna věta pro sportovce, jedna pro trenéra; model je může navrhnout,
+    # Jedna věta pro klienta, jedna pro trenéra; model je může navrhnout,
     # laboratoř schválí (Nastavení → Popisy pro klienta).
-    athlete_text = models.TextField("co to znamená – pro sportovce", blank=True)
+    athlete_text = models.TextField("co to znamená – pro klienta", blank=True)
     coach_text = models.TextField("co to znamená – pro trenéra", blank=True)
 
     # Čtyři otázky u výsledku (apps.catalog.answers, docs/metodika.md): co číslo znamená, je to
     # hodně nebo málo, je změna skutečná, kdy upozornit. Normy, MDC a pravidla mají vlastní
     # záznamy; tady je jen to, co jinde zapsat nejde.
     own_data = models.BooleanField(
-        "srovnávat s našimi sportovci", null=True, blank=True,
+        "srovnávat s našimi klienty", null=True, blank=True,
         help_text="Ve zprávě pásmo z vlastních měření. Prázdné = podle nastavení pracoviště "
                   "(metodik se ještě nerozhodl).")
     no_alert = models.BooleanField(
@@ -282,7 +282,7 @@ class MetricDef(CatalogModel):
     decimals = models.PositiveSmallIntegerField("desetinná místa", default=2)
 
     class OdsRole(models.TextChoices):
-        OUTCOME = "vysledek", "Výsledek (co sportovec dokázal)"
+        OUTCOME = "vysledek", "Výsledek (co klient dokázal)"
         DRIVER = "pricina", "Příčina (co výsledek pohání)"
         STRATEGY = "strategie", "Strategie (jak pohyb provedl)"
 
@@ -381,7 +381,7 @@ class ProtocolMetric(models.Model):
                                related_name="protocol_metrics")
     order = models.PositiveSmallIntegerField("pořadí", default=0)
     is_primary = models.BooleanField("klíčová metrika", default=False,
-                                     help_text="Zobrazuje se na kartě sportovce a v souhrnu zprávy.")
+                                     help_text="Zobrazuje se na kartě klienta a v souhrnu zprávy.")
     is_optional = models.BooleanField(
         "volitelný ukazatel", default=False,
         help_text="Nepočítá se do vyplněnosti testu – test je hotový i bez něj "
@@ -448,7 +448,7 @@ class GroupScope:
     Pro koho záznam platí – společná kritéria norem a MDC/SWC skupin: sport či
     zaměření, pohlaví, věk, úroveň, strana, režim, rychlost a test (přístroj).
     Prázdné kritérium = bez omezení; vyplněné platí jen tam, kde sedí. Pro
-    sportovce platí nejkonkrétnější platný záznam, který na něj sedí.
+    klienta platí nejkonkrétnější platný záznam, který na něj sedí.
     """
 
     SCOPE_FIELDS = ("sport_id", "sex", "age_min", "age_max", "level", "side", "mode", "speed",
@@ -506,7 +506,7 @@ class GroupScope:
     def matches(self, subject, *, age=None, side: str = "", mode: str = "", speed=None,
                 protocol=None) -> bool:
         """
-        Sedí záznam na sportovce a měření? Prázdné kritérium sedí vždy;
+        Sedí záznam na klienta a měření? Prázdné kritérium sedí vždy;
         vyplněné jen tam, kde sedí – věk, režim, rychlost a test, které
         neznáme, nesedí (norma pro juniory se nepoužije na neznámý věk).
         """
@@ -563,7 +563,7 @@ ARTICLE_ORIGINS = {"text": "z textu článku", "tabulka": "z tabulky článku",
 class Norm(GroupScope, ReviewedMixin, CatalogModel):
     """
     Normativní hodnota pro srovnání. Vždy s citací zdroje – bez ní není
-    jasné, proti čemu se sportovec porovnává, a zpráva to neobhájí.
+    jasné, proti čemu se klient porovnává, a zpráva to neobhájí.
 
     Pro jednu skupinu (sport, pohlaví, věk, úroveň, strana, režim, rychlost,
     test) platí vždy jen jedna norma z literatury a jedny vlastní hodnoty
@@ -590,9 +590,9 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
     level = models.CharField("úroveň", max_length=20, blank=True,
                              choices=Subject.Level.choices,
                              help_text="Prázdné = všechny úrovně. Vyplněná norma platí jen "
-                                       "pro sportovce s touž úrovní.")
+                                       "pro klienta s touž úrovní.")
     mass_min = models.FloatField("hmotnost od (kg)", null=True, blank=True,
-                                 help_text="Hmotnost sportovce v den měření.")
+                                 help_text="Hmotnost klienta v den měření.")
     mass_max = models.FloatField("hmotnost do (kg)", null=True, blank=True)
 
     # Kvalifikátory – norma pro 210°/s je jiná než pro 300°/s a norma pro
@@ -650,7 +650,7 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
                                     related_name="+")
 
     # Podmínky platnosti normy = kritéria skupiny (GroupScope) a navíc hmotnost
-    # sportovce v den měření (MDC a SWC skupiny hmotnost nemají).
+    # klienta v den měření (MDC a SWC skupiny hmotnost nemají).
     SCOPE_FIELDS = GroupScope.SCOPE_FIELDS + ("mass_min", "mass_max")
 
     @property
@@ -693,8 +693,8 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
 
     def matches(self, subject, *, mass=None, **where) -> bool:
         """
-        Sedí norma na sportovce a měření? Navíc proti kritériím skupiny hmotnost v den
-        měření: norma s hmotností se nepoužije na sportovce, jehož hmotnost ten den
+        Sedí norma na klienta a měření? Navíc proti kritériím skupiny hmotnost v den
+        měření: norma s hmotností se nepoužije na klienta, jehož hmotnost ten den
         neznáme (jako norma pro juniory na neznámý věk).
         """
         if not super().matches(subject, **where):
@@ -825,13 +825,13 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
 
 class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
     """
-    MDC nebo SWC ukazatele pro určitou skupinu sportovců – sport či zaměření,
+    MDC nebo SWC ukazatele pro určitou skupinu klientů – sport či zaměření,
     pohlaví, věk, úroveň, strana, režim, rychlost, test (GroupScope, stejná
     kritéria jako u norem). Prázdné kritérium = bez omezení;
     záznam bez kritérií je obecná hodnota (ta se zrcadlí do MetricDef.mdc/swc,
-    které čte zbytek aplikace bez kontextu sportovce).
+    které čte zbytek aplikace bez kontextu klienta).
 
-    Pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
+    Pro klienta platí nejkonkrétnější platná hodnota, která na něj sedí
     (stejně jako u norem, viz apps.catalog.thresholds). Pro jednu skupinu je
     platná vždy jen jedna hodnota; ostatní jsou návrhy (od kolegy, z normy,
     od AI z literatury). O hodnotě pro sport rozhoduje metodik toho sportu,
@@ -840,7 +840,7 @@ class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
     zůstává v historii i s odůvodněním.
 
     MDC je vlastnost měření (přístroj, protokol, testující, populace), SWC
-    vlastnost populace (0,2 × SD mezi sportovci) – proto se obojí liší mezi
+    vlastnost populace (0,2 × SD mezi klienty) – proto se obojí liší mezi
     skupinami a každé má vlastní zdroj.
     """
 
@@ -859,7 +859,7 @@ class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
         EARLIER = "drive", "dřívější hodnota"
 
     class SwcMethod(models.TextChoices):
-        SD = "sd02", "0,2 × SD mezi sportovci"
+        SD = "sd02", "0,2 × SD mezi klienty"
         CV = "cv", "zlomek variability výkonu mezi závody"
         OTHER = "jine", "jiný způsob (viz zdroj)"
 
@@ -1225,7 +1225,7 @@ class TestBattery(OrgScopedModel):
 
     @classmethod
     def for_subject(cls, subject):
-        """Baterie pro zaměření (sport) a kategorii sportovce."""
+        """Baterie pro zaměření (sport) a kategorii klienta."""
         if not subject.sport_id:
             return None
         return cls.for_sport(subject.sport_id, subject.category)
@@ -1252,13 +1252,13 @@ class BatteryItem(models.Model):
 
 class Questionnaire(CatalogModel):
     """
-    Dotazník nebo škála, kterou vyplňuje sportovec (nebo za něj operátor),
+    Dotazník nebo škála, kterou vyplňuje klient (nebo za něj operátor),
     např. RPE. Otázky jsou data – další dotazník se založí v Nastavení → Dotazníky.
     """
 
     code = models.SlugField("kód", max_length=64)
     name = models.CharField("název", max_length=200)
-    description = models.TextField("pokyn pro sportovce", blank=True)
+    description = models.TextField("pokyn pro klienta", blank=True)
     is_active = models.BooleanField("aktivní", default=True)
 
     class Meta:
@@ -1423,7 +1423,7 @@ class SettingsTransfer(OrgScopedModel):
 
 # --- interní referenční hodnoty -----------------------------------------------------------------
 
-REFERENCE_MIN_FLOOR = 5      # pod tolik sportovců jdou z P25, mediánu a P75 dopočítat jednotlivci
+REFERENCE_MIN_FLOOR = 5      # pod tolik klientů jdou z P25, mediánu a P75 dopočítat jednotlivci
 REFERENCE_MIN_CEILING = 100
 ADULT_AGE = 18               # mládež (do 18 let) se ve výchozím nastavení s dospělými nemíchá
 DEFAULT_AGE_BOUNDS = (15, 18, 24, 35)    # do 14, 15–17, 18–23, 24–34, 35 a více let
@@ -1437,12 +1437,12 @@ def default_age_bounds() -> list[int]:
 class ReferenceRule(TimeStampedModel):
     """
     Pravidla interních referenčních hodnot (apps/analytics/reference.py): jak se
-    tvoří skupiny sportovců, ze kterých se počítá pásmo P25–P75.
+    tvoří skupiny klientů, ze kterých se počítá pásmo P25–P75.
 
     Obecná pravidla pracoviště (sport prázdný) nastavuje správce; vlastní pravidla
     sportu či zaměření metodik toho sportu. Sport s vlastními pravidly se obecnými
-    neřídí vůbec (nedědí se po položkách) – pásmo sportu se počítá jen ze
-    sportovců toho sportu, takže změna pravidel jednoho sportu jiný nezmění.
+    neřídí vůbec (nedědí se po položkách) – pásmo sportu se počítá jen z
+    klientů toho sportu, takže změna pravidel jednoho sportu jiný nezmění.
 
     Zapnutí pro celé pracoviště, z koho se počítá (souhlasy) a minimum pracoviště
     jsou na Organization a mění je jen správce; minimum sportu smí být jen vyšší.
@@ -1464,22 +1464,22 @@ class ReferenceRule(TimeStampedModel):
                               blank=True, on_delete=models.CASCADE,
                               related_name="reference_rules",
                               help_text="Prázdné = obecná pravidla pracoviště.")
-    enabled = models.BooleanField("ukazovat u sportovců sportu", default=True)
+    enabled = models.BooleanField("ukazovat u klientů sportu", default=True)
     age_bounds = models.JSONField(
         "hranice věkových pásem", default=default_age_bounds, blank=True,
         help_text="Věk, kterým začíná další pásmo: 15, 18, 24, 35 = do 14, 15–17, 18–23, "
                   "24–34, 35 a více let. Prázdné = věk se nerozlišuje.")
     age_mode = models.CharField("věk", max_length=10, choices=AgeMode.choices,
                                 default=AgeMode.AGE)
-    small_group = models.CharField("když má věková skupina málo sportovců", max_length=10,
+    small_group = models.CharField("když má věková skupina málo klientů", max_length=10,
                                    choices=SmallGroup.choices, default=SmallGroup.ADULTS)
-    by_level = models.BooleanField("rozlišovat úroveň sportovce", default=False)
+    by_level = models.BooleanField("rozlišovat úroveň klienta", default=False)
     max_years = models.PositiveSmallIntegerField(
         "nejstarší započítaná hodnota (roky)", null=True, blank=True,
-        help_text="Sportovec, jehož poslední měření je starší, do výpočtu nevstupuje. "
+        help_text="Klient, jehož poslední měření je starší, do výpočtu nevstupuje. "
                   "Prázdné = bez omezení.")
     min_subjects = models.PositiveSmallIntegerField(
-        "nejméně sportovců ve skupině", null=True, blank=True,
+        "nejméně klientů ve skupině", null=True, blank=True,
         help_text="Prázdné = minimum pracoviště; jinak jen vyšší.")
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="naposledy upraveno – účet",
                                    null=True, blank=True, on_delete=models.SET_NULL,
@@ -1562,7 +1562,7 @@ class ReferenceRule(TimeStampedModel):
         return ADULT_AGE not in self.bounds
 
     def age_of(self, subject, day):
-        """Věk sportovce v den měření – přesně, nebo podle ročníku (rok měření − rok narození)."""
+        """Věk klienta v den měření – přesně, nebo podle ročníku (rok měření − rok narození)."""
         if self.age_mode == self.AgeMode.BIRTH_YEAR:
             birth = subject.birth_date
             year = birth.year if birth else subject.birth_year
@@ -1616,7 +1616,7 @@ class Ability(CatalogModel):
 class SportDemand(ReviewedMixin, TimeStampedModel):
     """
     Nárok sportu: jedna schopnost, jak moc v tomto sportu (zaměření) rozhoduje, proč
-    a kterými ukazateli se měří. Z nároků sportu zpráva pozná, co je u sportovce
+    a kterými ukazateli se měří. Z nároků sportu zpráva pozná, co je u klienta
     silná stránka a kde je rezerva (apps.reports.sport_profile) – a seřadí to
     podle toho, co je pro sport důležité.
 
@@ -1644,7 +1644,7 @@ class SportDemand(ReviewedMixin, TimeStampedModel):
                                                   default=Importance.IMPORTANT)
     why = models.TextField(
         "proč na ní ve sportu záleží – pro klienta", blank=True,
-        help_text="Jedna až dvě věty bez čísel: k čemu sportovec schopnost ve hře nebo závodě "
+        help_text="Jedna až dvě věty bez čísel: k čemu klient schopnost ve hře nebo závodě "
                   "potřebuje. Ukáže se ve zprávě u silných stránek a rezerv.")
     note = models.TextField("interní poznámka", blank=True)
     status = models.CharField("stav", max_length=10, choices=Status.choices,
@@ -1679,8 +1679,8 @@ class DemandIndicator(models.Model):
     """
     Ukazatel, kterým se schopnost v daném sportu měří, a případně jeho cílové pásmo.
 
-    Cílové pásmo vyplňte jen tam, kde platí pro všechny sportovce sportu (poměry
-    a indexy, dohodnuté hranice). Bez něj se postavení sportovce bere z normy,
+    Cílové pásmo vyplňte jen tam, kde platí pro všechny klienty sportu (poměry
+    a indexy, dohodnuté hranice). Bez něj se postavení klienta bere z normy,
     která pro něj platí (sport, pohlaví, věk, úroveň) – ta se nastavuje u ukazatele.
     """
 

@@ -2,7 +2,7 @@
 Dva vchody jednoho serveru (docs/server.md).
 
 Vnitřní vchod – počítače v laboratoři – je celá aplikace. Vnější vchod – internet – pouští
-jen přihlášení a nastavení: Metodiku testování, genové karty a články. Sportovci, měření,
+jen přihlášení a nastavení: Metodiku testování, genové karty a články. Klienti, měření,
 zprávy, genetické výsledky, zálohy ani účty kolegů z něj dostupné nejsou, a to žádnému
 účtu včetně správce.
 
@@ -13,7 +13,7 @@ na třech místech, aby jedna chyba nestačila:
 2. dotazy – tabulky mimo seznam povolených se z něj nedají číst ani měnit (strážce dotazů;
    platí i pro úlohy na pozadí),
 3. databáze – na serveru s PostgreSQL se vnější vchod připojuje účtem, který na tabulky
-   s daty sportovců nemá žádná práva (příkaz vnejsi_prava).
+   s daty klientů nemá žádná práva (příkaz vnejsi_prava).
 
 Seznamy platí obráceně, než je zvykem: vyjmenované je to, co vnější vchod smí. Nová stránka
 i nová tabulka je tak zvenku nedostupná, dokud ji sem někdo vědomě nezapíše – test
@@ -50,8 +50,8 @@ class LabOnly(PermissionDenied):
 
 # --- 1. adresy --------------------------------------------------------------------------
 
-# Co vnější vchod pouští. Všechno ostatní – sportovci, měření, zprávy, import, objednávky,
-# portál sportovce a trenéra, účty kolegů, administrace – je jen pro laboratoř.
+# Co vnější vchod pouští. Všechno ostatní – klienti, měření, zprávy, import, objednávky,
+# portál klienta a trenéra, účty kolegů, administrace – je jen pro laboratoř.
 ALLOWED_PATHS = (
     r"^/$",                              # úvodní adresa vede na Nastavení
     r"^/static/",
@@ -69,7 +69,7 @@ ALLOWED_PATHS = (
     r"^/pripominky/nova/$",              # připomínka k aplikaci
 )
 
-# Uvnitř povolených sekcí: části, které pracují s daty sportovců nebo se serverem samotným.
+# Uvnitř povolených sekcí: části, které pracují s daty klientů nebo se serverem samotným.
 LAB_ONLY_PATHS = (
     r"^/nastaveni/provoz/",              # provoz, zálohy, klíče
     r"^/nastaveni/prenos/",              # balíčky nastavení a kopie aplikace
@@ -77,11 +77,11 @@ LAB_ONLY_PATHS = (
     r"^/nastaveni/mdc/\d+/z-dat/",       # odhad MDC z vlastních měření
     r"^/nastaveni/pravidla/(\d+/)?zkouska/",   # zkouška pravidla na skutečných testovacích dnech
     r"^/nastaveni/reference/",           # interní reference se počítají z vlastních měření
-    r"^/sporty/\d+/smazat/",             # smazání zaměření se týká jeho sportovců
-    r"^/nastaveni/sablony-zprav/.+/nahled/",   # náhled šablony na zprávě sportovce
-    r"^/sporty/testy/z-exportu/",        # export z přístroje nese hodnoty sportovců
+    r"^/sporty/\d+/smazat/",             # smazání zaměření se týká jeho klientů
+    r"^/nastaveni/sablony-zprav/.+/nahled/",   # náhled šablony na zprávě klienta
+    r"^/sporty/testy/z-exportu/",        # export z přístroje nese hodnoty klientů
     r"^/genetika/klienti/",              # kdo má genetické vyšetření
-    r"^/genetika/sportovec/",            # genetické výsledky sportovců
+    r"^/genetika/(klient|sportovec)/",   # genetické výsledky klientů (i starší adresa)
     r"^/genetika/vyzkum/",               # výzkumný export
 )
 
@@ -97,14 +97,14 @@ def path_allowed(path: str) -> bool:
 
 def lab(compute, default=None):
     """
-    Hodnota počítaná z dat sportovců (počty, náhledy na skutečných měřeních): v laboratoři
+    Hodnota počítaná z dat klientů (počty, náhledy na skutečných měřeních): v laboratoři
     se spočítá, vnější vchod dostane náhradu a stránka nastavení funguje dál bez ní.
     """
     return default if is_outer() else compute()
 
 
 LAB_ONLY_DELETE = ("jde jen z počítače v laboratoři – odsud není vidět, zda už na tom "
-                   "nevisí data sportovců.")
+                   "nevisí data klientů.")
 
 
 LAB_ONLY_ACCESS = "jde jen z počítače v laboratoři – přístupy kolegů se z internetu nemění."
@@ -112,7 +112,7 @@ LAB_ONLY_ACCESS = "jde jen z počítače v laboratoři – přístupy kolegů se
 
 def in_use(check) -> bool:
     """
-    Visí už na nastavení data sportovců (vyplnění, nálezy, výsledky)? V laboratoři se to
+    Visí už na nastavení data klientů (vyplnění, nálezy, výsledky)? V laboratoři se to
     zjistí; vnější vchod to zjistit nemůže, a tak platí opatrnější odpověď: ano. Co se
     smí jen s nepoužitým záznamem (smazat, změnit jeho podstatu), jde proto jen z laboratoře.
     """
@@ -189,7 +189,7 @@ OUTER_TABLES = {
     "evidence_insight": WRITE,
     "evidence_insightrun": WRITE,
     "evidence_justification": WRITE,     # zdůvodnění metodiky z článků
-    # genové karty (znalosti, ne výsledky sportovců)
+    # genové karty (znalosti, ne výsledky klientů)
     "genetics_cardevidence": WRITE,
     "genetics_cardrevision": WRITE,
     "genetics_cardsource": WRITE,
@@ -212,7 +212,7 @@ OUTER_TABLES = {
 
 # Co vnější vchod nesmí vůbec. Vyjmenované proto, aby se u nové tabulky muselo rozhodnout.
 LAB_ONLY_TABLES = frozenset({
-    # sportovci: identita, souhlasy, cíle, zástupci, sdílení, pozvánky
+    # klienti: identita, souhlasy, cíle, zástupci, sdílení, pozvánky
     "subjects_subject", "subjects_subjectidentity", "subjects_subjectexternalid",
     "subjects_consent", "subjects_goal", "subjects_guardian", "subjects_retestreminder",
     "subjects_sharing", "subjects_accountinvitation",

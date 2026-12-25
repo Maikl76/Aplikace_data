@@ -1,4 +1,4 @@
-"""Portál sportovce a zákonného zástupce: pozvánka, účet, sdílení s trenérem, zprávy, dotazník."""
+"""Portál klienta a zákonného zástupce: pozvánka, účet, sdílení s trenérem, zprávy, dotazník."""
 
 
 import pytest
@@ -35,7 +35,7 @@ def _subject(org, code, first, last):
 
 
 def _invite(client, subject, kind="athlete") -> str:
-    response = client.post(f"/sportovci/{subject.pk}/pozvanka/", {"druh": kind})
+    response = client.post(f"/klienti/{subject.pk}/pozvanka/", {"druh": kind})
     page = client.get(response.url).content.decode()
     token = subject.invitations.latest("pk").token
     assert f"/ucet/pozvanka/{token}/" in page and "<svg" in page
@@ -61,20 +61,20 @@ def test_pozvanka_zalozi_ucet_sportovce(lab):
     user = User.objects.get(username="jana@example.cz")
     assert user.role == Role.ATHLETE and user.organization == org
     assert SubjectIdentity.objects.get(subject=subject).user == user
-    # Jeden sportovec: domů = rovnou jeho stránka, se jménem a kódem.
+    # Jeden klient: domů = rovnou jeho stránka, se jménem a kódem.
     response = athlete.get("/muj/")
     assert response.url == f"/muj/{subject.pk}/"
     page = athlete.get(f"/muj/{subject.pk}/").content.decode()
     assert "Jana Nováková" in page and "FTVS-0001" in page and "Nové měření" not in page
-    # Cizí sportovec není vidět, laboratorní obrazovky přesměrují do portálu.
+    # Cizí klient není vidět, laboratorní obrazovky přesměrují do portálu.
     assert athlete.get(f"/muj/{other.pk}/").status_code == 404
-    assert athlete.get("/sportovci/").url == "/muj/"
+    assert athlete.get("/klienti/").url == "/muj/"
     assert set(Subject.objects.for_user(user)) == {subject}
     # Pozvánka je spotřebovaná.
     assert Client().get(f"/ucet/pozvanka/{token}/").status_code == 410
     assert "Pozvánka neplatí" in Client().get("/ucet/pozvanka/nesmysl/").content.decode()
     # Laboratoř vidí, že účet existuje.
-    assert "jana@example.cz" in client.get(f"/sportovci/{subject.pk}/").content.decode()
+    assert "jana@example.cz" in client.get(f"/klienti/{subject.pk}/").content.decode()
 
 
 def test_zakonny_zastupce_zastupuje_dve_deti(lab):
@@ -107,7 +107,7 @@ def test_sdileni_potvrzuje_sportovec_v_uctu(lab):
     assert not Subject.objects.for_user(coach).exists()
 
     # Laboratoř požádá; platí to až po potvrzení.
-    client.post(f"/sportovci/{subject.pk}/sdileni/", {"trener": coach.pk})
+    client.post(f"/klienti/{subject.pk}/sdileni/", {"trener": coach.pk})
     sharing = Sharing.objects.get(subject=subject, coach=coach)
     assert sharing.status == Sharing.Status.REQUESTED
     assert not Subject.objects.for_user(coach).exists()
@@ -141,8 +141,8 @@ def test_sportovec_si_sdileni_zapne_sam(lab):
     athlete.post(f"/muj/{subject.pk}/souhlasy/", {"akce": "sdilet", "trener": coach.pk})
     sharing = Sharing.objects.get(subject=subject, coach=coach)
     assert sharing.status == Sharing.Status.ACTIVE and sharing.consent is not None
-    # Laboratoř vidí stav na kartě sportovce.
-    assert "aktivní" in client.get(f"/sportovci/{subject.pk}/").content.decode()
+    # Laboratoř vidí stav na kartě klienta.
+    assert "aktivní" in client.get(f"/klienti/{subject.pk}/").content.decode()
 
 
 def test_sportovec_vidi_jen_vydane_zpravy_pro_sebe(prostredi, settings):  # noqa: F811
@@ -171,7 +171,7 @@ def test_sportovec_vidi_jen_vydane_zpravy_pro_sebe(prostredi, settings):  # noqa
     assert AuditLog.objects.filter(action=AuditLog.Action.VIEW, object_type="Report",
                                    object_id=str(for_athlete.pk)).exists()
     # Kdo se díval: zobrazení laborantem je v seznamu, vlastní ne.
-    client.get(f"/sportovci/{subject.pk}/")
+    client.get(f"/klienti/{subject.pk}/")
     page = athlete.get(f"/muj/{subject.pk}/souhlasy/").content.decode()
     assert "laborant" in page
 
@@ -230,7 +230,7 @@ def test_trener_vidi_jen_sdilene_sportovce_jmenem(lab):
     page = trener.get("/trener/").content.decode()
     assert "Zatím s vámi nikdo nesdílí" in page and "Nováková" not in page
 
-    # Žádost kódem: sportovec ji vidí, trenér dál nic.
+    # Žádost kódem: klient ji vidí, trenér dál nic.
     response = trener.post("/trener/", {"kod": "ftvs-0001"}, follow=True)
     assert "Žádost odeslána" in response.content.decode()
     assert "FTVS-0001" in trener.get("/trener/").content.decode()   # čeká na potvrzení
@@ -247,7 +247,7 @@ def test_trener_vidi_jen_sdilene_sportovce_jmenem(lab):
     page = trener.get(f"/trener/{jana.pk}/").content.decode()
     assert "Jana Nováková" in page and "sdílí od" in page
     assert trener.get(f"/trener/{petr.pk}/").status_code == 404
-    # Zobrazení trenérem vidí sportovec v auditu.
+    # Zobrazení trenérem vidí klient v auditu.
     assert "Karel Trenér" in athlete.get(f"/muj/{jana.pk}/souhlasy/").content.decode()
 
     athlete.post(f"/muj/{jana.pk}/souhlasy/", {"akce": "odvolat", "sdileni": sharing.pk})

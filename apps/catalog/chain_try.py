@@ -1,17 +1,17 @@
 """
 Hodnocení sportu → Zkouška na hodnotě (docs/hodnoceni-sportu.md).
 
-Metodik zadá hodnotu ukazatele (a případně minulou) pro smyšleného sportovce sportu
+Metodik zadá hodnotu ukazatele (a případně minulou) pro smyšleného klienta sportu
 – jen pohlaví, věk a úroveň – a uvidí, co by z ní řekla zpráva:
 
-1. **postavení** – cílové pásmo nároku, jinak norma, která na takového sportovce sedí;
-2. **změna** – proti minulé hodnotě s MDC a SWC pro takového sportovce;
+1. **postavení** – cílové pásmo nároku, jinak norma, která na takového klienta sedí;
+2. **změna** – proti minulé hodnotě s MDC a SWC pro takového klienta;
 3. **pravidla** – která by dala nález (s textem nálezu a doporučení) a proč ostatní ne;
 4. **co to znamená pro sport** – schopnost, její důležitost a verdikt (silná stránka,
    na úrovni, rezerva) se směrem tréninku ze schválených poznatků.
 
 Počítá se stejnými funkcemi jako zpráva (reports.results, reports.sport_profile,
-rules.engine), jen nad zadanou hodnotou. Nečte nic o sportovcích – jen katalog –
+rules.engine), jen nad zadanou hodnotou. Nečte nic o klientech – jen katalog –
 takže funguje i na vnějším vchodu. Genotyp se nezadává: souvislosti s genetikou
 se tu nezkouší a hodnocení genetika nemění.
 """
@@ -85,7 +85,7 @@ def read(params, metrics: list) -> Inputs | None:
 
 
 def stand_in(organization_id, sport, inputs: Inputs, day):
-    """Smyšlený sportovec jen pro výběr normy a MDC – neuloží se a nemá identitu."""
+    """Smyšlený klient jen pro výběr normy a MDC – neuloží se a nemá identitu."""
     from apps.subjects.models import Sex, Subject
 
     subject = Subject(organization_id=organization_id, sport=sport,

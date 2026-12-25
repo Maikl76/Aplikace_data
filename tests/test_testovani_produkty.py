@@ -75,7 +75,7 @@ def test_individualne_produkt_predvyplni_testy_a_den_si_ho_zapamatuje(lab):
     assert spiro and set(spiro) == {p.code for p in Protocol.objects.filter(family="spiro",
                                                                             is_active=True)}
     # bez minula a bez baterie: Co budete měřit = produkt, nic nevybráno
-    html = client.get(f"/mereni/novy/?sportovec={a.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={a.pk}").content.decode()
     assert 'name="co" value="produkt" checked' in html and _codes(html) == []
     assert 'name="produkty" value="spiro"' in html
     # vybraný produkt zaškrtne své testy (skupina pojmenovaná po produktu)
@@ -98,7 +98,7 @@ def test_individualne_produkt_predvyplni_testy_a_den_si_ho_zapamatuje(lab):
     assert "data-produkty-dne" in page and 'id="pridat-produkt"' in page
 
     # příště se předvyplní produkty z minula
-    html = client.get(f"/mereni/novy/?sportovec={a.pk}&datum="
+    html = client.get(f"/mereni/novy/?klient={a.pk}&datum="
                       f"{(timezone.localdate() + timedelta(days=30)).isoformat()}").content.decode()
     assert 'name="co" value="produkt" checked' in html
     assert 'name="produkty" value="spiro" checked' in html and _codes(html) == sorted(spiro)
@@ -192,7 +192,7 @@ def test_tymove_testovani_baterie_a_starsi_odkazy(lab):
     page = client.get("/testovani/?" + urlencode({"skupina": f"sport-{florbal.pk}",
                                                    "co": "sada"}))
     assert page.context["batteries"] == [] and page.context["sada"] == "rucne"
-    html = client.get(f"/mereni/novy/?sportovec={lab['b'].pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={lab['b'].pk}").content.decode()
     assert "Baterie sportu" not in html and "nemá baterii testů" not in html
 
 
@@ -203,9 +203,9 @@ def test_zopakovat_a_dnesek_z_qr_berou_produkty_z_minula(lab):
     before.products.add(TestKind.objects.get(code="spiro"))
     ProtocolRun.objects.create(session=before, protocol=_protocol(_spiro_codes(org)[0]))
     # dnešek z QR kartičky: testy produktů z minula
-    page = client.get(f"/sportovci/{a.pk}/dnes/").content.decode()
+    page = client.get(f"/klienti/{a.pk}/dnes/").content.decode()
     assert "Založí se s produkty jako minule – Spiroergometrie" in page
-    client.post(f"/sportovci/{a.pk}/dnes/")
+    client.post(f"/klienti/{a.pk}/dnes/")
     today = TestSession.objects.get(subject=a, date=timezone.localdate())
     assert [k.code for k in today.products.all()] == ["spiro"]
     assert set(today.protocol_runs.values_list("protocol__code", flat=True)) == \

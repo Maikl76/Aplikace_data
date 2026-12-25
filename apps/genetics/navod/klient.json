@@ -20,14 +20,14 @@
       "znacky": [
         {"prvek": "#klienti [data-stav]", "popis": "Co klientovi chybí."},
         {"prvek": "#klienti .btn-primary", "popis": "Kliknutím otevřete rovnou krok, který je na řadě."},
-        {"prvek": "#pridat summary", "popis": "Nový klient se vybere ze sportovců."}
+        {"prvek": "#pridat summary", "popis": "Kdo v seznamu ještě není, vybere se ze všech klientů."}
       ]
     },
     {
       "id": "souhlas",
       "nazev": "1. Souhlas",
       "jako": "laborantka",
-      "url": "/genetika/sportovec/{klient_novy}/",
+      "url": "/genetika/klient/{klient_novy}/",
       "vyrez": [{"prvek": "h1"}],
       "text": [
         "Bez souhlasu aplikace nic neuloží. Genetika je jen pro dospělé. Když klient souhlas odvolá, výsledky se smažou."
@@ -41,7 +41,7 @@
       "id": "vysledek",
       "nazev": "2. Výsledek z laboratoře",
       "jako": "laborantka",
-      "url": "/genetika/sportovec/{klient_vysledek}/",
+      "url": "/genetika/klient/{klient_vysledek}/",
       "vyrez": [{"prvek": "h1"}],
       "text": [
         "Nic se nepíše, jen se kliká. Nabídka je ve stejném tvaru, jaký používá laboratoř."
@@ -56,7 +56,7 @@
       "id": "zprava",
       "nazev": "3. Zpráva",
       "jako": "laborantka",
-      "url": "/genetika/sportovec/{klient_zprava}/",
+      "url": "/genetika/klient/{klient_zprava}/",
       "vyrez": [{"prvek": "h1"}],
       "text": [
         "Zpráva potřebuje jedinou odpověď: jaký má klient teď hlavní cíl. Podle ní navrhne, co má smysl doměřit."
@@ -74,7 +74,7 @@
       "id": "vydano",
       "nazev": "Vydaná zpráva",
       "jako": "laborantka",
-      "url": "/genetika/sportovec/{klient_zprava}/?krok=zprava",
+      "url": "/genetika/klient/{klient_zprava}/?krok=zprava",
       "vyrez": [{"prvek": "h1"}],
       "text": [
         "Vydaná zpráva se už nemění. Když se opraví výsledek, vydá se nová verze."

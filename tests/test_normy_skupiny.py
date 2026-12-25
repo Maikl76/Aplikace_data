@@ -2,7 +2,7 @@
 Normy jako MDC a SWC: pro jednu skupinu platí jen jedna norma, ostatní jsou
 návrhy; nahrazení a vyřazení s odůvodněním, historie; Pro koho; kdo rozhoduje
 (metodik sportu, u obecné normy správce nebo metodik se všemi sporty a druhem
-testu); výběr pro sportovce (jen platné, podle účelu, test, režim a rychlost);
+testu); výběr pro klienta (jen platné, podle účelu, test, režim a rychlost);
 percentily; zdroje norem ve zprávě a v podkladech pro AI; návrh z literatury;
 přenos katalogu; převod dosavadních norem při aktualizaci.
 """

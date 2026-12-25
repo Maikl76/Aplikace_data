@@ -5,7 +5,7 @@ Založí skupiny oprávnění pro role v administraci.
 
 Proč jen tři role a ne pět: **administrace Djanga umí oprávnění na úrovni
 modelu, ne řádku.** Trenér by v ní viděl všechny týmy, ne jen svůj.
-Trenéři a sportovci proto do administrace nepatří — pracují v samotné
+Trenéři a klienti proto do administrace nepatří — pracují v samotné
 aplikaci, která hlídá, na čí data vidí.
 """
 
@@ -45,7 +45,7 @@ GROUPS = {
         "rules": ["view"],
     },
     "Výzkumník": {
-        # Jen čte. Identitu sportovců nevidí – ta je vyhrazená
+        # Jen čte. Identitu klientů nevidí – ta je vyhrazená
         # superuživateli (viz SubjectIdentityAdmin).
         "subjects": ["view"],
         "measurements": ["view"],
@@ -57,7 +57,7 @@ GROUPS = {
 }
 
 # Modely, na které skupina nedosáhne ani s právem k aplikaci: výzkumník vidí
-# genové karty, ale ne vzorky a genotypy sportovců (administrace je ukazuje
+# genové karty, ale ne vzorky a genotypy klientů (administrace je ukazuje
 # dešifrované).
 EXCLUDED = {
     "Výzkumník": {"genetics": ["geneticsample", "genotype"]},

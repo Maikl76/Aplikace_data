@@ -98,10 +98,10 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
 
 - **Individuální testování**: bez výběru se předvyplní produkty z posledního dne;
   když poslední den produkty neměl, platí dřívější chování – baterie sportu, jinak
-  stejné testy jako minule; nový sportovec bez baterie začne výběrem produktu.
+  stejné testy jako minule; nový klient bez baterie začne výběrem produktu.
 - **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
   nebo tým (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`) – a den; pak Co budete
-  měřit. Tabulka je sportovci skupiny × vybrané testy; *Založit testování pro
+  měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
   vybrané* založí dny s těmito testy a produkty. Export za skupinu i koncepty zpráv
   pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
   podle baterie.
@@ -111,7 +111,7 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
 
 - Zpráva z testovacího dne s produkty **začíná tím, co klient absolvoval a co
   dostává** – blok *Co klient absolvoval a co dostává* (texty produktů, modul
-  s poznámkou „volitelný modul k produktu …“). Pro sportovce „Co jste
+  s poznámkou „volitelný modul k produktu …“). Pro klienta „Co jste
   absolvovali a co dostáváte“ a „Dostáváte:“, pro trenéra a lékaře ve třetí
   osobě a „Výstup:“. Den bez produktů tuto část nemá.
 - **Víc produktů v jednom dni = jedna společná zpráva**: výsledky testů jsou po

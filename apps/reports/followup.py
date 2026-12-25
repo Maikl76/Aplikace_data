@@ -4,7 +4,7 @@ Uzavřená smyčka doporučení.
 Zpráva dává doporučení; při dalším testovacím dni diagnostik jedním klikem
 označí, zda se plnilo (plnilo se / částečně / neplnilo se / nelze říct).
 Nová zpráva na to naváže – fakta pro model i souhrn ze šablony uvedou
-doporučení z minulé zprávy i s plněním – a trenér i sportovec to vidí
+doporučení z minulé zprávy i s plněním – a trenér i klient to vidí
 v portálu u poslední zprávy.
 """
 

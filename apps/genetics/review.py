@@ -41,10 +41,10 @@ from .wording import sentences, strip_markers
 
 TEXT, REVISION, MISSING = "text", "revize", "chybi"
 
-CLIENT = "jde do zprávy pro sportovce"
-BOTH = "jde do zprávy pro sportovce i pro lékaře"
+CLIENT = "jde do zprávy pro klienta"
+BOTH = "jde do zprávy pro klienta i pro lékaře"
 CLINICIAN = "jen ve zprávě pro lékaře"
-EVIDENCE = "řádek důkazů – do zprávy pro sportovce nejde"
+EVIDENCE = "řádek důkazů – do zprávy pro klienta nejde"
 INACTIVE = "scénář je vypnutý – do zprávy zatím nejde"
 
 # Rychlá odůvodnění k výběru (obrazovka úkolu je vloží do pole jedním klikem).

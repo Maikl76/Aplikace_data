@@ -1,4 +1,4 @@
-"""Objednávky: veřejný formulář, kapacita termínů, schválení → sportovci a testovací dny."""
+"""Objednávky: veřejný formulář, kapacita termínů, schválení → klienti a testovací dny."""
 
 import re
 from datetime import date, datetime, timedelta

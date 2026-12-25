@@ -2,7 +2,7 @@
 
 Asistentka je nápověda, která vede: poradí, co teď, ukáže, kde to je,
 a odpoví na otázku k aplikaci. Otevře ji tlačítko vpravo dole na každé
-stránce laboratoře (správce, laborant, metodik, výzkumník); portál sportovce
+stránce laboratoře (správce, laborant, metodik, výzkumník); portál klienta
 a trenéra ji nemá. Je to **program, ne člověk** – a má to u sebe napsané.
 
 | Záložka | Co dělá | Jazykový model |
@@ -28,7 +28,7 @@ jeden další krok u produktů, viz [odpovednosti.md](odpovednosti.md)):
 - **Čeká na vás** – garantovi genů: návrhy kolegů, upravené odborné karty
   a pravidla s genotypem, o kterých má rozhodnout;
 - **Na této stránce** – kroky právě otevřené stránky (testovací den, zpráva,
-  karta sportovce…). Ty čte přímo ze stránky v prohlížeči; nikam se
+  karta klienta…). Ty čte přímo ze stránky v prohlížeči; nikam se
   neposílají.
 
 Co se komu ukáže, řídí oprávnění účtu (*Kolegové → Přístup*): laborant vidí
@@ -57,7 +57,7 @@ kroku, co tam udělat, *Zpět*, *Další* (nebo *Přeskočit*) a *Ukončit prův
 | Popisek u šipky | Co udělat | Jak jde průvodce dál |
 |---|---|---|
 | **Klikněte sem** | kliknout na ukázané tlačítko nebo odkaz | sám, hned po kliknutí |
-| **Vyplňte tady**, **Vyberte tady** | vyplnit pole, vybrat ze seznamu | sám, jakmile je vybráno (sportovec, soubor, test); jinak tlačítkem *Další* |
+| **Vyplňte tady**, **Vyberte tady** | vyplnit pole, vybrat ze seznamu | sám, jakmile je vybráno (klient, soubor, test); jinak tlačítkem *Další* |
 | **Tady** | jen se podívat | tlačítkem *Další* |
 
 **Ukládá a zakládá vždy uživatel** – asistentka sama nic nemění. Otevřít
@@ -72,19 +72,19 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 | První nastavení pracoviště | správce | stav pracoviště, účet kolegy a jeho přístup, produkty, články, další nastavení, zálohy |
 | Připravit produkt | účet, který nastavuje testy | otevřít produkt, tři kroky produktu, hlavní tlačítko, čtyři otázky u výsledku, ukázka zprávy, použít a dál |
 | Článek do zpráv | účet, který upravuje články | nahrát článek, co jsme v něm našli, vlastní informace, hotovo, co zpráva umí |
-| Testovací den až zpráva | účet, který zadává měření | vybrat sportovce, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, vytvořit zprávu, souhrn, vydání |
+| Testovací den až zpráva | účet, který zadává měření | vybrat klienta, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, vytvořit zprávu, souhrn, vydání |
 | Složitější pravidlo | účet, který nastavuje testy nebo sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
 | Připravit gen | správce, garant, určený metodik | otevřít gen, čtyři otázky, ukázka zprávy, přečíst text, použít a dál |
 | Genetika klienta | účet s přístupem ke genetice | klienti, tři kroky, co je na řadě, jedno hlavní tlačítko |
-| Import z přístroje | účet, který zadává měření | vybrat soubor, načíst, sportovci v souboru, uložit, kam se zapsalo, testovací dny |
+| Import z přístroje | účet, který zadává měření | vybrat soubor, načíst, klienti v souboru, uložit, kam se zapsalo, testovací dny |
 
 ### Aby průvodce neskončil ve slepé uličce
 
-- **Sportovec ještě není v aplikaci.** Na pracovišti bez sportovce začne
+- **Klient ještě není v aplikaci.** Na pracovišti bez klienta začne
   průvodce *Testovací den až zpráva* jeho založením. Jinde je na kartě kroku
-  *Vyberte sportovce* tlačítko **Sportovec ještě není v aplikaci** a ve
-  formuláři dne odkaz *Založit nového sportovce*; po založení se formulář dne
-  vrátí se sportovcem už vybraným.
+  *Vyberte klienta* tlačítko **Klient ještě není v aplikaci** a ve
+  formuláři dne odkaz *Založit nového klienta*; po založení se formulář dne
+  vrátí s klientem už vybraným.
 - **Den bez testů** (sport nemá baterii): průvodce ukáže na *Přidat test*.
 - **Přístroj, který aplikace nezná:** tlačítko **Aplikace můj přístroj
   nezná** ukáže na *Přidat přístroj*; po jeho uložení průvodce pokračuje
@@ -97,7 +97,7 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
   vrátíte sami, chytí se sám.
 
 Kroky navíc („odbočky“) se nečíslují – karta místo čísla kroku ukáže jejich
-jméno (*nový sportovec*, *den bez testů*, *nový přístroj*). Kde jste skončili,
+jméno (*nový klient*, *den bez testů*, *nový přístroj*). Kde jste skončili,
 si průvodce pamatuje, dokud nezavřete okno prohlížeče.
 
 ## Zeptat se
@@ -114,7 +114,7 @@ Otázku napište vlastními slovy. Asistentka:
 3. bez modelu, nebo když model neodpoví, zůstanou pasáže – první je rozbalená.
 
 Když v nápovědě nic není, řekne to a nabídne poslat *Připomínku* správci.
-O sportovcích asistentka nic neví a výsledky nevykládá – to dělá zpráva
+O klientech asistentka nic neví a výsledky nevykládá – to dělá zpráva
 a diagnostik.
 
 ### Jak hledá
@@ -154,7 +154,7 @@ provozu se smyšlenými daty.
 | Model dostane | Model nedostane |
 |---|---|
 | otázku tak, jak byla napsána | jméno ani účet tazatele |
-| nalezené pasáže nápovědy | nic o sportovcích: jména, kódy, výsledky, genotypy |
+| nalezené pasáže nápovědy | nic o klientech: jména, kódy, výsledky, genotypy |
 | roli účtu a adresu stránky, odkud otázka přišla | obsah otevřené stránky a kroky záznamu |
 | názvy nehotových kroků nastavení s počty | texty kroků |
 | seznam stránek, na které účet smí | |
@@ -162,7 +162,7 @@ provozu se smyšlenými daty.
 Při **výběru časté otázky** dostane model ještě méně: jen otázku a znění
 častých otázek z nápovědy – ani roli, ani stránku.
 
-Do otázky proto **nepište jména sportovců ani jejich výsledky**.
+Do otázky proto **nepište jména klientů ani jejich výsledky**.
 
 ### Pojistky
 
@@ -206,7 +206,7 @@ v laboratoři, platí tři pravidla:
 |---|---|
 | „další“ · „zpět“ · „přeskočit“ · „ukončit“ | zmáčkne stejné tlačítko na kartě průvodce |
 | „zopakuj“ | přečte krok znovu |
-| popisek tlačítka na kartě, třeba „sportovec není v aplikaci“ | zmáčkne to tlačítko |
+| popisek tlačítka na kartě, třeba „klient není v aplikaci“ | zmáčkne to tlačítko |
 | „Asistentko, proveď mě testovacím dnem“ (nastavením pracoviště, novým pravidlem, přípravou genu, genetikou klienta, importem) | spustí průvodce |
 | „Asistentko, co teď?“ | otevře záložku Co teď |
 | „Asistentko,“ a otázka vlastními slovy | otázka se ukáže v poli a **čeká na potvrzení**: „ano“ ji odešle, „zrušit“ zahodí. Sama se neodešle |
@@ -227,11 +227,11 @@ potom otázka zůstane v poli a odeslat ji jde tlačítkem *Zeptat se*, nebo ji 
 - **V laboratoři se řeč přepisuje v počítači, na kterém aplikace běží** (model Whisper).
   Nahrávka jde jen z prohlížeče do aplikace – na počítači laboratoře tedy počítač vůbec
   neopustí. Žádná cizí služba ji nedostane, neukládá se na disk a po přepsání se zahodí.
-- Přepíše se každá věta, kterou mikrofon zachytí – i hovor se sportovcem. Věta, která není
+- Přepíše se každá věta, kterou mikrofon zachytí – i hovor s klientem. Věta, která není
   oslovením ani povelem průvodce, se **zahodí hned po přepsání**: nevrací se do prohlížeče,
   neukládá se a nepíše se do protokolu.
 - Uloží se jen **nadiktovaná otázka, kterou potvrdíte** („ano“ nebo tlačítkem), a to
-  stejně jako napsaná – bez jména účtu. Ani do ní neříkejte jména sportovců a jejich výsledky.
+  stejně jako napsaná – bez jména účtu. Ani do ní neříkejte jména klientů a jejich výsledky.
 - Že mikrofon poslouchá, ukazuje modrý štítek **Poslouchám** u tlačítka asistentky.
   Kliknutím na něj hlas vypnete; po 20 minutách bez oslovení se vypne sám. Zapnutí platí
   jen pro okno prohlížeče, ve kterém jste hlas zapnuli.

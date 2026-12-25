@@ -219,7 +219,7 @@ def test_pracoviste_a_tymy(org):
     assert team.name == "U19 muži" and "Nový tým: napište název a vyberte sport" in text
     assert Team.objects.count() == 1
 
-    # tým se vybírá na kartě sportovce; tým jiného sportu neprojde
+    # tým se vybírá na kartě klienta; tým jiného sportu neprojde
     hokej = Sport.objects.create(organization=org, name="Hokej", code="hokej")
     page = client.post(reverse("subject_new"), subject_form(sport, team=team.pk))
     subject = Subject.objects.get()
@@ -233,4 +233,4 @@ def test_pracoviste_a_tymy(org):
 
     client.post(url, {"nazev": org.name, f"t{team.pk}_delete": "on"})
     subject.refresh_from_db()
-    assert not Team.objects.exists() and subject.team is None  # sportovec zůstal, jen bez týmu
+    assert not Team.objects.exists() and subject.team is None  # klient zůstal, jen bez týmu

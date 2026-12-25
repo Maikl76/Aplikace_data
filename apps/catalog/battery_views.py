@@ -75,7 +75,7 @@ def sport_list(request):
     from apps.core import entrance
 
     sports = Sport.objects.for_user(request.user).order_by("name")
-    if not entrance.is_outer():            # počet sportovců je údaj z dat – jen v laboratoři
+    if not entrance.is_outer():            # počet klientů je údaj z dat – jen v laboratoři
         sports = sports.annotate(pocet_sportovcu=Count("subjects", distinct=True))
     batteries = (_batteries(request.user).select_related("sport")
                  .prefetch_related("items__protocol"))
@@ -156,7 +156,7 @@ def _count(n: int, one: str, few: str, many: str) -> str:
 
 def sport_delete_plan(sport) -> dict:
     """
-    Co smazání sportu znamená. ``blockers`` – proč teď nejde (sportovci, nálezy
+    Co smazání sportu znamená. ``blockers`` – proč teď nejde (klienti, nálezy
     ve zprávách z jeho pravidel); ``removed`` – co zmizí s ním; ``warnings`` –
     účty, které by pak neviděly nikoho.
     """
@@ -173,14 +173,14 @@ def sport_delete_plan(sport) -> dict:
     if total := subjects.count():
         inactive = subjects.filter(is_active=False).count()
         blockers.append({
-            "text": (f"Sport má {_count(total, 'sportovce', 'sportovce', 'sportovců')}"
+            "text": (f"Sport má {_count(total, 'klienta', 'klienty', 'klientů')}"
                      + (f" (z toho {_count(inactive, 'neaktivní', 'neaktivní', 'neaktivních')})"
                         if inactive else "")
-                     + ". Převeďte je do jiného sportu v údajích sportovce, nebo sport "
-                       "nechte – sportovce ani jejich měření smazání sportu nesmaže."),
-            "url": reverse("subject_list") + f"?sport={sport.pk}", "link": "Sportovci sportu"})
+                     + ". Převeďte je do jiného sportu v údajích klienta, nebo sport "
+                       "nechte – klienty ani jejich měření smazání sportu nesmaže."),
+            "url": reverse("subject_list") + f"?sport={sport.pk}", "link": "Klienti sportu"})
     if foreign := Subject.objects.filter(team__sport=sport).exclude(sport=sport).count():
-        blockers.append({"text": f"V týmech tohoto sportu je {foreign} sportovců jiného sportu "
+        blockers.append({"text": f"V týmech tohoto sportu je {foreign} klientů jiného sportu "
                                  "– nejdřív jim tým změňte.", "url": "", "link": ""})
     if Finding.objects.filter(rule__applies_to_sport=sport).exists():
         blockers.append({"text": "Pravidla tohoto sportu už vytvořila nálezy ve zprávách a ty "
@@ -227,10 +227,10 @@ def sport_delete_plan(sport) -> dict:
                 "text": (f"{', '.join(_user_name(a.user) for a in alone)} "
                          + ("má" if len(alone) == 1 else "mají")
                          + " v rozsahu dat jen tento sport – po smazání neuvidí žádného "
-                           "sportovce. Přístup upravte v Kolegové."),
+                           "klienta. Přístup upravte v Kolegové."),
                 "url": reverse("colleagues"), "link": "Kolegové"})
     if sessions := TestSession.objects.filter(battery__sport=sport).count():
-        removed.append(f"odkaz na baterii u testovacích dnů jiných sportovců, které podle ní "
+        removed.append(f"odkaz na baterii u testovacích dnů jiných klientů, které podle ní "
                        f"vznikly: {sessions} (dny i hodnoty zůstanou)")
     return {"blockers": blockers, "removed": removed, "warnings": warnings, "teams": teams,
             "counts": {"baterie": len(batteries), "tymy": len(teams), "normy": norms,

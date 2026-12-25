@@ -1,5 +1,5 @@
 """
-Metodika testování a zaměření sportovce.
+Metodika testování a zaměření klienta.
 
 - zaměření je sport, nebo jiné zaměření bez sportu (rekreanti); na zaměření se
   váže baterie (podle kategorie), normy, pravidla i rozsah účtu – druh mění jen
@@ -126,7 +126,7 @@ def test_zprava_pise_sport_nebo_zamereni(lab):  # noqa: F811
     flora.sport = focus
     flora.save(update_fields=["sport"])
     session.reports.all().delete()
-    session = TestSession.objects.get(pk=session.pk)          # bez sportovce v paměti
+    session = TestSession.objects.get(pk=session.pk)          # bez klienta v paměti
     html = report_services.render_html(
         report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH))
     assert "<th>Zaměření</th><td>Kondice a zdraví</td>" in html

@@ -6,12 +6,12 @@ výzkumník) je šablona výchozích hodnot; správce položky upraví u účtu
 v Kolegové → Přístup. Dvě nezávislé věci:
 
 * rozsah dat – sporty (všechny, nebo vybrané; volitelně jen týmy),
-  jména sportovců, genetika, externí vyšetření, objednávky;
-* oprávnění – měření, sportovci, koncepty zpráv, vydávání zpráv,
+  jména klientů, genetika, externí vyšetření, objednávky;
+* oprávnění – měření, klienti, koncepty zpráv, vydávání zpráv,
   nastavení sportů, nastavení testů (po metodikách = rodinách testů),
   exporty, úpravy knihovny článků.
 
-Správce má vždy vše. Portálové role (sportovec, trenér) sem nepatří –
+Správce má vždy vše. Portálové role (klient, trenér) sem nepatří –
 jejich rozsah určuje účet a sdílení (apps.subjects.access). Dotazy
 filtruje OrgScopedQuerySet.for_user přes scope_queryset, celé sekce
 hlídá middleware, klíčové akce pohledy přes can() nebo require().
@@ -33,21 +33,21 @@ SCOPED_ROLES = (Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER)
 # skupiny položek pro editor: (nadpis, [(klíč, popisek, vysvětlení)])
 GROUPS = [
     ("Na co vidí", [
-        ("names", "Jména sportovců",
+        ("names", "Jména klientů",
          "Jinak jen kódy. Jména jsou šifrovaná a bez tohoto oprávnění se nedešifrují."),
-        ("genetics", "Genetika sportovců",
+        ("genetics", "Genetika klientů",
          "Klienti genetiky v rozsahu: souhlas, výsledky, dotazníky a zprávy. Texty genů "
          "(znalostní báze) čte každý v laboratoři i bez tohoto oprávnění."),
         ("exams", "Externí vyšetření",
-         "Lékařská vyšetření a omezení zátěže na kartě sportovce."),
+         "Lékařská vyšetření a omezení zátěže na kartě klienta."),
         ("bookings", "Objednávky",
          "Žádosti klientů o testování včetně kontaktů a zdravotních údajů."),
     ]),
     ("Co smí", [
         ("measure", "Zadávat a importovat měření",
          "Testovací dny, hodnoty, režim u přístroje, import exportů z přístroje."),
-        ("subjects_edit", "Sportovci",
-         "Zakládat a upravovat sportovce, souhlasy, pozvánky do portálu, sdílení, plán a cíle."),
+        ("subjects_edit", "Klienti",
+         "Zakládat a upravovat klienty, souhlasy, pozvánky do portálu, sdílení, plán a cíle."),
         ("reports_draft", "Koncepty zpráv",
          "Vytvářet a upravovat koncepty, posuzovat plnění doporučení."),
         ("reports_release", "Vydávat a předávat zprávy",
@@ -67,7 +67,7 @@ FLAGS = tuple(key for _, items in GROUPS for key, _, _ in items)
 LABELS = {key: label for _, items in GROUPS for key, label, _ in items}
 HELP = {key: text for _, items in GROUPS for key, _, text in items}
 SHORT = {"names": "jména", "genetics": "genetika", "exams": "vyšetření", "bookings": "objednávky",
-         "measure": "měření", "subjects_edit": "sportovci", "reports_draft": "koncepty",
+         "measure": "měření", "subjects_edit": "klienti", "reports_draft": "koncepty",
          "reports_release": "vydávání zpráv", "settings_sports": "nastavení sportů",
          "settings_tests": "nastavení testů", "exports": "exporty", "articles": "články"}
 
@@ -88,12 +88,12 @@ PRESETS = {
 
 REASONS = {
     "manage": "Tohle nastavuje správce.",
-    "names": "Jména sportovců vidí jen účet s tímto oprávněním.",
+    "names": "Jména klientů vidí jen účet s tímto oprávněním.",
     "genetics": "Genetiku vidí jen účet s přístupem ke genetice.",
     "exams": "Externí vyšetření vidí a zapisuje jen účet s tímto oprávněním.",
     "bookings": "Objednávky vyřizuje jen účet s tímto oprávněním.",
     "measure": "Zadávat a importovat měření smí jen účet s oprávněním k měření.",
-    "subjects_edit": "Údaje sportovců upravuje jen účet s tímto oprávněním.",
+    "subjects_edit": "Údaje klientů upravuje jen účet s tímto oprávněním.",
     "reports_draft": "Koncepty zpráv tvoří jen účet s tímto oprávněním.",
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
     "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
@@ -424,8 +424,8 @@ class Responsibility:
 
 def scope_queryset(model, qs, user):
     """
-    Omezí dotaz na rozsah účtu. Sportovec podle sportu a týmu, tabulky se
-    sportovcem přes něj, sport a tým samy, tabulky se sportem podle sportu.
+    Omezí dotaz na rozsah účtu. Klient podle sportu a týmu, tabulky s
+    klientem přes něj, sport a tým samy, tabulky se sportem podle sportu.
     Náhled importu nese jména ze souboru, proto účet s rozsahem vidí jen
     importy, které nahrál sám.
     """
@@ -462,7 +462,7 @@ def scope_queryset(model, qs, user):
 
 
 def sees_subject(user, subject) -> bool:
-    """Je sportovec v rozsahu účtu? (Portálové role řeší apps.subjects.access.)"""
+    """Je klient v rozsahu účtu? (Portálové role řeší apps.subjects.access.)"""
     sc = scope(user)
     if sc is None:
         return True
@@ -521,10 +521,10 @@ def require(key: str):
 # Editor řadí oprávnění podle oblastí práce, ne podle „vidí / smí“. Jména patří k rozsahu
 # dat; genetika má navíc oblasti (genové karty a garance), které se ukládají u oblastí.
 AREAS = [
-    ("sportovci", "Sportovci a měření",
-     "Co účet dělá se sportovci v rozsahu: měření, údaje a souhlasy, lékařská vyšetření.",
+    ("sportovci", "Klienti a měření",
+     "Co účet dělá s klienty v rozsahu: měření, údaje a souhlasy, lékařská vyšetření.",
      ["measure", "subjects_edit", "exams"]),
-    ("zpravy", "Zprávy", "Koncepty zpráv a jejich vydání sportovci, trenérovi nebo lékaři.",
+    ("zpravy", "Zprávy", "Koncepty zpráv a jejich vydání klientovi, trenérovi nebo lékaři.",
      ["reports_draft", "reports_release"]),
     ("genetika", "Genetika",
      "Klienti genetiky: souhlas, výsledky a zprávy. Texty genů čte každý v laboratoři; "
@@ -550,7 +550,7 @@ ADMIN_ONLY = [
 
 # Sloupce tabulky Kolegové: oblast, nadpis a co v buňce stojí, když účet v oblasti nic nesmí.
 COLUMNS = [
-    ("sportovci", "Sportovci a měření", "jen čte"),
+    ("sportovci", "Klienti a měření", "jen čte"),
     ("zpravy", "Zprávy", "jen čte"),
     ("genetika", "Genetika", "jen čte texty genů"),
     ("objednavky", "Objednávky", "nevidí"),
@@ -573,7 +573,7 @@ def overview(user, *, domain_names: dict | None = None) -> dict:
     from .models import Role
 
     if user.role == Role.COACH:
-        return {"portal": "portál trenéra – vidí jen sportovce, kteří mu sdílení potvrdí"}
+        return {"portal": "portál trenéra – vidí jen klienty, kteří mu sdílení potvrdí"}
     if manage(user):
         return {"admin": True,
                 "garant": list(user.guaranteed_domains.values_list("name", flat=True))}

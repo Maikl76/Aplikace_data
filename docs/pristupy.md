@@ -5,9 +5,9 @@ u každého účtu kolegy v **Kolegové → Přístup** a potvrdí ho. Dvě nez�
 věci:
 
 - **Na co vidí (rozsah dat):** sporty (všechny, nebo vybrané; volitelně
-  jen vybrané týmy), jména sportovců, genetika sportovců, externí
+  jen vybrané týmy), jména klientů, genetika klientů, externí
   vyšetření, objednávky.
-- **Co smí (oprávnění):** zadávat a importovat měření; sportovci (zakládat
+- **Co smí (oprávnění):** zadávat a importovat měření; klienti (zakládat
   a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
   dotazníky, pravidla interních referencí sportu, šablony zpráv, popisy pro
@@ -24,13 +24,13 @@ obecná pravidla skupin),
 v genetice **oblasti a garanty, panel laboratoře, karty z Wordu a měření
 ve zprávě**, vyřazení genové karty a připomínky kolegů; jen on se dostane
 do administrace Djanga. Tohle se jinému účtu nezapíná – kdo to má dělat,
-tomu správce změní roli. Sportovec a trenér mají vlastní portál; na koho
-vidí, určuje účet a sdílení potvrzené sportovcem (ne tato nastavení).
+tomu správce změní roli. Klient a trenér mají vlastní portál; na koho
+vidí, určuje účet a sdílení potvrzené klientem (ne tato nastavení).
 
 ## Panel přístupů
 
 **Kolegové** je tabulka po oblastech: u každého účtu rozsah (sporty,
-týmy), jména a co smí ve sportovcích a měření, zprávách, genetice,
+týmy), jména a co smí v klientech a měření, zprávách, genetice,
 objednávkách a nastavení – „jen čte“, když nic. Správce, nový účet čekající
 na potvrzení a trenér mají jeden řádek s vysvětlením. Formulář nového
 účtu je pod tabulkou (tlačítko *Nový účet*).
@@ -40,7 +40,7 @@ pak oblasti – každé oprávnění s jednou větou, co znamená. V genetice na
 **oblasti genů, ke kterým smí účet navrhovat texty** (jen metodik) a **za
 které geny účet odpovídá** (garant; kdokoli kromě výzkumníka, totéž jako
 v Genetika → Další nastavení → Kdo za co odpovídá). Rámeček *Co účet uvidí a smí* se při klikání hned přepočítá
-(„Atletika – 6 sportovců, jen kódy sportovců, zprávy: koncepty…“)
+(„Atletika – 6 klientů, jen kódy klientů, zprávy: koncepty…“)
 a upozorní třeba na účet bez sportu. Sekce *Jen správce* vyjmenuje, co se
 nezapíná. Dole je **historie změn přístupu** (kdy, kdo, co) z auditu.
 Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
@@ -52,7 +52,7 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
   ho změní sám v **Můj účet** (ikona klíče vlevo dole u jména): staré heslo
   a nové dvakrát, stejná pravidla délky a síly jako u odkazu. Tohle
   přihlášení zůstane, ostatní přihlášení účtu (jiný počítač, telefon) se
-  odhlásí. Sportovec a trenér mají totéž v portálu (*Účet*). Změna jde do
+  odhlásí. Klient a trenér mají totéž v portálu (*Účet*). Změna jde do
   auditu (bez hesla).
 - **Vypnout** – účet se nepřihlásí, v Kolegové zůstane a jde zase zapnout.
 - **Smazat** (jen správce; ne vlastní účet a ne superuživatele) – účet se
@@ -74,10 +74,10 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 |---|---|---|---|---|
 | sporty | všechny | přidělené | přidělené | přidělené |
 | jména | ano | ano | ne | ne |
-| genetika sportovců | ano | ne | ne | ne |
+| genetika klientů | ano | ne | ne | ne |
 | vyšetření, objednávky | ano | ano | ne | ne |
 | měření zadávat a importovat | ano | ano | ne | ne |
-| sportovci | ano | ano | ne | ne |
+| klienti | ano | ano | ne | ne |
 | koncepty zpráv | ano | ano | ano | ne |
 | vydávat a předávat zprávy | ano | ne | ano | ne |
 | sporty, baterie, normy, pravidla, dotazníky | ano | ne | ano | ne |
@@ -112,7 +112,7 @@ v produktech, za které odpovídá; laborant bez nastavení testů ne. Nahrávat
 v Importu smí jen účet s oprávněním k měření.
 
 **Nový účet kolegy nesmí nic, dokud mu správce přístup nepotvrdí:** nemá
-žádný sport ani žádné oprávnění – nevidí sportovce, objednávky (s kontakty
+žádný sport ani žádné oprávnění – nevidí klienty, objednávky (s kontakty
 a zdravotními údaji klientů), vyšetření ani genetiku a nic neupraví. Na
 Přehledu mu to aplikace vysvětlí. Správce v *Kolegové → Přístup* najde
 předvyplněnou šablonu role; po kontrole a uložení začne přístup platit.
@@ -126,30 +126,30 @@ verze dostane jen správce.
 
 ## Co rozsah sportů ovlivní
 
-Seznam a hledání sportovců, karta sportovce (mimo rozsah neexistuje),
+Seznam a hledání klientů, karta klienta (mimo rozsah neexistuje),
 měření, zprávy, Týmové testování, týmový přehled, Kdo je na řadě, exporty
 a interní reference na kartě. Nastavení sportů ukazuje jen přidělené
-sporty. **Import**: účet s rozsahem uloží jen soubor, jehož sportovci jsou
-v jeho rozsahu; nové sportovce z importu nezakládá (nový sportovec by neměl
+sporty. **Import**: účet s rozsahem uloží jen soubor, jehož klienti jsou
+v jeho rozsahu; nové klienty z importu nezakládá (nový klient by neměl
 sport) a vidí jen importy, které nahrál sám (náhled nese jména ze souboru).
 Hlídač sledované složky běží pod systémovým účtem bez omezení.
 
 Bez oprávnění *Jména* se jména nedešifrují nikde: v seznamech, ve zprávách
 (zpráva pod kódem), v e‑mailech ani v exportech. Ani ve formuláři *Upravit
-sportovce*: jméno, datum narození a kontakty se tam neukážou a uložení je
+klienta*: jméno, datum narození a kontakty se tam neukážou a uložení je
 nezmění (upraví se jen sport, tým, kategorie, úroveň, poznámka a souhlasy).
-Nového sportovce takový účet nezakládá – zadává se jméno a kontrola duplicit
+Nového klienta takový účet nezakládá – zadává se jméno a kontrola duplicit
 podle jména by prozradila, kdo už v databázi je.
 
 **Zadávání měření** (*provedení testu*, režim u přístroje, podmínky
-provedení) jde jen u sportovců v rozsahu účtu – mimo rozsah stránka
+provedení) jde jen u klientů v rozsahu účtu – mimo rozsah stránka
 „neexistuje“ a nic se nezapíše ani nesmaže.
 
 **Genetika:** klienty, souhlas s genetikou a výsledky vidí jen účet
-s přístupem ke genetice (ostatní ani nepoznají, jestli sportovec genetické
+s přístupem ke genetice (ostatní ani nepoznají, jestli klient genetické
 vyšetření má). **Výzkumný export genetiky** a vlastní frekvence genotypů:
-správce, nebo účet s přístupem ke genetice **i** k exportům dat – a jen ze
-sportovců v rozsahu účtu (README exportu rozsah uvede).
+správce, nebo účet s přístupem ke genetice **i** k exportům dat – a jen z
+klientů v rozsahu účtu (README exportu rozsah uvede).
 
 ## Genové karty: kdo je upravuje
 
@@ -178,16 +178,16 @@ na metodika, nebo ho udělá garantem oblasti.
 ## Mazání a stahování zpráv
 
 - **Smazat koncept** (zprávu, která nikdy nebyla vydaná) smí účet
-  s oprávněním *Koncepty zpráv*, a jen u sportovců ve svém rozsahu. Smazání
+  s oprávněním *Koncepty zpráv*, a jen u klientů ve svém rozsahu. Smazání
   je v auditu s číslem zprávy. Číslo se už nepřidělí a testovací den si
   smazání pamatuje – koncept sám znovu nevznikne, ručně ho založit jde.
 - **Stáhnout vydanou zprávu z oběhu** smí účet s oprávněním *Vydávat
-  a předávat zprávy*; musí uvést důvod. Zpráva zmizí sportovci i trenérovi
+  a předávat zprávy*; musí uvést důvod. Zpráva zmizí klientovi i trenérovi
   z portálu a v laboratoři zůstane v archivu se stavem *Stažena z oběhu*.
   Z dokumentace příjemce, kterému už byla předána, ji stažení neodstraní.
 - **Vydanou zprávu nesmaže nikdo**, ani správce v administraci Djanga – ta
   dovolí smazat jen koncept. Výmaz osobních údajů řeší anonymizace
-  sportovce; zprávy po ní zůstávají jen pod kódem.
+  klienta; zprávy po ní zůstávají jen pod kódem.
 
 ## Metodik
 
@@ -197,10 +197,10 @@ a všechno, co o výsledcích řekne zpráva – popisy pro klienta, normy, MDC 
 sloupce exportů a přístroje;
 a za **sporty**, kde upřesní, co se liší (baterie, nároky, normy, MDC a pravidla jen pro svůj sport,
 dotazníky, pravidla interních referencí svého sportu, popisy pro klienta
-u testů v bateriích svých sportů, vydávání zpráv pro sportovce svých sportů). Nový produkt založí kterýkoli
+u testů v bateriích svých sportů, vydávání zpráv pro klienty svých sportů). Nový produkt založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
 metodiky přidá on nebo správce (*Metodika testování → Produkty*, nebo
-u kolegy v *Kolegové → Přístup*). Jména sportovců nevidí, dokud mu je
+u kolegy v *Kolegové → Přístup*). Jména klientů nevidí, dokud mu je
 správce nezapne; měření nezadává.
 
 Odpovídá jen s oprávněním: za produkt metodik s produktem v rozsahu
@@ -215,7 +215,7 @@ Co to znamená uvnitř stránek nastavení:
 - **Zaměření a baterie**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
-  sám neviděl) – totéž u „nový sport“ při zakládání sportovce.
+  sám neviděl) – totéž u „nový sport“ při zakládání klienta.
 - **Testy, ukazatele, přístroje a profily importu**: testy jsou
   samostatné a produkt je jejich výběr. Upravit jde test, který je
   v některém produktu, za který účet odpovídá (a jeho ukazatele, přístroj
@@ -223,7 +223,7 @@ Co to znamená uvnitř stránek nastavení:
   napsáno, ve kterých produktech je a který metodik za ně odpovídá.
 - **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
   s nastavením testů u ukazatelů a testů svých produktů, s nastavením
-  sportů u testů v bateriích svých sportů (popis čtou jeho sportovci
+  sportů u testů v bateriích svých sportů (popis čtou jeho klienti
   a trenéři); ostatní řádky jsou „jen čtení“, laborant a výzkumník jen čtou.
   Popis je jeden pro všechny sporty. Uloží se jen to, co uživatel na stránce
   změnil: stránka otevřená déle nepřepíše popis, který mezitím uložil
@@ -245,7 +245,7 @@ Co to znamená uvnitř stránek nastavení:
   a u účtu bez jmen připomene, že vidí kódy.
 
 Ve zkušebním provozu je ukázkový účet `metodik` (sporty ukázkových
-sportovců, metodika silová plošina, bez jmen) se stejným heslem jako
+klientů, metodika silová plošina, bez jmen) se stejným heslem jako
 ostatní ukázkové účty.
 
 ## Jak se to vymáhá
@@ -255,7 +255,7 @@ ostatní ukázkové účty.
   `unconfigured(org)`, `require(klíč)` pro pohledy, `grant()` pro skripty
   a testy. Záznam `core.Access` (1:1 k účtu), šablony `PRESETS`.
 - `OrgScopedQuerySet.for_user` filtruje každý dotaz podle rozsahu
-  (sportovec, tabulky se sportovcem, sport, tým, baterie; náhled importu
+  (klient, tabulky s klientem, sport, tým, baterie; náhled importu
   podle nahrávajícího).
 - `RoleAccessMiddleware` hlídá celé sekce a zapisující akce podle adresy
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).
@@ -271,8 +271,8 @@ ostatní ukázkové účty.
   `access.history(user)` (historie z auditu), `access.ADMIN_ONLY`.
 - Každá změna přístupu je v auditu (`nastaveni=pristup`, i garance
   a oblasti karet). Testy: `tests/test_pristupy.py`,
-  `tests/test_pristupy_rozsah.py` – ten projde všechny adresy se sportovcem,
-  jeho testovacím dnem, provedením testu a zprávou a hlídá, že sportovec
+  `tests/test_pristupy_rozsah.py` – ten projde všechny adresy s klientem,
+  jeho testovacím dnem, provedením testu a zprávou a hlídá, že klient
   jiného sportu není k vidění na žádné z nich – a
   `tests/test_genetika_kdo_upravuje.py` (genové karty, jen správce, panel).
 - Účty kolegů `apps/core/colleagues.py`: `create_colleague`, odkaz na heslo

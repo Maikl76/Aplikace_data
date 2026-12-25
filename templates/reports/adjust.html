@@ -54,13 +54,13 @@
           </label>
         {% endif %}
         {% if kind == "ukazatel" %}
-          <p class="text-sm">Ukazatel <strong>{{ item.nazev }}</strong> zmizí z tabulek, grafů, postavy, přehledů i z podkladů pro souhrn této zprávy. Naměřené hodnoty zůstávají – pro analýzy, kartu sportovce i další zprávy.</p>
+          <p class="text-sm">Ukazatel <strong>{{ item.nazev }}</strong> zmizí z tabulek, grafů, postavy, přehledů i z podkladů pro souhrn této zprávy. Naměřené hodnoty zůstávají – pro analýzy, kartu klienta i další zprávy.</p>
         {% elif kind == "nalez" %}
           <p class="text-xs text-muted" x-show="co === 'skryt'">Skrytý nález nevydá ani své doporučení (pokud stejné doporučení nevydá jiný nález) a jeho články se necitují.</p>
         {% endif %}
         <label class="block text-sm">Důvod{% if not reason_required %} <span class="text-muted">(nepovinný)</span>{% endif %}
           <input type="text" name="duvod" value="{{ form.duvod }}" maxlength="500" class="input mt-1" {% if reason_required %}required minlength="5"{% endif %}
-                 placeholder="{% if kind == 'ukazatel' %}např. měření zatížené chybou přístroje, ukazatel pro trenéra nepodstatný{% elif catalog %}např. srozumitelněji pro mladšího sportovce{% else %}např. nález známý z ortopedického vyšetření, formulace zavádí{% endif %}">
+                 placeholder="{% if kind == 'ukazatel' %}např. měření zatížené chybou přístroje, ukazatel pro trenéra nepodstatný{% elif catalog %}např. srozumitelněji pro mladšího klienta{% else %}např. nález známý z ortopedického vyšetření, formulace zavádí{% endif %}">
         </label>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit úpravu</button>

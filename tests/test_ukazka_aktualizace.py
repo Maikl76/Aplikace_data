@@ -105,16 +105,16 @@ def ukazka(db, settings):
 def test_ukazkove_ucty_dopln_bez_mazani(ukazka, capsys):
     kolega = User.objects.create(username="kolega", organization=ukazka, role=Role.LAB)
     call_command("ukazkove_ucty", heslo="ukazka-heslo-12345")
-    assert "založeno sportovec, rodic, trener, metodik" in capsys.readouterr().out
+    assert "založeno klient, rodic, trener, metodik" in capsys.readouterr().out
     assert User.objects.get(username="metodik").role == Role.METHODOLOGIST
-    assert User.objects.get(username="sportovec").check_password("ukazka-heslo-12345")
-    assert SubjectIdentity.objects.get(subject__code="FTVS-0001").user.username == "sportovec"
+    assert User.objects.get(username="klient").check_password("ukazka-heslo-12345")
+    assert SubjectIdentity.objects.get(subject__code="FTVS-0001").user.username == "klient"
     assert Guardian.objects.get().identity.subject.code == "FTVS-0002"
     assert Sharing.objects.filter(status=Sharing.Status.ACTIVE).count() == 2
     # Podruhé nic nového a na existující účty nesahá.
     call_command("ukazkove_ucty", heslo="jine-heslo-123456")
     assert "už jsou" in capsys.readouterr().out
-    assert User.objects.get(username="sportovec").check_password("ukazka-heslo-12345")
+    assert User.objects.get(username="klient").check_password("ukazka-heslo-12345")
     assert User.objects.filter(pk=kolega.pk).exists() and User.objects.count() == 5
 
 
@@ -123,7 +123,7 @@ def test_ukazkove_ucty_nesahaji_na_cizi_ucet_se_stejnym_jmenem(ukazka):
     call_command("ukazkove_ucty", heslo="ukazka-heslo-12345", verbosity=0)
     trener.refresh_from_db()
     assert trener.role == Role.LAB and not Sharing.objects.exists()
-    assert User.objects.filter(username__in=["sportovec", "rodic"]).count() == 2
+    assert User.objects.filter(username__in=["klient", "rodic"]).count() == 2
 
 
 def test_ukazkove_ucty_jen_v_ukazce(ukazka, settings, capsys):

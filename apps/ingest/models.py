@@ -2,7 +2,7 @@
 Import dat z přístrojů.
 
 Pravidlo: import nikdy nezapisuje rovnou do provozních tabulek. Nejdřív
-staging s náhledem ("našel jsem 12 sportovců, 3 neznámé, 5 hodnot mimo
+staging s náhledem ("našel jsem 12 klientů, 3 neznámé, 5 hodnot mimo
 rozsah"), potvrzení člověkem, teprve pak commit.
 
 Adaptér na formát přístroje je jedna malá třída v adapters/, testovatelná
@@ -72,7 +72,7 @@ class StagedMeasurement(models.Model):
 
     class Flag(models.TextChoices):
         OK = "ok", "V pořádku"
-        UNKNOWN_SUBJECT = "unknown_subject", "Neznámý sportovec"
+        UNKNOWN_SUBJECT = "unknown_subject", "Neznámý klient"
         UNKNOWN_METRIC = "unknown_metric", "Neznámá metrika"
         OUT_OF_RANGE = "range", "Mimo věrohodný rozsah"
         DUPLICATE = "duplicate", "Test už je v aplikaci"
@@ -82,10 +82,10 @@ class StagedMeasurement(models.Model):
     row_number = models.PositiveIntegerField("řádek zdroje", default=0)
     subject_hint = models.CharField("identifikace ze souboru", max_length=200, blank=True,
                                     help_text="Jen pro náhled. Po uložení se maže.")
-    subject_key = models.CharField("klíč sportovce", max_length=64, blank=True, db_index=True,
+    subject_key = models.CharField("klíč klienta", max_length=64, blank=True, db_index=True,
                                    help_text="Hash identifikace ze zdroje – páruje opakované "
                                              "importy téže osoby bez ukládání jména.")
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.SET_NULL, null=True, blank=True)
     protocol_code = models.CharField("kód protokolu", max_length=64, blank=True)
     protocol = models.ForeignKey("catalog.Protocol", verbose_name="protokol",

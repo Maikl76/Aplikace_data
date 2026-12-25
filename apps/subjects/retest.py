@@ -1,13 +1,13 @@
 """
-Plán opakování měření: kdy má sportovec přijít znovu, kdo je na řadě
+Plán opakování měření: kdy má klient přijít znovu, kdo je na řadě
 a připomínky e‑mailem.
 
 Termín dalšího měření plyne z dat: poslední měření s hodnotami plus
-interval (vlastní u sportovce, jinak z baterie testů jeho sportu), nebo
-konkrétní datum zapsané u sportovce. Naplánovaný testovací den bez hodnot
+interval (vlastní u klienta, jinak z baterie testů jeho sportu), nebo
+konkrétní datum zapsané u klienta. Naplánovaný testovací den bez hodnot
 nebo objednávka čekající na schválení znamenají „už je domluveno“.
 
-Připomínka odchází e‑mailem na uložený kontakt sportovce a na účty
+Připomínka odchází e‑mailem na uložený kontakt klienta a na účty
 zákonných zástupců, nejdřív 14 dní před termínem a pak nejdřív po 30
 dnech znovu. Bez poštovního serveru se nic neposílá – „Kdo je na řadě“
 na Přehledu funguje i tak.
@@ -26,7 +26,7 @@ from .models import Guardian, RetestReminder, Subject, SubjectIdentity
 logger = logging.getLogger(__name__)
 
 REMIND_DAYS_BEFORE = 14   # první připomínka tolik dní před termínem
-REMIND_AGAIN_DAYS = 30    # další připomínka témuž sportovci nejdřív po tolika dnech
+REMIND_AGAIN_DAYS = 30    # další připomínka témuž klientovi nejdřív po tolika dnech
 SOON_DAYS = 30            # „na řadě“ = termín do tolika dnů, nebo prošlý
 
 
@@ -50,7 +50,7 @@ def weeks_text(weeks: int) -> str:
 class Plan:
     subject: Subject
     weeks: int | None = None        # interval, který platí
-    source: str = ""                # „sportovec“ (vlastní) nebo „baterie“
+    source: str = ""                # „klient“ (vlastní) nebo „baterie“
     last_date: date | None = None   # poslední měření s hodnotami
     due: date | None = None         # termín dalšího měření
     explicit: bool = False          # termín je zapsané datum, ne interval
@@ -88,7 +88,7 @@ class Plan:
                 + (" (vlastní interval)" if self.source == "sportovec" else " podle baterie"))
 
     def text(self) -> str:
-        """Věta pro kartu sportovce a Přehled."""
+        """Věta pro kartu klienta a Přehled."""
         s = self.status
         if s == "planned":
             return f"Další měření je naplánované na {self.planned:%d.%m.%Y}."
@@ -99,7 +99,7 @@ class Plan:
                 return (f"Zatím bez měření; po prvním měření se termín dalšího spočítá "
                         f"({self.interval_text}).")
             return ("Bez plánu opakování: nastavte interval u baterie sportu, nebo vlastní "
-                    "u sportovce.")
+                    "u klienta.")
         base = f"Další měření do {self.due:%d.%m.%Y}"
         if self.explicit:
             base += " (zapsaný termín)"
@@ -132,7 +132,7 @@ class Plan:
 # --- výpočet ----------------------------------------------------------------------------------
 
 def _batteries_for(subjects) -> dict:
-    """Baterie podle (sport, kategorie) pro dané sportovce – jedním dotazem."""
+    """Baterie podle (sport, kategorie) pro dané klienty – jedním dotazem."""
     from apps.catalog.models import TestBattery
 
     sports = {s.sport_id for s in subjects if s.sport_id}
@@ -143,7 +143,7 @@ def _batteries_for(subjects) -> dict:
 
 
 def _weeks_for(subject, batteries: dict) -> tuple[int | None, str]:
-    """Interval, který pro sportovce platí: vlastní, jinak z baterie (stejný výběr jako baterie testů)."""
+    """Interval, který pro klienta platí: vlastní, jinak z baterie (stejný výběr jako baterie testů)."""
     if subject.retest_weeks:
         return subject.retest_weeks, "sportovec"
     if not subject.sport_id:
@@ -159,7 +159,7 @@ def _weeks_for(subject, batteries: dict) -> tuple[int | None, str]:
 
 
 def plans_for(subjects, *, today: date | None = None) -> list[Plan]:
-    """Plány pro víc sportovců najednou (seznam, Přehled, portál trenéra) bez dotazu na řádek."""
+    """Plány pro víc klientů najednou (seznam, Přehled, portál trenéra) bez dotazu na řádek."""
     from apps.booking.models import BookingRequest, Participant
     from apps.measurements.models import TestSession
 
@@ -202,7 +202,7 @@ def plan_for(subject, *, today: date | None = None) -> Plan:
 
 
 def due_plans(user, *, today: date | None = None) -> list[Plan]:
-    """Kdo je na řadě: aktivní sportovci s prošlým termínem nebo termínem do 30 dnů, nejdřív prošlí."""
+    """Kdo je na řadě: aktivní klienti s prošlým termínem nebo termínem do 30 dnů, nejdřív prošlí."""
     subjects = (Subject.objects.for_user(user).filter(is_active=True)
                 .select_related("sport", "identity"))
     plans = [p for p in plans_for(subjects, today=today) if p.is_due]
@@ -212,7 +212,7 @@ def due_plans(user, *, today: date | None = None) -> list[Plan]:
 # --- připomínky ----------------------------------------------------------------------------------
 
 def recipients(subject) -> list[str]:
-    """Adresy pro připomínku: uložený kontakt, účet sportovce a účty zákonných zástupců."""
+    """Adresy pro připomínku: uložený kontakt, účet klienta a účty zákonných zástupců."""
     identity = SubjectIdentity.objects.filter(subject=subject).select_related("user").first()
     if identity is None:
         return []
@@ -290,7 +290,7 @@ def remind(plan: Plan, *, user=None, booking_url: str = "", manual: bool = False
 def run_due(organization, *, today: date | None = None, booking_url: str = "",
             days_before: int = REMIND_DAYS_BEFORE) -> dict:
     """
-    Automatické připomínky: sportovcům, kterým termín prošel nebo se blíží
+    Automatické připomínky: klientům, kterým termín prošel nebo se blíží
     (do ``days_before`` dnů) a kteří v posledních 30 dnech připomínku nedostali.
     """
     today = today or timezone.localdate()

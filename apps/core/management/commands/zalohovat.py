@@ -38,4 +38,4 @@ class Command(BaseCommand):
             self.stdout.write(f"  smazáno starších záloh: {result.removed} "
                               f"(nechávám {max(options['ponechat'], 1)})")
         self.stdout.write("Složku uložte mimo tento počítač – šifrovaný disk nebo síťové úložiště. "
-                          "Obsahuje jména sportovců (.env + databáze).")
+                          "Obsahuje jména klientů (.env + databáze).")

@@ -1,5 +1,5 @@
 """
-Postava sportovce: postava (pohled zezadu) s vrstvami z měření.
+Postava klienta: postava (pohled zezadu) s vrstvami z měření.
 
 - podklad podle pohlaví: ilustrace muže nebo ženy (WebP na stránkách, ve zprávě
   a v PDF vložený JPG), neuvedené pohlaví → neutrální kresba z tvarů;

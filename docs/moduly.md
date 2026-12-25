@@ -7,9 +7,9 @@ jednodušší. Nastavuje správce: **Nastavení → Pracoviště a týmy → Co 
 | Část | Co vypnutí udělá |
 |---|---|
 | Hodnocení sportu | Z Dalšího nastavení zmizí Hodnocení sportu (co ve sportu chybí, aby zpráva hodnotila). Odkazy, které na něj vedly, vedou na Normy. |
-| MDC a SWC | U výsledků zmizí otázka *Je změna skutečná?* a z Dalšího nastavení MDC. Zprávy, karta sportovce, týmový přehled i postava u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší) – bez posouzení, zda je změna skutečná, a bez vět o chybě měření. |
+| MDC a SWC | U výsledků zmizí otázka *Je změna skutečná?* a z Dalšího nastavení MDC. Zprávy, karta klienta, týmový přehled i postava u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší) – bez posouzení, zda je změna skutečná, a bez vět o chybě měření. |
 | Nároky sportu | Z Dalšího nastavení zmizí Nároky sportu a Poznatky z článků a ze zpráv část „Co to znamená pro váš sport“. |
-| Zaměření a baterie | Zmizí skládání testů pro sporty a krok Sporty; testovací den se nepředvyplní podle baterie. Sport u sportovce zůstane – podle něj platí normy a interní reference; seznam sportů je v Dalším nastavení (Sporty). |
+| Zaměření a baterie | Zmizí skládání testů pro sporty a krok Sporty; testovací den se nepředvyplní podle baterie. Sport u klienta zůstane – podle něj platí normy a interní reference; seznam sportů je v Dalším nastavení (Sporty). |
 
 Vypnutá část zmizí také z otázek u výsledku, z **Kdo za co odpovídá**, z rad a průvodců
 asistentky a z nápovědy (kapitoly i časté otázky). Její stránky se neotevřou – místo nich

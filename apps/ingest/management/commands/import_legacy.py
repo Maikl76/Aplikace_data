@@ -63,7 +63,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f"\nNáhled importu „{batch.raw_file.original_name}“:\n"
             f"  hodnot:            {s['hodnot']}\n"
-            f"  sportovců:         {s['sportovcu']} (z toho nových {s['novych_sportovcu']})\n"
+            f"  klientů:           {s['sportovcu']} (z toho nových {s['novych_sportovcu']})\n"
             f"  metrik:            {s['metrik']}\n"
             f"  protokolů:         {s['protokolu']}\n"
             f"  mimo rozsah:       {s['mimo_rozsah']}\n"
@@ -92,10 +92,10 @@ class Command(BaseCommand):
             f"\nUloženo:\n"
             f"  hodnot:            {result['hodnoty']}\n"
             f"  testovacích dnů:   {result['session']}\n"
-            f"  nových sportovců:  {result['sportovci']}\n"
+            f"  nových klientů:    {result['sportovci']}\n"
             f"  přeskočeno:        {result['preskoceno']}"
         ))
         self.stdout.write(
-            "Jména se neuložila – sportovci mají pseudonymní kódy a hash pro "
+            "Jména se neuložila – klienti mají pseudonymní kódy a hash pro "
             "spárování při příštím importu."
         )

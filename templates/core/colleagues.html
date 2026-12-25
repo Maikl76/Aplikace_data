@@ -27,7 +27,7 @@
     <thead><tr>
       <th>Kdo</th>
       <th title="Na které sporty (a případně týmy) účet vidí">Rozsah</th>
-      <th title="Jména sportovců; jinak jen kódy">Jména</th>
+      <th title="Jména klientů; jinak jen kódy">Jména</th>
       {% for code, title, empty in columns %}<th>{{ title }}</th>{% endfor %}
       <th>Stav</th><th></th>
     </tr></thead>
@@ -97,8 +97,8 @@
     <p><strong>Laborant</strong> zadává a importuje měření a tvoří koncepty zpráv pro své sporty, vidí jména.</p>
     <p><strong>Metodik</strong> odpovídá za sporty a produkty: nastavuje produkty, testy, baterie, normy a pravidla a vydává zprávy pro své sporty; jména nevidí, dokud mu je nezapnete. Texty genů navrhuje jen v oblastech, které mu v Přístupu určíte.</p>
     <p><strong>Garant genů</strong> (kdokoli kromě výzkumníka, určíte v Přístupu) potvrzuje, co smí genetická zpráva říct; jeho odpověď platí hned.</p>
-    <p><strong>Výzkumník</strong> jen čte, bez jmen. <strong>Trenér</strong> má vlastní portál jen pro sportovce, kteří mu sdílení potvrdí.</p>
-    <p class="text-muted">Do administrace Djanga (pro pokročilé) se dostane jen správce. Účet sportovce se tu nezakládá: vzniká z pozvánky na jeho kartě.</p>
+    <p><strong>Výzkumník</strong> jen čte, bez jmen. <strong>Trenér</strong> má vlastní portál jen pro klienty, kteří mu sdílení potvrdí.</p>
+    <p class="text-muted">Do administrace Djanga (pro pokročilé) se dostane jen správce. Účet klienta se tu nezakládá: vzniká z pozvánky na jeho kartě.</p>
   </section>
 </div>
 {% endblock %}

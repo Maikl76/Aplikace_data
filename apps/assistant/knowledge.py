@@ -7,7 +7,7 @@ a vnitřní dokumenty se vynechají. Hledá se bez diakritiky a s hrubým česk�
 (zpráva / zprávy / zprávu → zprav), řadí se podle shody slov s nadpisem i textem.
 
 Nic se neposílá ven: index je v paměti aplikace a vzniká z jejích vlastních souborů.
-O sportovcích v něm nic není – jen popis toho, jak aplikace funguje.
+O klientech v něm nic není – jen popis toho, jak aplikace funguje.
 """
 
 from __future__ import annotations
@@ -339,7 +339,9 @@ SAME = {
     "mobil": "telefon",
     # ženské tvary a hovorová slova pro totéž
     "laborantk": "laborant", "kolegyn": "kolg", "trenerk": "trenr", "kouc": "trenr",
-    "sportovkyn": "sportovc", "hrac": "sportovc", "hrack": "sportovc", "zavodnik": "sportovc",
+    # klient se dřív jmenoval sportovec a kolegové mu tak říkají dál
+    "sportovc": "klient", "sportovkyn": "klient", "hrac": "klient", "hrack": "klient",
+    "zavodnik": "klient", "klientk": "klient", "sverenc": "klient",
     "uvid": "vid", "videt": "vid", "report": "zprav", "klub": "tym", "oddil": "tym",
     "update": "aktualizac", "updat": "aktualizac",
     "dit": "dite", "ditt": "dite", "det": "dite", "detem": "dite",
@@ -377,7 +379,7 @@ EXACT_BOOST = 2.0           # nadpis pasáže obsahuje všechna slova otázky (�
 FAQ_BOOST = 1.25            # … a je to právě častá otázka: odpověď psaná přímo na ni
 INTRO_RARE = 0.8            # úvod celku se zvýhodní jen podle slova, které není všude
 GENERIC_WEIGHT = 0.25       # obecná slova otázky („přidat“, „nový“, „potřebuju“)
-# Slovo, které je skoro v každé pasáži („sportovec“, „zpráva“), v nadpisu o tématu moc neříká:
+# Slovo, které je skoro v každé pasáži („klient“, „zpráva“), v nadpisu o tématu moc neříká:
 # váha shody s nadpisem a s názvem celku se u něj zmenší (plná od této vzácnosti v textech).
 RARE_ENOUGH = 2.0
 # slova, která říkají, CO chce tazatel dělat, ne O ČEM se ptá
@@ -454,7 +456,7 @@ class Index:
                     score += weight[term] * DOC_WEIGHT * self.doc_idf[term] * rare[term]
             if score:
                 # úvod celku, který se podle slova otázky jmenuje, téma vysvětluje
-                # (ne podle slova, které je všude – „sportovce“ má v názvu kdejaký dokument)
+                # (ne podle slova, které je všude – „klienta“ má v názvu kdejaký dokument)
                 if self.passages[i].intro and any(
                         t in self.doc_titles[i] and t not in GENERIC and rare[t] >= INTRO_RARE
                         for t in known):

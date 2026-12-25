@@ -139,7 +139,7 @@ def test_pod_minimem_se_export_nevyda(populace):
     for subject in P["subjects"][3:5]:
         services.revoke_consent(subject, by=P["lab"])
     assert len(research.eligible_subjects(P["org"])) == 3
-    with pytest.raises(ValueError, match="od 5 sportovců"):
+    with pytest.raises(ValueError, match="od 5 klientů"):
         research.build_export(P["org"])
     with pytest.raises(CommandError, match="od 5"):
         call_command("vyzkumny_export")

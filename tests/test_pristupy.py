@@ -1,7 +1,7 @@
 """
 Dávka 11: přístupy. Role je šablona, přístup se nastavuje u účtu: rozsah
 dat (sporty, týmy, jména, genetika, vyšetření, objednávky) a oprávnění
-(měření, sportovci, koncepty, vydávání, nastavení, exporty, články).
+(měření, klienti, koncepty, vydávání, nastavení, exporty, články).
 Laborant vidí jen přidělené sporty a nevydává; metodik vydává pro své
 sporty bez jmen; správce vše. Jeden modul rozhoduje, for_user filtruje,
 middleware hlídá sekce.
@@ -197,7 +197,7 @@ def test_import_mimo_rozsah_se_neulozi(lab):
     laborant.access.sports.set([lab["florbal"]])
     access.forget(laborant)
     batch = _batch(org, laborant, status=ImportBatch.Status.PARSED, days_old=0)
-    assert "nových sportovců" in ingest.scope_problem(batch, laborant)
+    assert "nových klientů" in ingest.scope_problem(batch, laborant)
     StagedMeasurement.objects.filter(batch=batch).update(subject=lab["FTVS-0002"])
     assert "mimo váš rozsah" in ingest.scope_problem(batch, laborant)
     StagedMeasurement.objects.filter(batch=batch).update(subject=lab["FTVS-0001"])
@@ -218,9 +218,9 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
     page = client.get(reverse("colleagues")).content.decode()
     row = re.search(r'data-ucet="laborant">(.*?)</tr>', page, re.S).group(1)
     assert "přístup nepotvrzen" in row and "všechny sporty" in row
-    # tabulka po oblastech: sportovci a měření, zprávy, genetika, objednávky, nastavení
+    # tabulka po oblastech: klienti a měření, zprávy, genetika, objednávky, nastavení
     cells = re.findall(r"<td>(.*?)</td>", row, re.S)
-    assert "<td>měření, sportovci, vyšetření</td>" in row and "<td>koncepty</td>" in row
+    assert "<td>měření, klienti, vyšetření</td>" in row and "<td>koncepty</td>" in row
     assert '<span class="text-muted">jen čte texty genů</span>' in cells
     assert "<td>objednávky</td>" in row and '<span class="text-muted">jen čte</span>' in cells
 

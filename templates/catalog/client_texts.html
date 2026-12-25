@@ -7,7 +7,7 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     <h1 class="text-2xl font-semibold">Popisy pro klienta</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Co ukazatel znamená – pro sportovce laicky, pro trenéra odborněji – a jak test probíhá. Větu pro sportovce u hlavních výsledků nastavíte i u produktu, tady jsou všechny najednou. Ve zprávě a v portálu stojí u výsledku; bez ní tam je jen číslo.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Co ukazatel znamená – pro klienta laicky, pro trenéra odborněji – a jak test probíhá. Větu pro klienta u hlavních výsledků nastavíte i u produktu, tady jsou všechny najednou. Ve zprávě a v portálu stojí u výsledku; bez ní tam je jen číslo.</p>
     <p class="text-sm text-muted mt-2 max-w-2xl"><strong>Řádky přibývají samy.</strong> Ukazatel, který přidáte k testu v <a class="link" href="{% url 'test_list' %}">Testy</a>, je tu hned – v první tabulce, když je test v produktu{% if moduly.sporty %} nebo v baterii sportu{% endif %}, jinak v Ostatních ukazatelích katalogu.</p>
   </div>
 </div>
@@ -21,9 +21,9 @@
 
 <form method="post">{% csrf_token %}
   <div class="card overflow-x-auto mb-4">
-    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů, které měříte</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} hlavních výsledků, {{ key_missing }} bez popisu pro sportovce{% endif %}</span></div>
+    <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Ukazatele testů, které měříte</h2><span class="text-xs text-muted">{% if key_total %}{{ key_total }} hlavních výsledků, {{ key_missing }} bez popisu pro klienta{% endif %}</span></div>
     <table class="table text-sm">
-      <thead><tr><th style="width: 22%">Ukazatel</th><th>Pro sportovce</th><th>Pro trenéra</th></tr></thead>
+      <thead><tr><th style="width: 22%">Ukazatel</th><th>Pro klienta</th><th>Pro trenéra</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr{% if r.draft %} style="background: var(--surface-2)"{% endif %}>
@@ -41,12 +41,12 @@
   <div class="card overflow-x-auto mb-4">
     <div class="px-4 pt-4 pb-2"><h2 class="card-title">Jak testy probíhají</h2></div>
     <table class="table text-sm">
-      <thead><tr><th style="width: 22%">Test</th><th>Pro sportovce</th></tr></thead>
+      <thead><tr><th style="width: 22%">Test</th><th>Pro klienta</th></tr></thead>
       <tbody>
         {% for p in protocols %}
           <tr{% if p.draft %} style="background: var(--surface-2)"{% endif %}>
             <td class="font-medium">{{ p.name }}{% if p.device %}<span class="block text-xs text-muted">{{ p.device }}</span>{% endif %}{% if p.draft %}<span class="block text-xs text-muted">návrh modelu</span>{% endif %}{% if edits_any and not p.editable %}<span class="block text-xs text-muted">jen čtení</span>{% endif %}</td>
-            <td><textarea name="p_{{ p.pk }}" rows="2" maxlength="600" class="input text-sm py-1" placeholder="Co sportovec při testu dělá a co se měří." {% if not p.editable %}readonly{% endif %}>{{ p.text_p }}</textarea>{% if p.editable %}<input type="hidden" name="p_{{ p.pk }}_otisk" value="{{ p.base_p }}">{% endif %}</td>
+            <td><textarea name="p_{{ p.pk }}" rows="2" maxlength="600" class="input text-sm py-1" placeholder="Co klient při testu dělá a co se měří." {% if not p.editable %}readonly{% endif %}>{{ p.text_p }}</textarea>{% if p.editable %}<input type="hidden" name="p_{{ p.pk }}_otisk" value="{{ p.base_p }}">{% endif %}</td>
           </tr>
         {% empty %}
           <tr><td colspan="2" class="text-muted py-6">Zatím žádný test v produktech.</td></tr>
@@ -60,7 +60,7 @@
       <summary class="px-4 py-3 cursor-pointer card-title">Ostatní ukazatele katalogu ({{ others|length }})</summary>
       <div class="overflow-x-auto">
         <table class="table text-sm">
-          <thead><tr><th style="width: 22%">Ukazatel</th><th>Pro sportovce</th><th>Pro trenéra</th></tr></thead>
+          <thead><tr><th style="width: 22%">Ukazatel</th><th>Pro klienta</th><th>Pro trenéra</th></tr></thead>
           <tbody>
             {% for r in others %}
               <tr{% if r.draft %} style="background: var(--surface-2)"{% endif %}>
@@ -80,7 +80,7 @@
       <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit popisy</button>
       {% if llm_on %}
         <button class="btn" name="akce" value="navrhnout" title="Model navrhne popisy tam, kde chybí; nic se neuloží, dokud návrh nezkontrolujete.">{% icon "edit" %}Navrhnout chybějící modelem</button>
-        <span class="text-xs text-muted">Model dostane jen katalog (názvy, jednotky, popisy testů), žádná data sportovců. Návrh se uloží až tlačítkem Uložit.</span>
+        <span class="text-xs text-muted">Model dostane jen katalog (názvy, jednotky, popisy testů), žádná data klientů. Návrh se uloží až tlačítkem Uložit.</span>
       {% else %}
         <span class="text-xs text-muted">Jazykový model není zapnutý – popisy napište ručně.</span>
       {% endif %}

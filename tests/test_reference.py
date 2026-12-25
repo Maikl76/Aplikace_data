@@ -1,7 +1,7 @@
 """
 Dávka 10: interní referenční hodnoty laboratoře – z vlastních měření podle
-sportu, pohlaví a věku, od minimálního počtu sportovců a podle souhlasů;
-jen v laboratoři (karta sportovce, týmový přehled), nikdy do zprávy ani
+sportu, pohlaví a věku, od minimálního počtu klientů a podle souhlasů;
+jen v laboratoři (karta klienta, týmový přehled), nikdy do zprávy ani
 do portálu.
 """
 
@@ -92,7 +92,7 @@ def test_pasmo_podle_skupiny_souhlasu_a_minima(lab):
     Consent.objects.filter(subject=women[0]).update(revoked_on=date(2026, 2, 1))
     assert reference.ReferenceIndex(org).band_for(women[1], metric, Q).n == 8
     rows = reference.ReferenceIndex(org).overview()
-    # sloučená skupina „dospělí“ se neukazuje – věková skupina všech má dost sportovců
+    # sloučená skupina „dospělí“ se neukazuje – věková skupina všech má dost klientů
     assert [(r["age_band"], r["n"], r["ok"]) for r in rows] == [("18–23 let", 8, True)]
     org.reference_enabled = False
     org.save()
@@ -111,19 +111,19 @@ def test_pasmo_v_laboratori_a_ve_zprave_ne_v_portalu(lab):
     assert 'id="interni-reference"' in team and "Florbal · ženy · 18–23 let" in team
     assert "22,0–26,0 (9)" in team and "nad P75" in team
 
-    # portál sportovce ani trenéra pásmo nedostane
+    # portál klienta ani trenéra pásmo nedostane
     _, athlete = _account(best)
     athlete_client = Client()
     athlete_client.force_login(athlete)
     portal = athlete_client.get(reverse("portal_subject", args=[best.pk])).content.decode()
     assert portal and "interní" not in portal.lower()
 
-    # ve zprávě vlastní data rozhodují první (docs/postaveni.md) – srovnání se sportovci
+    # ve zprávě vlastní data rozhodují první (docs/postaveni.md) – srovnání s klienty
     # pracoviště místo normy, bez laboratorního slova „interní“
     session = TestSession.objects.get(subject=best)
     report = report_services.build_draft(session, user=lab_user, audience=Audience.ATHLETE)
     html = report_services.render_html(report).lower()
-    assert "p25–p75 22,0–26,0" in html and "nad p75 · sportovci pracoviště (n = 9)" in html
+    assert "p25–p75 22,0–26,0" in html and "nad p75 · klienti pracoviště (n = 9)" in html
     assert "interní" not in html
     assert "interní" not in (report.summary or "").lower()
 

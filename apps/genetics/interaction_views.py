@@ -105,7 +105,7 @@ def _parse(data: dict, variants, domains, interaction, user) -> tuple[dict, list
     if len(title) < 3:
         errors.append("Doplňte název kombinace (např. ACE × ACTN3 – silově-vytrvalostní profil).")
     if not data["text"].strip():
-        errors.append("Doplňte text – co kombinace pro sportovce znamená a s jakou jistotou.")
+        errors.append("Doplňte text – co kombinace pro klienta znamená a s jakou jistotou.")
     known = {v.rsid: v for v in variants}
     chosen = [rs for rs in data["variants"] if rs in known]
     tokens = [t for t in re.split(r"[\s,;]+", data["other_variants"]) if t]

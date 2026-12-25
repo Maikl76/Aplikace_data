@@ -1,7 +1,7 @@
 """
 Souhrnná zpráva za období.
 
-Jeden druh zprávy přes víc testovacích dnů sportovce: klíčové ukazatele
+Jeden druh zprávy přes víc testovacích dnů klienta: klíčové ukazatele
 od prvního k poslednímu měření v období (posouzení proti MDC jako jinde),
 nejlepší hodnota v období, hodnoty po měřeních, grafy vývoje, cíle
 a doporučení z vydaných zpráv v období i s tím, jak se plnila. Pravidla se
@@ -194,9 +194,10 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     data = {
         "ctenar": Audience(report.audience).label.lower(),
         "druh": "souhrn za období",
-        "sportovec": {"kod": subject.code, "sport": str(subject.sport) if subject.sport_id else "neuvedeno",
-                      "pohlavi": subject.get_sex_display().lower(), "vek": subject.age_on(date_to),
-                      "uroven": subject.get_level_display().lower()},
+        "klient": {"kod": subject.code,
+                   "sport": str(subject.sport) if subject.sport_id else "neuvedeno",
+                   "pohlavi": subject.get_sex_display().lower(), "vek": subject.age_on(date_to),
+                   "uroven": subject.get_level_display().lower()},
         "obdobi": {"od": date_from.strftime("%d. %m. %Y"), "do": date_to.strftime("%d. %m. %Y"),
                    "pocet_mereni": len(sessions),
                    "dny_mereni": [s.date.strftime("%d. %m. %Y") for s in sessions],
@@ -306,7 +307,7 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
     sessions = sessions_in(subject, date_from, date_to)
     if len(sessions) < 2:
         raise services.ReportError(
-            f"V období {date_from:%d.%m.%Y} – {date_to:%d.%m.%Y} má sportovec "
+            f"V období {date_from:%d.%m.%Y} – {date_to:%d.%m.%Y} má klient "
             f"{len(sessions)} měření s hodnotami; souhrn za období potřebuje aspoň dvě.")
     type(subject.organization).objects.select_for_update().get(pk=subject.organization_id)
 

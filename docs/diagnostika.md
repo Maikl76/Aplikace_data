@@ -7,7 +7,7 @@ dne (hodnoty dne = průměr platných pokusů hlavního měření). Aplikace ho
 dopočítá sama po importu nebo ručním zadání; u starších dat stačí spustit
 `spustit.bat` (nebo `python manage.py prepocitat_odvozene`).
 
-Orientační výklad z literatury: **pod 0,60** sportovec v dynamickém pohybu
+Orientační výklad z literatury: **pod 0,60** klient v dynamickém pohybu
 využije jen menší část své maximální síly → prostor pro balistický
 a rychlostně-silový trénink; **nad 0,80** velkou část → prostor pro rozvoj
 maximální síly. DSI neříká, jak byl skok proveden – čtěte ho spolu se
@@ -18,7 +18,7 @@ k nim **navržené**. Až prahy a literaturu odsouhlasíte, zapněte pravidla
 a schvalte články (Katalog → Pravidla, Katalog → Články).
 
 MDC pro DSI zatím není vyplněná. Thomas a kol. (2015) uvádějí typickou
-chybu 0,03, tj. MDC ≈ 0,08 – ale na univerzitních sportovcích a z jiného
+chybu 0,03, tj. MDC ≈ 0,08 – ale na univerzitních klientech a z jiného
 typu skoku; nejlepší je vlastní reliabilita laboratoře.
 
 Literatura (návrhy v katalogu):
@@ -33,7 +33,7 @@ Ukazatele skoku jsou rozdělené podle toho, co znamenají:
 
 | Role | Ukazatele | Otázka |
 |---|---|---|
-| **Výsledek** | výška výskoku, RSI-modified | co sportovec dokázal |
+| **Výsledek** | výška výskoku, RSI-modified | co klient dokázal |
 | **Příčina** | koncentrická vrcholová síla, výkon / hmotnost, excentrické brzdné RFD | co výsledek pohání |
 | **Strategie** | hloubka protipohybu, doba kontrakce | jak skok provedl |
 
@@ -48,7 +48,7 @@ U metrik s vyplněnou mezí („max. rozptyl pokusů (CV %)“, výchozí 10 %
 u výšky výskoku, RSI, sil v CMJ a IMTP) aplikace hlídá, jestli se pokusy
 téhož dne neliší víc, než je obvyklé:
 
-- v **náhledu importu** (sportovec je často ještě v laboratoři),
+- v **náhledu importu** (klient je často ještě v laboratoři),
 - na **testovacím dni**,
 - ve **zprávě** u dané hodnoty („rozptyl pokusů 11,8 % ▲“).
 
@@ -56,7 +56,7 @@ Mez je výchozí nastavení laboratoře, ne norma – upravte ji podle zkušenos
 
 ## Eccentric Utilization Ratio (EUR)
 
-**EUR = výška CMJ ÷ výška squat jumpu** téhož dne – jak sportovec využije
+**EUR = výška CMJ ÷ výška squat jumpu** téhož dne – jak klient využije
 protipohyb (cyklus natažení a zkrácení). Dopočítá se sám, když jsou v den
 měření oba skoky. Výklad v literatuře není jednotný, proto k němu zatím
 žádné pravidlo není.

@@ -174,7 +174,7 @@ def test_zvenku_heslo_nestaci(people, settings):
         assert response.status_code == 302
         assert client.session["_auth_user_id"] == str(user.pk)
         assert client.get("/nastaveni/").status_code == 200
-        assert client.get("/sportovci/").status_code == 403       # a dál jen nastavení
+        assert client.get("/klienti/").status_code == 403       # a dál jen nastavení
 
 
 def test_kod_jde_pouzit_jen_jednou(people, settings):
@@ -278,16 +278,16 @@ def test_kod_povinny_i_v_laboratori(people, settings):
     user = people["metodik"]
     client = Client()
     assert _login(client).status_code == 302
-    response = client.get("/sportovci/")
+    response = client.get("/klienti/")
     assert response.status_code == 302 and response["Location"] == "/ucet/dvoufaktor/"
     client.post("/ucet/dvoufaktor/", {"akce": "zacit", "heslo": HESLO})
     client.post("/ucet/dvoufaktor/", {"akce": "potvrdit", "kod": _code(user)})
-    assert client.get("/sportovci/").status_code == 200
+    assert client.get("/klienti/").status_code == 200
     again = Client()
     assert _login(again)["Location"] == "/ucet/overeni/"
     assert again.post("/ucet/overeni/", {"kod": _code(user, 1)}).status_code == 302
-    assert again.get("/sportovci/").status_code == 200
-    # portál sportovce kód nemá
+    assert again.get("/klienti/").status_code == 200
+    # portál klienta kód nemá
     athlete = Client()
     response = _login(athlete, username="sportovec")
     assert response.status_code == 302 and "/ucet/overeni/" not in response["Location"]

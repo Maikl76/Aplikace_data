@@ -1,4 +1,4 @@
-"""Volitelné jméno sportovce ve zprávě – jen vědomě, jen rukou, která jméno smí vidět.
+"""Volitelné jméno klienta ve zprávě – jen vědomě, jen rukou, která jméno smí vidět.
 
 Roli bez práva na jméno zastupuje výzkumník (trenér se zatím nepřihlásí vůbec).
 """

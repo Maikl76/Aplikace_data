@@ -26,7 +26,7 @@
 
       <section class="card p-4" id="rozsah" x-show="role !== 'admin'">
         <h2 class="card-title mb-1">Rozsah dat: sporty a zaměření, týmy a jména</h2>
-        <p class="text-xs text-muted mb-2">Sportovci, měření, zprávy, Týmové testování a týmový přehled se omezí na vybrané sporty a jiná zaměření (a případně týmy). Účet bez nich neuvidí žádného sportovce.</p>
+        <p class="text-xs text-muted mb-2">Klienti, měření, zprávy, Týmové testování a týmový přehled se omezí na vybrané sporty a jiná zaměření (a případně týmy). Účet bez nich neuvidí žádného klienta.</p>
         <div class="text-sm space-y-2">
           <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="vse" {% if profile.all_sports %}checked {% endif %}x-model="rozsah"> všechny sporty a zaměření pracoviště</label>
           <label class="flex items-center gap-2"><input type="radio" name="rozsah" value="sporty" {% if not profile.all_sports %}checked {% endif %}x-model="rozsah"> jen vybrané:</label>
@@ -39,7 +39,7 @@
               {% for t in teams %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="tymy" value="{{ t.pk }}" {% if t.pk in chosen_teams %}checked {% endif %}x-model="tymy"> {{ t.name }} <span class="text-muted">({{ t.sport.name }})</span></label>{% endfor %}
             </div>
           {% endif %}
-          <label class="flex items-start gap-2 pt-2 border-t" style="border-color: var(--border)"><input type="checkbox" name="names" class="mt-1" {% if data.f.names %}checked {% endif %}x-model="f.names"> <span><strong>Jména sportovců</strong><span class="block text-xs text-muted">{{ names_help }}</span></span></label>
+          <label class="flex items-start gap-2 pt-2 border-t" style="border-color: var(--border)"><input type="checkbox" name="names" class="mt-1" {% if data.f.names %}checked {% endif %}x-model="f.names"> <span><strong>Jména klientů</strong><span class="block text-xs text-muted">{{ names_help }}</span></span></label>
         </div>
       </section>
 
@@ -111,7 +111,7 @@
         </dl>
       </template>
       <template x-for="w in varovani()" :key="w"><p class="mt-3 p-2 rounded-lg text-xs" style="background: var(--warn-soft); color: var(--warn)" x-text="w"></p></template>
-      <p class="text-xs text-muted mt-3">Počty sportovců jsou podle dnešních aktivních sportovců. Uloží se až tlačítkem dole.</p>
+      <p class="text-xs text-muted mt-3">Počty klientů jsou podle dnešních aktivních klientů. Uloží se až tlačítkem dole.</p>
     </aside>
   </form>
 </div>
@@ -121,17 +121,17 @@ function pristup(d) {
   return Object.assign(d, {
     podleRole() { this.f = Object.assign({}, this.presets[this.role]); },
     seznam(keys) { return keys.filter(k => this.f[k]).map(k => this.short[k]); },
-    sportovci() {
-      if (this.rozsah === 'sporty' && !this.sporty.length) return 'nic nevybráno – neuvidí žádného sportovce';
+    klienti() {
+      if (this.rozsah === 'sporty' && !this.sporty.length) return 'nic nevybráno – neuvidí žádného klienta';
       const sporty = this.rozsah === 'vse' ? Object.keys(this.sports) : this.sporty;
       const tymy = this.tymy.filter(t => this.teams[t] && sporty.includes(this.teams[t].sport));
       if (tymy.length) {
         const n = tymy.reduce((a, t) => a + this.teams[t].n, 0);
-        return 'jen ' + tymy.map(t => this.teams[t].name).join(', ') + ' – ' + n + ' sportovců';
+        return 'jen ' + tymy.map(t => this.teams[t].name).join(', ') + ' – ' + n + ' klientů';
       }
-      if (this.rozsah === 'vse') return 'všechny sporty a zaměření – ' + this.total + ' sportovců';
+      if (this.rozsah === 'vse') return 'všechny sporty a zaměření – ' + this.total + ' klientů';
       const n = sporty.reduce((a, s) => a + (this.sports[s] ? this.sports[s].n : 0), 0);
-      return sporty.filter(s => this.sports[s]).map(s => this.sports[s].name).join(', ') + ' – ' + n + ' sportovců';
+      return sporty.filter(s => this.sports[s]).map(s => this.sports[s].name).join(', ') + ' – ' + n + ' klientů';
     },
     nazvy(ids) { return ids.map(i => this.domains[i]).filter(Boolean).join(', '); },
     souhrn() {
@@ -140,11 +140,11 @@ function pristup(d) {
       if (this.role === 'metodik' && this.karty.length) gen.push('upravuje karty: ' + this.nazvy(this.karty));
       if (this.role !== 'researcher' && this.garant.length) gen.push('garant: ' + this.nazvy(this.garant));
       return [
-        ['Sportovci', this.sportovci(), true],
-        ['Jména', this.f.names ? 'vidí jména' : 'jen kódy sportovců', this.f.names],
-        ['Sportovci a měření', ...ano(this.seznam(['measure', 'subjects_edit', 'exams']), 'jen čte')],
+        ['Klienti', this.sportovci(), true],
+        ['Jména', this.f.names ? 'vidí jména' : 'jen kódy klientů', this.f.names],
+        ['Klienti a měření', ...ano(this.seznam(['measure', 'subjects_edit', 'exams']), 'jen čte')],
         ['Zprávy', ...ano(this.seznam(['reports_draft', 'reports_release']), 'jen čte')],
-        ['Genetika', ...ano(gen, 'genetiku sportovců nevidí; texty genů jen čte')],
+        ['Genetika', ...ano(gen, 'genetiku klientů nevidí; texty genů jen čte')],
         ['Objednávky', ...ano(this.seznam(['bookings']), 'nevidí')],
         ['Nastavení a data', ...ano(this.seznam(['settings_sports', 'settings_tests', 'articles', 'exports']), 'jen čte')],
       ];
@@ -152,7 +152,7 @@ function pristup(d) {
     varovani() {
       const out = [];
       if (this.role === 'admin') return out;
-      if (this.rozsah === 'sporty' && !this.sporty.length) out.push('Bez sportu účet neuvidí žádného sportovce.');
+      if (this.rozsah === 'sporty' && !this.sporty.length) out.push('Bez sportu účet neuvidí žádného klienta.');
       if (this.f.reports_release && !this.f.names) out.push('Vydává zprávy, ale nevidí jména – zprávy uvidí jen pod kódy.');
       return out;
     },

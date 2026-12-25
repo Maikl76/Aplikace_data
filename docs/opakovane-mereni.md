@@ -1,22 +1,22 @@
 # Opakované měření: plán, Kdo je na řadě, připomínky
 
-Dlouhodobé sledování stojí na tom, že se sportovec vrací. Aplikace proto
-u každého sportovce zná termín dalšího měření, na Přehledu ukazuje, kdo je
+Dlouhodobé sledování stojí na tom, že se klient vrací. Aplikace proto
+u každého klienta zná termín dalšího měření, na Přehledu ukazuje, kdo je
 na řadě, a umí připomenout e‑mailem. Nic se neodškrtává ručně, všechno
 plyne z dat.
 
 ## Odkud se bere termín
 
 1. **Interval u baterie testů** (Metodika testování → baterie → *Opakování po
-   N týdnech*). Platí pro všechny sportovce sportu (nebo kategorie), kteří
+   N týdnech*). Platí pro všechny klienty sportu (nebo kategorie), kteří
    nemají vlastní plán. Prázdné = bez plánu.
-2. **Plán u sportovce** (karta sportovce → Testovací dny → *Plán
+2. **Plán u klienta** (karta klienta → Testovací dny → *Plán
    opakování*): podle baterie, vlastní interval v týdnech, nebo konkrétní
    termín. Konkrétní termín má přednost; jakmile proběhne měření po něm,
    přestane platit a dál se počítá interval.
 3. Termín = poslední měření s hodnotami + interval. Naplánovaný testovací
    den bez hodnot nebo objednávka čekající na schválení znamenají „už je
-   domluveno“, sportovec pak na řadě není.
+   domluveno“, klient pak na řadě není.
 
 Stavy, které aplikace ukazuje: *do N dnů* (termín do 30 dnů), *prošlo
 o N dnů*, *naplánováno*, *objednáno*, nebo termín bez zvýraznění.
@@ -25,24 +25,24 @@ o N dnů*, *naplánováno*, *objednáno*, nebo termín bez zvýraznění.
 
 - **Přehled** – karta *Kdo je na řadě* (prošlé termíny první) s tlačítkem
   *Nové měření* a volitelný krok *Na řadě* v denním postupu.
-- **Sportovci** – sloupec *Další měření* a filtr *jen na řadě*.
-- **Karta sportovce** – věta v kartě Testovací dny, krok *Měření* je po
+- **Klienti** – sloupec *Další měření* a filtr *jen na řadě*.
+- **Karta klienta** – věta v kartě Testovací dny, krok *Měření* je po
   prošlém termínu znovu nehotový, tlačítko *Připomenout e‑mailem*, plán
   opakování a seznam odeslaných připomínek. Tlačítko **Zopakovat poslední
   den** založí dnešní den se stejnými testy jako minule (viz
   `docs/baterie.md`).
 - **Přehled na týden** – termíny dalšího měření v daném týdnu u příslušného
   dne a počet prošlých termínů nad týdnem.
-- **Portál sportovce** – *Příští měření: do …*, po prošlém termínu výzva
+- **Portál klienta** – *Příští měření: do …*, po prošlém termínu výzva
   a tlačítko *Objednat se* (když je objednávání zapnuté).
-- **Portál trenéra** – odznak u sportovce, který je na řadě.
+- **Portál trenéra** – odznak u klienta, který je na řadě.
 
 ## Připomínky e‑mailem
 
-Připomínka jde na uložený kontakt sportovce (Upravit údaje → e‑mail) a na
+Připomínka jde na uložený kontakt klienta (Upravit údaje → e‑mail) a na
 účty zákonných zástupců. Neobsahuje jméno ani výsledky, jen termín
 a odkaz na objednání. Odchází nejdřív **14 dní před termínem** a při
-prošlém termínu; témuž sportovci znovu nejdřív po 30 dnech.
+prošlém termínu; témuž klientovi znovu nejdřív po 30 dnech.
 
 Kdy se posílá:
 
@@ -62,7 +62,7 @@ Kdy se posílá:
   `--jen-vypsat` (jen vypíše, komu by šla), `--dny 21` (jiný předstih),
   `--odkaz https://…` (adresa aplikace do odkazu na objednání; výchozí je
   `PUBLIC_BASE_URL` z `.env`).
-- **Ručně** z karty sportovce tlačítkem *Připomenout e‑mailem*.
+- **Ručně** z karty klienta tlačítkem *Připomenout e‑mailem*.
 
 Bez poštovního serveru (`EMAIL_HOST` v `.env`, viz
 [objednávky](objednavky.md)) se nic neposílá; *Kdo je na řadě* funguje

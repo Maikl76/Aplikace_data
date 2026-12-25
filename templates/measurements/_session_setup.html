@@ -1,11 +1,11 @@
 {% load ui %}
-{# Sportovec, upozornění, sada testů a testy – překresluje se po výběru sportovce, sady nebo data. #}
+{# Klient, upozornění, sada testů a testy – překresluje se po výběru klienta, sady nebo data. #}
 <div id="sestava" class="space-y-4">
   {% if setup.subject %}
     <div class="rounded-lg px-3 py-2.5 text-sm space-y-1" style="background: var(--surface-2)">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3">
         <span class="font-medium">{{ setup.facts }}</span>
-        <a class="link text-xs" href="{% url 'subject_detail' setup.subject.pk %}">karta sportovce</a>
+        <a class="link text-xs" href="{% url 'subject_detail' setup.subject.pk %}">karta klienta</a>
       </div>
       {% for line in setup.history %}<div class="text-xs text-muted">{{ line }}</div>{% endfor %}
     </div>

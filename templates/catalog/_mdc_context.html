@@ -7,6 +7,6 @@
   </div>
   <p class="text-xs text-muted mt-2">{% if restricted %}Odpovídáte za: {% for s in sports %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Co tu doplníte, platí pro <strong>{{ sport.phrase }}</strong>; {% if normy %}obecnou normu pro všechny sporty měníte jen návrhem{% else %}obecnou hodnotu pro všechny sporty měníte jen návrhem{% endif %}.
     {% elif sport %}Co tu doplníte, platí jen pro <strong>{{ sport.phrase }}</strong> ({% if normy %}pro ostatní dál obecné normy{% else %}pro ostatní dál obecná hodnota{% endif %}).
-    {% elif normy %}Obecné normy platí pro všechny sportovce, pro jejichž sport nebo skupinu není vlastní norma. Normy konkrétního sportu najdete po výběru sportu.
-    {% else %}Obecné hodnoty platí pro všechny sportovce, pro jejichž sport nebo skupinu není vlastní hodnota. Hodnoty pro konkrétní sport najdete po výběru sportu.{% endif %}</p>
+    {% elif normy %}Obecné normy platí pro všechny klienty, pro jejichž sport nebo skupinu není vlastní norma. Normy konkrétního sportu najdete po výběru sportu.
+    {% else %}Obecné hodnoty platí pro všechny klienty, pro jejichž sport nebo skupinu není vlastní hodnota. Hodnoty pro konkrétní sport najdete po výběru sportu.{% endif %}</p>
 </nav>

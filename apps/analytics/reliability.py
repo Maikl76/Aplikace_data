@@ -5,7 +5,7 @@ Typická chyba měření (TE) z opakovaných měření stejných lidí v době, 
 neměli změnit – test a retest po pár dnech, kontrolní skupina studie,
 opakované měření v klidném období:
 
-* z každého sportovce se vezmou po sobě jdoucí měřené dny v období (nejvýš
+* z každého klienta se vezmou po sobě jdoucí měřené dny v období (nejvýš
   ``max_gap`` dní od sebe) a jejich rozdíl – jeden pár,
 * páry se seskupí podle pořadí (1. → 2. den, 2. → 3. den …) a od rozdílů ve
   skupině se odečte její průměrná změna: systematický posun celé skupiny
@@ -44,7 +44,7 @@ def chi2_quantile(p: float, df: int) -> float:
 
 
 def _day_values(metric, subjects, date_from, date_to) -> dict:
-    """{(sportovec, kombinace): {den: hodnota dne}} – hlavní provedení, platné pokusy."""
+    """{(klient, kombinace): {den: hodnota dne}} – hlavní provedení, platné pokusy."""
     from .queries import _primary_protocols
 
     primary = _primary_protocols().get(metric.pk, set())
@@ -157,8 +157,8 @@ def _estimate_combo(metric, series: dict, *, max_gap: int) -> dict:
            "median_gap": statistics.median(gaps) if gaps else None}
     if sd is None or len(used_subjects) < MIN_SUBJECTS or df < MIN_DF:
         out["warnings"].append(
-            f"Málo dat: potřeba aspoň {MIN_SUBJECTS} sportovci s opakovaným měřením "
-            f"v odstupu nejvýš {max_gap} dní (teď {len(used_subjects)} sportovců, "
+            f"Málo dat: potřeba aspoň {MIN_SUBJECTS} klienti s opakovaným měřením "
+            f"v odstupu nejvýš {max_gap} dní (teď {len(used_subjects)} klientů, "
             f"{pairs} párů).")
         return out
     te = sd / math.sqrt(2)
@@ -181,12 +181,12 @@ def _estimate_combo(metric, series: dict, *, max_gap: int) -> dict:
         out["swc"] = 0.2 * statistics.stdev(first_values)
     if len(used_subjects) < GOOD_SUBJECTS or df < GOOD_DF:
         out["warnings"].append(
-            f"Odhad je hrubý ({len(used_subjects)} sportovců, {df} stupňů volnosti) – "
+            f"Odhad je hrubý ({len(used_subjects)} klientů, {df} stupňů volnosti) – "
             "interval spolehlivosti je široký. Pro přesný odhad se doporučuje kolem 50 osob "
             "a aspoň tři měření (Hopkins 2000).")
     if out["median_gap"] is not None and out["median_gap"] > CALM_GAP:
         out["warnings"].append(
-            f"Měření jsou od sebe typicky {out['median_gap']:g} dní – mezi nimi se sportovci "
+            f"Měření jsou od sebe typicky {out['median_gap']:g} dní – mezi nimi se klienti "
             "mohli skutečně zlepšit nebo zhoršit a TE pak zahrnuje i tuto změnu. Spolehlivější "
             "je opakování po pár dnech nebo kontrolní skupina.")
     big_shift = [o for o, m in mean_changes.items() if abs(m) >= out["mdc90"] / 2]

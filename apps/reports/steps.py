@@ -43,7 +43,7 @@ def report_steps(report, *, has_consent: bool, number_problems=(), text_problems
     elif summary_state == "skladba":
         checks.append("souhrn je ze starší skladby – sestavte ho znovu, nebo upravte")
     if clinician and not has_consent:
-        checks.append("chybí souhlas sportovce s předáním zprávy lékaři")
+        checks.append("chybí souhlas klienta s předáním zprávy lékaři")
 
     return [
         step(1, "Koncept", True,

@@ -1,8 +1,8 @@
 """
-Dávka 5: plán opakování měření – interval u baterie nebo u sportovce,
+Dávka 5: plán opakování měření – interval u baterie nebo u klienta,
 konkrétní termín, naplánovaný den; Kdo je na řadě na Přehledu a v seznamu;
-karta sportovce s plánem a ruční připomínkou; připomínky e‑mailem jednou
-denně z Přehledu a z příkazu; portál sportovce a trenéra.
+karta klienta s plánem a ruční připomínkou; připomínky e‑mailem jednou
+denně z Přehledu a z příkazu; portál klienta a trenéra.
 """
 
 from datetime import date, timedelta

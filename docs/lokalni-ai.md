@@ -1,7 +1,7 @@
 # Lokální jazykový model pro text zprávy
 
 Model běží **na vašem počítači** (nebo později na fakultním serveru).
-Data nikam neodcházejí a model dostane jen pseudonymní kód sportovce,
+Data nikam neodcházejí a model dostane jen pseudonymní kód klienta,
 nikdy jméno.
 
 ## Co model dělá a co ne
@@ -15,7 +15,7 @@ minulému měření, asymetrie, doporučení z pravidel, citace) a z nich
 sestaví souvislý český souhrn s celkovým zhodnocením.
 
 **Navrhuje skladbu zprávy.** Ve skladateli zprávy umí navrhnout, které bloky
-dát do zprávy pro konkrétního sportovce a čtenáře, v jakém pořadí a s jakým
+dát do zprávy pro konkrétního klienta a čtenáře, v jakém pořadí a s jakým
 nastavením – u každého bloku s důvodem – a jednu větu pod každý graf.
 Skladbu mění až metodik přijetím návrhu; bloky, volby i čísla ve větách
 pod grafy aplikace před tím zkontroluje (viz `docs/zpravy.md`).
@@ -32,13 +32,13 @@ pod grafy aplikace před tím zkontroluje (viz `docs/zpravy.md`).
 - Zprávu vydává člověk. Text od modelu si před vydáním přečtěte – kontrola
   čísel neodhalí nešikovnou formulaci.
 
-## Varianty zprávy: sportovec, trenér, lékař
+## Varianty zprávy: klient, trenér, lékař
 
 Při vytváření zprávy (testovací den → *Vytvořit zprávu*) se vybere čtenář:
 
 | Varianta | Jak model píše |
 |---|---|
-| **sportovec** | srozumitelně, vyká, vysvětlí odborné pojmy, nejdřív co se povedlo; do 200 slov |
+| **klient** | srozumitelně, vyká, vysvětlí odborné pojmy, nejdřív co se povedlo; do 200 slov |
 | **trenér** | prakticky k tréninku, skutečné změny, stranové rozdíly, vývoj; do 250 slov |
 | **lékař / fyzioterapeut** | odborně, asymetrie, změny proti chybě měření, subjektivní údaje, bez tréninkových rad |
 
@@ -114,12 +114,12 @@ Model se neučí sám od sebe. Lépe píše díky tomu, co dostane:
 6. **Vědecké články** – v menu *Články*. Model dostane u citovaných
    článků hlavní zjištění pro praxi, omezení, úroveň evidence a populaci
    studie (ne abstrakt). Ve zprávě pro lékaře se o ně smí opřít jen s odkazem
-   [n]; ve zprávě pro sportovce a trenéra na zdroje neodkazuje. Články jdou
+   [n]; ve zprávě pro klienta a trenéra na zdroje neodkazuje. Články jdou
    ke zprávě přes pravidlo (nález) nebo přes téma (měřený ukazatel či test).
    Podrobně v [clanky.md](clanky.md).
 
 7. **Nároky sportu a poznatky z článků** – má-li sport schválené nároky,
-   dostane model profil sportovce (silné stránky, rezervy, priority, směr
+   dostane model profil klienta (silné stránky, rezervy, priority, směr
    tréninku ze schválených poznatků) a smí z něj vykládat, co výsledky
    znamenají pro sport. Poznatky z článků umí model navrhnout sám
    (*Články → Poznatky z článků*); každý návrh má doslovnou větu ze zdroje,
@@ -353,7 +353,7 @@ opravit; teprve pak se použije šablona.
 
 ## Rychlost
 
-Bez grafické karty trvá souhrn jednoho sportovce řádově desítky sekund
+Bez grafické karty trvá souhrn jednoho klienta řádově desítky sekund
 až pár minut. Stránka mezitím čeká – u zkoušení to nevadí, pro provoz se
 generování přesune na pozadí.
 

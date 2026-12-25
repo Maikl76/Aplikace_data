@@ -1,4 +1,4 @@
-"""Ruční založení sportovce: šifrovaná identita, duplicity, souhlasy, věk v den testování."""
+"""Ruční založení klienta: šifrovaná identita, duplicity, souhlasy, věk v den testování."""
 
 from datetime import date
 
@@ -18,7 +18,7 @@ def lab(db, settings):
     from apps.core import access
 
     user = User.objects.create(username="lab", organization=org, role=Role.LAB)
-    access.grant(user, settings_sports=True)   # nový sport u sportovce zakládá metodik/správce
+    access.grant(user, settings_sports=True)   # nový sport u klienta zakládá metodik/správce
     client = Client()
     client.force_login(user)
     return org, sport, client
@@ -35,9 +35,9 @@ def form(sport, **extra):
 
 def test_zalozeni_ulozi_jmeno_a_datum_sifrovane(lab):
     org, sport, client = lab
-    response = client.post("/sportovci/novy/", form(sport))
+    response = client.post("/klienti/novy/", form(sport))
     subject = Subject.objects.get()
-    assert response.url == f"/sportovci/{subject.pk}/"
+    assert response.url == f"/klienti/{subject.pk}/"
     assert subject.code == "FTVS-0001" and subject.birth_year == 2009
     assert (subject.sport, subject.category, subject.sex) == (sport, "dorost", "F")
     identity = SubjectIdentity.objects.get()
@@ -48,7 +48,7 @@ def test_zalozeni_ulozi_jmeno_a_datum_sifrovane(lab):
     # Otisky jména – další export z VALD ji pozná a nezaloží podruhé.
     systems = set(SubjectExternalId.objects.values_list("system", flat=True))
     assert systems == {"hash_jmeno", "hash_jmeno_narozeni"}
-    assert "Jana Nováková" in client.get(f"/sportovci/{subject.pk}/").content.decode()
+    assert "Jana Nováková" in client.get(f"/klienti/{subject.pk}/").content.decode()
 
 
 def test_import_pozna_rucne_zalozeneho(lab):
@@ -56,7 +56,7 @@ def test_import_pozna_rucne_zalozeneho(lab):
     from apps.ingest.services import _match_subjects
 
     org, sport, client = lab
-    client.post("/sportovci/novy/", form(sport))
+    client.post("/klienti/novy/", form(sport))
     ids = identity_ids("Jana Novakova", date(2009, 5, 20))
     found, how, _ = _match_subjects(org, {"k": {"ids": ids}})["k"]
     assert found == Subject.objects.get() and how == "jméno a datum narození"
@@ -64,32 +64,32 @@ def test_import_pozna_rucne_zalozeneho(lab):
 
 def test_duplicita_se_ohlasi_a_jde_potvrdit(lab):
     org, sport, client = lab
-    client.post("/sportovci/novy/", form(sport))
+    client.post("/klienti/novy/", form(sport))
     # Stejné jméno v jiném pořadí, bez diakritiky, stejné datum → upozornění, nic nevznikne.
-    response = client.post("/sportovci/novy/", form(sport, first_name="Novakova",
+    response = client.post("/klienti/novy/", form(sport, first_name="Novakova",
                                                     last_name="Jana"))
     assert response.status_code == 200
     assert "už v aplikaci je" in response.content.decode()
     assert Subject.objects.count() == 1
-    client.post("/sportovci/novy/", form(sport, confirm_duplicate="on"))
+    client.post("/klienti/novy/", form(sport, confirm_duplicate="on"))
     assert Subject.objects.count() == 2
 
 
 def test_stejne_jmeno_jiny_den_narozeni_jen_upozorni(lab):
     org, sport, client = lab
-    client.post("/sportovci/novy/", form(sport))
-    response = client.post("/sportovci/novy/", form(sport, birth_date="2011-01-02"), follow=True)
+    client.post("/klienti/novy/", form(sport))
+    response = client.post("/klienti/novy/", form(sport, birth_date="2011-01-02"), follow=True)
     assert Subject.objects.count() == 2
     assert "stejné jméno" in response.content.decode()
 
 
 def test_uprava_opravi_jmeno_a_odvola_souhlas(lab):
     org, sport, client = lab
-    client.post("/sportovci/novy/", form(sport))
+    client.post("/klienti/novy/", form(sport))
     subject = Subject.objects.get()
-    page = client.get(f"/sportovci/{subject.pk}/upravit/").content.decode()
+    page = client.get(f"/klienti/{subject.pk}/upravit/").content.decode()
     assert 'value="Nováková"' in page and 'value="2009-05-20"' in page
-    client.post(f"/sportovci/{subject.pk}/upravit/",
+    client.post(f"/klienti/{subject.pk}/upravit/",
                 form(sport, last_name="Novákova", new_sport="Badminton", consents=["testing"]))
     subject.refresh_from_db()
     assert subject.identity.full_name == "Jana Novákova"
@@ -104,21 +104,21 @@ def test_vyzkumnik_ani_trener_sportovce_nezaklada(lab):
     for role in (Role.RESEARCHER, Role.COACH):
         client = Client()
         client.force_login(User.objects.create(username=role, organization=org, role=role))
-        client.post("/sportovci/novy/", form(sport))
-        assert "Nový sportovec" not in client.get("/sportovci/").content.decode()
+        client.post("/klienti/novy/", form(sport))
+        assert "Nový klient" not in client.get("/klienti/").content.decode()
     assert not Subject.objects.exists()
 
 
 def test_neplatne_datum_narozeni(lab):
     _, sport, client = lab
-    response = client.post("/sportovci/novy/", form(sport, birth_date="2099-01-01"))
+    response = client.post("/klienti/novy/", form(sport, birth_date="2099-01-01"))
     assert "v budoucnosti" in response.content.decode()
     assert not Subject.objects.exists()
 
 
 def test_vek_v_den_testovani_podle_data_narozeni(lab):
     org, sport, client = lab
-    client.post("/sportovci/novy/", form(sport))
+    client.post("/klienti/novy/", form(sport))
     subject = Subject.objects.get()
     assert subject.age_on(date(2025, 5, 19)) == 15
     assert subject.age_on(date(2025, 5, 20)) == 16
@@ -132,4 +132,4 @@ def test_administrace_presmeruje_pridani_do_aplikace(lab, settings):
     admin = Client()
     admin.force_login(User.objects.create(username="su", organization=org, role=Role.ADMIN,
                                           is_staff=True, is_superuser=True))
-    assert admin.get("/admin/subjects/subject/add/").url == "/sportovci/novy/"
+    assert admin.get("/admin/subjects/subject/add/").url == "/klienti/novy/"

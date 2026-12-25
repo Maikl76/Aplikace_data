@@ -1,7 +1,7 @@
 """
 Živá verze zprávy v portálu: tytéž bloky jako tisková zpráva, pro telefon –
 karty klíčových ukazatelů se změnou proti chybě měření, interaktivní grafy,
-vysvětlivky na dotek. Zmrazí se při vydání; portál sportovce i trenéra ukáže
+vysvětlivky na dotek. Zmrazí se při vydání; portál klienta i trenéra ukáže
 živou verzi, PDF a na požádání tiskovou podobu. Starší zpráva bez živé verze
 se ukáže jako dřív.
 """
@@ -61,7 +61,7 @@ def test_vydani_zmrazi_zivou_verzi_s_kartami_a_grafy(org):
     # karta klíčového ukazatele: hodnota, změna, šum nebo skutečná změna
     assert "Ukazatel cmj" in web and "zz-chip better" in web and "zz-chip noise" in web
     assert "chyba měření ±1" in web and "Je změna skutečná?" in web
-    # interaktivní graf vývoje (plotly.js jako na kartě sportovce)
+    # interaktivní graf vývoje (plotly.js jako na kartě klienta)
     assert 'class="js-graf"' in web and "-data-dark" in web
     # zmrazená: pozdější oprava hodnoty ji nezmění
     Measurement.objects.filter(trial__protocol_run=d["run_cmj"]).update(value=40)
@@ -94,7 +94,7 @@ def test_portal_sportovce_a_trenera_ukaze_zivou_verzi_pdf_a_tisk(org):
     assert 'name="viewport"' not in for_athlete.rendered_html
     coach_page = coach.get(reverse("coach_report", args=[d["subject"].pk, for_coach.pk]))
     assert coach_page.status_code == 200 and "data-ziva-zprava" in coach_page.content.decode()
-    # trenér zprávu pro sportovce neotevře (a obráceně)
+    # trenér zprávu pro klienta neotevře (a obráceně)
     assert coach.get(reverse("coach_report", args=[d["subject"].pk, for_athlete.pk])).status_code == 404
 
 

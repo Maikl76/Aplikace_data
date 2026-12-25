@@ -1,5 +1,5 @@
 """
-MDC a SWC jednoho ukazatele – obecná hodnota a hodnoty pro skupiny sportovců.
+MDC a SWC jednoho ukazatele – obecná hodnota a hodnoty pro skupiny klientů.
 
 Metodika testování → Další nastavení → MDC → ukazatel. Na jedné stránce:
 
@@ -233,7 +233,7 @@ def _read_value(post, user, metric) -> tuple[str, dict]:
 
 def norm_suggestions(metric) -> list[dict]:
     """
-    SWC = 0,2 × SD mezi sportovci z norem ukazatele (každá norma = populace se
+    SWC = 0,2 × SD mezi klienty z norem ukazatele (každá norma = populace se
     zdrojem). Nabízí se, dokud pro tutéž skupinu neplatí hodnota z téže normy.
     """
     active = list(ChangeThreshold.objects.filter(metric=metric, kind=Kind.SWC,
@@ -344,7 +344,7 @@ def mdc_metric(request, pk):
              "help": "Změna menší než MDC může být jen chyba měření – zpráva o ní neřekne "
                      "„zlepšení“. Vlastnost měření: přístroj, protokol, testující, populace."},
             {"kind": Kind.SWC, "title": "SWC – nejmenší prakticky významná změna", "rows": swc,
-             "help": "Obvykle 0,2 × SD mezi sportovci dané skupiny – homogenní tým má menší SWC "
+             "help": "Obvykle 0,2 × SD mezi klienty dané skupiny – homogenní tým má menší SWC "
                      "než smíšená skupina. Vlastnost populace."},
         ],
         "proposals": mdc["proposals"] + swc["proposals"],

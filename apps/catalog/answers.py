@@ -7,13 +7,13 @@ odpověď je ve zprávě jedna věta:
 
 1. **Co to číslo znamená?** – popis pro klienta;
 2. **Je to hodně, nebo málo?** – srovnání, i víc najednou: hodnoty z článků, vlastní hodnoty
-   laboratoře, naši sportovci;
+   laboratoře, naši klienti;
 3. **Je změna skutečná?** – chyba měření (MDC); s vypnutým MDC se neptá;
 4. **Kdy má zpráva upozornit a co doporučit?** – pravidlo, nebo vědomě „bez upozornění“.
 
 Tady se jen počítá, co je zodpovězené, a co je u produktu na řadě – jedna pravda pro seznam
 produktů, stránku produktu, Kdo za co odpovídá, Stav pracoviště i Asistentku. Čte se jen
-nastavení, nic o sportovcích, takže to funguje i na vnějším vchodu.
+nastavení, nic o klientech, takže to funguje i na vnějším vchodu.
 """
 
 from __future__ import annotations

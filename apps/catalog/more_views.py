@@ -66,10 +66,10 @@ def groups(user) -> list[tuple[str, list[Item]]]:
             item("sporty", "Zaměření a baterie",
                  "Sporty a jiná zaměření; které testy se v nich měří najednou.", "sport_list")
             if on["sporty"] else
-            item("sporty", "Sporty", "Sport u sportovce určuje, které hodnoty pro něj platí.",
+            item("sporty", "Sporty", "Sport u klienta určuje, které hodnoty pro něj platí.",
                  "sport_list"),
             *([item("naroky", "Nároky sportu",
-                    "Co ve sportu rozhoduje. Zpráva pak řekne, co je u sportovce silná stránka "
+                    "Co ve sportu rozhoduje. Zpráva pak řekne, co je u klienta silná stránka "
                     "a kde má rezervu.", "sport_demands")] if on["naroky"] else []),
             *([item("poznatky", "Poznatky z článků",
                     "Věty pro sport: proč na schopnosti záleží a jaký trénink pomáhá.",
@@ -88,9 +88,9 @@ def groups(user) -> list[tuple[str, list[Item]]]:
                  "Kdy zpráva upozorní a co doporučí; i složitější podmínky.",
                  "rules_settings", "pravidla"),
             item("popisy", "Popisy pro klienta",
-                 "Co ukazatele a testy znamenají – pro sportovce i trenéra.", "client_texts"),
+                 "Co ukazatele a testy znamenají – pro klienta i trenéra.", "client_texts"),
             item("reference", "Interní reference",
-                 "Naši sportovci: z koho se počítá srovnání a jaké jsou skupiny.",
+                 "Naši klienti: z koho se počítá srovnání a jaké jsou skupiny.",
                  "reference_settings")]),
     ]
     if entrance.is_outer():

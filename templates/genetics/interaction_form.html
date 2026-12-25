@@ -29,12 +29,12 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Předpoklad a text</h2><p class="text-sm text-muted">Předpoklad říká, které genotypy musí sportovec mít; text říká, co to znamená – s mírou jistoty, bez slibů a bez diagnóz.</p></div>
+      <div><h2 class="card-title">Předpoklad a text</h2><p class="text-sm text-muted">Předpoklad říká, které genotypy musí klient mít; text říká, co to znamená – s mírou jistoty, bez slibů a bez diagnóz.</p></div>
     </div>
     <label class="block"><span class="text-sm font-medium">Předpoklad</span>
       <input name="assumption" value="{{ data.assumption }}" maxlength="2000" class="input mt-1" placeholder="např. Za předpokladu kombinace ACE DD nebo ID + ACTN3 CC nebo CT"></label>
     <label class="block mt-3"><span class="text-sm font-medium">Text</span>
-      <textarea name="text" rows="5" required maxlength="5000" class="input mt-1" placeholder="Co kombinace pro sportovce znamená a jak jistý je podklad.">{{ data.text }}</textarea></label>
+      <textarea name="text" rows="5" required maxlength="5000" class="input mt-1" placeholder="Co kombinace pro klienta znamená a jak jistý je podklad.">{{ data.text }}</textarea></label>
     <label class="block mt-3"><span class="text-sm font-medium">Důkazy a poznámky k posouzení</span>
       <span class="block text-xs text-muted">Co kombinaci dokládá (zdroj), co chybí, opravy proti původnímu znění. Do zprávy nejde.</span>
       <textarea name="evidence" rows="3" maxlength="10000" class="input mt-1" placeholder="např. Identifikátor opraven podle ClinVar; genotyp druhé varianty v podkladu chybí.">{{ data.evidence }}</textarea></label>

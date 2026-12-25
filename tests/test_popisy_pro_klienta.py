@@ -260,7 +260,7 @@ def test_starsi_stranka_neprepise_popis_kolegy(lab):
     vyska.refresh_from_db()
     assert vyska.athlete_text == "Evin text."
     assert "Tento popis mezitím uložil někdo jiný" in text and "Uloženo" not in text
-    assert "Výška výskoku (pro sportovce): „Annin text.“" in text
+    assert "Výška výskoku (pro klienta): „Annin text.“" in text
     assert AuditLog.objects.filter(detail__nastaveni="popisy").latest("pk").detail["konflikty"] == 1
 
     # po načtení aktuální stránky už změna projde

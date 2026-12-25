@@ -6,7 +6,7 @@ Napojení nálezů na literaturu.
 * **přes pravidlo** – pravidlo, ke kterému je článek připojený, u měření
   našlo nález. Takový článek je ve zprávě vždycky.
 * **přes téma** – článek se vztahuje k ukazateli nebo testu, který se
-  u sportovce měřil. Model ho dostane jako podklad; do seznamu zdrojů ve
+  u klienta měřil. Model ho dostane jako podklad; do seznamu zdrojů ve
   zprávě se dostane, jen když na něj text odkáže číslem [n].
 
 Vždy jen články, které jsou v knihovně schválené – u každého tvrzení
@@ -32,7 +32,7 @@ def articles_for(findings) -> list[dict]:
     """
     Citace pro sadu nálezů, bez duplicit a v pořadí podle závažnosti.
 
-    U každé se hlásí, jestli studovaná populace odpovídá sportovci. Studie
+    U každé se hlásí, jestli studovaná populace odpovídá klientovi. Studie
     na mužích fotbalistech neospravedlňuje doporučení pro sedmnáctiletou
     tenistku – zpráva to musí říct, ne zamlčet.
     """
@@ -85,7 +85,7 @@ def report_citations(session, findings, *, frozen=None) -> list[dict]:
 
 
 def topic_articles(session, *, exclude=(), only=None) -> list[dict]:
-    """Schválené články k ukazatelům a testům, které se u sportovce měřily."""
+    """Schválené články k ukazatelům a testům, které se u klienta měřily."""
     from apps.analytics import queries
 
     current = queries.session_metric_values(session)
@@ -118,7 +118,7 @@ def topic_articles(session, *, exclude=(), only=None) -> list[dict]:
         if tests:
             reason.append(f"k testu: {', '.join(tests)}")
         if hot:
-            reason.append("u sportovce: " + "; ".join(
+            reason.append("u klienta: " + "; ".join(
                 sorted({f"{m.name} – {notable[m.code]}" for m in hot})))
         out.append({
             "article": article, "kind": TOPIC, "relevance": "", "findings": [],
@@ -141,7 +141,7 @@ def _notable_metrics(session, current) -> dict[str, str]:
     for key, entry in current.items():
         metric = entry["metric"]
         mdc = entry.get("mdc")
-        if mdc is None:      # MDC pro sportovce (skupina), jinak obecná
+        if mdc is None:      # MDC pro klienta (skupina), jinak obecná
             mdc = index.mdc_value(metric, session.subject, side=entry["side"],
                                   mode=entry.get("mode", ""), speed=entry.get("speed"),
                                   protocol=entry.get("protocol"), day=session.date)

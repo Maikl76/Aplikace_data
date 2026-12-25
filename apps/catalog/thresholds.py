@@ -1,7 +1,7 @@
 """
-MDC a SWC pro skupiny sportovců (ChangeThreshold).
+MDC a SWC pro skupiny klientů (ChangeThreshold).
 
-Výběr: pro sportovce platí nejkonkrétnější platná hodnota, která na něj sedí
+Výběr: pro klienta platí nejkonkrétnější platná hodnota, která na něj sedí
 (sport či zaměření, pohlaví, věk v den měření, úroveň, strana, režim,
 rychlost, test) – stejně jako u norem (models.GroupScope, apps.catalog.norms).
 Když žádná nesedí, platí obecná hodnota ukazatele (MetricDef.mdc/swc).
@@ -11,7 +11,7 @@ Rozhodování: pro jednu skupinu je platná vždy jen jedna hodnota. Návrh
 za ukazatel odpovídá (may_decide): metodik produktu, u hodnoty pro sport
 i metodik toho sportu. Nahrazená hodnota zůstane v historii; nahrazení
 a vyřazení platné hodnoty chce odůvodnění. Obecná hodnota se zrcadlí do MetricDef, kterou čte
-zbytek aplikace bez kontextu sportovce (přehledy, kontrola nastavení,
+zbytek aplikace bez kontextu klienta (přehledy, kontrola nastavení,
 starší soubory katalogu).
 """
 
@@ -34,7 +34,7 @@ class ThresholdError(Exception):
 
 @dataclass(frozen=True)
 class Threshold:
-    """Hodnota MDC nebo SWC, která pro sportovce platí, a odkud je."""
+    """Hodnota MDC nebo SWC, která pro klienta platí, a odkud je."""
 
     kind: str
     value: float
@@ -76,7 +76,7 @@ def _as_threshold(record) -> Threshold:
 
 
 def matches(record, subject, **kwargs) -> bool:
-    """Sedí hodnota skupiny na sportovce a měření? (models.GroupScope.matches)"""
+    """Sedí hodnota skupiny na klienta a měření? (models.GroupScope.matches)"""
     return record.matches(subject, **kwargs)
 
 
@@ -122,7 +122,7 @@ class ThresholdIndex:
 
 
 def mdc_for(metric, subject=None, *, index=None, **kwargs) -> Threshold | None:
-    """MDC pro sportovce bez připraveného indexu (jeden dotaz na ukazatel)."""
+    """MDC pro klienta bez připraveného indexu (jeden dotaz na ukazatel)."""
     index = index or ThresholdIndex(metric_ids=[metric.pk])
     return index.mdc(metric, subject, **kwargs)
 
@@ -158,7 +158,7 @@ def swc_value(swc) -> float | None:
 
 def resolve(metric, mdc=UNSET) -> float | None:
     """
-    MDC pro výpočet: hodnota pro sportovce, když ji volající zná (číslo nebo
+    MDC pro výpočet: hodnota pro klienta, když ji volající zná (číslo nebo
     Threshold; None = žádná), jinak obecná hodnota ukazatele.
     """
     if not mdc_on():

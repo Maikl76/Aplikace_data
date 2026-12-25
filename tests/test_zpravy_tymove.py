@@ -1,6 +1,6 @@
 """
 Týmová zpráva pro trenéra: skupina (baterie testů) × trenér × období, jen
-sportovci, kteří s trenérem sdílejí. Zmrazená data s kódy, jména až při
+klienti, kteří s trenérem sdílejí. Zmrazená data s kódy, jména až při
 zobrazení podle čtenáře; portál trenéra (živá verze, tisková podoba), konec
 sdílení zprávu zavře; skladatel, šablony, vydání, stažení a smazání konceptu.
 """
@@ -86,7 +86,7 @@ def test_koncept_jen_se_sdilejicimi_sportovci_a_spravna_cisla(org):  # noqa: F81
     assert data["pozor"] == [{"pk": d["people"]["B"].pk, "kod": "FTVS-0102",
                               "zhorseni": ["Výška výskoku −2,0 cm"]}]
     assert [p["kod"] for p in data["chybi"]] == ["FTVS-0104"]
-    assert ("výsledky s trenérem sdílí 4 sportovci, měření v období má 3 z nich"
+    assert ("výsledky s trenérem sdílí 4 klienti, měření v období má 3 z nich"
             in report.summary)
     assert "• Výška výskoku: zlepšení 1 z 3, zhoršení 1 z 3" in report.summary
     # laborant vidí jména (má oprávnění), sportovkyně, která nesdílí, ve zprávě není
@@ -136,7 +136,7 @@ def test_vydani_zmrazi_data_a_portal_trenera(org):  # noqa: F811
     # jiný trenér zprávu neotevře
     other = User.objects.create(username="jiny", organization=org, role=Role.COACH)
     assert _client(other).get(reverse("coach_team_report", args=[report.pk])).status_code == 404
-    # konec sdílení jednoho sportovce = trenér zprávu už neotevře ani neuvidí v seznamu
+    # konec sdílení jednoho klienta = trenér zprávu už neotevře ani neuvidí v seznamu
     Sharing.objects.filter(subject=d["people"]["A"]).update(status=Sharing.Status.REVOKED)
     assert coach.get(reverse("coach_team_report", args=[report.pk])).status_code == 404
     assert report.report_number not in coach.get(reverse("coach_home")).content.decode()

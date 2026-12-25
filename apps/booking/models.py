@@ -1,14 +1,14 @@
 """
 Objednávky testování od klientů.
 
-Klient (sportovec, nebo trenér za celý tým) vyplní veřejný formulář:
+Klient (nebo trenér za celý tým) vyplní veřejný formulář:
 co chce testovat (testy a balíčky z nabídky s cenou), volný termín,
 účastníky a pár údajů o sobě. Žádost čeká na schválení laboratoří;
-po schválení se z ní samy založí sportovci, souhlasy a testovací dny.
+po schválení se z ní samy založí klienti, souhlasy a testovací dny.
 
 Jména, kontakty, data narození a zranění jsou zdravotně citlivé údaje
 od lidí, kteří ještě nejsou klienty – ukládají se šifrovaně stejně jako
-identita sportovce.
+identita klienta.
 """
 
 import secrets
@@ -258,7 +258,7 @@ class Participant(models.Model):
     birth_date_enc = models.TextField("datum narození (šifrovaně)")
     sex = models.CharField("pohlaví", max_length=1, choices=Sex.choices, default=Sex.OTHER)
     injury_enc = models.TextField("zranění (šifrovaně)", blank=True)
-    subject = models.ForeignKey("subjects.Subject", verbose_name="sportovec v aplikaci",
+    subject = models.ForeignKey("subjects.Subject", verbose_name="klient v aplikaci",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="+")
     session = models.ForeignKey("measurements.TestSession", verbose_name="testovací den",
@@ -293,7 +293,7 @@ class Participant(models.Model):
 
     @property
     def birth_date(self) -> date | None:
-        # Prázdné po anonymizaci sportovce (výmaz osobních údajů).
+        # Prázdné po anonymizaci klienta (výmaz osobních údajů).
         text = crypto.decrypt(self.birth_date_enc)
         return date.fromisoformat(text) if text else None
 

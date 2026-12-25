@@ -53,7 +53,7 @@ BODY_CODES = {"height", "body_mass", "body_fat_pct", "lean_mass", "segment_mass"
 
 class _Body:
     """
-    Tělo jednoho sportovce, ze kterého se odvozují všechny tělesné hodnoty.
+    Tělo jednoho klienta, ze kterého se odvozují všechny tělesné hodnoty.
 
     Dřív se každá hodnota losovala zvlášť: výška se měnila o centimetry,
     hmotnost na plošině nesouhlasila se složením těla, segmenty
@@ -141,7 +141,7 @@ DEMO_FOCUS = ("kondice", "Kondice a zdraví", ["bodycomp", "grip", "cmj", "sls"]
 # Ukázková nabídka pro objednávky: (druh, název, cena, minut, testy, popis)
 DEMO_OFFERS = [
     ("balicek", "Silová diagnostika", 1500, 60, ["cmj", "sj", "imtp"],
-     "Výskoky a izometrická síla – jak sportovec využívá sílu (DSI, EUR)."),
+     "Výskoky a izometrická síla – jak klient využívá sílu (DSI, EUR)."),
     ("balicek", "Anaerobní kapacita", 1800, 60, ["bodycomp", "wingate"],
      "Wingate test s přepočtem na hmotnost a beztukovou hmotu."),
     ("balicek", "Komplexní diagnostika", 4500, 180,
@@ -157,7 +157,7 @@ DEMO_OFFERS = [
 
 
 class Command(BaseCommand):
-    help = "Vygeneruje fiktivní sportovce a měření pro vývoj."
+    help = "Vygeneruje fiktivní klienty a měření pro vývoj."
 
     def add_arguments(self, parser):
         parser.add_argument("--subjects", type=int, default=30)
@@ -210,7 +210,7 @@ class Command(BaseCommand):
                 BatteryItem.objects.get_or_create(battery=battery, protocol=protocols[code],
                                                   defaults={"order": order})
 
-        # Jiné zaměření bez sportu (rekreanti) s vlastní baterií; sportovce mu ukázka
+        # Jiné zaměření bez sportu (rekreanti) s vlastní baterií; klienty mu ukázka
         # nepřiděluje – klient ho dostane z ukázkového balíčku v objednávkách.
         focus, _ = Sport.objects.get_or_create(
             organization=org, code=DEMO_FOCUS[0],
@@ -297,7 +297,7 @@ class Command(BaseCommand):
         create_demo_device(org)
 
         self.stdout.write(self.style.SUCCESS(
-            f"Hotovo: {options['subjects']} fiktivních sportovců, {created} hodnot."
+            f"Hotovo: {options['subjects']} fiktivních klientů, {created} hodnot."
         ))
 
     def _demo_booking(self, org, protocols):
@@ -405,7 +405,7 @@ class Command(BaseCommand):
         from apps.portal.demo import create_demo_accounts
 
         if password and create_demo_accounts(org, password):
-            self.stdout.write("Účty portálu: sportovec, rodic, trener (heslo jako admin).")
+            self.stdout.write("Účty portálu: klient, rodic, trener (heslo jako admin).")
 
 
     def _make_values(self, trial, protocol_metric, ability, session_index, *,

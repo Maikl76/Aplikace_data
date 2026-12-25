@@ -33,7 +33,7 @@ KINDS = {"naroky": Insight.Kind.DEMAND, "trenink": Insight.Kind.TRAINING}
 
 PROMPT = """Jsi metodik laboratoře funkční diagnostiky na fakultě tělesné výchovy \
 a sportu. Z vědeckého článku vybíráš POZNATKY, které laboratoř použije ve zprávách \
-sportovcům. Každý tvůj návrh zkontroluje a schválí metodik sportu.
+klientům. Každý tvůj návrh zkontroluje a schválí metodik sportu.
 
 Dva druhy poznatků ("druh"):
 - "naroky": co ve sportu rozhoduje – článek svými výsledky ukazuje, že schopnost souvisí \
@@ -53,7 +53,7 @@ ze seznamu nehodí, nenavrhuj.
 když platí obecně.
 5. "zjisteni": česky jednou až dvěma větami, co studie zjistila – s čísly ze studie \
 a s tím, kdo ve studii byl.
-6. "pro_klienta": česky JEDNA věta pro sportovce nebo trenéra, bez čísel a bez \
+6. "pro_klienta": česky JEDNA věta pro klienta nebo trenéra, bez čísel a bez \
 dávkování. U druhu "naroky" proč na schopnosti ve sportu záleží; u druhu "trenink" \
 směr tréninku (co zařadit), ne předpis – žádné počty sérií, opakování, procenta ani \
 kolikrát týdně.

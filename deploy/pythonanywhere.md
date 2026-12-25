@@ -159,7 +159,7 @@ Odchod z týmu: *Vypnout* – účet se nepřihlásí, data zůstanou.
 
 Role: *správce* (vše, účty, katalog), *diagnostik* (měření, zprávy, revize
 genových karet), *výzkumník* (jen čtení, bez jmen), *trenér* (vlastní
-portál). Sportovci účet nezakládejte tady – vzniká z pozvánky na jeho kartě.
+portál). Klienti účet nezakládejte tady – vzniká z pozvánky na jeho kartě.
 
 ## Připomínky kolegů
 
@@ -194,7 +194,7 @@ bash deploy/pa-update.sh
 
 Stáhne novou verzi, **zazálohuje databázi a nahrané soubory** do složky
 `~/Zalohy-FTVS` (posledních 10 záloh), upraví databázi, doplní do katalogu
-nové testy a do ukázky chybějící ukázkové účty portálu (`sportovec`,
+nové testy a do ukázky chybějící ukázkové účty portálu (`klient`,
 `rodic`, `trener`, `metodik`) a restartuje aplikaci. **Data zůstanou** – účty, zprávy,
 cokoli jste v ukázce zadali. Pak v prohlížeči **Ctrl+F5**.
 
@@ -236,8 +236,8 @@ Starší zálohu obnovíte uvedením její složky (seznam: `ls ~/Zalohy-FTVS`):
 bash deploy/pa-update.sh --nova-data
 ```
 
-**Smaže všechna data ukázky** – účty, zprávy, sportovce, měření, články,
-objednávky – a vygeneruje nová (sportovce, měření, baterie, ukázkové
+**Smaže všechna data ukázky** – účty, zprávy, klienty, měření, články,
+objednávky – a vygeneruje nová (klienty, měření, baterie, ukázkové
 účty). Jen když chcete začít načisto. Skript se zeptá, chce opsat
 `SMAZAT` a před smazáním udělá zálohu. Přihlášení `admin` zůstane s heslem
 z `.env`. Jde to jen v ukázkovém režimu.
@@ -270,7 +270,7 @@ Vnější vchod si jde vyzkoušet tady, ze skutečného internetu a na smyšlen�
 2. Záložka **Web** → **Reload**.
 3. Přihlaste se. Protože je to zkušební provoz, kód z telefonu si nastavíte rovnou tady
    (aplikace vás k tomu po přihlášení dovede); příště už bude chtít heslo i kód.
-4. Uvidíte jen nastavení – Metodiku testování, genové karty a články. Adresy se sportovci,
+4. Uvidíte jen nastavení – Metodiku testování, genové karty a články. Adresy s klienty,
    měřeními a zprávami skončí stránkou „Tohle jde jen z počítačů v laboratoři“.
 5. Po zkoušce řádek z `.env` smažte a znovu **Reload** – ukázka je zase celá.
 
@@ -347,9 +347,9 @@ Vypnutí: řádky smažte nebo nastavte `off`. Podrobně `docs/asistentka.md`.
 
 Když cloudový model nastavený není, skutečný výstup modelu se sem dostane
 takto: na laboratorním PC (se zapnutým LM Studiem) vytvořte u **ukázkového**
-sportovce (FTVS-00xx, bez jména) zprávu, vydejte ji a spusťte
+klienta (FTVS-00xx, bez jména) zprávu, vydejte ji a spusťte
 `ulozit-ukazku-zpravy.bat`. Po aktualizaci ukázky (`git pull`, `pa-update.sh`)
-se objeví mezi zprávami jako `AI-…`. Zprávu sportovce se jménem příkaz odmítne.
+se objeví mezi zprávami jako `AI-…`. Zprávu klienta se jménem příkaz odmítne.
 
 ## Pravidelné prodloužení
 
@@ -373,7 +373,7 @@ Nejčastější příčiny:
 | nejde se přihlásit | heslo `admin` se bere z `.env` jen při prvním `bootstrap_demo`; změna pak `python manage.py changepassword admin`. Kolegovi pošle správce nový odkaz na stránce *Kolegové* |
 | *Disk quota exceeded* | instalace bez `--no-cache-dir`; smažte `~/.cache/pip`; zálohy v `~/Zalohy-FTVS` (nechává se jich 10) |
 | po aktualizaci chybí data | `bash deploy/pa-update.sh --obnovit` vrátí stav před poslední aktualizací |
-| aplikace je prázdná a přidání sportu či sportovce skončí chybou | účet nemá vyplněnou organizaci; aktualizace ji doplní sama, jinak v administraci u uživatele vyberte organizaci |
+| aplikace je prázdná a přidání sportu či klienta skončí chybou | účet nemá vyplněnou organizaci; aktualizace ji doplní sama, jinak v administraci u uživatele vyberte organizaci |
 | *Administrace genetiky* (nebo jiná nová část administrace) hlásí „nenalezeno“ | skupiny oprávnění rolí jsou ze starší verze; aktualizace je srovná sama, jinak `python manage.py seed_roles` (superuživatele se netýká) |
 
 ## Co tu nepoběží
@@ -384,5 +384,5 @@ Nejčastější příčiny:
   a ukázky od modelu se nahrávají z laboratorního PC, nebo se pro zkušební
   provoz nastaví cloudový Gemini (viz výše).
 
-A hlavně: **reálná data sportovců sem nepatří.** Zkušební provoz je pro
+A hlavně: **reálná data klientů sem nepatří.** Zkušební provoz je pro
 smyšlená data. Provoz s reálnými daty patří na fakultní server.

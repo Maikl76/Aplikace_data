@@ -24,8 +24,8 @@
     </div>
     <label class="vyber{% if not compare.own.enabled %} je-zamcena{% endif %}">
       <input type="checkbox" name="srovnani" value="nasi" {% if compare.own.checked %}checked{% endif %} {% if not compare.own.enabled %}disabled{% endif %}>
-      <span class="min-w-0"><strong>Naši sportovci</strong>
-        <span class="block text-sm text-2" data-nasi>{% if not compare.own.enabled %}srovnání s vlastními sportovci má pracoviště vypnuté, zapne ho správce v Dalším nastavení
+      <span class="min-w-0"><strong>Naši klienti</strong>
+        <span class="block text-sm text-2" data-nasi>{% if not compare.own.enabled %}srovnání s vlastními klienty má pracoviště vypnuté, zapne ho správce v Dalším nastavení
           {% elif compare.own.outer %}ukáže se samo, až jich bude dost (kolik jich je, uvidíte v laboratoři)
           {% elif compare.own.enough %}máme jich dost ({{ compare.own.n }}), srovnání se ukáže hned
           {% else %}zatím {{ compare.own.n }} z {{ compare.own.min }} potřebných, potom se srovnání ukáže samo{% endif %}</span></span>

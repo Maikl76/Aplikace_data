@@ -3,7 +3,7 @@ Nastavení, dávka 3b: dotazníky v aplikaci – přehled s kroky (dotazníky,
 otázky, vyplnění), dotazník (název, pokyn, aktivní, pořadí otázek,
 náhled) a otázka (znění, druh, možnosti a škála z řádků, povinnost
 a stavy); ochrana kódů a otázek s odpověďmi nebo scénáři; vlastní
-dotazník se nabídne v testovacím dni operátorovi i sportovci přes QR.
+dotazník se nabídne v testovacím dni operátorovi i klientovi přes QR.
 """
 
 from datetime import date
@@ -54,7 +54,7 @@ def test_prehled_dotazniku(org):
     assert page.status_code == 200
     text = page.content.decode()
     assert "Nový dotazník" in text and "RPE" in text and "po každém testu" in text
-    assert "u sportovce v Genetice" in text
+    assert "u klienta v Genetice" in text
     # vede sem Další nastavení, ne administrace
     assert f'href="{url}"' in client.get(reverse("method_settings")).content.decode()
     text = lab.get(url).content.decode()
@@ -126,7 +126,7 @@ def test_dotaznik_s_otazkami_se_zalozi_nabidne_v_testovacim_dni_a_chrani(org):
                        f"q{q.questions.get(code='jak_jste_se_posledni_tyden_vyspali_2').pk}_order": "3"})
     assert [x.code for x in q.questions.order_by("order")][0] == "jak_moc_jste_unaveni"
 
-    # testovací den: dotazník se nabízí, operátor ho vyplní, sportovec přes QR i jiné druhy otázek
+    # testovací den: dotazník se nabízí, operátor ho vyplní, klient přes QR i jiné druhy otázek
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     subject = Subject.objects.create(organization=org, code="FTVS-0001", sport=sport, sex="M")
     session = TestSession.objects.create(organization=org, subject=subject, date=date(2026, 3, 1))

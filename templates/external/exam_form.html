@@ -31,7 +31,7 @@
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-4">
       <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Omezení zátěže</h2><p class="text-sm text-muted">Dokud omezení platí, pravidla s kontraindikací nevydají doporučení a karta sportovce i zpráva omezení ukážou. Bez data „platí do“ omezení trvá, dokud ho nezruší novější vyšetření.</p></div>
+      <div><h2 class="card-title">Omezení zátěže</h2><p class="text-sm text-muted">Dokud omezení platí, pravidla s kontraindikací nevydají doporučení a karta klienta i zpráva omezení ukážou. Bez data „platí do“ omezení trvá, dokud ho nezruší novější vyšetření.</p></div>
     </div>
     <div class="space-y-2 text-sm">
       {% for value, label in restrictions %}
@@ -46,7 +46,7 @@
           <option value="">neuvedeno</option>
           {% for value, label in regions %}<option value="{{ value }}" {% if data.body_region == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
-        <span class="block text-xs text-muted mt-1">Jen část těla (např. koleno), žádná diagnóza. Laboratoř ji uvidí na postavě na kartě sportovce.</span></label>
+        <span class="block text-xs text-muted mt-1">Jen část těla (např. koleno), žádná diagnóza. Laboratoř ji uvidí na postavě na kartě klienta.</span></label>
       <div x-show="oblast && !stred.includes(oblast)"><span class="text-sm font-medium">Strana</span>
         <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
           {% for value, label in sides %}<label class="flex items-center gap-1.5"><input type="radio" name="body_side" value="{{ value }}" {% if data.body_side == value or not data.body_side and value == "B" %}checked{% endif %}> {{ label }}</label>{% endfor %}
@@ -64,7 +64,7 @@
 
   <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
     <button class="btn btn-primary">{% icon "check" %}Uložit vyšetření</button>
-    <a href="{% url 'subject_detail' subject.pk %}#vysetreni" class="btn">Zpět na sportovce</a>
+    <a href="{% url 'subject_detail' subject.pk %}#vysetreni" class="btn">Zpět na klienta</a>
   </div>
 </form>
 {% if exam %}

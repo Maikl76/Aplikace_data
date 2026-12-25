@@ -51,7 +51,7 @@ class Rule(ReviewedMixin, CatalogModel):
         {"metric": "ir_er_ratio", "op": "<", "value": 1.0, "where": {"speed": 210}}
 
     Příklad contraindication (bezpečnostní pojistka – pravidlo se potlačí,
-    když má sportovec platné omezení zátěže od lékaře):
+    když má klient platné omezení zátěže od lékaře):
         {"load_restriction": true}
 
     Tvar se kontroluje při ukládání (``clean``), aby špatně zapsané

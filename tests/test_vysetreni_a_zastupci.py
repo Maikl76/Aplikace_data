@@ -1,7 +1,7 @@
 """
-Dávka 4c: externí vyšetření a omezení zátěže na kartě sportovce (formulář
+Dávka 4c: externí vyšetření a omezení zátěže na kartě klienta (formulář
 ve třech částech, volitelný krok, novější „bez omezení“ ruší starší) a
-odpojení účtu sportovce nebo zákonného zástupce z karty sportovce.
+odpojení účtu klienta nebo zákonného zástupce z karty klienta.
 """
 
 from datetime import timedelta
@@ -106,7 +106,7 @@ def test_odebrani_uctu_sportovce_a_zastupce(org):
     _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
     subject = Subject.objects.create(organization=org, code="FTVS-0002")
     identity = SubjectIdentity.objects.create(subject=subject)
-    athlete = User.objects.create(username="sportovec@example.cz", organization=org,
+    athlete = User.objects.create(username="klient@example.cz", organization=org,
                                   role=Role.ATHLETE)
     identity.user = athlete
     identity.save()
@@ -124,7 +124,7 @@ def test_odebrani_uctu_sportovce_a_zastupce(org):
     url = reverse("subject_account_remove", args=[subject.pk])
     researcher.post(url, {"druh": "guardian", "uzivatel": guardian.pk})
     assert Guardian.objects.filter(identity=identity, user=guardian).exists()
-    # zástupce s dalším dítětem zůstává aktivní; sportovec bez sportovce se vypne
+    # zástupce s dalším dítětem zůstává aktivní; účet bez klienta se vypne
     text = client.post(url, {"druh": "guardian", "uzivatel": guardian.pk}, follow=True).content.decode()
     guardian.refresh_from_db()
     assert not Guardian.objects.filter(identity=identity, user=guardian).exists()
@@ -134,6 +134,6 @@ def test_odebrani_uctu_sportovce_a_zastupce(org):
     athlete.refresh_from_db()
     assert identity.user is None and not athlete.is_active and "je vypnutý" in text
     text = client.post(url, {"druh": "athlete", "uzivatel": athlete.pk}, follow=True).content.decode()
-    assert "není účtem sportovce" in text
+    assert "není účtem klienta" in text
     assert "Takový účet tu není" in client.post(url, {"druh": "athlete", "uzivatel": "0"},
                                                 follow=True).content.decode()

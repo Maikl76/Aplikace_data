@@ -12,18 +12,18 @@ dne má tyto bloky:
 
 | Blok | Co ukazuje | Volby |
 |---|---|---|
-| **Hlavička** (vždy první) | číslo zprávy, sportovec, sport, věk v den měření, datum, podmínky dne | podmínky dne |
+| **Hlavička** (vždy první) | číslo zprávy, klient, sport, věk v den měření, datum, podmínky dne | podmínky dne |
 | **Co klient absolvoval a co dostává** (vždy; jen den s [produkty](produkty.md#zprávy-podle-produktů)) | za každý produkt dne název, co klient absolvoval a co dostává; modul s poznámkou, ke kterému produktu patří | – |
 | **Souhrn** | souvislý text – napíše ho model nebo šablona, metodik ho upraví | – |
-| **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md); závěr si diagnostik u konceptu upraví | tabulka schopností; srovnat se sportovci pracoviště tam, kde chybí cílové pásmo i norma |
+| **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md); závěr si diagnostik u konceptu upraví | tabulka schopností; srovnat s klienty pracoviště tam, kde chybí cílové pásmo i norma |
 | **Výsledky testů** | tabulky všech testů: hodnota, minule, změna proti MDC, norma | jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky |
 | **Vývoj v čase** | srovnání s výchozím měřením, začátkem sezóny, osobním maximem a za 12 měsíců; cíle; grafy | tabulka, cíle, grafy, nejvýš N grafů |
 | **Postava a stranové rozdíly** | postava (změny, strany, složení těla), graf a tabulka asymetrií | postava, graf, tabulka |
 | **Nálezy** (povinné) | nálezy z pravidel a nálezy bez doporučení | – |
-| **Souvislosti mezi metodikami** (povinné, jen když nějaké jsou) | nálezy pravidel, která spojují víc metodik (spiroergometrie, síla, dotazník, genotyp): co se sešlo (metodika, test, ukazatel, hodnota, datum), co z toho plyne, další krok, zdroje; souvislost s genetikou jen pro sportovce a lékaře se souhlasem a vydanou genetickou zprávou – viz [pravidla](pravidla.md#souvislosti-mezi-metodikami) | – |
+| **Souvislosti mezi metodikami** (povinné, jen když nějaké jsou) | nálezy pravidel, která spojují víc metodik (spiroergometrie, síla, dotazník, genotyp): co se sešlo (metodika, test, ukazatel, hodnota, datum), co z toho plyne, další krok, zdroje; souvislost s genetikou jen pro klienta a lékaře se souhlasem a vydanou genetickou zprávou – viz [pravidla](pravidla.md#souvislosti-mezi-metodikami) | – |
 | **Doporučení** (povinné) | doporučení z pravidel, komentář diagnostika, plnění minulých doporučení | plnění minulých doporučení |
 | **Souvislost s genetickým vyšetřením** | jen s vydanou genetickou zprávou a souhlasem | – |
-| **Citované zdroje** (vždy; jen zpráva pro lékaře) | články, o které se opírají nálezy a souhrn; omezení přenositelnosti. Zpráva pro sportovce a trenéra zdroje neuvádí – ani čísla [n] v textu | – |
+| **Citované zdroje** (vždy; jen zpráva pro lékaře) | články, o které se opírají nálezy a souhrn; omezení přenositelnosti. Zpráva pro klienta a trenéra zdroje neuvádí – ani čísla [n] v textu | – |
 | **Doložka** (vždy poslední) | posouzení kontraindikací lékařem, kdo zprávu vydal | – |
 
 Kapitoly se číslují průběžně – vypnutý blok číslo nezabere. Výchozí skladba
@@ -39,14 +39,14 @@ kapitolách za produkt (viz Šablony zpráv).
 | Blok | Co ukazuje | Volby |
 |---|---|---|
 | **3 hlavní zprávy** | nejdůležitější věci na začátek: nález z pravidel (vysoká a střední závažnost), skutečné zlepšení a zhoršení (nad MDC), splněný cíl, osobní maximum, stranový rozdíl nad tolerancí; každý ukazatel nejvýš jednou; bez změn „výsledky jsou stabilní“ | kolik zpráv (1–5) |
-| **Profil sportovce** | paprskový graf klíčových ukazatelů v percentilech normy (z percentilů zdroje, jinak přibližně z průměru a SD) nebo ve čtvrtinách skupiny; vně = lepší, u „čím méně, tím lépe“ obráceně; ukazatele bez směru v profilu nejsou; při méně než 3 ukazatelích pruhy | srovnat s normou / se skupinou |
+| **Profil klienta** | paprskový graf klíčových ukazatelů v percentilech normy (z percentilů zdroje, jinak přibližně z průměru a SD) nebo ve čtvrtinách skupiny; vně = lepší, u „čím méně, tím lépe“ obráceně; ukazatele bez směru v profilu nejsou; při méně než 3 ukazatelích pruhy | srovnat s normou / se skupinou |
 | **Vlastní graf** (víckrát) | ukazatele, typ grafu a srovnání vybere metodik: vývoj v čase, sloupce (dnes, minule, výchozí, maximum), profil, dva ukazatele proti sobě (bod = testovací den) | nadpis, typ, ukazatele (nabídnou se změřené), srovnání, vlastní popisek |
 | **Připravenost a dotazníky** | semafor připravenosti dne (s vysvětlením, že nejde o diagnózu) a odpovědi v dotaznících za celý den za poslední testovací dny | semafor, dotazníky, kolik dnů |
-| **Postavení ve skupině** | interní reference: prostřední polovina skupiny (P25–P75), medián, počet sportovců a kde leží sportovec – **jen souhrn skupiny, nikdy jednotlivci**; skupina menší než minimum pracoviště se nepočítá | – |
+| **Postavení ve skupině** | interní reference: prostřední polovina skupiny (P25–P75), medián, počet klientů a kde leží klient – **jen souhrn skupiny, nikdy jednotlivci**; skupina menší než minimum pracoviště se nepočítá | – |
 | **Kvalita měření** | počet pokusů, neplatné pokusy a rozptyl pokusů (variační koeficient) u klíčových ukazatelů; ▲ nad obvyklou hranicí | – |
 | **Akční plán** | termín dalšího testování, na co se zaměřit (zhoršení nad MDC, pod pásmem normy, stranový rozdíl, nesplněné cíle), odkaz na kapitolu s doporučeními, plnění minulých doporučení. Doporučení sám nevypisuje – skrytá doporučení tak zůstanou skrytá | termín (bez, 4–12 týdnů), zaměření, minulá doporučení |
 | **Jak testy probíhají** | věty z Popisů pro klienta u testů dne | – |
-| **Živá verze (QR kód)** | QR kód a adresa zprávy v portálu – jen zpráva pro sportovce a trenéra a jen s veřejnou adresou aplikace (`PUBLIC_BASE_URL`) | – |
+| **Živá verze (QR kód)** | QR kód a adresa zprávy v portálu – jen zpráva pro klienta a trenéra a jen s veřejnou adresou aplikace (`PUBLIC_BASE_URL`) | – |
 | **Vlastní text** (víckrát) | odstavec s vlastním nadpisem | nadpis, text |
 
 Nový blok, který v dané zprávě nemá data (třeba testy bez popisu, vypnuté
@@ -61,12 +61,12 @@ verze v portálu:
 
 | Blok | Co ukazuje | Volby |
 |---|---|---|
-| **Hlavička** (vždy první) | číslo zprávy, sportovec, sport, věk na konci období, období, dny měření, testy | – |
+| **Hlavička** (vždy první) | číslo zprávy, klient, sport, věk na konci období, období, dny měření, testy | – |
 | **Souhrn** | text o vývoji za období (model nebo šablona) | – |
 | **Klíčové ukazatele za období** | první a poslední hodnota, změna proti MDC, nejlepší v období, cíl | co ukazatele znamenají, vysvětlivky |
 | **Hodnoty po měřeních** | tabulka ukazatel × testovací den | – |
 | **Vývoj v období** | grafy klíčových ukazatelů s body jen z období | nejvýš N grafů, věta ke grafům |
-| **Cíle** | cíle sportovce (bez cílů se blok neukáže) | – |
+| **Cíle** | cíle klienta (bez cílů se blok neukáže) | – |
 | **Doporučení v období** (povinné) | doporučení z vydaných zpráv v období, jak se plnila, komentář diagnostika – skrýt jen s důvodem | – |
 | **3 hlavní zprávy** | skutečná zlepšení a zhoršení od prvního k poslednímu měření (nad MDC) a splněné cíle; bez změn „výsledky za období jsou stabilní“ | kolik zpráv |
 | **Vlastní graf** | vývoj v období nebo dva ukazatele proti sobě (sloupce a profil patří ke dni měření) | jako u zprávy z měření |
@@ -100,7 +100,7 @@ je silná stránka a kde rezerva a co z toho plyne; čísla dál hlídá kontrol
 čísel a dávkování psát nesmí. Podrobně v [naroky-sportu.md](naroky-sportu.md).
 
 **Zdroje.** Odkazy `[n]` a seznam zdrojů má jen zpráva pro lékaře. U zprávy
-pro sportovce a trenéra model články dostane jako podklad, pokyn mu odkazy
+pro klienta a trenéra model články dostane jako podklad, pokyn mu odkazy
 zakazuje, a kdyby je přesto napsal, aplikace je z textu odstraní.
 
 **Souhrn ze starší skladby.** Aplikace si u souhrnu pamatuje, z jaké skladby
@@ -209,7 +209,7 @@ smí i zadávat měření.
 ## Návrh skladby od AI a věty pod grafy
 
 Ve skladateli je karta **Návrh skladby od AI** (jen se zapnutým jazykovým
-modelem a u konceptu). Model projde fakta o sportovci – všechna, jako by ve
+modelem a u konceptu). Model projde fakta o klientovi – všechna, jako by ve
 zprávě byly všechny bloky – knihovnu bloků s volbami, změřené ukazatele
 a dosavadní skladbu ze šablony a navrhne:
 
@@ -234,7 +234,7 @@ Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
 - **povinné části zůstanou** – nálezy a doporučení z pravidel skrýt nesmí
   (to smí jen metodik u zprávy, s důvodem); chybějící povinný blok doplní;
   volitelný blok, který v této zprávě nemá obsah, do návrhu nepustí;
-- ukazatele vlastního grafu **jen ze změřených ukazatelů** sportovce;
+- ukazatele vlastního grafu **jen ze změřených ukazatelů** klienta;
 - **věty pod grafy jen s čísly z výsledků** (fakta zprávy a data bloku) –
   stejná kontrola čísel jako u souhrnu. Model dostane jednu šanci větu
   opravit; pak se věta zahodí. Co aplikace v návrhu opravila, je vidět pod
@@ -248,12 +248,12 @@ Věta je v tiskové zprávě, v PDF i v živé verzi.
 ## Šablony zpráv
 
 **Metodika testování → Další nastavení → Šablony zpráv**: výchozí skladba pro produkt, pro
-sport nebo zaměření (či obecně) a pro čtenáře – sportovec, trenér, lékař.
+sport nebo zaměření (či obecně) a pro čtenáře – klient, trenér, lékař.
 Koncept zprávy vznikne podle nejkonkrétnější šablony:
 
 1. šablona produktu, který se v den měřil (jen zpráva z testovacího dne; u víc
    produktů první v pořadí, který šablonu má),
-2. jinak šablona sportu sportovce pro daného čtenáře,
+2. jinak šablona sportu klienta pro daného čtenáře,
 3. jinak obecná šablona pro čtenáře,
 4. jinak výchozí skladba.
 
@@ -272,11 +272,11 @@ Florbal – pro trenéra (upraveno u zprávy)“).
   všemi sporty – stejně jako pravidla a normy. Ostatní šablony jen čtou.
 - **Dva druhy:** zpráva z testovacího dne a souhrn za období – každý má své
   šablony (přehled je ukazuje pod sebou).
-- **Předvolby:** dosavadní podoba zprávy; pro sportovce (hlavní zprávy, profil,
+- **Předvolby:** dosavadní podoba zprávy; pro klienta (hlavní zprávy, profil,
   stručné výsledky, akční plán, jak testy probíhají, QR); pro trenéra (navíc
   připravenost, postavení ve skupině); pro lékaře / fyzioterapeuta (nálezy
   a doporučení napřed, kvalita měření, podrobné tabulky). U souhrnu za období
-  dosavadní podoba; pro sportovce (hlavní zprávy, stručná tabulka, nejvýš
+  dosavadní podoba; pro klienta (hlavní zprávy, stručná tabulka, nejvýš
   6 grafů); pro trenéra (hlavní zprávy, vývoj před hodnotami po měřeních);
   pro lékaře (podrobné hodnoty).
 - Šablona **nálezy ani doporučení z pravidel skrýt nesmí** – to jde jen
@@ -292,17 +292,17 @@ Florbal – pro trenéra (upraveno u zprávy)“).
 
 ## Živá verze v portálu
 
-Sportovec a trenér zprávu v portálu otevřou jako **živou verzi** – stránku
+Klient a trenér zprávu v portálu otevřou jako **živou verzi** – stránku
 pro telefon ze stejných bloků a ve stejném pořadí jako tisková zpráva:
 
 - **karty klíčových ukazatelů** místo širokých tabulek: hodnota, změna proti
   minule a u ní **„šum, nebo skutečná změna“** – proužek se šedým pásmem
-  chyby měření (±MDC pro sportovce) a bodem změny. ↑ zlepšení, ↓ zhoršení,
+  chyby měření (±MDC pro klienta) a bodem změny. ↑ zlepšení, ↓ zhoršení,
   ↕ skutečný posun u ukazatele bez směru, ≈ v pásmu chyby měření, ? změnu
   nelze posoudit (u ukazatele není určená chyba měření – karta vysvětlí proč);
 - **„Co to znamená“** na dotek – věta z Popisů pro klienta a vysvětlení
   šedého pásma;
-- **interaktivní grafy vývoje** (stejné jako na kartě sportovce: cíl,
+- **interaktivní grafy vývoje** (stejné jako na kartě klienta: cíl,
   začátek sezóny, výchozí měření, světlý i tmavý režim);
 - úplné tabulky, citované zdroje a podmínky dne **sbalené** pod odkazem;
   bloky bez vlastní webové podoby se ukážou v tiskové podobě v kartě,
@@ -314,7 +314,7 @@ nezmění. Nad zprávou je tlačítko **Tisková podoba** (a **PDF**, má-li zpr
 soubor PDF). Zpráva vydaná dřív (bez živé verze) se v portálu otevře jako
 dřív – tisková podoba; z dnešních dat se nepřepočítává.
 
-V aplikaci je u zprávy pro sportovce nebo trenéra tlačítko **Živá verze** –
+V aplikaci je u zprávy pro klienta nebo trenéra tlačítko **Živá verze** –
 u konceptu ukáže, jak bude zpráva vypadat (po vydání se zmrazí), u vydané
 zmrazenou podobu. Souhrn za období má živou verzi také (hlavička s obdobím,
 interaktivní grafy vývoje v období, ostatní bloky v tiskové podobě v kartě).
@@ -337,7 +337,7 @@ u vydané zprávy *stáhnout PDF* a v portálu tlačítko **PDF**.
 
 ## Jedna zpráva pro den a čtenáře
 
-Pro jeden testovací den a jednoho čtenáře (sportovec, trenér, lékař) je jedna
+Pro jeden testovací den a jednoho čtenáře (klient, trenér, lékař) je jedna
 zpráva. **Vytvořit zprávu** proto nezaloží druhý koncept: když koncept nebo
 vydaná zpráva pro téhož čtenáře existuje, otevře ji a řekne to. Hodnoty
 a nálezy v konceptu jsou vždy aktuální; souhrn jde nechat napsat znovu.
@@ -353,15 +353,15 @@ přehledu** (karta *Týmová zpráva pro trenéra*: trenér, od, do – nabídno
 trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů sportu
 (sport a kategorie), zpráva má vlastní řadu čísel (TZ-rok-číslo).
 
-- **Jen sportovci, kteří s trenérem výsledky sdílejí** (stejně jako jeho
+- **Jen klienti, kteří s trenérem výsledky sdílejí** (stejně jako jeho
   portál). Kdo sdílení ukončí, z konceptu do vydání vypadne; vydanou zprávu
   pak trenér už neotevře (zmizí mu ze seznamu) – laboratoř může vydat novou.
 - **Bloky:** hlavička (skupina, trenér, období, počty, testy), 3 hlavní zprávy
-  týmu (u kolika sportovců je u ukazatele skutečné zlepšení / zhoršení nad
-  MDC, kolik v období chybělo), souhrn, **přehled týmu** (sportovci × klíčové
+  týmu (u kolika klientů je u ukazatele skutečné zlepšení / zhoršení nad
+  MDC, kolik v období chybělo), souhrn, **přehled týmu** (klienti × klíčové
   ukazatele: poslední hodnota do konce období, změna proti minulému měření
   s posouzením proti MDC, podbarvení podle postavení v týmu), **rozložení
-  týmu** (tečka = sportovec, medián, prostřední polovina – bez jmen), **na koho
+  týmu** (tečka = klient, medián, prostřední polovina – bez jmen), **na koho
   se zaměřit** (skutečné zhoršení, kdo v období chyběl), **další testování**
   (termíny), vlastní text a doložka. Ukazatel, který ve skupině nikdo nemá
   změřený, v tabulce není. Skladatel a šablony (*Týmová zpráva pro trenéra*,
@@ -369,14 +369,14 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
 - **Souhrn** sestaví šablona jen z počtů (žádná jména ani kódy) s kontrolou
   čísel; metodik ho upraví a připíše komentář pro trenéra.
 - **Jména:** zpráva ukládá jen kódy. Jména se doplní až při zobrazení podle
-  toho, kdo čte – trenér vidí jména svých sdílených sportovců, v laboratoři
+  toho, kdo čte – trenér vidí jména svých sdílených klientů, v laboratoři
   podle oprávnění *jména*, jinak kódy. Do zmrazených dat se jméno nedostane.
 - **Vydání** (oprávnění *vydávat zprávy*) zmrazí data – pozdější oprava hodnot
   zprávu nezmění; trenérovi odejde e‑mail jen s odkazem (bez jmen a výsledků).
   V portálu trenéra jsou *Týmové zprávy* nad přehledy skupin; otevře se živá
   verze pro telefon, tisková podoba na odkaz. Vydanou omylem jde **stáhnout
   z oběhu** s důvodem, koncept smazat (číslo se už nepoužije).
-- Seznam týmových zpráv je na stránce **Zprávy** pod zprávami sportovců.
+- Seznam týmových zpráv je na stránce **Zprávy** pod zprávami klientů.
 
 ## Pro programátora
 
@@ -427,7 +427,7 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů spor
   Obal `reports/report.html` je společný; hlavní zprávy za období
   `block_data._period_highlights`, živá verze `web.period_trend_charts`.
 - Týmová zpráva: model `TeamReport` (migrace `0019_tymova_zprava`; trenér,
-  baterie, období, sportovci M2M, skladba, souhrn, `snapshot`), výpočet
+  baterie, období, klienti M2M, skladba, souhrn, `snapshot`), výpočet
   a životní cyklus `apps/reports/team.py` (`compute`, `build_draft`, `release`,
   `withdraw`, `delete_draft`, `names`, `coach_may_open`), pohledy
   `apps/reports/team_views.py` (laboratoř) a `portal.views.coach_team_report`,

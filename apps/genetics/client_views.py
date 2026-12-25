@@ -134,7 +134,7 @@ def _reachable(client, key: str) -> bool:
 def _consent_context(request, client) -> dict:
     subject = client.subject
     return {"removable": not (client.samples or client.reports or client.consent or client.revoked),
-            "by_client": bool(client.consent and "účtu sportovce" in client.consent.note),
+            "by_client": bool(client.consent and "uděleno v účtu" in client.consent.note),
             "edit_url": subject.pk}
 
 

@@ -2975,7 +2975,7 @@
         "load_restriction": true
       },
       "severity": "low",
-      "finding_template": "Dynamic Strength Index {value_txt} je pod orientační hranicí {threshold_txt}: sportovec v dynamickém pohybu využije jen menší část své maximální síly.",
+      "finding_template": "Dynamic Strength Index {value_txt} je pod orientační hranicí {threshold_txt}: klient v dynamickém pohybu využije jen menší část své maximální síly.",
       "recommendation_template": "Zvážit důraz na balistický a rychlostně-silový trénink (skoky, odhody, vzpěračské varianty); maximální síla je vůči projevu v pohybu dostatečná.",
       "is_active": false,
       "clanky": [
@@ -3008,8 +3008,8 @@
         "load_restriction": true
       },
       "severity": "low",
-      "finding_template": "Dynamic Strength Index {value_txt} je nad orientační hranicí {threshold_txt}: sportovec v dynamickém pohybu využívá velkou část své maximální síly.",
-      "recommendation_template": "Zvážit důraz na rozvoj maximální síly (těžký silový trénink); v dynamickém projevu je sportovec vůči své maximální síle dobře využitý.",
+      "finding_template": "Dynamic Strength Index {value_txt} je nad orientační hranicí {threshold_txt}: klient v dynamickém pohybu využívá velkou část své maximální síly.",
+      "recommendation_template": "Zvážit důraz na rozvoj maximální síly (těžký silový trénink); v dynamickém projevu je klient vůči své maximální síle dobře využitý.",
       "is_active": false,
       "clanky": [
         {

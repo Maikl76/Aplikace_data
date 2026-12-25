@@ -79,7 +79,7 @@ def test_navrh_overi_bloky_volby_ukazatele_a_povinne_casti(lab, monkeypatch):  #
     proposal.start(report, user=lab["user"])
     data = report.composition_proposal
     assert data["stav"] == proposal.DONE and data["model"] == "test-model"
-    # model dostal knihovnu, ukazatele sportovce, fakta a pevná pravidla
+    # model dostal knihovnu, ukazatele klienta, fakta a pevná pravidla
     sent = json.loads(asked[0][1]["content"])
     assert {b["blok"] for b in sent["knihovna"]} >= {"profil", "vlastni_graf", "nalezy"}
     assert "text" not in {b["blok"] for b in sent["knihovna"]}
@@ -95,7 +95,7 @@ def test_navrh_overi_bloky_volby_ukazatele_a_povinne_casti(lab, monkeypatch):  #
     # neznámý blok pryč, blok bez obsahu pryč, vlastní text model nepíše
     assert "vymysleny" not in keys and "genetika" not in keys and "text" not in keys
     # volby přes kontrolu knihovny: počet oříznutý, neznámá hodnota = výchozí,
-    # ukazatele jen změřené u sportovce
+    # ukazatele jen změřené u klienta
     assert skladba["hlavni_zpravy"]["volby"]["pocet"] == 5
     assert skladba["profil"]["volby"]["srovnani"] == "norma"
     assert skladba["vlastni_graf"]["volby"]["ukazatele"] == [_cmj()]

@@ -8,7 +8,7 @@ V metodice je vždy jen jeden další krok u produktů, ne postup na každé str
 
 Která část se komu ukáže, řídí oprávnění účtu (apps.core.access). Krok „nastavuje
 správce“ vidí ostatní bez tlačítka. Texty kroků jsou počty a názvy z nastavení;
-o konkrétních sportovcích tu nic není.
+o konkrétních klientech tu nic není.
 """
 
 from __future__ import annotations
@@ -97,8 +97,8 @@ WHY = {
     ("dnes", "Hodnoty"): "Zpráva, pravidla i grafy vycházejí z naměřených čísel – bez hodnot "
                          "není co vyhodnotit.",
     ("dnes", "Kontrola"): "Nestabilní pokus nebo hodnota mimo rozsah se nejlíp opraví hned, "
-                          "dokud je sportovec v laboratoři.",
-    ("dnes", "Zprávy"): "Koncept je jen návrh; sportovec a trenér uvidí zprávu až po kontrole "
+                          "dokud je klient v laboratoři.",
+    ("dnes", "Zprávy"): "Koncept je jen návrh; klient a trenér uvidí zprávu až po kontrole "
                         "a vydání.",
     ("dnes", "Předání"): "U zprávy pro lékaře se zapisuje, komu a kdy byla předána – je to "
                          "jediné místo, kde data opouštějí laboratoř.",

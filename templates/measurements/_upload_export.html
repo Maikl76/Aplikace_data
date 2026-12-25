@@ -1,7 +1,7 @@
 {% load ui %}
 {% comment %}Nahrání exportu z přístroje přímo z testu (run_pk + protocol_pk: hodnoty do tohoto provedení,
 řádky bez typu testu jako tento test), z testovacího dne (session_pk) nebo z Týmového testování
-(skupina_datum + skupina a skupina_baterie): náhled předvybere sportovce, po uložení se sem aplikace vrátí.{% endcomment %}
+(skupina_datum + skupina a skupina_baterie): náhled předvybere klienta, po uložení se sem aplikace vrátí.{% endcomment %}
 <form method="post" action="{% url 'import_upload' %}" enctype="multipart/form-data" class="inline-flex">
   {% csrf_token %}
   {% if run_pk %}<input type="hidden" name="provedeni" value="{{ run_pk }}"><input type="hidden" name="protocol" value="{{ protocol_pk }}">

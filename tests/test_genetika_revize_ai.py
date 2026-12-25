@@ -17,7 +17,7 @@ from tests.test_genetika import _editor
 from tests.test_genetika_revize import karta, org  # noqa: F401  (fixtury)
 from tests.test_llm import model  # noqa: F401  (falešný model)
 
-CANDIDATE = {"pmid": "111", "title": "Kandidátní studie ACTN3 u sportovců",
+CANDIDATE = {"pmid": "111", "title": "Kandidátní studie ACTN3 u klientů",
              "authors": "Novak A, Svoboda B, Dvorak C", "journal": "J Sports Sci", "year": 2024,
              "doi": "10.1000/kandidat", "abstract": "Small differences between groups of athletes.",
              "url": "https://pubmed.ncbi.nlm.nih.gov/111/", "evidence_level": "meta"}

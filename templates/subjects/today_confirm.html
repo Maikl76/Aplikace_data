@@ -19,7 +19,7 @@
   <form method="post" class="flex flex-wrap gap-2">
     {% csrf_token %}
     <button type="submit" class="btn btn-primary">{% icon "plus" %}Založit dnešní testování</button>
-    <a href="{% url 'subject_detail' subject.pk %}" class="btn">Karta sportovce</a>
+    <a href="{% url 'subject_detail' subject.pk %}" class="btn">Karta klienta</a>
   </form>
 </div>
 {% endblock %}

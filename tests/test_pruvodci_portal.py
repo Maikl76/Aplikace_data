@@ -1,4 +1,4 @@
-"""Kroky v portálu sportovce a trenéra – fáze 4 průvodců."""
+"""Kroky v portálu klienta a trenéra – fáze 4 průvodců."""
 
 import pytest
 from django.core.management import call_command
@@ -68,15 +68,15 @@ def test_portal_trenera_vede_kroky(org):
     client.force_login(coach)
 
     steps, nxt = _steps(client.get(reverse("coach_home")))
-    assert list(steps) == ["Žádost o sdílení", "Potvrzení sportovcem", "Přehled týmu"]
+    assert list(steps) == ["Žádost o sdílení", "Potvrzení klientem", "Přehled týmu"]
     assert nxt["title"] == "Žádost o sdílení" and nxt["url"] == "#zadost"
 
     sharing = accounts.request_sharing(subject, coach, by=coach)
     steps, nxt = _steps(client.get(reverse("coach_home")))
     assert steps["Žádost o sdílení"]["done"]
-    assert nxt["title"] == "Potvrzení sportovcem" and nxt["count"] == 1
+    assert nxt["title"] == "Potvrzení klientem" and nxt["count"] == 1
 
     accounts.confirm_sharing(sharing, by=athlete)
     assert Sharing.objects.get(pk=sharing.pk).status == Sharing.Status.ACTIVE
     steps, nxt = _steps(client.get(reverse("coach_home")))
-    assert steps["Potvrzení sportovcem"]["done"] and nxt["title"] == "Přehled týmu"
+    assert steps["Potvrzení klientem"]["done"] and nxt["title"] == "Přehled týmu"

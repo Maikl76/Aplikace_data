@@ -163,7 +163,7 @@ def test_sablona_souhrnu_v_editoru_a_nahled(org):  # noqa: F811
     assert "Souhrn za období" in page
     url = reverse("report_template_edit", args=[blocks.PERIOD, Audience.ATHLETE, d["sport"].pk])
     page = client.get(url).content.decode()
-    assert "Pro sportovce – co se za období změnilo" in page and "Doporučení v období" in page
+    assert "Pro klienta – co se za období změnilo" in page and "Doporučení v období" in page
     client.post(url, {"akce": "predvolba:sportovec"})
     template = ReportTemplate.objects.get(kind=blocks.PERIOD, audience=Audience.ATHLETE)
     assert [e["blok"] for e in template.composition][:2] == ["obdobi_hlavicka", "hlavni_zpravy"]

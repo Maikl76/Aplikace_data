@@ -59,9 +59,9 @@ SECTIONS = {
                     "je mezi doporučenými měřeními."),
     "kontext": Section(
         krok="kontext",
-        co="Scénáře: co karta doplní, když sportovec v dotazníku odpoví určitým způsobem – "
+        co="Scénáře: co karta doplní, když klient v dotazníku odpoví určitým způsobem – "
            "text pro každý genotyp zvlášť. Do zprávy jdou jen aktivní scénáře.",
-        souvislosti="Otázky jsou z dotazníku ke genetickému vyšetření; odpověď sportovce vybere "
+        souvislosti="Otázky jsou z dotazníku ke genetickému vyšetření; odpověď klienta vybere "
                     "text do zprávy. Odpověď genotyp nepotvrzuje ani nevyvrací; scénáře s měřením "
                     "jsou vypnuté – měření genotyp nepotvrzuje."),
     "interakce": Section(

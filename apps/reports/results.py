@@ -7,7 +7,7 @@ s hodnotou dne, jednotlivými pokusy, změnou proti minulému měření
 a srovnáním s normou.
 
 Hodnota dne je průměr platných pokusů (stejně jako v pravidlech a na kartě
-sportovce), takže tabulka, graf i nález mluví o tomtéž čísle.
+klienta), takže tabulka, graf i nález mluví o tomtéž čísle.
 """
 
 from collections import defaultdict
@@ -34,9 +34,9 @@ def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]
     Slovní posouzení změny a její druh pro barevné označení.
 
     Bez MDC se o zlepšení ani zhoršení nemluví – změna může být jen šum.
-    ``mdc`` je hodnota, která platí pro sportovce (skupina podle sportu, věku,
+    ``mdc`` je hodnota, která platí pro klienta (skupina podle sportu, věku,
     strany, testu); bez ní obecná hodnota ukazatele. ``swc`` (také pro
-    sportovce) doplní u skutečné změny, zda je prakticky významná, nebo malá;
+    klienta) doplní u skutečné změny, zda je prakticky významná, nebo malá;
     bez něj se praktická významnost neposuzuje.
     """
     if round(delta, metric.decimals) == 0:
@@ -59,7 +59,7 @@ def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]
 
 
 def practical(delta: float, swc, *, masculine: bool = False) -> str:
-    """„, prakticky významné“ / „, ale prakticky malé (pod SWC)“ – jen se SWC pro sportovce."""
+    """„, prakticky významné“ / „, ale prakticky malé (pod SWC)“ – jen se SWC pro klienta."""
     swc = swc_value(swc)
     if swc is None:
         return ""
@@ -97,7 +97,7 @@ def trial_cv(values: list[float]) -> float | None:
     return abs(variance ** 0.5 / mean * 100)
 
 
-ODS_ORDER = [("vysledek", "Výsledek", "co sportovec dokázal"),
+ODS_ORDER = [("vysledek", "Výsledek", "co klient dokázal"),
              ("pricina", "Příčina", "co výsledek pohání"),
              ("strategie", "Strategie", "jak skok provedl")]
 
@@ -295,9 +295,9 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
 # --- srovnání: je to hodně, nebo málo ----------------------------------------------------------
 #
 # Metodik u výsledku zvolí jednu i víc opor (docs/metodika.md): normu z literatury, vlastní
-# hodnoty laboratoře a naše sportovce. Zpráva ukáže všechny, které na sportovce sedí
+# hodnoty laboratoře a naše klienty. Zpráva ukáže všechny, které na klienta sedí
 # (``comparisons``); o postavení rozhoduje první v pořadí (docs/postaveni.md) – naši
-# sportovci, pak nejkonkrétnější norma (při shodě ta z literatury).
+# klienti, pak nejkonkrétnější norma (při shodě ta z literatury).
 
 OWN, NORM, LAB = "nasi", "norma", "laborator"
 NO_NORM = {"norm": None, "norm_txt": "", "z_txt": "",      # norma s průměrem ± SD (z-skóre)
@@ -322,7 +322,7 @@ def against_norms(metric, value, subject, **where) -> dict | None:
 
 
 def compare(row, subject, day, norms, *, protocol=None, **extra) -> None:
-    """Doplní řádku srovnání: hlavní normu, naše sportovce a seznam všech zvolených opor."""
+    """Doplní řádku srovnání: hlavní normu, naše klienty a seznam všech zvolených opor."""
     metric, value, where = row["metric"], row["value"], dict(row["qualifiers"])
     where.pop("segment", None)
     where.update(protocol=protocol, day=day, norms=norms, **extra)
@@ -344,7 +344,7 @@ def compare(row, subject, day, norms, *, protocol=None, **extra) -> None:
 
 def own_data(row, subject, day, norms) -> None:
     """
-    Doplní řádku pásmo našich sportovců (interní reference), když ho pracoviště má a metodik
+    Doplní řádku pásmo našich klientů (interní reference), když ho pracoviště má a metodik
     ho u ukazatele nevypnul (MetricDef.own_data).
     """
     index = getattr(norms, "own", None)

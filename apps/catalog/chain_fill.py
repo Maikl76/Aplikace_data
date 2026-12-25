@@ -12,7 +12,7 @@ druhém (lokální model zvládne jeden dotaz naráz):
 
 Nic se samo neschvaluje: návrhy čekají ve svých frontách (normy, MDC, pravidla,
 poznatky) stejně jako po klepnutí na stránce ukazatele. Modelu odchází jen
-katalog a články – nic o sportovcích.
+katalog a články – nic o klientech.
 """
 
 from __future__ import annotations

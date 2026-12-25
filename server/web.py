@@ -5,7 +5,7 @@ Provozní webový server jednoho vchodu. Spouští ho hlídač (server/sprava.py
     python server/web.py --vchod vnejsi --adresa 0.0.0.0:8443 --cert cert.pem --klic key.pem
 
 Vnitřní vchod je celá aplikace pro počítače v laboratoři. Vnější vchod (apps/core/entrance.py)
-obslouží jen přihlášení a nastavení a k datům sportovců se nedostane. Webový server je
+obslouží jen přihlášení a nastavení a k datům klientů se nedostane. Webový server je
 cheroot: čistý Python, běží i na Windows a umí šifrované spojení bez dalšího programu.
 """
 

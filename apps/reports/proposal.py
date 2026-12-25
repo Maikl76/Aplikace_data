@@ -1,7 +1,7 @@
 """
-Návrh skladby zprávy od jazykového modelu – pro konkrétního sportovce a čtenáře.
+Návrh skladby zprávy od jazykového modelu – pro konkrétního klienta a čtenáře.
 
-Model dostane fakta o sportovci (všechna – jako by ve zprávě byly všechny
+Model dostane fakta o klientovi (všechna – jako by ve zprávě byly všechny
 bloky), knihovnu bloků s volbami, změřené ukazatele a dosavadní skladbu ze
 šablony. Navrhne bloky v pořadí, jejich volby, u každého bloku jednou větou
 proč a u bloků s grafem jednu větu pod graf. Návrh skladbu nemění – změní ji,
@@ -15,7 +15,7 @@ Kontroly v kódu – model nic nerozhoduje sám:
 - povinné části zůstanou zapnuté – skrýt nálezy nebo doporučení smí jen
   metodik s důvodem; volitelný blok bez obsahu v této zprávě se do návrhu
   nedostane;
-- ukazatele vlastního grafu jen ze změřených ukazatelů sportovce;
+- ukazatele vlastního grafu jen ze změřených ukazatelů klienta;
 - věta pod grafem (a nadpis vlastního grafu) jen s čísly z faktů a z dat
   bloku – kontrola čísel jako u souhrnu; model dostane jednu šanci text
   opravit, pak se věta zahodí a návrh řekne proč.
@@ -48,12 +48,12 @@ MAX_CAPTION = 300
 MAX_AIM = 400
 
 RULES = """Jsi metodik laboratoře funkční diagnostiky na fakultě tělesné výchovy \
-a sportu. Navrhuješ, z jakých bloků se složí zpráva pro konkrétního sportovce a čtenáře – \
+a sportu. Navrhuješ, z jakých bloků se složí zpráva pro konkrétního klienta a čtenáře – \
 zpráva z jednoho testovacího dne, nebo souhrn za období (pole druh_zpravy).
 
 Dostaneš JSON: čtenáře, sport, dosavadní skladbu (ze šablony laboratoře), \
 knihovnu bloků (klíč, název, popis, povinnost, volby s povolenými hodnotami, \
-zda má blok v této zprávě obsah), změřené ukazatele sportovce (pro vlastní graf) \
+zda má blok v této zprávě obsah), změřené ukazatele klienta (pro vlastní graf) \
 a fakta z testování. Všechna čísla a hodnocení ve faktech už spočítala pravidla \
 laboratoře.
 
@@ -65,7 +65,7 @@ nálezy nebo doporučení smí jen metodik.
 3. Blok, který v této zprávě nemá obsah, nenavrhuj – leda s volbou uvedenou \
 v poli obsah_jen_s_volbou.
 4. U každého navrženého bloku napiš do pole proc jednu krátkou větu, proč ho do \
-zprávy dáváš a proč na toto místo – podle faktů o sportovci a podle čtenáře.
+zprávy dáváš a proč na toto místo – podle faktů o klientovi a podle čtenáře.
 5. Bloky z dosavadní skladby, které vynecháváš, uveď v poli vynechat s jednou \
 větou proč.
 6. U bloků s grafem (v knihovně mají veta_pod_graf: true) napiš do pole popisek \
@@ -444,7 +444,7 @@ def validate(data: dict, report, context, findings, facts) -> dict:
 
 
 def _options(block, raw, metric_ids: set) -> dict:
-    """Jen volby, které model smí nastavit; ukazatele jen ze změřených u sportovce."""
+    """Jen volby, které model smí nastavit; ukazatele jen ze změřených u klienta."""
     raw = raw if isinstance(raw, dict) else {}
     out = {}
     for option in block.options:

@@ -1,5 +1,5 @@
 """
-Grafy na kartě sportovce.
+Grafy na kartě klienta.
 
 Figura se skládá v Pythonu jako obyčejný slovník a do prohlížeče jde jako
 JSON, kde ji vykreslí plotly.js. Python tedy nepotřebuje knihovnu plotly –
@@ -20,7 +20,7 @@ from apps.catalog.thresholds import mdc_on, metric_mdc
 # ne automaticky zesvětlený – až aplikace dostane přepínač, použije se.
 PALETTE = {
     "light": {
-        "series_1": "#2a78d6",   # modrá – aktuální sportovec / levá strana
+        "series_1": "#2a78d6",   # modrá – aktuální klient / levá strana
         "series_2": "#eb6834",   # oranžová – pravá strana
         "surface": "#fcfcfb",
         "text_primary": "#0b0b0b",
@@ -227,7 +227,7 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
     if baseline is not None and points[0][0] <= baseline[0] < points[-1][0]:
         base_day, base = baseline[0].isoformat(), baseline[1]
         span = [base_day, dates[-1]]
-        # MDC pro sportovce (řada ji nese), jinak obecná hodnota ukazatele
+        # MDC pro klienta (řada ji nese), jinak obecná hodnota ukazatele
         band_mdc = (mdc.value if hasattr(mdc, "value")
                     else (mdc if mdc is not None else metric_mdc(metric)))
         if band_mdc:

@@ -1,4 +1,4 @@
-{# Hlavička: číslo zprávy, sportovec, sport, věk v den měření, datum, podmínky dne. #}
+{# Hlavička: číslo zprávy, klient, sport, věk v den měření, datum, podmínky dne. #}
 <div class="hlavicka">
   <h1>{{ report.title }}</h1>
   <div class="meta">
@@ -9,7 +9,7 @@
 </div>
 
 <table>
-  <tr><th style="width:35%">Sportovec</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
+  <tr><th style="width:35%">Klient</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
   {% if subject.sport %}<tr><th>{{ subject.sport.kind_label }}</th><td>{{ subject.sport }}</td></tr>{% endif %}
   <tr><th>Pohlaví / věk</th>
       <td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let{% if session %} v den měření{% endif %}{% endif %}</td></tr>

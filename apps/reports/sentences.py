@@ -4,7 +4,7 @@ Klíčový výsledek ve větách (docs/metodika.md).
 Metodik u výsledku odpovídá na čtyři otázky a každá odpověď je ve zprávě jedna věta:
 
 1. co to číslo znamená (popis pro klienta),
-2. je to hodně, nebo málo (všechna zvolená srovnání – článek, vlastní hodnoty, naši sportovci),
+2. je to hodně, nebo málo (všechna zvolená srovnání – článek, vlastní hodnoty, naši klienti),
 3. je změna skutečná (chyba měření),
 4. na co upozornit a co doporučit – to jsou části zprávy Nálezy a Doporučení.
 
@@ -105,7 +105,7 @@ def comparison(row, item) -> str:
         shown = round(value, d)
         place = 1 if shown > round(band.p75, d) else -1 if shown < round(band.p25, d) else 0
         group = band.group_text.replace(" · ", ", ")
-        return (f"Mezi našimi sportovci {_where(metric, place)} "
+        return (f"Mezi našimi klienty {_where(metric, place)} "
                 f"({group}; {band.range_txt}{unit}, n = {band.n}).")
     found = percentile_of({"value": value, "norm": item["norm"], "norm_pct": item["norm_pct"]})
     if found is None:

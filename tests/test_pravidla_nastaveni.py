@@ -257,7 +257,7 @@ def test_zkouska_vysvetli_chybejici_minule_mereni_a_normu(org):
     rows = client.get(reverse("rule_test", args=[change.pk])).context["rows"]
     assert rows[0]["why"].startswith("bez dřívějšího měření")
     rows = client.get(reverse("rule_test", args=[z.pk])).context["rows"]
-    assert rows[0]["why"].startswith("na sportovce nesedí žádná norma")
+    assert rows[0]["why"].startswith("na klienta nesedí žádná norma")
     # druhý den: pokles nad MDC sedí, norma pro ženy na muže ne
     _measure(org, subject, protocol, date(2026, 4, 1), height, 27)
     rows = client.get(reverse("rule_test", args=[change.pk])).context["rows"]

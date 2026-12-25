@@ -1,6 +1,6 @@
 """
 Dávka 8: režim u přístroje (průchod baterií test za testem na jedné obrazovce,
-shrnutí dne, další sportovec) a kontrola hned při zadávání (rozptyl pokusů
+shrnutí dne, další klient) a kontrola hned při zadávání (rozptyl pokusů
 a hodnoty mimo rozsah přímo v mřížce, další sloupec pokusu).
 """
 
@@ -107,7 +107,7 @@ def test_rezim_u_pristroje_vede_test_za_testem(lab):
     assert "Režim u přístroje" in html and "test 1 z 2" in html
     assert f"Uložit a další test: {imtp.protocol.name}" in html
     assert "app-sidebar" not in html and "Opustit režim" in html
-    assert "RPE po testu" in html and "Zeptejte se, než sportovec odejde" in html
+    assert "RPE po testu" in html and "Zeptejte se, než klient odejde" in html
 
     # uložit a další: HTMX přesměruje na další test v režimu; z posledního na shrnutí dne
     response = client.post(url, {_field(cmj, "cmj_height", 1): "30", "pokusy_stav": "1",
@@ -133,8 +133,8 @@ def test_rezim_u_pristroje_vede_test_za_testem(lab):
         vyplnit_vse(run)
     done = client.get(reverse("session_device_done", args=[session.pk])).content.decode()
     assert "den změřen" in done and "chybí RPE" in done   # CMJ má RPE po testu
-    assert f"Další sportovec: FTVS-0002 · {o_cmj.protocol.name}" in done
+    assert f"Další klient: FTVS-0002 · {o_cmj.protocol.name}" in done
     assert reverse("run_device", args=[o_cmj.pk]) in done
-    # druhý sportovec má vše bez hodnot – shrnutí nabídne doměřit, dalšího už ne
+    # druhý klient má vše bez hodnot – shrnutí nabídne doměřit, dalšího už ne
     done = client.get(reverse("session_device_done", args=[other_session.pk])).content.decode()
-    assert "zbývá 2 testy" in done and "Doměřit" in done and "Další sportovec" not in done
+    assert "zbývá 2 testy" in done and "Doměřit" in done and "Další klient" not in done

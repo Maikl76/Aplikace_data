@@ -9,7 +9,7 @@ mezi instancemi nepřenáší. Tady se převádí na jeden soubor (balíček)
 a zpět: v aplikaci Nastavení → Přenos nastavení (stáhnout / nahrát
 s náhledem), nebo příkazy export_katalog / import_katalog přes git.
 
-Sportovci, měření, zprávy, objednávky, účty ani klíče do balíčku nepatří.
+Klienti, měření, zprávy, objednávky, účty ani klíče do balíčku nepatří.
 
 Záznamy se párují podle kódů (ne podle čísel řádků, ta jsou v každé
 databázi jiná). Import přidává a aktualizuje: co v souboru chybí, zůstane
@@ -241,7 +241,7 @@ def export_catalog() -> dict:
                                                  "article", "replaced_by", "organization")
             .order_by("metric__code", "sex", "age_min", "speed", "created_at", "pk")
         ],
-        # MDC a SWC pro skupiny sportovců i s návrhy a historií. Kdo navrhl a rozhodl,
+        # MDC a SWC pro skupiny klientů i s návrhy a historií. Kdo navrhl a rozhodl,
         # je jen celé jméno (přihlašovací jména v souboru nejsou).
         "mdc_skupiny": _thresholds(),
         # Pravidla interních referencí (obecná i pro sporty): jak se tvoří skupiny. Spočítaná
@@ -985,7 +985,8 @@ FORMS = {
     "pokyny pro model": ("pokyn pro model", "pokyny pro model", "pokynů pro model"),
     "šablony zpráv": ("šablona zprávy", "šablony zpráv", "šablon zpráv"),
     "genové karty": ("genová karta", "genové karty", "genových karet"),
-    "sportovci": ("sportovec", "sportovci", "sportovců"),
+    "klienti": ("klient", "klienti", "klientů"),
+    "sportovci": ("klient", "klienti", "klientů"),        # balíčky vytvořené do 12/2026
     "účty": ("účet", "účty", "účtů"),
 }
 

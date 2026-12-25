@@ -14,7 +14,7 @@ Další možnosti). Za co nikdo neodpovídá, nastavuje jen správce – je to j
 
 Co u produktu chybí, počítají čtyři otázky (apps/catalog/answers.py). Z téhož seznamu je
 stránka, Stav pracoviště i Asistentka („Co teď“) – všude jeden další krok. Čte se jen katalog
-a nastavení (na vnějším vchodu bez interní reference), nic o sportovcích.
+a nastavení (na vnějším vchodu bez interní reference), nic o klientech.
 """
 
 from __future__ import annotations
@@ -166,7 +166,7 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         if not s["demands"] and on["naroky"]:
             row.gaps.append(Gap(("Nároky sportu čekají na schválení." if s["demands_proposed"]
                                  else "Není určené, co ve sportu rozhoduje – zpráva neřekne, co "
-                                      "je u sportovce silná stránka."), data["demands_url"],
+                                      "je u klienta silná stránka."), data["demands_url"],
                                 optional=True))
         n = s["metrics"]
         if n and s["position"] < n:

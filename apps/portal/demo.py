@@ -1,15 +1,16 @@
-"""Ukázkové účty pro veřejnou ukázku: portál (sportovec, rodič, trenér) a metodik."""
+"""Ukázkové účty pro veřejnou ukázku: portál (klient, rodič, trenér) a metodik."""
 
 from django.conf import settings
 
 from apps.core.models import Role, User
 
-USERNAMES = ("sportovec", "rodic", "trener", "metodik")
+USERNAMES = ("klient", "rodic", "trener", "metodik")
+OLD_USERNAME = "sportovec"      # účet klienta v ukázkách založených do 12/2026
 
 
 def create_demo_accounts(org, password) -> list[str]:
     """
-    Účty se stejným heslem jako admin: sportovec (FTVS-0001), rodič
+    Účty se stejným heslem jako admin: klient (FTVS-0001), rodič
     (zástupce FTVS-0002) a trenér (sdílení s 0001 a 0003, žádost u 0002).
     Jména jsou vymyšlená; bez šifrovacího klíče zůstanou jen kódy.
 
@@ -31,6 +32,11 @@ def create_demo_accounts(org, password) -> list[str]:
             identity.set_names(first, last)
             identity.save()
 
+    # ukázka založená dřív: účet klienta se přejmenuje, heslo i data zůstanou
+    if not User.objects.filter(username="klient").exists():
+        User.objects.filter(username=OLD_USERNAME, organization=org, role=Role.ATHLETE).update(
+            username="klient", email="klient@example.cz")
+
     created = []
 
     def make(username, role, **extra):
@@ -43,7 +49,7 @@ def create_demo_accounts(org, password) -> list[str]:
         created.append(username)
         return user
 
-    if athlete := make("sportovec", Role.ATHLETE):
+    if athlete := make("klient", Role.ATHLETE):
         identity = SubjectIdentity.objects.get(subject=subjects["FTVS-0001"])
         if identity.user_id is None:
             identity.user = athlete
@@ -52,11 +58,11 @@ def create_demo_accounts(org, password) -> list[str]:
         Guardian.objects.get_or_create(
             identity=SubjectIdentity.objects.get(subject=subjects["FTVS-0002"]), user=parent)
     if coach := make("trener", Role.COACH, first_name="Karel", last_name="Ukázkový"):
-        by = User.objects.filter(username="sportovec").first() or coach
+        by = User.objects.filter(username="klient").first() or coach
         for code in ("FTVS-0001", "FTVS-0003"):
             accounts.start_sharing(subjects[code], coach, by=by)
         accounts.request_sharing(subjects["FTVS-0002"], coach, by=coach)
-    # Metodik: odpovídá za sport ukázkových sportovců a za silovou plošinu, bez jmen.
+    # Metodik: odpovídá za sport ukázkových klientů a za silovou plošinu, bez jmen.
     if methodologist := make("metodik", Role.METHODOLOGIST, first_name="Eva",
                              last_name="Metodička"):
         from apps.core import access

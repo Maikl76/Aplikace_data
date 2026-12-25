@@ -170,11 +170,11 @@ def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
     next(e for e in changed if e["blok"] == "postava")["zap"] = False
     client.post(compose, _post(changed))
     report.refresh_from_db()
-    assert report.composition_source == "šablona Florbal – pro sportovce (upraveno u zprávy)"
+    assert report.composition_source == "šablona Florbal – pro klienta (upraveno u zprávy)"
     client.post(compose, {"akce": "vychozi"})
     report.refresh_from_db()
     assert report.composition == template.composition
-    assert report.composition_source == "šablona Florbal – pro sportovce"
+    assert report.composition_source == "šablona Florbal – pro klienta"
     # smazaná šablona: platí obecná, nebo výchozí skladba
     client.post(url, {"akce": "smazat"})
     assert not ReportTemplate.objects.exists()

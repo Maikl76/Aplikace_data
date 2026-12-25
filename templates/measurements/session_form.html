@@ -5,16 +5,16 @@
 <div class="mb-5">
   <div class="eyebrow">Individuální testování</div>
   <h1 class="text-2xl font-semibold">Nový testovací den</h1>
-  <p class="text-sm text-muted mt-1">Jeden sportovec, jeden den. Celou skupinu najednou založí <a class="link" href="{% url 'today' %}">Týmové testování</a>.</p>
+  <p class="text-sm text-muted mt-1">Jeden klient, jeden den. Celou skupinu najednou založí <a class="link" href="{% url 'today' %}">Týmové testování</a>.</p>
 </div>
 <form method="post" class="card p-5 max-w-3xl space-y-5">
   {% csrf_token %}
   {% for error in form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ error }}</p>{% endfor %}
 
   <div class="grid sm:grid-cols-[1fr_12rem] gap-4">
-    {# Sportovec: našeptávač (static/js/vyber_sportovce.js) – píše se příjmení, jméno nebo kód. #}
+    {# Klient: našeptávač (static/js/vyber_sportovce.js) – píše se příjmení, jméno nebo kód. #}
     <div class="relative" x-data="vyberSportovce('{{ selected_subject }}')" @click.outside="otevreno = false">
-      <label for="hledat-sportovce" class="text-sm text-2">Sportovec</label>
+      <label for="hledat-sportovce" class="text-sm text-2">Klient</label>
       <input type="hidden" name="subject" x-ref="hodnota" value="{{ selected_subject }}"
              hx-get="{% url 'session_battery' %}" hx-include="[name=date]"
              hx-target="#sestava" hx-swap="outerHTML" hx-trigger="vybran">
@@ -25,14 +25,14 @@
                placeholder="Začněte psát příjmení, jméno nebo kód…"
                role="combobox" aria-autocomplete="list" aria-controls="sportovci-nabidka"
                :aria-expanded="otevreno ? 'true' : 'false'"
-               :aria-activedescendant="otevreno && aktivni >= 0 ? 'sportovec-' + vysledky[aktivni].id : ''"
+               :aria-activedescendant="otevreno && aktivni >= 0 ? 'klient-' + vysledky[aktivni].id : ''"
                x-ref="vstup" x-model="dotaz" @input="hledat()" @click="hledat()" @focus="$el.select()"
                @keydown.arrow-down.prevent="posunout(1)" @keydown.arrow-up.prevent="posunout(-1)"
                @keydown.enter.prevent="potvrdit()" @keydown.escape.prevent="otevreno = false"
                @keydown.tab="otevreno = false">
         <button type="button" x-show="vybrany" x-cloak @click="zrusit()"
                 class="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:opacity-80"
-                title="Zrušit výběr" aria-label="Zrušit výběr sportovce">{% icon "x" "w-4 h-4" %}</button>
+                title="Zrušit výběr" aria-label="Zrušit výběr klienta">{% icon "x" "w-4 h-4" %}</button>
       </div>
       <ul id="sportovci-nabidka" role="listbox" x-show="otevreno" x-cloak
           class="search-results absolute left-0 right-0 mt-1 z-40 max-h-80 overflow-y-auto py-1">
@@ -45,15 +45,15 @@
           </li>
         </template>
         <li x-show="!vysledky.length" class="px-3 py-2 text-sm text-muted">Nikdo takový – zkuste začátek příjmení, jméno nebo kód.
-          {% if may_add_subject %}Není ještě v aplikaci? <a class="link" href="{% url 'subject_new' %}?zpet=mereni">Založit nového sportovce</a>{% endif %}</li>
+          {% if may_add_subject %}Není ještě v aplikaci? <a class="link" href="{% url 'subject_new' %}?zpet=mereni">Založit nového klienta</a>{% endif %}</li>
         <li x-show="dalsi > 0" class="px-3 py-1.5 text-xs text-muted" x-text="'… a další (' + dalsi + ') – pište dál'"></li>
       </ul>
       <span x-show="chyba" x-cloak x-text="chyba" class="block text-xs mt-1" style="color: var(--bad)"></span>
-      {# Sportovec, který v aplikaci ještě není: založí se a formulář se vrátí s ním vybraným. #}
+      {# Klient, který v aplikaci ještě není: založí se a formulář se vrátí s ním vybraným. #}
       {% if may_add_subject or not subject_options %}
       <span id="novy-sportovec" class="block text-xs text-muted mt-1">
-        {% if not subject_options %}V aplikaci zatím není žádný sportovec{% if not may_add_subject %}, kterého váš účet vidí. Sportovce zakládá účet s oprávněním Sportovci a Jména sportovců (Kolegové → Přístup){% endif %}.{% else %}Není ještě v aplikaci?{% endif %}
-        {% if may_add_subject %}<a class="link" href="{% url 'subject_new' %}?zpet=mereni">{% if subject_options %}Založit nového sportovce{% else %}Založit prvního sportovce{% endif %}</a>{% endif %}
+        {% if not subject_options %}V aplikaci zatím není žádný klient{% if not may_add_subject %}, kterého váš účet vidí. Klienta zakládá účet s oprávněním Klienti a Jména klientů (Kolegové → Přístup){% endif %}.{% else %}Není ještě v aplikaci?{% endif %}
+        {% if may_add_subject %}<a class="link" href="{% url 'subject_new' %}?zpet=mereni">{% if subject_options %}Založit nového klienta{% else %}Založit prvního klienta{% endif %}</a>{% endif %}
       </span>
       {% endif %}
       {% for error in form.subject.errors %}<span class="block text-xs" style="color: var(--bad)">{{ error }}</span>{% endfor %}

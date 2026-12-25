@@ -5,7 +5,7 @@
 <div class="max-w-3xl">
   <a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>
   <h1 class="text-2xl font-semibold leading-tight">Pracoviště a týmy</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Název pracoviště je v hlavičce zpráv. Zkratka se nemění: podle ní se párují přenosy katalogu mezi počítači. Tým je skupina sportovců jednoho sportu (např. ročník nebo družstvo); sportovec může být v jednom týmu, smazání týmu sportovce nemaže.</p>
+  <p class="text-sm text-2 mt-1 mb-4">Název pracoviště je v hlavičce zpráv. Zkratka se nemění: podle ní se párují přenosy katalogu mezi počítači. Tým je skupina klientů jednoho sportu (např. ročník nebo družstvo); klient může být v jednom týmu, smazání týmu klienta nemaže.</p>
   <form method="post" class="space-y-3">{% csrf_token %}
     <section class="card p-4">
       <h2 class="card-title mb-2">Pracoviště</h2>
@@ -15,7 +15,7 @@
         <label class="block"><span class="text-xs text-2">Zkratka (nemění se)</span>
           <input value="{{ org.short_name }}" readonly class="input text-sm py-1.5 text-muted"></label>
       </div>
-      <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="auto_draft" class="mt-1" {% if org.auto_draft %}checked{% endif %}> <span><strong>Koncept zprávy vzniká sám</strong>, jakmile mají všechny testy dne hodnoty – pro trenéra, když sportovec sdílí výsledky s trenérem, jinak pro sportovce. Nic se nevydává; koncept zkontroluje a vydá diagnostik. Po vydání odejde upozornění e‑mailem účtům v portálu.</span></label>
+      <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="auto_draft" class="mt-1" {% if org.auto_draft %}checked{% endif %}> <span><strong>Koncept zprávy vzniká sám</strong>, jakmile mají všechny testy dne hodnoty – pro trenéra, když klient sdílí výsledky s trenérem, jinak pro klienta. Nic se nevydává; koncept zkontroluje a vydá diagnostik. Po vydání odejde upozornění e‑mailem účtům v portálu.</span></label>
     </section>
     <section class="card p-4">
       <h2 class="card-title mb-2">Týmy</h2>
@@ -25,14 +25,14 @@
           <div class="grid sm:grid-cols-3 gap-2 items-center p-2 rounded-lg" style="background: var(--surface-2)">
             <input name="t{{ t.pk }}_name" value="{{ t.name }}" maxlength="120" class="input text-sm py-1.5">
             <select name="t{{ t.pk }}_sport" class="input text-sm py-1.5">{% for sp in sports %}<option value="{{ sp.pk }}" {% if t.sport_id == sp.pk %}selected{% endif %}>{{ sp.name }}</option>{% endfor %}</select>
-            <div class="flex items-center gap-3 text-xs text-muted"><span>{{ t.sportovcu }} sportovců</span><label class="inline-flex items-center gap-1"><input type="checkbox" name="t{{ t.pk }}_delete"> smazat</label></div>
+            <div class="flex items-center gap-3 text-xs text-muted"><span>{{ t.sportovcu }} klientů</span><label class="inline-flex items-center gap-1"><input type="checkbox" name="t{{ t.pk }}_delete"> smazat</label></div>
           </div>
         {% empty %}<p class="text-sm text-muted">Zatím žádný tým.</p>{% endfor %}
         {% if sports %}
           <div class="grid sm:grid-cols-3 gap-2 items-center p-2 rounded-lg border border-dashed" style="border-color: var(--border)">
             <input name="nt_name" maxlength="120" class="input text-sm py-1.5" placeholder="Nový tým (prázdné se neuloží)">
             <select name="nt_sport" class="input text-sm py-1.5"><option value="">— sport —</option>{% for sp in sports %}<option value="{{ sp.pk }}">{{ sp.name }}</option>{% endfor %}</select>
-            <span class="text-xs text-muted">sportovce k týmu přiřadíte na jeho kartě</span>
+            <span class="text-xs text-muted">klienta k týmu přiřadíte na jeho kartě</span>
           </div>
         {% endif %}
       </div>

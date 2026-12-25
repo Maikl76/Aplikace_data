@@ -65,7 +65,7 @@ Uložené pravidlo má:
    a zúžit na stranu, režim, rychlost, segment:
    hodnota ukazatele proti prahu · asymetrie stran v % · změna proti
    minulému nebo výchozímu měření (lze chtít, aby byla nad MDC) · z-skóre
-   vůči normě, která sportovci sedí · odpověď v dotazníku dne · semafor
+   vůči normě, která klientovi sedí · odpověď v dotazníku dne · semafor
    připravenosti (počet signálů) · **genotyp** z vydané genetické zprávy
    (jen vedle jiné podmínky – viz Souvislosti mezi metodikami).
    Pod podmínkou je **časové okno** (0 = jen hodnoty testovacího dne).
@@ -127,7 +127,7 @@ schválí, nebo odmítne.
   uložené není, článek se přeskočí – z abstraktu by nic nového nevzniklo.
 - **Podklady jsou jen zařazené články** (kurátor je ověřil). Model dostane
   text článku, katalog pracoviště (ukazatele s jednotkou a směrem, testy,
-  sporty, pole textů) a existující pravidla – **nic o sportovcích**.
+  sporty, pole textů) a existující pravidla – **nic o klientech**.
 - **Co model vrací:** pravidla s doslovnou větou z článku, ve které stojí
   práh; druhy hodnota ukazatele, asymetrie stran, změna proti minulému
   měření (jen nad MDC) a z-skóre vůči normě. Odpovědi v dotazníku a semafor
@@ -183,7 +183,7 @@ neukáže). U každé souvislosti:
 4. **Zdroje** – čísla [n] článků připojených k pravidlu.
 
 U souvislosti s genetikou je pod ní věta z genetické zprávy: *měření popisuje
-aktuální stav sportovce a má přednost před genotypem; genotyp nepotvrzuje ani
+aktuální stav klienta a má přednost před genotypem; genotyp nepotvrzuje ani
 nevysvětluje.* Závažná souvislost se může objevit i mezi „3 hlavními zprávami“.
 
 ### Časové okno
@@ -221,7 +221,7 @@ jméno, kdy) a v auditu. Správce garanta nezastoupí.
 
 ### Kdo souvislost s genetikou uvidí
 
-- **Sportovec a lékař** – jen s platným souhlasem s genetikou **a s vydanou
+- **Klient a lékař** – jen s platným souhlasem s genetikou **a s vydanou
   genetickou zprávou pro téhož čtenáře** (stejně jako kapitola Souvislost
   s genetickým vyšetřením).
 - **Trenér nikdy** – ve zprávě pro trenéra jsou jen souvislosti bez genetiky.
@@ -263,7 +263,7 @@ schválena“), případně „nepřípustný výrok“. Návrhy AI genotyp nikd
   („pravidlo pomer_ir_er v2“) a doporučení bere ze šablony své verze.
 - Pravidlo s nálezy brání smazání svého sportu.
 
-**Nemá vliv** na kartu sportovce, grafy, týmový přehled, semafor (pravidlo ho
+**Nemá vliv** na kartu klienta, grafy, týmový přehled, semafor (pravidlo ho
 jen čte), souhrn za období (nálezy znovu nepočítá) ani genetickou zprávu
 (vlastní scénáře; pravidlo genotyp jen čte z vydané genetické zprávy). Do portálu se nálezy dostanou jen jako součást vydané zprávy.
 

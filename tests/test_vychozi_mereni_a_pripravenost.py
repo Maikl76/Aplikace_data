@@ -333,7 +333,7 @@ def test_stavitel_pravidla_s_otazkou_a_vychozim(lab):
 # --- MDC z vlastních dat ------------------------------------------------------------------
 
 def _opakovane(subjects, base_values, noise, *, shift=0.0, start=D1, days=3):
-    """Každý sportovec ``days`` dní po sobě: výchozí hodnota + posun skupiny + „šum“."""
+    """Každý klient ``days`` dní po sobě: výchozí hodnota + posun skupiny + „šum“."""
     for i, (subject, base) in enumerate(zip(subjects, base_values, strict=True)):
         for k in range(days):
             zmer(subject, start + timedelta(days=k), "cmj_height",
@@ -376,7 +376,7 @@ def test_mdc_z_dat_ulozi_s_zdrojem(lab):
     params = {"skupina": f"tym-{team.pk}", "od": D1.isoformat(), "do": D4.isoformat(),
               "odstup": "3"}
     html = client.get(url, params).content.decode()
-    assert "MDC z vlastních dat" in html and "5 sportovců · 10 párů" in html
+    assert "MDC z vlastních dat" in html and "5 klientů · 10 párů" in html
     sport = subjects[0].sport
     assert f"Uložit pro „{sport.name}“" in html                    # tým → jeho sport
     client.post(url, {**params, "kombinace": "", "uroven": "95", "swc": "1"})
@@ -396,7 +396,7 @@ def test_mdc_z_dat_ulozi_s_zdrojem(lab):
     assert AuditLog.objects.filter(detail__nastaveni="mdc_z_dat").exists()
     assert "spočítat z dat" in client.get(reverse("mdc_settings")).content.decode()
 
-    # odhad ze všech sportovců je obecná hodnota; dosavadní zůstane v historii
+    # odhad ze všech klientů je obecná hodnota; dosavadní zůstane v historii
     client.post(url, {**params, "skupina": "", "kombinace": "", "uroven": "95"})
     metric.refresh_from_db()
     assert metric.mdc == 2.86 and metric.mdc_source.startswith("Vlastní data: všichni")

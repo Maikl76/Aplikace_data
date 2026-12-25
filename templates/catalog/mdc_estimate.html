@@ -7,7 +7,7 @@
   <div>
     <div class="eyebrow"><a href="{% url 'mdc_settings' %}" class="hover:underline">MDC u ukazatelů</a></div>
     <h1 class="text-2xl font-semibold">MDC z vlastních dat: {{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
-    <p class="text-sm text-muted mt-1 max-w-3xl">Typická chyba měření z opakovaných měření stejných lidí v době, kdy se neměli změnit: test a retest po pár dnech, kontrolní skupina studie, klidné období. Z každého sportovce se vezmou po sobě jdoucí měřené dny, systematický posun celé skupiny (učení, únava) se odečte a ze zbytku rozdílů se spočítá TE = SD rozdílů / √2. Období, kdy se skupina zlepšovala, chybu nadhodnotí.</p>
+    <p class="text-sm text-muted mt-1 max-w-3xl">Typická chyba měření z opakovaných měření stejných lidí v době, kdy se neměli změnit: test a retest po pár dnech, kontrolní skupina studie, klidné období. Z každého klienta se vezmou po sobě jdoucí měřené dny, systematický posun celé skupiny (učení, únava) se odečte a ze zbytku rozdílů se spočítá TE = SD rozdílů / √2. Období, kdy se skupina zlepšovala, chybu nadhodnotí.</p>
   </div>
 </div>
 
@@ -16,7 +16,7 @@
     <h2 class="card-title">Ze kterých měření</h2>
     <label class="block"><span class="text-xs text-2">Skupina</span>
       <select name="skupina" class="input mt-1 text-sm">
-        <option value="" {% if not group %}selected{% endif %}>všichni sportovci (v rozsahu vašeho účtu)</option>
+        <option value="" {% if not group %}selected{% endif %}>všichni klienti (v rozsahu vašeho účtu)</option>
         {% if team_choices %}<optgroup label="Týmy">{% for value, text in team_choices %}<option value="{{ value }}" {% if group == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</optgroup>{% endif %}
         {% if sport_choices %}<optgroup label="Sporty">{% for value, text in sport_choices %}<option value="{{ value }}" {% if group == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</optgroup>{% endif %}
       </select></label>
@@ -26,7 +26,7 @@
     </div>
     <label class="block"><span class="text-xs text-2">měření nejvýš dní od sebe</span>
       <input name="odstup" value="{{ max_gap }}" inputmode="numeric" class="input mt-1 text-sm" style="width: 6rem"></label>
-    <p class="text-xs text-muted">Páry vzdálenější než tolik dní se nepočítají – mezi nimi se sportovec mohl skutečně změnit.</p>
+    <p class="text-xs text-muted">Páry vzdálenější než tolik dní se nepočítají – mezi nimi se klient mohl skutečně změnit.</p>
     <button class="btn btn-primary btn-sm">Spočítat</button>
     <div class="pt-3 border-t text-xs text-2 space-y-1" style="border-color: var(--border)">
       <div>Teď uloženo: MDC <strong class="tabular-nums">{{ metric.mdc|default_if_none:"—" }}</strong>{% if metric.typical_error is not None %} · TE {{ metric.typical_error }}{% endif %}{% if metric.swc is not None %} · SWC {{ metric.swc }}{% endif %}</div>
@@ -39,7 +39,7 @@
       <section class="card p-4 text-sm">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="card-title">{{ r.label|default:"oboustranně / celek" }}</h2>
-          <span class="text-xs text-muted">{{ r.n_subjects }} sportovců · {{ r.n_pairs }} párů · {{ r.df }} stupňů volnosti</span>
+          <span class="text-xs text-muted">{{ r.n_subjects }} klientů · {{ r.n_pairs }} párů · {{ r.df }} stupňů volnosti</span>
         </div>
         {% if r.ok %}
           <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 tabular-nums">

@@ -2,7 +2,7 @@
 Testy importní pipeline na Excelu ve formátu původní aplikace.
 
 Těžiště: rozklad sloupců s režimem a rychlostí v názvu na kvalifikátory,
-pseudonymizace při zakládání sportovců a spárování opakovaného importu.
+pseudonymizace při zakládání klientů a spárování opakovaného importu.
 """
 
 import io

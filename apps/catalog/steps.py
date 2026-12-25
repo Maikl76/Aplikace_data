@@ -59,7 +59,7 @@ def catalog_status(user) -> dict:
         "sports": sports, "sports_without": [s for s in sports if s.pk not in with_battery],
         "protocols": protocols, "no_metrics": no_metrics, "no_key": no_key,
         "key_metrics": key_metrics,
-        # bez MDC = ani obecná, ani pro jednu skupinu sportovců
+        # bez MDC = ani obecná, ani pro jednu skupinu klientů
         "no_mdc": [m for m in key_metrics.values()
                    if m.mdc is None and m.pk not in group_mdc],
         "no_text": [m for m in key_metrics.values() if not m.athlete_text],
@@ -110,7 +110,7 @@ def questionnaire_status(user) -> dict:
     from apps.core import entrance
 
     rows = Questionnaire.objects.filter(shared).prefetch_related("questions")
-    if not entrance.is_outer():            # vyplněné dotazníky jsou data sportovců
+    if not entrance.is_outer():            # vyplněné dotazníky jsou data klientů
         rows = rows.annotate(vyplneni=Count(
             "responses", distinct=True,
             filter=Q(responses__subject__organization=user.organization)))

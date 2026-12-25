@@ -1,5 +1,5 @@
 """
-Doplní do .env šifrovací klíč pro jména sportovců, pokud tam chybí.
+Doplní do .env šifrovací klíč pro jména klientů, pokud tam chybí.
 
 Bez klíče aplikace jména neukládá (identita je šifrovaná). Klíč se
 vygeneruje jednou a pak se NESMÍ měnit ani ztratit – bez něj už uložená
@@ -33,7 +33,7 @@ class Command(BaseCommand):
         text = env_file.read_text(encoding="utf-8")
         text, added = self._ensure(
             text, "IDENTITY_ENCRYPTION_KEY", lambda: Fernet.generate_key().decode(),
-            "# Klíč k šifrovaným jménům sportovců. NEMĚŇTE ho a zálohujte ho\n"
+            "# Klíč k šifrovaným jménům klientů. NEMĚŇTE ho a zálohujte ho\n"
             "# spolu s databází – bez něj uložená jména nejdou přečíst.")
         if added:
             self.stdout.write(self.style.SUCCESS(

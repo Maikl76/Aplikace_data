@@ -20,7 +20,7 @@
 
 <section class="card p-4 mb-5" id="navrhy-ai">
   <h2 class="card-title">Návrhy AI{% if proposals %} <span class="badge badge-warn">{{ proposals|length }} k rozhodnutí</span>{% endif %}</h2>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Model projde zařazené články knihovny a navrhne pravidla s doslovnou větou, ve které stojí práh. Aplikace návrh zkontroluje (zápis, práh ve větě, čísla v textech) a vyzkouší na posledních testovacích dnech; co neprojde, zahodí. Návrh platí až po schválení – schvaluje metodik sportu nebo správce. Model nedostane nic o sportovcích.</p>
+  <p class="text-sm text-muted mt-1 max-w-3xl">Model projde zařazené články knihovny a navrhne pravidla s doslovnou větou, ve které stojí práh. Aplikace návrh zkontroluje (zápis, práh ve větě, čísla v textech) a vyzkouší na posledních testovacích dnech; co neprojde, zahodí. Návrh platí až po schválení – schvaluje metodik sportu nebo správce. Model nedostane nic o klientech.</p>
   {% if can_ai %}
     {% if ai_available %}
       <form method="post" action="{% url 'rules_ai_start' %}" class="flex flex-wrap items-end gap-2 text-sm mt-3">{% csrf_token %}

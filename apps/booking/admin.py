@@ -1,6 +1,6 @@
 """
 Objednávky se vyřizují v aplikaci (menu Objednávky), ne tady: schválení
-zakládá sportovce a testovací dny a údaje jsou šifrované. Administrace
+zakládá klienty a testovací dny a údaje jsou šifrované. Administrace
 proto na stránky aplikace jen přesměruje – ať se nikdo nehledá ve dvou
 místech.
 """

@@ -43,7 +43,7 @@
     <input type="hidden" name="stranka" value="{{ page }}">
     <label class="block"><span class="sr-only">Otázka</span>
       <textarea name="otazka" class="input" maxlength="{{ max_question }}" required placeholder="Zeptejte se na cokoli o aplikaci – třeba „Jak založím účet kolegovi?“ nebo „K čemu je MDC?“"></textarea></label>
-    <p class="asist-upozorneni">Odpovídám jen z nápovědy aplikace{% if not llm_enabled %}; jazykový model tu teď neběží, ukážu tedy nalezené pasáže{% endif %}. Nepište jména sportovců ani jejich výsledky – otázky se ukládají bez vašeho jména, aby šla nápověda vylepšovat.</p>
+    <p class="asist-upozorneni">Odpovídám jen z nápovědy aplikace{% if not llm_enabled %}; jazykový model tu teď neběží, ukážu tedy nalezené pasáže{% endif %}. Nepište jména klientů ani jejich výsledky – otázky se ukládají bez vašeho jména, aby šla nápověda vylepšovat.</p>
     <button class="btn btn-primary btn-sm">{% icon "search" %}Zeptat se</button>
   </form>
   <div id="asist-rozhovor" class="mt-4">

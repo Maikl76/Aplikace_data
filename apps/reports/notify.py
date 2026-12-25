@@ -1,8 +1,8 @@
 """
 Vydání = doručení.
 
-Po vydání zprávy pro sportovce nebo trenéra odejde e‑mail těm, kdo si ji
-mohou otevřít v portálu: účtům sportovce a zákonných zástupců, nebo
+Po vydání zprávy pro klienta nebo trenéra odejde e‑mail těm, kdo si ji
+mohou otevřít v portálu: účtům klienta a zákonných zástupců, nebo
 trenérům s aktivním sdílením. E‑mail nenese jméno ani výsledky, jen odkaz.
 Laboratoř pak vidí, kdy byla zpráva v portálu poprvé otevřena. Zpráva pro
 lékaře se předává jako dosud (záznam o předání se souhlasem).
@@ -55,7 +55,7 @@ def _addresses(count: int) -> str:
 
 def message(report, link: str) -> tuple[str, str]:
     """Předmět a text upozornění – bez jména a bez výsledků."""
-    reader = "pro sportovce" if report.audience == Audience.ATHLETE else "pro trenéra"
+    reader = "pro klienta" if report.audience == Audience.ATHLETE else "pro trenéra"
     when = (f" z měření {report.session.date:%d.%m.%Y}" if report.session_id else
             f" – souhrn za období {report.period_text}" if report.is_period else "")
     parts = [f"Dobrý den,\n\nlaboratoř FTVS UK vydala novou zprávu {reader}{when}."]
@@ -99,8 +99,8 @@ def notice(report) -> str:
     if not settings.EMAIL_HOST:
         return "Upozornění e‑mailem se neposílá – poštovní server není nastavený."
     if not recipients_for(report):
-        return ("Upozornění neodešlo: sportovec ani zástupce nemá účet v portálu – vystavte "
-                "pozvánku na kartě sportovce." if report.audience == Audience.ATHLETE else
+        return ("Upozornění neodešlo: klient ani zástupce nemá účet v portálu – vystavte "
+                "pozvánku na kartě klienta." if report.audience == Audience.ATHLETE else
                 "Upozornění neodešlo: žádný trenér nemá aktivní sdílení.")
     return "Upozornění e‑mailem zatím neodešlo."
 

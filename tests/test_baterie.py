@@ -73,7 +73,7 @@ def test_novy_testovaci_den_predvyplni_baterii(lab):
     baterie(hokej, "", ["wingate", "sj", "dsi"])
     hrac = Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej)
 
-    html = client.get(f"/mereni/novy/?sportovec={hrac.pk}").content.decode()
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     wingate = Protocol.objects.get(code="wingate")
     import re
 

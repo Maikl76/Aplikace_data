@@ -13,7 +13,7 @@ rozhraní (``compose``), ale platí pro něj tvrdé pravidlo: **nesmí počítat
 ani přidat číslo, které nedostal**. Proto je tu ``verify_numbers`` – po
 generování se text strojově zkontroluje proti hodnotám z nálezů.
 
-Před připojením modelu ověřte, co smíte posílat ven: sportovci v datech
+Před připojením modelu ověřte, co smíte posílat ven: klienti v datech
 vystupují pod pseudonymem, ale zdravotní údaje to jsou pořád.
 """
 
@@ -137,7 +137,7 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
         parts.append("Doporučení jsou uvedena v samostatné části zprávy.")
 
     # Články k tématům jsou podklad pro model; šablona cituje jen ty k nálezům – a jen
-    # ve zprávě pro lékaře (sportovec a trenér zdroje ve zprávě nemají).
+    # ve zprávě pro lékaře (klient a trenér zdroje ve zprávě nemají).
     citations = [c for c in citations if c.get("kind", "pravidlo") == "pravidlo"]
     if citations and str(facts.get("ctenar", "")).startswith("lékař"):
         pocet = len(citations)
@@ -271,7 +271,7 @@ CITATION = re.compile(r"\s*\[\d+(?:\s*[,;–-]\s*\d+)*\]")
 
 
 def without_citations(text: str) -> str:
-    """Text bez odkazů na zdroje [1], [2, 3] – zpráva pro sportovce a trenéra je nemá."""
+    """Text bez odkazů na zdroje [1], [2, 3] – zpráva pro klienta a trenéra je nemá."""
     return re.sub(r"[ \t]+([.,;:])", r"\1", CITATION.sub("", text or ""))
 
 

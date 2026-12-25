@@ -32,7 +32,7 @@ class RuleAdmin(admin.ModelAdmin):
                 '"where". Druhy: metric (hodnota), asymmetry (rozdíl stran v %, kód nebo '
                 '"*"), change (změna proti minule, jen nad MDC), z (z-skóre proti normě); '
                 'skládání {"all": [...]} / {"any": [...]}. Kontraindikace '
-                '{"load_restriction": true} pravidlo potlačí, když má sportovec platné '
+                '{"load_restriction": true} pravidlo potlačí, když má klient platné '
                 'omezení zátěže od lékaře. Tvar se při uložení kontroluje.'),
         }),
         ("Texty", {"fields": ("finding_template", "recommendation_template")}),

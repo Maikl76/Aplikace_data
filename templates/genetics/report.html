@@ -33,7 +33,7 @@
 </div>
 
 <table>
-  <tr><th style="width:35%">Sportovec</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
+  <tr><th style="width:35%">Klient</th><td>{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}</td></tr>
   {% if subject.sport %}<tr><th>{{ subject.sport.kind_label }}</th><td>{{ subject.sport }}</td></tr>{% endif %}
   <tr><th>Pohlaví / věk</th><td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let{% endif %}</td></tr>
   <tr><th>Panel</th><td>{{ c.panel.nazev }} (v{{ c.panel.verze }}){% if c.panel.laborator %} · {{ c.panel.laborator }}{% endif %}</td></tr>
@@ -83,7 +83,7 @@
       <p class="vysvetlivka"><span class="stitek">měření</span>Bez měření z posledního roku.</p>
     {% endif %}
     {% if area.unava %}
-      <p class="vysvetlivka">Subjektivní únava a RPE (jak je sportovec uvedl): {% for r in area.unava %}{{ r.datum }} únava {{ r.unava|default:"—" }}/10{% if r.rpe %}, RPE {{ r.rpe|join:", " }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+      <p class="vysvetlivka">Subjektivní únava a RPE (jak je klient uvedl): {% for r in area.unava %}{{ r.datum }} únava {{ r.unava|default:"—" }}/10{% if r.rpe %}, RPE {{ r.rpe|join:", " }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
     {% endif %}
   </div>
   <div class="krok">

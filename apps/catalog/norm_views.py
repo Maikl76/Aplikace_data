@@ -16,7 +16,7 @@ Fungují stejně jako MDC a SWC:
 Stránky: přehled (co pro zvolený kontext u ukazatelů platí), stránka
 ukazatele (co platí, skupiny, návrhy, návrh z literatury, historie),
 formulář normy v pěti částech (nová norma, návrh, nová verze) a oprava
-citace. Pro sportovce platí nejkonkrétnější platná norma, která na něj sedí
+citace. Pro klienta platí nejkonkrétnější platná norma, která na něj sedí
 (apps.analytics.services.find_norm).
 """
 
@@ -80,7 +80,7 @@ def values_text(norm) -> str:
 def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_max=None,
                       mass_min=None, mass_max=None) -> int:
     """
-    Kolika aktivním sportovcům pracoviště by norma dnes sedla (sport, pohlaví, úroveň, věk;
+    Kolika aktivním klientům pracoviště by norma dnes sedla (sport, pohlaví, úroveň, věk;
     hmotnost podle posledního vážení).
     """
     subjects = Subject.objects.for_user(user).filter(is_active=True)
@@ -113,7 +113,7 @@ def matching_subjects(user, *, sport=None, sex="", level="", age_min=None, age_m
 
 
 def _last_masses(subjects) -> dict:
-    """Poslední zvážená hmotnost sportovců: {pk sportovce: kg}."""
+    """Poslední zvážená hmotnost klientů: {pk klienta: kg}."""
     from apps.measurements.models import Measurement
 
     out = {}
@@ -129,7 +129,7 @@ def _last_masses(subjects) -> dict:
 def _fits(user, norm) -> int | None:
     from apps.core import entrance
 
-    if entrance.is_outer():                # počet sportovců je údaj z dat – jen v laboratoři
+    if entrance.is_outer():                # počet klientů je údaj z dat – jen v laboratoři
         return None
     return matching_subjects(user, sport=norm.sport, sex=norm.sex, level=norm.level,
                              age_min=norm.age_min, age_max=norm.age_max,
@@ -520,7 +520,7 @@ def _save(request, values, data, sport_ctx, replace):
     reason = data.get("reason", "")[:2000]
     norm = rules.propose(metric, user=user, organization=user.organization, **values)
     fits = _fits(user, norm)
-    fits_now = "" if fits is None else f" Z aktivních sportovců pracoviště dnes sedí na {fits}."
+    fits_now = "" if fits is None else f" Z aktivních klientů pracoviště dnes sedí na {fits}."
     if request.POST.get("platna") and rules.may_decide(user, metric, norm.sport_id):
         try:
             if replace is not None and not reason.strip():

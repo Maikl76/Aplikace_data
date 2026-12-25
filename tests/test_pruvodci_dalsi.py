@@ -1,4 +1,4 @@
-"""Kroky u sportovce, importu, metodiky, objednávek, článků a AI zpráv."""
+"""Kroky u klienta, importu, metodiky, objednávek, článků a AI zpráv."""
 
 from datetime import timedelta
 
@@ -52,7 +52,7 @@ def _protocol(org, code="cmj", mdc=1.0):
     return protocol, metric
 
 
-# --- sportovec ----------------------------------------------------------------------------
+# --- klient ----------------------------------------------------------------------------
 
 def test_sportovec_vede_kroky(org):
     lab, client = _user(org, Role.LAB, "laborant")
@@ -113,7 +113,7 @@ def test_import_vede_kroky(org):
 
     page = client.get(reverse("import_detail", args=[batch.pk]))
     steps, nxt = _steps(page)
-    assert list(steps) == ["Nahráno", "Sportovci rozpoznáni", "Vyžaduje pozornost", "Uložit do databáze", "Kam se zapsalo"]
+    assert list(steps) == ["Nahráno", "Klienti rozpoznáni", "Vyžaduje pozornost", "Uložit do databáze", "Kam se zapsalo"]
     assert nxt["title"] == "Uložit do databáze" and nxt["url"] == "#ulozit"
 
     batch.status = ImportBatch.Status.COMMITTED

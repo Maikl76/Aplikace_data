@@ -3,7 +3,7 @@ Souvislosti mezi metodikami (12/2026): pravidlo spojí výsledky z víc metodik 
 dotazník, genotyp). Časové okno spojí hodnoty z různých dnů, pravidlo s genotypem dává
 nálezy až po schválení garantem dotčené oblasti, zpráva z testování má vlastní kapitolu
 (co se sešlo → co z toho plyne → další krok → zdroje), souvislost s genetikou vidí jen
-sportovec a lékař se souhlasem a vydanou genetickou zprávou, model nedostane genotypy
+klient a lékař se souhlasem a vydanou genetickou zprávou, model nedostane genotypy
 a nepřípustné výroky zastaví schválení, úpravu i vydání.
 """
 
@@ -196,7 +196,7 @@ def test_genotyp_az_po_vydani_souhlasu_a_schvaleni_garantem(laborator):  # noqa:
         souvislosti.approve(Rule.objects.get(pk=rule.pk), L["guarantor"])
     souvislosti.approve(new, L["guarantor"])
     assert len(_mine(engine.evaluate_session(day), new)) == 1
-    # garant schválení vezme zpět; pak znovu schválí a sportovec odvolá souhlas
+    # garant schválení vezme zpět; pak znovu schválí a klient odvolá souhlas
     assert souvislosti.withdraw_approval(new, L["guarantor"]) == 1
     assert _mine(engine.evaluate_session(day), new) == []
     souvislosti.approve(new, L["guarantor"])
@@ -475,7 +475,7 @@ def test_zkouska_pravidla_s_genotypem_jen_s_pristupem_ke_genetice(laborator):  #
     _, methodologist = _account(L["org"], "metodik_sportu", Role.METHODOLOGIST,
                                 settings_sports=True, all_sports=True, genetics=False)
     page = methodologist.get(reverse("rule_test", args=[rule.pk])).content.decode()
-    assert "zkoušku na datech sportovců spouští jen účet s přístupem ke genetice" in page
+    assert "zkoušku na datech klientů spouští jen účet s přístupem ke genetice" in page
     assert "Sedí u" not in page and TEXT_GENETIKA not in page
     page = methodologist.get(reverse("rules_settings")).content.decode()
     assert "Počet nálezů pravidla s genotypem vidí jen" in page

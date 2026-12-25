@@ -22,12 +22,12 @@ class ParsedRow:
     value: float
     subject_hint: str = ""
     subject_attrs: dict = field(default_factory=dict)
-    # Jak sportovce zná zdroj: {"vald": "<uuid>", "hash_jmeno": "<hash>"}.
-    # Podle toho se páruje s existujícími sportovci (SubjectExternalId).
+    # Jak klienta zná zdroj: {"vald": "<uuid>", "hash_jmeno": "<hash>"}.
+    # Podle toho se páruje s existujícími klienty (SubjectExternalId).
     subject_ids: dict = field(default_factory=dict)
     protocol_code: str = ""
     session_date: date | None = None
-    # Jedno provedení testu ve zdroji (u VALD sportovec + typ + čas testu).
+    # Jedno provedení testu ve zdroji (u VALD klient + typ + čas testu).
     # Víc provedení téhož protokolu za den = opakované měření.
     run_key: str = ""
     run_started_at: datetime | None = None

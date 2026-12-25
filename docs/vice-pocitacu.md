@@ -6,14 +6,14 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 |---|---|---|
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
 | nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
-| sportovci, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
+| klienti, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
 | všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač se skutečnými měřeními, tam **balíček** |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
 
 Na počítačích jsou jen vymyšlená data (`seed_demo`), takže každý má svoje
 a nic se nemusí slaďovat. Databázi nesynchronizujte přes OneDrive ani
 Dropbox: soubor se při souběžném otevření poškodí a jednou by se tak snadno
-dostala skutečná data sportovců tam, kam nepatří.
+dostala skutečná data klientů tam, kam nepatří.
 
 ## Nový počítač (jednou)
 
@@ -83,7 +83,7 @@ Pravidla:
 - Když se totéž upraví na obou stranách, platí to, co se načetlo později.
   Dokud se nastavení teprve tvoří, domluvte se, kde se co upravuje,
   a přenášejte často.
-- Nepřenáší se sportovci, měření, zprávy, objednávky a termíny, účty
+- Nepřenáší se klienti, měření, zprávy, objednávky a termíny, účty
   kolegů a jejich přístupy (garanty genetiky přiřaďte znovu), PDF článků,
   návrhy AI, klíče v `.env` ani jazykové modely.
 
@@ -96,11 +96,11 @@ organizace je potřeba zadat, pokud se na serveru jmenuje jinak.
 
 ## Kopie celé aplikace z PythonAnywhere (zkušební provoz)
 
-Dokud jsou všude jen smyšlení sportovci, je nejjednodušší přenést
+Dokud jsou všude jen smyšlení klienti, je nejjednodušší přenést
 z PythonAnywhere do lokální verze **všechno** najednou: databázi, nahrané
 soubory a šifrovací klíče. Lokální verze je pak přesnou kopií webu – i se
 smazaným a přejmenovaným, s účty (přihlašujete se stejně jako na webu),
-připomínkami kolegů a smyšlenými sportovci – a dá se v ní všechno ladit.
+připomínkami kolegů a smyšlenými klienty – a dá se v ní všechno ladit.
 
 1. Na PythonAnywhere: **Nastavení → Přenos nastavení → Stáhnout kopii celé
    aplikace**. Do Stažených souborů se uloží `ftvs-kopie-<datum>.zip`.
@@ -137,7 +137,7 @@ zůstala by jen v záloze –, proto ji tam nenačítejte. Nastavení, genetiku
 a články tam přeneste
 **balíčkem** podle *Přenosu nastavení mezi instancemi* výše – na
 PythonAnywhere *Stáhnout balíček*, na počítači (po `spustit.bat`, který
-stáhne novou verzi) *Nahrát balíček*. Sportovci a měření zůstanou. Účty se
+stáhne novou verzi) *Nahrát balíček*. Klienti a měření zůstanou. Účty se
 balíčkem nepřenáší: garanta genů tam určete jednou ručně (*Genetika → Další
 nastavení → Kdo za co odpovídá*), kdo text potvrdil a kdo rozhodl, přijde jako jméno.
 Stažený `ftvs-kopie-….zip` na takovém počítači smažte – obsahuje šifrovací
@@ -154,7 +154,7 @@ Jednou týdně (a před každou větší změnou) dvakrát klikněte na
 **`zalohovat.bat`**. Uloží databázi, nahrané soubory a soubor `.env`
 s klíči do složky `Zalohy-FTVS` ve vašem profilu; jinam ji uloží
 `zalohovat.bat "E:\zalohy"`. Složku pak zkopírujte mimo počítač – na
-šifrovaný disk nebo síťové úložiště fakulty; obsahuje jména sportovců.
+šifrovaný disk nebo síťové úložiště fakulty; obsahuje jména klientů.
 Nechává se posledních deset záloh, starší se mažou samy. Kromě toho
 se jednou denně zálohuje samo – do podsložky `Zalohy-FTVS\denni`
 (posledních sedm), viz `docs/provoz.md` a Nastavení → Provoz a zálohy.

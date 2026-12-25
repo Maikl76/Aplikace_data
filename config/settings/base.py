@@ -39,7 +39,7 @@ DJANGO_APPS = [
 
 LOCAL_APPS = [
     "apps.core",          # organizace, uživatelé, role, audit
-    "apps.subjects",      # sportovci, oddělená identita, souhlasy
+    "apps.subjects",      # klienti, oddělená identita, souhlasy
     "apps.catalog",       # protokoly, metriky, normy
     "apps.measurements",  # session, pokusy, měření, raw soubory
     "apps.ingest",        # adaptéry na přístroje, staging, validace
@@ -49,7 +49,7 @@ LOCAL_APPS = [
     "apps.reports",       # generování a předávání zpráv
     "apps.external",      # šev pro AKESO
     "apps.booking",       # objednávky testování od klientů
-    "apps.portal",        # portál sportovce a trenéra
+    "apps.portal",        # portál klienta a trenéra
     "apps.genetics",      # genové karty, panel variant, souhlas a genotypy
     "apps.assistant",     # asistentka: co teď, ukážu kde, dotazy k aplikaci
 ]
@@ -70,7 +70,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.core.middleware.EntranceMiddleware",     # vnější vchod: jen nastavení, kód z telefonu
-    "apps.core.middleware.RoleAccessMiddleware",   # trenér/sportovec zatím ne, výzkumník jen čte
+    "apps.core.middleware.RoleAccessMiddleware",   # trenér/klient zatím ne, výzkumník jen čte
     "apps.core.middleware.ModuleMiddleware",       # vypnuté části (Co aplikace ukazuje)
     "axes.middleware.AxesMiddleware",
 ]
@@ -186,13 +186,13 @@ STORAGES = {
 
 # Demo režim: veřejně dostupná ukázka pro kolegy. Zobrazí varovný pruh
 # a odmítne nahrávání souborů – aby se do ukázky omylem nedostala reálná
-# data sportovců. Do ostrého provozu patří False.
+# data klientů. Do ostrého provozu patří False.
 DEMO_MODE = env.bool("DEMO_MODE", default=False)
 
 # Dva vchody jednoho serveru (docs/server.md, apps/core/entrance.py). Server v laboratoři
 # pouští dva procesy téže aplikace: vnitřní vchod pro počítače v laboratoři (celá aplikace)
 # a vnější vchod z internetu, který obslouží jen přihlášení a nastavení – Metodiku
-# testování, genové karty a články – a k datům sportovců se nedostane.
+# testování, genové karty a články – a k datům klientů se nedostane.
 #   OUTER_ENTRANCE    – tenhle proces JE vnější vchod (nastavuje hlídač serveru; na
 #                       PythonAnywhere tím jde na zkoušku přepnout celou ukázku)
 #   OUTER_URL         – adresa vnějšího vchodu, kterou zná vnitřní vchod (ukáže ji lidem

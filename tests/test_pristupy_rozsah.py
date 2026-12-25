@@ -1,15 +1,15 @@
 """
 Rozsah dat a oprávnění napříč aplikací (provozní zkouška, fáze 1 – role a přístupy):
 
-- žádná stránka se sportovcem, jeho testovacím dnem, provedením testu ani zprávou
-  neukáže sportovce mimo sporty a týmy účtu – ani zadávání měření, kam šlo dřív
+- žádná stránka s klientem, jeho testovacím dnem, provedením testu ani zprávou
+  neukáže klienta mimo sporty a týmy účtu – ani zadávání měření, kam šlo dřív
   zapisovat změnou čísla v adrese;
-- účet bez oprávnění „Jména sportovců“ nevidí ani nezmění šifrovanou identitu
-  ve formuláři úprav a nového sportovce nezakládá;
+- účet bez oprávnění „Jména klientů“ nevidí ani nezmění šifrovanou identitu
+  ve formuláři úprav a nového klienta nezakládá;
 - výzkumný export genetiky jen s přístupem ke genetice i k exportům a jen
-  ze sportovců v rozsahu účtu;
+  z klientů v rozsahu účtu;
 - nový kolega nesmí nic, dokud mu správce přístup nepotvrdí;
-- rámeček Genetika na kartě sportovce jen s přístupem ke genetice.
+- rámeček Genetika na kartě klienta jen s přístupem ke genetice.
 """
 
 import re
@@ -26,7 +26,7 @@ from apps.reports.models import Audience
 from apps.subjects.models import SubjectIdentity
 from tests.test_pristupy import _client, _user, lab  # noqa: F401  (fixtura)
 
-SUBJECT_ROUTES = ("sportovci/<int:pk>", "genetika/sportovec/<int:pk>", "zpravy/za-obdobi/")
+SUBJECT_ROUTES = ("klienti/<int:pk>", "genetika/klient/<int:pk>", "zpravy/za-obdobi/")
 SESSION_ROUTES = ("mereni/<int:pk>", "zpravy/z-mereni/")
 
 
@@ -50,7 +50,7 @@ def _fill(route, **values):
 
 
 def _foreign_urls(subject, session, run, report):
-    """Všechny adresy se sportovcem (a jeho dnem, provedením, zprávou) z jiného sportu."""
+    """Všechny adresy s klientem (a jeho dnem, provedením, zprávou) z jiného sportu."""
     urls = []
     for route in _routes():
         if route.startswith(SUBJECT_ROUTES):
@@ -139,9 +139,9 @@ def test_uprava_sportovce_bez_jmen_identitu_neukaze_ani_nezmeni(lab):  # noqa: F
     assert flora.category == "junioři"
     assert (identity.first_name, identity.last_name) == ("Flora", "Testová")
     assert identity.birth_date == date(2001, 2, 3) and identity.email == "flora@example.cz"
-    # nového sportovce zakládá jen účet se jmény (jinak by duplicity prozradily, kdo tu je)
+    # nového klienta zakládá jen účet se jmény (jinak by duplicity prozradily, kdo tu je)
     response = client.get(reverse("subject_new"), follow=True)
-    assert "oprávněním Jména sportovců" in response.content.decode()
+    assert "oprávněním Jména klientů" in response.content.decode()
     assert response.redirect_chain[-1][0] == reverse("subject_list")
 
 

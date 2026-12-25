@@ -1,6 +1,6 @@
 """
 Ukázkový stav pro průvodce genetikou – jen pro dočasnou databázi, kterou
-založí demo/navod/vyrobit.sh (smyšlení sportovci, smyšlené účty).
+založí demo/navod/vyrobit.sh (smyšlení klienti, smyšlené účty).
 
 Předpoklad: bootstrap_demo a nacist_navrhy_karet už proběhly. Skript založí
 účty, které v průvodci vystupují, připraví stav pro kapitolu $NAVOD_KAPITOLA

@@ -177,7 +177,7 @@ def check_rule(rule, metrics: dict, metrics_with_norm: set,
 
 
 def _has_mdc(metric) -> bool:
-    """Obecná MDC, nebo aspoň pro jednu skupinu sportovců."""
+    """Obecná MDC, nebo aspoň pro jednu skupinu klientů."""
     from apps.catalog.thresholds import has_any
 
     return has_any(metric)

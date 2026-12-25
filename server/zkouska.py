@@ -9,7 +9,7 @@ Pustí vedle sebe dvě kopie aplikace nad stejnou místní databází:
 Aplikace spuštěná přes spustit.bat musí být zavřená (používá stejnou adresu).
 Postup zkoušky: 1) ve vnitřním vchodu se přihlaste a v Můj účet → Kód z telefonu si kód
 nastavte, 2) ve vnějším vchodu se přihlaste heslem a kódem – uvidíte jen nastavení a adresy
-se sportovci odmítne. Nic se neinstaluje ani nemění; po zavření okna je vše jako dřív.
+s klienty odmítne. Nic se neinstaluje ani nemění; po zavření okna je vše jako dřív.
 """
 
 from __future__ import annotations

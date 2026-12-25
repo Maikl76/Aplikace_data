@@ -293,7 +293,7 @@ def test_koncept_vydani_a_snimek(laborator):
     client, sample, subject = L["client"], L["sample"], L["subject"]
     with pytest.raises(genetics_report.GeneticsReportError, match="trenér"):
         genetics_report.build_draft(sample, user=L["lab"], audience=Audience.COACH)
-    response = client.post(f"/genetika/sportovec/{subject.pk}/zprava/",
+    response = client.post(f"/genetika/klient/{subject.pk}/zprava/",
                            {"vzorek": sample.pk, "pro": Audience.ATHLETE})
     report = Report.objects.get(kind=Report.Kind.GENETICS)
     assert response.url == f"/zpravy/{report.pk}/"
@@ -348,7 +348,7 @@ def test_koncept_vydani_a_snimek(laborator):
     assert "rs1815739@v2" in newer.rules_version
     assert report_services.report_context(newer)["content"]["oblasti"][0]["polozky"][0]["text"] == "Nové znění pro CT."
 
-    # Sportovec vydanou zprávu vidí v portálu; trenér nikdy (ani se sdílením).
+    # Klient vydanou zprávu vidí v portálu; trenér nikdy (ani se sdílením).
     athlete, athlete_client = _user(L["org"], Role.ATHLETE, "jana@example.cz")
     identity = subject.identity
     identity.user = athlete
@@ -383,7 +383,7 @@ def test_lekar_potrebuje_souhlas_s_predanim_a_neovereny_vzorek_nejde(laborator):
                                    genotypes={L["actn3"].pk: "CC"})
     with pytest.raises(genetics_report.GeneticsReportError, match="ověřeného"):
         genetics_report.build_draft(other, user=L["lab"], audience=Audience.ATHLETE)
-    response = L["client"].post(f"/genetika/sportovec/{L['subject'].pk}/zprava/",
+    response = L["client"].post(f"/genetika/klient/{L['subject'].pk}/zprava/",
                                 {"vzorek": other.pk, "pro": Audience.ATHLETE}, follow=True)
     assert "ověřeného vzorku" in response.content.decode()
     assert "Zprávu lze sestavit až z ověřeného vzorku" not in response.content.decode()
@@ -408,16 +408,16 @@ def test_dvoji_kliknuti_nezalozi_druhy_koncept(laborator):
     """Tlačítko se po kliknutí zamkne a server druhý stejný požadavek do dvou minut odkáže na hotový koncept."""
     L = laborator
     client, sample, subject = L["client"], L["sample"], L["subject"]
-    page = client.get(f"/genetika/sportovec/{subject.pk}/?krok=zprava").content.decode()
+    page = client.get(f"/genetika/klient/{subject.pk}/?krok=zprava").content.decode()
     assert 'data-jednou="Vydávám zprávu…"' in page
     assert 'form[data-jednou]' in page                      # společný zámek v base.html
     data = {"vzorek": sample.pk, "pro": Audience.ATHLETE}
-    first = client.post(f"/genetika/sportovec/{subject.pk}/zprava/", data)
-    second = client.post(f"/genetika/sportovec/{subject.pk}/zprava/", data)
+    first = client.post(f"/genetika/klient/{subject.pk}/zprava/", data)
+    second = client.post(f"/genetika/klient/{subject.pk}/zprava/", data)
     assert Report.objects.filter(kind=Report.Kind.GENETICS).count() == 1
     assert first.url == second.url
     # jiný čtenář je jiná zpráva
-    client.post(f"/genetika/sportovec/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.CLINICIAN})
+    client.post(f"/genetika/klient/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.CLINICIAN})
     assert Report.objects.filter(kind=Report.Kind.GENETICS).count() == 2
 
 
@@ -425,17 +425,17 @@ def test_koncept_geneticke_zpravy_jde_smazat(laborator):
     """Zdvojený koncept jde smazat; číslo řady FTG se už nepřidělí a vzorek zůstane."""
     L = laborator
     client, sample, subject = L["client"], L["sample"], L["subject"]
-    client.post(f"/genetika/sportovec/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
+    client.post(f"/genetika/klient/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
     draft = Report.objects.get(kind=Report.Kind.GENETICS)
     page = client.get(f"/zpravy/{draft.pk}/").content.decode()
     assert "Smazat koncept" in page and "dotazník ani genetický vzorek se nedotknou" in page
     response = client.post(f"/zpravy/{draft.pk}/smazat/")
-    assert response.url == f"/genetika/sportovec/{subject.pk}/"
+    assert response.url == f"/genetika/klient/{subject.pk}/"
     assert not Report.objects.filter(kind=Report.Kind.GENETICS).exists()
     sample.refresh_from_db()
     assert sample.is_usable and sample.genotypes.exists()
     # nový koncept ze stejného vzorku vznikne hned (pojistka proti dvojímu kliknutí hledá jen existující)
-    client.post(f"/genetika/sportovec/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
+    client.post(f"/genetika/klient/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
     again = Report.objects.get(kind=Report.Kind.GENETICS)
     assert again.report_number == f"FTG-{timezone.localdate().year}-0002"
 
@@ -532,5 +532,5 @@ def test_drive_vydana_dlouha_zprava_zustane_jak_byla(laborator):
     assert report_services.template_for(report) == "genetics/report.html"
     page = L["client"].get(f"/zpravy/{report.pk}/")
     assert page.status_code == 200 and "Genotypy (3)" in page.content.decode()
-    page = L["client"].get(f"/genetika/sportovec/{L['subject'].pk}/").content.decode()
+    page = L["client"].get(f"/genetika/klient/{L['subject'].pk}/").content.decode()
     assert "v dřívější, delší podobě" in page and "Vydat novou verzi" in page

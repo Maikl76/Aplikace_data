@@ -2,7 +2,7 @@
 Zprávy podle produktů (docs/produkty.md – Zprávy podle produktů).
 
 - zpráva z testovacího dne s produkty začíná tím, co klient absolvoval a co dostává
-  (texty produktu; pro sportovce „Dostáváte“, pro trenéra a lékaře „Výstup“);
+  (texty produktu; pro klienta „Dostáváte“, pro trenéra a lékaře „Výstup“);
 - den bez produktů zprávu nemění (ve skladbě je část s vysvětlením, proč chybí);
 - víc produktů v jednom dni = jedna společná zpráva: výsledky po kapitolách za produkt
   v pořadí produktů, ostatní testy pod „Další testy“; s jedním produktem bez kapitol;
@@ -124,7 +124,7 @@ def test_zprava_zacina_tim_co_klient_absolvoval_a_co_dostava(lab):
     assert "data-kapitola-produktu" not in html
     # pro trenéra a lékaře ve třetí osobě a „Výstup“
     coach = _products_part(services.render_html(_draft(lab, session, Audience.COACH)))
-    assert "Co sportovec absolvoval a co dostává" in coach and "Výstup:" in coach
+    assert "Co klient absolvoval a co dostává" in coach and "Výstup:" in coach
     assert "Dostáváte" not in coach
 
 
@@ -169,14 +169,14 @@ def test_sablona_produktu_ma_prednost_pred_sportem(lab):
                                   composition=_after_products("vyvoj"))
     # den s produktem, který má šablonu → šablona produktu
     report = _draft(lab, _session(lab, ["cmj"], ["sila"]))
-    assert report.composition_source == "šablona produkt Diagnostika síly – pro sportovce"
+    assert report.composition_source == "šablona produkt Diagnostika síly – pro klienta"
     assert [e["blok"] for e in report.composition][:3] == ["hlavicka", "produkty", "vyvoj"]
     # víc produktů: první v pořadí, který šablonu má (zátěžový test ji nemá)
     both = _draft(lab, _session(lab, ["beh", "cmj"], ["zatez", "sila"], day=date(2026, 3, 2)))
-    assert both.composition_source == "šablona produkt Diagnostika síly – pro sportovce"
+    assert both.composition_source == "šablona produkt Diagnostika síly – pro klienta"
     # produkt bez šablony → šablona sportu; jiný čtenář → výchozí skladba
     plain = _draft(lab, _session(lab, ["beh"], ["zatez"], day=date(2026, 3, 3)))
-    assert plain.composition_source == "šablona Florbal – pro sportovce"
+    assert plain.composition_source == "šablona Florbal – pro klienta"
     assert _draft(lab, plain.session, Audience.COACH).composition_source == "výchozí skladba"
     # „Vrátit skladbu ze šablony“ u zprávy počítá s produkty dne
     client = _client(lab["admin"])
@@ -186,7 +186,7 @@ def test_sablona_produktu_ma_prednost_pred_sportem(lab):
     client.post(compose, _post(changed))
     client.post(compose, {"akce": "vychozi"})
     report.refresh_from_db()
-    assert report.composition_source == "šablona produkt Diagnostika síly – pro sportovce"
+    assert report.composition_source == "šablona produkt Diagnostika síly – pro klienta"
     assert next(e for e in report.composition if e["blok"] == "postava")["zap"]
 
 
@@ -198,7 +198,7 @@ def test_sablonu_produktu_upravi_jeho_metodik_nebo_spravce(lab):
     page = admin.get(reverse("report_templates")).content.decode()
     assert 'data-sablona-produktu="sila"' in page and 'data-sablona-produktu="zatez"' in page
     assert url in page
-    assert "Produkt Diagnostika síly – pro sportovce" in admin.get(url).content.decode()
+    assert "Produkt Diagnostika síly – pro klienta" in admin.get(url).content.decode()
     # metodik jiného produktu, metodik sportu bez nastavení testů ani laborant neuloží
     other = _user(lab, "metodik_zatez", Role.METHODOLOGIST, all_families=False,
                   families=["zatez"])

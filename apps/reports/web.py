@@ -2,7 +2,7 @@
 Živá verze zprávy v portálu (zpráva z testování i souhrn za období) – tytéž bloky
 jako tisková zpráva, ale pro telefon:
 karty místo širokých tabulek, interaktivní grafy (plotly.js, jako na kartě
-sportovce), vysvětlivky na dotek a u každé změny „šum, nebo skutečná změna“
+klienta), vysvětlivky na dotek a u každé změny „šum, nebo skutečná změna“
 (změna proti pásmu chyby měření ±MDC).
 
 Při vydání se vykreslí a zmrazí (Report.rendered_web) stejně jako tisková
@@ -70,7 +70,7 @@ def result_cards(context, volby) -> list[dict]:
                                         unit=unit, decimals=metric.decimals)
                           if mdc and delta is not None else ""),
                 "mdc_txt": (svg.cz(float(mdc), metric.decimals) if mdc else ""),
-                # všechna zvolená srovnání větou (článek, hodnoty laboratoře, naši sportovci)
+                # všechna zvolená srovnání větou (článek, hodnoty laboratoře, naši klienti)
                 "comparisons": sentences.comparisons(r),
                 "own": r.get("own") is not None,
                 "text": texts.get(metric.name, ""),

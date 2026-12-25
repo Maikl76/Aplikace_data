@@ -1,17 +1,17 @@
 """
 Ukázkové výchozí měření a ranní dotazník pro zkušební provoz.
 
-Prvním sportovcům (podle kódu), kteří mají aspoň tři měřené testovací dny,
+Prvním klientům (podle kódu), kteří mají aspoň tři měřené testovací dny,
 nastaví výchozí měření na první z nich a k poslednímu dni vyplní ranní
-dotazník připravenosti s fiktivními odpověďmi – jeden sportovec vychází
-v semaforu červeně, jeden oranžově, ostatní zeleně. Na kartě sportovce, ve
+dotazník připravenosti s fiktivními odpověďmi – jeden klient vychází
+v semaforu červeně, jeden oranžově, ostatní zeleně. Na kartě klienta, ve
 zprávě, v týmovém přehledu a u testovacího dne je pak vidět, co výchozí
 měření a semafor dělají.
 
 Kdo výchozí měření nebo ranní dotazník k tomu dni už má, zůstane beze
 změny. Běží sám při aktualizaci zkušebního provozu (DEMO_MODE); mimo ukázku
-jen pro vyjmenované sportovce (--kody), aby fiktivní odpovědi nikdy nevznikly
-u skutečného sportovce omylem.
+jen pro vyjmenované klienty (--kody), aby fiktivní odpovědi nikdy nevznikly
+u skutečného klienta omylem.
 """
 
 from django.conf import settings
@@ -34,17 +34,17 @@ ANSWERS = [
 
 class Command(BaseCommand):
     help = ("Ukázkové výchozí měření a ranní dotazník připravenosti (fiktivní odpovědi) "
-            "prvním sportovcům; jen při DEMO_MODE, jinde jen pro --kody.")
+            "prvním klientům; jen při DEMO_MODE, jinde jen pro --kody.")
 
     def add_arguments(self, parser):
-        parser.add_argument("--pocet", type=int, default=5, help="Kolika sportovcům.")
+        parser.add_argument("--pocet", type=int, default=5, help="Kolika klientům.")
         parser.add_argument("--kody", nargs="+", default=None,
-                            help="Kódy sportovců; mimo DEMO_MODE povinné.")
+                            help="Kódy klientů; mimo DEMO_MODE povinné.")
 
     def handle(self, *args, pocet=5, kody=None, **options):
         if not settings.DEMO_MODE and not kody:
             self.stdout.write("Jen v ukázce (DEMO_MODE=True) – nic se nezměnilo. Mimo ukázku "
-                              "zadejte sportovce: --kody FTVS-0001 FTVS-0003")
+                              "zadejte klienty: --kody FTVS-0001 FTVS-0003")
             return
         org = Organization.objects.order_by("pk").first()
         questionnaire = questionnaires.questionnaire("ranni", org)

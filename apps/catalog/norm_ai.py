@@ -21,7 +21,7 @@ návrhy MDC a SWC (apps.catalog.threshold_ai), jiná čísla:
 Průměr ± SD ze studie popisuje jen její vzorek – normou je, když vzorek
 odpovídá skupině, je dost velký a měřil se stejnou metodou. Proto je u každého
 návrhu shoda se skupinou a výhrady. Odchází jen popis ukazatele, testu
-a skupiny a abstrakty článků – nic o sportovcích.
+a skupiny a abstrakty článků – nic o klientech.
 """
 
 import json
@@ -54,7 +54,7 @@ populaci (sport, věk, pohlaví) přidej jen do jednoho z dotazů.
 
 Odpověz POUZE platným JSON: {"dotazy": ["...", "..."]}"""
 
-EXTRACT_PROMPT = """Jsi odborný asistent metodika laboratoře funkční diagnostiky sportovců. \
+EXTRACT_PROMPT = """Jsi odborný asistent metodika laboratoře funkční diagnostiky klientů. \
 Z abstraktů článků vypíšeš hodnoty ukazatele v populaci (průměr ± SD, percentily), aby metodik \
 mohl stanovit normu pro skupinu sportovců. Návrh posoudí a přijme člověk; ty nic nerozhoduješ.
 
@@ -174,7 +174,7 @@ def _summary(search) -> str:
 # --- podklady ---------------------------------------------------------------------------------
 
 def _facts(metric, scope: dict) -> dict:
-    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o sportovcích."""
+    """Co odchází modelu: popis ukazatele, testů a skupiny – nic o klientech."""
     return {
         "ukazatel": base.metric_facts(metric, scope),
         "skupina": base.group_facts(Norm(metric=metric, **scope), scope),

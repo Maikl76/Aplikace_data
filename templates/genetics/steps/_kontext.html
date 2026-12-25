@@ -1,10 +1,10 @@
 {% load ui %}
 <section class="card p-4 space-y-3">
-  <p class="text-xs text-muted">Scénář se ve zprávě použije jen zapnutý a jen když ho spustí odpověď sportovce v dotazníku, nebo když jeho podmínka sedí na poslední testovací den. Text pro genotyp mluví o zkušenosti nebo výsledku sportovce vedle genotypu – nikdy „odpověď (měření) potvrzuje profil“. Prázdná odpověď scénář smaže.</p>
+  <p class="text-xs text-muted">Scénář se ve zprávě použije jen zapnutý a jen když ho spustí odpověď klienta v dotazníku, nebo když jeho podmínka sedí na poslední testovací den. Text pro genotyp mluví o zkušenosti nebo výsledku klienta vedle genotypu – nikdy „odpověď (měření) potvrzuje profil“. Prázdná odpověď scénář smaže.</p>
   {% for s in scenarios %}
     <div class="p-3 rounded-lg text-sm space-y-2" style="background: var(--surface-2)">
       <div class="flex flex-wrap items-center gap-2"><span class="badge">{{ s.get_kind_display }}</span>{% if s.is_active %}<span class="badge badge-good">zapnuto</span>{% else %}<span class="badge">vypnuto</span>{% endif %}{% if s.title %}<span class="text-xs text-muted">{{ s.title }}</span>{% endif %}</div>
-      <label class="block"><span class="text-xs text-2">{% if s.kind == "measurement" %}Co měření ukázalo (jak to uvidí sportovec){% else %}Odpověď sportovce (jak ji uvidí ve zprávě){% endif %}</span>
+      <label class="block"><span class="text-xs text-2">{% if s.kind == "measurement" %}Co měření ukázalo (jak to uvidí klient){% else %}Odpověď klienta (jak ji uvidí ve zprávě){% endif %}</span>
         <input name="sc_statement_{{ s.pk }}" value="{{ s.statement }}" class="input text-sm py-1.5"></label>
       <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-1"><input type="checkbox" name="sc_active_{{ s.pk }}" {% if s.is_active %}checked{% endif %}> zapnout</label>
@@ -44,7 +44,7 @@
           <option value="measurement">měření (podmínka jako u pravidel)</option>
         </select>
       </div>
-      <label class="block"><span class="text-xs text-2">Odpověď sportovce nebo výsledek měření (prázdné se neuloží)</span>
+      <label class="block"><span class="text-xs text-2">Odpověď klienta nebo výsledek měření (prázdné se neuloží)</span>
         <input name="nsc_statement_{{ i }}" class="input text-sm py-1.5" placeholder="např. Po kofeinu před delším výkonem cítím lepší soustředění."></label>
       <div class="flex flex-wrap items-center gap-3">
         <label class="inline-flex items-center gap-1"><input type="checkbox" name="nsc_active_{{ i }}"> zapnout</label>

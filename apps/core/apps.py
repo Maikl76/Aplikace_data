@@ -14,6 +14,6 @@ class CoreConfig(AppConfig):
         connection_created.connect(sqlite.on_connection_created,
                                    dispatch_uid="ftvs_sqlite_journal_mode")
         # Vnější vchod: každé připojení (i ve vláknech úloh na pozadí) dostane strážce,
-        # který nepustí dotaz na data sportovců.
+        # který nepustí dotaz na data klientů.
         connection_created.connect(entrance.on_connection_created,
                                    dispatch_uid="ftvs_vnejsi_vchod_strazce")

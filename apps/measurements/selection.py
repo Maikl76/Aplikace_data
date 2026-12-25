@@ -81,7 +81,7 @@ def product_protocols(kinds, organization) -> list:
 
 
 def last_products(subject, *, before=None) -> list:
-    """Produkty posledního testovacího dne sportovce (předvyplní se „jako minule“)."""
+    """Produkty posledního testovacího dne klienta (předvyplní se „jako minule“)."""
     if subject is None:
         return []
     last = planning.last_session(subject, before=before)
@@ -94,13 +94,13 @@ def session_order(session) -> dict:
     return {p.pk: i for i, p in enumerate(product_protocols(kinds, session.organization))}
 
 
-# --- Týmové testování: skupina sportovců --------------------------------------------------
+# --- Týmové testování: skupina klientů --------------------------------------------------
 #
-# Skupina je sport nebo zaměření (všichni aktivní sportovci), jeho kategorie, nebo tým –
+# Skupina je sport nebo zaměření (všichni aktivní klienti), jeho kategorie, nebo tým –
 # v rozsahu účtu. Hodnota ve formuláři: „sport-<id>“, „kat-<id>-<kategorie>“, „tym-<id>“.
 
 def groups(user) -> list[dict]:
-    """Skupiny k výběru po sportech: celý sport, jeho kategorie a týmy (s počtem sportovců)."""
+    """Skupiny k výběru po sportech: celý sport, jeho kategorie a týmy (s počtem klientů)."""
     from collections import Counter
 
     from apps.subjects.models import Subject
@@ -138,7 +138,7 @@ def group_value(battery) -> str:
 
 
 def group_subjects(user, value: str) -> tuple[list, str, object]:
-    """(sportovci skupiny podle kódu, popisek, sport skupiny); neznámá skupina = nikdo."""
+    """(klienti skupiny podle kódu, popisek, sport skupiny); neznámá skupina = nikdo."""
     from apps.subjects.models import Subject
 
     kind, _, rest = (value or "").partition("-")

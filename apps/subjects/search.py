@@ -1,8 +1,8 @@
 """
-Hledání sportovce podle kódu nebo jména.
+Hledání klienta podle kódu nebo jména.
 
 Jména jsou šifrovaná, takže je databáze neumí prohledat. Pro laboratoř
-se stovkami sportovců stačí jména dešifrovat v paměti a porovnat – je to
+se stovkami klientů stačí jména dešifrovat v paměti a porovnat – je to
 otázka milisekund. Jména vidí jen role, které na ně mají nárok; ostatní
 hledají jen podle kódu.
 """
@@ -25,7 +25,7 @@ _plain = plain
 
 
 def _visible_identities(subjects, user):
-    """Identity sportovců, jejichž jména smí uživatel vidět (prázdné bez klíče)."""
+    """Identity klientů, jejichž jména smí uživatel vidět (prázdné bez klíče)."""
     from .models import SubjectIdentity
 
     if not settings.IDENTITY_ENCRYPTION_KEY:
@@ -43,8 +43,8 @@ def _visible_identities(subjects, user):
 
 def names_for(subjects, user) -> dict[int, str]:
     """
-    Jména sportovců, která smí uživatel vidět: {pk: „Jméno Příjmení“}.
-    Laboratoř všechna, sportovec svoje a dětí, trenér sdílených, výzkumník žádné.
+    Jména klientů, která smí uživatel vidět: {pk: „Jméno Příjmení“}.
+    Laboratoř všechna, klient svoje a dětí, trenér sdílených, výzkumník žádné.
     """
     names = {}
     for identity in _visible_identities(subjects, user):
@@ -68,7 +68,7 @@ def name_parts_for(subjects, user) -> dict[int, tuple[str, str]]:
 
 def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) -> list:
     """
-    Doplní ke sportovcům jméno k zobrazení, počet měření a poslední datum.
+    Doplní ke klientům jméno k zobrazení, počet měření a poslední datum.
     ``subjects`` je queryset (ještě neoříznutý), ``recent`` řadí od
     naposledy měřených.
     """
@@ -86,7 +86,7 @@ def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) 
 
 
 def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
-    """Sportovci, jejichž kód nebo jméno obsahuje dotaz (bez ohledu na diakritiku)."""
+    """Klienti, jejichž kód nebo jméno obsahuje dotaz (bez ohledu na diakritiku)."""
     qs = (base if base is not None else Subject.objects.for_user(user)).select_related("sport")
     query = (query or "").strip()
     if not query:
@@ -101,7 +101,7 @@ def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
 
 def label(items, user, subject=lambda item: item.subject) -> list:
     """
-    Doplní k záznamům (testovací den, zpráva…) jméno sportovce k zobrazení:
+    Doplní k záznamům (testovací den, zpráva…) jméno klienta k zobrazení:
     ``item.jmeno`` je jméno, nebo kód, pokud jméno uživatel nevidí.
     """
     items = list(items)

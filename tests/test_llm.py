@@ -150,7 +150,7 @@ def test_fakta_obsahuji_jen_pseudonym(mereni):
     services.build_draft(session, user=user)  # vyhodnotí pravidla
     data = facts.build(session, list(session.findings.all()), [])
 
-    assert data["sportovec"]["kod"] == "FTVS-0007"
+    assert data["klient"]["kod"] == "FTVS-0007"
     assert "jmeno" not in json.dumps(data)
     assert data["klicove_metriky"][0]["hodnota"] == 0.85
     assert data["doporuceni_z_pravidel"] == ["Posílit zevní rotátory ramene."]
@@ -223,7 +223,7 @@ def test_kontrola_cisel_bere_i_fakta(mereni):
 
 
 @pytest.mark.parametrize("text,ocekavano", [
-    ("Sportovec FTVS-0007 byl změřen.", []),          # kód není číslo
+    ("Klient FTVS-0007 byl změřen.", []),          # kód není číslo
     ("Hodnota VO2max je v pořádku.", []),             # název metriky není číslo
     ("Změna −4,0 cm.", ["−4,0"]),                     # skutečná záporná hodnota ano
     ("Pokles o -3,2 cm.", ["-3,2"]),

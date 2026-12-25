@@ -149,7 +149,7 @@ def delete_colleague(user, *, by) -> dict:
         return {**info, "smazano": "celý účet (v aplikaci nic neudělal)", "historie": []}
 
     now = timezone.now()
-    # trenér: sportovci, kteří s ním sdíleli výsledky, to v portálu uvidí jako odvolané
+    # trenér: klienti, kteří s ním sdíleli výsledky, to v portálu uvidí jako odvolané
     revoked = (Sharing.objects.filter(coach=user, status__in=(Sharing.Status.ACTIVE,
                                                                Sharing.Status.REQUESTED))
                .update(status=Sharing.Status.REVOKED, decided_by=by, decided_at=now,

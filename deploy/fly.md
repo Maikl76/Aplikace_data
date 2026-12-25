@@ -110,7 +110,7 @@ Migrace se pustí automaticky před spuštěním (`release_command`).
 ## 6. Naplnění daty
 
 **Nic dělat nemusíte** — při nasazení se pustí `bootstrap_demo`, který
-prázdnou instanci naplní sám (katalog, role, vygenerovaní sportovci).
+prázdnou instanci naplní sám (katalog, role, vygenerovaní klienti).
 Při dalších nasazeních už do dat nesahá.
 
 Kdyby bylo potřeba ručně:
@@ -137,7 +137,7 @@ provoz se pak neplatí.
 
 ## Na co si dát pozor
 
-- **Nikdy sem nevkládejte reálná data sportovců.** Nahrávání je vypnuté,
+- **Nikdy sem nevkládejte reálná data klientů.** Nahrávání je vypnuté,
   ale zadat měření ručně v aplikaci jde. Je to ukázka, ne evidence.
 - Databáze tu **nemá zálohy nastavené vámi**. Je to ukázka; o data v ní
   nemá jít.

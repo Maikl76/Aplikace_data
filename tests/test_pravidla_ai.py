@@ -94,7 +94,7 @@ def test_navrh_z_clanku_kontrola_a_ulozeni(lab):
     link = RuleArticle.objects.get(rule=rule)
     assert link.article == lab["article"] and SENTENCE[:40] in link.relevance_note
 
-    # model dostal článek a katalog, nic o sportovcích
+    # model dostal článek a katalog, nic o klientech
     prompt = json.dumps(lab["asked"][0], ensure_ascii=False)
     assert "ir_er_pomer" in prompt and "below 0.75" in prompt and "florbal" in prompt
     assert "FTVS-0001" not in prompt and "0.7" not in prompt.replace("0.75", "")
@@ -105,7 +105,7 @@ def test_navrh_z_clanku_kontrola_a_ulozeni(lab):
     assert "1 k rozhodnutí" in html and "sedí u 1 z 2 posledních testovacích dnů" in html
     assert "Players with an IR/ER ratio below 0.75" in html and "Schválit – bude platné" in html
     assert rule not in page.context["rules"] and "zahozené kontrolou: 4" in html
-    # náhled textu: práh a rychlost z podmínky, hodnota sportovce jen jako zástupný údaj
+    # náhled textu: práh a rychlost z podmínky, hodnota klienta jen jako zástupný údaj
     assert "Poměr IR/ER ‹hodnota› při 210 °/s je pod 0,75." in html
 
 

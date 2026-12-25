@@ -1,7 +1,7 @@
 <div class="flex flex-col items-center gap-2 text-center">
   <div class="rounded-lg overflow-hidden" style="width: 11rem">{{ qr|safe }}</div>
   <div class="text-sm" style="color: var(--text)">
-    Sportovec naskenuje kód telefonem a vyplní {{ questionnaire.name|cut:" (CR-10)" }}{% if run %} po testu {{ run.protocol.name }}{% endif %}.
+    Klient naskenuje kód telefonem a vyplní {{ questionnaire.name|cut:" (CR-10)" }}{% if run %} po testu {{ run.protocol.name }}{% endif %}.
   </div>
   <div class="text-xs">Odkaz platí {{ hours }} hodin, neukazuje jméno ani výsledky.</div>
   {% if not reachable %}

@@ -20,10 +20,10 @@
       {% if info.sqlite %}
         <p class="text-sm">Naposledy: <strong>{% if info.backup.at %}{{ info.backup.at|date:"d.m.Y H:i" }}{% else %}nikdy{% endif %}</strong>{% if info.backup_age_text %} <span class="text-muted">({{ info.backup_age_text }})</span>{% endif %}</p>
         {% if info.backup.note %}<p class="text-xs text-2 mt-1 break-all">{{ info.backup.note }}</p>{% endif %}
-        <p class="text-xs text-muted mt-2">Denní zálohy: <code>{{ info.backup.dir }}</code>, nechává se posledních {{ keep }}. Složku kopírujte i mimo tento počítač (šifrovaný disk, síťové úložiště) – obsahuje jména sportovců. Zálohy před aktualizací leží o složku výš.</p>
+        <p class="text-xs text-muted mt-2">Denní zálohy: <code>{{ info.backup.dir }}</code>, nechává se posledních {{ keep }}. Složku kopírujte i mimo tento počítač (šifrovaný disk, síťové úložiště) – obsahuje jména klientů. Zálohy před aktualizací leží o složku výš.</p>
       {% elif info.backup.server %}
         <p class="text-sm" data-zaloha-serveru>Naposledy: <strong>{% if info.backup.server.at %}{{ info.backup.server.at|date:"d.m.Y H:i" }}{% else %}nikdy{% endif %}</strong>{% if info.backup.server.age_text %} <span class="text-muted">({{ info.backup.server.age_text }})</span>{% endif %}</p>
-        <p class="text-xs text-muted mt-2">Databázi zálohuje jednou denně hlídač serveru (a před každou aktualizací zvlášť): <code>{{ info.backup.server.dir }}</code>, denních záloh je tam {{ info.backup.server.count }}. Složku kopírujte i mimo server (síťový disk, jiný stroj) – obsahuje jména sportovců. Když se záloha nepovede, hlídač to zkusí za hodinu znovu a důvod zapíše do <code>protokoly/hlidac.log</code>.</p>
+        <p class="text-xs text-muted mt-2">Databázi zálohuje jednou denně hlídač serveru (a před každou aktualizací zvlášť): <code>{{ info.backup.server.dir }}</code>, denních záloh je tam {{ info.backup.server.count }}. Složku kopírujte i mimo server (síťový disk, jiný stroj) – obsahuje jména klientů. Když se záloha nepovede, hlídač to zkusí za hodinu znovu a důvod zapíše do <code>protokoly/hlidac.log</code>.</p>
       {% else %}
         <p class="text-sm text-2">Databáze běží na serveru – zálohuje ji <code>deploy/backup.sh</code> z cronu (viz dokumentace serveru). Složku záloh kopírujte i mimo server.</p>
       {% endif %}
@@ -62,7 +62,7 @@
     <section class="card p-4">
       <h2 class="card-title mb-1">Stav správci e‑mailem</h2>
       <p class="text-sm">Každé {{ info.status_mail.weekday }}; naposledy <strong>{% if info.status_mail.last %}{{ info.status_mail.last|date:"d.m.Y" }}{% else %}nikdy{% endif %}</strong>.</p>
-      <p class="text-xs text-muted mt-1">{% if not info.mail %}Poštovní server není nastavený (EMAIL_HOST) – e‑mail neodejde, stav je jen tady.{% elif not info.status_mail.recipients %}Žádný správce nemá e‑mail – doplňte ho v Kolegové.{% else %}Příjemci: {{ info.status_mail.recipients|length }} (správci pracoviště s e‑mailem).{% endif %} Bez jmen a výsledků sportovců – jen počty a stav.</p>
+      <p class="text-xs text-muted mt-1">{% if not info.mail %}Poštovní server není nastavený (EMAIL_HOST) – e‑mail neodejde, stav je jen tady.{% elif not info.status_mail.recipients %}Žádný správce nemá e‑mail – doplňte ho v Kolegové.{% else %}Příjemci: {{ info.status_mail.recipients|length }} (správci pracoviště s e‑mailem).{% endif %} Bez jmen a výsledků klientů – jen počty a stav.</p>
     </section>
   </div>
 
@@ -83,7 +83,7 @@
   <div class="grid sm:grid-cols-4 gap-3 text-sm">
     <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.sessions }}</div><div class="text-xs text-muted">testovacích dnů ({{ info.week.measured }} s hodnotami)</div></div>
     <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.released }}</div><div class="text-xs text-muted">vydaných zpráv</div></div>
-    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.subjects }}</div><div class="text-xs text-muted">nových sportovců</div></div>
+    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.subjects }}</div><div class="text-xs text-muted">nových klientů</div></div>
     <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.imports }}</div><div class="text-xs text-muted">uložených importů</div></div>
   </div>
   <p class="text-sm text-2 mt-3">Čeká: {{ info.waiting_text }}. Chyby za týden: {% if info.errors %}{{ info.errors|join:"; " }}{% else %}žádné{% endif %}.</p>

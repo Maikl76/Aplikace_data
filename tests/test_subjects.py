@@ -112,8 +112,8 @@ def test_karta_a_naseptavac_se_zobrazi(client, db, settings):
     client.force_login(User.objects.get(username="admin"))
     subject = Subject.objects.first()
 
-    html = client.get(f"/sportovci/{subject.pk}/").content.decode()
+    html = client.get(f"/klienti/{subject.pk}/").content.decode()
     assert "Klíčové ukazatele" in html and 'class="spark"' in html
     assert "-data-dark" in html                      # grafy i pro tmavý režim
-    assert "FTVS-0001" in client.get("/sportovci/hledat/?q=0001").content.decode()
+    assert "FTVS-0001" in client.get("/klienti/hledat/?q=0001").content.decode()
     assert client.get("/").status_code == 200

@@ -86,7 +86,7 @@ class DeviceTableAdapter(BaseAdapter):
         at = header_at(rows, device)
         if at is None:
             missing = ", ".join(f"„{c}“" for c in sorted(device.identity_columns))
-            raise ValueError(f"V souboru chybí sloupce, podle kterých se pozná sportovec "
+            raise ValueError(f"V souboru chybí sloupce, podle kterých se pozná klient "
                              f"a datum ({missing}). Je to opravdu export z „{device.name}“?")
 
         header = [_cell(c) for c in rows[at]]

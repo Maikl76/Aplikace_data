@@ -2,12 +2,12 @@
 Klíčový výsledek ve zprávě větami a víc srovnání najednou (docs/metodika.md, docs/postaveni.md).
 
 - zpráva u výsledku řekne: co číslo znamená, jak vychází proti všem zvoleným srovnáním (hodnoty
-  z článku, vlastní hodnoty laboratoře, naši sportovci) a jestli je změna skutečná;
-- o postavení rozhoduje první v pořadí: naši sportovci, pak nejkonkrétnější norma;
-- metodik může naše sportovce u výsledku vypnout; klienti bez sportu mají vlastní skupinu;
+  z článku, vlastní hodnoty laboratoře, naši klienti) a jestli je změna skutečná;
+- o postavení rozhoduje první v pořadí: naši klienti, pak nejkonkrétnější norma;
+- metodik může naše klienty u výsledku vypnout; klienti bez sportu mají vlastní skupinu;
 - lékař popis pro klienta nedostane; větu jde ve zprávě upravit;
 - shrnutí výskoku bez určené chyby měření netvrdí, že se výsledek nezměnil;
-- nová pole (naši sportovci, bez upozornění, vlastní hodnoty, rozhodnutí o nálezech) se
+- nová pole (naši klienti, bez upozornění, vlastní hodnoty, rozhodnutí o nálezech) se
   přenášejí s katalogem.
 Smyšlená data.
 """
@@ -71,12 +71,12 @@ def test_vsechna_zvolena_srovnani_vedle_sebe(lab):  # noqa: F811
     assert [c["kind"] for c in row["comparisons"]] == [results.OWN, results.NORM, results.LAB]
     assert row["own"] is not None and row["norm"].mean in (31.2, 29.0)
     own, *against = sentences.comparisons(row)
-    assert own.startswith("Mezi našimi sportovci nad běžným rozmezím (bez sportu, ženy")
+    assert own.startswith("Mezi našimi klienty nad běžným rozmezím (bez sportu, ženy")
     assert against == [
         "V běžném rozmezí pro ženy 18–30 let (28,2–34,2 cm).",
         "Podle hodnot naší laboratoře nad běžným rozmezím pro ženy 18–30 let (27,0–31,0 cm)."]
 
-    # metodik naše sportovce u výsledku vypne → zbydou normy a rozhoduje norma
+    # metodik naše klienty u výsledku vypne → zbydou normy a rozhoduje norma
     MetricDef.objects.filter(pk=lab["height"].pk).update(own_data=False)
     row = _row(session)
     assert row["own"] is None and [c["kind"] for c in row["comparisons"]] == ["norma", "laborator"]

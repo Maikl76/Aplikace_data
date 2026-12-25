@@ -2,9 +2,9 @@
 Hlídání rolí v samotné aplikaci.
 
 Administrace Djanga si oprávnění hlídá sama; obrazovky aplikace dřív
-rozhodovaly jen o tom, kdo vidí jména. Role Trenér a Sportovec mají mít
+rozhodovaly jen o tom, kdo vidí jména. Role Trenér a Klient mají mít
 vlastní omezený pohled (jen můj tým, jen moje výsledky), který ještě není
-– takový účet by viděl všechny sportovce pracoviště. Dokud pohled není,
+– takový účet by viděl všechny klienty pracoviště. Dokud pohled není,
 aplikace mu přihlášení odmítne. Výzkumník má „jen čtení“: každý pokus
 něco uložit se odmítne tady, na jednom místě, ne v každém pohledu zvlášť.
 """
@@ -44,7 +44,7 @@ NOT_READY_MESSAGE = ("Tento typ účtu zatím není v provozu. Přihlaste se ú�
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
 SECTION_RULES = [
     # genové karty (znalostní báze) vidí každý v laboratoři; klienty a jejich výsledky jen s genetikou
-    (r"^/genetika/(klienti|sportovec)/", None, "genetics"),
+    (r"^/genetika/(klienti|klient|sportovec)/", None, "genetics"),
     (r"^/objednavky/", None, "bookings"),
     # průvodce přístrojem je nastavení testů (sloupce exportu → metriky), ne import dat
     (r"^/import/pristroje/", None, "settings_tests"),
@@ -80,9 +80,9 @@ SECTION_RULES = [
     # produkty a testy: metodik testů (za který produkt odpovídá, hlídá pohled)
     (r"^/sporty/(testy|produkty)/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),
-    (r"^/sportovci/\d+/vysetreni/", None, "exams"),
-    (r"^/sportovci/\d+/dnes/", WRITE, "measure"),
-    (r"^/sportovci/", WRITE, "subjects_edit"),
+    (r"^/klienti/\d+/vysetreni/", None, "exams"),
+    (r"^/klienti/\d+/dnes/", WRITE, "measure"),
+    (r"^/klienti/", WRITE, "subjects_edit"),
     (r"^/tym/vychozi/", WRITE, "subjects_edit"),
     (r"^/mereni/\d+/doporuceni-minule/", WRITE, "reports_draft"),
     (r"^/mereni/", WRITE, "measure"),

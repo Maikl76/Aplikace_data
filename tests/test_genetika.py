@@ -63,7 +63,7 @@ def _editor(org, username="metodicka", *, domains=None):
     """
     Metodik, kterému správce určil oblasti genových karet (Kolegové → Přístup). Genové
     karty upravuje jen správce, garant své oblasti a takto určený metodik – laborant ne.
-    Má i přístup ke genetice sportovců. ``domains`` = jen tyto oblasti (jinak všechny).
+    Má i přístup ke genetice klientů. ``domains`` = jen tyto oblasti (jinak všechny).
     """
     from apps.core import access
 
@@ -382,7 +382,7 @@ def test_schvaluje_jen_garant_a_jen_bez_blokujicich_nedostatku(org):
     assert draft.status == GeneCard.Status.REVIEW
     draft.recommendations.update(basis=Recommendation.Basis.GENERAL)
     ForbiddenStatement.objects.create(card=None, text="jste univerzální typ")
-    draft.genotype_texts.filter(genotype="CT").update(client_text="Jste univerzální typ sportovce.")
+    draft.genotype_texts.filter(genotype="CT").update(client_text="Jste univerzální typ klienta.")
     assert any("nepřípustný výrok" in i.text for i in services.checklist(draft).blocking)
     draft.genotype_texts.filter(genotype="CT").update(client_text="Byl zjištěn genotyp CT.")
     assert services.checklist(draft).ok
@@ -452,15 +452,15 @@ def test_souhlas_jen_dospely_a_genotypy_sifrovane(org, settings):
         services.grant_consent(minor, by=lab)
     with pytest.raises(ValueError, match="věk"):
         services.grant_consent(unknown, by=lab)
-    page = lab_client.get(f"/genetika/sportovec/{minor.pk}/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{minor.pk}/").content.decode()
     assert "jen pro dospělé" in page and "Zapsat souhlas" not in page
 
     # Bez souhlasu se vzorek neuloží.
-    page = lab_client.get(f"/genetika/sportovec/{adult.pk}/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{adult.pk}/").content.decode()
     assert "Bez souhlasu aplikace nic neuloží" in page and "Mám podepsaný souhlas" in page
     with pytest.raises(ValueError, match="nemá platný souhlas"):
         services.record_sample(adult, panel, by=lab, data={}, genotypes={actn3.pk: "RX"})
-    lab_client.post(f"/genetika/sportovec/{adult.pk}/", {"akce": "souhlas"})
+    lab_client.post(f"/genetika/klient/{adult.pk}/", {"akce": "souhlas"})
     assert Consent.has(adult, Consent.Scope.GENETICS)
     sample = services.record_sample(
         adult, panel, by=lab, data={"external_reference": "L-77"},
@@ -474,24 +474,24 @@ def test_souhlas_jen_dospely_a_genotypy_sifrovane(org, settings):
     assert first.value_enc != first.value and first.raw_enc != first.raw
     second = sample.genotypes.get(variant=ace)
     assert second.value == "" and second.quality == Genotype.Quality.UNCLEAR
-    page = lab_client.get(f"/genetika/sportovec/{adult.pk}/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{adult.pk}/").content.decode()
     assert "CT (RX)" in page and "XY – nejasný zápis" in page and "Patří tenhle výsledek" in page
 
-    lab_client.post(f"/genetika/sportovec/{adult.pk}/", {"akce": "potvrdit", "vzorek": sample.pk})
+    lab_client.post(f"/genetika/klient/{adult.pk}/", {"akce": "potvrdit", "vzorek": sample.pk})
     sample.refresh_from_db()
     assert sample.status == GeneticSample.Status.VERIFIED and sample.verified_by == lab
-    detail = lab_client.get(f"/sportovci/{adult.pk}/").content.decode()
+    detail = lab_client.get(f"/klienti/{adult.pk}/").content.decode()
     assert "Genetika" in detail and "ověřeno" in detail
 
     # Vypnutá varianta zmizí z výpisu, genotyp zůstane uložený.
     ace.is_active = False
     ace.save()
-    page = lab_client.get(f"/genetika/sportovec/{adult.pk}/?krok=vysledek").content.decode()
+    page = lab_client.get(f"/genetika/klient/{adult.pk}/?krok=vysledek").content.decode()
     assert "ACTN3" in page and ">ACE<" not in page and Genotype.objects.filter(variant=ace).exists()
     assert 'data-vypnuty="ACE"' in lab_client.get("/genetika/geny/").content.decode()
 
     # Odvolání souhlasu (tady laboratoří) smaže genotypy, vzorek zůstane jako záznam.
-    lab_client.post(f"/genetika/sportovec/{adult.pk}/", {"akce": "odvolat"})
+    lab_client.post(f"/genetika/klient/{adult.pk}/", {"akce": "odvolat"})
     assert not Genotype.objects.filter(sample__subject=adult).exists()
     sample.refresh_from_db()
     assert sample.status == GeneticSample.Status.WITHDRAWN
@@ -500,7 +500,7 @@ def test_souhlas_jen_dospely_a_genotypy_sifrovane(org, settings):
     # Bez klíče se genotypy nezadávají; zkušební provoz (DEMO_MODE) nic neblokuje.
     services.grant_consent(adult, by=lab)
     settings.GENETICS_ENCRYPTION_KEY = ""
-    page = lab_client.get(f"/genetika/sportovec/{adult.pk}/").content.decode()
+    page = lab_client.get(f"/genetika/klient/{adult.pk}/").content.decode()
     assert "Chybí šifrovací klíč genetiky" in page and "data-ulozit" not in page
     settings.GENETICS_ENCRYPTION_KEY = Fernet.generate_key().decode()
     settings.DEMO_MODE = True
@@ -521,7 +521,7 @@ def test_sportovec_dava_souhlas_v_portalu_trener_a_vyzkumnik_genetiku_nevidi(org
     assert "Udělit souhlas s genetickými daty" in page and "trenér ho nevidí nikdy" in page
     athlete_client.post(f"/muj/{adult.pk}/souhlasy/", {"akce": "genetika_udelit"})
     consent = adult.consents.get(scope=Consent.Scope.GENETICS)
-    assert consent.is_valid and "účtu sportovce" in consent.note
+    assert consent.is_valid and "účtu klienta" in consent.note
     sample = services.record_sample(adult, panel, by=lab, data={},
                                     genotypes={actn3.pk: "CC", ace.pk: "ID"})
     assert sample.genotypes.count() == 2
@@ -534,13 +534,13 @@ def test_sportovec_dava_souhlas_v_portalu_trener_a_vyzkumnik_genetiku_nevidi(org
     assert athlete_client.get("/genetika/").url == "/muj/"
     coach, coach_client = _user(org, Role.COACH, "trener")
     assert coach_client.get("/genetika/").url == "/trener/"
-    assert coach_client.get(f"/genetika/sportovec/{adult.pk}/").url == "/trener/"
+    assert coach_client.get(f"/genetika/klient/{adult.pk}/").url == "/trener/"
     researcher, r_client = _user(org, Role.RESEARCHER, "vyzkum")
     assert r_client.get("/genetika/").url == "/genetika/geny/"
     assert r_client.get("/genetika/geny/").status_code == 200
     assert r_client.get("/genetika/klienti/").status_code == 403
-    assert r_client.get(f"/genetika/sportovec/{adult.pk}/").status_code == 403
-    detail = r_client.get(f"/sportovci/{adult.pk}/").content.decode()
+    assert r_client.get(f"/genetika/klient/{adult.pk}/").status_code == 403
+    detail = r_client.get(f"/klienti/{adult.pk}/").content.decode()
     assert "Genetika" in detail and "Otevřít" not in detail.split('id="genetika"')[1][:400]
 
     # Odvolání v portálu smaže genotypy; změna je v auditu.

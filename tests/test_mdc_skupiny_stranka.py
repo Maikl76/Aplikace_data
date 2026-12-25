@@ -276,7 +276,7 @@ def test_navrh_z_literatury_overi_cisla_a_spocita_mdc(lab, model, pubmed):  # no
     search = ThresholdSearch.objects.get()
     assert (search.status, search.found, search.candidates) == ("hotovo", 1, 1)
 
-    # modelu odešel jen popis ukazatele, testu a skupiny a abstrakty – nic o sportovcích
+    # modelu odešel jen popis ukazatele, testu a skupiny a abstrakty – nic o klientech
     sent = json.dumps([r["body"] for r in model.requests], ensure_ascii=False)
     assert "Florbal" in sent and "FTVS-0001" not in sent and lab["junior"].code not in sent
 

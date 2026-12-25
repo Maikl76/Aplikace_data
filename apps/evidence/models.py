@@ -8,7 +8,7 @@ nedostane nic, co jste neschválil.
 Do zprávy vede článek dvěma cestami (apps.rules.evidence):
 
 * přes **pravidlo** – pravidlo, ke kterému je připojený, u měření našlo nález;
-* přes **téma** – vztahuje se k ukazateli nebo testu, který se u sportovce měřil.
+* přes **téma** – vztahuje se k ukazateli nebo testu, který se u klienta měřil.
 """
 
 import uuid
@@ -91,7 +91,7 @@ class Article(TimeStampedModel):
     tags = models.JSONField("štítky", default=list, blank=True)
 
     # Témata: ke kterým ukazatelům a testům se článek vztahuje. Takový
-    # článek dostane model i bez pravidla, když se ukazatel u sportovce měřil.
+    # článek dostane model i bez pravidla, když se ukazatel u klienta měřil.
     metrics = models.ManyToManyField("catalog.MetricDef", verbose_name="ukazatele",
                                      blank=True, related_name="articles")
     protocols = models.ManyToManyField("catalog.Protocol", verbose_name="testy",
@@ -206,7 +206,7 @@ class Article(TimeStampedModel):
         return self.population_text(catalog_sports=False)
 
     def matches_population(self, subject, day=None) -> bool:
-        """Sedí studie na tohoto sportovce (věk v den ``day``)? Pokud ne, zpráva to uvede."""
+        """Sedí studie na tohoto klienta (věk v den ``day``)? Pokud ne, zpráva to uvede."""
         if self.population_sex and self.population_sex != "B":
             if subject.sex != self.population_sex:
                 return False

@@ -41,7 +41,7 @@
               {% elif o.kind == "metrics" %}
                 <fieldset class="text-sm"><legend>{{ o.label }}</legend>
                   <div class="grid sm:grid-cols-2 gap-x-3">
-                    {% for v, label in r.metric_choices %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ r.id }}-{{ o.key }}" value="{{ v }}"{% if v in value %} checked{% endif %}{% if not editable %} disabled{% endif %}>{{ label }}</label>{% empty %}<span class="text-muted">Ukazatele se nabídnou u konkrétní zprávy (podle měření sportovce); v šabloně se vezmou klíčové.</span>{% endfor %}
+                    {% for v, label in r.metric_choices %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ r.id }}-{{ o.key }}" value="{{ v }}"{% if v in value %} checked{% endif %}{% if not editable %} disabled{% endif %}>{{ label }}</label>{% empty %}<span class="text-muted">Ukazatele se nabídnou u konkrétní zprávy (podle měření klienta); v šabloně se vezmou klíčové.</span>{% endfor %}
                   </div></fieldset>
               {% elif o.kind == "text" %}
                 <label class="text-sm block">{{ o.label }}<input name="{{ r.id }}-{{ o.key }}" value="{{ value }}" maxlength="200" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>

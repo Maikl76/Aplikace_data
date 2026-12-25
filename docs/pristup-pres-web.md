@@ -26,7 +26,7 @@ poběží a odkud bude dostupná.
 | **A. Fakultní server a VPN UK** (cíl) | VM od IT v síti fakulty, adresa typu `diagnostika.ftvs.cuni.cz`, certifikát od IT. V budově přístup rovnou, z domova přes VPN univerzity. | všichni zaměstnanci | nic v aplikaci; balíček v `deploy/` a `docs/offline-server.md` už existují; IT: VM, adresa, certifikát, porty 443, SSH |
 | **B. Laboratorní počítač jako server** (mezikrok) | Jediná instance na jednom PC v síťovém režimu (`spustit-sit.bat`), ostatní PC a tablety v prohlížeči. Jediná databáze v laboratoři. | laboratoř, pracovny jen ve stejné síti | stabilnější spuštění jako služba Windows místo vývojového serveru, PC stále zapnuté |
 | **C. Instance s daty přímo na internetu** | Bez VPN. Technicky možné (HTTPS, zámek po neúspěšných přihlášeních). | kdokoli s účtem | dvoufaktorové přihlášení (zatím není), omezení na adresy fakulty na firewallu, souhlas fakulty a pověřence |
-| **D. Oddělit znalostní a provozní část** | Veřejná instance (PythonAnywhere) jen se znalostmi: články, karty, normy, pravidla, texty. Žádní sportovci. Server si znalosti stahuje. | metodici bez VPN, externisté | přenos nastavení mezi instancemi (dávka 14), pravidlo „znalosti se upravují jen na jednom místě“ |
+| **D. Oddělit znalostní a provozní část** | Veřejná instance (PythonAnywhere) jen se znalostmi: články, karty, normy, pravidla, texty. Žádní klienti. Server si znalosti stahuje. | metodici bez VPN, externisté | přenos nastavení mezi instancemi (dávka 14), pravidlo „znalosti se upravují jen na jednom místě“ |
 
 ## Doporučení
 
@@ -40,7 +40,7 @@ verze (SSH přes VPN, nebo tlačítko v Provozu, které by na serveru
 stáhlo vydanou verzi a restartovalo – zvážit až na fakultním serveru se
 zálohou před každou aktualizací), obnova ze zálohy a změna klíčů v `.env`.
 
-Data sportovců (zdravotní a genetické údaje) zůstávají na fakultě.
+Data klientů (zdravotní a genetické údaje) zůstávají na fakultě.
 Veřejná instance nikdy nenese skutečná data.
 
 ## Otázky k rozhodnutí

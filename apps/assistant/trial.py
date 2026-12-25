@@ -4,7 +4,7 @@ Zkouška hledání v nápovědě na sadách zkušebních otázek (apps.assistant
 ``measure`` řekne, u kolika otázek je správná pasáž první, do tří a kde se nenašlo nic –
 buď jen hledáním podle slov (tak odpovídá asistentka bez jazykového modelu), nebo i
 s výběrem časté otázky modelem (tak vznikají pasáže pro odpověď, když model běží).
-Nic se přitom neukládá a o sportovcích se nic nikam neposílá: model dostane jen zkušební
+Nic se přitom neukládá a o klientech se nic nikam neposílá: model dostane jen zkušební
 otázku a znění častých otázek z nápovědy.
 """
 

@@ -176,7 +176,7 @@ class Text(tuple):
 
 def metric_texts(metrics, audience, adjustments=None) -> list[Text]:
     """
-    Co ukazatele znamenají – pro sportovce, nebo pro trenéra (lékař nedostane nic),
+    Co ukazatele znamenají – pro klienta, nebo pro trenéra (lékař nedostane nic),
     v pořadí ukazatelů a s vlastním zněním této zprávy.
     """
     from .models import Audience
@@ -257,7 +257,7 @@ def findings_and_citations(report, findings=None) -> tuple[list, list]:
 
     session = report.session
     raw = list(session.findings.select_related("rule")) if findings is None else findings
-    # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+    # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
     raw = souvislosti.visible(raw, report.subject, report.audience)
     shown = apply_findings(raw, report.adjustments)
     return shown, evidence.report_citations(session, shown, frozen=report.literature)

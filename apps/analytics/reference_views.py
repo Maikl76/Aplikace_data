@@ -9,7 +9,7 @@ Nastavení → Interní reference.
   – stejně jako u MDC a norem. *Náhled* spočítá skupiny s pravidly z formuláře
   bez uložení; *Vrátit na obecná pravidla* vlastní pravidla sportu smaže.
 - **Skupiny a jejich pásma** jen pro sporty z rozsahu účtu; u skupin pod
-  minimem jen počet sportovců – z P25, mediánu a P75 malé skupiny by šly
+  minimem jen počet klientů – z P25, mediánu a P75 malé skupiny by šly
   dopočítat hodnoty jednotlivců.
 
 Pro koho se pracuje, vybírá „Pro koho“ jako u MDC a norem: metodik s výběrem

@@ -6,7 +6,7 @@ Stránka výsledku (apps/catalog/result_views.py) se ptá:
 1. **Co to číslo znamená?** – věta pro klienta; když chybí, nabídne se návrh z katalogu nebo
    z článku;
 2. **Je to hodně, nebo málo?** – s kým výsledek srovnat, i víc najednou: hodnoty z článků,
-   vlastní hodnoty laboratoře, naši sportovci. Co je zaškrtnuté, to platí;
+   vlastní hodnoty laboratoře, naši klienti. Co je zaškrtnuté, to platí;
 3. **Je změna skutečná?** – jedna chyba měření: z článku, z našich měření, nebo zapsaná;
 4. **Kdy má zpráva upozornit a co doporučit?** – věta „Když je … menší než …“, i víc upozornění,
    nebo vědomě bez upozornění.
@@ -141,7 +141,7 @@ def _norm_choice(norm, metric, user) -> Choice:
 
 
 def compare_state(metric, user) -> Compare:
-    """Co jde vybrat: hodnoty z článků, vlastní hodnoty laboratoře, naši sportovci."""
+    """Co jde vybrat: hodnoty z článků, vlastní hodnoty laboratoře, naši klienti."""
     unit = _unit(metric)
     rows = [n for n in Norm.objects.filter(
         _shared(user), metric=metric, status__in=[Norm.Status.ACTIVE, Norm.Status.PROPOSED])
@@ -164,7 +164,7 @@ def compare_state(metric, user) -> Compare:
 
 
 def own_state(metric, user) -> dict:
-    """„Naši sportovci“: zapnuto? kolik lidí zatím je (jen v laboratoři – zvenku se nečte)."""
+    """„Naši klienti“: zapnuto? kolik lidí zatím je (jen v laboratoři – zvenku se nečte)."""
     from apps.analytics.reference import ReferenceIndex
     from apps.core import entrance
 
@@ -293,7 +293,7 @@ def own_estimate(metric, user) -> dict | None:
     d = metric.decimals + 1
     return {"ok": True, "value": round(result["mdc90"], d), "te": round(result["te"], d),
             "people": result["n_subjects"], "warnings": result["warnings"],
-            "source": reliability.source_text(result, level=90, group="všichni sportovci",
+            "source": reliability.source_text(result, level=90, group="všichni klienti",
                                               date_from=start, date_to=today, metric=metric)}
 
 

@@ -7,7 +7,7 @@ Kolegové: smazání účtu a změna vlastního hesla.
   odvolá sdílení; zůstane jen jméno, aby historie řekla, kdo co udělal.
 - Vlastní účet ani superuživatele smazat nejde; kdo není správce, nesmaže nic.
 - Můj účet: změna hesla se starým heslem; tohle přihlášení zůstane, ostatní se
-  odhlásí; sportovec a trenér mají Účet v portálu.
+  odhlásí; klient a trenér mají Účet v portálu.
 """
 
 from datetime import date

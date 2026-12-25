@@ -77,7 +77,7 @@ def import_upload(request):
         ready.append(batch)
 
     # Nahráno z testovacího dne nebo z Týmového testování: náhled předvybere
-    # jeho sportovce a po uložení se aplikace vrátí tam, odkud se nahrávalo.
+    # jeho klienta a po uložení se aplikace vrátí tam, odkud se nahrávalo.
     if ready and (target := upload_target(request)):
         for batch in ready:
             batch.summary = {**(batch.summary or {}), "cil": target}
@@ -93,7 +93,7 @@ def import_upload(request):
 
 def upload_target(request) -> dict:
     """
-    Odkud se export nahrál: z testovacího dne (jeden sportovec), nebo
+    Odkud se export nahrál: z testovacího dne (jeden klient), nebo
     z Týmového testování (skupina v jeden den). Drží se v souhrnu náhledu
     jako ``cil``: koho nabídnout první, kam zapsat řádky bez data a kam se
     po uložení vrátit.
@@ -172,7 +172,7 @@ def import_detail(request, pk):
     staged = batch.staged.select_related("metric", "protocol")
     summary = batch.summary or {}
 
-    # Nový sportovec při prvním importu není problém, je to očekávaný stav.
+    # Nový klient při prvním importu není problém, je to očekávaný stav.
     # Kdyby se míchal mezi skutečné problémy, utopil by je – u prvního
     # importu je tak označený každý řádek.
     # Test, který už v aplikaci je, taky není problém – při uložení se jen
@@ -215,7 +215,7 @@ def import_detail(request, pk):
         "summary": summary,
         "cil": cil, "cil_den": cil_den, "cil_jine": cil_jine, "cil_sportovec": cil_sportovec,
         "dlazdice": [
-            ("sportovců", summary.get("sportovcu")),
+            ("klientů", summary.get("sportovcu")),
             ("nepoznaných automaticky", summary.get("novych_sportovcu")),
             ("testů", summary.get("testu")),
             ("hodnot", summary.get("hodnot")),
@@ -241,12 +241,12 @@ def import_commit(request, pk):
         return redirect("import_detail", pk=pk)
 
     default_date = request.POST.get("default_date") or None
-    # Ruční přiřazení sportovců z náhledu (pole „prirazeni_<klíč>“).
+    # Ruční přiřazení klientů z náhledu (pole „prirazeni_<klíč>“).
     assignments = {name.removeprefix("prirazeni_"): value or None
                    for name, value in request.POST.items() if name.startswith("prirazeni_")}
     if assignments and batch.status == ImportBatch.Status.PARSED:
         services.apply_assignments(batch, assignments, request.user)
-    # Nahráno od jednoho sportovce a chceme jen jeho: ostatní ze souboru se přeskočí.
+    # Nahráno od jednoho klienta a chceme jen jeho: ostatní ze souboru se přeskočí.
     target = (batch.summary or {}).get("cil") or {}
     if request.POST.get("jen_cil") and target.get("subject") \
             and batch.status == ImportBatch.Status.PARSED:
@@ -266,7 +266,7 @@ def import_commit(request, pk):
 
     record(request, AuditLog.Action.CREATE, batch, **result)
     text = (f"Uloženo {result['hodnoty']} hodnot, {result.get('testy', 0)} testů, "
-            f"{result['session']} nových testovacích dnů, {result['sportovci']} nových sportovců.")
+            f"{result['session']} nových testovacích dnů, {result['sportovci']} nových klientů.")
     if result.get("aktualizovano"):
         text += f" Aktualizováno {result['aktualizovano']} hodnot, které VALD přepočítal."
     if result.get("koncepty"):
@@ -274,14 +274,14 @@ def import_commit(request, pk):
     if n := result.get("preskoceni_sportovci"):
         from apps.reports.narrative import plural
 
-        text += (f" {n} {plural(n, 'sportovec ze souboru přeskočen', 'sportovci ze souboru přeskočeni', 'sportovců ze souboru přeskočeno')}"
+        text += (f" {n} {plural(n, 'klient ze souboru přeskočen', 'klienti ze souboru přeskočeni', 'klientů ze souboru přeskočeno')}"
                  " – jejich hodnoty se neuložily.")
     messages.success(request, text)
     if result.get("jmena_neulozena"):
         messages.warning(request, (
-            f"Jména {result['jmena_neulozena']} nových sportovců se neuložila – chybí "
+            f"Jména {result['jmena_neulozena']} nových klientů se neuložila – chybí "
             f"šifrovací klíč. Spusťte aplikaci přes spustit.bat, klíč se doplní sám; "
-            f"jména pak doplníte v administraci (Identity sportovců)."))
+            f"jména pak doplníte v administraci (Identity klientů)."))
     return redirect(_back_url(request, batch))
 
 

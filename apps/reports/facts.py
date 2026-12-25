@@ -6,7 +6,7 @@ výtah. Všechno v něm je spočítané pravidly a analytikou a **zaokrouhlené
 přesně tak, jak se to smí objevit v textu**. Kontrola čísel pak porovnává
 text proti tomuhle výtahu; model tedy nemůže napsat číslo, které tu není.
 
-Sportovec vystupuje pod pseudonymním kódem. Jméno model nikdy nedostane.
+Klient vystupuje pod pseudonymním kódem. Jméno model nikdy nedostane.
 """
 
 from apps.analytics import queries
@@ -40,7 +40,7 @@ def build(session, findings, citations, *, audience=None, composition=None,
     facts = {
         "ctenar": Audience(audience or Audience.COACH).label.lower(),
         "kontext": _context(session),
-        "sportovec": {
+        "klient": {
             "kod": subject.code,
             "sport": str(subject.sport) if subject.sport_id else "neuvedeno",
             "pohlavi": subject.get_sex_display().lower(),
@@ -213,7 +213,7 @@ def _trends(session) -> list[dict]:
 
 
 def _conditions(session) -> dict:
-    """Prostředí a stav sportovce – jen to, co je vyplněné."""
+    """Prostředí a stav klienta – jen to, co je vyplněné."""
     out = {}
     if session.temperature_c is not None:
         out["teplota_c"] = round(session.temperature_c, 1)
@@ -247,8 +247,8 @@ PLAIN_CHANGE = "jen změna, bez posouzení (laboratoř chybu měření nepouží
 def _assessment(metric, delta: float, mdc=UNSET, swc=None) -> str:
     """
     Slovní posouzení změny proti MDC – stejná slova pro minule, sezónu i období.
-    ``mdc`` = hodnota pro sportovce (skupina); bez ní obecná hodnota ukazatele.
-    ``swc`` (pro sportovce) doplní u skutečné změny praktickou významnost.
+    ``mdc`` = hodnota pro klienta (skupina); bez ní obecná hodnota ukazatele.
+    ``swc`` (pro klienta) doplní u skutečné změny praktickou významnost.
     """
     if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje)
         return PLAIN_CHANGE
@@ -280,7 +280,7 @@ def _series_of_day(session) -> dict:
 def _long_term(metric, points, value, subject, mdc=UNSET, swc=None) -> dict:
     """
     Proti výchozímu měření, od začátku sezóny, osobní maximum a vývoj za 12 měsíců
-    – do položky klíčové metriky. ``mdc`` = hodnota pro sportovce (skupina).
+    – do položky klíčové metriky. ``mdc`` = hodnota pro klienta (skupina).
     """
     from apps.analytics.compare import compare
 
@@ -324,7 +324,7 @@ def _long_term(metric, points, value, subject, mdc=UNSET, swc=None) -> dict:
 
 
 def _goals(session) -> list[dict]:
-    """Cíle sportovce k datu měření: cíl, aktuální hodnota, kolik zbývá a posouzení proti MDC."""
+    """Cíle klienta k datu měření: cíl, aktuální hodnota, kolik zbývá a posouzení proti MDC."""
     from apps.subjects import goals as goals_module
 
     out = []
@@ -381,7 +381,7 @@ def _key_metrics(session) -> list[dict]:
             item["zmena_posouzeni"] = _assessment(metric, delta, mdc, swc)
             if mdc is not None:
                 item["mdc"] = round(mdc.value, d)
-                if not mdc.is_general:          # MDC pro skupinu, do které sportovec patří
+                if not mdc.is_general:          # MDC pro skupinu, do které klient patří
                     item["mdc_plati_pro"] = mdc.scope
             if swc is not None:                 # nejmenší prakticky významná změna
                 item["swc"] = round(swc.value, d + 1)
@@ -418,7 +418,7 @@ def _key_metrics(session) -> list[dict]:
                 if norms.own is not None and metric.own_data is not False else None)
         if band is not None:
             item["vuci_vlastnim_datum"] = (f"{band.position(entry['value'])['text']} "
-                                           "skupiny sportovců pracoviště")
+                                           "skupiny klientů pracoviště")
             item["vlastni_data_pasmo"] = f"P25–P75 {band.range_txt} {metric.unit}".strip()
             item["vlastni_data_skupina"] = f"{band.group_text}, n = {band.n}"
             item["postaveni_podle"] = "vlastní data"

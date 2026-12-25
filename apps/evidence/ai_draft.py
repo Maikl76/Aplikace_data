@@ -39,11 +39,11 @@ MAX_PDF_MB = 30
 PROMPT = """Jsi kurátor knihovny vědeckých článků laboratoře funkční diagnostiky \
 na fakultě tělesné výchovy a sportu. Z textu článku připravíš NÁVRH podkladu, \
 který kurátor zkontroluje. Podklad pak dostává jazykový model, který píše \
-zprávy z testování sportovců a smí se o článek opřít jen přes tento podklad.
+zprávy z testování klientů a smí se o článek opřít jen přes tento podklad.
 
 Odpověz POUZE jedním objektem JSON, bez dalšího textu, s klíči:
 - "hlavni_zjisteni": 1–3 věty česky – co studie zjistila a co to znamená pro \
-testování nebo trénink sportovců. Konkrétně a prakticky; uveď klíčová čísla \
+testování nebo trénink klientů. Konkrétně a prakticky; uveď klíčová čísla \
 (korelace, rozdíly, procenta).
 - "omezeni": 1–3 věty česky – omezení, na která upozorňují autoři, a zjevná \
 omezení designu (velikost vzorku, populace, korelační design, způsob měření).
@@ -75,7 +75,7 @@ Každý je objekt s klíči "druh" ("naroky" – schopnost souvisí s výkonem v
 nebo ji lepší sportovci mají vyšší; "trenink" – určitý trénink schopnost zlepšil), \
 "schopnost" (česky, např. „výbušná síla dolních končetin“), "zjisteni" (česky \
 1–2 věty s čísly ze studie a s tím, kdo ve studii byl), "pro_klienta" (česky \
-jedna věta pro sportovce nebo trenéra, bez čísel a bez dávkování) a "citace" \
+jedna věta pro klienta nebo trenéra, bez čísel a bez dávkování) a "citace" \
 (věta z textu článku doslova, která poznatek dokládá). Úvod, hypotézy ani obecná \
 tvrzení nestačí; když takový poznatek v článku není, je seznam prázdný.
 - "spolehlivost": seznam (nejvýš 6) čísel spolehlivosti měření, která článek uvádí. \
@@ -1038,7 +1038,7 @@ TOPICS_PROMPT = """Jsi kurátor knihovny vědeckých článků laboratoře funk�
 na fakultě tělesné výchovy a sportu. Podle článku vybereš, u kterých ukazatelů, testů \
 a pravidel laboratoře se má článek použít, a najdeš veličiny ze studie, které \
 v katalogu laboratoře chybějí. Jazykový model, který píše zprávy z testování \
-sportovců, pak článek dostane u sportovce, kterému se vybraný ukazatel nebo test měřil, \
+klientů, pak článek dostane u klienta, kterému se vybraný ukazatel nebo test měřil, \
 a cituje ho, když vybrané pravidlo najde nález. Kurátor tvůj výběr zkontroluje.
 
 Dostaneš shrnutí článku, seznam MĚŘENO V ČLÁNKU (veličiny, které studie měřila) \

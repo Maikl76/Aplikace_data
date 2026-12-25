@@ -1,9 +1,9 @@
 """
-Na které sportovce má účet nárok.
+Na které klienty má účet nárok.
 
 Laboratoř (správce, laborant) a výzkumník vidí celé pracoviště, výzkumník
-jen pod kódy. Sportovec vidí sebe a děti, které zastupuje; trenér jen
-sportovce s aktivním sdílením. Všechno ostatní je pro ně neviditelné –
+jen pod kódy. Klient vidí sebe a děti, které zastupuje; trenér jen
+klienty s aktivním sdílením. Všechno ostatní je pro ně neviditelné –
 ne „jen pod kódem“, ale vůbec. Tahle pravidla jsou na jednom místě
 a používá je scoping dotazů, dešifrování jmen i portál.
 """
@@ -14,7 +14,7 @@ PORTAL_ROLES = (Role.ATHLETE, Role.COACH)
 
 
 def subject_ids_for(user) -> set[int] | None:
-    """Kódy sportovců, které účet smí vidět; None = bez omezení (laboratoř)."""
+    """Kódy klientů, které účet smí vidět; None = bez omezení (laboratoř)."""
     role = getattr(user, "role", "")
     if getattr(user, "is_superuser", False) or role not in PORTAL_ROLES:
         return None
@@ -30,7 +30,7 @@ def subject_ids_for(user) -> set[int] | None:
 
 
 def subjects_for(user):
-    """Queryset sportovců pro portál sportovce a trenéra."""
+    """Queryset klientů pro portál klienta a trenéra."""
     from .models import Subject
 
     ids = subject_ids_for(user)
@@ -39,7 +39,7 @@ def subjects_for(user):
 
 
 def may_see_name(user, subject) -> bool:
-    """Jméno vidí laboratoř, sportovec u sebe a dětí, trenér u sdílených."""
+    """Jméno vidí laboratoř, klient u sebe a dětí, trenér u sdílených."""
     if getattr(user, "sees_identity", False) or getattr(user, "is_superuser", False):
         return True
     ids = subject_ids_for(user)

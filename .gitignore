@@ -28,7 +28,7 @@ ftvs-kopie-*.zip
 ftvs-verze-*.zip
 /media-pred-kopii/
 
-# data – reálná data sportovců nikdy nepatří do repozitáře
+# data – reálná data klientů nikdy nepatří do repozitáře
 /data/
 *.xlsx
 !legacy/**/*.xlsx

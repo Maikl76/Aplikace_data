@@ -216,8 +216,8 @@ def test_geneticky_kontext_ve_zprave_z_mereni(laborator):
     html = report_services.render_html(testing)
     # (kapitola Postava se bez stranových rozdílů do zprávy nedává, proto číslo 6)
     assert "6. Souvislost s genetickým vyšetřením" in html and "ACTN3 CT (RX) (výkon a trénink)" in html
-    # zpráva pro sportovce ho oslovuje přímo, ne ve třetí osobě
-    assert "Máte vydanou zprávu z genetického vyšetření" in html and "Sportovec má vydanou" not in html
+    # zpráva pro klienta ho oslovuje přímo, ne ve třetí osobě
+    assert "Máte vydanou zprávu z genetického vyšetření" in html and "Klient má vydanou" not in html
     page = L["client"].get(f"/zpravy/{testing.pk}/").content.decode()
     assert "Souvislost s genetickým vyšetřením" in page and genetic.report_number in page
     # Trenér ani lékař (bez vlastní genetické zprávy) genetický kontext nedostanou.

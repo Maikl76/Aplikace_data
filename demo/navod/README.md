@@ -42,7 +42,7 @@ a značkou – upravte kapitolu.
   "role": {"laborantka": "Laborant"},
   "kroky": [{
     "id": "zprava", "nazev": "…", "jako": "laborantka",
-    "url": "/genetika/sportovec/{klient_zprava}/",
+    "url": "/genetika/klient/{klient_zprava}/",
     "text": ["odstavec", "…"],
     "znacky": [{"prvek": "[data-ukazka]", "popis": "co to je"}],
     "vyrez": [{"prvek": "h1"}],

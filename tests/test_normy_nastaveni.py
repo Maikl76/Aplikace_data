@@ -1,6 +1,6 @@
 """
 Normy v aplikaci (Metodika testování → Další nastavení → Normy) – přehled, formulář normy
-v pěti částech (ukazatel, pro koho platí, hodnoty, zdroj, poznámka), náhled kolika sportovcům
+v pěti částech (ukazatel, pro koho platí, hodnoty, zdroj, poznámka), náhled kolika klientům
 sedí, nahrazení a vyřazení; neúplná norma je v přehledu označená.
 """
 

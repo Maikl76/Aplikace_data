@@ -2,7 +2,7 @@
 Dva vchody jednoho serveru (apps/core/entrance.py, docs/server.md).
 
 Vnitřní vchod (laboratoř) je celá aplikace. Vnější vchod (internet) obslouží jen přihlášení
-a nastavení – Metodiku testování, genové karty, články – a k datům sportovců se nedostane:
+a nastavení – Metodiku testování, genové karty, články – a k datům klientů se nedostane:
 ani adresou, ani dotazem do databáze, a to s žádným účtem včetně správce.
 """
 
@@ -106,17 +106,17 @@ def test_adresy_nastaveni_vnejsi_vchod_pousti(path):
 
 
 @pytest.mark.parametrize("path", [
-    "/sportovci/", "/sportovci/1/", "/mereni/", "/mereni/novy/", "/testovani/", "/tym/",
+    "/klienti/", "/klienti/1/", "/mereni/", "/mereni/novy/", "/testovani/", "/tym/",
     "/zpravy/", "/zpravy/3/", "/import/", "/import/pristroje/1/", "/objednavky/",
     "/objednavka/", "/kolegove/", "/kolegove/2/pristup/", "/admin/", "/admin/login/",
     "/muj/", "/trener/", "/d/abc/", "/asistentka/panel/", "/pripominky/",
     "/ucet/pozvanka/abc/", "/ucet/odkaz/", "/ucet/nastavit-heslo/abc/",
-    # uvnitř nastavení: části počítané z dat sportovců nebo správa serveru
+    # uvnitř nastavení: části počítané z dat klientů nebo správa serveru
     "/nastaveni/provoz/", "/nastaveni/prenos/", "/nastaveni/prenos/3/", "/nastaveni/pracoviste/",
     "/nastaveni/mdc/5/z-dat/", "/nastaveni/pravidla/zkouska/", "/nastaveni/pravidla/12/zkouska/",
     "/nastaveni/reference/", "/nastaveni/sablony-zprav/testovani/sportovec/vse/nahled/",
-    "/sporty/testy/z-exportu/", "/sporty/4/smazat/", "/genetika/sportovec/1/",
-    "/genetika/sportovec/1/zprava/", "/genetika/vyzkum/export/", "/neznama-adresa/",
+    "/sporty/testy/z-exportu/", "/sporty/4/smazat/", "/genetika/klient/1/",
+    "/genetika/klient/1/zprava/", "/genetika/vyzkum/export/", "/neznama-adresa/",
 ])
 def test_vse_ostatni_je_jen_pro_laborator(path):
     assert not entrance.path_allowed(path)
@@ -269,7 +269,7 @@ def test_prikazy_spravy_strazce_nemaji(monkeypatch):
 
 # --- stránky --------------------------------------------------------------------------------
 
-LAB_PAGES = ["/sportovci/", "/mereni/", "/zpravy/", "/testovani/", "/tym/", "/import/",
+LAB_PAGES = ["/klienti/", "/mereni/", "/zpravy/", "/testovani/", "/tym/", "/import/",
              "/objednavky/", "/kolegove/", "/admin/", "/nastaveni/provoz/", "/nastaveni/prenos/",
              "/nastaveni/reference/", "/nastaveni/pravidla/zkouska/", "/genetika/vyzkum/export/",
              "/asistentka/panel/"]
@@ -278,8 +278,8 @@ LAB_PAGES = ["/sportovci/", "/mereni/", "/zpravy/", "/testovani/", "/tym/", "/im
 def test_vnejsi_vchod_odmitne_data_i_spravci(lab, settings):
     with outer(settings):
         client = _client(lab["admin"])
-        for url in LAB_PAGES + [f"/sportovci/{lab['subject'].pk}/",
-                                f"/genetika/sportovec/{lab['subject'].pk}/"]:
+        for url in LAB_PAGES + [f"/klienti/{lab['subject'].pk}/",
+                                f"/genetika/klient/{lab['subject'].pk}/"]:
             response = client.get(url)
             assert response.status_code == 403, url
             assert "data-jen-v-laboratori" in response.content.decode(), url
@@ -289,7 +289,7 @@ def test_vnejsi_vchod_odmitne_data_i_spravci(lab, settings):
 def test_vnejsi_vchod_odmitne_i_neprihlaseneho_a_zapis(lab, settings):
     with outer(settings):
         anonymous = Client()
-        for url in ("/sportovci/", "/admin/login/", "/objednavka/", "/ucet/odkaz/", "/muj/"):
+        for url in ("/klienti/", "/admin/login/", "/objednavka/", "/ucet/odkaz/", "/muj/"):
             response = anonymous.get(url)
             assert response.status_code == 403, url
             assert "Přihlásit se k nastavení" in response.content.decode()
@@ -297,7 +297,7 @@ def test_vnejsi_vchod_odmitne_i_neprihlaseneho_a_zapis(lab, settings):
         assert client.post("/kolegove/", {"akce": "novy"}).status_code == 403
         assert client.post("/mereni/novy/", {}).status_code == 403
         # dotaz z HTMX dostane krátkou hlášku, ne celou stránku
-        response = client.get("/sportovci/hledat/?q=a", headers={"HX-Request": "true"})
+        response = client.get("/klienti/hledat/?q=a", headers={"HX-Request": "true"})
         assert response.status_code == 403 and "jen z počítačů v laboratoři" in response.content.decode()
     assert User.objects.count() == 2
 
@@ -315,7 +315,7 @@ def test_rozhoduje_adresa_podle_ktere_se_vybira_stranka(lab, settings):
 
 def test_uvnitr_se_nic_nemeni(lab, client):
     client.force_login(lab["admin"])
-    for url in ("/", "/sportovci/", "/kolegove/", "/nastaveni/provoz/", "/nastaveni/reference/"):
+    for url in ("/", "/klienti/", "/kolegove/", "/nastaveni/provoz/", "/nastaveni/reference/"):
         assert client.get(url).status_code == 200, url
     html = client.get("/nastaveni/").content.decode()
     assert "data-vnejsi-vchod" not in html and "Provoz a zálohy" in html
@@ -372,7 +372,7 @@ def test_vnejsi_vchod_ma_vlastni_menu_a_pruh(lab, settings):
         # dlaždice a kroky, které vedou jen do laboratoře, tu nejsou
         for label in ("Provoz a zálohy", "Přenos nastavení", "Pracoviště a kolegové", "Objednávky"):
             assert f">{label}<" not in html, label
-        assert "Hledat sportovce" not in html and "asistentka.js" not in html
+        assert "Hledat klienta" not in html and "asistentka.js" not in html
         assert 'id="vnejsi-pravidla"' in html and "vnejsi-vchod.js" in html
         tabs = client.get("/nastaveni/normy/").content.decode()
         assert "Interní reference" not in tabs.split("ml-lista", 1)[1].split("</nav>", 1)[0]

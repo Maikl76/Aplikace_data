@@ -6,12 +6,12 @@
   <div>
     <div class="eyebrow">Metodika testování</div>
     {% if not moduly.sporty %}
-    <h1 class="text-2xl font-semibold">Sporty sportovců</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl" data-bez-bateri>Sport u sportovce určuje, které normy a interní reference platí.
+    <h1 class="text-2xl font-semibold">Sporty klientů</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl" data-bez-bateri>Sport u klienta určuje, které normy a interní reference platí.
       Baterie testů pracoviště nepoužívá (Nastavení → Pracoviště a týmy → Co aplikace ukazuje) – testuje se podle produktů nebo vlastní sady testů.</p>
     {% else %}
     <h1 class="text-2xl font-semibold">Zaměření a baterie testů</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Zaměření sportovce je <strong>sport</strong>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Zaměření klienta je <strong>sport</strong>
       (florbal, tenis), nebo <strong>jiné zaměření</strong> bez sportu – třeba kondice a zdraví
       pro rekreanty. Baterie určuje, které testy se podle zaměření (a kategorie) předvyplní při
       novém testovacím dni. Úpravy nemění nic z toho, co už je naměřené.</p>
@@ -44,19 +44,19 @@
       <div class="flex items-baseline justify-between gap-3 mb-1">
         <h3 class="text-lg font-semibold">{{ sport.name }}{% if not sport.is_sport %} <span class="badge align-middle">jiné zaměření</span>{% endif %}</h3>
         <span class="flex items-baseline gap-3">
-          {% if not vnejsi_vchod %}<a class="text-sm link" href="{% url 'subject_list' %}?sport={{ sport.pk }}">{{ sport.pocet_sportovcu }} sportovců</a>{% endif %}
+          {% if not vnejsi_vchod %}<a class="text-sm link" href="{% url 'subject_list' %}?sport={{ sport.pk }}">{{ sport.pocet_sportovcu }} klientů</a>{% endif %}
           {% if may_add_sport %}<a class="text-xs text-muted hover:underline" href="{% url 'sport_delete' sport.pk %}" title="Ukáže, co se smaže, a zeptá se">smazat</a>{% endif %}
         </span>
       </div>
       <p class="text-xs text-muted mb-2">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika – odpovědnost přidělí správce v Kolegové → Přístup.{% endif %}</p>
       <form method="post" action="{% url 'sport_season' sport.pk %}" class="flex flex-wrap items-center gap-2 text-xs mb-3">
         {% csrf_token %}
-        <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění popisky (u sportovce „Sport“, nebo „Zaměření“); jiné zaměření nemá sezónu.">
+        <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění popisky (u klienta „Sport“, nebo „Zaměření“); jiné zaměření nemá sezónu.">
           <span class="text-muted">Druh</span>
           <select name="druh" class="input text-xs py-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}" {% if sport.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </label>
         {% if sport.is_sport %}
-        <label class="inline-flex items-center gap-1" title="Od tohoto měsíce se na kartě sportovce, v portálu i ve zprávě srovnává „od začátku sezóny“.">
+        <label class="inline-flex items-center gap-1" title="Od tohoto měsíce se na kartě klienta, v portálu i ve zprávě srovnává „od začátku sezóny“.">
           <span class="text-muted">Sezóna začíná</span>
           <select name="mesic" class="input text-xs py-1 w-auto">
             <option value="">v lednu (kalendářní rok)</option>
@@ -85,7 +85,7 @@
           <input name="name" placeholder="Název (nepovinné)" class="input w-48">
           <button type="submit" class="btn btn-sm">Založit</button>
         </form>
-        <p class="text-xs text-muted mt-1">Sportovec s touto kategorií dostane tuto baterii; ostatní baterii celého {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}.</p>
+        <p class="text-xs text-muted mt-1">Klient s touto kategorií dostane tuto baterii; ostatní baterii celého {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}.</p>
       </details>
       {% endif %}
     </section>

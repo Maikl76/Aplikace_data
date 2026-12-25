@@ -19,7 +19,7 @@ urlpatterns = [
     # tři místa: Klienti, Geny, Další nastavení
     path("", client_views.home, name="genetics_home"),
     path("klienti/", client_views.client_list, name="genetics_clients"),
-    path("sportovec/<int:pk>/", client_views.client_page, name="genetics_subject"),
+    path("klient/<int:pk>/", client_views.client_page, name="genetics_subject"),
     path("geny/", gene_views.gene_list, name="genetics_genes"),
     path("geny/<int:pk>/", gene_views.gene_page, name="genetics_gene"),
     path("geny/<int:pk>/stav/", gene_views.gene_switch, name="genetics_gene_switch"),
@@ -52,8 +52,8 @@ urlpatterns = [
     path("karta/<int:pk>/upravit/<slug:krok>/", card_wizard.card_step, name="genetics_card_step"),
     path("karta/<int:pk>/", views.card, name="genetics_card"),
     path("karta/<int:pk>/akce/", views.card_action, name="genetics_card_action"),
-    path("sportovec/<int:pk>/dotaznik/", views.questionnaire, name="genetics_questionnaire"),
-    path("sportovec/<int:pk>/zprava/", views.report_create, name="genetics_report_create"),
+    path("klient/<int:pk>/dotaznik/", views.questionnaire, name="genetics_questionnaire"),
+    path("klient/<int:pk>/zprava/", views.report_create, name="genetics_report_create"),
     # pravidlo souvislosti s genotypem: schválení garantem dotčené oblasti
     path("pravidla/<int:pk>/", rule_genetics, name="rule_genetics"),
 ]

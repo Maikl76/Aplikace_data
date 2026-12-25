@@ -30,11 +30,11 @@
 <div class="space-y-2 mb-6">
   {% if cil.zpet %}
     <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--accent)">
-      {% if cil.run %}Nahráno k testu <strong>{{ cil.test }}</strong>{% if cil_den %} dne {{ cil_den|date:"j. n. Y" }}{% endif %}: hodnoty se zapíší do tohoto provedení, sportovec je v nabídce přiřazení první a řádky bez typu testu se berou jako tento test.
+      {% if cil.run %}Nahráno k testu <strong>{{ cil.test }}</strong>{% if cil_den %} dne {{ cil_den|date:"j. n. Y" }}{% endif %}: hodnoty se zapíší do tohoto provedení, klient je v nabídce přiřazení první a řádky bez typu testu se berou jako tento test.
         {% if cil_jine %}<br><strong>Soubor obsahuje i jiné testy:</strong> {{ cil_jine|join:", " }} – zapíší se ke svým testům téhož dne (chybějící se založí).{% endif %}
-      {% elif cil.session %}Nahráno z testovacího dne{% if cil_den %} {{ cil_den|date:"j. n. Y" }}{% endif %}: jeho sportovec je v nabídce přiřazení první.
+      {% elif cil.session %}Nahráno z testovacího dne{% if cil_den %} {{ cil_den|date:"j. n. Y" }}{% endif %}: jeho klient je v nabídce přiřazení první.
       {% else %}Nahráno z Týmového testování{% if cil.skupina %} – skupina <strong>{{ cil.skupina }}</strong>{% endif %}{% if cil_den %}, den {{ cil_den|date:"j. n. Y" }}{% endif %}:
-        sportovci skupiny jsou v nabídce přiřazení první{% if cil_den %}, řádky bez data se zapíší k tomuto dni{% endif %} a hodnoty se doplní do založených testů.{% endif %}
+        klienti skupiny jsou v nabídce přiřazení první{% if cil_den %}, řádky bez data se zapíší k tomuto dni{% endif %} a hodnoty se doplní do založených testů.{% endif %}
       Po uložení se vrátíte <a class="link" href="{{ cil.zpet }}">zpět</a>.
     </div>
   {% endif %}
@@ -65,10 +65,10 @@
 {% if summary.nestabilnich_celkem %}
   <h2 class="card-title mb-2">Nestabilní pokusy ({{ summary.nestabilnich_celkem }})</h2>
   <p class="text-sm text-2 mb-2">Pokusy téhož testu se liší víc, než je u ukazatele obvyklé
-    (mez je v katalogu u ukazatele). Pokud je sportovec ještě v laboratoři, stojí za to test zopakovat.</p>
+    (mez je v katalogu u ukazatele). Pokud je klient ještě v laboratoři, stojí za to test zopakovat.</p>
   <div class="card overflow-x-auto mb-6"><table class="table">
     <thead>
-      <tr><th>Sportovec</th><th>Datum</th><th>Ukazatel</th>
+      <tr><th>Klient</th><th>Datum</th><th>Ukazatel</th>
           <th>Pokusy</th><th class="text-right">Rozptyl (CV)</th></tr>
     </thead>
     <tbody>
@@ -86,7 +86,7 @@
 {% endif %}
 
 {% if sportovci %}
-  <h2 class="card-title mb-2" id="sportovci">Sportovci v souboru ({{ sportovci|length }})</h2>
+  <h2 class="card-title mb-2" id="sportovci">Klienti v souboru ({{ sportovci|length }})</h2>
   <div class="card overflow-x-auto mb-2"><table class="table">
     <thead>
       <tr><th>Ve zdroji</th><th>Patří k</th><th class="text-right">Testů</th></tr>
@@ -99,7 +99,7 @@
             <select name="prirazeni_{{ s.key }}" form="ulozit" class="input w-auto max-w-full"
                     aria-label="Ke komu patří {{ s.hint }}">
               {% for pk, label in s.options %}<option value="{{ pk }}" {% if s.selected == pk and not s.preskocit %}selected{% endif %}>{{ label }}</option>{% endfor %}
-              <option value="" {% if not s.selected and not s.preskocit %}selected{% endif %}>nový sportovec – založí se</option>
+              <option value="" {% if not s.selected and not s.preskocit %}selected{% endif %}>nový klient – založí se</option>
               <option value="preskocit" {% if s.preskocit %}selected{% endif %}>neimportovat – přeskočit</option>
             </select>
             {% if s.navrh %}<div class="text-xs mt-1" style="color: var(--accent-strong)">navrženo: {{ s.navrh }} – zkontrolujte</div>{% endif %}
@@ -112,16 +112,16 @@
   </table></div>
   <p class="text-xs text-muted mb-6">
     Aplikace páruje podle ID v přístroji (VALD, DEXA…), jinak podle jména a data narození.
-    Když je sportovec v přístroji zapsaný jinak (překlep, jiné pořadí jmen), vyberte ho ručně –
+    Když je klient v přístroji zapsaný jinak (překlep, jiné pořadí jmen), vyberte ho ručně –
     nabízejí se ti, kdo mají ve dnech ze souboru naplánované testování. Po uložení si aplikace
     ID z přístroje zapamatuje a příště ho pozná sama.
-    {% if ma_klic %}Noví sportovci dostanou kód a jméno se uloží do šifrované identity.
-    {% else %}Noví sportovci dostanou kód. <strong>Jména se neuloží</strong> – chybí šifrovací
+    {% if ma_klic %}Noví klienti dostanou kód a jméno se uloží do šifrované identity.
+    {% else %}Noví klienti dostanou kód. <strong>Jména se neuloží</strong> – chybí šifrovací
       klíč; spusťte <code>spustit.bat</code>, který ho doplní.{% endif %}
   </p>
 {% elif summary.novych_sportovcu %}
   <div class="card px-4 py-3 mb-6 text-sm border-l-4" style="border-left-color: var(--accent)">
-    {{ summary.novych_sportovcu }} sportovců v souboru zatím v databázi není —
+    {{ summary.novych_sportovcu }} klientů v souboru zatím v databázi není —
     při uložení se založí s pseudonymním kódem.
   </div>
 {% endif %}
@@ -131,7 +131,7 @@
   <div class="card overflow-x-auto mb-6"><table class="table">
     <thead>
       <tr>
-        <th>Řádek</th><th>Sportovec</th><th>Ukazatel</th>
+        <th>Řádek</th><th>Klient</th><th>Ukazatel</th>
         <th>Hodnota</th><th>Příznak</th><th>Poznámka</th>
       </tr>
     </thead>
@@ -154,7 +154,7 @@
 <div class="card overflow-x-auto mb-6"><table class="table">
   <thead>
     <tr>
-      <th>Sportovec</th><th>Datum</th><th>Protokol</th>
+      <th>Klient</th><th>Datum</th><th>Protokol</th>
       <th>Ukazatel</th><th>Strana</th><th>Režim</th>
       <th>Rychlost</th><th>Segment</th><th>Hodnota</th>
     </tr>
@@ -196,9 +196,9 @@
       Neukládat hodnoty mimo věrohodný rozsah
     </label>
     {% if cil_sportovec and sportovci|length > 1 %}
-    <label class="flex items-center gap-2 text-sm pb-2" title="Ostatní sportovci ze souboru se přeskočí i s hodnotami; soubor jde později nahrát znovu z Importu">
+    <label class="flex items-center gap-2 text-sm pb-2" title="Ostatní klienti ze souboru se přeskočí i s hodnotami; soubor jde později nahrát znovu z Importu">
       <input type="checkbox" name="jen_cil">
-      Načíst jen tohoto sportovce ({{ cil_sportovec }})
+      Načíst jen tohoto klienta ({{ cil_sportovec }})
     </label>
     {% endif %}
     <button type="submit" class="btn btn-primary"

@@ -86,7 +86,7 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     findings = engine.evaluate_session(session)
     # nová verze převezme úpravy opravované zprávy (skryté a přeformulované nálezy…)
     adjustments = adjust.carry_over(supersedes)
-    # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+    # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
     shown = adjust.apply_findings(souvislosti.visible(findings, session.subject, audience),
                                   adjustments)
     citations = evidence.report_citations(session, shown)
@@ -432,12 +432,12 @@ def report_context(report) -> dict:
         for finding in findings:          # stejná pole jako snímek – jedna šablona
             finding.severity_label = finding.get_severity_display()
             finding.rule_code = finding.rule.code
-        # souvislost s genetikou jen čtenáři, který smí genetiku (sportovec, lékař)
+        # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
         findings = souvislosti.visible(findings, report.subject, report.audience)
         # úpravy zprávy: skryté nálezy pryč, přeformulované s novým zněním
         findings = adjust.apply_findings(findings, report.adjustments)
         citations = []
-        # zdroje [n] a jejich seznam má jen zpráva pro lékaře; sportovci a trenérovi se
+        # zdroje [n] a jejich seznam má jen zpráva pro lékaře; klientovi a trenérovi se
         # neukazují (článek zůstává podkladem pro model a je dohledatelný v laboratoři)
         if session is not None and prompts.cites_sources(report.audience):
             citations = evidence.shown_citations(
@@ -611,7 +611,7 @@ def _measurement_note() -> str:
 
 def _metric_texts(report, blocks) -> list[tuple[str, str]]:
     """
-    Co klíčové ukazatele znamenají – pro sportovce, nebo pro trenéra; lékaři nic.
+    Co klíčové ukazatele znamenají – pro klienta, nebo pro trenéra; lékaři nic.
     S vlastním zněním této zprávy (úpravy), jinak z Popisů pro klienta.
     """
     metrics = [row["metric"] for block in blocks for row in block["rows"] if row["is_primary"]]
@@ -659,7 +659,7 @@ def _from_snapshot(snapshot: dict) -> tuple:
 
 
 def subject_name(report) -> str:
-    """Jméno sportovce do zprávy – jen když to zpráva výslovně má a jméno je uložené."""
+    """Jméno klienta do zprávy – jen když to zpráva výslovně má a jméno je uložené."""
     from django.conf import settings
 
     if not report.show_name or not settings.IDENTITY_ENCRYPTION_KEY:
@@ -670,7 +670,7 @@ def subject_name(report) -> str:
     try:
         return identity.full_name
     except Exception:   # jiný klíč, poškozený záznam – radši bez jména než pád
-        logger.warning("Jméno sportovce %s se nepodařilo přečíst.", report.subject.code)
+        logger.warning("Jméno klienta %s se nepodařilo přečíst.", report.subject.code)
         return ""
 
 
@@ -776,9 +776,9 @@ def release(report, *, user) -> Report:
     if (report.audience == Audience.CLINICIAN
             and not Consent.has(report.subject, Consent.Scope.REPORT_HANDOVER)):
         raise ReportError(
-            "Zprávu pro lékaře lze vydat jen se souhlasem sportovce s předáním zprávy "
-            "poskytovateli zdravotních služeb. Doplňte souhlas u sportovce (tužka na kartě), "
-            "nebo vytvořte zprávu pro sportovce či trenéra.")
+            "Zprávu pro lékaře lze vydat jen se souhlasem klienta s předáním zprávy "
+            "poskytovateli zdravotních služeb. Doplňte souhlas u klienta (tužka na kartě), "
+            "nebo vytvořte zprávu pro klienta či trenéra.")
     if report.note_pending_review:
         raise ReportError(
             "Návrh doporučení od jazykového modelu ještě nikdo nezkontroloval. "
@@ -867,7 +867,7 @@ def withdraw(report, *, user, reason: str) -> Report:
     Stažení vydané zprávy z oběhu (vydána omylem, chybný obsah).
 
     Zpráva zůstává v archivu laboratoře se stavem „Stažena z oběhu“,
-    s důvodem a s tím, kdo ji stáhl; sportovec ani trenér ji v portálu
+    s důvodem a s tím, kdo ji stáhl; klient ani trenér ji v portálu
     neuvidí a jako vzor pro model se nepoužije. Z dokumentace příjemce,
     kterému už byla předána, ji stažení neodstraní – toho informuje laboratoř.
     """
@@ -1006,7 +1006,7 @@ def deliver(report, *, recipient, channel, user, note="") -> ReportDelivery:
 
     if not Consent.has(report.subject, Consent.Scope.REPORT_HANDOVER):
         raise ReportError(
-            f"Sportovec {report.subject.code} nemá platný souhlas s předáním "
+            f"Klient {report.subject.code} nemá platný souhlas s předáním "
             f"zprávy poskytovateli zdravotních služeb. Zpráva se nepředá."
         )
 
@@ -1044,7 +1044,7 @@ def save_edits(report, *, summary: str, custom_note: str,
     v datech – jako upozornění. Člověka neblokujeme: může opravit překlep
     modelu nebo doplnit údaj, který aplikace nezná; za text odpovídá on.
 
-    ``show_name`` (jméno sportovce ve zprávě) se mění jen, když je dáno –
+    ``show_name`` (jméno klienta ve zprávě) se mění jen, když je dáno –
     pohled ho předává jen od uživatelů, kteří jméno smějí vidět.
 
     ``conclusion`` je závěr pro sport (čtyři části, věta na řádek) – mění se jen, když je

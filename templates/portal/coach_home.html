@@ -4,13 +4,13 @@
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
     <div class="eyebrow">Portál trenéra</div>
-    <h1 class="text-2xl font-semibold">Moji sportovci</h1>
-    <p class="text-sm text-muted">Vidíte jen sportovce, kteří vám sdílení potvrdili ve svém účtu. Sdílení mohou kdykoli odvolat.</p>
+    <h1 class="text-2xl font-semibold">Moji klienti</h1>
+    <p class="text-sm text-muted">Vidíte jen klienty, kteří vám sdílení potvrdili ve svém účtu. Sdílení mohou kdykoli odvolat.</p>
   </div>
   <form method="post" class="flex flex-wrap items-end gap-2" id="zadost">{% csrf_token %}
-    <label class="block"><span class="text-xs text-2">Kód sportovce</span>
+    <label class="block"><span class="text-xs text-2">Kód klienta</span>
       <input name="kod" class="input mt-1 w-40 uppercase" placeholder="FTVS-0001" required></label>
-    <button class="btn btn-primary" title="Sportovec žádost uvidí ve svém účtu; výsledky uvidíte, až ji potvrdí">{% icon "plus" %}Požádat o sdílení</button>
+    <button class="btn btn-primary" title="Klient žádost uvidí ve svém účtu; výsledky uvidíte, až ji potvrdí">{% icon "plus" %}Požádat o sdílení</button>
   </form>
 </div>
 
@@ -18,7 +18,7 @@
 
 {% if pending %}
   <div class="card px-4 py-3 mb-5 text-sm">
-    <span class="text-muted">Čeká na potvrzení sportovcem:</span>
+    <span class="text-muted">Čeká na potvrzení klientem:</span>
     {% for s in pending %}<span class="badge badge-warn">{{ s.subject.code }}</span>{% endfor %}
   </div>
 {% endif %}
@@ -36,7 +36,7 @@
     </a>
   {% empty %}
     <div class="card p-6 text-sm text-muted sm:col-span-2 lg:col-span-3">
-      Zatím s vámi nikdo nesdílí. Požádejte o sdílení kódem sportovce (má ho na QR kartě a ve svém účtu), nebo ať si vás sportovec vybere ve svém účtu sám.
+      Zatím s vámi nikdo nesdílí. Požádejte o sdílení kódem klienta (má ho na QR kartě a ve svém účtu), nebo ať si vás klient vybere ve svém účtu sám.
     </div>
   {% endfor %}
 </div>
@@ -64,7 +64,7 @@
   </div>
   <div class="card overflow-x-auto mb-8">
     <table class="table text-sm">
-      <thead><tr><th>Sportovec</th>{% for c in t.columns %}<th class="text-right">{{ c.metric.name }}{% if c.label %}<span class="block text-xs font-normal text-muted">{{ c.label }}</span>{% endif %}{% if c.unit %}<span class="block text-xs font-normal text-muted">{{ c.unit }}</span>{% endif %}</th>{% endfor %}</tr></thead>
+      <thead><tr><th>Klient</th>{% for c in t.columns %}<th class="text-right">{{ c.metric.name }}{% if c.label %}<span class="block text-xs font-normal text-muted">{{ c.label }}</span>{% endif %}{% if c.unit %}<span class="block text-xs font-normal text-muted">{{ c.unit }}</span>{% endif %}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for r in t.rows %}
           <tr>

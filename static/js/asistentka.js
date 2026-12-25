@@ -10,7 +10,7 @@
  * Průvodce nikdy neřekne „jděte někam“: stránku kroku otevře sám a šipkou ukáže na
  * přesný prvek. Sám nic neukládá – kliká uživatel; po jeho kliknutí jde průvodce dál.
  * Odbočka (krok s „side“) je mimo hlavní řadu a číslování. Jde se na ni tlačítkem z karty
- * kroku, nebo když tam uživatel dojde sám (sportovec, který v aplikaci ještě není), anebo
+ * kroku, nebo když tam uživatel dojde sám (klient, který v aplikaci ještě není), anebo
  * sama od sebe, když krok za ní nemá na co ukázat a ona ano (den bez testů → přidat test).
  */
 (function () {
@@ -30,7 +30,7 @@
     revize: "Ukazuji na poslední rozpracované kartě.",
     souhrn: "Ukazuji na poslední rozpracované kartě.",
     davka: "Ukazuji na posledním nahraném souboru.",
-    sportovec: "Ukazuji na posledním založeném sportovci.",
+    klient: "Ukazuji na posledním založeném klientovi.",
     produkt: "Ukazuji na produktu, který je na řadě.",
     vysledek: "Ukazuji na výsledku, který je na řadě.",
     clanek: "Ukazuji na posledním přečteném článku."
@@ -354,7 +354,7 @@
       }
       return -1;
     }
-    // co je v poli, jehož vyplnění krok splní (vybraný sportovec, zvolený soubor)
+    // co je v poli, jehož vyplnění krok splní (vybraný klient, zvolený soubor)
     function value(selector) {
       var field = find(selector);
       return field ? field.value || (field.files && field.files.length ? "soubor" : "") : "";
@@ -490,7 +490,7 @@
           for (var k = index + 1; k < state.steps.length; k++) {
             if (matches(state.steps[k])) { index = k; break; }
           }
-          // … i do odbočky, která je v řadě dřív (odkaz „Založit nového sportovce“ ve formuláři)
+          // … i do odbočky, která je v řadě dřív (odkaz „Založit nového klienta“ ve formuláři)
           for (k = 0; index === state.index && k < index; k++) {
             if (state.steps[k].side && matches(state.steps[k]) && shown(state.steps[k].target)) index = k;
           }
@@ -517,7 +517,7 @@
       state.opened = -1;
       if (!state.back && state.seen === index) {
         // Krok před tímhle (na téže stránce) přestal platit – po nezdařeném nahrání soubor
-        // zmizel, výběr sportovce je zrušený → zpět k němu.
+        // zmizel, výběr klienta je zrušený → zpět k němu.
         for (var b = stepBefore(state, index); b >= 0 && matches(state.steps[b]); b = stepBefore(state, b)) {
           if (state.steps[b].ready && !value(state.steps[b].ready) && shown(state.steps[b].target)) {
             state.index = b;
@@ -532,7 +532,7 @@
       var following = stepAfter(state, index), next = state.steps[following];
       if (!state.back && next && step.ready && value(step.ready)) {
         save(TOUR, state);
-        goTo(following);                  // krok je už splněný (sportovec vybraný z adresy) → dál
+        goTo(following);                  // krok je už splněný (klient vybraný z adresy) → dál
         return;
       }
       if (!state.back && !step.side && !shown(step.target)) {
@@ -649,7 +649,7 @@
       } else {
         button(last ? "Hotovo" : "Další", "btn btn-sm btn-primary", function () { goTo(following); });
       }
-      // odbočka hned za krokem: „Sportovec ještě není v aplikaci“
+      // odbočka hned za krokem: „Klient ještě není v aplikaci“
       var detour = state.steps[index + 1];
       if (step.offer && detour && detour.side) {
         button(step.offer, "btn btn-sm", function () { goTo(index + 1); });
@@ -666,7 +666,7 @@
       placeSoon();
       [450, 1100].forEach(function (delay) { window.setTimeout(keepInView, delay); });
       if (step.ready) {
-        // pole dostalo (novou) hodnotu – vybraný sportovec, zvolený soubor → krok je splněný;
+        // pole dostalo (novou) hodnotu – vybraný klient, zvolený soubor → krok je splněný;
         // hodnota, která tu už byla (návrat tlačítkem Zpět), krok sama neodbaví
         var had = value(step.ready);
         poll = window.setInterval(function () {
@@ -689,7 +689,7 @@
       placeSoon();
     }
     // Stránka se překreslila (HTMX): ukázaný prvek může být nový, nebo se posunul mimo okno
-    // (po výběru sportovce přibudou testy a tlačítko sjede dolů) – ukázat znovu.
+    // (po výběru klienta přibudou testy a tlačítko sjede dolů) – ukázat znovu.
     document.body.addEventListener("htmx:afterSettle", function (event) {
       if (content.contains(event.target) || !read(TOUR)) { placeSoon(); return; }
       if (marked && !document.contains(marked)) { renderTour(); return; }

@@ -1,5 +1,5 @@
 """
-Doplní do ukázky účty portálu (sportovec, rodic, trener) – bez mazání dat.
+Doplní do ukázky účty portálu (klient, rodic, trener) – bez mazání dat.
 
     python manage.py ukazkove_ucty
 
@@ -34,4 +34,4 @@ class Command(BaseCommand):
         org = Organization.objects.order_by("pk").first()
         created = create_demo_accounts(org, password) if org else []
         self.stdout.write(f"Ukázkové účty portálu: založeno {', '.join(created)}." if created
-                          else "Ukázkové účty portálu už jsou (nebo chybí sportovci FTVS-0001–0003).")
+                          else "Ukázkové účty portálu už jsou (nebo chybí klienti FTVS-0001–0003).")

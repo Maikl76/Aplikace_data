@@ -1,10 +1,10 @@
 """
-Postava jako statické SVG – stejná kresba na kartě sportovce, v portálu trenéra
+Postava jako statické SVG – stejná kresba na kartě klienta, v portálu trenéra
 i ve zprávě (PDF z WeasyPrintu JavaScript nespouští).
 
-Podklad podle pohlaví sportovce: ilustrace muže nebo ženy (``FIGURES``,
+Podklad podle pohlaví klienta: ilustrace muže nebo ženy (``FIGURES``,
 obrázky ve static/img/postava) s průsvitnými značkami stavů; neuvedené pohlaví
-→ neutrální kresba z jednoduchých tvarů. Pohled zezadu: levá strana sportovce
+→ neutrální kresba z jednoduchých tvarů. Pohled zezadu: levá strana klienta
 je vlevo (není potřeba přepočítávat zrcadlově) a jsou vidět záda. Tvar se podle
 čísel nemění. Barvu nese stav místa (``body_map.KINDS``) a vedle barvy je vždy
 i text – popisek s vodicí čarou a ``<title>`` při najetí myší.
@@ -71,7 +71,7 @@ def _ell(side: str, cx, cy, rx, ry) -> str:
     return _ellipse(_mirror(cx) if side == "R" else cx, cy, rx, ry)
 
 
-# Tvary postavy (pohled zezadu, osa x = 180; levá strana sportovce vlevo).
+# Tvary postavy (pohled zezadu, osa x = 180; levá strana klienta vlevo).
 SHAPES = {
     "trup": ['<path d="M146,86 Q180,77 214,86 L210,150 Q208,176 204,196 L156,196 '
              'Q152,176 150,150 Z"/>'],
@@ -254,7 +254,7 @@ def body_svg(layer: dict | None, *, labels: bool = True, caption: bool = True,
 # --- postava z obrázku (muž, žena) --------------------------------------------------------
 # Podklad: static/img/postava/<soubor>.webp (aplikace, průhledné pozadí) a .jpg (zpráva
 # a PDF, bílé pozadí) – postava zezadu, 1000 px vysoká, zesvětlená, aby přes ni vynikly
-# barvy stavů. Tvary značek jsou v pixelech obrázku pro levou stranu sportovce (vlevo);
+# barvy stavů. Tvary značek jsou v pixelech obrázku pro levou stranu klienta (vlevo);
 # pravá strana se zrcadlí podle svislé osy obrázku. Typ záznamu: ("e", cx, cy, rx, ry)
 # elipsa, ("c", x1, y1, r1, x2, y2, r2) končetina se zaoblenými konci.
 IMG_WIDTH, IMG_TOP, IMG_SCALE = 400, 12, 0.4      # obrázek 1000 px → 400 jednotek
@@ -307,7 +307,7 @@ FIGURES = {
 
 
 def figure_for(subject) -> dict | None:
-    """Postava z obrázku podle pohlaví sportovce; neuvedené pohlaví → neutrální kresba."""
+    """Postava z obrázku podle pohlaví klienta; neuvedené pohlaví → neutrální kresba."""
     return FIGURES.get(getattr(subject, "sex", ""))
 
 
@@ -406,7 +406,7 @@ def figure(subject, *, session_date=None, restriction: bool = False,
     """
     Postava pro stránku nebo zprávu: vrstvy z ``body_map.build`` doplněné o SVG
     a legendu. ``layers`` = jen tyto vrstvy (podle kódu, v daném pořadí). Postava
-    podle pohlaví sportovce (obrázek), neuvedené pohlaví → neutrální kresba;
+    podle pohlaví klienta (obrázek), neuvedené pohlaví → neutrální kresba;
     ``embed`` = obrázek vložený přímo do SVG (zpráva a PDF).
     """
     from apps.analytics import body_map

@@ -42,12 +42,12 @@ def test_norma_pro_uroven_a_stranu_se_nepouzije_jinde(lab):
                                       level=Subject.Level.INTERNATIONAL, side="L",
                                       source_citation="elitní levá")
 
-    # Rekreační sportovec, pravá strana: elitní norma pro levou nesedí.
+    # Rekreační klient, pravá strana: elitní norma pro levou nesedí.
     assert find_norm(metric, subject, side="R") == obecna
     subject.level = Subject.Level.INTERNATIONAL
     assert find_norm(metric, subject, side="R") == obecna
     assert find_norm(metric, subject, side="L") == elitni_leva
-    # Sportovec bez vyplněné úrovně na normu s úrovní nemá nárok.
+    # Klient bez vyplněné úrovně na normu s úrovní nemá nárok.
     subject.level = ""
     assert find_norm(metric, subject, side="L") == obecna
 
@@ -176,13 +176,13 @@ def test_novejsi_bez_omezeni_zrusi_starsi_omezeni(lab):
                                        date=today - timedelta(days=30),
                                        load_restriction=ExternalExam.Restriction.FULL)
     assert ExternalExam.active_restriction_for(subject) == full
-    page = client.get(f"/sportovci/{subject.pk}/").content.decode()
+    page = client.get(f"/klienti/{subject.pk}/").content.decode()
     assert "Platné omezení zátěže" in page
 
     ExternalExam.objects.create(subject=subject, exam_type="medical", date=today,
                                 load_restriction=ExternalExam.Restriction.NONE)
     assert ExternalExam.active_restriction_for(subject) is None
-    assert "Platné omezení zátěže" not in client.get(f"/sportovci/{subject.pk}/").content.decode()
+    assert "Platné omezení zátěže" not in client.get(f"/klienti/{subject.pk}/").content.decode()
 
     # „Neuvedeno“ nic nemění; nové plné omezení zase platí.
     ExternalExam.objects.create(subject=subject, exam_type="lab", date=today,
