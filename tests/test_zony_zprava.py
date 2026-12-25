@@ -10,7 +10,7 @@ from apps.analytics import zone_data
 from apps.analytics import zones as z
 from apps.catalog.models import MetricDef, Protocol
 from apps.measurements.models import Measurement, ProtocolRun, Trial
-from apps.reports import blocks, narrative, prompts, services, web
+from apps.reports import blocks, narrative, prompts, readers, services, web
 from apps.reports.models import Audience
 from apps.subjects.models import Consent
 from tests.test_zpravy_nove_bloky import DAY2, _two_days, lab  # noqa: F401  (fixtura)
@@ -52,7 +52,7 @@ def test_blok_ve_zprave_tabulky_a_graf(lab):  # noqa: F811
     report = _report(lab)
     context = services.report_context(report)
     keys = [b["blok"] for b in context["blocks"]]
-    assert keys.index("vysledky") < keys.index("zony")
+    assert keys.index("klicove_tabulka") < keys.index("zony")
     html = services.render_html(report)
     part = html.split("Tréninkové zóny</h2>")[1].split("<h2>")[0]
     assert "Nízká intenzita" in part and "do 180" in part and "180–250" in part
@@ -69,6 +69,10 @@ def test_blok_ve_zprave_tabulky_a_graf(lab):  # noqa: F811
     assert {r["metric"].code for r in results["rows"]} >= {"vt2_power", "lt2_power"}
     live = web.render(report, context)
     assert "data-karty-zon" in live and "tepy/min" in live
+    # klient dostane zóny a graf, tabulku prahů má trenér a lékař
+    athlete = services.render_html(readers.variant(report, Audience.ATHLETE))
+    part = athlete.split("Tréninkové zóny</h2>")[1].split("<h2>")[0]
+    assert "Nízká intenzita" in part and "<svg" in part and "Práh 2 – laktátový (LT2)" not in part
 
 
 def test_rychlost_a_tempo_ve_zprave(lab):  # noqa: F811
@@ -96,7 +100,7 @@ def test_fakta_pro_model_a_pokyn(lab):  # noqa: F811
             "laktat_mmol_l": "4,0"} in zones["prahy"]
     assert zones["metody_laktatovych_prahu"] == {"lt1": "laktát 2,0 mmol/l",
                                                  "lt2": "laktát 4,0 mmol/l"}
-    assert prompts.ZONES_RULE in prompts.system_prompt(report.session, report.audience)
+    assert prompts.ZONES_RULE in prompts.system_prompt(report.session)
 
 
 def test_den_bez_zon_nema_blok_ani_fakta(lab):  # noqa: F811
@@ -104,7 +108,7 @@ def test_den_bez_zon_nema_blok_ani_fakta(lab):  # noqa: F811
     report = services.build_draft(session, user=lab["user"], audience=Audience.COACH)
     assert "Tréninkové zóny" not in services.render_html(report)
     assert "treninkove_zony" not in narrative.report_facts(report)[1]
-    assert prompts.ZONES_RULE not in prompts.system_prompt(session, report.audience)
+    assert prompts.ZONES_RULE not in prompts.system_prompt(session)
     # povinný blok bez obsahu jde vypnout i bez důvodu
     composition = [{**e, "zap": e["blok"] != "zony"} for e in blocks.composition_of(report)]
     assert blocks.missing_reasons(composition, services.report_context(report)) == []

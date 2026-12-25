@@ -2,7 +2,7 @@
   Co to znamená pro váš sport – závěr ve čtyřech částech (silné stránky, rezervy, priority,
   co ověřit příště) a tabulka schopností podle nároků sportu. Data: apps.reports.sport_profile.
 {% endcomment %}
-<h2>{{ b.cislo }}. Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
 {% with p=b.data %}
   {% if p.empty %}
     {% if p.empty_note %}<p>{{ p.empty_note }}</p>{% endif %}

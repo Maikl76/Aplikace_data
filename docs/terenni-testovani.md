@@ -20,7 +20,7 @@ Otevřete test v testovacím dni (**Přehled testování → den → test**).
   hodnoty dne, trendů ani zprávy se nepočítá.
 - **Oprava hodnoty** – hodnotu přepište a uložte; vymazané pole hodnotu smaže.
   Má-li den už zprávu, vyplňte i *Důvod opravy* (zapíše se do historie);
-  koncept zprávy se přepočítá sám, vydaná zpráva se nemění.
+  rozepsaná zpráva se přepočítá sama, vydaná se nemění.
 - **Test, který se neměřil** – dokud nemá hodnotu ani RPE, jde ze dne odebrat
   tlačítkem *Odebrat test z dne* dole na stránce testu (viz `docs/baterie.md`).
 
@@ -51,7 +51,7 @@ obrazovku bez menu:
 - velká tlačítka *Uložit hodnoty* a *Uložit a další test: …*; Enter skáče na
   další políčko (číselná klávesnice tabletu nemá tabulátor),
 - po posledním testu **shrnutí dne**: co má hodnoty, co chybí, nestabilní
-  pokusy, hodnoty mimo rozsah, chybějící RPE, odkaz na koncept zprávy
+  pokusy, hodnoty mimo rozsah, chybějící RPE, odkaz na zprávu
   a tlačítko **Další klient** (první test bez hodnot u dalšího klienta
   téhož dne). *Opustit režim* vrátí běžnou obrazovku s menu.
 

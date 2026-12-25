@@ -1,30 +1,33 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Skladba zprávy {{ report.report_number }} – FTVS{% endblock %}
+{% block title %}Části zprávy {{ report.report_number }} – FTVS{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
-  <div>
-    <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }}{% if session %} · testovací den {{ session.date|date:"j. n. Y" }}{% elif report.is_team %} · {{ report.group_label }} · {{ report.period_text }}{% elif report.is_period %} · souhrn za období {{ report.period_text }}{% endif %}</div>
-    <h1 class="text-2xl font-semibold">{% if urls.preview_edit %}Skladba a úpravy zprávy{% else %}Skladba zprávy{% endif %}</h1>
-    {% if report.composition_source %}<p class="text-sm mt-1">Skladba podle: <strong>{{ report.composition_source }}</strong> · <a class="link" href="{% url 'report_templates' %}">šablony zpráv</a></p>{% endif %}
-    <p class="text-sm text-muted mt-1 max-w-2xl">Zpráva je složená z bloků. Zapněte, co do ní patří, seřaďte je šipkami a u bloku nastavte, co ukázat. Vpravo je náhled; obnoví se po uložení. Hlavička a doložka jsou vždy, citované zdroje vždy, když zpráva cituje. Nálezy a doporučení z pravidel jde skrýt jen s důvodem – zůstane v historii zprávy.</p>
-  </div>
-  <a href="{{ urls.detail }}" class="btn">Zpět na zprávu</a>
-</div>
+{% include "reports/_tabs.html" with tab="vydani" %}
+<a href="{{ urls.detail }}" class="text-sm link">← Zpět na zprávu</a>
+<h1 class="text-2xl font-semibold mt-1">Části zprávy</h1>
+<p class="text-sm text-muted mt-1 max-w-3xl">{{ report.report_number }}{% if session %} · měření {{ session.date|date:"j. n. Y" }}{% elif report.is_team %} · {{ report.group_label }} · {{ report.period_text }}{% elif report.is_period %} · souhrn za období {{ report.period_text }}{% endif %}{% if report.composition_source %} · {{ report.composition_source }}{% endif %}</p>
+{% if urls.readers %}
+<div class="flex flex-wrap items-center gap-2 mt-3" data-pro-koho><span class="text-sm text-2">Zpráva</span>
+  {% for value, label, adresa, ted in urls.readers %}<a class="zp-ctenar{% if ted %} je-ted{% endif %}" href="{{ adresa }}"{% if ted %} aria-current="page"{% endif %}>{% if value == "sportovec" %}pro klienta{% elif value == "trener" %}pro trenéra{% else %}pro lékaře{% endif %}</a>{% endfor %}</div>
+{% endif %}
+<p class="text-sm text-2 mt-3 mb-4 max-w-3xl">Zaškrtněte, co ve zprávě má být, a seřaďte to šipkami. Změna platí jen pro tuhle zprávu, náhled vpravo se obnoví po uložení. Nález nebo doporučení z pravidla jde skrýt jen s důvodem.{% if urls.preview_edit %} V náhledu jsou malé odkazy <strong>upravit</strong>, <strong>skrýt</strong> a <strong>opravit hodnotu</strong>; čtenář je neuvidí.{% endif %}</p>
 
 {% if not editable %}
-  <div class="card px-4 py-3 mb-4 text-sm">{% if report.is_writing %}Model právě píše souhrn – skladbu upravíte, až dopíše.{% else %}Zpráva je vydaná – skladba je, jak byla při vydání. Změnu udělá nová verze zprávy.{% endif %}</div>
+  <p class="card px-4 py-3 mb-4 text-sm">{% if report.is_writing %}Model právě píše text. Části upravíte, až dopíše.{% else %}Zpráva je vydaná, části jsou takové, jaké byly při vydání. Změnu udělá nová verze zprávy.{% endif %}</p>
 {% endif %}
 
-{% if summary_state == "skladba" %}
-  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn vznikl ze starší skladby – model tehdy dostal jiná fakta (třeba bez skrytých částí nebo s jiným akčním plánem). <a class="link" href="{{ urls.detail }}#souhrn">Na stránce zprávy</a> ho nechte napsat znovu, nebo upravte.</div>
-{% elif summary_state == "data" %}
-  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Souhrn je ze starších dat – od jeho napsání se změnily hodnoty, nálezy nebo úpravy zprávy (opravená hodnota, skrytý či přeformulovaný nález, skrytý ukazatel). <a class="link" href="{{ urls.detail }}#souhrn">Na stránce zprávy</a> ho nechte sestavit znovu, nebo upravte.</div>
-{% endif %}
-{% if urls.preview_edit %}
-  <p class="text-sm text-muted mb-3 max-w-3xl">V náhledu vpravo jsou u nálezů, doporučení, popisů a řádků výsledků malé odkazy: <strong>upravit</strong> (skrýt nebo přeformulovat jen v této zprávě, s důvodem), <strong>opravit hodnotu</strong> (oprava u zdroje – zadání testu) a <strong>skrýt</strong> ukazatel. Do tisku ani do portálu se nedostanou.</p>
+{% if summary_state %}
+  <p class="card px-4 py-3 mb-4 text-sm ge-pozor" data-stary-text>{% if summary_state == "skladba" %}Text zprávy vznikl, když měla jiné části.{% else %}Od napsání textu se změnily výsledky nebo úpravy zprávy.{% endif %} <a class="link" href="{{ urls.detail }}">Na stránce zprávy</a> ho přečtěte, nebo nechte sestavit znovu.</p>
 {% endif %}
 
+{% if adjustments %}
+<section class="card p-4 mb-4" id="upravy-zpravy">
+  <h2 class="card-title">Co je v téhle zprávě upravené ({{ adjustments|length }})</h2>
+  <ul class="mt-1 space-y-1 text-sm">
+    {% for a in adjustments %}<li>{{ a.druh_nazev }} „{{ a.nazev }}“: {{ a.akce_nazev }}{% if a.text %} na „{{ a.text }}“{% endif %}{% if a.duvod %}. Důvod: {{ a.duvod }}{% endif %}{% if not a.uplatneno %} <span style="color: var(--warn)">Neuplatní se: {{ a.proc }}</span>{% endif %}{% if editable %} <a class="link" href="{% url 'report_adjust' report_pk %}?druh={{ a.druh }}&amp;klic={{ a.klic|urlencode }}">změnit nebo vrátit</a>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% include "reports/_navrh_skladby.html" %}
 
 <div class="skladba-mrizka">
@@ -33,9 +36,9 @@
 
     {% if editable %}
       <div class="flex flex-wrap items-center gap-3 sticky bottom-0 py-3" style="background: var(--page)">
-        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit skladbu</button>
-        <button class="btn" name="akce" value="vychozi" data-potvrdit="Vrátit skladbu ze šablony? Úpravy skladby u této zprávy se zahodí.">Vrátit skladbu ze šablony</button>
-        {% if may_open %}<a href="{{ urls.preview }}" target="_blank" class="link text-sm">Otevřít náhled zvlášť</a>{% endif %}
+        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit</button>
+        <button class="btn" name="akce" value="vychozi" data-potvrdit="Vrátit původní části? Co jste tu změnili, se zahodí.">Vrátit původní</button>
+        {% if may_open %}<a href="{{ urls.preview }}" target="_blank" class="link text-sm">Otevřít náhled ve vlastním okně</a>{% endif %}
       </div>
     {% endif %}
   </form>

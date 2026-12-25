@@ -1,5 +1,6 @@
 {# Doporučení z pravidel, komentář diagnostika, plnění minulých doporučení (volba minula). #}
-<h2>{{ b.cislo }}. Doporučení</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení</h2>
+<div{% if not uprava %} data-rady-podrobne{% endif %}>
 {% if recommendations %}
   <ul class="doporuceni">
     {% if uprava %}
@@ -16,9 +17,10 @@
 {% if not recommendations and not report.custom_note %}
   <p class="prazdne">Z výsledků nevyplývá žádné doporučení podle pravidel laboratoře.</p>
 {% endif %}
+</div>
 {% if previous_recommendations and b.volby.minula %}
   <p style="margin:3mm 0 0"><strong>Plnění doporučení z minulé zprávy {{ previous_recommendations.report.report_number }}</strong>
-    <span class="zavaznost">({% if previous_recommendations.report.session %}měření {{ previous_recommendations.report.session.date|date:"d.m.Y" }}{% else %}za období {{ previous_recommendations.report.period_text }}{% endif %})</span></p>
+    <span class="zavaznost">({% if previous_recommendations.report.session %}měření {{ previous_recommendations.report.session.date|date:"j. n. Y" }}{% else %}za období {{ previous_recommendations.report.period_text }}{% endif %})</span></p>
   <table class="vysledky">
     <thead><tr><th style="width:70%">Doporučení</th><th>Plnění</th></tr></thead>
     <tbody>

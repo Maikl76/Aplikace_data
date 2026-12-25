@@ -210,4 +210,4 @@ def test_ai_zpravy_vedou_kroky(org, settings):
     assert list(steps) == ["Model běží", "Pokyny pro model", "Vzorové zprávy", "Hodnocení textů", "Zkušební sada"]
     assert nxt["title"] == "Model běží" and "vypnutý" in nxt["text"]
     assert steps["Pokyny pro model"]["optional"] and steps["Zkušební sada"]["optional"]
-    assert "Postup AI zpráv" in page.content.decode()
+    assert "Umělá inteligence ve zprávách" in page.content.decode()

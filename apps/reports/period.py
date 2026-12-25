@@ -75,7 +75,7 @@ def overview(subject, date_from, date_to, *, goals=None) -> list[dict]:
             "last": last, "last_day": last_day, "last_txt": cz(last, d),
             "count": len(points), "points": points, "delta": None, "delta_txt": "",
             "verdict": "", "kind": "", "best": None, "best_txt": "", "best_day": None,
-            "goal": goals.get(metric.pk), "mdc": s.get("mdc"),
+            "goal": goals.get(metric.pk), "mdc": s.get("mdc"), "swc": s.get("swc"),
         }
         if len(points) >= 2:
             row["delta"] = last - first
@@ -192,7 +192,7 @@ def facts(report, *, all_blocks: bool = False) -> dict:
                                     "text": row["text"],
                                     "plneni": row["label"] if row["status"] else "neposouzeno"})
     data = {
-        "ctenar": Audience(report.audience).label.lower(),
+        "ctenar": facts_module.READERS,
         "druh": "souhrn za období",
         "klient": {"kod": subject.code,
                    "sport": str(subject.sport) if subject.sport_id else "neuvedeno",
@@ -213,52 +213,21 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     return blocks.filter_facts(data, report.composition, kind=blocks.PERIOD)
 
 
-def _unit(item: dict) -> str:
-    return f" {item['jednotka']}" if item["jednotka"] and item["jednotka"] != "-" else ""
-
-
-def shown(report) -> set:
-    """Zapnuté bloky souhrnu (podle skladby)."""
-    return {e["blok"] for e in blocks.composition_of(report) if e["zap"]}
-
-
-def compose(data: dict, on: set | None = None) -> str:
+def compose(data: dict) -> str:
     """
-    Souhrn za období ze šablony – bez jazykového modelu, jen z faktů podle skladby.
-    ``on`` = zapnuté bloky (odkaz na tabulky a grafy jen, když v souhrnu jsou).
+    To hlavní za období ze šablony – bez jazykového modelu, jen z faktů podle skladby;
+    řádek = věta, stejně neutrálně jako u zprávy z měření (narrative.compose).
     """
-    cz_ = narrative._cz
     period = data["obdobi"]
     n = period["pocet_mereni"]
-    parts = [f"Souhrn za období od {period['od']} do {period['do']}: {n} "
-             f"{narrative.plural(n, 'měření', 'měření', 'měření')}"
-             + (f" ({', '.join(period['testy'])})" if period["testy"] else "") + "."]
-    lines = []
-    for m in data.get("klicove_ukazatele", []):
-        name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
-        unit = _unit(m)
-        if "zmena" in m:
-            sign = "+" if m["zmena"] > 0 else ""
-            line = (f"• {name}: {cz_(m['prvni']['hodnota'])}{unit} ({m['prvni']['datum']}) → "
-                    f"{cz_(m['posledni']['hodnota'])}{unit} ({m['posledni']['datum']}), změna "
-                    f"{sign}{cz_(m['zmena'])}{unit} – {m['posouzeni']}")
-            if "nejlepsi" in m and m["nejlepsi"]["datum"] != m["posledni"]["datum"]:
-                line += f"; nejlepší v období {cz_(m['nejlepsi']['hodnota'])}{unit} ({m['nejlepsi']['datum']})"
-        else:
-            line = (f"• {name}: jediné měření v období, {cz_(m['posledni']['hodnota'])}{unit} "
-                    f"({m['posledni']['datum']})")
-        lines.append(line)
-    if lines:
-        parts.append("Klíčové ukazatele od prvního k poslednímu měření v období:\n" + "\n".join(lines))
-    if data.get("cile"):
-        parts.append("Cíle:\n" + "\n".join(narrative._goal_line(c) for c in data["cile"]))
-    if data.get("doporuceni_v_obdobi"):
-        parts.append("Doporučení z vydaných zpráv v období a jejich plnění:\n" + "\n".join(
-            f"• {r['zprava']} ({r['datum']}): {r['text']} – {r['plneni']}"
-            for r in data["doporuceni_v_obdobi"]))
-    if "klicove_ukazatele" in data and (on is None or {"obdobi_hodnoty", "obdobi_vyvoj"} & on):
-        parts.append("Hodnoty po jednotlivých měřeních a grafy vývoje jsou v tabulkách níže.")
-    return "\n\n".join(parts)
+    lines = [f"Za období od {period['od']} do {period['do']}: {n} "
+             f"{narrative.plural(n, 'měření', 'měření', 'měření')}."]
+    metrics = [{**m, "zmena_posouzeni": m.get("posouzeni")}
+               for m in data.get("klicove_ukazatele") or [] if "zmena" in m]
+    lines += narrative.changes(metrics, since="od prvního k poslednímu měření",
+                               level="na úrovni prvního měření")
+    lines += [narrative.goal_sentence(c) for c in (data.get("cile") or [])[:2]]
+    return "\n".join(lines[:narrative.MAX_LINES])
 
 
 def compose_report(report, *, model=None) -> narrative.Composition:
@@ -266,13 +235,13 @@ def compose_report(report, *, model=None) -> narrative.Composition:
     from . import llm, prompts
 
     data = facts(report)
-    fallback = compose(data, shown(report))
+    fallback = compose(data)
     if not llm.is_enabled():
         return narrative.Composition(text=fallback, source="šablona", facts=data)
     try:
         draft = narrative.generate(
-            None, [], data, audience=report.audience, model=model,
-            system=prompts.period_system_prompt(report.organization, report.audience))
+            None, [], data, model=model,
+            system=prompts.period_system_prompt(report.organization))
     except llm.LLMError as exc:
         logger.warning("Model se pro souhrn %s nepoužil: %s", report.subject.code, exc)
         return narrative.Composition(text=fallback, source="šablona", facts=data,
@@ -285,7 +254,7 @@ def compose_report(report, *, model=None) -> narrative.Composition:
     reason = f"obsahoval čísla, která v datech nejsou ({', '.join(draft.problems[:5])})"
     return narrative.Composition(
         text=fallback, source="šablona", facts=data,
-        note=f"Text od modelu {draft.model} byl odmítnut: {reason}. Použita šablona.")
+        note=f"Text od modelu {draft.model} byl odmítnut: {reason}. Použil se text z výsledků.")
 
 
 # ---------------------------------------------------------------------------
@@ -301,7 +270,7 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
     from . import adjust, llm, services
 
     if audience not in Audience.values:
-        audience = supersedes.audience if supersedes else Audience.COACH
+        audience = supersedes.audience if supersedes else Audience.ATHLETE
     if date_from > date_to:
         raise services.ReportError("Období: datum „od“ musí být před datem „do“.")
     sessions = sessions_in(subject, date_from, date_to)
@@ -332,8 +301,7 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         data = facts(report)
-        composition = narrative.Composition(text=compose(data, shown(report)), source="šablona",
-                                            facts=data)
+        composition = narrative.Composition(text=compose(data), source="šablona", facts=data)
     else:
         composition = compose_report(report, model=model)
     if problems := narrative.verify_numbers(composition.text, [], composition.facts):
@@ -345,10 +313,11 @@ def build_draft(subject, *, date_from, date_to, user, audience=None, model=None,
     report.input_fingerprint = report.compute_fingerprint({
         "subject": subject.code, "od": date_from.isoformat(), "do": date_to.isoformat(),
         "sessions": [s.pk for s in sessions]})
-    if background:
+    own_text = services.carry_texts(report, supersedes)
+    if background and not own_text:
         services._mark_writing(report, model)
     report.save()
-    if background:
+    if background and not own_text:
         services._start_writing(report, model, rewrite=False)
     return report
 
@@ -384,7 +353,10 @@ def context(report) -> dict:
     context = {
         "report": report, "session": None, "subject": subject,
         "display_name": services.subject_name(report), "age": subject.age_on(date_to),
-        "genetic_context": None, "findings": [], "suppressed": [], "recommendations": [],
+        "genetic_context": None, "findings": [], "suppressed": [],
+        "recommendations": list((report.snapshot or {}).get("recommendations") or []),
+        "recommendation_items": [], "advice_rules": [],
+        "short": blocks.is_short(blocks.composition_of(report)),
         "citations": [], "population_warnings": [], "generated_at": timezone.now(),
         "results": [], "trends": trends, "asymmetries": [], "asymmetry_threshold": 0,
         "period": {"from": date_from, "to": date_to, "sessions": sessions,
@@ -396,8 +368,9 @@ def context(report) -> dict:
                                                      audience=report.audience),
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
         "season_shown": compare.has_season(subject.sport), "norm_sources": sources,
-        "hidden_metrics": hidden,
+        "hidden_metrics": hidden, "adjusted": bool(adjust.by_hand(report)),
     }
     context["hidden_parts"] = blocks.hidden_with_reason(report)
+    services.add_advice(report, context)
     context["blocks"] = blocks.instances(report, context)
     return context

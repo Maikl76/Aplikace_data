@@ -1,9 +1,9 @@
 {# Hlavička živé verze: kdo, kdy, pro koho, z jakých testů. #}
 <header class="zz-hero">
   <div class="zz-eyebrow">{{ report.report_number }}{% if report.version > 1 %} · verze {{ report.version }}{% endif %} · {{ report.audience_for }}</div>
-  <h1 class="zz-titul">{{ report.title }}</h1>
+  <h1 class="zz-titul">{% if b.volby.strucna %}Výsledky z testování{% else %}{{ report.title }}{% endif %}</h1>
   <p class="zz-meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %}{% if session %} · měření {{ session.date|date:"j. n. Y" }}{% endif %}{% if age %} · {{ age }} let{% endif %}</p>
-  {% if results %}<div class="zz-stitky">{% for block in results %}<span class="zz-stitek">{{ block.protocol.name }}</span>{% endfor %}</div>{% endif %}
+  {% if results and not b.volby.strucna %}<div class="zz-stitky">{% for block in results %}<span class="zz-stitek">{{ block.protocol.name }}</span>{% endfor %}</div>{% endif %}
   {% if b.volby.podminky and conditions %}
     <details class="zz-detail"><summary>Podmínky dne</summary>
       <dl class="zz-dl">{% for label, value in conditions %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>

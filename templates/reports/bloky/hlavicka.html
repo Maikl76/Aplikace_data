@@ -1,4 +1,12 @@
-{# Hlavička: číslo zprávy, klient, sport, věk v den měření, datum, podmínky dne. #}
+{# Hlavička: číslo zprávy, klient, sport, věk v den měření, datum, podmínky dne; stručná na jeden řádek. #}
+{% if b.volby.strucna %}
+<div class="hlavicka">
+  <div class="meta">Fakulta tělesné výchovy a sportu UK · zpráva {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% if report.supersedes %} (nahrazuje {{ report.supersedes.report_number }}){% endif %}{% endif %}</div>
+  <h1>Výsledky z testování{% if report.audience == "trener" %} pro trenéra{% elif report.audience == "lekar" %} pro lékaře{% endif %}</h1>
+  <div class="meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %}{% if age %} · {{ age }} let{% endif %}{% if session %} · měření {{ session.date|date:"j. n. Y" }}{% endif %}</div>
+  {% if b.volby.podminky and conditions %}<div class="meta">{% for label, value in conditions %}{{ label }}: {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+</div>
+{% else %}
 <div class="hlavicka">
   <h1>{{ report.title }}</h1>
   <div class="meta">
@@ -21,3 +29,4 @@
     </td></tr>
   {% endif %}
 </table>
+{% endif %}

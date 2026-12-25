@@ -182,13 +182,13 @@ def test_panel_vyzkumnika_nic_nenastavuje(org):
 def test_pruvodci_podle_opravneni(org):
     admin, _ = _user(org, Role.ADMIN, "spravce")
     assert [t["key"] for t in tours.for_user(admin)] == [
-        "pracoviste", "produkt", "clanek", "den", "pravidlo", "gen", "klient", "import"]
+        "pracoviste", "produkt", "clanek", "den", "zpravy", "pravidlo", "gen", "klient", "import"]
     laborant, _ = _user(org, Role.LAB, "laborant")
-    assert [t["key"] for t in tours.for_user(laborant)] == ["den", "import"]
+    assert [t["key"] for t in tours.for_user(laborant)] == ["den", "zpravy", "import"]
     access.grant(laborant, genetics=True)                        # smí vyšetřovat genetiku
-    assert [t["key"] for t in tours.for_user(laborant)] == ["den", "klient", "import"]
+    assert [t["key"] for t in tours.for_user(laborant)] == ["den", "zpravy", "klient", "import"]
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
-    assert [t["key"] for t in tours.for_user(metodik)] == ["produkt", "clanek", "pravidlo"]
+    assert [t["key"] for t in tours.for_user(metodik)] == ["produkt", "clanek", "zpravy", "pravidlo"]
     vyzkumnik, _ = _user(org, Role.RESEARCHER, "vyzkumnik")
     assert tours.for_user(vyzkumnik) == []
 
@@ -254,7 +254,7 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     assert [s["title"] for s in no_tests] == ["Vyberte test", "Přidejte test"]
     assert titles.index("Přidejte test") + 1 == titles.index("Otevřete test")
     assert all("[data-prvni]" in s["target"] for s in no_tests)       # jen dokud den testy nemá
-    assert len([s for s in steps if not s["side"]]) == 10
+    assert len([s for s in steps if not s["side"]]) == 12
 
     sport = Subject.objects.create(organization=org, code="FTVS-0001").sport
     assert sport is None
@@ -489,7 +489,7 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 54
+    assert len(steps) == 62
     assert _pages(client, steps, urls) == len(steps) - 2            # bez dvou kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),
@@ -596,12 +596,13 @@ def test_index_napovedy(org):
 def test_o_aplikaci_rika_co_ted_plati(org, settings):
     """Stránka O aplikaci volí větu podle stavu modelu – asistentka nesmí říct obojí."""
     text = "\n".join(p.text for p in knowledge.index().passages if p.topic == "zpravy")
-    assert "Souhrn** napíše šablona (AI je vypnutá)" in text and "lokální model" not in text
+    assert "Text** napíše aplikace z výsledků (AI je vypnutá)" in text
+    assert "lokální model" not in text
     settings.LLM_ENABLED = True
     settings.LLM_BASE_URL = "http://127.0.0.1:1234/v1"
     settings.LLM_MODEL = "zkusebni-model"
     text = "\n".join(p.text for p in knowledge.index().passages if p.topic == "zpravy")
-    assert "Souhrn** napíše lokální model (zkusebni-model)" in text
+    assert "Text** napíše lokální model (zkusebni-model)" in text
     assert "AI je vypnutá" not in text
 
 

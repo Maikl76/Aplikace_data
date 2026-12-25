@@ -72,7 +72,8 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 | První nastavení pracoviště | správce | stav pracoviště, účet kolegy a jeho přístup, produkty, články, další nastavení, zálohy |
 | Připravit produkt | účet, který nastavuje testy | otevřít produkt, tři kroky produktu, hlavní tlačítko, čtyři otázky u výsledku, ukázka zprávy, použít a dál |
 | Článek do zpráv | účet, který upravuje články | nahrát článek, co jsme v něm našli, vlastní informace, hotovo, co zpráva umí |
-| Testovací den až zpráva | účet, který zadává měření | vybrat klienta, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, vytvořit zprávu, souhrn, vydání |
+| Testovací den až zpráva | účet, který zadává měření | vybrat klienta, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, připravit zprávu, tři otázky, náhled, vydat |
+| Vydání zprávy | účet, který připravuje zprávy | kdo čeká, tři otázky, náhled, vydat a další, kde zprávu najít |
 | Složitější pravidlo | účet, který nastavuje testy nebo sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
 | Připravit gen | správce, garant, určený metodik | otevřít gen, čtyři otázky, ukázka zprávy, přečíst text, použít a dál |
 | Genetika klienta | účet s přístupem ke genetice | klienti, tři kroky, co je na řadě, jedno hlavní tlačítko |
@@ -147,7 +148,7 @@ udělat, ale co se mu stalo – samo nestačí. Proto:
 
 ### Co jazykový model dostane
 
-Platí stejné pravidlo jako u souhrnů zpráv: model běží na počítači laboratoře
+Platí stejné pravidlo jako u textů zpráv: model běží na počítači laboratoře
 nebo v síti pracoviště; cloudový model aplikace použije jen ve zkušebním
 provozu se smyšlenými daty.
 

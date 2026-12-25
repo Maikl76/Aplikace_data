@@ -100,7 +100,7 @@ def _post(request, sport):
         demands.retire(demand, user=user)
         record(request, AuditLog.Action.UPDATE, demand, sport=sport.name, schopnost=name,
                stav="vyřazeno")
-        messages.success(request, f"{name} vyřazena – v nových konceptech zpráv už nebude.")
+        messages.success(request, f"{name} vyřazena, v nových zprávách už nebude.")
         return redirect(_url(sport, "naroky"))
     if action in ("ulozit", "schvalit"):
         errors = demands.save(demand, request.POST, organization=user.organization)
@@ -113,7 +113,7 @@ def _post(request, sport):
             if error := demands.approve(demand, user=user):
                 messages.error(request, error)
                 return redirect(_url(sport, f"narok-{demand.pk}"))
-            messages.success(request, f"{name}: schváleno – platí pro koncepty zpráv "
+            messages.success(request, f"{name}: schváleno, platí pro nové zprávy "
                                       f"({sport.name}).")
         else:
             messages.success(request, f"{name}: uloženo.")

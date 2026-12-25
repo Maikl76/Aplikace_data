@@ -131,8 +131,8 @@ dost klientů.
 - **Zpráva a portál u hlavního výsledku**: věta „Mezi našimi klienty … (Florbal, ženy,
   18–23 let; 22,0–26,0 cm, n = 12).“ a sloupec *Srovnání* – když má skupina dost klientů
   a metodik je u výsledku nevypnul. Skupina je souhrn, nikdy jednotlivci.
-- **Ve zprávě na výslovnou volbu metodika** (skladba zprávy nebo šablona):
-  blok *Postavení ve skupině* (souhrn skupiny, nikdy jednotlivci), profil
+- **Ve zprávě na výslovnou volbu metodika** (části zprávy nebo *Jak zpráva vypadá*):
+  část *Postavení ve skupině* (souhrn skupiny, nikdy jednotlivci), profil
   klienta se srovnáním „se skupinou“ a u části *Co to znamená pro váš
   sport* volba „srovnat s klienty pracoviště“ – ta se použije jen
   u ukazatele, který nemá cílové pásmo ani normu (viz

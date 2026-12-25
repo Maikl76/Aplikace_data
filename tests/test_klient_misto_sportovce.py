@@ -4,6 +4,7 @@ sportovat, objednává si produkt a s ním testování. Hlídá se tu, že se st
 a že dál fungují starší odkazy (záložky, e‑maily, vytištěné QR karty) i uložená data.
 """
 
+import ast
 import importlib
 import re
 from pathlib import Path
@@ -47,6 +48,37 @@ def test_popisky_poli_a_voleb_mluvi_o_klientovi():
             texts += [getattr(f, "verbose_name", ""), getattr(f, "help_text", "")]
             texts += [label for _, label in getattr(f, "choices", None) or ()]
         left += [f"{model.__name__}: {t}" for t in texts if OLD.search(str(t or ""))]
+    assert not left, "\n".join(left)
+
+
+# soubory, kde slovo zůstat má: otázky k hledání, skupiny ve studiích, zadání pro model, jméno souboru
+SPORTOVCI_ZUSTAVAJI = {
+    "assistant/trial_questions.py", "catalog/seed_data.py", "catalog/client_texts.py",
+    "catalog/norm_ai.py", "catalog/threshold_ai.py", "evidence/ai_draft.py",
+    "evidence/insight_ai.py", "genetics/research.py"}
+
+
+def _texts(path):
+    """Textové konstanty souboru bez dokumentačních řetězců: (řádek, text)."""
+    tree, docs = ast.parse(path.read_text(encoding="utf-8")), set()
+    for node in ast.walk(tree):
+        first = (getattr(node, "body", None) or [None])[0] if isinstance(
+            node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef) else None
+        if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+            docs.add(id(first.value))
+    return [(n.lineno, n.value) for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs]
+
+
+def test_hlasky_a_popisky_v_kodu_mluvi_o_klientovi():
+    """Hlášky, kroky postupů a texty zpráv jsou v Pythonu. Samotné „sportovec“ je klíč, ne text."""
+    left = []
+    for path in sorted((ROOT / "apps").rglob("*.py")):
+        name = str(path.relative_to(ROOT / "apps"))
+        if "migrations" in path.parts or name in SPORTOVCI_ZUSTAVAJI:
+            continue
+        left += [f"{name}:{line}: {text.strip()[:90]}" for line, text in _texts(path)
+                 if " " in text.strip() and OLD.search(text)]
     assert not left, "\n".join(left)
 
 

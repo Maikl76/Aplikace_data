@@ -883,7 +883,7 @@ def compose_summary(report, *, model=None):
     if problems:
         return Composition(text=fallback, source="šablona", facts=data,
                            note=f"Text od modelu {reply.model} byl odmítnut: "
-                                f"{'; '.join(problems[:4])}. Použita šablona.")
+                                f"{'; '.join(problems[:4])}. Použil se text sestavený aplikací.")
     words = len(reply.text.split())
     note = f"Souhrn napsal model {reply.model} za {reply.seconds:.0f} s."
     if words > MAX_WORDS:

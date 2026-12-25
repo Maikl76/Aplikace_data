@@ -152,14 +152,13 @@ def start(report, *, user, model: str | None = None) -> None:
     from .services import ReportError
 
     if report.is_genetic or (report.session_id is None and not report.is_period):
-        raise ReportError("Skladbu navrhne model u zprávy z testovacího dne a u souhrnu "
-                          "za období.")
+        raise ReportError("Části navrhne model u zprávy z měření a u souhrnu za období.")
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
-        raise ReportError("Model právě píše souhrn – o návrh skladby požádejte, až dopíše.")
+        raise ReportError("Model právě píše text. O návrh částí požádejte, až dopíše.")
     if is_running(report):
-        raise ReportError("Model už skladbu navrhuje – počkejte, až skončí.")
+        raise ReportError("Model už části navrhuje, počkejte, až skončí.")
     if not llm.is_enabled():
         raise ReportError("Jazykový model není zapnutý (LLM_ENABLED).")
     data = {"stav": RUNNING, "model": model or default_model(),
@@ -272,8 +271,7 @@ def _facts(report):
         [blocks.item(b.key) for b in blocks.available(blocks.report_kind(report))
          if not b.multiple], blocks.report_kind(report))
     return findings, facts_module.build(report.session, findings, citations,
-                                        audience=report.audience, composition=everything,
-                                        adjustments=report.adjustments)
+                                        composition=everything, adjustments=report.adjustments)
 
 
 def _payload(report, context, facts) -> dict:
@@ -287,7 +285,7 @@ def _payload(report, context, facts) -> dict:
         "ctenar": Audience(report.audience).label.lower(),
         "sport": str(report.subject.sport) if report.subject.sport_id else "neuvedeno",
         "dosavadni_skladba": {
-            "podle": report.composition_source or "výchozí skladba",
+            "podle": report.composition_source or blocks.DEFAULT_SOURCE,
             "bloky": [{"blok": e["blok"], "zapnuty": e["zap"], "volby": e["volby"]}
                       for e in current]},
         "knihovna": [_describe(block, report, context) for block in blocks.available(kind)
@@ -551,7 +549,7 @@ def accept(report, *, user) -> list[dict]:
 
     data = state(report)
     if not data or data.get("stav") != DONE:
-        raise ReportError("Návrh skladby už neplatí – požádejte o nový.")
+        raise ReportError("Návrh už neplatí, požádejte o nový.")
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
@@ -571,7 +569,7 @@ def discard(report, *, user) -> None:
 
     data = state(report)
     if not data or data.get("stav") not in (DONE, FAILED):
-        raise ReportError("Návrh skladby už neplatí.")
+        raise ReportError("Návrh už neplatí.")
     report.composition_proposal = {**data, "stav": DISCARDED, "rozhodl": _name(user),
                                    "rozhodnuto": timezone.now().isoformat()}
     report.save(update_fields=["composition_proposal"])

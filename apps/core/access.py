@@ -48,14 +48,14 @@ GROUPS = [
          "Testovací dny, hodnoty, režim u přístroje, import exportů z přístroje."),
         ("subjects_edit", "Klienti",
          "Zakládat a upravovat klienty, souhlasy, pozvánky do portálu, sdílení, plán a cíle."),
-        ("reports_draft", "Koncepty zpráv",
-         "Vytvářet a upravovat koncepty, posuzovat plnění doporučení."),
+        ("reports_draft", "Připravovat zprávy",
+         "Psát a upravovat zprávy k vydání, posuzovat plnění doporučení."),
         ("reports_release", "Vydávat a předávat zprávy",
-         "Vydání, upozornění, předání lékaři, nová verze. Vydává správce nebo metodik sportu."),
+         "Vydání, upozornění, předání lékaři, nová verze. Kdo vydává, smí zprávy i připravovat."),
     ]),
     ("Nastavení", [
         ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference "
-                            "sportu, šablony zpráv",
+                            "sportu, vzhled zpráv",
          "Pro sporty a zaměření v rozsahu účtu; u testů v jejich bateriích i popisy pro klienta."),
         ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
          "Pro produkty, za které účet odpovídá."),
@@ -67,7 +67,7 @@ FLAGS = tuple(key for _, items in GROUPS for key, _, _ in items)
 LABELS = {key: label for _, items in GROUPS for key, label, _ in items}
 HELP = {key: text for _, items in GROUPS for key, _, text in items}
 SHORT = {"names": "jména", "genetics": "genetika", "exams": "vyšetření", "bookings": "objednávky",
-         "measure": "měření", "subjects_edit": "klienti", "reports_draft": "koncepty",
+         "measure": "měření", "subjects_edit": "klienti", "reports_draft": "příprava zpráv",
          "reports_release": "vydávání zpráv", "settings_sports": "nastavení sportů",
          "settings_tests": "nastavení testů", "exports": "exporty", "articles": "články"}
 
@@ -94,7 +94,7 @@ REASONS = {
     "bookings": "Objednávky vyřizuje jen účet s tímto oprávněním.",
     "measure": "Zadávat a importovat měření smí jen účet s oprávněním k měření.",
     "subjects_edit": "Údaje klientů upravuje jen účet s tímto oprávněním.",
-    "reports_draft": "Koncepty zpráv tvoří jen účet s tímto oprávněním.",
+    "reports_draft": "Zprávy připravuje jen účet s tímto oprávněním.",
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
     "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
                        "metodik sportu.",
@@ -161,7 +161,11 @@ def can(user, key: str) -> bool:
     if user.is_superuser or user.role == Role.ADMIN:
         return True
     access = profile(user)
-    return bool(access is not None and getattr(access, key, False))
+    if access is None:
+        return False
+    if key == "reports_draft" and access.reports_release:
+        return True                 # vydání ukládá text na stránce – kdo vydává, ten i připravuje
+    return bool(getattr(access, key, False))
 
 
 def flags(user) -> dict:
@@ -524,7 +528,7 @@ AREAS = [
     ("sportovci", "Klienti a měření",
      "Co účet dělá s klienty v rozsahu: měření, údaje a souhlasy, lékařská vyšetření.",
      ["measure", "subjects_edit", "exams"]),
-    ("zpravy", "Zprávy", "Koncepty zpráv a jejich vydání klientovi, trenérovi nebo lékaři.",
+    ("zpravy", "Zprávy", "Příprava zpráv a jejich vydání klientovi, trenérovi nebo lékaři.",
      ["reports_draft", "reports_release"]),
     ("genetika", "Genetika",
      "Klienti genetiky: souhlas, výsledky a zprávy. Texty genů čte každý v laboratoři; "

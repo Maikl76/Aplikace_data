@@ -1,6 +1,6 @@
 {# Přehled týmu: klienti × klíčové ukazatele – poslední hodnota v období a změna proti minulému měření (MDC). #}
 {% load bloky %}
-<h2>{{ b.cislo }}. Přehled týmu</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Přehled týmu</h2>
 {% if data.sloupce %}
   <table class="vysledky tym">
     <thead>

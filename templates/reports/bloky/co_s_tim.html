@@ -1,0 +1,7 @@
+{# Co s tím – vybraná doporučení a vlastní text; důvod jen když ho neříká To hlavní (block_data.what_to_do). #}
+<div class="kr-rady" data-rady>
+  <h2>Co s tím</h2>
+  {% if b.data.items %}<ul data-seznam-rad>{% for i in b.data.items %}<li>{{ i.text }}{% if i.why %} <span class="kr-duvod">{{ i.why }}</span>{% endif %}{% if i.key %}{% include "reports/bloky/_uprava.html" with druh="doporuceni" klic=i.key upraveno=i.adjusted titulek="Skrýt nebo přeformulovat doporučení jen v této zprávě – s důvodem" %}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% for n in b.data.notes %}<p class="kr-nalez">{{ n.text }}{% if n.key %}{% include "reports/bloky/_uprava.html" with druh="nalez" klic=n.key upraveno=n.adjusted titulek="Skrýt nebo přeformulovat nález jen v této zprávě – s důvodem" %}{% endif %}</p>{% endfor %}
+  {% for h in b.data.held %}<p class="kr-nalez">{{ h.text }} <span class="kr-duvod">Doporučení se neuvádí: {{ h.why }}</span></p>{% endfor %}
+</div>

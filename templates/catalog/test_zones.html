@@ -13,7 +13,7 @@
 <section class="card p-4 mb-5 max-w-4xl flex flex-wrap items-center gap-3 border-l-4" data-stav-zon
          style="border-left-color: {% if enabled %}var(--good){% else %}var(--border){% endif %}">
   <p class="flex-1 min-w-[14rem] text-sm">
-    {% if enabled %}<strong>Test „{{ protocol.name }}“ počítá zóny.</strong> Změny platí pro koncepty zpráv; vydané zprávy se nemění.
+    {% if enabled %}<strong>Test „{{ protocol.name }}“ počítá zóny.</strong> Změny platí pro nevydané zprávy; vydané se nemění.
     {% else %}<strong>Test zatím zóny nepočítá.</strong> Zkontrolujte nastavení níž a zapněte je.{% endif %}
   </p>
   {% if enabled %}

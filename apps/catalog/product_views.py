@@ -185,7 +185,7 @@ def _delete_warning(kind, usage: dict, modules: list) -> str:
     text = (f"Smazat produkt {kind.name}? Testy, ukazatele i naměřená data zůstanou "
             "v Testech.")
     if usage["sablon"]:
-        text += f" Smažou se šablony zpráv produktu ({usage['sablon']})."
+        text += " Smaže se vlastní podoba zprávy pro produkt."
     if usage["dnu"]:
         text += (f" Testovací dny, kde se produkt měřil ({usage['dnu']}), si ho přestanou "
                  "pamatovat; vydané zprávy se nemění.")

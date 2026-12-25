@@ -77,22 +77,22 @@
 
   <section class="card min-w-0">
     <div class="px-4 pt-4 pb-2 flex items-baseline justify-between">
-      <h2 class="card-title">Zprávy ke kontrole</h2>
+      <h2 class="card-title">Kdo čeká na zprávu</h2>
       <a href="{% url 'report_list' %}" class="text-sm link">všechny</a>
     </div>
     <ul>
-      {% for r in koncepty %}
+      {% for i in na_zpravu %}
         <li class="border-t" style="border-color: var(--border)">
-          <a href="{% url 'report_detail' r.pk %}" class="flex items-center gap-3 px-4 py-3">
+          <a href="{% if i.url %}{{ i.url }}{% else %}{% url 'report_list' %}{% endif %}" class="flex items-center gap-3 px-4 py-3">
             <span class="flex-1 min-w-0 leading-tight">
-              <span class="block text-sm font-medium truncate">{{ r.jmeno }}</span>
-              <span class="block text-xs text-muted">{{ r.report_number }} · {{ r.created_at|date:"d.m.Y" }}</span>
+              <span class="block text-sm font-medium truncate">{{ i.name }}</span>
+              <span class="block text-xs text-muted">{{ i.detail }}{% if i.kind == "den" %}{% if i.detail %} · {% endif %}měření {{ i.day|date:"j. n. Y" }}{% endif %}</span>
             </span>
-            {% if r.note_pending_review %}<span class="badge badge-warn">návrh AI</span>{% else %}<span class="badge">koncept</span>{% endif %}
+            <span class="badge {{ i.badge.0 }}">{{ i.badge.1 }}</span>
           </a>
         </li>
       {% empty %}
-        <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">Žádná zpráva nečeká na vydání.</li>
+        <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">Na zprávu teď nikdo nečeká.</li>
       {% endfor %}
     </ul>
   </section>

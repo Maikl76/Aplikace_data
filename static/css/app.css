@@ -633,7 +633,8 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 [data-zamereni]:target { box-shadow: 0 0 0 3px var(--accent); }
 
 /* Skladba zprávy: bloky vlevo, náhled vpravo (na úzké obrazovce jen bloky). */
-.skladba-mrizka { display: grid; gap: 1.5rem; }
+.skladba-mrizka { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.skladba-podoby .btn { white-space: normal; text-align: left; }
 .skladba-nahled { display: none; }
 @media (min-width: 1024px) {
   .skladba-mrizka { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
@@ -641,6 +642,8 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
   .skladba-nahled iframe { width: 100%; height: calc(100vh - 2rem); background: #fff; }
 }
 .skladba-vypnuto { opacity: .6; }
+[data-skladba] [data-duvod][hidden] { display: none; }
+#zprava > fieldset { min-width: 0; }
 .skladba-chyba { box-shadow: 0 0 0 2px var(--warn); }
 
 /* Živá verze zprávy v portálu (telefon napřed): karty, šum vs. skutečná změna, grafy. */
@@ -702,6 +705,33 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zz-blok .prazdne { color: var(--muted); font-style: italic; }
 .zz-blok ul { list-style: disc; padding-left: 1.25rem; margin: .4rem 0; }
 .zz-blok ul li { margin: .25rem 0; }
+/* stránka zprávy: tři otázky vlevo, zpráva tak, jak ji čtenář dostane, vpravo */
+.zp-nahled .card { overflow: hidden; border-left: 4px solid var(--accent); }
+.zp-nahled-lista { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding: .6rem .9rem;
+                   border-bottom: 1px solid var(--border); }
+.zp-ctenar { font-size: .8rem; padding: .2rem .7rem; border: 1px solid var(--border); border-radius: 999px;
+             background: none; color: inherit; cursor: pointer; }
+.zp-ctenar.je-ted { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.zp-nahled iframe { display: block; width: 100%; height: 34rem; border: 0; background: var(--page); }
+@media (min-width: 1000px) {
+  .vys-mrizka.zp-mrizka { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .zp-nahled iframe { height: calc(100vh - 10rem); min-height: 28rem; }
+}
+body.zp-ramec { margin: 0; padding: .8rem; background: var(--page); color: var(--text); }
+body.zp-ramec .zz { gap: .7rem; }
+
+/* krátká zpráva: to hlavní, co s tím, čísla obou stran vedle sebe */
+.zz-to-hlavni { border-left: 4px solid var(--accent); }
+.zz-co-s-tim { border-left: 4px solid var(--good); }
+.zz-to-hlavni .zz-text p + p { margin-top: .4rem; }
+.zz-duvod { display: block; font-size: .82rem; color: var(--muted); }
+.zz-nalez { margin-top: .5rem; }
+.zz-cisla { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.1rem; }
+.zz-hodnota em { font-size: .82rem; font-style: normal; font-weight: 500; color: var(--muted); }
+.zz-krivka { margin-left: auto; width: 6.5rem; align-self: center; }
+.zz-krivka svg { display: block; width: 100%; height: 2rem; }
+.zz-zmena.better { color: var(--good); }
+.zz-zmena.worse { color: var(--bad); }
 .zz-karty { display: grid; gap: .6rem; }
 @media (min-width: 640px) {
   .zz-karty, .zz-blok .grafy { grid-template-columns: 1fr 1fr; }

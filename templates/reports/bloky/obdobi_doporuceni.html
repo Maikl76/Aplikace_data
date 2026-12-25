@@ -1,5 +1,5 @@
 {# Doporučení z vydaných zpráv v období, jejich plnění a komentář diagnostika. #}
-<h2>{{ b.cislo }}. Doporučení v období a jejich plnění</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení v období a jejich plnění</h2>
 {% if period_recommendations %}
   {% for block in period_recommendations %}
     <div class="protokol">{{ block.report.report_number }} <span class="protokol-meta">· měření {{ block.date|date:"d.m.Y" }} · {{ block.report.audience_for }}</span></div>

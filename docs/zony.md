@@ -46,7 +46,7 @@ Tep na prahu se odečte z tepu na stupních (lineárně). Různé metody dávaj�
 a zpráva ji uvádí.
 
 **Změna metody** přepočítá prahy u všech dřívějších měření testu (v laboratoři hned; když
-metodik mění metodu z vnějšího vchodu, přepočítají se při otevření testu nebo konceptu
+metodik mění metodu z vnějšího vchodu, přepočítají se při otevření testu nebo rozepsané
 zprávy v laboratoři a při startu aplikace – `prepocitat_odvozene`). Vydané zprávy se
 nemění.
 
@@ -64,24 +64,24 @@ hodnoty** uloží obojí.
   „vypočteno ze stupňů: …“. V tabulce ukazatelů se nezadávají a do vyplněnosti testu se
   nepočítají. Práh, který nejde určit, se smaže a pod stupni je napsané proč.
 - Pod stupni je náhled **Prahy a zóny** – totéž, co ukáže zpráva.
-- Změna stupňů jde do auditu (stupně původně a nově) a přepočítá koncepty zpráv dne.
+- Změna stupňů jde do auditu (stupně původně a nově) a přepočítá rozepsané zprávy dne.
 
 Laktátový modul (volitelný produkt k zátěžovému testu) dejte do produktu s **týmž**
 testem – stupně s laktátem se zapisují u něj.
 
 ## Ve zprávě a v portálu
 
-Část **Tréninkové zóny** (za Výsledky testů) je povinná: ukáže se, jen když má den test
-se zónami a nějaké prahy nebo stupně; skrýt jde jen s důvodem. Volby: tabulka prahů, graf
-průběhu testu, věty „k čemu zóna slouží“. Šablona pro klienta má prahy vypnuté,
-šablona pro lékaře věty u zón.
+Část **Tréninkové zóny** (za výsledky) je povinná, i v krátké zprávě: ukáže se, jen když má
+den test se zónami a nějaké prahy nebo stupně; skrýt jde jen s důvodem. Volby: tabulka
+prahů, graf průběhu testu, věty „k čemu zóna slouží“. Krátká zpráva pro klienta tabulku
+prahů nemá, pro trenéra ano.
 
 - Tisk/PDF: tabulka zón (tep, výkon nebo rychlost, tempo), tabulka prahů (VT1, VT2, LT1,
   LT2, maximum), metody prahů se zdrojem a graf průběhu testu.
 - Portál (živá verze): karta za zónu, prahy rozbalovací, graf a pod ním rozbalovací
   *Hodnoty na stupních* (tabulka ke grafu – každá hodnota z grafu je i čísly).
 - Jazykový model dostane pole `treninkove_zony` (čísla tak, jak je ukazuje zpráva)
-  a pokyn, že tabulky zpráva má – v souhrnu je jen zmíní.
+  a pokyn, že tabulky zpráva má – v textu je jen zmíní.
 - Vydaná zpráva má zóny ve snímku (`snapshot["zony"]`) i ve strojově čitelné příloze
   (`treninkove_zony`); pozdější změna nastavení ji nezmění.
 

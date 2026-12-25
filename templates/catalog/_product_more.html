@@ -33,7 +33,7 @@
       <div>
         <h3 class="font-medium">Vzhled zprávy a pořadí v seznamu</h3>
         <div class="flex flex-wrap items-center gap-2 mt-2">
-          <a class="btn btn-sm" href="{% url 'report_templates' %}">Které části zpráva má</a>
+          <a class="btn btn-sm" href="{% url 'report_templates' %}">Jak zpráva vypadá</a>
           <form method="post" class="inline-flex gap-1">{% csrf_token %}<input type="hidden" name="krok" value="{{ step }}">
             <button name="akce" value="nahoru" class="btn btn-sm" {% if prvni %}disabled style="opacity:.45"{% endif %}>Výš v seznamu</button>
             <button name="akce" value="dolu" class="btn btn-sm" {% if posledni %}disabled style="opacity:.45"{% endif %}>Níž v seznamu</button></form>

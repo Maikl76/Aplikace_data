@@ -98,8 +98,7 @@ WHY = {
                          "není co vyhodnotit.",
     ("dnes", "Kontrola"): "Nestabilní pokus nebo hodnota mimo rozsah se nejlíp opraví hned, "
                           "dokud je klient v laboratoři.",
-    ("dnes", "Zprávy"): "Koncept je jen návrh; klient a trenér uvidí zprávu až po kontrole "
-                        "a vydání.",
+    ("dnes", "Zprávy"): "Klient a trenér uvidí zprávu teprve, až ji zkontrolujete a vydáte.",
     ("dnes", "Předání"): "U zprávy pro lékaře se zapisuje, komu a kdy byla předána – je to "
                          "jediné místo, kde data opouštějí laboratoř.",
     ("dnes", "Na řadě"): "Opakované měření ve správném termínu ukáže, jestli se trénink "
@@ -118,7 +117,7 @@ WHY = {
     ("pracoviste", "Genetika"): "Genetická zpráva řekne jen to, co potvrdí garant; bez "
                                 "přípravy ji nejde vydat.",
     ("pracoviste", "Klíče a model"): "Šifrovací klíče chrání jména a genotypy; jazykový model "
-                                     "píše souhrny zpráv (bez něj je píše šablona).",
+                                     "píše texty zpráv (bez něj se skládají z výsledků).",
     ("pracoviste", "Provoz a zálohy"): "Záloha je jediná cesta zpět, když se pokazí disk nebo "
                                        "někdo něco omylem smaže.",
     ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "

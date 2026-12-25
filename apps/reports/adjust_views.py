@@ -21,18 +21,15 @@ def report_adjust(request, pk):
     report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
     kind = request.POST.get("druh") or request.GET.get("druh", "")
     key = request.POST.get("klic") or request.GET.get("klic", "")
-    # zpět tam, odkud diagnostik přišel: skladatel (náhled s odkazy), nebo stránka zprávy
-    return_to = "detail" if (request.POST.get("zpet") or request.GET.get("zpet")) == "detail" else ""
-    back = (reverse("report_detail", args=[pk]) + "#upravy-zpravy" if return_to
-            else reverse("report_compose", args=[pk]))
+    back = reverse("report_compose", args=[pk])     # Části zprávy: náhled s odkazy a přehled úprav
     if report.is_genetic or kind not in adjust.KINDS or not key:
         messages.error(request, "Tuhle část zprávy takto upravit nejde.")
         return redirect(back if not report.is_genetic else reverse("report_detail", args=[pk]))
     if not report.is_editable:
-        messages.error(request, "Vydanou zprávu nelze upravit – vytvořte novou verzi.")
+        messages.error(request, "Vydaná zpráva se nemění, opravu udělá nová verze.")
         return redirect("report_detail", pk=pk)
     if report.is_writing:
-        messages.error(request, "Model právě píše souhrn – zprávu upravte, až dopíše.")
+        messages.error(request, "Model právě píše text. Zprávu upravte, až dopíše.")
         return redirect(back)
     item = adjust.resolve(report, kind, key)
     current = adjust.entry(report, kind, key)
@@ -87,8 +84,8 @@ def report_adjust(request, pk):
                                               f" – zkontrolujte je. Za text odpovídáte vy.")
                 done = ("skryto" if what == adjust.SKRYT else "nové znění platí")
                 messages.success(request, f"{adjust.KINDS[kind]} „{item['nazev']}“: {done} jen "
-                                          f"v této zprávě. Souhrn zkontrolujte – mohl vycházet "
-                                          f"z původního znění.")
+                                          "v téhle zprávě. Zkontrolujte i text zprávy, mohl "
+                                          "vycházet z původního znění.")
                 return redirect(back)
 
     metric_code = ""
@@ -105,5 +102,5 @@ def report_adjust(request, pk):
         "reason_required": kind in adjust.REASON_REQUIRED,
         "correction_url": adjust.correction_url(report, metric_code),
         "catalog": kind in (adjust.TEXT, adjust.POPIS),
-        "back": back, "return_to": return_to,
+        "back": back,
     })

@@ -13,7 +13,7 @@ Produkty (Metodika testování → Produkty, dříve Druhy testů – docs/produ
 - nový produkt založí kterýkoli metodik s nastavením testů a rovnou za něj odpovídá;
 - upravit, seřadit, skládat testy a přidat nebo odebrat odpovědného metodika smí správce
   a odpovědný metodik; změna odpovědnosti je v historii přístupu kolegy;
-- smazat jde produkt vždy: testy a data zůstanou, šablony zpráv produktu zmizí, moduly
+- smazat jde produkt vždy: testy a data zůstanou, vlastní podoba zprávy produktu zmizí, moduly
   se osamostatní, testovací dny ho přestanou pamatovat, z přístupů kolegů zmizí;
 - produkty se přenášejí s katalogem (popis, modul, testy v produktu) bez lidí; starší
   soubory platí dál;
@@ -310,7 +310,7 @@ def test_smazat_jde_vzdy_testy_a_data_zustanou(lab):  # noqa: F811
                                   composition=blocks.default_composition())
     # potvrzení řekne předem, co se stane
     page = admin.get(_detail("force_plate")).content.decode()
-    assert "Smažou se šablony zpráv produktu (1)" in page
+    assert "Smaže se vlastní podoba zprávy pro produkt." in page
     assert "Testovací dny, kde se produkt měřil (1)" in page and "Rovnováha" in page
 
     response = admin.post(_detail("force_plate"), {"akce": "smazat"}, follow=True)

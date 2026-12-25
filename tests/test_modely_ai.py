@@ -9,6 +9,7 @@ from apps.core.models import Role, User
 from apps.reports import ai_models, llm, services
 from apps.reports.models import AiModel, ModelTrial, Report
 from tests.test_llm import mereni, model  # noqa: F401  (fixtury)
+from tests.zpravy import formular
 
 VERNY = "Poměr IR/ER 0,85 je pod 1,00."
 
@@ -45,13 +46,16 @@ def test_zprava_vybranym_modelem(mereni, model):  # noqa: F811
     model.reply = VERNY
     client = Client()
     client.force_login(user)
-    page = client.get(f"/mereni/{session.pk}/").content.decode()
-    assert "Glimmer" in page and 'name="model"' in page
-    client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "trener", "model": "meta/muse-glimmer"})
+    # zprávu píše výchozí model; jiný jde zvolit u rozepsané zprávy (Víc možností)
+    client.post(f"/zpravy/z-mereni/{session.pk}/")
+    assert model.requests[-1]["body"]["model"] == "testovaci-model"
+    report = Report.objects.get()
+    page = client.get(f"/zpravy/{report.pk}/").content.decode()
+    assert "Glimmer" in page.split('id="vic"')[1] and 'name="model"' in page
+    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="meta/muse-glimmer"))
     assert model.requests[-1]["body"]["model"] == "meta/muse-glimmer"
-    # Model, který se nenabízí, se nepoužije (výchozí místo něj). Pro jiného čtenáře –
-    # druhý koncept pro téhož čtenáře a den nevzniká, otevře se ten první.
-    client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "sportovec", "model": "cizi-model"})
+    # Model, který se nenabízí, se nepoužije (výchozí místo něj).
+    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="cizi-model"))
     assert model.requests[-1]["body"]["model"] == "testovaci-model"
 
 
@@ -63,13 +67,13 @@ def test_napsat_znovu_necha_puvodni_text_v_historii(mereni, model):  # noqa: F81
     model.reply = "Poměr IR/ER je 0,85, tedy pod 1,00."
     client = Client()
     client.force_login(user)
-    client.post(f"/zpravy/{report.pk}/napsat-znovu/", {"model": "testovaci-model",
-                                                       "summary": VERNY + " Upraveno."})
+    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="testovaci-model"))
     report.refresh_from_db()
     assert report.summary == "Poměr IR/ER je 0,85, tedy pod 1,00." and not report.summary_edited
     old = ModelTrial.objects.get(report=report)
     assert old.text == VERNY + " Upraveno." and "upraveno" in old.model
-    assert "dřívější texty souhrnu" in client.get(f"/zpravy/{report.pk}/").content.decode()
+    page = client.get(f"/zpravy/{report.pk}/").content.decode()
+    assert VERNY + " Upraveno." in page.split("data-historie")[1].split("</details>")[0]
 
 
 def test_nepovedene_prepsani_text_nezmeni(mereni, model):  # noqa: F811
@@ -84,7 +88,7 @@ def test_nepovedene_prepsani_text_nezmeni(mereni, model):  # noqa: F811
 
 
 def test_psani_na_pozadi(mereni, model, settings):  # noqa: F811
-    """Zpráva vznikne hned ze šablony, model ji pak přepíše; mezitím ji nejde vydat."""
+    """Zpráva vznikne hned z výsledků, model text pak přepíše; čekat na něj se nemusí."""
     user, session = mereni
     settings.LLM_BACKGROUND = True
     model.reply = VERNY
@@ -97,22 +101,51 @@ def test_psani_na_pozadi(mereni, model, settings):  # noqa: F811
         services._start_writing = orig
     assert report.is_writing and report.llm_model == "šablona" and "0,85" in report.summary
     assert calls == [(report.pk, None, False)] and not model.requests
-    try:
-        services.release(report, user=user)
-        raise AssertionError("vydání mělo selhat")
-    except services.ReportError as exc:
-        assert "píše" in str(exc)
     client = Client()
     client.force_login(user)
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "píše souhrn" in page and "Vydat</button>" not in page
-    assert client.get(f"/zpravy/{report.pk}/pise/").content.decode().endswith(" s")
+    assert "Jazykový model píše vlastní znění." in page and "data-pise" in page
+    assert client.get(f"/zpravy/{report.pk}/pise/").json() == {"pise": True}
 
     services.write_summary(report.pk, None, rewrite=False)        # co udělá vlákno
     report.refresh_from_db()
     assert not report.is_writing and report.summary == VERNY
     assert report.llm_model == "testovaci-model"
-    assert client.get(f"/zpravy/{report.pk}/pise/")["HX-Refresh"] == "true"
+    assert client.get(f"/zpravy/{report.pk}/pise/").json()["text"] == VERNY
+
+
+def test_model_neprepise_co_mezitim_napsal_clovek(mereni, model, settings):  # noqa: F811
+    user, session = mereni
+    settings.LLM_BACKGROUND = True
+    model.reply = VERNY
+    report = services.build_draft(session, user=user)            # vlákno se v testu nespustí
+    assert report.is_writing
+    during = {}
+    original = services.narrative.compose_report
+
+    def slow(*args, **kwargs):
+        # než model dopíše, diagnostik na stránce uloží svůj text
+        services.save_edits(Report.objects.get(pk=report.pk), summary="Můj text.", custom_note="")
+        during["hotovo"] = True
+        return original(*args, **kwargs)
+
+    services.narrative.compose_report = slow
+    try:
+        services.write_summary(report.pk, None, rewrite=False)
+    finally:
+        services.narrative.compose_report = original
+    report.refresh_from_db()
+    assert during["hotovo"] and report.summary == "Můj text." and not report.is_writing
+    # znění od modelu se neztratilo – je v historii zprávy
+    assert ModelTrial.objects.get(report=report).text == VERNY
+    # vydat jde i během psaní: vydá se text, který je vidět, a model už do něj nesáhne
+    other = services.build_draft(session, user=user, audience="trener")
+    assert other.is_writing
+    text = other.summary
+    services.release(other, user=user)
+    services.write_summary(other.pk, None, rewrite=False)
+    other.refresh_from_db()
+    assert other.status == Report.Status.RELEASED and other.summary == text
 
 
 def test_prerusene_psani_zpravu_uvolni(mereni, settings):  # noqa: F811
@@ -124,6 +157,6 @@ def test_prerusene_psani_zpravu_uvolni(mereni, settings):  # noqa: F811
     client = Client()
     client.force_login(user)
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "nedokončilo" in page
+    assert "Model text nedopsal." in page
     report.refresh_from_db()
     assert not report.writing

@@ -41,6 +41,8 @@ urlpatterns = [
     path("nastaveni/mdc/<int:pk>/z-dat/", settings_views.mdc_estimate, name="mdc_estimate"),
     path("nastaveni/popisy/", settings_views.client_texts, name="client_texts"),
     path("nastaveni/sablony-zprav/", report_template_views.template_list, name="report_templates"),
+    path("nastaveni/sablony-zprav/nova/", report_template_views.template_new,
+         name="report_template_new"),
     path("nastaveni/sablony-zprav/<str:kind>/<str:audience>/<str:sport_key>/",
          report_template_views.template_edit, name="report_template_edit"),
     path("nastaveni/sablony-zprav/<str:kind>/<str:audience>/<str:sport_key>/nahled/",

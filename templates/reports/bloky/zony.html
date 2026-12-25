@@ -1,5 +1,5 @@
 {# Tréninkové zóny – zóny, prahy, okysličení svalu (SmO2) a graf průběhu testu (reports/zones_report.py). #}
-<h2>{{ b.cislo }}. Tréninkové zóny</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Tréninkové zóny</h2>
 {% for t in b.data %}
   <div class="zony-test" data-zony-test>
   {% if b.data|length > 1 %}<p class="graf-nazev">{{ t.test }}</p>{% endif %}

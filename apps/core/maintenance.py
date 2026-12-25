@@ -245,7 +245,7 @@ def status(organization, *, today=None) -> dict:
     model_text = (model["blocked"] if model["blocked"] else
                   f"zapnutý, cloudový ({model['host']})" if model["remote"] and model["enabled"]
                   else f"zapnutý, lokální ({model['model']})" if model["enabled"]
-                  else "vypnutý – souhrny píše šablona")
+                  else "vypnutý – texty zpráv se skládají z výsledků")
     folder = {"configured": bool(settings.IMPORT_WATCH_DIR), "running": watch.is_running(org)}
     if folder["configured"] and not folder["running"]:
         warnings.append("Sledovaná složka je nastavená, ale hlídač neběží.")
@@ -255,7 +255,7 @@ def status(organization, *, today=None) -> dict:
                  f"{week['released']} {plural(week['released'], 'vydaná zpráva', 'vydané zprávy', 'vydaných zpráv')}, "
                  f"{week['subjects']} {plural(week['subjects'], 'nový klient', 'noví klienti', 'nových klientů')}, "
                  f"{week['imports']} {plural(week['imports'], 'uložený import', 'uložené importy', 'uložených importů')}")
-    waiting_text = (f"{waiting['drafts']} {plural(waiting['drafts'], 'koncept zprávy', 'koncepty zpráv', 'konceptů zpráv')}, "
+    waiting_text = (f"{waiting['drafts']} {plural(waiting['drafts'], 'rozepsaná zpráva', 'rozepsané zprávy', 'rozepsaných zpráv')}, "
                     f"{waiting['imports']} {plural(waiting['imports'], 'import', 'importy', 'importů')} na kontrolu, "
                     f"{waiting['remarks']} {plural(waiting['remarks'], 'připomínka', 'připomínky', 'připomínek')} kolegů, "
                     f"{waiting['due']} {plural(waiting['due'], 'klient', 'klienti', 'klientů')} na řadě "

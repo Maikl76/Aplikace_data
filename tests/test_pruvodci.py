@@ -100,7 +100,9 @@ def test_prehled_vede_dnem(org):
     protocol.save()
     page = client.get(reverse("dashboard"))
     assert page.context["next_step"]["title"] == "Zprávy"
-    assert "bez zprávy" in page.context["next_step"]["text"]
+    assert "Na zprávu čeká 1, připravených k vydání: 1." in page.context["next_step"]["text"]
+    assert page.context["next_step"]["url"] == reverse("report_list")
+    assert "Kdo čeká na zprávu" in page.content.decode()
 
     report = Report.objects.create(organization=org, subject=subject, session=session,
                                    report_number="FT-1", audience=Audience.CLINICIAN,
@@ -263,4 +265,4 @@ def test_stare_koncepty_drzi_krok_zpravy_i_bez_dnesniho_mereni(org):
                           audience=Audience.ATHLETE, status=Report.Status.DRAFT)
     dnes = client.get(reverse("dashboard")).context["dnes"]
     zpravy = dnes[3]
-    assert not zpravy["done"] and zpravy["count"] == 1 and "konceptů" in zpravy["text"]
+    assert not zpravy["done"] and zpravy["count"] == 1 and "Na zprávu čeká 1" in zpravy["text"]

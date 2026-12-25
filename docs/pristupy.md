@@ -8,9 +8,9 @@ věci:
   jen vybrané týmy), jména klientů, genetika klientů, externí
   vyšetření, objednávky.
 - **Co smí (oprávnění):** zadávat a importovat měření; klienti (zakládat
-  a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); koncepty zpráv;
+  a upravovat, souhlasy, pozvánky, sdílení, plán, cíle); připravovat zprávy;
   vydávat a předávat zprávy; nastavení sportů (baterie, normy, pravidla,
-  dotazníky, pravidla interních referencí sportu, šablony zpráv, popisy pro
+  dotazníky, pravidla interních referencí sportu, jak zpráva vypadá, popisy pro
   klienta u testů v bateriích sportu, nároky sportu a poznatky z článků
   pro sport); nastavení testů (testy, ukazatele, MDC,
   popisy, přístroje – jen pro produkty, za které účet odpovídá);
@@ -40,7 +40,7 @@ pak oblasti – každé oprávnění s jednou větou, co znamená. V genetice na
 **oblasti genů, ke kterým smí účet navrhovat texty** (jen metodik) a **za
 které geny účet odpovídá** (garant; kdokoli kromě výzkumníka, totéž jako
 v Genetika → Další nastavení → Kdo za co odpovídá). Rámeček *Co účet uvidí a smí* se při klikání hned přepočítá
-(„Atletika – 6 klientů, jen kódy klientů, zprávy: koncepty…“)
+(„Atletika – 6 klientů, jen kódy klientů, zprávy: příprava…“)
 a upozorní třeba na účet bez sportu. Sekce *Jen správce* vyjmenuje, co se
 nezapíná. Dole je **historie změn přístupu** (kdy, kdo, co) z auditu.
 Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
@@ -78,7 +78,7 @@ Stránka funguje i bez JavaScriptu (zaškrtnutí přijde ze serveru).
 | vyšetření, objednávky | ano | ano | ne | ne |
 | měření zadávat a importovat | ano | ano | ne | ne |
 | klienti | ano | ano | ne | ne |
-| koncepty zpráv | ano | ano | ano | ne |
+| připravovat zprávy | ano | ano | ano | ne |
 | vydávat a předávat zprávy | ano | ne | ano | ne |
 | sporty, baterie, normy, pravidla, dotazníky | ano | ne | ano | ne |
 | testy, ukazatele, MDC, přístroje | ano | ne | ano (své metodiky) | ne |
@@ -177,16 +177,19 @@ na metodika, nebo ho udělá garantem oblasti.
 
 ## Mazání a stahování zpráv
 
-- **Smazat koncept** (zprávu, která nikdy nebyla vydaná) smí účet
-  s oprávněním *Koncepty zpráv*, a jen u klientů ve svém rozsahu. Smazání
-  je v auditu s číslem zprávy. Číslo se už nepřidělí a testovací den si
-  smazání pamatuje – koncept sám znovu nevznikne, ručně ho založit jde.
+- **Připravit, upravit a odložit zprávu** (ještě nevydanou) smí účet s oprávněním
+  *Připravovat zprávy*, a jen u klientů ve svém rozsahu. Odložení den vyřadí
+  ze seznamu *K vydání* a rozepsaný text smaže (v auditu je s číslem zprávy; číslo se
+  už nepřidělí); vrátit ho jde tamtéž.
+- **Vydat** smí účet s oprávněním *Vydávat a předávat zprávy*; tím smí zprávy
+  i připravovat, protože vydání ukládá, co je na stránce napsané. Kdo ho nemá, zprávu
+  připraví tlačítkem *Uložit a další* a stránka mu řekne, kdo ji vydá.
 - **Stáhnout vydanou zprávu z oběhu** smí účet s oprávněním *Vydávat
   a předávat zprávy*; musí uvést důvod. Zpráva zmizí klientovi i trenérovi
   z portálu a v laboratoři zůstane v archivu se stavem *Stažena z oběhu*.
   Z dokumentace příjemce, kterému už byla předána, ji stažení neodstraní.
 - **Vydanou zprávu nesmaže nikdo**, ani správce v administraci Djanga – ta
-  dovolí smazat jen koncept. Výmaz osobních údajů řeší anonymizace
+  dovolí smazat jen rozepsanou. Výmaz osobních údajů řeší anonymizace
   klienta; zprávy po ní zůstávají jen pod kódem.
 
 ## Metodik
@@ -237,10 +240,9 @@ Co to znamená uvnitř stránek nastavení:
   sport v rozsahu účtu), metodik sportu jakákoli pravidla svých sportů; pravidlo s dotazníkem nebo
   genotypem pro všechny sporty jen účet se všemi sporty nebo správce.
   Cizí jsou v přehledu „jen čtení“ (viz *docs/pravidla.md*).
-- **Šablony zpráv**: šablonu sportu upravuje metodik toho sportu, obecnou
-  (pro všechny sporty) správce nebo účet se všemi sporty; ostatní čtou.
-  Skladbu konkrétní zprávy upraví, kdo smí tvořit koncepty zpráv (viz
-  *docs/zpravy.md*).
+- **Jak zpráva vypadá**: podobu pro sport upravuje metodik toho sportu, pro produkt
+  jeho metodik, společnou (pro všechny) správce nebo účet se všemi sporty; ostatní
+  čtou. Části jedné zprávy upraví, kdo smí zprávy připravovat (viz *docs/zpravy.md*).
 - **Přehled** ukazuje rozsah účtu („Váš rozsah: Florbal · jen Ženy A“)
   a u účtu bez jmen připomene, že vidí kódy.
 

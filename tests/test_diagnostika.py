@@ -11,6 +11,7 @@ from apps.measurements.models import Measurement, ProtocolRun, TestSession, Tria
 from apps.reports import facts, results, services
 from apps.rules.models import Rule
 from apps.subjects.models import Subject
+from tests.zpravy import podrobna
 
 
 @pytest.fixture
@@ -91,7 +92,7 @@ def test_rozptyl_pokusu_se_ohlasi(lab):
     assert row["cv"] == pytest.approx(11.76, abs=0.01)
     assert row["cv_warn"] and block["unstable"] == [row]
 
-    report = services.build_draft(session, user=lab[1])
+    report = podrobna(services.build_draft(session, user=lab[1]))
     assert "rozptyl pokusů 11,8 % ▲" in services.render_html(report)
 
 

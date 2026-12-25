@@ -1,0 +1,20 @@
+{# Všechny naměřené hodnoty po testech – prostá tabulka do živé verze krátké zprávy (rozklikne se). #}
+{% for block in results %}
+  <h4 class="zz-test">{{ block.protocol.name }}</h4>
+  {% if block.rows %}
+  <table class="vysledky">
+    <thead><tr><th>Ukazatel</th><th>Hodnota</th><th>Minule</th><th>Změna</th><th>Posouzení</th></tr></thead>
+    <tbody>
+      {% for r in block.rows %}
+        <tr>
+          <td>{{ r.metric.name }}{% if r.label %} <span class="upresneni">{{ r.label }}</span>{% endif %}</td>
+          <td class="cislo">{{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}</td>
+          <td class="cislo">{{ r.previous_txt|default:"—" }}</td>
+          <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
+          <td>{{ r.verdict|default:"první měření" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="prazdne">Bez platných hodnot.</p>{% endif %}
+{% endfor %}

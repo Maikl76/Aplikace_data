@@ -59,11 +59,11 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
              button="Zadat hodnoty" if planned else "Nové měření", count=len(planned) or None),
         step(4, "Zpráva", bool(released),
              (f"Vydáno: {', '.join(r.report_number for r in released)}." if released else
-              f"{len(drafts)} konceptů čeká na vydání." if drafts else
+              "Zpráva je připravená, zkontrolujte ji a vydejte." if drafts else
               "Z posledního měření zatím není zpráva." if last else "Po měření."),
              url=(reverse("report_detail", args=[drafts[0].pk]) if drafts else
                   reverse("session_detail", args=[last.pk]) + "#nova-zprava" if last else "#mereni"),
-             button="Ke konceptu" if drafts else ("Vytvořit zprávu" if last else "")),
+             button="Zkontrolovat a vydat" if drafts else ("Připravit zprávu" if last else "")),
         step(5, "Předání nebo sdílení", delivered or sharing,
              ("Zpráva předána." if delivered else "Sdílení s trenérem je aktivní." if sharing else
               "Předání lékaři se zaznamenává u vydané zprávy; sdílení s trenérem potvrzuje "

@@ -212,8 +212,8 @@ def sport_delete_plan(sport) -> dict:
     from apps.reports.models import ReportTemplate
 
     if templates := ReportTemplate.objects.filter(sport=sport).count():
-        removed.append(f"šablony zpráv sportu: {templates} (zprávy, které podle nich vznikly, "
-                       "zůstanou, jak jsou)")
+        removed.append(f"vlastní podoby zpráv pro sport: {templates} (hotové zprávy zůstanou, "
+                       "jak jsou)")
     if articles := Article.objects.filter(sports=sport).count():
         removed.append(f"sport z populace studie u článků: {articles} (články zůstanou)")
     accesses = list(Access.objects.filter(sports=sport).select_related("user")

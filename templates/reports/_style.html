@@ -104,6 +104,36 @@
     .qr-kod svg { width: 28mm; height: 28mm; }
     footer { margin-top: 8mm; font-size: 8.5pt; color: #898781;
              border-top: 1px solid #e1e0d9; padding-top: 2mm; }
+    /* krátká zpráva: to hlavní, co s tím, karty klíčových výsledků */
+    .kr-hlavni, .kr-rady { padding: 3mm 4mm; margin: 4mm 0; border-left: 4px solid #2a78d6;
+                           background: #eef4fc; break-inside: avoid; }
+    .kr-rady { border-left-color: #1f7a4d; background: #ecf6f0; }
+    .kr-hlavni h2, .kr-rady h2 { margin: 0 0 1.5mm; }
+    .kr-hlavni p { margin: 0 0 1.5mm; }
+    .kr-hlavni p:last-child { margin-bottom: 0; }
+    .kr-rady ul { margin: 0; padding-left: 5mm; }
+    .kr-rady li { margin-bottom: 1mm; }
+    .kr-nalez { margin: 1.5mm 0 0; }
+    .kr-duvod { display: block; font-size: 9pt; color: #52514e; }
+    .kr-kapitola { font-size: 11pt; margin: 4mm 0 2mm; }
+    .kr-karty { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; }
+    .kr-karta { border: 1px solid #d9d8d1; border-radius: 2mm; padding: 2.5mm 3.5mm;
+                break-inside: avoid; }
+    .kr-karta h3 { margin: 0; font-size: 9.5pt; font-weight: 600; }
+    .kr-karta p { margin: 0.8mm 0 0; font-size: 9pt; line-height: 1.4; }
+    .kr-cisla { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4mm; }
+    .kr-cislo { font-size: 18pt; font-weight: 700; line-height: 1.25; }
+    .kr-cislo span { font-size: 9.5pt; font-weight: 400; color: #52514e; }
+    .kr-cislo em { font-size: 9pt; font-weight: 400; font-style: normal; color: #52514e; }
+    .kr-vyvoj { margin-left: auto; width: 24mm; align-self: center; }
+    .kr-vyvoj svg { display: block; width: 24mm; height: 6.5mm; }
+    table[data-klicova-tabulka] td.cislo { white-space: nowrap; }
+    .kr-karta .kr-tichy, .kr-karta .kr-zmena { color: #52514e; }
+    .kr-karta .kr-zmena.better { color: #1f7a4d; }
+    .kr-karta .kr-zmena.worse { color: #a33131; }
+    .kr-karta .kr-zmena.shift { color: #0b0b0b; }
+    footer.kr-pata { margin-top: 5mm; color: #52514e; }
+    @media screen and (max-width: 640px) { .kr-karty { grid-template-columns: 1fr; } }
     /* režim úprav v náhledu ve skladateli – odkazy nikdy do tisku ani do vydané zprávy */
     .uprava { font-size: 8pt; font-weight: normal; margin-left: 2mm; padding: 0 1.5mm;
               color: #1f5fa8; border: 1px solid #b9d2ef; border-radius: 1.5mm;

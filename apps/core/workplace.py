@@ -58,7 +58,7 @@ def workplace_steps(user) -> list[dict]:
                   f"Jazykový model: cloudový ({model['host']}), jen pro zkušební provoz "
                   "se smyšlenými daty." if model["remote"] and model["enabled"] else
                   "Jazykový model je zapnutý (lokální)." if model["enabled"] else
-                  "Jazykový model je vypnutý, souhrny píše šablona.")
+                  "Jazykový model je vypnutý, texty zpráv se skládají z výsledků.")
 
     return _for_entrance([
         step(1, "Kolegové", colleagues > 0,

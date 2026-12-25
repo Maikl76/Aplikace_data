@@ -72,7 +72,7 @@
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">klientů</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ protocols|length }}</div><div class="text-sm text-muted">{% if protocols|length == 1 %}test{% elif protocols|length <= 4 %}testy{% else %}testů{% endif %}</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ hotovo }} <span class="kpi-unit">/ {{ celkem }}</span></div><div class="text-sm text-muted">změřeno</div></div>
-    <div class="card p-4"><div class="kpi-value tabular-nums">{{ bez_zpravy|length }}</div><div class="text-sm text-muted">hotových dnů bez zprávy</div></div>
+    <div class="card p-4"><div class="kpi-value tabular-nums">{{ zpravy_cekaji }}</div><div class="text-sm text-muted">čeká na zprávu</div></div>
   </div>
 
   <form method="post" x-data="{ vse: false }">
@@ -142,25 +142,9 @@
     {% endif %}
     {% if may_draft %}
       <section class="card p-4">
-        <h2 class="card-title mb-1">Koncepty zpráv pro hotové dny</h2>
-        <p class="text-sm text-2 mb-3">
-          {% if bez_zpravy %}{{ bez_zpravy|length }} {% if bez_zpravy|length == 1 %}den má{% elif bez_zpravy|length < 5 %}dny mají{% else %}dnů má{% endif %} všechny testy vyplněné a zatím bez zprávy.
-          Koncepty vzniknou najednou; každý pak zkontrolujete a vydáte jako dosud.
-          {% else %}Žádný hotový den bez zprávy – koncepty vzniknou, jakmile budou mít dny všechny testy vyplněné.{% endif %}
-        </p>
-        <form method="post" action="{% url 'today_drafts' %}" class="flex flex-wrap gap-2 items-center" data-jednou="Zakládám koncepty…">
-          {% csrf_token %}
-          <input type="hidden" name="datum" value="{{ day|date:'Y-m-d' }}">
-          {% include "measurements/_tym_vyber.html" %}
-          <select name="pro" class="input w-auto" title="Pro koho jsou zprávy">
-            <option value="">podle sdílení (trenér, jinak klient)</option>
-            <option value="sportovec">pro klienta</option>
-            <option value="trener">pro trenéra</option>
-            <option value="lekar">pro lékaře</option>
-          </select>
-          <button type="submit" class="btn btn-primary" {% if not bez_zpravy %}disabled{% endif %}
-                  onclick="this.lastChild.textContent='Připravuji…'">{% icon "file" %}<span>Koncepty pro {{ bez_zpravy|length }} {% if bez_zpravy|length == 1 %}den{% elif bez_zpravy|length > 1 and bez_zpravy|length < 5 %}dny{% else %}dnů{% endif %}</span></button>
-        </form>
+        <h2 class="card-title mb-1">Zprávy</h2>
+        <p class="text-sm text-2 mb-3">{% if zpravy_cekaji %}Na zprávu {% if zpravy_cekaji == 1 %}čeká{% elif zpravy_cekaji < 5 %}čekají{% else %}čeká{% endif %} {{ zpravy_cekaji }} {% if zpravy_cekaji == 1 %}klient{% elif zpravy_cekaji < 5 %}klienti{% else %}klientů{% endif %} skupiny. Projdete je jednoho po druhém tlačítkem Vydat a další.{% else %}Na zprávu z tohoto dne teď nikdo nečeká.{% endif %}</p>
+        {% if zpravy_cekaji %}<a class="btn btn-primary" href="{% url 'report_list' %}?den={{ day|date:'Y-m-d' }}&amp;skupina={{ group|urlencode }}" data-zpravy-skupiny>{% icon "file" %}Zkontrolovat a vydat</a>{% endif %}
       </section>
     {% endif %}
   </div>

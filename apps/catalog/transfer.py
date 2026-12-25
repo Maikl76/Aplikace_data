@@ -836,7 +836,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
                    if item.get("produkt") else None)
         if item.get("produkt") and product is None:
             continue                           # produkt v databázi není – šablona nemá kam
-        imp.upsert("šablony zpráv", ReportTemplate,
+        imp.upsert("podoby zpráv", ReportTemplate,
                    {"organization": org, "kind": kind, "audience": item["audience"],
                     "sport": sport, "product": product},
                    {"composition": report_blocks.normalize_template(item.get("composition"), kind),
@@ -957,7 +957,7 @@ INVENTORY = [
     ("clanky", "články"), ("naroky_sportu", "nároky sportu"), ("poznatky", "poznatky z článků"),
     ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
-    ("styly_zprav", "pokyny pro model"), ("sablony_zprav", "šablony zpráv"),
+    ("styly_zprav", "pokyny pro model"), ("sablony_zprav", "podoby zpráv"),
 ]
 
 # Tvary pro „1 sport, 3 sporty, 5 sportů“ u částí balíčku.
@@ -983,7 +983,7 @@ FORMS = {
     "profily importu": ("profil importu", "profily importu", "profilů importu"),
     "nabídka objednávek": ("položka nabídky", "položky nabídky", "položek nabídky"),
     "pokyny pro model": ("pokyn pro model", "pokyny pro model", "pokynů pro model"),
-    "šablony zpráv": ("šablona zprávy", "šablony zpráv", "šablon zpráv"),
+    "podoby zpráv": ("vlastní podoba zprávy", "vlastní podoby zpráv", "vlastních podob zpráv"),
     "genové karty": ("genová karta", "genové karty", "genových karet"),
     "klienti": ("klient", "klienti", "klientů"),
     "sportovci": ("klient", "klienti", "klientů"),        # balíčky vytvořené do 12/2026
@@ -1012,7 +1012,7 @@ def inventory() -> dict:
         ("zdůvodnění metodiky", Justification),
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
-        ("pokyny pro model", ReportStyle), ("šablony zpráv", ReportTemplate),
+        ("pokyny pro model", ReportStyle), ("podoby zpráv", ReportTemplate),
         ("genové karty", GeneCard),
     ]
     return {label: n for label, model in models if (n := model.objects.count())}

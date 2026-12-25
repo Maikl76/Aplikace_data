@@ -63,7 +63,7 @@ testy `tests/test_clanky_nalezy.py`.
 |---|---|---|
 | **Nález** | metodik ho u článku nebo u výsledku použil | srovnání, posouzení změny, upozornění nebo doporučení u výsledku |
 | **Pravidlo** | pravidlo, ke kterému je článek připojený, u měření našlo nález | v citovaných zdrojích vždy |
-| **Téma** | článek se vztahuje k ukazateli nebo testu, který se u klienta měřil | jen když na něj souhrn nebo komentář odkazuje číslem [n] |
+| **Téma** | článek se vztahuje k ukazateli nebo testu, který se u klienta měřil | jen ve zprávě pro lékaře, a jen když na něj vlastní text odkazuje číslem [n] |
 | **Poznatek** | z článku je schválený poznatek pro schopnost, kterou sport klienta vyžaduje | jako věta v části *Co to znamená pro váš sport* (proč na schopnosti záleží, směr tréninku) – viz [naroky-sportu.md](naroky-sportu.md) |
 
 **Citované zdroje a čísla [n] má jen zpráva pro lékaře** nebo fyzioterapeuta.
@@ -76,8 +76,8 @@ proti minulému měření změnily víc než o chybu měření (MDC) nebo mají
 stranový rozdíl nad prahem, pak články se shodným sportem a silnějším
 důkazem (metaanalýza → RCT → kohorta → …) a novější.
 
-Čísla [1], [2]… se zafixují při vzniku konceptu zprávy. Když mezitím
-přibude nebo se zařadí další článek, souhrn i návrh doporučení dál
+Čísla [1], [2]… se zafixují, když se zpráva připraví. Když mezitím
+přibude nebo se zařadí další článek, text i návrh doporučení dál
 ukazují na tytéž články. Nová verze zprávy dostane aktuální výběr.
 
 ## Co z článku dostane model

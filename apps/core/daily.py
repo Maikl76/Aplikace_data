@@ -11,10 +11,12 @@ from .steps import step
 MAX_SESSIONS_FOR_CHECK = 40  # nad tolik dnů se nestabilní pokusy nepočítají (drahé)
 
 
-def daily_steps(user, today=None) -> list[dict]:
+def daily_steps(user, today=None, *, waits=None) -> list[dict]:
+    """``waits`` = už spočtené čekající zprávy (apps.reports.waiting.count)."""
     from apps.measurements.models import Measurement, TestSession
     from apps.measurements.planning import DERIVED_PROTOCOLS
     from apps.measurements.questionnaires import RPE
+    from apps.reports import waiting
     from apps.reports.models import Audience, Report
     from apps.reports.results import protocol_results
     from apps.subjects.models import Consent
@@ -47,10 +49,7 @@ def daily_steps(user, today=None) -> list[dict]:
         issue_session = sessions[0]
 
     reports = Report.objects.for_user(user)
-    drafts = list(reports.filter(status=Report.Status.DRAFT).order_by("-created_at"))
-    reported = set(reports.filter(session__in=sessions).values_list("session_id", flat=True))
-    unreported = [s for s in sessions if s.pk not in reported
-                  and any(r.trials.all() for r in s.protocol_runs.all())]
+    waits = waits or waiting.count(user)     # stejný seznam jako Zprávy → K vydání
     undelivered = [r for r in reports.filter(status=Report.Status.RELEASED,
                                              audience=Audience.CLINICIAN,
                                              deliveries__isnull=True).select_related("subject")
@@ -63,7 +62,6 @@ def daily_steps(user, today=None) -> list[dict]:
         checks.append(f"{suspicious}× hodnota mimo věrohodný rozsah")
     if rpe_missing:
         checks.append(f"{len(rpe_missing)}× chybí RPE po zátěžovém testu")
-    report_pending = len(drafts) + len(unreported)
     from apps.core import access
     from apps.subjects import retest
 
@@ -89,15 +87,13 @@ def daily_steps(user, today=None) -> list[dict]:
              url=reverse("session_detail", args=[issue_session.pk]) if issue_session
              else reverse("session_list"),
              button="Zkontrolovat", count=(unstable + suspicious + len(rpe_missing)) or None),
-        step(4, "Zprávy", not report_pending,
-             (" ".join(filter(None, [
-                 f"{len(unreported)} dnešních dnů bez zprávy." if unreported else "",
-                 f"{len(drafts)} konceptů ke kontrole a vydání." if drafts else ""]))
-              if report_pending else "Žádná zpráva nečeká na vydání."),
-             url=(reverse("report_detail", args=[drafts[0].pk]) if drafts
-                  else reverse("session_detail", args=[unreported[0].pk]) if unreported
-                  else reverse("report_list")),
-             button="Ke zprávám", count=report_pending or None),
+        step(4, "Zprávy", not waits["all"],
+             (f"Na zprávu čeká {waits['all']}"
+              + (f", připravených k vydání: {waits['ready']}." if waits["ready"] else
+                 "; všem ještě chybí hodnoty.")
+              if waits["all"] else "Na zprávu nikdo nečeká."),
+             url=reverse("report_list"), button="Zkontrolovat a vydat",
+             count=waits["all"] or None),
         step(5, "Předání", not undelivered,
              (f"{len(undelivered)} vydaných zpráv pro lékaře se souhlasem čeká na záznam "
               "o předání." if undelivered else "Žádná zpráva nečeká na předání."),

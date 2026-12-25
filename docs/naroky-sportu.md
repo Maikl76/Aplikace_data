@@ -50,7 +50,7 @@ a nenačítají se samy.
 
 **Schválení.** Do zpráv jdou jen nároky ve stavu *platí*. Schopnost bez
 ukazatele schválit nejde. Platný nárok jde upravit (změna se projeví
-v konceptech) nebo vyřadit; smazat jde jen návrh a vyřazený nárok. Vydané
+v nevydaných zprávách) nebo vyřadit; smazat jde jen návrh a vyřazený nárok. Vydané
 zprávy se nemění – profil se při vydání zmrazí.
 
 **Kdo.** Nároky sportu mění metodik toho sportu (sport v rozsahu účtu
@@ -71,7 +71,7 @@ U každého ukazatele stránka říká, o co se postavení klienta opře:
 **Pořadí rozhodování** (docs/postaveni.md): o postavení ukazatele rozhoduje
 nejdřív **srovnání s klienty pracoviště** (vlastní data – interní reference),
 má-li skupina klienta aspoň minimum klientů, pak **norma** a nakonec
-**cílové pásmo** nároku. Žádná volba ve skladbě zprávy k tomu není potřeba.
+**cílové pásmo** nároku. Žádná volba u zprávy k tomu není potřeba.
 
 Cílové pásmo vyplňujte tam, kde platí pro všechny klienty sportu (poměry
 a indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je
@@ -79,9 +79,13 @@ lepší norma.
 
 ## Co to znamená pro váš sport (část zprávy)
 
-Blok zprávy z testovacího dne. Ukáže se, jen když sport klienta má platné
-nároky; ve skladbě je povinný (skrýt jde s důvodem) a do uložených šablon
-a konceptů se zařadí sám.
+Část **podrobné** zprávy z testovacího dne (pro lékaře, nebo pro všechny, když se
+podrobná zapne). Ukáže se, jen když sport klienta má platné nároky; je povinná
+(skrýt jde s důvodem) a do uložených podob a rozepsaných zpráv se zařadí sama.
+
+V **krátké** zprávě pro klienta a trenéra ji zastupuje *To hlavní* (věta, co je silná
+stránka a kde je rezerva) a *Co s tím*: priority se schváleným směrem tréninku jsou na
+stránce zprávy v nabídce doporučení a předvybrané.
 
 - **Schopnost** dostane verdikt podle většiny svých ukazatelů: *silná
   stránka*, *na úrovni*, *rezerva*; *nelze posoudit* (chybí opora),
@@ -94,15 +98,15 @@ a konceptů se zařadí sám.
   u priority je **jen ze schválených poznatků** „co funguje v tréninku“.
 - **Co ověřit příště** – zopakovat ukazatele priorit; schopnosti, které
   sport vyžaduje (rozhodující a důležité) a tentokrát se neměřily (nejvýš tři).
-- **Tabulka schopností** (volba bloku): důležitost, ukazatele, hodnota,
+- **Tabulka schopností** (volba části): důležitost, ukazatele, hodnota,
   postavení. V živé verzi je sbalená pod odkazem.
 
-**Úprava diagnostikem.** Na stránce konceptu je karta *Co to znamená pro
-sport*: čtyři pole, věta na řádek. Dokud diagnostik nic nezmění, sestavuje
+**Úprava diagnostikem.** Když některý čtenář dostane podrobnou zprávu, je na stránce
+zprávy *Víc možností → Závěr pro sport*: čtyři pole, věta na řádek. Dokud diagnostik nic nezmění, sestavuje
 se závěr při každém otevření znovu z dnešních dat a nároků. Po úpravě platí
-jeho znění (uloží se u zprávy) a data ho už nepřepíšou; *Sestavit znovu
-z dat* úpravu zahodí. Čísla v upraveném závěru, která nejsou ve výsledcích,
-karta ohlásí; u zprávy se souvislostí s genetikou prochází upravený závěr
+jeho znění (uloží se u zprávy) a data ho už nepřepíšou; *Sestavit závěr znovu
+z výsledků* úpravu zahodí. Na čísla v upraveném závěru, která nejsou ve výsledcích,
+se aplikace zeptá; u zprávy se souvislostí s genetikou prochází upravený závěr
 kontrolou nepřípustných výroků.
 
 **Zdroje.** Odkud je cílové pásmo a ze kterých článků jsou poznatky, ukazuje
@@ -119,14 +123,13 @@ závěr, který diagnostik upravil; neupravený se spočítá znovu.
 Fakta `profil_sportu`: sport, schopnosti (důležitost, postavení, ukazatele
 s hodnotou a postavením, změna proti minule, proč na schopnosti záleží,
 stranové rozdíly, směr tréninku u rezerv, neměřené ukazatele) a pořadí
-priorit. K pevným pravidlům přibydou tři (jen když profil existuje):
+priorit. K pevným pravidlům přibudou další (jen když profil existuje):
 
-- model **smí vykládat** – říct, co je silná stránka a kde rezerva, dát je
-  do souvislosti mezi sebou a se změnami a říct, co z toho plyne pro další
-  období; jen z toho, co ve faktech je;
-- směr tréninku jen z pole `smer_treninku` a z doporučení z pravidel,
-  **bez dávkování** – plán sestaví trenér;
-- souhrn seznamy z části zprávy neopisuje, píše souvislý výklad.
+- model **smí říct**, co je silná stránka a kde rezerva, a dát je do souvislosti se
+  změnami; jen z toho, co ve faktech je;
+- **jak trénovat, do textu nepíše** – směr tréninku má část *Co s tím* a návrh
+  doporučení, i tam bez dávkování (plán sestaví trenér);
+- seznamy z části zprávy neopisuje.
 
 Čísla dál hlídá kontrola čísel. Sport bez platných nároků má fakta i pokyny
 beze změny.

@@ -23,9 +23,10 @@ from django.urls import reverse
 from apps.core.models import AuditLog
 from apps.measurements.models import Measurement
 from apps.reports import adjust, narrative, period, services
-from apps.reports.models import Report
+from apps.reports.models import Audience, Report
 from tests.test_report_content import lab, mereni  # noqa: F401
 from tests.test_zpravy_skladba import _draft
+from tests.zpravy import podrobna
 
 NALEZ_TEXT = "Výška výskoku 30,5 cm je pod 35,0 cm."
 DOPORUCENI_TEXT = "Zařadit plyometrický trénink."
@@ -64,6 +65,7 @@ def test_skryty_nalez_zmizi_ze_zpravy_z_faktu_i_s_doporucenim(lab):  # noqa: F81
 
     context = services.report_context(report)
     assert context["findings"] == [] and context["recommendations"] == []
+    assert context["adjusted"]
     findings, facts = narrative.report_facts(report)
     assert facts["nalezy"] == [] and facts["doporuceni_z_pravidel"] == []
     # souhrn napsaný dřív nález ještě zmiňuje – je „ze starších dat“; sestavený znovu už ne
@@ -71,7 +73,9 @@ def test_skryty_nalez_zmizi_ze_zpravy_z_faktu_i_s_doporucenim(lab):  # noqa: F81
     services.rebuild_summary(report)
     html = services.render_html(report)
     assert NALEZ_TEXT not in html and DOPORUCENI_TEXT not in html
-    assert "části zprávy upravil diagnostik" in html
+    # nenápadně v patičce krátké i podrobné zprávy
+    assert "Části zprávy upravil diagnostik." in html
+    assert "části zprávy upravil diagnostik" in services.render_html(podrobna(report))
     # nález v datech zůstal, jak ho vyrobilo pravidlo – skrytý je jen v této zprávě
     assert _finding(report).text == NALEZ_TEXT
 
@@ -163,7 +167,7 @@ def test_preformulovani_neplati_po_zmene_puvodniho_zneni(lab):  # noqa: F811
 
 
 def test_skryty_ukazatel_zmizi_z_tabulek_faktu_a_postavy(lab):  # noqa: F811
-    report = _draft(lab)
+    report = podrobna(_draft(lab))
     assert "Síla stisku" in services.render_html(report)
     _, facts = narrative.report_facts(report)
     assert any(a["metrika"] == "Síla stisku" for a in facts["asymetrie"])
@@ -187,7 +191,7 @@ def test_popis_ukazatele_a_testu_jen_v_teto_zprave(lab):  # noqa: F811
     lab["skok"].save()
     lab["protocol"].athlete_text = "Klient skočí třikrát z podřepu."
     lab["protocol"].save()
-    report = _draft(lab)
+    report = podrobna(_draft(lab, audience=Audience.COACH))
     composition = [dict(e) for e in report.composition]
     if not any(e["blok"] == "jak_test_probiha" for e in composition):
         composition.append({"id": "jt", "blok": "jak_test_probiha", "zap": True, "volby": {},
@@ -223,7 +227,7 @@ def test_vydani_zmrazi_upravy_priloha_a_nova_verze_je_prevezme(lab):  # noqa: F8
     services.rebuild_summary(report)
     released = services.release(report, user=lab["user"])
     assert released.snapshot["upravy"][0]["duvod"] == "Nález známý z ortopedického vyšetření."
-    assert "části zprávy upravil diagnostik" in released.rendered_html
+    assert "Části zprávy upravil diagnostik." in released.rendered_html
     assert NALEZ_TEXT not in released.rendered_html
     data = json.loads(released.data_json.read())
     assert data["upravy"] == [{
@@ -244,6 +248,10 @@ def test_rezim_uprav_jen_v_nahledu_konceptu(lab):  # noqa: F811
     report = _draft(lab)
     client = _client(lab["user"])
     preview = reverse("report_preview", args=[report.pk])
+    # krátká zpráva: upravit jde doporučení, popis i hodnota, skrýt ukazatel
+    short = client.get(preview + "?upravy=1").content.decode()
+    assert "druh=doporuceni" in short and "druh=ukazatel" in short and "opravit hodnotu" in short
+    podrobna(report)
     edit = client.get(preview + "?upravy=1").content.decode()
     assert 'class="uprava"' in edit and "druh=nalez" in edit and "opravit hodnotu" in edit
     assert reverse("run_entry", args=[report.session.protocol_runs.get().pk]) in edit
@@ -279,12 +287,15 @@ def test_stranka_upravy_chce_duvod_zapise_audit_a_jde_vratit(lab):  # noqa: F811
     assert report.adjustments[adjust.NALEZ][key]["duvod"] == "Nález známý z vyšetření."
     log = AuditLog.objects.filter(object_type="Report", detail__uprava="Nález z pravidla").get()
     assert log.detail["akce"] == "skryto" and log.detail["puvodni"] == NALEZ_TEXT
-    detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "Úpravy ve zprávě (1)" in detail and "Nález známý z vyšetření." in detail
+    # přehled úprav je u částí zprávy – skrytý nález v náhledu není, vrátit ho jde odtud
+    parts = reverse("report_compose", args=[report.pk])
+    page = client.get(parts).content.decode()
+    assert "Co je v téhle zprávě upravené (1)" in page and "Nález známý z vyšetření." in page
+    link = page.split('id="upravy-zpravy"')[1].split('href="')[1].split('"')[0]
+    assert "Vrátit původní znění" in client.get(link.replace("&amp;", "&")).content.decode()
 
-    response = client.post(url, {"druh": "nalez", "klic": key, "akce": "vratit",
-                                 "zpet": "detail"})
-    assert response["Location"].endswith("#upravy-zpravy")
+    response = client.post(url, {"druh": "nalez", "klic": key, "akce": "vratit"})
+    assert response["Location"] == parts
     assert Report.objects.get(pk=report.pk).adjustments == {}
     assert AuditLog.objects.filter(detail__uprava_vracena="Nález z pravidla").exists()
 
@@ -313,7 +324,7 @@ def test_souhrn_ze_starsich_dat_po_uprave(lab):  # noqa: F811
     _hide_finding(report, lab["user"])
     assert services.summary_state(report) == services.SUMMARY_DATA
     detail = _client(lab["user"]).get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "Souhrn je ze starších dat." in detail and "souhrn je ze starších dat" in detail
+    assert "Od napsání textu se změnily výsledky." in detail and "sestavit znovu" in detail
     services.rebuild_summary(report)
     report.refresh_from_db()
     assert services.summary_state(report) == "" and NALEZ_TEXT not in report.summary

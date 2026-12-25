@@ -94,11 +94,10 @@ def test_vydana_zprava_ukazuje_snimek(prostredi):  # noqa: F811
     context = services.report_context(report)
     assert [f.text for f in context["findings"]] == [report.snapshot["findings"][0]["text"]]
     assert context["recommendations"] == report.snapshot["recommendations"]
-    page = client.get(f"/zpravy/{report.pk}/").content.decode()
+    page = client.get(f"/zpravy/{report.pk}/nahled/").content.decode()
     assert "0,85" in page and "Posílit zevní rotátory" in page
-    assert "jak byly při vydání" in page
 
     # Koncept dál počítá živě – teď bez nálezů.
     draft = services.build_draft(session, user=user)
     assert services.report_context(draft)["findings"] == []
-    assert "jak byly při vydání" not in client.get(f"/zpravy/{draft.pk}/").content.decode()
+    assert "Posílit zevní rotátory" not in client.get(f"/zpravy/{draft.pk}/nahled/").content.decode()

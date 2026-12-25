@@ -23,7 +23,7 @@ from apps.genetics import report as genetics_report
 from apps.genetics import services as genetics
 from apps.genetics.models import ContextScenario, GeneCard
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
-from apps.reports import adjust, blocks, narrative
+from apps.reports import adjust, blocks, narrative, readers
 from apps.reports import services as report_services
 from apps.reports import souvislosti as report_links
 from apps.reports.models import Audience
@@ -32,12 +32,17 @@ from apps.rules.engine import RuleError, validate_condition
 from apps.rules.models import Rule, Severity
 from tests.test_genetika_zprava import laborator, org  # noqa: F401  (fixtury)
 from tests.test_llm import model  # noqa: F401  (fixtura: model na místním serveru)
+from tests.zpravy import formular, podrobna
 
 GENOTYP = {"genotype": "rs1815739", "in": ["CT"]}
 VO2_NAD_50 = {"metric": "vo2max", "op": ">", "value": 50}
 CMJ_POD_35 = {"metric": "cmj_height", "op": "<", "value": 35}
 TEXT_GENETIKA = "Aerobní kapacita je vysoká; genetický výsledek je uveden vedle měření."
 TEXT_SILA = "Vysoká aerobní kapacita při nízkém výskoku."
+
+
+def _texts(response) -> str:
+    return " | ".join(str(m) for m in response.context["messages"])
 
 
 def _today(days_ago):
@@ -237,21 +242,21 @@ def test_kapitola_souvislosti_a_kdo_ji_vidi(laborator):  # noqa: F811
     assert "Souvislosti mezi metodikami" in html and "Co se sešlo" in html
     assert "Co z toho plyne:" in html and "Další krok:" in html and "CT (RX)" in html
     assert genetics_report.MEASUREMENT_NOTE in html
-    assert html.index("Nálezy</h2>") < html.index("Souvislosti mezi metodikami</h2>") < html.index(
-        "Doporučení</h2>")
+    assert html.index("Co s tím</h2>") < html.index("Souvislosti mezi metodikami</h2>")
+    detailed = report_services.render_html(podrobna(athlete))
+    assert detailed.index("Nálezy</h2>") < detailed.index(
+        "Souvislosti mezi metodikami</h2>") < detailed.index("Doporučení</h2>")
+    readers.set_detailed(athlete, False)
 
-    # model: schválený text a části bez genotypu
+    # společný text (čte ho i trenér) ani podklad pro model o genetice nic nemá
     _, facts = narrative.report_facts(athlete)
     assert [n["text"] for n in facts["nalezy"]] == ["VO2max je nad 50."]
-    dump = json.dumps(facts["souvislosti"], ensure_ascii=False)
-    assert "rs1815739" not in dump and "(RX)" not in dump and "ACTN3" not in dump
-    genetic_fact = next(c for c in facts["souvislosti"] if c["co_z_toho_plyne"] == TEXT_GENETIKA)
-    assert genetic_fact["navazuje_na_geneticke_vysetreni"] == genetics_report.MEASUREMENT_NOTE
-    assert genetic_fact["co_se_seslo"] == [
-        f"Spiroergometrie – VO2max: 52,3 ml/kg/min ({engine._day(_today(40))})"]
-    summary = narrative.compose(day, *adjust.findings_and_citations(athlete), facts)
-    assert "Souvislosti mezi metodikami" in summary and TEXT_GENETIKA in summary
-    assert narrative.verify_numbers(summary, *narrative.report_facts(athlete)) == []
+    assert [c["co_z_toho_plyne"] for c in facts["souvislosti"]] == [TEXT_SILA]
+    dump = json.dumps(facts, ensure_ascii=False)
+    for word in ("rs1815739", "(RX)", "ACTN3", TEXT_GENETIKA, "genetic"):
+        assert word not in dump, word
+    assert TEXT_GENETIKA not in athlete.summary and "VO2max je nad 50." in athlete.summary
+    assert narrative.verify_numbers(athlete.summary, *narrative.report_facts(athlete)) == []
 
     # trenér: jen souvislost bez genetiky; o genetice nic
     coach = report_services.build_draft(day, user=L["lab"], audience=Audience.COACH)
@@ -287,9 +292,9 @@ def test_souvislost_bez_genetiky_skryti_a_otisk_souhrnu(laborator):  # noqa: F81
     _cmj(L, 50, 31.0)
     _rule("vo2_cmj", {"all": [VO2_NAD_50, CMJ_POD_35]}, window=30)
     coach = report_services.build_draft(day, user=L["lab"], audience=Audience.COACH)
-    # jen souvislost: souhrn ze šablony netvrdí, že nic nenašel
-    assert "nebyl nalezen žádný stav" not in coach.summary
-    assert "Souvislosti mezi metodikami" in coach.summary
+    # souvislost má vlastní část, text ji neopakuje
+    assert "Souvislosti mezi metodikami</h2>" in report_services.render_html(coach)
+    assert "Souvislosti" not in coach.summary
     assert report_services.summary_state(coach) == ""
     # skrytá kapitola (s důvodem): fakta pro model ji nemají a souhrn je ze starší skladby
     composition = [dict(e, zap=False, duvod="Probereme osobně.") if e["blok"] == "souvislosti"
@@ -300,8 +305,7 @@ def test_souvislost_bez_genetiky_skryti_a_otisk_souhrnu(laborator):  # noqa: F81
     assert "souvislosti" not in facts
     assert report_services.summary_state(coach) == report_services.SUMMARY_COMPOSITION
     assert "Souvislosti mezi metodikami</h2>" not in report_services.render_html(coach)
-    report_services.rebuild_summary(coach)          # souhrn znovu podle dnešní skladby
-    assert "Souvislosti mezi metodikami" not in coach.summary
+    report_services.rebuild_summary(coach)          # text znovu podle dnešní skladby
     assert report_services.summary_state(coach) == ""
     # skladba uložená před touto kapitolou: stejný otisk – žádné falešné upozornění
     default = blocks.default_composition(blocks.TESTING)
@@ -351,8 +355,11 @@ def test_nepripustny_vyrok_zastavi_schvaleni_upravu_i_vydani(laborator):  # noqa
     athlete.summary = "Aerobní kapacita je vysoká a jste univerzální typ."
     athlete.save()
     assert report_links.text_problems(athlete) == ["jste univerzální typ"]
-    page = client.get(f"/zpravy/{athlete.pk}/").content.decode()
-    assert "Zpráva má souvislost s genetikou a text obsahuje" in page
+    page = client.post(reverse("report_release", args=[athlete.pk]),
+                       formular(athlete, komu=["sportovec"], presto="1"), follow=True)
+    assert "nepřípustný výrok: „jste univerzální typ“" in _texts(page)
+    athlete.refresh_from_db()
+    assert athlete.is_editable
     with pytest.raises(report_services.ReportError, match="nepřípustný výrok"):
         report_services.release(athlete, user=L["lab"])
     # zpráva pro trenéra souvislost s genetikou nemá – kontrola se jí netýká
@@ -373,18 +380,18 @@ def test_model_s_nepripustnym_vyrokem_dostane_opravu_jinak_sablona(laborator, mo
     findings, citations = adjust.findings_and_citations(athlete)
     model.replies = ["Aerobní kapacita je vysoká, jste univerzální typ.",
                      "Aerobní kapacita je vysoká; měření má přednost před genotypem."]
-    composition = narrative.compose_report(day, findings, citations, audience=Audience.ATHLETE)
+    composition = narrative.compose_report(day, findings, citations)
     assert composition.source != "šablona" and "univerzální" not in composition.text
     retry = model.requests[-1]["body"]["messages"][-1]["content"]
     assert "nepřípustný výrok" in retry and "jste univerzální typ" in retry
     model.replies = ["Jste univerzální typ.", "Pořád jste univerzální typ."]
-    composition = narrative.compose_report(day, findings, citations, audience=Audience.ATHLETE)
+    composition = narrative.compose_report(day, findings, citations)
     assert composition.source == "šablona" and "nepřípustný výrok" in composition.note
     # bez souvislosti s genetikou (trenér) se výroky z genetiky nekontrolují
     coach = report_services.build_draft(day, user=L["lab"], audience=Audience.COACH)
     findings, citations = adjust.findings_and_citations(coach)
     model.replies = ["Jste univerzální typ."]
-    composition = narrative.compose_report(day, findings, citations, audience=Audience.COACH)
+    composition = narrative.compose_report(day, findings, citations)
     assert composition.source != "šablona"
 
 

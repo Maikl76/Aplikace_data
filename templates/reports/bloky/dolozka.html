@@ -1,12 +1,18 @@
-{# Doložka a patička (vždy poslední). #}
+{# Doložka a patička (vždy poslední); v krátké zprávě malým písmem bez technických údajů. #}
+{% if short %}
+<footer class="kr-pata">
+  {{ report.disclaimer }}<br>
+  {% if report.released_at %}Vydáno {{ report.released_at|date:"j. n. Y" }}{% if report.released_by %}, {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}{% else %}Zatím nevydaná{% endif %}.{% if report.llm_model and report.llm_model != "šablona" %} Text navrhl jazykový model {{ report.llm_model }} z výsledků měření a zkontroloval diagnostik.{% endif %}{% if adjusted %} Části zprávy upravil diagnostik.{% endif %}
+</footer>
+{% else %}
 <div class="dolozka">{{ report.disclaimer }}</div>
 
 {% if report.is_period %}
 <footer>
   Zpracováno {{ generated_at|date:"d.m.Y H:i" }}
   {% if report.released_by %} · vydal {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}
-  · text sestavil: {{ report.llm_model|default:"šablona" }}
-  {% if report.adjustments %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
+  · text sestavil: {{ report.text_author }}
+  {% if adjusted %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
 </footer>
 {% else %}
 <footer>
@@ -22,7 +28,8 @@
   {% if report.note_ai_model %}
     · návrh doporučení připravil jazykový model {{ report.note_ai_model }}, zkontroloval a schválil diagnostik
   {% endif %}
-  {% if report.adjustments %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
+  {% if adjusted %} · části zprávy upravil diagnostik (úpravy s důvody eviduje laboratoř){% endif %}
   {% if report.input_fingerprint %}<br>Otisk vstupů: {{ report.input_fingerprint|slice:":16" }}{% endif %}
 </footer>
+{% endif %}
 {% endif %}

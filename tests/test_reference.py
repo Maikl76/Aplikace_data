@@ -22,6 +22,7 @@ from apps.reports.models import Audience
 from apps.subjects.models import Consent, Sex, Sport, Subject
 from tests.test_koncept_a_doruceni import _account
 from tests.test_tym import zmer
+from tests.zpravy import podrobna
 
 Q = {"side": ""}
 
@@ -123,6 +124,9 @@ def test_pasmo_v_laboratori_a_ve_zprave_ne_v_portalu(lab):
     session = TestSession.objects.get(subject=best)
     report = report_services.build_draft(session, user=lab_user, audience=Audience.ATHLETE)
     html = report_services.render_html(report).lower()
+    assert "mezi našimi klienty nad běžným rozmezím" in html and "22,0–26,0 cm, n = 9" in html
+    assert "interní" not in html
+    html = report_services.render_html(podrobna(report)).lower()
     assert "p25–p75 22,0–26,0" in html and "nad p75 · klienti pracoviště (n = 9)" in html
     assert "interní" not in html
     assert "interní" not in (report.summary or "").lower()

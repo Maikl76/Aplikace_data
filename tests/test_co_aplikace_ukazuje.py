@@ -18,8 +18,7 @@ from apps.assistant import targets, tours
 from apps.catalog import responsibility, thresholds, transfer
 from apps.core import modules
 from apps.core.models import AuditLog
-from apps.reports import facts, results
-from apps.reports.narrative import _metric_line
+from apps.reports import facts, narrative, results
 from tests.test_odpovednosti import _client, lab  # noqa: F401  (fixtura)
 
 
@@ -153,10 +152,10 @@ def test_bez_mdc_jen_o_kolik(lab):  # noqa: F811
     assert thresholds.ThresholdIndex().mdc(metric) is None
     text = facts._assessment(metric, 3.0)
     assert text == facts.PLAIN_CHANGE and "chyb" not in text.replace("chybu měření nepoužívá", "")
-    line = _metric_line({"metrika": "Stisk", "upresneni": "", "jednotka": "kg", "hodnota": 40,
-                         "predchozi_hodnota": 37, "zmena": 3, "zmena_posouzeni": text},
-                        judged=False)
-    assert line == "• Stisk: 40 kg; minule 37 kg, změna +3 kg"
+    lines = narrative.changes([{"metrika": "Stisk", "upresneni": "", "jednotka": "kg",
+                                "hodnota": 40, "predchozi_hodnota": 37, "zmena": 3,
+                                "zmena_posouzeni": text}])
+    assert lines == ["Změna proti minulému měření: stisk +3 kg."]
     # data zůstala
     metric.refresh_from_db()
     assert metric.mdc == 2.0

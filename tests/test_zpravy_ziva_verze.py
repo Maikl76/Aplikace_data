@@ -20,6 +20,7 @@ from apps.reports import services
 from apps.reports.models import Audience, Report
 from apps.subjects.models import Sharing
 from tests.test_koncept_a_doruceni import _account, _day, _measure, _user
+from tests.zpravy import podrobna
 
 
 @pytest.fixture
@@ -54,8 +55,15 @@ def test_vydani_zmrazi_zivou_verzi_s_kartami_a_grafy(org):
     lab, _ = _user(org, Role.LAB, "laborant")
     access.grant(lab, reports_release=True)
     d = _two_days(org)
-    report = services.release(services.build_draft(d["session"], user=lab,
-                                                   audience=Audience.ATHLETE), user=lab)
+    # krátká: to hlavní, výsledky ve větách a pod nimi všechny naměřené hodnoty k rozkliknutí
+    short = services.build_draft(d["session"], user=lab, audience=Audience.COACH)
+    services.release(short, user=lab)
+    web = short.rendered_web
+    assert "data-ziva-zprava" in web and "data-hlavni" in web
+    assert "Proti minulému měření skutečné zlepšení o 3" in web and "bez skutečné změny" in web
+    assert "Všechny naměřené hodnoty" in web and "zz-chip" not in web
+    # podrobná: karty s proužkem chyby měření a grafy
+    report = services.release(podrobna(services.build_draft(d["session"], user=lab)), user=lab)
     web = report.rendered_web
     assert "data-ziva-zprava" in web and "zz-hero" in web
     # karta klíčového ukazatele: hodnota, změna, šum nebo skutečná změna
@@ -124,24 +132,25 @@ def test_tiskova_podoba_na_obrazovce_nabidne_pdf_jen_kdyz_existuje():
     assert "@media print { .lista-obrazovka { display: none; } }" in without
 
 
-def test_nahled_zive_verze_v_aplikaci(org):
+def test_nahled_zive_verze_v_aplikaci(org, settings):
     lab, client = _user(org, Role.LAB, "laborant")
     d = _two_days(org)
     report = services.build_draft(d["session"], user=lab, audience=Audience.COACH)
     detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "?zive=1" in detail and "Živá verze" in detail
+    assert "zive=1" in detail and "Takhle zprávu dostane" in detail
     page = client.get(reverse("report_preview", args=[report.pk]) + "?zive=1").content.decode()
-    assert "data-ziva-zprava" in page and "koncept, po vydání se zmrazí" in page
-    assert "Takhle zprávu uvidí trenér" in page
+    # v rámečku vedle formuláře je jen zpráva, bez nabídky aplikace
+    assert "data-ziva-zprava" in page and "nav-link" not in page
+    assert "Zatím nevydaná" in page
     # celá zpráva v samostatném okně má lištu s tiskem; náhled ve skladateli (bez ?okno) ne
     assert "?okno=1" in detail
     window = client.get(reverse("report_preview", args=[report.pk]) + "?okno=1").content.decode()
     assert "Vytisknout nebo uložit jako PDF" in window and "← Zpět na stránku zprávy" in window
     assert reverse("report_detail", args=[report.pk]) in window
     assert "lista-obrazovka" not in client.get(reverse("report_preview", args=[report.pk])).content.decode()
-    # zpráva pro lékaře portál nemá – odkaz na živou verzi se nenabízí
-    doctor = services.build_draft(d["session"], user=lab, audience=Audience.CLINICIAN)
-    assert "?zive=1" not in client.get(reverse("report_detail", args=[doctor.pk])).content.decode()
+    # lékař účet nemá – jeho náhled je tisková podoba, ne živá verze
+    script = (settings.BASE_DIR / "static/js/zprava.js").read_text(encoding="utf-8")
+    assert 'kdoTed === "lekar" ? "" : "&zive=1"' in script
 
 
 def test_vydana_zprava_bez_zive_verze_se_v_aplikaci_neprepocita(org):
@@ -153,12 +162,12 @@ def test_vydana_zprava_bez_zive_verze_se_v_aplikaci_neprepocita(org):
                                                    audience=Audience.ATHLETE), user=lab)
     Report.objects.filter(pk=report.pk).update(rendered_web="")
     detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "?zive=1" not in detail
+    assert "zive=1" not in detail
     page = client.get(reverse("report_preview", args=[report.pk]) + "?zive=1").content.decode()
     assert "data-ziva-zprava" not in page and "<!DOCTYPE html>" in page
     # se zmrazenou živou verzí odkaz je a ukáže právě ji
     Report.objects.filter(pk=report.pk).update(rendered_web='<article data-ziva-zprava>zmrazeno</article>')
     detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "?zive=1" in detail
+    assert "zive=1" in detail
     page = client.get(reverse("report_preview", args=[report.pk]) + "?zive=1").content.decode()
     assert "zmrazeno" in page

@@ -34,3 +34,9 @@ def jmeno(row, names):
         return (names or {}).get(row["pk"]) or row["kod"]
     except (TypeError, KeyError):
         return ""
+
+
+@register.filter
+def radky(text):
+    """Text po řádcích bez prázdných – v krátké zprávě je řádek jedna věta."""
+    return [line.strip() for line in str(text or "").splitlines() if line.strip()]

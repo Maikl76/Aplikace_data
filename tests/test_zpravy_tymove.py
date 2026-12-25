@@ -192,15 +192,15 @@ def test_skladatel_a_sablona_tymove_zpravy(org):  # noqa: F811
     assert ReportTemplate.objects.filter(kind=blocks.TEAM, audience="trener").exists()
     preview = admin_client.get(reverse("report_template_preview",
                                        args=[blocks.TEAM, "trener", d["sport"].pk]))
-    assert preview.status_code == 200 and "NÁHLED ŠABLONY" in preview.content.decode()
+    assert preview.status_code == 200 and "UKÁZKA" in preview.content.decode()
 
     _create(d)
     report = TeamReport.objects.get()
-    assert report.composition_source == "šablona Florbal – pro trenéra"
+    assert report.composition_source == "podoba Florbal – pro trenéra"
     assert "tym_rozlozeni" not in [e["blok"] for e in report.composition]
     compose = reverse("team_report_compose", args=[report.pk])
     page = d["client"].get(compose).content.decode()
-    assert "Skladba zprávy" in page and "Přehled týmu" in page and "Rozložení týmu" in page
+    assert "Části zprávy" in page and "Přehled týmu" in page and "Rozložení týmu" in page
     # přidat rozložení z knihovny
     d["client"].post(compose, _form(report, add="tym_rozlozeni"))
     report.refresh_from_db()

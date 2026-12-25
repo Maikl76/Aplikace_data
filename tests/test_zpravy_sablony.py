@@ -112,17 +112,23 @@ def test_koncept_vznikne_podle_nejkonkretnejsi_sablony(lab):
     athlete = services.build_draft(_session(lab, "hokej", day=date(2026, 3, 2)), user=admin,
                                    audience=Audience.ATHLETE)
     assert [e["blok"] for e in florbal.composition][:2] == ["hlavicka", "postava"]
-    assert florbal.composition_source == "šablona Florbal – pro trenéra"
+    assert florbal.composition_source == "podoba Florbal – pro trenéra"
     assert not next(e for e in hokej.composition if e["blok"] == "vyvoj")["zap"]
-    assert hokej.composition_source == "obecná šablona pro trenéra"
-    assert athlete.composition == blocks.default_composition()
-    assert athlete.composition_source == "výchozí skladba"
+    assert hokej.composition_source == "vlastní podoba pracoviště pro trenéra"
+    # bez vlastní podoby: klient a trenér krátkou zprávu, lékař podrobnou
+    assert athlete.composition == blocks.default_composition(audience=Audience.ATHLETE)
+    assert athlete.composition != blocks.default_composition()
+    assert athlete.composition_source == "výchozí podoba"
+    assert blocks.composition_for(lab["org"], blocks.TESTING, Audience.CLINICIAN)[0] \
+        == blocks.default_composition()
     assert "Vývoj v čase" not in services.render_html(hokej)
     template = ReportTemplate.objects.get(sport=lab["florbal"])
     assert template.changed_by_name == "Eva Metodická"
-    # přehled ukazuje vlastní šablony a kdo je upravil
+    # přehled: u trenéra vlastní podoba pracoviště, florbal zvlášť dole i s tím, kdo ho upravil
     page = admin_client.get(reverse("report_templates")).content.decode()
-    assert page.count("vlastní šablona") == 2 and "Eva Metodická" in page
+    general, own = page.split('id="zvlast"')
+    assert general.count("vlastní podoba") == 1 and "krátká, 1 až 2 strany" in general
+    assert "Florbal" in own and "Eva Metodická" in own and own.count(">Upravit</a>") == 1
 
 
 def test_opravneni_k_sablonam(lab):
@@ -134,7 +140,7 @@ def test_opravneni_k_sablonam(lab):
     assert eva.post(_url(Audience.COACH), _post(composition)).status_code == 403
     assert eva.get(_url(Audience.COACH, lab["hokej"])).status_code == 404
     page = eva.get(_url(Audience.COACH)).content.decode()
-    assert "Vy ji jen čtete" in page and "Uložit šablonu" not in page
+    assert "Vy tu jen čtete" in page and 'value="ulozit"' not in page
     # laborant (bez nastavení sportů) čte, neuloží
     assert laborant.get(reverse("report_templates")).status_code == 200
     assert laborant.post(_url(Audience.COACH, lab["florbal"]), _post(composition)).status_code == 403
@@ -153,7 +159,8 @@ def test_sablona_neskryje_nalezy_ani_doporuceni(lab):
     admin.post(_url(Audience.ATHLETE), _post(composition))
     template = ReportTemplate.objects.get()
     assert all(e["zap"] for e in template.composition if e["blok"] in ("nalezy", "doporuceni"))
-    assert "vždy v šabloně" in admin.get(_url(Audience.ATHLETE)).content.decode()
+    # v podobě pro všechny zprávy je povinná část vždy – skrýt ji jde jen u jedné s důvodem
+    assert "Skrýt ji jde jen u konkrétní zprávy" in admin.get(_url(Audience.ATHLETE)).content.decode()
 
 
 def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
@@ -161,8 +168,10 @@ def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
     url = _url(Audience.ATHLETE, lab["florbal"])
     client.post(url, {"akce": "predvolba:sportovec"})
     template = ReportTemplate.objects.get()
-    vysledky = next(e for e in template.composition if e["blok"] == "vysledky")
-    assert vysledky["volby"]["jen_klicove"] and not vysledky["volby"]["vysvetlivky"]
+    assert template.composition == blocks.default_composition(audience=Audience.ATHLETE)
+    client.post(url, {"akce": "predvolba:vychozi"})
+    template.refresh_from_db()
+    assert template.composition == blocks.default_composition()
     # koncept podle šablony, u zprávy upravený, pak vrácený ze šablony
     report = services.build_draft(_session(lab, "florbal"), user=admin, audience=Audience.ATHLETE)
     compose = reverse("report_compose", args=[report.pk])
@@ -170,16 +179,16 @@ def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
     next(e for e in changed if e["blok"] == "postava")["zap"] = False
     client.post(compose, _post(changed))
     report.refresh_from_db()
-    assert report.composition_source == "šablona Florbal – pro klienta (upraveno u zprávy)"
+    assert report.composition_source == "podoba Florbal – pro klienta (upraveno u zprávy)"
     client.post(compose, {"akce": "vychozi"})
     report.refresh_from_db()
     assert report.composition == template.composition
-    assert report.composition_source == "šablona Florbal – pro klienta"
+    assert report.composition_source == "podoba Florbal – pro klienta"
     # smazaná šablona: platí obecná, nebo výchozí skladba
     client.post(url, {"akce": "smazat"})
     assert not ReportTemplate.objects.exists()
     assert blocks.composition_for(lab["org"], blocks.TESTING, Audience.ATHLETE,
-                                  lab["florbal"])[1] == "výchozí skladba"
+                                  lab["florbal"])[1] == "výchozí podoba"
 
 
 def test_sablony_se_prenaseji_s_nastavenim(lab):
@@ -191,12 +200,12 @@ def test_sablony_se_prenaseji_s_nastavenim(lab):
     saved = {(t.sport_id, t.audience): t.composition for t in ReportTemplate.objects.all()}
     ReportTemplate.objects.all().delete()
     counts = transfer.import_catalog(data)
-    assert counts["šablony zpráv"]["nove"] == 2
+    assert counts["podoby zpráv"]["nove"] == 2
     assert {(t.sport_id, t.audience): t.composition for t in ReportTemplate.objects.all()} == saved
     assert ReportTemplate.objects.get(sport=lab["florbal"]).note == "Florbal"
-    assert transfer.import_catalog(data)["šablony zpráv"]["beze_zmeny"] == 2
+    assert transfer.import_catalog(data)["podoby zpráv"]["beze_zmeny"] == 2
     # smazání sportu řekne, že jeho šablony zmizí
-    assert any("šablony zpráv sportu: 1" in r for r in sport_delete_plan(lab["florbal"])["removed"])
+    assert any("vlastní podoby zpráv pro sport: 1" in r for r in sport_delete_plan(lab["florbal"])["removed"])
 
 
 def test_nahled_sablony_na_poslednim_testovacim_dni(lab):
@@ -209,5 +218,5 @@ def test_nahled_sablony_na_poslednim_testovacim_dni(lab):
     response = client.get(preview)
     html = response.content.decode()
     assert response["X-Frame-Options"] == "SAMEORIGIN"
-    assert "NÁHLED ŠABLONY" in html and "2. Výsledky testů" in html and "Vývoj v čase" not in html
-    assert "Souhrn napíše model" in html
+    assert "UKÁZKA" in html and "2. Výsledky testů" in html and "Vývoj v čase" not in html
+    assert "Tady bude text, který se napíše u konkrétní zprávy." in html

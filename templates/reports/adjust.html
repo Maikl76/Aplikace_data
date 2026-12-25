@@ -2,13 +2,14 @@
 {% load ui %}
 {% block title %}Upravit část zprávy {{ report.report_number }} – FTVS{% endblock %}
 {% block content %}
+{% include "reports/_tabs.html" with tab="vydani" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
     <div class="eyebrow">Zpráva {{ report.report_number }} · {{ report.audience_for }} · {{ report.get_status_display|lower }}</div>
     <h1 class="text-2xl font-semibold">{{ kind_label }}{% if item %}: {{ item.nazev }}{% elif current %}: {{ current.nazev }}{% endif %}</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Úprava platí jen pro tuto zprávu. Původní znění zůstane u úpravy, důvod se zapíše do přehledu úprav na stránce zprávy, do auditu i do strojově čitelné přílohy; ve zprávě bude jen nenápadná poznámka, že části upravil diagnostik. Nová verze zprávy úpravu převezme, pokud se položka nezmění.</p>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Úprava platí jen pro tuhle zprávu. Původní znění i důvod zůstanou v historii zprávy.</p>
   </div>
-  <a href="{{ back }}" class="btn">{% if return_to %}Zpět na zprávu{% else %}Zpět na skladbu{% endif %}</a>
+  <a href="{{ back }}" class="btn">Zpět na části zprávy</a>
 </div>
 
 <div class="grid lg:grid-cols-3 gap-6">
@@ -27,7 +28,6 @@
         <p class="text-xs text-muted mt-1">{% if current.duvod %}Důvod: {{ current.duvod }} · {% endif %}{{ current.kdo }}{% if current.kdy %} · {{ current.kdy|slice:":10" }} {{ current.kdy|slice:"11:16" }}{% endif %}</p>
         <form method="post" class="mt-2" data-jednou="Vracím…">{% csrf_token %}
           <input type="hidden" name="druh" value="{{ kind }}"><input type="hidden" name="klic" value="{{ key }}">
-          {% if return_to %}<input type="hidden" name="zpet" value="{{ return_to }}">{% endif %}
           <button class="btn btn-sm" name="akce" value="vratit" onclick="return confirm('Vrátit do zprávy znění z pravidla nebo katalogu? Úprava zmizí z přehledu (v auditu zůstane).')">{% icon "undo" %}Vrátit původní znění</button>
         </form>
       </section>
@@ -36,7 +36,6 @@
     {% if item %}
       <form method="post" class="card p-4 space-y-3" data-jednou="Ukládám…" x-data="{ co: '{{ form.co }}' }">{% csrf_token %}
         <input type="hidden" name="druh" value="{{ kind }}"><input type="hidden" name="klic" value="{{ key }}">
-        {% if return_to %}<input type="hidden" name="zpet" value="{{ return_to }}">{% endif %}
         <h2 class="card-title">{% if current %}Změnit úpravu{% else %}Upravit v této zprávě{% endif %}</h2>
         {% if actions|length > 1 %}
           <fieldset class="flex flex-wrap gap-4 text-sm">

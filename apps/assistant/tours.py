@@ -112,6 +112,17 @@ _ATHLETE = (
 # Odbočka: den založený bez testů (sport bez baterie). Průvodce na ni přejde sám, když krok
 # „Otevřete test“ nemá na co ukázat; po přidání testu (formulář ztratí data-prvni) jde dál.
 NO_TESTS = "den bez testů"
+# stránka zprávy: tři otázky a vydání – stejné kroky po testovacím dni i ze seznamu K vydání
+_QUESTIONS = (
+    Step("Co je hlavní?", "Text je připravený z výsledků. Přečtěte si ho a upravte, co nesedí. "
+         "Vpravo hned uvidíte, jak zprávu dostane klient.", REPORT, "#hlavni", FILL),
+    Step("Co má dělat?", "Zaškrtněte nabídnutá doporučení, klidně víc, nebo napište vlastní.",
+         REPORT, "#co-ma-delat"),
+    Step("Komu zpráva půjde?", "Zaškrtněte, kdo ji dostane. Každý má svou podobu, píšete ji "
+         "ale jen jednou.", REPORT, "#komu"),
+    Step("Vydejte ji", "Tímhle tlačítkem se text uloží a zpráva se vydá všem zaškrtnutým. "
+         "Vydaná zpráva se už nemění, oprava se dělá novou verzí.", REPORT, "main [data-vydat]"),
+)
 _DAY = (
     Step("Vyberte testy", "Zaškrtněte testy, které dnes děláte. Má-li sport baterii, jsou "
          "zaškrtnuté předem – stačí je zkontrolovat.", "session_create", "#testy-dne", FILL),
@@ -130,13 +141,9 @@ _DAY = (
          "obarví a nestabilní pokusy ohlásí.", RUN, "#mrizka input[inputmode]", FILL),
     Step("Uložte hodnoty", "Klikněte na tlačítko – hodnoty se uloží a vrátíte se na "
          "testovací den (nebo k dalšímu testu).", RUN, "main button[name=dalsi]", CLICK),
-    Step("Vytvořte zprávu", "Vyberte, pro koho zpráva je, a klikněte na Vytvořit "
-         "zprávu. Vznikne koncept – nic se nevydává.", SESSION,
-         "#nova-zprava button[type=submit]", CLICK),
-    Step("Souhrn zprávy", "Tohle je zpráva. Souhrn a doporučení si přečtěte; čísla "
-         "vznikla z měření a pravidel, text konceptu můžete upravit.", REPORT, "#souhrn"),
-    Step("Vydání", "Tady zprávu vydáte, až bude zkontrolovaná. Vydání je nevratné – "
-         "případná oprava se řeší novou verzí.", REPORT, "#vydat"),
+    Step("Připravte zprávu", "Klikněte na tlačítko zprávy. Otevře se stránka se třemi otázkami, "
+         "nic se tím nevydává.", SESSION, "#nova-zprava button[type=submit]", CLICK),
+    *_QUESTIONS,
 )
 
 
@@ -212,7 +219,7 @@ TOURS = (
              Step("Články", "Tady nahrajete studii. Aplikace z ní vypíše, co jde ve zprávách "
                   "použít, a vy u každé věci řeknete, jestli ji použít.", "article_list",
                   "#pridat-clanek"),
-             Step("Další nastavení", "Testy, sporty a jejich baterie, dotazníky, šablony zpráv "
+             Step("Další nastavení", "Testy, sporty a jejich baterie, dotazníky, vzhled zpráv "
                   "a všechny hodnoty i s historií. Pro běžnou přípravu produktu sem nemusíte.",
                   "method_settings", "main .dalsi-mrizka"),
              Step("Zálohy", "Tady vidíte, kdy proběhla poslední záloha, a můžete ji spustit "
@@ -262,6 +269,15 @@ TOURS = (
     Tour("den", "Testovací den až zpráva", lambda u: access.can(u, "measure"),
          "Jeden klient od založení dne přes zadání hodnot po zprávu.", _day_steps,
          start=_day_start),
+    Tour("zpravy", "Vydání zprávy", lambda u: access.can(u, "reports_draft"),
+         "Od seznamu, kdo na zprávu čeká, k vydané zprávě.",
+         lambda u: (
+             Step("Kdo čeká", "Tady je každý, kdo je změřený a zprávu ještě nemá. Klikněte na "
+                  "tlačítko u prvního.", "report_list", "#k-vydani .btn || #k-vydani", CLICK),
+             *_QUESTIONS,
+             Step("Vydané", "Tady vydanou zprávu najdete podle jména, kódu nebo čísla.",
+                  "report_archive", "#vydane"),
+         )),
     Tour("pravidlo", "Složitější pravidlo", _rules,
          "Obyčejné upozornění nastavíte u výsledku. Tady jde i stranový rozdíl, změna, dotazník "
          "nebo víc podmínek najednou.",
@@ -402,11 +418,11 @@ def _run(user):
 
 
 def _report(user):
+    """Rozepsaná zpráva z měření – tři otázky jsou jen na ní, vydaná ani genetická je nemá."""
     from apps.reports.models import Report
 
-    reports = Report.objects.for_user(user)
-    return (reports.filter(status=Report.Status.DRAFT).order_by("-pk").first()
-            or reports.order_by("-pk").first())
+    return (Report.objects.for_user(user)
+            .filter(status=Report.Status.DRAFT, kind=Report.Kind.TESTING).order_by("-pk").first())
 
 
 def _rule(user):

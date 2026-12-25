@@ -126,31 +126,37 @@ def comparisons(row) -> list[str]:
 
 # --- 3. je změna skutečná ------------------------------------------------------------------------
 
-def change(row) -> str:
-    """Změna proti minulému měření jednou větou; bez minulého měření, že je první."""
+LAST = "Proti minulému měření"
+
+
+def change(row, *, since: str = LAST) -> str:
+    """
+    Změna proti minulému měření jednou větou; bez minulého měření, že je první. ``since`` =
+    s čím jiným se srovnává (souhrn za období: s prvním měřením v něm).
+    """
     metric, kind = row["metric"], row.get("verdict_kind") or ""
     if not row.get("delta_txt"):
-        return "První měření, změna bude vidět příště."
+        return ("První měření, změna bude vidět příště." if since == LAST else
+                "V období je jediné měření.")
     unit, d = unit_of(metric), metric.decimals
     delta = row["delta_txt"]
     size = delta.lstrip("+−") + unit
     limit = getattr(row.get("mdc"), "value", row.get("mdc"))
     limit = f"chyba měření {cz(limit, d)}{unit}" if limit is not None else "chyba měření"
     if round(_number(delta), d) == 0:
-        return "Stejně jako minule."
+        return "Stejně jako minule." if since == LAST else f"{since} beze změny."
     if kind == "noise":
-        return (f"Proti minulému měření bez skutečné změny (rozdíl {size} je menší než "
-                f"{limit}).")
+        return f"{since} bez skutečné změny (rozdíl {size} je menší než {limit})."
     if kind in ("better", "worse", "shift"):
         word = {"better": "skutečné zlepšení", "worse": "skutečné zhoršení",
                 "shift": "skutečná změna"}[kind]
         amount = size if kind != "shift" else f"{delta}{unit}"
-        text = f"Proti minulému měření {word} o {amount} (víc než {limit})."
+        text = f"{since} {word} o {amount} (víc než {limit})."
         if (swc := swc_value(row.get("swc"))) is not None:
             text += (" Změna je i prakticky významná." if abs(_number(delta)) >= swc
                      else " Prakticky je ale malá.")
         return text
-    text = f"Proti minulému měření o {size} {'více' if delta.startswith('+') else 'méně'}."
+    text = f"{since} o {size} {'více' if delta.startswith('+') else 'méně'}."
     if kind == "unknown":
         text += " Jestli je to skutečná změna, zatím nejde říct."
     return text

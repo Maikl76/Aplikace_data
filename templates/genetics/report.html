@@ -42,7 +42,7 @@
 </table>
 
 <h2>Souhrn</h2>
-<div>{{ report.summary|linebreaks }}</div>
+<div data-text-hlavni>{{ report.summary|linebreaks }}</div>
 
 <h2>1. Cíl klienta a dostupné podklady</h2>
 {% if c.cil %}
@@ -137,7 +137,7 @@
     {% for k in c.k_posouzeni %}<ul>{% for m in k.moznosti %}<li>{{ m.varianta }} {{ m.genotyp }}: {{ m.text }} <span class="duvod">({{ m.duvod|lower }})</span></li>{% endfor %}</ul>{% endfor %}
   </div>
 {% endif %}
-{% if report.custom_note %}<h3 style="font-size:11pt; margin:4mm 0 1mm">Komentář diagnostika</h3><div>{{ report.custom_note|linebreaks }}</div>{% endif %}
+{% if report.custom_note or report.is_editable %}<div data-slovo-cast{% if not report.custom_note %} style="display: none"{% endif %}><h3 style="font-size:11pt; margin:4mm 0 1mm">Komentář diagnostika</h3><div data-slovo>{{ report.custom_note|linebreaks }}</div></div>{% endif %}
 
 <h2>5. Co by bylo vhodné doplnit nebo změřit</h2>
 <p class="vysvetlivka">Měření se navrhuje podle cíle klienta{% if c.cil.cil %} („{{ c.cil.cil }}“){% endif %} a kontextu, ne proto, že je varianta v panelu. Samotný genotyp povinnost testu nezakládá.</p>

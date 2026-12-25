@@ -2,7 +2,7 @@
 {% if doporuceni %}
   <h2 class="eyebrow mb-2">Doporučení z poslední zprávy</h2>
   <div class="card p-4 mb-8 text-sm" id="doporuceni">
-    <p class="text-xs text-muted mb-2">{{ doporuceni.report.report_number }}{% if doporuceni.when %} · {% if doporuceni.report.is_period %}za období {{ doporuceni.report.period_text }}{% else %}měření {{ doporuceni.when|date:"d.m.Y" }}{% endif %}{% endif %}{% if doporuceni.reviewed %} · plnění posoudila laboratoř při dalším měření{% else %} · plnění posoudí laboratoř při dalším měření{% endif %}</p>
+    <p class="text-xs text-muted mb-2">{{ doporuceni.report.report_number }}{% if doporuceni.when %} · {% if doporuceni.report.is_period %}za období {{ doporuceni.report.period_text }}{% else %}měření {{ doporuceni.when|date:"j. n. Y" }}{% endif %}{% endif %}{% if doporuceni.reviewed %} · plnění posoudila laboratoř při dalším měření{% else %} · plnění posoudí laboratoř při dalším měření{% endif %}</p>
     <ul class="space-y-2">
       {% for r in doporuceni.rows %}
         <li class="flex flex-wrap items-start gap-2">

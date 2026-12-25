@@ -87,6 +87,12 @@ def notify_released(report, *, base_url: str = "") -> int:
     return len(addresses)
 
 
+def can_notify(report) -> bool:
+    """Má upozornění kam odejít (poštovní server a aspoň jedna adresa)?"""
+    return bool(settings.EMAIL_HOST and report.status == Report.Status.RELEASED
+                and recipients_for(report))
+
+
 def notice(report) -> str:
     """Věta pro laboratoř u vydané zprávy: kam a kdy upozornění odešlo, nebo proč ne."""
     if report.status != Report.Status.RELEASED:

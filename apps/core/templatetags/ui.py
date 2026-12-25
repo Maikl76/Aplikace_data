@@ -83,6 +83,8 @@ SECTION_PATHS = {
                  "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/naroky/",
                  "/nastaveni/popisy/", "/nastaveni/odpovednosti/", "/nastaveni/hodnoceni/",
                  "/nastaveni/sablony-zprav/"),
+    # Zprávy i s podobou zpráv (Další nastavení); na vnějším vchodu patří podoba k Metodice
+    "zpravy": ("/zpravy/", "/nastaveni/sablony-zprav/"),
 }
 
 

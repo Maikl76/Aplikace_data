@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role, User
 
@@ -66,8 +67,8 @@ def team_report_create(request):
     record(request, AuditLog.Action.CREATE, report, tymova_zprava=report.report_number,
            skupina=report.group_label, trener=coach.get_username(),
            sportovci=[s.code for s in report.subjects.all()])
-    messages.success(request, f"Koncept týmové zprávy {report.report_number} je připravený "
-                              f"ke kontrole.")
+    messages.success(request, f"Týmová zpráva {report.report_number} je připravená ke "
+                              "kontrole.")
     return redirect("team_report_detail", pk=report.pk)
 
 
@@ -81,6 +82,8 @@ def team_report_detail(request, pk):
     return render(request, "reports/team_detail.html", {
         "report": report, "data": context["data"], "jmena": context["jmena"],
         "coach_name": context["coach_name"],
+        "may_draft": access.can(request.user, "reports_draft"),
+        "may_release": access.can(request.user, "reports_release"),
         "composition_text": ", ".join(b["typ"].label for b in context["blocks"]
                                       if b["blok"] not in ("tym_hlavicka", "dolozka")),
         "unsupported": (team_unsupported(report, context["data"]) if report.is_editable
@@ -94,32 +97,38 @@ def team_unsupported(report, data) -> list[str]:
     return narrative.verify_numbers(report.summary, [], team.facts(data))
 
 
+def _save_texts(request, report) -> list[str]:
+    """Uloží oba texty ze stránky; vrací čísla, která v datech zprávy nejsou."""
+    if not report.is_editable:
+        raise services.ReportError("Vydanou zprávu nelze upravit.")
+    summary = request.POST.get("summary", report.summary).replace("\r\n", "\n").strip()
+    report.summary_edited = summary != report.summary_generated.strip()
+    report.summary = summary
+    report.custom_note = (request.POST.get("custom_note", report.custom_note)
+                          .replace("\r\n", "\n").strip())
+    report.save(update_fields=["summary", "summary_edited", "custom_note", "updated_at"])
+    record(request, AuditLog.Action.UPDATE, report, tymova_zprava=report.report_number,
+           upraveno="souhrn a komentář")
+    return team_unsupported(report, team.current_data(report))
+
+
 def _detail_post(request, report):
     action = request.POST.get("akce", "")
     url = reverse("team_report_detail", args=[report.pk])
     try:
         if action == "ulozit":
-            if not report.is_editable:
-                raise services.ReportError("Vydanou zprávu nelze upravit.")
-            summary = request.POST.get("summary", "").replace("\r\n", "\n").strip()
-            report.summary_edited = summary != report.summary_generated.strip()
-            report.summary = summary
-            report.custom_note = request.POST.get("custom_note", "").replace("\r\n", "\n").strip()
-            report.save(update_fields=["summary", "summary_edited", "custom_note", "updated_at"])
-            record(request, AuditLog.Action.UPDATE, report, tymova_zprava=report.report_number,
-                   upraveno="souhrn a komentář")
-            problems = team_unsupported(report, team.current_data(report))
+            problems = _save_texts(request, report)
             if problems:
-                messages.warning(request, f"Souhrn obsahuje čísla, která nejsou v datech zprávy: "
-                                          f"{', '.join(problems)} – zkontrolujte je.")
+                messages.warning(request, "V textu jsou čísla, která v datech zprávy nejsou: "
+                                          f"{', '.join(problems)}. Zkontrolujte je.")
             else:
                 messages.success(request, "Uloženo.")
         elif action == "smazat":
             number = report.report_number
             team.delete_draft(report)
             record(request, AuditLog.Action.DELETE, report, tymova_zprava=number)
-            messages.success(request, f"Koncept {number} smazán.")
-            return redirect("team")
+            messages.success(request, f"Rozepsaná zpráva {number} je smazaná.")
+            return redirect("report_list")
         else:
             return redirect(url)
     except services.ReportError as exc:
@@ -133,14 +142,17 @@ def team_report_release(request, pk):
     if request.method != "POST":
         return redirect("team_report_detail", pk=pk)
     try:
+        # tlačítko je ve stejném formuláři jako texty – nejdřív se uloží, co je napsané
+        if "summary" in request.POST:
+            _save_texts(request, report)
         team.release(report, user=request.user)
     except services.ReportError as exc:
         messages.error(request, str(exc))
         return redirect("team_report_detail", pk=pk)
     record(request, AuditLog.Action.UPDATE, report, tymova_zprava=report.report_number,
            vydano=True, sportovci=[s.code for s in report.subjects.all()])
-    messages.success(request, f"Týmová zpráva {report.report_number} vydána – trenér ji vidí "
-                              f"v portálu.")
+    messages.success(request, f"Týmová zpráva {report.report_number} je vydaná. Trenér ji uvidí "
+                              "ve svém účtu.")
     return redirect("team_report_detail", pk=pk)
 
 
@@ -167,9 +179,9 @@ def team_report_preview(request, pk):
     report = _get(request, pk)
     record(request, AuditLog.Action.VIEW, report, tymova_zprava=report.report_number)
     if request.GET.get("zive"):
-        return render(request, "reports/web_preview.html", {
-            "report": report, "obsah": mark_safe(team.render_web(report, viewer=request.user)),  # noqa: S308
-            "back_url": reverse("team_report_detail", args=[report.pk])})
+        return render(request, "reports/web_frame.html", {
+            "report": report,
+            "obsah": mark_safe(team.render_web(report, viewer=request.user))})  # noqa: S308
     html = team.render_html(report, viewer=request.user)
     if request.GET.get("okno"):
         # samostatné okno (ne náhled ve skladateli): lišta Zpět a tisk / uložení jako PDF

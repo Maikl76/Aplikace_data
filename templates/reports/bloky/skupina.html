@@ -1,5 +1,5 @@
 {# Postavení ve skupině – interní reference: jen souhrn skupiny (P25–P75, medián, n), nikdy jednotlivci. #}
-<h2>{{ b.cislo }}. Postavení ve skupině</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Postavení ve skupině</h2>
 <figure>{{ b.data.svg }}
   <figcaption>Šedý pruh = prostřední polovina klientů skupiny (P25–P75), svislá čárka = medián, tečka = klient. Ukazuje jen souhrn skupiny laboratoře – žádné jednotlivé klienty; skupina menší než minimum pracoviště se nepočítá.</figcaption>
 </figure>

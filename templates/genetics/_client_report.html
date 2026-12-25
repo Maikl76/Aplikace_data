@@ -31,10 +31,10 @@
   <ul>{% for r in s.pro_kazdeho %}<li>{{ r }}</li>{% endfor %}</ul>
 </section>
 {% endif %}
-{% if note %}
-<section class="gz-cast">
+{% if note or pise %}
+<section class="gz-cast" data-slovo-cast{% if not note %} style="display: none"{% endif %}>
   <h2 class="gz-tema">Slovo z laboratoře</h2>
-  {{ note|linebreaks }}
+  <div data-slovo>{{ note|linebreaks }}</div>
 </section>
 {% endif %}
 {% if s.geny %}

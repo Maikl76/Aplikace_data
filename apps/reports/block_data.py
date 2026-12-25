@@ -187,6 +187,182 @@ def _change_item(row, druh, label) -> dict:
                     f"změna {row['delta_txt']}{unit} – {row['verdict']}."}
 
 
+# --- krátká zpráva: co s tím, klíčové výsledky, tabulka hodnot, co příště ----------------
+
+def what_to_do(report, context, volby) -> dict | None:
+    """
+    Co s tím: vybraná doporučení a vlastní text. Důvod (nález z pravidla) stojí u doporučení
+    jen tehdy, když ho neříká text To hlavní – nic se neopakuje, ale ani neztratí. Stejně tu
+    zůstane nález bez doporučení a doporučení nevydané kvůli zdravotnímu omezení.
+    """
+    from . import advice
+
+    said = report.summary or ""
+    items, reasons = [], set()
+    for i in context.get("recommendation_items") or []:
+        why = i.get("why") or ""
+        reasons.add(why)
+        items.append({"text": i["text"], "why": "" if why and why in said else why,
+                      "key": i.get("key", ""), "adjusted": i.get("adjusted", False)})
+    items += [{"text": line, "why": "", "key": "", "adjusted": False}
+              for line in advice.own_lines(report.custom_note)]
+    notes = [{"text": f.text, "key": getattr(f, "adjust_key", ""),
+              "adjusted": getattr(f, "adjusted", False)}
+             for f in context.get("findings") or []
+             if f.text not in said and f.text not in reasons]
+    held = [{"text": f.text, "why": f.suppressed_reason} for f in context.get("suppressed") or []]
+    if not (items or notes or held):
+        return None
+    return {"items": items, "notes": notes, "held": held}
+
+
+def short_rows(block) -> list[dict]:
+    """Řádky testu do krátké zprávy: klíčové ukazatele; test, který žádný nemá, celý."""
+    return [r for r in block["rows"] if r["is_primary"]] or list(block["rows"])
+
+
+SIDES = {"L": "levá", "R": "pravá"}
+MIN_SPARK = 3                       # vývoj čárou až od tří měření
+
+
+def _group(row) -> tuple:
+    q = row["qualifiers"]
+    return row["metric"].pk, q["mode"], q["speed"], q["segment"]
+
+
+def _change(row, *, side: str = "") -> dict:
+    from . import sentences
+
+    text = sentences.change(row)
+    if side:
+        text = f"{side.capitalize()}: {text[:1].lower()}{text[1:]}"
+    return {"text": text, "kind": row.get("verdict_kind") or ""}
+
+
+def _development(context, row) -> list[float]:
+    """Hodnoty vývoje do minigrafu – až od tří měření (dvě řekne věta o změně)."""
+    q = row["qualifiers"]
+    points = (context.get("trend_points") or {}).get(
+        (row["metric"].pk, q["side"], q["mode"], q["speed"], q["segment"])) or []
+    return [value for _, value in points] if len(points) >= MIN_SPARK else []
+
+
+def _card(context, rows, texts: dict) -> dict:
+    """Jedna karta: ukazatel (a režim, rychlost…), jeho hodnota a strany, pokud se měřily zvlášť."""
+    from apps.analytics.overview import sparkline
+
+    from . import sentences
+
+    main = next((r for r in rows if r["qualifiers"]["side"] in ("", "B")), None)
+    sided = [r for r in rows if r["qualifiers"]["side"] in SIDES]
+    lead = main or rows[0]
+    metric, unit = lead["metric"], _unit(lead["metric"]).strip()
+    label = results_module.qualifier_label({**lead["qualifiers"], "side": ""})
+    if main is not None or len(sided) < 2:
+        values = [{"side": "" if main is not None else SIDES.get(lead["qualifiers"]["side"], ""),
+                   "text": lead["value_txt"]}]
+        changes = [_change(lead)]
+    else:
+        values = [{"side": SIDES[r["qualifiers"]["side"]], "text": r["value_txt"]} for r in sided]
+        real = [r for r in sided if r.get("verdict_kind") in ("better", "worse", "shift")]
+        changes = ([_change(r, side=SIDES[r["qualifiers"]["side"]]) for r in real]
+                   or [_change(lead)])
+    # minigraf jen u jedné hodnoty – u dvou stran by nebylo poznat, která se vyvíjela
+    course = _development(context, lead) if len(values) == 1 else []
+    return {
+        "name": metric.name + (f", {label}" if label else ""), "unit": unit, "values": values,
+        "sides": (" · ".join(f"{SIDES[r['qualifiers']['side']]} {r['value_txt']}" for r in sided)
+                  + (f" {unit}" if unit else "")) if main is not None and sided else "",
+        "code": metric.code, "text": texts.get(metric.code, ""), "comparisons": sentences.comparisons(lead),
+        "own": lead.get("own") is not None, "changes": changes,
+        "spark": sparkline(course), "spark_print": svg.spark_svg(course)}
+
+
+def key_results(report, context, volby) -> dict | None:
+    """Klíčové výsledky jako karty (po produktech, když jich den má víc); zbytek v tabulkách."""
+    texts = {getattr(t, "key", ""): t[1] for t in context.get("metric_texts") or []}
+    limit, chapters, count, told = volby.get("nejvys", 12), [], 0, set()
+    if context.get("period"):
+        cards = _period_cards(context, texts)[:limit]
+        return {"title": "Výsledky za období", "chapters": [{"kapitola": "", "items": cards}],
+                "matrix": not _has_block(report, "obdobi_hodnoty")} if cards else None
+    for block in context.get("results") or []:
+        groups: dict[tuple, list] = {}
+        for row in short_rows(block):
+            groups.setdefault(_group(row), []).append(row)
+        for rows in groups.values():
+            if count >= limit:
+                break
+            code = rows[0]["metric"].code
+            card = _card(context, rows, {} if code in told else texts)
+            card["run"] = block["run"].pk     # režim úprav: odkaz Opravit hodnotu
+            told.add(code)                    # co ukazatel znamená, stačí říct jednou
+            chapter = block.get("kapitola", "")
+            if not chapters or chapters[-1]["kapitola"] != chapter:
+                chapters.append({"kapitola": chapter, "items": []})
+            chapters[-1]["items"].append(card)
+            count += 1
+    return {"title": "Co jsme naměřili", "chapters": chapters} if chapters else None
+
+
+def _has_block(report, key: str) -> bool:
+    from . import blocks
+
+    return any(e["blok"] == key and e["zap"] for e in blocks.composition_of(report))
+
+
+def _period_cards(context, texts: dict) -> list[dict]:
+    """Karty souhrnu za období: poslední hodnota a věta, jak se od prvního měření změnila."""
+    from . import sentences
+
+    def day(value) -> str:
+        return f"{value.day}. {value.month}. {value.year}"
+
+    out = []
+    for row in context.get("overview") or []:
+        changes = [{"text": sentences.change({**row, "verdict_kind": row["kind"]},
+                                             since=f"Od prvního měření ({day(row['first_day'])})"),
+                    "kind": row["kind"]}]
+        if row["best_txt"] and row["best_day"] not in (row["last_day"], None):
+            changes.append({"text": f"Nejlepší výsledek v období: {row['best_txt']}"
+                                    f"{_unit(row['metric'])} ({day(row['best_day'])}).",
+                            "kind": ""})
+        out.append({"name": _name(row), "code": row["metric"].code,
+                    "unit": _unit(row["metric"]).strip(),
+                    "values": [{"side": "", "text": row["last_txt"]}],
+                    "sides": f"naposledy {day(row['last_day'])}",
+                    "text": texts.get(row["metric"].code, ""), "comparisons": [], "own": False,
+                    "changes": changes, "spark": "", "spark_print": "", "run": None})
+    return out
+
+
+def key_table(report, context, volby) -> dict | None:
+    """Klíčové ukazatele v jedné tabulce i se stranami – pro trenéra."""
+    rows = [{**r, "name": _name(r), "unit": _unit(r["metric"]).strip()}
+            for block in context.get("results") or [] for r in short_rows(block)]
+    return {"rows": rows} if rows else None
+
+
+def next_time(report, context, volby) -> dict | None:
+    """Kdy přijít příště (plán klienta nebo sady testů) a kde klient najde své výsledky."""
+    from apps.subjects import accounts, retest
+
+    from .models import Audience
+
+    day = context["session"].date if context.get("session") else report.period_to
+    plan = retest.plan_for(report.subject)
+    latest = plan.last_date is None or day is None or plan.last_date <= day
+    planned = plan.planned if latest and plan.planned and plan.planned > day else None
+    due = plan.due if latest and planned is None and plan.due and plan.due > day else None
+    account = False
+    if report.audience == Audience.ATHLETE:
+        who = accounts.accounts_of(report.subject)
+        account = bool(who["athlete"] or who["guardians"])
+    if not (planned or due or account):
+        return None
+    return {"planned": planned, "due": due, "account": account}
+
+
 # --- profil klienta ----------------------------------------------------------------
 
 def _normal_percentile(z: float) -> float:

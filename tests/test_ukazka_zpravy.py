@@ -44,7 +44,8 @@ def test_ulozeni_a_nacteni_v_ukazce(db, slozka, settings, client):
 
     client.force_login(User.objects.create(username="a", organization=lab, role=Role.ADMIN))
     assert "Zpráva od modelu" in client.get(f"/zpravy/{ukazka.pk}/nahled/").content.decode()
-    assert "Výška výskoku se zlepšila" in client.get(f"/zpravy/{ukazka.pk}/").content.decode()
+    page = client.get(f"/zpravy/{ukazka.pk}/").content.decode()
+    assert "AI-FT-2026-0021" in page and "Komu zpráva šla" in page
 
 
 def test_do_ukazky_nesmi_skutecny_clovek_sablona_ani_koncept(db, slozka, settings):

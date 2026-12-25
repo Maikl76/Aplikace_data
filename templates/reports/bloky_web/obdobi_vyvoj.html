@@ -1,7 +1,7 @@
 {% load charts %}
 {# Vývoj v období: interaktivní grafy (body jen z období), věta ke grafům nahoře. #}
 <section class="zz-blok zz-vyvoj">
-  <h2>{{ b.cislo }}. Vývoj v období</h2>
+  <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Vývoj v období</h2>
   {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
   {% if b.web %}
     <div class="zz-grafy">

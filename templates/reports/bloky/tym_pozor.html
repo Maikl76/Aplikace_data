@@ -1,6 +1,6 @@
 {# Na koho se zaměřit: skutečné zhoršení (nad MDC) a kdo v období chyběl. #}
 {% load bloky %}
-<h2>{{ b.cislo }}. Na koho se zaměřit</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Na koho se zaměřit</h2>
 {% if data.pozor %}
   <table class="vysledky">
     <thead><tr><th style="width:30%">Klient</th><th>Skutečné zhoršení proti minulému měření</th></tr></thead>

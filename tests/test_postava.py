@@ -33,6 +33,7 @@ from apps.reports.models import Audience
 from apps.subjects import accounts
 from tests.test_pristupy import _client, _user, lab  # noqa: F401  (fixtura)
 from tests.test_tym import zmer
+from tests.zpravy import podrobna
 
 D1, D2 = date(2026, 3, 1), date(2026, 9, 1)
 
@@ -207,7 +208,8 @@ def test_zprava_ma_podklad_postavy_vlozeny(lab):  # noqa: F811
     """Zpráva (i PDF bez přístupu na server) nese obrázek postavy přímo v sobě."""
     flora = _flora(lab)
     session = TestSession.objects.get(subject=flora, date=D2)
-    report = report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)
+    report = podrobna(report_services.build_draft(session, user=lab["admin"],
+                                                  audience=Audience.COACH))
     html = report_services.render_html(report)
     assert html.count('data-postava="zena-zezadu"') == 3        # změny, strany, složení
     assert html.count("data:image/jpeg;base64,/9j/") == 3
@@ -240,7 +242,8 @@ def test_omezeni_jen_v_laboratori_trener_a_zprava_postavu_bez_nej(lab):  # noqa:
     assert "pmo-restriction" not in page
 
     session = TestSession.objects.get(subject=flora, date=D2)
-    report = report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)
+    report = podrobna(report_services.build_draft(session, user=lab["admin"],
+                                                  audience=Audience.COACH))
     html = report_services.render_html(report)
     assert "4. Postava a stranové rozdíly" in html
     assert html.count('class="postava-zprava"') == 3          # změny, strany, složení

@@ -1,6 +1,6 @@
 {# Tréninkové zóny na telefonu: karta za zónu (tep, výkon nebo rychlost, tempo), prahy, SmO2 a graf. #}
 <section class="zz-blok zz-zony">
-  <h2>{{ b.cislo }}. Tréninkové zóny</h2>
+  <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Tréninkové zóny</h2>
   {% for t in b.data %}
     {% if b.data|length > 1 %}<h3 class="zz-test">{{ t.test }}</h3>{% endif %}
     {% if t.zony %}

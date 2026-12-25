@@ -26,7 +26,7 @@ nesedí (stará nebo chybějící záloha, málo místa, údržba neběží).
    `pripomenout_mereni`): e‑mail klientům, kterým se blíží termín.
 4. **Stav správci e‑mailem** jednou týdně (`STATUS_MAIL_WEEKDAY`,
    0 = pondělí): za posledních 7 dní počty testovacích dnů, vydaných
-   zpráv, nových klientů a importů; co čeká (koncepty, importy na
+   zpráv, nových klientů a importů; co čeká (klienti bez zprávy, importy na
    kontrolu, připomínky kolegů, kdo je na řadě); záloha, místo na disku,
    chyby (importy, které nešly načíst; selhaná záloha), jazykový model,
    hlídač sledované složky. **Bez jmen a výsledků klientů.** Jde

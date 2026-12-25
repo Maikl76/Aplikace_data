@@ -116,6 +116,7 @@ def overview(user, monday: date, *, today: date | None = None) -> dict:
     """
     from apps.booking.models import BookingRequest
     from apps.core import access
+    from apps.reports import waiting
     from apps.reports.models import Report
     from apps.subjects import retest
     from apps.subjects.models import Subject
@@ -201,6 +202,6 @@ def overview(user, monday: date, *, today: date | None = None) -> dict:
             "bookings": len(bookings),
             "due": len(due), "overdue": overdue,
             "unreported": sum(1 for s in sessions if s.s_hodnotami and not s.ma_zpravu),
-            "drafts": Report.objects.for_user(user).filter(status=Report.Status.DRAFT).count(),
+            "reports": waiting.count(user)["all"],        # Zprávy → K vydání
         },
     }

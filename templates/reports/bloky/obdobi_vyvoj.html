@@ -1,6 +1,6 @@
 {# Vývoj v období – volby: nejvýš grafů, věta ke grafům. #}
 {% load bloky %}
-<h2>{{ b.cislo }}. Vývoj v období</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Vývoj v období</h2>
 {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
 {% if trends %}
   <div class="grafy">

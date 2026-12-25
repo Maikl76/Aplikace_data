@@ -1,10 +1,11 @@
 """
 Dávka 13: Přehled na týden a méně klikání – zopakovat poslední den,
-koncepty zpráv pro celou skupinu, export za celou skupinu z Dnešního
+zprávy pro celou skupinu, export za celou skupinu z Dnešního
 testování (náhled nabídne skupinu, po uložení návrat).
 """
 
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -21,6 +22,7 @@ from apps.measurements import planning, week
 from apps.measurements.models import Measurement, ProtocolRun, TestSession
 from apps.reports.models import Report
 from apps.subjects.models import Sport, Subject
+from tests.zpravy import formular
 
 
 @pytest.fixture
@@ -150,44 +152,6 @@ def test_zopakovat_den_zalozi_dnesek_se_stejnymi_testy(lab):
 # --- Koncepty pro celou skupinu ------------------------------------------------------------
 
 
-def test_koncepty_pro_hotove_dny_skupiny(lab):
-    org, user, client, battery, (a, b, c) = lab
-    today = timezone.localdate()
-    MetricDef.objects.filter(code="cmj_height").update(plausible_min=5, plausible_max=80)
-    _day(a, today, values=("cmj", "sj"))     # hotovo
-    _day(b, today, values=("cmj",))          # nekompletní
-    _day(c, today, values=("cmj", "sj"))     # hotovo
-
-    html = client.get(f"/testovani/?datum={today:%Y-%m-%d}&baterie={battery.pk}").content.decode()
-    assert "Koncepty pro 2 dny" in html and "bez zprávy" in html
-
-    response = client.post("/testovani/koncepty/", {"datum": today.isoformat(),
-                                                    "baterie": battery.pk, "pro": "trener"},
-                           follow=True)
-    assert Report.objects.count() == 2
-    assert set(Report.objects.values_list("subject__code", flat=True)) == {"FTVS-0001", "FTVS-0003"}
-    assert Report.objects.filter(audience="trener", status=Report.Status.DRAFT).count() == 2
-    text = response.content.decode()
-    assert "Vznikly 2 koncepty zpráv ke kontrole." in text
-    assert "1 den ještě nemá všechny testy vyplněné." in text
-
-    # podruhé nic nevznikne – dny už zprávu mají
-    response = client.post("/testovani/koncepty/", {"datum": today.isoformat(),
-                                                    "baterie": battery.pk}, follow=True)
-    assert Report.objects.count() == 2
-    assert "2 dny už zprávu mají." in response.content.decode()
-    html = client.get(f"/testovani/?datum={today:%Y-%m-%d}&baterie={battery.pk}").content.decode()
-    assert ">zpráva</a>" in html and "Koncepty pro 0 dnů" in html
-
-    # bez oprávnění ke konceptům: odepřeno
-    researcher = User.objects.create(username="vyzkum", organization=org, role=Role.RESEARCHER)
-    access.grant(researcher, configured=True)
-    other = Client()
-    other.force_login(researcher)
-    assert other.post("/testovani/koncepty/", {"datum": today.isoformat(),
-                                               "baterie": battery.pk}).status_code == 403
-
-
 # --- Export za celou skupinu ---------------------------------------------------------------
 
 
@@ -253,3 +217,49 @@ def test_navrat_po_ulozeni_jen_do_aplikace(lab, rf):
         assert _back_url(request, batch) == "/import/"
     batch.summary = {"cil": {"zpet": "/testovani/?datum=2026-11-09"}}
     assert _back_url(request, batch) == "/testovani/?datum=2026-11-09"
+
+
+def test_zpravy_skupiny_vedou_do_k_vydani(lab):
+    """Po testování skupiny jeden odkaz: čekající toho dne a skupiny, jeden po druhém."""
+    org, user, client, battery, (a, b, c) = lab
+    access.grant(user, reports_release=True)
+    today = timezone.localdate()
+    MetricDef.objects.filter(code="cmj_height").update(plausible_min=5, plausible_max=80)
+    done = [_day(a, today, values=("cmj", "sj")), _day(c, today, values=("cmj", "sj"))]
+    _day(b, today, values=("cmj",))                                  # chybí SJ
+    _day(a, today - timedelta(days=7), values=("cmj", "sj"))         # jiný den
+    url = f"/testovani/?datum={today:%Y-%m-%d}&baterie={battery.pk}"
+
+    html = client.get(url).content.decode()
+    assert "Na zprávu čekají 3 klienti skupiny." in html
+    link = html.split("data-zpravy-skupiny")[0].rsplit('href="', 1)[1].split('"')[0]
+    link = link.replace("&amp;", "&")
+    query = parse_qs(urlsplit(link).query)
+    assert query["den"] == [today.isoformat()]
+    page = client.get(link).content.decode()
+    assert page.count("data-radek=") == 3 and page.count(">připravená<") == 2
+    assert "Squat jump: bez hodnot" in page and "Ukázat všechny" in page
+
+    # klik založí zprávu, „Vydat a další“ otevře dalšího ze skupiny a filtr drží
+    filters = {"den": today.isoformat(), "skupina": query["skupina"][0]}
+    response = client.post(f"/zpravy/z-mereni/{done[0].pk}/", filters)
+    report = Report.objects.get()
+    assert response.url == f"/zpravy/{report.pk}/?" + urlsplit(link).query
+    form = {**formular(report), **filters, "presto": "1", "dalsi": "1"}
+    response = client.post(f"/zpravy/{report.pk}/vydat/", form)
+    second = Report.objects.exclude(pk=report.pk).get()
+    assert second.session == done[1] and response.url.startswith(f"/zpravy/{second.pk}/?den=")
+    # nekompletní dnešní den se nenabízí (ještě se může doměřit) – zpátky do seznamu skupiny
+    form = {**formular(second), **filters, "presto": "1", "dalsi": "1"}
+    response = client.post(f"/zpravy/{second.pk}/vydat/", form, follow=True)
+    assert response.redirect_chain[-1][0] == link
+    assert "Další připravená zpráva už není." in response.content.decode()
+    html = client.get(url).content.decode()
+    assert "Na zprávu čeká 1 klient skupiny." in html and ">zpráva</a>" in html
+
+    # bez oprávnění připravovat zprávy: odepřeno
+    researcher = User.objects.create(username="vyzkum", organization=org, role=Role.RESEARCHER)
+    access.grant(researcher, configured=True)
+    other = Client()
+    other.force_login(researcher)
+    assert other.post(f"/zpravy/z-mereni/{done[0].pk}/").status_code == 403

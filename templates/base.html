@@ -116,10 +116,10 @@
         {% nav_link "today" "Týmové testování" "calendar" %}
         {% nav_link "session_list" "Přehled testování" "activity" exclude="/mereni/novy/" %}
         {% nav_link "genetics_home" "Genetika" "dna" %}
-        {% nav_link "report_list" "Zprávy" "file" %}
+        {% nav_link "report_list" "Zprávy" "file" "zpravy" %}
       </div>
       <div class="nav-skupina">
-        {% nav_link "products" "Metodika testování" "target" "metodika" %}
+        {% nav_link "products" "Metodika testování" "target" "metodika" exclude="/nastaveni/sablony-zprav/" %}
         {% nav_link "article_list" "Články" "book" %}
         {% if pristup.measure %}{% nav_link "import_list" "Import" "upload" %}{% endif %}
       </div>

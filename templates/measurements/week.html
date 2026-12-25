@@ -23,7 +23,7 @@
   {% if pristup.bookings %}<div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.bookings }}</div><div class="text-sm text-muted">objednávek</div></div>{% endif %}
   <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.due }}</div><div class="text-sm text-muted">termínů dalšího měření</div></div>
   <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.unreported }}</div><div class="text-sm text-muted">dnů s hodnotami bez zprávy</div></div>
-  <a href="{% url 'report_list' %}" class="card p-4 block hover:bg-[var(--surface-2)]"><div class="kpi-value tabular-nums">{{ summary.drafts }}</div><div class="text-sm text-muted">konceptů ke kontrole</div></a>
+  <a href="{% url 'report_list' %}" class="card p-4 block hover:bg-[var(--surface-2)]"><div class="kpi-value tabular-nums">{{ summary.reports }}</div><div class="text-sm text-muted">čeká na zprávu</div></a>
 </div>
 
 {% if summary.overdue %}

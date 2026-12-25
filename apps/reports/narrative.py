@@ -45,10 +45,17 @@ def plural(count: int, one: str, few: str, many: str) -> str:
     return many
 
 
+MAX_LINES = 7                   # vět textu To hlavní – zbytek je ve výsledcích
+MAX_FINDINGS = 3
+MAX_NAMED = 5                   # ukazatelů v jedné větě
+FIRST = "První měření: hodnoty slouží jako výchozí bod pro příště."
+
+
 def compose(session, findings, citations, facts: dict | None = None) -> str:
     """
-    Souvislý text ze strukturovaných nálezů a klíčových výsledků – bez
-    jazykového modelu. Doporučení v něm nejsou: zpráva je má ve vlastní části.
+    To hlavní – pár krátkých vět ze strukturovaných nálezů a klíčových výsledků, bez
+    jazykového modelu; řádek = věta. Text čte klient, trenér i lékař, proto je neutrální
+    (nikoho neoslovuje). Doporučení ani tabulky v něm nejsou, ty má zpráva ve svých částech.
     """
     from . import souvislosti
 
@@ -56,97 +63,116 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
         from . import facts as facts_module
         facts = facts_module.build(session, findings, citations)
 
-    regular, linked = souvislosti.split(findings)
+    regular, _ = souvislosti.split(findings)
     active = [f for f in regular if not f.suppressed]
-    suppressed = [f for f in findings if f.suppressed]
+    serious = [f for f in active if f.severity in ("high", "medium")]
+    lines = [_sentence(f.text) for f in (serious or active)[:MAX_FINDINGS]]
+    lines += changes(facts.get("klicove_metriky") or [])
+    lines += _profile(facts.get("profil_sportu"))
+    if over := [a for a in facts.get("asymetrie") or [] if a["nad_prahem"]]:
+        names = "; ".join(
+            f"{maly_zacatek(a['metrika'])}{', ' + a['upresneni'] if a['upresneni'] else ''} "
+            f"{_cz(a['rozdil_procent'])} % (vyšší {a['vyssi_hodnota']})" for a in over[:3])
+        lines.append(f"Rozdíl mezi stranami nad {over[0]['prah_procent']} %: {names}.")
+    lines += [goal_sentence(c) for c in (facts.get("cile") or [])[:2]]
+    return "\n".join(lines[:MAX_LINES]) or "Naměřené hodnoty jsou níže."
 
-    parts = []
-    if not active and not suppressed and not linked:
-        parts.append(
-            "Ve výsledcích testování nebyl nalezen žádný stav, který by podle "
-            "platných pravidel vyžadoval doporučení."
-        )
-    elif active:
-        parts.append("Zjištěné nálezy:\n" + "\n".join(f"• {f.text}" for f in active))
-    # souvislosti mezi metodikami – jen když jsou ve zprávě (fakta bez skrytého bloku)
-    if connections := facts.get("souvislosti"):
-        parts.append("Souvislosti mezi metodikami (podrobně v samostatné části zprávy):\n"
-                     + "\n".join(f"• {c['co_z_toho_plyne']}" for c in connections))
 
-    # Souhrn vypíše jen skutečné změny; ostatní klíčové ukazatele shrne
-    # jménem (bez počtu – číslo, které není ve faktech, by kontrola odmítla).
-    klicove = facts.get("klicove_metriky", [])
-    skutecne = [m for m in klicove if "přesahující chybu" in m.get("zmena_posouzeni", "")]
-    if skutecne:
-        parts.append("Změny proti minulému měření, které přesahují chybu měření:\n"
-                     + "\n".join(_metric_line(m) for m in skutecne))
-    if v_chybe := _names(m for m in klicove if "v pásmu chyby" in m.get("zmena_posouzeni", "")):
-        parts.append(f"{'U ostatních' if skutecne else 'U'} klíčových ukazatelů "
-                     f"({v_chybe}) je změna v pásmu chyby měření.")
-    if bez_mdc := _names(m for m in klicove if "nelze posoudit" in m.get("zmena_posouzeni", "")):
-        parts.append("Změnu zatím nelze posoudit, protože laboratoř u ukazatele nemá určenou "
-                     f"chybu měření: {bez_mdc}.")
-    if jen := [m for m in klicove if m.get("zmena_posouzeni", "").startswith("jen změna")]:
-        parts.append("Změny proti minulému měření:\n"
-                     + "\n".join(_metric_line(m, judged=False) for m in jen))
-    if nove := _names(m for m in klicove if "zmena" not in m):
-        parts.append(f"Poprvé měřeno: {nove}.")
+def _sentence(text: str) -> str:
+    text = " ".join((text or "").split())
+    return text if not text or text[-1] in ".!?" else text + "."
 
-    # dlouhodobě: proti výchozímu měření, od začátku sezóny, nové osobní maximum, cíle
-    if vychozi := [m for m in klicove if isinstance(m.get("proti_vychozimu_mereni"), dict)]:
-        b = vychozi[0]["proti_vychozimu_mereni"]
-        parts.append(f"Proti výchozímu měření {b['vychozi_mereni']}"
-                     + (f" ({b['popis']})" if b.get("popis") else "") + ":\n"
-                     + "\n".join(_baseline_line(m) for m in vychozi))
-    if sezona := [m for m in klicove if isinstance(m.get("od_zacatku_sezony"), dict)]:
-        parts.append("Od začátku sezóny:\n" + "\n".join(_season_line(m) for m in sezona))
-    nova = [m for m in klicove if str(m.get("osobni_maximum", {}).get("stav", "")).startswith("nov")]
-    if nova:
-        rekordy = all(m["osobni_maximum"]["stav"].startswith("nový") for m in nova)
-        parts.append(f"{'Nový osobní rekord' if rekordy else 'Nové osobní maximum'}: {_names(nova)}.")
-    if cile := facts.get("cile"):
-        parts.append("Cíle:\n" + "\n".join(_goal_line(c) for c in cile))
-    if minule := facts.get("doporuceni_z_minula"):
-        parts.append(f"Doporučení z minulé zprávy {minule[0]['zprava']} ({minule[0]['vydano']}) "
-                     "a jejich plnění:\n" + "\n".join(
-                         f"• {m['text']} – {m['plneni']}"
-                         + (f" ({m['poznamka']})" if m.get("poznamka") else "") for m in minule))
 
-    if over := [a for a in facts.get("asymetrie", []) if a["nad_prahem"]]:
-        prah = over[0]["prah_procent"]
-        parts.append(
-            f"Stranový rozdíl nad {prah} %:\n" + "\n".join(
-                f"• {a['metrika']}{' (' + a['upresneni'] + ')' if a['upresneni'] else ''}: "
-                f"{_cz(a['rozdil_procent'])} %, vyšší hodnota {a['vyssi_hodnota']}"
-                for a in over)
-        )
+def changes(metrics: list[dict], *, since: str = "proti minulému měření",
+            level: str = "na úrovni minulého měření") -> list[str]:
+    """
+    Skutečné změny, osobní maxima a zbytek jednou větou. ``since``/``level`` = s čím se
+    srovnává (souhrn za období: od prvního k poslednímu měření).
+    """
+    kinds: dict[str, list] = {"zlepšení": [], "zhoršení": [], "posun": [], "jen změna": []}
+    same, unknown, new = [], [], []
+    for m in metrics:
+        verdict = m.get("zmena_posouzeni")
+        if verdict is None:
+            new.append(m)
+            continue
+        kind = next((k for k in kinds if verdict.startswith(k)), None)
+        if kind == "jen změna" or (kind and "přesahující chybu" in verdict):
+            kinds[kind].append(m)
+        elif "v pásmu chyby" in verdict:
+            same.append(m)
+        else:
+            unknown.append(m)
+    lines = [f"{label} {since}: {_amounts(kinds[kind])}."
+             for kind, label in (("zlepšení", "Zlepšení"), ("zhoršení", "Zhoršení"),
+                                 ("posun", "Skutečná změna"), ("jen změna", "Změna"))
+             if kinds[kind]]
+    lines += _baseline(metrics)
+    # nové maximum jen tehdy, když změna není v chybě měření – text nesmí tvrdit víc než karta
+    best = [m for m in metrics if m not in same
+            and str((m.get("osobni_maximum") or {}).get("stav", "")).startswith("nov")]
+    if best:
+        record = all(m["osobni_maximum"]["stav"].startswith("nový") for m in best)
+        lines.append(f"{'Nový osobní rekord' if record else 'Nové osobní maximum'}: "
+                     f"{_names(best)}.")
+    told = {m["metrika"] for group in (*kinds.values(), best) for m in group}
+    changed = bool(told)
+    if same and not unknown:
+        lines.append(f"{'Ostatní klíčové' if changed else 'Klíčové'} výsledky zůstaly {level}.")
+    elif same:
+        lines.append(f"Bez skutečné změny {since}: {_names(same, told)}.")
+    if new:
+        lines.append(FIRST if len(new) == len(metrics) else f"Poprvé měřeno: {_names(new)}.")
+    return lines
 
-    if suppressed:
-        parts.append(
-            "Následující nálezy nevedly k doporučení kvůli zdravotnímu omezení:\n"
-            + "\n".join(f"• {f.text} ({f.suppressed_reason})" for f in suppressed)
-        )
 
-    if facts.get("profil_sportu"):
-        parts.append("Co výsledky znamenají pro sport – silné stránky, rezervy a priority na další "
-                     "období – je v samostatné části zprávy.")
-    parts.append("Úplné výsledky všech testů jsou v tabulkách níže.")
+def _amounts(metrics: list[dict]) -> str:
+    """„výška výskoku +3,2 cm; síla stisku ruky, levá +4,2 kg“ – obě strany až bez společné."""
+    both = {m["metrika"] for m in metrics if not m["upresneni"]}
+    shown = [m for m in metrics if not m["upresneni"] or m["metrika"] not in both]
+    out = []
+    for m in shown[:MAX_NAMED]:
+        unit = f" {m['jednotka']}" if m["jednotka"] and m["jednotka"] != "-" else ""
+        name = maly_zacatek(m["metrika"]) + (f", {m['upresneni']}" if m["upresneni"] else "")
+        out.append(f"{name} {'+' if m['zmena'] > 0 else ''}{_cz(m['zmena'])}{unit}")
+    if len(shown) > MAX_NAMED:
+        out.append("další jsou ve výsledcích")
+    return "; ".join(out)
 
-    # doporučení z faktů: bez skrytých (úpravy zprávy) a jen když část Doporučení ve zprávě je
-    if facts.get("doporuceni_z_pravidel"):
-        parts.append("Doporučení jsou uvedena v samostatné části zprávy.")
 
-    # Články k tématům jsou podklad pro model; šablona cituje jen ty k nálezům – a jen
-    # ve zprávě pro lékaře (klient a trenér zdroje ve zprávě nemají).
-    citations = [c for c in citations if c.get("kind", "pravidlo") == "pravidlo"]
-    if citations and str(facts.get("ctenar", "")).startswith("lékař"):
-        pocet = len(citations)
-        parts.append(
-            f"Doporučení se opírají o {pocet} "
-            f"{plural(pocet, 'citovaný zdroj', 'citované zdroje', 'citovaných zdrojů')} "
-            f"{'uvedený' if pocet == 1 else 'uvedené'} v závěru zprávy."
-        )
-    return "\n\n".join(parts)
+def _baseline(metrics: list[dict]) -> list[str]:
+    """Skutečné změny proti výchozímu měření (začátek studie, před soustředěním)."""
+    real = [(m, b) for m in metrics
+            if isinstance(b := m.get("proti_vychozimu_mereni"), dict)
+            and "přesahující chybu" in b["posouzeni"]]
+    if not real:
+        return []
+    first = real[0][1]
+    note = f" ({first['popis']})" if first.get("popis") else ""
+    return [f"Proti výchozímu měření {first['vychozi_mereni']}{note}: "
+            + _amounts([{**m, "zmena": b["zmena"]} for m, b in real]) + "."]
+
+
+def _profile(profile: dict | None) -> list[str]:
+    """Silné stránky a rezervy vůči nárokům sportu – jen názvy schopností."""
+    if not profile:
+        return []
+    groups = {"silná stránka": [], "rezerva": []}
+    for row in profile.get("schopnosti") or []:
+        if row.get("postaveni") in groups:
+            groups[row["postaveni"]].append(maly_zacatek(row["schopnost"]))
+    return [f"{label}: {', '.join(groups[key])}."
+            for key, label in (("silná stránka", "Silné stránky"), ("rezerva", "Rezervy"))
+            if groups[key]]
+
+
+def goal_sentence(c: dict) -> str:
+    unit = f" {c['jednotka']}" if c["jednotka"] and c["jednotka"] != "-" else ""
+    name = maly_zacatek(c["metrika"])
+    if c["posouzeni"] == "splněno":
+        return f"Cíl splněn: {name} {_cz(c['cil'])}{unit}."
+    due = f" do {c['do']}" if c.get("do") else ""
+    return (f"Cíl {name} {_cz(c['cil'])}{unit}{due}: zbývá {_cz(c['zbyva'])}{unit}.")
 
 
 def _cz(value) -> str:
@@ -155,53 +181,19 @@ def _cz(value) -> str:
     return text.replace(".", ",").replace("-", "−")
 
 
-def _names(metrics) -> str:
-    """Názvy metrik bez opakování (jedna metrika má často víc kombinací)."""
+def _names(metrics, told=()) -> str:
+    """
+    Názvy metrik bez opakování (jedna metrika má často víc kombinací). U ukazatele, o kterém
+    už text mluvil (``told``), i strana: levá se zlepšila, pravá zůstala stejná.
+    """
     seen = []
     for m in metrics:
-        if m["metrika"] not in seen:
-            seen.append(m["metrika"])
+        name = m["metrika"]
+        if name in told and m.get("upresneni"):
+            name += f" ({m['upresneni']})"
+        if name not in seen:
+            seen.append(name)
     return ", ".join(maly_zacatek(name) for name in seen)
-
-
-def _metric_line(m: dict, *, judged: bool = True) -> str:
-    unit = f" {m['jednotka']}" if m["jednotka"] and m["jednotka"] != "-" else ""
-    name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
-    zmena = m["zmena"]
-    sign = "+" if zmena > 0 else ""
-    return (f"• {name}: {_cz(m['hodnota'])}{unit}; minule {_cz(m['predchozi_hodnota'])}{unit}, "
-            f"změna {sign}{_cz(zmena)}{unit}" + (f" – {m['zmena_posouzeni']}" if judged else ""))
-
-
-def _season_line(m: dict) -> str:
-    unit = f" {m['jednotka']}" if m["jednotka"] and m["jednotka"] != "-" else ""
-    name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
-    c = m["od_zacatku_sezony"]
-    sign = "+" if c["zmena"] > 0 else ""
-    return (f"• {name}: {sign}{_cz(c['zmena'])}{unit} od prvního měření v sezóně "
-            f"{c['prvni_mereni']} ({_cz(c['hodnota'])}{unit}) – {c['posouzeni']}")
-
-
-def _baseline_line(m: dict) -> str:
-    unit = f" {m['jednotka']}" if m["jednotka"] and m["jednotka"] != "-" else ""
-    name = m["metrika"] + (f" ({m['upresneni']})" if m["upresneni"] else "")
-    b = m["proti_vychozimu_mereni"]
-    sign = "+" if b["zmena"] > 0 else ""
-    pct = (f" ({'+' if b['procent'] > 0 else ''}{_cz(b['procent'])} %)"
-           if b.get("procent") not in (None, 0) else "")
-    return (f"• {name}: {sign}{_cz(b['zmena'])}{unit}{pct}, výchozí hodnota "
-            f"{_cz(b['hodnota'])}{unit} – {b['posouzeni']}")
-
-
-def _goal_line(c: dict) -> str:
-    unit = f" {c['jednotka']}" if c["jednotka"] and c["jednotka"] != "-" else ""
-    due = f", do {c['do']}" if c.get("do") else ""
-    if c["posouzeni"] == "splněno":
-        when = f" {c['splneno']}" if c.get("splneno") else ""
-        return (f"• {c['metrika']}: cíl {_cz(c['cil'])}{unit} splněn{when} "
-                f"(aktuálně {_cz(c['aktualni'])}{unit})")
-    return (f"• {c['metrika']}: cíl {_cz(c['cil'])}{unit}{due}, aktuálně {_cz(c['aktualni'])}{unit}, "
-            f"zbývá {_cz(c['zbyva'])}{unit} – {c['posouzeni']}")
 
 
 def recommendations(findings, adjustments=None) -> list[str]:
@@ -296,10 +288,9 @@ class Draft:
     forbidden: list[str] = field(default_factory=list)
 
 
-def generate(session, findings, facts, *, audience, model=None, exclude_report=None,
-             system=None) -> Draft:
+def generate(session, findings, facts, *, model=None, exclude_report=None, system=None) -> Draft:
     """
-    Text od modelu pro danou variantu zprávy. Když napíše číslo, které
+    Text od modelu – jeden pro všechny čtenáře zprávy. Když napíše číslo, které
     ve faktech není, dostane jednu šanci text opravit. Výjimku LLMError
     nechává projít – co s ní, rozhodne volající. ``system`` nahradí pokyny
     (souhrn za období nemá testovací den).
@@ -308,7 +299,7 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
 
     messages = [
         {"role": "system", "content": system or prompts.system_prompt(
-            session, audience, exclude_report=exclude_report)},
+            session, exclude_report=exclude_report)},
         {"role": "user", "content":
             "Fakta z testování:\n\n" + json.dumps(facts, ensure_ascii=False, indent=2)},
     ]
@@ -318,9 +309,8 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
     for attempt in (1, 2):
         reply = llm.chat(messages, model=model)
         seconds += reply.seconds
-        if not prompts.cites_sources(audience):
-            # kdyby model přesto odkázal na zdroj číslem, ve zprávě by vedlo nikam
-            reply.text = without_citations(reply.text)
+        # kdyby model přesto odkázal na zdroj číslem, ve zprávě by vedlo nikam
+        reply.text = without_citations(reply.text)
         problems = verify_numbers(reply.text, findings, facts)
         # souvislost s genetikou: žádný nepřípustný výrok (stejná kontrola jako genetická zpráva)
         forbidden = souvislosti.forbidden(findings, reply.text)
@@ -346,8 +336,8 @@ def generate(session, findings, facts, *, audience, model=None, exclude_report=N
     raise AssertionError("nedosažitelné")
 
 
-def compose_report(session, findings, citations, *, audience=None, model=None,
-                   composition=None, adjustments=None) -> Composition:
+def compose_report(session, findings, citations, *, model=None, composition=None,
+                   adjustments=None) -> Composition:
     """
     Text zprávy. Když je model zapnutý, napíše ho model; když selže nebo
     napíše číslo, které nemá oporu v datech, použije se šablona a do
@@ -356,17 +346,15 @@ def compose_report(session, findings, citations, *, audience=None, model=None,
     """
     from . import facts as facts_module
     from . import llm
-    from .models import Audience
 
-    audience = audience or Audience.COACH
-    facts = facts_module.build(session, findings, citations, audience=audience,
-                               composition=composition, adjustments=adjustments)
+    facts = facts_module.build(session, findings, citations, composition=composition,
+                               adjustments=adjustments)
     fallback = compose(session, findings, citations, facts)
     if not llm.is_enabled():
         return Composition(text=fallback, source="šablona", facts=facts)
 
     try:
-        draft = generate(session, findings, facts, audience=audience, model=model)
+        draft = generate(session, findings, facts, model=model)
     except llm.LLMError as exc:
         logger.warning("Model se pro %s nepoužil: %s", session.subject.code, exc)
         return Composition(text=fallback, source="šablona", facts=facts,
@@ -383,7 +371,7 @@ def compose_report(session, findings, citations, *, audience=None, model=None,
         reason = f"obsahoval čísla, která v datech nejsou ({', '.join(draft.problems[:5])})"
     return Composition(
         text=fallback, source="šablona", facts=facts,
-        note=f"Text od modelu {draft.model} byl odmítnut: {reason}. Použita šablona.",
+        note=f"Text od modelu {draft.model} byl odmítnut: {reason}. Použil se text z výsledků.",
     )
 
 
@@ -415,12 +403,11 @@ def draft_recommendations(report) -> RecommendationDraft:
 
     findings, facts = report_facts(report)
     reply = llm.chat([
-        {"role": "system", "content":
-            prompts.recommendation_prompt(report.organization, report.audience)},
+        {"role": "system", "content": prompts.recommendation_prompt(report.organization)},
         {"role": "user", "content":
             "Fakta z testování:\n\n" + json.dumps(facts, ensure_ascii=False, indent=2)},
     ])
-    text = reply.text if prompts.cites_sources(report.audience) else without_citations(reply.text)
+    text = without_citations(reply.text)
     return RecommendationDraft(
         text=text.strip(), model=reply.model, seconds=reply.seconds,
         unverified_numbers=verify_numbers(text, findings, facts),
@@ -443,9 +430,9 @@ def _session_report_facts(report):
     from . import adjust
     from . import facts as facts_module
 
-    findings, citations = adjust.findings_and_citations(report)
+    # stejné nálezy, z jakých vznikl text: bez souvislostí s genetikou (čte ho i trenér)
+    findings, citations = adjust.text_findings(report)
     return findings, facts_module.build(report.session, findings, citations,
-                                        audience=report.audience,
                                         composition=report.composition,
                                         adjustments=report.adjustments)
 

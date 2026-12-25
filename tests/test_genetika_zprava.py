@@ -306,13 +306,16 @@ def test_koncept_vydani_a_snimek(laborator):
     assert report.disclaimer.startswith("Výsledek genetického")
 
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "Takhle ji klient dostane" in page and "gen ACTN3, váš výsledek CT (RX)" in page
-    assert "Do zprávy nejde" in page and "Hlídejte regeneraci." in page      # rozpor vidí laboratoř
-    assert "Byl zjištěn genotyp CT (RX)." in page and "Navrhnout doporučení" not in page
-    assert "Napsat souhrn znovu" not in page and "Texty zprávy jsou od garantů" in page
-    assert '<option value="lekar">' in page and '<option value="trener">' not in page
+    # píše se jen slovo z laboratoře; texty jsou od garantů a čtenář je jeden
+    assert "Slovo z laboratoře</label>" in page and "Takhle zprávu dostane klient" in page
+    assert 'name="summary"' not in page and 'name="komu"' not in page
+    assert "Navrhnout doporučení" not in page and "Napsat text znovu" not in page
+    # rozpor mezi doporučeními genů vidí laboratoř u klienta, do zprávy nejde
+    steps = client.get(f"/genetika/klient/{subject.pk}/?krok=zprava").content.decode()
+    assert "Některá doporučení si mezi geny odporují" in steps
     preview = client.get(f"/zpravy/{report.pk}/nahled/").content.decode()
     assert "Co ukázal váš genetický test" in preview and "Co z genů poznat nejde" in preview
+    assert "gen ACTN3, váš výsledek CT (RX)" in preview and "Byl zjištěn genotyp CT (RX)." in preview
     assert "Hlídejte regeneraci." not in preview and "K odbornému posouzení" not in preview
     for only_doctor in ("VO2max 52,3", "použité zdroje", "Journal, 1(1)", "@v1", "karta v1"):
         assert only_doctor not in preview, only_doctor
@@ -322,7 +325,8 @@ def test_koncept_vydani_a_snimek(laborator):
                                            "custom_note": "Podle výsledku jste univerzální typ."})
     report.refresh_from_db()
     response = client.get(f"/zpravy/{report.pk}/")
-    assert "nepřípustný výrok" in response.content.decode()
+    warning = response.content.decode().split("data-nepripustne")[1].split("</p>")[0]
+    assert "nepřípustný výrok" in warning and "univerzální typ" in warning
     with pytest.raises(report_services.ReportError, match="nepřípustný výrok"):
         report_services.release(report, user=L["lab"])
     client.post(f"/zpravy/{report.pk}/", {"summary": report.summary, "custom_note": "Doplňte spánek."})
@@ -428,7 +432,7 @@ def test_koncept_geneticke_zpravy_jde_smazat(laborator):
     client.post(f"/genetika/klient/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
     draft = Report.objects.get(kind=Report.Kind.GENETICS)
     page = client.get(f"/zpravy/{draft.pk}/").content.decode()
-    assert "Smazat koncept" in page and "dotazník ani genetický vzorek se nedotknou" in page
+    assert "Smazat rozepsanou zprávu" in page and "Výsledek vyšetření zůstane." in page
     response = client.post(f"/zpravy/{draft.pk}/smazat/")
     assert response.url == f"/genetika/klient/{subject.pk}/"
     assert not Report.objects.filter(kind=Report.Kind.GENETICS).exists()
@@ -531,6 +535,6 @@ def test_drive_vydana_dlouha_zprava_zustane_jak_byla(laborator):
     assert not genetics_report.is_brief(report)
     assert report_services.template_for(report) == "genetics/report.html"
     page = L["client"].get(f"/zpravy/{report.pk}/")
-    assert page.status_code == 200 and "Genotypy (3)" in page.content.decode()
+    assert page.status_code == 200 and "Komu zpráva šla" in page.content.decode()
     page = L["client"].get(f"/genetika/klient/{L['subject'].pk}/").content.decode()
     assert "v dřívější, delší podobě" in page and "Vydat novou verzi" in page

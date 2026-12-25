@@ -98,17 +98,13 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
              count=(len(unstable) + suspicious) or None),
         step(6, "Zpráva", bool(released),
              (f"Vydáno: {', '.join(r.report_number for r in released)}." if released else
-              f"{len(drafts)} konceptů čeká na kontrolu a vydání." if drafts else
-              f"Zpráva {', '.join(r.report_number for r in withdrawn)} je stažená z oběhu – "
-              "novou založíte tlačítkem Vytvořit zprávu." if withdrawn else
-              "Koncept k tomuto dni byl smazán, sám už nevznikne – založíte ho tlačítkem "
-              "Vytvořit zprávu." if session.draft_deleted else
-              "Koncept vznikne sám, až budou všechny testy vyplněné; ručně ho založíte pro "
-              "klienta, trenéra nebo lékaře. Nic se tím nevydává."
-              if getattr(session.organization, "auto_draft", False) else
-              "Vytvořte koncept pro klienta, trenéra nebo lékaře; nic se tím nevydává."),
+              "Zpráva je připravená, zkontrolujte ji a vydejte." if drafts else
+              f"Zpráva {', '.join(r.report_number for r in withdrawn)} je stažená z oběhu; "
+              "novou připravíte tlačítkem nahoře." if withdrawn else
+              "Zpráva se k tomuto dni nedělá, někdo ji odložil." if session.draft_deleted else
+              "Řeknete, co je hlavní, co má klient dělat a komu zpráva půjde."),
              url=reverse("report_detail", args=[drafts[0].pk]) if drafts else "#nova-zprava",
-             button="Ke konceptu" if drafts else "Vytvořit zprávu"),
+             button="Zkontrolovat a vydat" if drafts else "Připravit zprávu"),
         step(7, "Doporučení z minula", followup is None or followup["done"],
              (f"{followup['report'].report_number}: {followup['reviewed']} z {followup['total']} "
               "doporučení posouzeno – nová zpráva na ně naváže." if followup and followup["reviewed"]

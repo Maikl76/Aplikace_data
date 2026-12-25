@@ -81,7 +81,7 @@ plán opakování, Kdo je na řadě a připomínky v [docs/opakovane-mereni.md](
 výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vychozi-mereni-a-pripravenost.md](docs/vychozi-mereni-a-pripravenost.md),
 MDC a SWC pro skupiny klientů (sport, věk, pohlaví…), návrhy z literatury a historie v [docs/mdc-a-swc.md](docs/mdc-a-swc.md),
 pravidla (nálezy a doporučení do zpráv, souvislosti mezi metodikami včetně genotypu), jejich stavy a historie verzí v [docs/pravidla.md](docs/pravidla.md),
-zprávy jako stavebnice z bloků, skladba u zprávy, šablony pro sport a čtenáře, živá verze v portálu, AI návrh skladby, úpravy zprávy (oprava hodnoty ze zprávy, skrytí či přeformulování nálezu s důvodem) a týmová zpráva pro trenéra v [docs/zpravy.md](docs/zpravy.md),
+zprávy (kdo na zprávu čeká, stránka se třemi otázkami, jedno vydání pro klienta, trenéra i lékaře, krátká a podrobná podoba, úpravy jedné zprávy, živá verze v portálu a týmová zpráva pro trenéra) v [docs/zpravy.md](docs/zpravy.md),
 nároky sportu (co ve sportu rozhoduje), část zprávy „Co to znamená pro váš sport“ a poznatky z článků v [docs/naroky-sportu.md](docs/naroky-sportu.md),
 objednávky od klientů v [docs/objednavky.md](docs/objednavky.md),
 asistentka (co teď, ukázat kde, průvodci přes stránky, dotazy k aplikaci z nápovědy a hlas) v [docs/asistentka.md](docs/asistentka.md),
@@ -133,7 +133,7 @@ identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 | `apps/assistant` | asistentka: co teď, ukázat kde, průvodci, dotazy k aplikaci z nápovědy a hlas – `docs/asistentka.md` |
 
 Technologie: Django 5 + PostgreSQL (lokálně SQLite) + HTMX + Plotly,
-WeasyPrint na PDF. Souhrn píše jazykový model ve vlákně aplikace; fronta
+WeasyPrint na PDF. Text zprávy píše jazykový model ve vlákně aplikace; fronta
 úloh ani objektové úložiště nejsou potřeba, soubory jsou na disku v `media/`.
 
 Knihovny pro prohlížeč jsou v `static/vendor/`, ne z CDN — fakultní server
@@ -213,7 +213,7 @@ Přístup*; viz [docs/pristupy.md](docs/pristupy.md). Výchozí šablony:
 | Role | Co smí (výchozí) |
 |---|---|
 | **Správce** | vše včetně uživatelů, přístupů a provozu |
-| **Laborant / diagnostik** | zadávat a opravovat měření, importovat, klienti, koncepty zpráv (i jejich smazání) – pro přidělené sporty, se jmény; **nevydává a nesmí mazat měření** |
+| **Laborant / diagnostik** | zadávat a opravovat měření, importovat, klienti, připravit zprávu k vydání – pro přidělené sporty, se jmény; **nevydává a nesmí mazat měření** |
 | **Metodik** | odpovídá za sporty a metodiky měření: baterie, normy, pravidla, testy a MDC, vydává zprávy pro své sporty; bez jmen |
 | **Výzkumník** | jen číst; identitu klientů nevidí. Aplikace mu každé uložení odmítne. |
 | **Klient / zákonný zástupce** | vlastní portál `/muj/`: své výsledky, zprávy pro klienta, dotazníky, souhlasy a sdílení s trenérem; účet vzniká z pozvánky (karta klienta, potvrzení objednávky) nebo odkazem na e‑mail uložený v laboratoři (viz [docs/portal.md](docs/portal.md)) |
@@ -324,7 +324,7 @@ Doporučení vzniká ve třech vrstvách a v tomhle pořadí:
    Neschválený článek se do zprávy nedostane a neshoda populace se hlásí.
 
 3. **Text** (`apps/reports/narrative.py`) — lokální jazykový model (Ollama)
-   z hotových faktů napíše souvislý český souhrn. Nic nepočítá ani
+   z hotových faktů napíše krátký český text „To hlavní“. Nic nepočítá ani
    nehodnotí; `verify_numbers()` po generování zkontroluje, že každé číslo
    v textu pochází z dat, a jinak použije šablonu. Bez modelu se text
    skládá ze šablon. Návod v [`docs/lokalni-ai.md`](docs/lokalni-ai.md).
@@ -341,7 +341,8 @@ a doporučení z období. Doporučení z minulé zprávy posoudí diagnostik př
 dalším dni jedním klikem (`apps/reports/followup.py`) a nová zpráva na ně
 naváže. Viz `docs/souhrn-za-obdobi.md`.
 
-**Vydání je nevratné.** Koncept → vydání (vědomý krok) → předání. Vydanou
+**Vydání je nevratné.** Rozepsaná zpráva → vydání (vědomý krok, najednou všem
+vybraným čtenářům) → předání. Vydanou
 zprávu nelze upravit; oprava se řeší novou verzí, která tu starou nahrazuje.
 Bez platného souhlasu (`Consent.Scope.REPORT_HANDOVER`) se zpráva nepředá.
 Zpráva je pod pseudonymem; jméno klienta do ní laborant nebo správce přidá

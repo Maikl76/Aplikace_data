@@ -319,7 +319,7 @@ def delete_draft(report) -> None:
     from . import services
 
     if not report.is_editable:
-        raise services.ReportError("Smazat jde jen koncept – vydanou zprávu stáhněte z oběhu.")
+        raise services.ReportError("Smazat jde jen rozepsaná zpráva, vydanou stáhněte z oběhu.")
     services.burn_number(report.organization_id, report.report_number)
     report.delete()
 

@@ -28,6 +28,7 @@ from apps.subjects import accounts
 from apps.subjects.models import Sport, Subject
 from tests.test_pristupy import _client, lab  # noqa: F401  (fixtura)
 from tests.test_tym import zmer
+from tests.zpravy import podrobna
 
 
 def _kondice(org, *, codes=("bodycomp", "grip")):
@@ -87,7 +88,7 @@ def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
     for url, tab in ((reverse("products"), "produkty"), (reverse("article_list"), "clanky"),
                      (reverse("method_settings"), "dalsi"), (reverse("sport_list"), "dalsi"),
                      (reverse("mdc_settings"), "dalsi"), (reverse("norms_settings"), "dalsi"),
-                     (reverse("client_texts"), "dalsi"), (reverse("report_templates"), "dalsi")):
+                     (reverse("client_texts"), "dalsi")):
         page = admin.get(url).content.decode()
         active = page.split('class="nav-link active">')[1].split("</a>")[0]
         assert ("Články" if tab == "clanky" else "Metodika testování") in active, url
@@ -98,6 +99,10 @@ def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
         assert page.count('aria-current="page"') == 1
         own = url in (reverse("products"), reverse("article_list"), reverse("method_settings"))
         assert ("data-zpet-dalsi" in page) is not own, url
+    # jak zpráva vypadá, patří ke Zprávám, i když na to vede i Metodika
+    page = admin.get(reverse("report_templates")).content.decode()
+    assert "Zprávy" in page.split('class="nav-link active">')[1].split("</a>")[0]
+    assert page.count('class="nav-link active"') == 1 and 'aria-label="Zprávy"' in page
     # Nastavení pracoviště zůstává pod Nastavením
     page = admin.get(reverse("workplace")).content.decode()
     assert "Nastavení" in page.split('class="nav-link active">')[1].split("</a>")[0]
@@ -120,15 +125,15 @@ def test_zprava_pise_sport_nebo_zamereni(lab):  # noqa: F811
     flora = lab["FTVS-0001"]
     zmer(flora, date(2026, 9, 1), "cmj_height", [33.0, 34.0])
     session = TestSession.objects.get(subject=flora, date=date(2026, 9, 1))
-    html = report_services.render_html(
-        report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH))
+    html = report_services.render_html(podrobna(
+        report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)))
     assert "<th>Sport</th><td>Florbal</td>" in html
     flora.sport = focus
     flora.save(update_fields=["sport"])
     session.reports.all().delete()
     session = TestSession.objects.get(pk=session.pk)          # bez klienta v paměti
-    html = report_services.render_html(
-        report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH))
+    html = report_services.render_html(podrobna(
+        report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)))
     assert "<th>Zaměření</th><td>Kondice a zdraví</td>" in html
 
 
@@ -177,8 +182,8 @@ def test_jine_zamereni_nema_sezonu(lab):  # noqa: F811
     html = {}
     for subject in (flora, hana):
         session = TestSession.objects.get(subject=subject, date=date(2026, 9, 1))
-        html[subject.code] = report_services.render_html(
-            report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH))
+        html[subject.code] = report_services.render_html(podrobna(
+            report_services.build_draft(session, user=lab["admin"], audience=Audience.COACH)))
     assert "<th>Od začátku sezóny</th>" in html["FTVS-0001"]
     assert "Od začátku sezóny" not in html["FTVS-0002"]
     assert "první měření v sezóně" not in html["FTVS-0002"]

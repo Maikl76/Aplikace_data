@@ -270,7 +270,7 @@ def import_commit(request, pk):
     if result.get("aktualizovano"):
         text += f" Aktualizováno {result['aktualizovano']} hodnot, které VALD přepočítal."
     if result.get("koncepty"):
-        text += (f" Koncepty zpráv ke kontrole: {', '.join(result['koncepty'])}.")
+        text += (f" Zprávy připravené ke kontrole: {', '.join(result['koncepty'])}.")
     if n := result.get("preskoceni_sportovci"):
         from apps.reports.narrative import plural
 

@@ -20,6 +20,7 @@ from apps.measurements.models import Measurement, ProtocolRun, TestSession, Tria
 from apps.reports import facts, llm, narrative, services
 from apps.rules.models import Rule, Severity
 from apps.subjects.models import Sex, Subject
+from tests.zpravy import formular, podrobna
 
 
 class FakeModel:
@@ -304,7 +305,8 @@ def test_diagnostik_muze_opravit_souhrn(mereni, settings):
     assert report.summary == "Poměr IR/ER 0,85 je nízký."
     assert report.summary_edited
     assert report.summary_generated == puvodni     # co napsal stroj, zůstává dohledatelné
-    assert "upravil diagnostik" in services.render_html(report)
+    assert "Poměr IR/ER 0,85 je nízký." in services.render_html(report)
+    assert "souhrn upravil diagnostik" in services.render_html(podrobna(report))
 
 
 def test_uprava_s_cislem_mimo_data_se_ohlasi_ale_ulozi(mereni, settings):
@@ -326,40 +328,6 @@ def test_vydanou_zpravu_nelze_upravit(mereni, settings):
         services.save_edits(report, summary="jiný text", custom_note="")
 
 
-def test_navrh_doporuceni_jde_do_komentare(mereni, model):
-    model.replies = ["Poměr IR/ER 0,85 je pod 1,00.",            # souhrn
-                     "• Posílit zevní rotátory ramene po dobu 6 týdnů."]  # návrh
-    user, session = mereni
-    report = services.build_draft(session, user=user)
-    report.custom_note = "Sportovkyně hlásí bolest ramene."
-    report.save()
-
-    navrh = services.suggest_recommendations(report)
-    report.refresh_from_db()
-
-    assert report.custom_note.startswith("Sportovkyně hlásí bolest ramene.")
-    assert report.custom_note.endswith("• Posílit zevní rotátory ramene po dobu 6 týdnů.")
-    assert report.note_ai_model == "testovaci-model"
-    assert report.note_pending_review
-    assert navrh.unverified_numbers == ["6"]      # dávkování – k ověření, ne k zákazu
-    prompt = model.requests[-1]["body"]["messages"][0]["content"]
-    assert "NÁVRH doporučení" in prompt
-
-
-def test_nezkontrolovany_navrh_zabrani_vydani(mereni, model):
-    model.reply = "• Posílit zevní rotátory ramene."
-    user, session = mereni
-    report = services.build_draft(session, user=user)
-    services.suggest_recommendations(report)
-
-    with pytest.raises(services.ReportError, match="nezkontroloval"):
-        services.release(report, user=user)
-
-    services.save_edits(report, summary=report.summary, custom_note=report.custom_note)
-    services.release(report, user=user)
-    assert "zkontroloval a schválil diagnostik" in services.render_html(report)
-
-
 def test_tlacitko_navrhu_neztrati_neulozene_upravy(mereni, model, client):
     model.reply = "Poměr IR/ER 0,85 je pod 1,00."
     user, session = mereni
@@ -368,11 +336,11 @@ def test_tlacitko_navrhu_neztrati_neulozene_upravy(mereni, model, client):
 
     model.reply = "• Posílit zevní rotátory ramene."
     client.post(f"/zpravy/{report.pk}/navrh-doporuceni/",
-                {"summary": "Opravený souhrn, IR/ER 0,85.", "custom_note": "Můj text."})
+                formular(report, summary="Opravený text, IR/ER 0,85.", custom_note="Můj text."))
     report.refresh_from_db()
-    assert report.summary == "Opravený souhrn, IR/ER 0,85."
-    assert report.custom_note == "Můj text.\n\n• Posílit zevní rotátory ramene."
-    assert report.note_pending_review
+    assert report.summary == "Opravený text, IR/ER 0,85."
+    assert report.custom_note == "Můj text."
+    assert report.advice_offer["texty"] == ["Posílit zevní rotátory ramene."]
 
 
 def test_zprava_uvede_model_ktery_skutecne_odpovedel(model):
@@ -482,3 +450,46 @@ def test_o_aplikaci_a_stav_pracoviste_rikaji_pravdu_o_modelu(settings, db):
     assert "AI běží lokálně" in html and "nepoužije" in html
     steps = {s["title"]: s for s in client.get("/nastaveni/").context["steps"]}
     assert not steps["Klíče a model"]["done"] and "nepoužije" in steps["Klíče a model"]["text"]
+
+
+def test_navrh_doporuceni_je_jen_nabidka(mereni, model):
+    model.replies = ["Poměr IR/ER 0,85 je pod 1,00.",            # To hlavní
+                     "Návrh:\n• Posílit zevní rotátory ramene po dobu 6 týdnů.\n"
+                     "• Přeměřit po soustředění [1]."]           # návrh
+    user, session = mereni
+    report = services.build_draft(session, user=user)
+    report.custom_note = "Bolest ramene řešit s fyzioterapeutem."
+    report.save()
+
+    navrh = services.suggest_recommendations(report)
+    report.refresh_from_db()
+
+    # vlastní text zůstal, návrh je po položkách v nabídce a do zprávy se sám nedostal
+    assert report.custom_note == "Bolest ramene řešit s fyzioterapeutem."
+    assert report.advice_offer == {"model": "testovaci-model", "texty": [
+        "Posílit zevní rotátory ramene po dobu 6 týdnů.", "Přeměřit po soustředění."]}
+    assert report.note_ai_model == ""
+    assert "6 týdnů" not in services.render_html(report)
+    assert navrh.unverified_numbers == ["6"]      # dávkování – k ověření, ne k zákazu
+    prompt = model.requests[-1]["body"]["messages"][0]["content"]
+    assert "NÁVRH doporučení" in prompt
+
+
+def test_vybrany_navrh_je_ve_zprave_i_s_puvodem(mereni, model, client):
+    model.reply = "• Posílit zevní rotátory ramene.\n• Zkrátit trénink."
+    user, session = mereni
+    report = services.build_draft(session, user=user)
+    services.suggest_recommendations(report)
+    client.force_login(user)
+    page = client.get(f"/zpravy/{report.pk}/").content.decode()
+    assert page.count("návrh jazykového modelu") == 2
+
+    data = formular(report)
+    data["rada"].append("model:2")
+    client.post(f"/zpravy/{report.pk}/", data)
+    report.refresh_from_db()
+    assert [a["text"] for a in report.advice] == ["Zkrátit trénink."]
+    assert report.note_ai_model == "testovaci-model"
+    services.release(report, user=user)
+    html = services.render_html(report)
+    assert "Zkrátit trénink." in html and "Posílit zevní rotátory ramene.\n" not in html

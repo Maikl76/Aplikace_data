@@ -474,7 +474,10 @@ def _conditions_text(conditions: dict) -> str:
     return " · ".join(parts)
 
 
-def trend_series(session, *, limit: int = 8, norms=None) -> list[dict]:
+MAX_TRENDS = 8                  # grafů vývoje ve zprávě
+
+
+def trend_series(session, *, limit: int = MAX_TRENDS, norms=None) -> list[dict]:
     """
     Vývoj klíčových metrik do data tohoto měření (pozdější měření do zprávy
     nepatří). Jen řady, které mají hodnotu z tohoto dne a aspoň jedno

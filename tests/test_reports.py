@@ -52,10 +52,10 @@ def test_koncept_obsahuje_nalezy_i_doporuceni(prostredi):
 
     assert report.status == Report.Status.DRAFT
     assert report.report_number.startswith("FT-")
-    assert "0,85" in report.summary
-    # doporučení má zpráva ve vlastní části, souhrn na ni jen odkáže
-    assert "samostatné části" in report.summary
-    assert "Posílit zevní rotátory" in services.render_html(report)
+    # to hlavní jednou větou; doporučení má zpráva v části Co s tím, text ho neopakuje
+    assert report.summary == "Poměr IR/ER 0,85 je pod 1,00."
+    html = services.render_html(report)
+    assert html.index("Co s tím") < html.index("Posílit zevní rotátory ramene.")
     assert report.input_fingerprint
     assert "ir_er@1" in report.rules_version
 
@@ -64,7 +64,10 @@ def test_bez_nalezu_to_zprava_rekne(prostredi):
     org, user, subject, session = prostredi
     Rule.objects.all().delete()
     report = services.build_draft(session, user=user)
-    assert "nebyl nalezen žádný stav" in report.summary
+    assert report.summary == "Naměřené hodnoty jsou níže."
+    # test nemá žádný klíčový ukazatel – krátká zpráva ukáže všechny, ne prázdnou část
+    html = services.render_html(report)
+    assert "Co jsme naměřili" in html and "0,85" in html
 
 
 def test_cisla_zprav_jdou_po_sobe(prostredi):
@@ -143,7 +146,7 @@ def test_vydana_zprava_se_needituje(prostredi):
     assert report.is_editable is False
     assert report.data_json  # strojově čitelná příloha vedle PDF
 
-    with pytest.raises(services.ReportError, match="Vydat lze jen koncept"):
+    with pytest.raises(services.ReportError, match="Zpráva už je vydaná"):
         services.release(report, user=user)
 
 

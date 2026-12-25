@@ -1,4 +1,4 @@
-{# Řádky skladby (bloky v pořadí) a přidání bloku – ve skladateli zprávy i v editoru šablony. #}
+{# Části zprávy v pořadí a přidání další – u konkrétní zprávy i na stránce Jak zpráva vypadá. #}
 {% load ui %}
 <ol class="space-y-2" id="skladba">
   {% for r in rows %}
@@ -14,19 +14,16 @@
           {% if r.typ.is_always or r.locked %}<input type="checkbox" checked disabled>{% else %}<input type="checkbox" name="{{ r.id }}-zap" value="1"{% if r.zap %} checked{% endif %}{% if not editable %} disabled{% endif %}>{% endif %}
           {{ r.typ.label }}
         </label>
-        <span class="badge">{{ r.typ.group }}</span>
         {% if r.typ.is_always %}<span class="badge" title="Tahle část je ve zprávě vždy">vždy</span>
-        {% elif r.locked %}<span class="badge" title="Šablona povinnou část skrýt nesmí – jde to jen u konkrétní zprávy s důvodem">vždy v šabloně</span>
+        {% elif r.locked %}<span class="badge" title="Skrýt ji jde jen u konkrétní zprávy s důvodem">vždy</span>
         {% elif r.needs_reason %}<span class="badge badge-warn" title="Povinná část: skrýt jde jen s důvodem">skrýt jen s důvodem</span>{% endif %}
-        {% if r.typ.is_new %}<span class="badge badge-accent">nové</span>{% endif %}
-        {% if not r.has_content %}<span class="text-xs text-muted">v této zprávě bez obsahu</span>{% endif %}
+        {% if not r.has_content %}<span class="badge" data-prazdna>tady nic nemá</span>{% endif %}
         {% if editable and not r.typ.mandatory %}<button class="link text-xs ml-auto" name="akce" value="odebrat:{{ r.id }}">Odebrat</button>{% endif %}
       </div>
-      <p class="text-xs text-muted mt-1">{{ r.typ.text }}</p>
-      {% if r.note %}<p class="text-xs mt-1" style="color: var(--warn)">{{ r.note }}</p>{% endif %}
+      <p class="text-xs text-muted mt-1">{% if r.note %}{{ r.note }}{% else %}{{ r.typ.text }}{% endif %}</p>
       {% if r.options %}
         <details class="mt-2">
-          <summary class="text-sm cursor-pointer">Nastavení bloku</summary>
+          <summary class="text-sm cursor-pointer link">Nastavit</summary>
           <div class="mt-2 grid gap-2">
             {% for o, value in r.options %}
               {% if o.kind == "bool" %}
@@ -41,7 +38,7 @@
               {% elif o.kind == "metrics" %}
                 <fieldset class="text-sm"><legend>{{ o.label }}</legend>
                   <div class="grid sm:grid-cols-2 gap-x-3">
-                    {% for v, label in r.metric_choices %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ r.id }}-{{ o.key }}" value="{{ v }}"{% if v in value %} checked{% endif %}{% if not editable %} disabled{% endif %}>{{ label }}</label>{% empty %}<span class="text-muted">Ukazatele se nabídnou u konkrétní zprávy (podle měření klienta); v šabloně se vezmou klíčové.</span>{% endfor %}
+                    {% for v, label in r.metric_choices %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ r.id }}-{{ o.key }}" value="{{ v }}"{% if v in value %} checked{% endif %}{% if not editable %} disabled{% endif %}>{{ label }}</label>{% empty %}<span class="text-muted">Ukazatele se nabídnou u konkrétní zprávy (podle měření klienta); tady se vezmou klíčové.</span>{% endfor %}
                   </div></fieldset>
               {% elif o.kind == "text" %}
                 <label class="text-sm block">{{ o.label }}<input name="{{ r.id }}-{{ o.key }}" value="{{ value }}" maxlength="200" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>
@@ -54,7 +51,7 @@
         </details>
       {% endif %}
       {% if r.needs_reason %}
-        <label class="block text-sm mt-2" data-duvod>Proč tuhle část skrýváte (povinné; zůstane v historii zprávy)
+        <label class="block text-sm mt-2" data-duvod{% if r.zap %} hidden{% endif %}>Proč tuhle část skrýváte (povinné; zůstane v historii zprávy)
           <input name="{{ r.id }}-duvod" value="{{ r.duvod }}" maxlength="300" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>
       {% endif %}
     </li>
@@ -63,11 +60,11 @@
 
 {% if editable and library %}
   <div class="card p-3 mt-3 flex flex-wrap items-center gap-2">
-    <label for="novy-blok" class="text-sm font-medium">Přidat blok</label>
+    <label for="novy-blok" class="text-sm font-medium">Přidat část</label>
     <select name="novy" id="novy-blok" class="input text-sm py-1 w-auto">
-      {% for group, items in library %}<optgroup label="{{ group }}">{% for b in items %}<option value="{{ b.key }}">{{ b.label }}{% if b.is_new %} (nové){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for group, items in library %}<optgroup label="{{ group }}">{% for b in items %}<option value="{{ b.key }}">{{ b.label }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
     <button class="btn btn-sm" name="akce" value="pridat">{% icon "plus" %}Přidat</button>
-    <span class="text-xs text-muted">Zařadí se tam, kam ve zprávě patří (3 hlavní zprávy hned za hlavičku, akční plán za doporučení…); vlastní graf a text před citované zdroje. Posunete ho šipkami.</span>
+    <span class="text-xs text-muted">Zařadí se tam, kam ve zprávě patří. Posunete ji šipkami.</span>
   </div>
 {% endif %}

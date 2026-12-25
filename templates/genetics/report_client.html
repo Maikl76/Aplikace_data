@@ -32,7 +32,7 @@
     <br>{{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% endif %}{% if report.supersedes %} — nahrazuje {{ report.supersedes.report_number }}{% endif %} · Fakulta tělesné výchovy a sportu UK
   </div>
 </div>
-{% include "genetics/_client_report.html" with s=content.strucne note=report.custom_note only %}
+{% include "genetics/_client_report.html" with s=content.strucne note=report.custom_note pise=report.is_editable only %}
 <p class="gz-pata">Vaše výsledky vidíte jen vy a laboratoř, trenér ne. Souhlas můžete kdykoli odvolat a laboratoř výsledky smaže. Podrobnou zprávu s odbornými texty a zdroji připraví laboratoř na vaši žádost pro lékaře.</p>
 <footer>Zpráva {{ report.report_number }} · vygenerováno {{ generated_at|date:"d.m.Y H:i" }}{% if report.released_at %} · vydáno {{ report.released_at|date:"d.m.Y H:i" }}{% endif %}</footer>
 </body>

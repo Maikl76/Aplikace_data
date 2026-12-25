@@ -24,6 +24,7 @@ from apps.genetics.models import (
 )
 from apps.genetics.seed import seed_domains, seed_questionnaire
 from apps.measurements.models import QuestionnaireResponse
+from apps.reports import waiting
 from apps.reports.models import Report
 from apps.subjects.models import Consent
 from tests.test_genetika import _subject, _user, _variant
@@ -426,7 +427,7 @@ def test_slovo_z_laboratore_a_nova_verze(lab):
     draft = Report.objects.get()
     assert response.url == reverse("report_detail", args=[draft.pk])
     page = lab["client"].get(response.url).content.decode()
-    assert "Slovo z laboratoře (nepovinné)" in page and 'name="summary" rows' not in page
+    assert "Slovo z laboratoře</label>" in page and 'name="summary"' not in page
     lab["client"].post(response.url, {"summary": "", "custom_note": "Uvidíme se v lednu."})
     lab["client"].post(url, {"akce": "vydat", "cil": "zdravi"})
     draft.refresh_from_db()
@@ -465,6 +466,11 @@ def test_klienty_vidi_jen_ucet_s_genetikou(org, lab):
     for url in (reverse("genetics_clients"), lab["url"]):
         assert client.get(url).status_code == 403 and client.post(url, {}).status_code == 403
     assert client.get(reverse("genetics_home")).url == reverse("genetics_genes")
+    # mezi zprávami k vydání je genetika taky jen pro něj
+    assert [i.kind for i in waiting.items(lab["laborant"])] == [waiting.GENETICS]
+    assert waiting.items(plain) == []
+    assert "genetika" not in client.get(reverse("report_list")).content.decode().split(
+        'id="k-vydani"')[1].split("</section>")[0]
 
 
 def test_hlavni_cil_zapise_klient_v_portalu(org, lab):

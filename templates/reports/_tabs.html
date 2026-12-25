@@ -1,0 +1,10 @@
+{# Zprávy: tři místa – K vydání, Vydané, Další nastavení (docs/zpravy.md). Šablony a AI patří pod Další nastavení. #}
+<nav class="ml-lista ml-tri" aria-label="Zprávy">
+  <div class="ml-mrizka">
+    {% include "catalog/_tab.html" with kod="vydani" adresa="report_list" nazev="K vydání" ikona="file" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="vydane" adresa="report_archive" nazev="Vydané" ikona="check" skupina="vysvetlujeme" %}
+    {% if tab == "vydani" or tab == "vydane" %}{% include "catalog/_tab.html" with kod="dalsi" adresa="report_more" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" %}
+    {% else %}{% include "catalog/_tab.html" with kod="dalsi" adresa="report_more" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" tab="dalsi" %}{% endif %}
+  </div>
+</nav>
+{% if tab != "vydani" and tab != "vydane" and tab != "dalsi" %}<p class="mb-2"><a href="{% url 'report_more' %}" class="text-sm link" data-zpet-dalsi>← Další nastavení</a></p>{% endif %}

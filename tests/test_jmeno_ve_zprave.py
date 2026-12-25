@@ -14,6 +14,7 @@ from apps.core.models import Organization, Role, User
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
 from apps.reports import services
 from apps.subjects.models import Sex, Subject, SubjectIdentity
+from tests.zpravy import formular
 
 
 @pytest.fixture
@@ -59,18 +60,25 @@ def test_standardne_jen_kod(zprava):
 
 def test_laborant_zapne_jmeno_a_trener_zpravu_neotevre(zprava):
     report, lab, coach = zprava
-    lab.post(f"/zpravy/{report.pk}/", {"summary": report.summary, "custom_note": "pozn.",
-                                      "show_name": "1"})
+    page = lab.get(f"/zpravy/{report.pk}/").content.decode()
+    assert "Uvést ve zprávě jméno klienta" in page
+    lab.post(f"/zpravy/{report.pk}/", formular(report, custom_note="pozn.", jmeno_je="1",
+                                              show_name="1"))
     report.refresh_from_db()
     assert report.show_name is True and report.custom_note == "pozn."
     html = lab.get(f"/zpravy/{report.pk}/nahled/").content.decode()
     assert "Jana Nováková (FTVS-0001)" in html
-    assert "26 let v den měření" in html         # věk k datu měření, ne dnešní
+    assert "· 26 let ·" in html                  # věk k datu měření, ne dnešní
 
     response = coach.get(f"/zpravy/{report.pk}/nahled/")
     assert response.status_code == 302 and response.url == f"/zpravy/{report.pk}/"
     page = coach.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "jen správce nebo laborant" in page and "Nováková" not in page
+    assert "Ve zprávě je jméno klienta." in page and "Nováková" not in page
+    assert "<iframe" not in page and "Uvést ve zprávě jméno klienta" not in page
+    # uložením od někoho, kdo jména nevidí, se volba nezmění
+    coach.post(f"/zpravy/{report.pk}/", formular(report, custom_note="pozn."))
+    report.refresh_from_db()
+    assert report.show_name is True
 
     # Vydání: snímek i PDF nesou jméno, strojová příloha jen kód.
     services.release(report, user=User.objects.get(username="lab"))
@@ -83,7 +91,7 @@ def test_laborant_zapne_jmeno_a_trener_zpravu_neotevre(zprava):
     # Nová verze volbu zdědí; odškrtnutí ji vypne.
     nova = services.supersede(report, user=User.objects.get(username="lab"))
     assert nova.show_name is True
-    lab.post(f"/zpravy/{nova.pk}/", {"summary": nova.summary, "custom_note": ""})
+    lab.post(f"/zpravy/{nova.pk}/", formular(nova, custom_note="", jmeno_je="1"))
     nova.refresh_from_db()
     assert nova.show_name is False
     assert "Nováková" not in lab.get(f"/zpravy/{nova.pk}/nahled/").content.decode()

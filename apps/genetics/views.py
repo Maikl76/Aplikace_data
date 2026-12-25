@@ -255,8 +255,7 @@ def report_create(request, pk):
                                     created_at__gte=timezone.now() - timedelta(minutes=2))
               .order_by("-pk").first())
     if recent is not None:
-        messages.info(request, f"Koncept {recent.report_number} se právě založil – otevírám ho "
-                               "místo dalšího.")
+        messages.info(request, f"Zpráva {recent.report_number} už je rozepsaná, otevírá se ta.")
         return redirect("report_detail", pk=recent.pk)
     try:
         report = genetics_report.build_draft(

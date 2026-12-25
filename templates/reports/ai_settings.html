@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% load ui %}
 {% block content %}
+{% include "reports/_tabs.html" with tab="ai" %}
 <div class="mb-4">
-  <a href="{% url 'report_list' %}" class="text-sm link">← Zprávy</a>
-  <h1 class="text-2xl font-semibold mt-1">AI zprávy</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Jak jazykový model píše souhrny zpráv a jak se mu daří.
-    {% if llm_enabled %}Teď píše model <strong class="text-2">{{ current_model }}</strong>.{% else %}Model teď není zapnutý – zprávy skládá šablona.{% endif %}</p>
+  <h1 class="text-2xl font-semibold">Umělá inteligence ve zprávách</h1>
+  <p class="text-sm text-muted mt-1 max-w-3xl">{% if llm_enabled %}Texty zpráv teď píše model <strong class="text-2">{{ current_model }}</strong>.{% else %}Model teď není zapnutý, texty se skládají z výsledků.{% endif %}</p>
 </div>
 
 <nav class="flex gap-1 mb-5 text-sm border-b" style="border-color: var(--border)">
@@ -15,7 +14,7 @@
   {% endfor %}
 </nav>
 
-{% steps steps heading="Postup AI zpráv" may_act=can_manage_ai %}
+{% steps steps heading="Postup" may_act=can_manage_ai %}
 
 {% if tab == "modely" %}
   {% if llm_info.blocked %}
@@ -23,12 +22,11 @@
   {% elif llm_info.remote and llm_info.enabled %}
     <div class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--warn)"><strong>Cloudový model</strong> ({{ llm_info.host }}): souhrny píše služba mimo pracoviště. Dostává jen kódy a čísla, přesto sem patří jen smyšlená data. Na počítači v laboratoři a na serveru fakulty zůstává model lokální.</div>
   {% endif %}
-  <p class="text-sm text-2 mb-4 max-w-3xl">Které modely aplikace nabízí. <strong>Výchozí</strong> píše nové zprávy;
-    ostatní nabízené jde zvolit při vytváření zprávy a u rozpracované zprávy (<em>Napsat souhrn znovu</em>).
-    Model musí běžet v LM Studiu (na serveru v Ollamě) – načte se sám, když o něj aplikace požádá,
-    první zpráva po přepnutí proto trvá déle.</p>
+  <p class="text-sm text-2 mb-4 max-w-3xl"><strong>Výchozí</strong> model píše nové zprávy, jiný jde vybrat
+    u rozepsané zprávy (<em>Víc možností</em> → <em>Napsat text znovu</em>). Model musí běžet v LM Studiu, na serveru
+    v Ollamě. První zpráva po přepnutí trvá déle.</p>
   {% if not llm_enabled %}
-    <p class="text-sm mb-4" style="color: var(--warn)">Jazykový model je vypnutý (LLM_ENABLED v .env) – zprávy skládá šablona.</p>
+    <p class="text-sm mb-4" style="color: var(--warn)">Jazykový model je vypnutý (LLM_ENABLED v .env).</p>
   {% elif server_error %}
     <p class="text-sm mb-4" style="color: var(--warn)">Seznam modelů se nepodařilo načíst: {{ server_error }}</p>
   {% endif %}
@@ -70,52 +68,50 @@
   </div>
 
 {% elif tab == "pokyny" %}
-  <p class="text-sm text-2 mb-4 max-w-3xl">Každá varianta zprávy má dvoje pokyny: pro <strong>souhrn zprávy</strong>
-    (pro koho, jakým jazykem, jakou strukturou a délkou) a pro <strong>návrh doporučení</strong> (co a jak odvážně
-    navrhovat, kolik bodů, dávkování). Úprava platí pro další zprávy. <strong>Pevná pravidla</strong> (žádná vymyšlená
-    čísla, diagnózy ani jiné zdroje než schválené články) jsou vždy navrch a měnit nejdou.</p>
-  <div class="space-y-4 max-w-4xl">
-    {% for s in styles %}
-      <section class="card p-5" id="{{ s.value }}">
-        <h2 class="card-title mb-3">{{ s.label }}</h2>
-        <div class="grid lg:grid-cols-2 gap-4">
-          {% for p in s.parts %}
-            <form method="post" id="{{ s.value }}-{{ p.kind }}">
-              {% csrf_token %}
-              <input type="hidden" name="akce" value="pokyny">
-              <input type="hidden" name="audience" value="{{ s.value }}">
-              <input type="hidden" name="kind" value="{{ p.kind }}">
-              <div class="flex flex-wrap items-baseline justify-between gap-2 mb-1">
-                <span class="text-sm font-medium">{{ p.label }}</span>
-                <span class="text-xs text-muted">{% if p.custom %}upraveno {{ p.custom.updated_at|date:"d.m.Y" }}{% if p.custom.updated_by %} ({{ p.custom.updated_by }}){% endif %}{% else %}výchozí pokyny{% endif %}</span>
-              </div>
-              <textarea name="instructions" rows="12" class="input text-sm leading-relaxed">{{ p.text }}</textarea>
-              <div class="flex flex-wrap gap-2 mt-2">
-                <button type="submit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
-                {% if p.custom %}<button type="submit" name="vychozi" value="1" class="btn btn-sm" onclick="return confirm('Vrátit výchozí pokyny?')">Vrátit výchozí</button>{% endif %}
-              </div>
-            </form>
-          {% endfor %}
+  <p class="text-sm text-2 mb-4 max-w-3xl">Model píše jeden text pro všechny čtenáře zprávy. Tady řeknete, jak má psát. Změna platí pro další zprávy.</p>
+  <div class="grid lg:grid-cols-2 gap-4 max-w-4xl mb-4">
+    {% for p in styles %}
+      <form method="post" id="{{ p.kind }}" class="card p-5">
+        {% csrf_token %}
+        <input type="hidden" name="akce" value="pokyny">
+        <input type="hidden" name="kind" value="{{ p.kind }}">
+        <h2 class="card-title"><label for="pokyny-{{ p.kind }}">{{ p.label }}</label></h2>
+        <p class="text-xs text-muted mt-1 mb-2">{% if p.kind == "souhrn" %}Text u otázky Co je hlavní? na stránce zprávy.{% else %}Nabídka u otázky Co má dělat? – vybírá z ní člověk.{% endif %}
+          {% if p.custom %}Upraveno {{ p.custom.updated_at|date:"j. n. Y" }}{% if p.custom.updated_by %}, {{ p.custom.updated_by }}{% endif %}.{% else %}Teď platí výchozí pokyny.{% endif %}</p>
+        <textarea id="pokyny-{{ p.kind }}" name="instructions" rows="14" class="input text-sm leading-relaxed">{{ p.text }}</textarea>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button type="submit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
+          {% if p.custom %}<button type="submit" name="vychozi" value="1" class="btn btn-sm" onclick="return confirm('Vrátit výchozí pokyny?')">Vrátit výchozí</button>{% endif %}
         </div>
-      </section>
+      </form>
     {% endfor %}
+  </div>
+  <div class="space-y-4 max-w-4xl">
     <details class="card p-5">
-      <summary class="cursor-pointer card-title">Pevná pravidla (nelze měnit)</summary>
-      <h3 class="text-sm font-medium mt-3">Souhrn zprávy</h3>
+      <summary class="cursor-pointer card-title">Co model nesmí nikdy</summary>
+      <p class="text-sm text-muted mt-2">Tahle pravidla platí vždy a změnit nejdou: žádná vymyšlená čísla, diagnózy ani odkazy na studie, nikoho neoslovovat, nic o genetice.</p>
+      <h3 class="text-sm font-medium mt-3">To hlavní</h3>
       <div class="mt-1 text-sm text-2 whitespace-pre-line">{{ fixed_rules }}</div>
       <h3 class="text-sm font-medium mt-4">Návrh doporučení</h3>
       <div class="mt-1 text-sm text-2 whitespace-pre-line">{{ recommendation_rules }}</div>
     </details>
     <section class="card p-5">
       <h2 class="card-title mb-1">Vzorové zprávy ({{ examples|length }})</h2>
-      <p class="text-sm text-muted mb-2">Souhrny, které model dostává jako ukázku stylu (1–2 nejpodobnější: stejná varianta,
-        sport, testy). Vzor označíte u vydané zprávy tlačítkem <em>Použít jako vzorovou zprávu</em>.</p>
+      <p class="text-sm text-muted mb-2">Z jejich textu se model učí, jak pracoviště píše. Vzor označíte u vydané zprávy v části Víc o téhle zprávě.</p>
       <ul class="text-sm space-y-1">
         {% for r in examples %}<li><a class="link" href="{% url 'report_detail' r.pk %}">{{ r.report_number }}</a>
-          <span class="text-muted">· {{ r.audience_for }} · {{ r.subject.sport|default:"bez sportu" }}</span></li>
-        {% empty %}<li class="text-muted">Zatím žádné. Přibývají s každou dobrou vydanou zprávou.</li>{% endfor %}
+          <span class="text-muted">· {{ r.subject.sport|default:"bez sportu" }}{% if not r.pouzitelny_vzor %} · dlouhý text z dřívějška, jako vzor se nepoužívá{% endif %}</span></li>
+        {% empty %}<li class="text-muted">Zatím žádné.</li>{% endfor %}
       </ul>
     </section>
+    {% if old_styles %}
+    <details class="card p-5" data-drivejsi-pokyny>
+      <summary class="cursor-pointer link text-sm">Vaše dřívější pokyny pro jednotlivé čtenáře ({{ old_styles|length }})</summary>
+      <p class="text-sm text-muted mt-2">Dřív měl každý čtenář svůj text, a proto i svoje pokyny. Teď se nepoužívají; co z nich chcete zachovat, zkopírujte nahoru.</p>
+      {% for s in old_styles %}<h3 class="text-sm font-medium mt-3">{{ s.get_audience_display }}, {{ s.get_kind_display|lower }}</h3>
+      <div class="mt-1 text-sm text-2 whitespace-pre-line">{{ s.instructions }}</div>{% endfor %}
+    </details>
+    {% endif %}
   </div>
 
 {% elif tab == "kvalita" %}
@@ -123,20 +119,20 @@
     (méně = lepší) a jak text od modelu hodnotili.</p>
   <div class="grid sm:grid-cols-3 gap-4 mb-5 max-w-4xl">
     <div class="card p-4"><div class="kpi-value">{{ stats.celkem }}</div><div class="text-sm text-muted">zpráv celkem</div></div>
-    <div class="card p-4"><div class="kpi-value">{{ stats.odmitnuto }}</div><div class="text-sm text-muted">textů odmítnuto kvůli číslům (použita šablona)</div></div>
+    <div class="card p-4"><div class="kpi-value">{{ stats.odmitnuto }}</div><div class="text-sm text-muted">textů odmítnuto kvůli číslům (použil se text z výsledků)</div></div>
     <div class="card p-4"><div class="kpi-value">{{ stats.nedostupny }}</div><div class="text-sm text-muted">model nebyl dostupný</div></div>
   </div>
   <div class="card overflow-x-auto max-w-4xl mb-5">
     <table class="table">
-      <thead><tr><th>Model</th><th>Pro koho</th><th class="text-right">Zpráv</th><th class="text-right" title="Kolik textu od modelu diagnostik u vydaných zpráv změnil">Změněno textu</th>
+      <thead><tr><th>Model</th><th class="text-right">Zpráv</th><th class="text-right" title="Kolik textu od modelu diagnostik u vydaných zpráv změnil">Změněno textu</th>
         {% for value, label in ratings_short %}<th class="text-right">{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for row in stats.rows %}
-          <tr><td class="font-medium">{{ row.model }}</td><td class="text-2">{{ row.audience }}</td>
+          <tr><td class="font-medium">{{ row.model }}</td>
             <td class="text-right tabular-nums">{{ row.zprav }}</td>
             <td class="text-right tabular-nums">{% if row.prepis_pct is not None %}{{ row.prepis_pct }} %{% else %}—{% endif %}</td>
             {% for count, label in row.hodnoceni %}<td class="text-right tabular-nums">{{ count }}</td>{% endfor %}</tr>
-        {% empty %}<tr><td colspan="7" class="text-muted py-6 text-center">Zatím žádné texty od modelu.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6" class="text-muted py-6 text-center">Zatím žádné texty od modelu.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
@@ -171,7 +167,7 @@
       <section class="card p-4">
         <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 class="card-title"><a class="link" href="{% url 'report_detail' r.pk %}">{{ r.report_number }}</a>
-            <span class="text-sm font-normal text-muted">· {{ r.jmeno }} · {{ r.audience_for }} · {{ r.session.date|date:"d.m.Y" }}</span></h2>
+            <span class="text-sm font-normal text-muted">· {{ r.jmeno }} · {{ r.session.date|date:"j. n. Y" }}</span></h2>
           {% if llm_enabled %}
             <form hx-post="{% url 'ai_try' r.pk %}" hx-target="#zkousky-{{ r.pk }}" hx-swap="afterbegin"
                   hx-vals='js:{"model": document.getElementById("model-zkouska").value}'

@@ -1,6 +1,6 @@
 {# Souvislost s genetickým vyšetřením – jen s vydanou genetickou zprávou a souhlasem. #}
 {% if genetic_context %}
-  <h2>{{ b.cislo }}. Souvislost s genetickým vyšetřením</h2>
+  <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Souvislost s genetickým vyšetřením</h2>
   <p>{% if report.audience == "sportovec" %}Máte vydanou zprávu{% else %}Klient má vydanou zprávu{% endif %} z genetického vyšetření {{ genetic_context.cislo }} ({{ genetic_context.vydano }}).
     Zjištěné genotypy: {% for g in genetic_context.genotypy %}{{ g.gen }} {{ g.genotyp_txt }} ({{ g.oblast|lower }}){% if not forloop.last %}, {% endif %}{% empty %}bez interpretované varianty{% endfor %}.</p>
   <p class="vysvetlivka">{{ genetic_context.veta }}</p>

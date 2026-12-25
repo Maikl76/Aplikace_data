@@ -1,5 +1,5 @@
 {# Vlastní graf – ukazatele, typ grafu a srovnání vybral metodik (block_data.custom_chart). #}
-<h2>{{ b.cislo }}. {{ b.data.title }}</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}{{ b.data.title }}</h2>
 <div class="grafy{% if b.data.charts|length == 1 %} jeden{% endif %}">
   {% for c in b.data.charts %}
     <figure>

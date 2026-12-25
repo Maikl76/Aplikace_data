@@ -1,5 +1,5 @@
 {# Klíčové ukazatele za období – volby: co ukazatele znamenají, vysvětlivky. #}
-<h2>{{ b.cislo }}. Klíčové ukazatele za období</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Klíčové ukazatele za období</h2>
 {% if overview %}
   <table class="vysledky">
     <thead>

@@ -129,7 +129,7 @@
         <div class="flex flex-wrap gap-2">
           {% if d.status == "plati" %}
             <button type="submit" name="akce" value="ulozit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit</button>
-            <button type="submit" name="akce" value="vyradit" class="btn btn-sm" onclick="return confirm('Vyřadit schopnost z nároků sportu? V nových konceptech zpráv už nebude; vydané zprávy se nemění.')">Vyřadit</button>
+            <button type="submit" name="akce" value="vyradit" class="btn btn-sm" onclick="return confirm('Vyřadit schopnost z nároků sportu? V nevydaných zprávách už nebude; vydané zprávy se nemění.')">Vyřadit</button>
           {% else %}
             <button type="submit" name="akce" value="schvalit" class="btn btn-primary btn-sm">{% icon "check" %}Uložit a schválit</button>
             <button type="submit" name="akce" value="ulozit" class="btn btn-sm">Jen uložit</button>
@@ -187,7 +187,7 @@
     <li><strong>Cílové pásmo</strong> vyplňte tam, kde platí pro všechny klienty sportu (poměry, indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je lepší norma.</li>
     <li><strong>Schopnost</strong> je silná stránka, na úrovni, nebo rezerva podle většiny svých ukazatelů. <strong>Priority</strong> jsou rezervy seřazené podle důležitosti – nejvýš tři.</li>
     <li><strong>Směr tréninku</strong> u priority je jen ze schválených poznatků z článků – bez dávkování; plán sestaví trenér.</li>
-    <li>Závěr si diagnostik u konceptu zprávy může upravit.</li>
+    <li>Závěr si diagnostik před vydáním zprávy může upravit.</li>
   </ul>
 </section>
 {% endif %}

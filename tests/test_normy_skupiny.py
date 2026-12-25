@@ -26,6 +26,7 @@ from apps.subjects.models import Subject
 from tests.test_llm import model  # noqa: F401  (falešný model)
 from tests.test_mdc_skupiny import _two_days, lab  # noqa: F401  (fixtura)
 from tests.test_mdc_skupiny_stranka import _client, _sport_methodologist
+from tests.zpravy import podrobna
 
 Status = Norm.Status
 CITE = "Novák J, Svoboda P, Dvořák K (2021). Výška výskoku u florbalistů. Čes. kinantropologie."
@@ -173,7 +174,9 @@ def test_zprava_a_podklady_maji_normy_se_zdrojem(lab):  # noqa: F811
         "Florbal · ženy", "Novák J et al. (2021)")
 
     report = services.build_draft(session, user=lab["admin"])
-    text = services.render_html(report)
+    # krátká zpráva řekne srovnání větou, normy se zdrojem má podrobná
+    assert "běžn" in services.render_html(report)
+    text = services.render_html(podrobna(report))
     assert "Normy použité ve zprávě" in text and "Obecná studie (2019)" in text
     assert "30,0 ± 4,0<sup>1</sup>" in text and "P50–P75<sup>2</sup>" in text
 

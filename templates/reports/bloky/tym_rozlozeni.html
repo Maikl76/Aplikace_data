@@ -1,5 +1,5 @@
 {# Rozložení týmu: hodnoty klientů v období, medián a prostřední polovina (bez jmen). #}
-<h2>{{ b.cislo }}. Rozložení týmu</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Rozložení týmu</h2>
 <figure>{{ b.data.svg }}
   <figcaption>Tečka = jeden klient (poslední hodnota v období), svislá čárka = medián týmu, šedý pruh = prostřední polovina týmu (P25–P75, jen od 4 hodnot). Kdo je kde, ukazuje přehled týmu.</figcaption>
 </figure>

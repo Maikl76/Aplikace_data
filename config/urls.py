@@ -34,7 +34,6 @@ urlpatterns = [
     path("sporty/", include("apps.catalog.urls")),
     path("testovani/", measurement_views.today, name="today"),
     path("testovani/tyden/", measurement_views.week, name="week"),
-    path("testovani/koncepty/", measurement_views.today_drafts, name="today_drafts"),
     path("tym/", measurement_views.team, name="team"),
     path("tym/vychozi/", measurement_views.team_baseline, name="team_baseline"),
     # Dotazník pro klienta na jeho telefonu – bez přihlášení, s podepsaným odkazem.

@@ -45,11 +45,11 @@ def test_upravene_pokyny_pro_doporuceni(mereni, model):  # noqa: F811
     model.reply = VERNY
     report = services.build_draft(session, user=user)
     admin = _admin(session)
-    admin.post("/zpravy/ai/", {"akce": "pokyny", "audience": "trener", "kind": "doporuceni",
-                               "instructions": "Navrhni 5–8 konkrétních bodů pro trenéra."})
-    assert prompts.style_for(session.organization, "trener", "doporuceni").startswith("Navrhni")
-    # Souhrn má pořád své výchozí pokyny.
-    assert prompts.style_for(session.organization, "trener") == prompts.DEFAULT_STYLES["trener"]
+    admin.post("/zpravy/ai/", {"akce": "pokyny", "kind": "doporuceni",
+                               "instructions": "Navrhni 5–8 konkrétních bodů."})
+    assert prompts.style_for(session.organization, "doporuceni").startswith("Navrhni")
+    # Text To hlavní má pořád své výchozí pokyny.
+    assert prompts.style_for(session.organization) == prompts.DEFAULT_STYLE
 
     model.reply = "• Posílit zevní rotátory ramene."
     services.suggest_recommendations(report)
@@ -57,22 +57,22 @@ def test_upravene_pokyny_pro_doporuceni(mereni, model):  # noqa: F811
     assert "Navrhni 5–8 konkrétních bodů" in system
     assert "Nestanovuj diagnózy" in system and "hlavni_zjisteni" in system   # pevná pravidla
     report.refresh_from_db()
-    assert report.note_pending_review
+    assert report.advice_offer["texty"] == ["Posílit zevní rotátory ramene."]
 
     page = admin.get("/zpravy/ai/?tab=pokyny").content.decode()
     assert "Návrh doporučení" in page and "Navrhni 5–8" in page
-    admin.post("/zpravy/ai/", {"akce": "pokyny", "audience": "trener", "kind": "doporuceni",
+    admin.post("/zpravy/ai/", {"akce": "pokyny", "kind": "doporuceni",
                                "instructions": "x", "vychozi": "1"})
-    assert (prompts.style_for(session.organization, "trener", "doporuceni")
-            == prompts.DEFAULT_RECOMMENDATION_STYLES["trener"])
+    assert (prompts.style_for(session.organization, "doporuceni")
+            == prompts.DEFAULT_RECOMMENDATION_STYLE)
 
 
-def test_vychozi_pokyny_doporuceni_dle_ctenare(mereni):  # noqa: F811
+def test_vychozi_pokyny_doporuceni_pro_vsechny_ctenare(mereni):  # noqa: F811
+    """Doporučení čte klient, trenér i lékař: nikoho neoslovuje a dávkování nechá trenérovi."""
     _, session = mereni
-    org = session.organization
-    assert "vykej" in prompts.recommendation_prompt(org, Audience.ATHLETE)
-    lekar = prompts.recommendation_prompt(org, Audience.CLINICIAN)
-    assert "dávkování vynech" in lekar and "navrhuj jen střídmě" not in lekar
+    prompt = prompts.recommendation_prompt(session.organization)
+    assert "nikoho neoslovuj" in prompt and "Každá odrážka je jedno samostatné doporučení" in prompt
+    assert "dávkování" in prompt and "plán sestaví trenér" in prompt
 
 
 # --- články pro model -------------------------------------------------------
@@ -122,6 +122,7 @@ def test_clanek_k_tematu_a_seznam_zdroju(mereni, model):  # noqa: F811
     # Souhrn na článek k tématu neodkazuje → ve zprávě není.
     context = services.report_context(report)
     assert context["citations"] == []
+    # odkaz na zdroj napíše jen člověk – model ho ve společném textu mít nesmí
     services.save_edits(report, summary=VERNY + " Doporučuje se posílení [1].", custom_note="")
     context = services.report_context(report)
     assert [c["article"] for c in context["citations"]] == [tema]
@@ -155,7 +156,7 @@ def test_zdroje_jen_ve_zprave_pro_lekare(mereni, model):  # noqa: F811
     model.reply = "• Posílit zevní rotátory ramene [1]."
     services.suggest_recommendations(report)
     report.refresh_from_db()
-    assert "[1]" not in report.custom_note and "Posílit zevní rotátory ramene." in report.custom_note
+    assert report.advice_offer["texty"] == ["Posílit zevní rotátory ramene."]
     assert ("Na studie ani jiné zdroje neodkazuj"
             in model.requests[-1]["body"]["messages"][0]["content"])
 
@@ -366,8 +367,8 @@ def test_prenos_katalogu_s_tematy_a_pokyny(mereni):  # noqa: F811
 
     _, session = mereni
     _article("Téma", metrics=["ir_er_ratio"], doi="10.1/tema", key_finding="Zjištění.")
-    ReportStyle.objects.create(organization=session.organization, audience="trener",
-                               kind="doporuceni", instructions="Odvážněji.")
+    ReportStyle.objects.create(organization=session.organization, kind="doporuceni",
+                               instructions="Odvážněji.")
     data = export_catalog()
     assert data["clanky"][0]["metriky"] == ["ir_er_ratio"]
     Article.objects.all().delete()
@@ -376,11 +377,12 @@ def test_prenos_katalogu_s_tematy_a_pokyny(mereni):  # noqa: F811
     article = Article.objects.get()
     assert article.key_finding == "Zjištění."
     assert [m.code for m in article.metrics.all()] == ["ir_er_ratio"]
-    assert prompts.style_for(session.organization, "trener", "doporuceni") == "Odvážněji."
-    # Starší soubor bez druhu pokynů = pokyny pro souhrn.
+    assert prompts.style_for(session.organization, "doporuceni") == "Odvážněji."
+    # Starší soubor: pokyny podle čtenáře a bez druhu se uloží, ale nepoužijí.
     import_catalog({**data, "styly_zprav": [{"organizace": "ftvs", "audience": "lekar",
                                              "instructions": "Stručně."}]})
-    assert prompts.style_for(session.organization, "lekar") == "Stručně."
+    assert ReportStyle.objects.get(audience="lekar").kind == "souhrn"
+    assert prompts.style_for(session.organization) == prompts.DEFAULT_STYLE
 
 
 def test_stara_zprava_bez_seznamu_literatury(mereni, model):  # noqa: F811

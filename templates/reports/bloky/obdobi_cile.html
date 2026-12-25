@@ -1,5 +1,5 @@
 {# Cíle klienta (blok bez cílů se ve zprávě neukáže). #}
-<h2>{{ b.cislo }}. Cíle</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Cíle</h2>
 <table class="vysledky">
   <thead>
     <tr>

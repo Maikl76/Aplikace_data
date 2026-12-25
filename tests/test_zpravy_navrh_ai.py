@@ -19,6 +19,7 @@ from apps.reports import blocks, llm, proposal, services, web
 from apps.reports.models import Audience, Report
 from tests.test_zpravy_nove_bloky import _report, lab  # noqa: F401
 from tests.test_zpravy_skladba import _form
+from tests.zpravy import formular, podrobna
 
 
 def _fake(monkeypatch, *replies):
@@ -151,12 +152,12 @@ def test_spatny_json_a_chyba_modelu(lab, monkeypatch):  # noqa: F811
 
 
 def test_skladatel_navrh_prijme_a_zahodi(lab, monkeypatch):  # noqa: F811
-    report = _report(lab)
+    report = podrobna(_report(lab))
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
     _fake(monkeypatch, _navrh())
     page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Model navrhl skladbu" in page and "Návrh skladby od AI" in page
+    assert "Návrh je hotový." in page and "Návrh od umělé inteligence" in page
     assert "Silné a slabé stránky." in page and "přidá" in page
     assert "Věta ke grafu: „Výskok roste od ledna.“" in page
     # odebere bloky, které model nenavrhl – jen ty, které by ve zprávě opravdu byly
@@ -166,7 +167,7 @@ def test_skladatel_navrh_prijme_a_zahodi(lab, monkeypatch):  # noqa: F811
     assert AuditLog.objects.filter(detail__navrh_skladby="test-model").exists()
 
     page = client.post(url, {"akce": "navrh_prijmout"}, follow=True).content.decode()
-    assert "Návrh přijat" in page and "přijato:" in page
+    assert "Návrh platí." in page and "přijato:" in page
     report.refresh_from_db()
     assert report.composition_source == "návrh modelu test-model"
     assert [e["blok"] for e in report.composition] == [
@@ -197,7 +198,7 @@ def test_bez_modelu_u_vydane_zpravy_a_bez_opravneni(lab, monkeypatch):  # noqa: 
     report = _report(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
-    assert "Návrh skladby od AI" not in client.get(url).content.decode()
+    assert "Návrh od umělé inteligence" not in client.get(url).content.decode()
     page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
     assert "Jazykový model není zapnutý" in page
     _fake(monkeypatch, _navrh())
@@ -211,7 +212,7 @@ def test_bez_modelu_u_vydane_zpravy_a_bez_opravneni(lab, monkeypatch):  # noqa: 
     # vydaná zpráva se nemění
     Report.objects.filter(pk=report.pk).update(status=Report.Status.RELEASED)
     page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Vydanou zprávu nelze upravit" in page
+    assert "Vydaná zpráva se nemění" in page
 
 
 def test_beh_na_pozadi_stav_a_nedokonceny_navrh(lab, monkeypatch, settings):  # noqa: F811
@@ -224,11 +225,11 @@ def test_beh_na_pozadi_stav_a_nedokonceny_navrh(lab, monkeypatch, settings):  # 
     status = reverse("report_proposal_status", args=[report.pk])
     assert client.get(status).content.decode().endswith(" s")
     page = client.get(reverse("report_compose", args=[report.pk])).content.decode()
-    assert "navrhuje skladbu" in page
+    assert "navrhuje části zprávy" in page
     # znovu spustit nejde, dokud běží
     page = client.post(reverse("report_compose", args=[report.pk]), {"akce": "navrhnout"},
                        follow=True).content.decode()
-    assert "už skladbu navrhuje" in page
+    assert "už části navrhuje" in page
     # vlákno doběhne
     proposal.run(report.pk)
     report.refresh_from_db()
@@ -244,7 +245,7 @@ def test_beh_na_pozadi_stav_a_nedokonceny_navrh(lab, monkeypatch, settings):  # 
 
 
 def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
-    report = _report(lab)
+    report = podrobna(_report(lab))
     client = _client(lab["user"])
     detail = reverse("report_detail", args=[report.pk])
     url = reverse("report_compose", args=[report.pk])
@@ -261,7 +262,7 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
     client.post(url, _form(report, visual))
     report.refresh_from_db()
     assert not services.summary_outdated(report)
-    assert "Souhrn je ze starší skladby" not in client.get(detail).content.decode()
+    assert "data-stary-text" not in client.get(detail).content.decode()
 
     # vypnutý vývoj = jiná fakta pro model
     def hide(composition):
@@ -269,10 +270,10 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
         return composition
 
     page = client.post(url, _form(report, hide), follow=True).content.decode()
-    assert "Souhrn vznikl ze starší skladby" in page
+    assert "Text zprávy vznikl, když měla jiné části." in page
     report.refresh_from_db()
     assert services.summary_outdated(report)
-    assert "Souhrn je ze starší skladby" in client.get(detail).content.decode()
+    assert "Od napsání textu se změnily části zprávy." in client.get(detail).content.decode()
 
     # metodik souhrn přepsal sám – upozornění zmizí
     services.save_edits(report, summary=report.summary + " Doplněno.", custom_note="")
@@ -294,7 +295,7 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
 
 
 def test_bez_modelu_souhrn_znovu_sablonou(lab):  # noqa: F811
-    report = _report(lab)
+    report = podrobna(_report(lab))
     client = _client(lab["user"])
     detail = reverse("report_detail", args=[report.pk])
     url = reverse("report_compose", args=[report.pk])
@@ -306,12 +307,12 @@ def test_bez_modelu_souhrn_znovu_sablonou(lab):  # noqa: F811
 
     client.post(url, _form(report, hide))
     page = client.get(detail).content.decode()
-    assert "Souhrn je ze starší skladby" in page and "Sestavit znovu šablonou" in page
-    assert "Napsat znovu podle skladby" not in page          # model není zapnutý
+    assert "data-stary-text" in page and "sestavit znovu" in page
+    assert "Napsat text znovu" not in page          # model není zapnutý
     page = client.post(reverse("report_rewrite", args=[report.pk]),
-                       {"sablona": "1", "summary": old_summary, "custom_note": ""},
+                       formular(report, sablona="1", summary=old_summary),
                        follow=True).content.decode()
-    assert "Souhrn sestaven znovu šablonou" in page and "Souhrn je ze starší skladby" not in page
+    assert "Text je znovu sestavený z výsledků." in page and "data-stary-text" not in page
     report.refresh_from_db()
     assert report.llm_model == "šablona" and not services.summary_outdated(report)
     assert report.model_trials.filter(text=old_summary).exists()       # předchozí text v historii

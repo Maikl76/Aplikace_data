@@ -86,7 +86,6 @@ SECTION_RULES = [
     (r"^/tym/vychozi/", WRITE, "subjects_edit"),
     (r"^/mereni/\d+/doporuceni-minule/", WRITE, "reports_draft"),
     (r"^/mereni/", WRITE, "measure"),
-    (r"^/testovani/koncepty/", WRITE, "reports_draft"),
     (r"^/testovani/", WRITE, "measure"),
     (r"^/zpravy/\d+/(vydat|predat|upozornit|nova-verze|stahnout-z-obehu)/", WRITE,
      "reports_release"),

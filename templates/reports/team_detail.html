@@ -2,77 +2,49 @@
 {% load ui bloky %}
 {% block title %}{{ report.report_number }} – týmová zpráva – FTVS{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
-  <div>
-    <div class="eyebrow">Týmová zpráva pro trenéra · {{ report.get_status_display }}</div>
-    <h1 class="text-2xl font-semibold">{{ report.report_number }} – {{ report.group_label }}</h1>
-    <p class="text-sm text-2 mt-1">Trenér {{ coach_name }} · období {{ report.period_text }} · výsledky sdílí {{ data.sportovcu }} klientů, měření v období má {{ data.mereno }}</p>
-  </div>
-  <div class="flex flex-wrap gap-2">
-    <a href="{% url 'team' %}{% if report.battery %}?baterie={{ report.battery.pk }}{% endif %}" class="btn">Týmový přehled</a>
-    <a href="{% url 'team_report_preview' report.pk %}?zive=1" target="_blank" class="btn" title="Jak zprávu uvidí trenér v portálu – na telefonu">{% icon "chart" %}Živá verze</a>
-    <a href="{% url 'team_report_preview' report.pk %}?okno=1" target="_blank" class="btn btn-primary" title="Zpráva v podobě pro tisk – odtud ji jde vytisknout nebo uložit jako PDF">{% icon "file" %}Tisková podoba</a>
-  </div>
+{% if report.is_editable %}{% include "reports/_tabs.html" with tab="vydani" %}<a href="{% url 'report_list' %}" class="text-sm link">← K vydání</a>
+{% else %}{% include "reports/_tabs.html" with tab="vydane" %}<a href="{% url 'report_archive' %}" class="text-sm link">← Vydané</a>{% endif %}
+<h1 class="text-2xl font-semibold mt-1">{{ report.group_label }}</h1>
+<p class="text-sm text-muted mt-1 mb-4">týmová zpráva {{ report.report_number }} · trenér {{ coach_name }} · období {{ report.period_text }} · výsledky sdílí {{ data.sportovcu }} {% if data.sportovcu == 1 %}klient{% elif data.sportovcu < 5 %}klienti{% else %}klientů{% endif %}, měření v období má {{ data.mereno }}</p>
+{% if report.is_withdrawn %}<p class="card px-4 py-3 mb-4 text-sm ge-pozor">Stažená z oběhu {{ report.withdrawn_at|date:"j. n. Y" }}: {{ report.withdrawn_reason }}. Trenér ji nevidí.</p>{% endif %}
+
+<div class="vys-mrizka zp-mrizka">
+<div class="space-y-4">
+  {% if report.is_editable %}
+  <form method="post" class="card p-5" id="zprava" data-jednou="Ukládám…">{% csrf_token %}
+    <fieldset{% if not may_draft %} disabled data-jen-cteni{% endif %}>
+    <h2 class="card-title"><label for="hlavni">1. Co je hlavní?</label></h2>
+    <p class="text-sm text-2 mt-1">Text je připravený z výsledků týmu, bez jmen. Můžete ho přepsat.</p>
+    <textarea id="hlavni" name="summary" rows="11" class="input mt-2 text-sm leading-relaxed">{{ report.summary }}</textarea>
+    {% if unsupported %}<p class="text-xs mt-1" style="color: var(--warn)">V textu jsou čísla, která v datech zprávy nejsou: {{ unsupported|join:", " }}.</p>{% endif %}
+    <h2 class="card-title mt-6"><label for="vlastni">2. Co má tým dělat?</label></h2>
+    <p class="text-sm text-2 mt-1">Vzkaz trenérovi, vlastními slovy.</p>
+    <textarea id="vlastni" name="custom_note" rows="4" class="input mt-2 text-sm leading-relaxed">{{ report.custom_note }}</textarea>
+    </fieldset>
+    {% if not may_draft %}<p class="text-sm text-muted mt-6">Zprávu tu jen čtete.</p>{% else %}
+    <div class="vys-akce">
+      {% if may_release %}<button class="btn btn-primary" formaction="{% url 'team_report_release' report.pk %}" data-vydat>Vydat trenérovi</button><button class="link" name="akce" value="ulozit">Jen uložit</button>
+      {% else %}<button class="btn btn-primary" name="akce" value="ulozit">Uložit</button>{% endif %}
+    </div>
+    <p class="text-xs text-muted mt-2">{% if may_release %}Vydaná zpráva se už nemění.{% else %}Vydá ji kolega, který smí zprávy vydávat.{% endif %}</p>
+    <details class="mt-4 text-sm"><summary class="link cursor-pointer">Víc možností</summary>
+      <div class="mt-3 space-y-3"><p><a class="link" href="{% url 'team_report_compose' report.pk %}">Upravit části zprávy</a> <span class="text-muted">{{ composition_text }}</span></p>
+        <p><button class="link ge-tlacitko-odkaz" name="akce" value="smazat" formnovalidate onclick="return confirm('Smazat rozepsanou týmovou zprávu?')">Smazat rozepsanou zprávu</button></p></div></details>
+    {% endif %}
+  </form>
+  {% else %}
+  <section class="card p-5"><h2 class="card-title">Vydaná trenérovi</h2>
+    <p class="text-sm mt-1">{% if report.released_at %}{{ report.released_at|date:"j. n. Y H:i" }}{% if report.released_by %}, {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %}{% endif %}. {% if report.opened_at %}Trenér ji otevřel {{ report.opened_at|date:"j. n. Y" }}.{% else %}Trenér ji zatím neotevřel.{% endif %}</p>
+    <div class="vys-akce"><a class="btn" target="_blank" href="{% url 'team_report_preview' report.pk %}?okno=1">Otevřít k tisku</a></div></section>
+  {% if report.is_released and may_release %}<details class="card p-5 text-sm"><summary class="link cursor-pointer">Stáhnout z oběhu</summary>
+    <form method="post" action="{% url 'team_report_withdraw' report.pk %}" class="flex flex-wrap items-end gap-2 mt-2" onsubmit="return confirm('Stáhnout zprávu z účtu trenéra?')">{% csrf_token %}<input name="duvod" class="input text-sm" style="width: 16rem" maxlength="300" placeholder="proč" aria-label="Důvod stažení"><button class="btn btn-sm" style="color: var(--bad)">Stáhnout z oběhu</button></form></details>{% endif %}
+  {% endif %}
+  <details class="card p-5 text-sm"><summary class="link cursor-pointer">Klienti ve zprávě ({{ data.radky|length }})</summary>
+    <ul class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-2">{% for r in data.radky %}<li>{{ r|jmeno:jmena }}{% if not r.v_obdobi %} <span class="text-muted">v období neměřen</span>{% endif %}</li>{% endfor %}</ul>
+    <p class="text-xs text-muted mt-2">Jen klienti skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, z rozepsané zprávy vypadne; vydanou pak trenér už neotevře. Zpráva ukládá jen kódy, jména vidí trenér u svých klientů.</p></details>
 </div>
-
-{% if report.is_withdrawn %}
-  <div class="card px-4 py-3 mb-4 text-sm" style="border-color: var(--warn)">Stažena z oběhu {{ report.withdrawn_at|date:"j. n. Y" }}: {{ report.withdrawn_reason }}. Trenér ji v portálu nevidí.</div>
-{% endif %}
-
-<div class="grid lg:grid-cols-3 gap-6">
-  <div class="lg:col-span-2 space-y-4">
-    {% if report.is_editable %}
-      <form method="post" class="card p-4 space-y-3" data-jednou="Ukládám…">{% csrf_token %}
-        <h2 class="card-title">Souhrn</h2>
-        <textarea name="summary" rows="10" class="input text-sm leading-relaxed">{{ report.summary }}</textarea>
-        {% if unsupported %}<p class="text-xs" style="color: var(--warn)">Čísla, která nejsou v datech zprávy: {{ unsupported|join:", " }} – zkontrolujte je.</p>{% endif %}
-        <p class="text-xs text-muted">Souhrn sestavila šablona z počtů (bez jmen). Upravte ho podle potřeby; číslo, které v datech zprávy není, aplikace ohlásí.</p>
-        <label class="block text-sm">Komentář pro trenéra
-          <textarea name="custom_note" rows="4" class="input text-sm mt-1">{{ report.custom_note }}</textarea></label>
-        <button class="btn btn-primary" name="akce" value="ulozit">{% icon "check" %}Uložit</button>
-      </form>
-    {% else %}
-      <section class="card p-4">
-        <h2 class="card-title mb-2">Souhrn</h2>
-        <div class="text-sm whitespace-pre-line">{{ report.summary }}</div>
-        {% if report.custom_note %}<h3 class="font-medium text-sm mt-3">Komentář pro trenéra</h3><div class="text-sm whitespace-pre-line">{{ report.custom_note }}</div>{% endif %}
-      </section>
-    {% endif %}
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Klienti ve zprávě</h2>
-      <ul class="text-sm grid sm:grid-cols-2 gap-x-4 gap-y-1">
-        {% for r in data.radky %}<li>{{ r|jmeno:jmena }}{% if not r.v_obdobi %} <span class="text-muted">– v období neměřeno</span>{% endif %}</li>{% endfor %}
-      </ul>
-      <p class="text-xs text-muted mt-2">Jen klienti skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, do vydání z konceptu vypadne; vydanou zprávu pak trenér už neotevře. Jména vidí trenér u svých sdílených klientů, v laboratoři podle oprávnění – zpráva ukládá jen kódy.</p>
-    </section>
-  </div>
-
-  <div class="space-y-4">
-    <section class="card p-4" id="skladba-zpravy">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <h2 class="card-title">Skladba zprávy</h2>
-        <a href="{% url 'team_report_compose' report.pk %}" class="btn btn-sm{% if report.is_editable %} btn-primary{% endif %}">{% if report.is_editable %}Upravit skladbu{% else %}Zobrazit skladbu{% endif %}</a>
-      </div>
-      <p class="text-sm text-2">{{ composition_text }}</p>
-      {% if report.composition_source %}<p class="text-xs text-muted mt-1">Skladba podle: {{ report.composition_source }}</p>{% endif %}
-    </section>
-    {% if report.is_editable %}
-      <form method="post" action="{% url 'team_report_release' report.pk %}" class="card p-4" data-jednou="Vydávám…">{% csrf_token %}
-        <h2 class="card-title mb-2">Vydat zprávu</h2>
-        <p class="text-sm text-2 mb-3">Data se zmrazí a trenér zprávu uvidí v portálu (e-mail jen s odkazem – bez jmen a výsledků).</p>
-        <button class="btn btn-primary" onclick="return confirm('Vydat týmovou zprávu trenérovi?')">{% icon "check" %}Vydat</button>
-      </form>
-      <form method="post" class="card p-4">{% csrf_token %}
-        <button class="btn btn-sm" name="akce" value="smazat" onclick="return confirm('Smazat koncept? Číslo zprávy se už nepoužije.')">{% icon "trash" %}Smazat koncept</button>
-      </form>
-    {% elif report.is_released %}
-      <section class="card p-4 text-sm">Vydáno {{ report.released_at|date:"j. n. Y H:i" }}{% if report.released_by %} · {{ report.released_by.get_full_name|default:report.released_by.get_username }}{% endif %} · {% if report.opened_at %}trenér otevřel {{ report.opened_at|date:"j. n. Y" }}{% else %}trenér zatím neotevřel{% endif %}</section>
-      <form method="post" action="{% url 'team_report_withdraw' report.pk %}" class="card p-4">{% csrf_token %}
-        <h2 class="card-title mb-2">Stáhnout z oběhu</h2>
-        <input name="duvod" class="input text-sm" maxlength="300" placeholder="Proč (zůstane v archivu)">
-        <button class="btn btn-sm mt-2" onclick="return confirm('Stáhnout zprávu z portálu trenéra?')">Stáhnout z oběhu</button>
-      </form>
-    {% endif %}
-  </div>
+<aside class="zp-nahled"><div class="card">
+  <div class="zp-nahled-lista"><span class="text-xs text-muted">Takhle zprávu dostane trenér{% if report.is_editable %}, obnoví se po uložení{% endif %}</span><a class="link text-xs ml-auto" target="_blank" href="{% url 'team_report_preview' report.pk %}?okno=1">Otevřít k tisku</a></div>
+  <iframe title="Náhled zprávy" src="{% url 'team_report_preview' report.pk %}?zive=1&amp;ramec=1"></iframe></div></aside>
 </div>
 {% endblock %}

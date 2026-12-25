@@ -130,7 +130,7 @@ Vidíte všechny klienty skupiny proti vybraným testům:
 
 Stejně počítá přehled testovacího dne (*vyplněno 1 z 19 · zbývá 18*), krok
 *Hodnoty* v postupu dne, režim u přístroje, seznam dnů a týdenní přehled.
-Koncept zprávy, který vzniká sám, vznikne až po vyplnění všech testů dne.
+Zpráva, která se připravuje sama, vznikne až po vyplnění všech testů dne.
 Oboustranná hodnota uložená bez strany (některé importy) se počítá jako
 oboustranná. Hodnota, která do žádného řádku tabulky nepatří (starý formát
 bez strany u testu s levou a pravou stranou), se nepočítá – bublina ji zmíní.
@@ -139,7 +139,7 @@ bez strany u testu s levou a pravou stranou), se nepočítá – bublina ji zmí
 neexportuje (např. výška u složení těla z DEXA), označte v nastavení testu
 (*Metodika testování → Další nastavení → Testy → upravit*) zaškrtnutím **volitelná** vedle
 *klíčová*. Do vyplněnosti se pak nepočítá: test je hotový i bez něj
-a koncept zprávy vznikne. V zadávací tabulce má štítek *volitelné*
+a zpráva se připraví. V zadávací tabulce má štítek *volitelné*
 a zadat ho jde dál; u hotového testu bublina vypíše volitelné, které
 zůstaly prázdné. Hodnota jen ve volitelném ukazateli dělá test
 rozpracovaným (něco zadané je, povinné chybí).
@@ -158,11 +158,9 @@ Pod tabulkou jsou dvě akce **za celou skupinu**:
   založený nemají), řádky bez data se zapíší k vybranému dni a hodnoty se
   doplní do založených testů. Po uložení se aplikace vrátí do Dnešního
   testování (z testovacího dne zase do něj).
-- **Koncepty zpráv pro hotové dny** – pro každý den skupiny, který má všechny
-  testy vyplněné (hodnotu má každý ukazatel) a zatím žádnou zprávu, vznikne
-  koncept najednou (pro koho: podle sdílení s trenérem, nebo zvolíte). Dny,
-  které už zprávu mají nebo nejsou hotové, se přeskočí a aplikace to řekne.
-  Každý koncept pak zkontrolujete a vydáte jako dosud. Poslední sloupec
+- **Zprávy** – kolik klientů skupiny z toho dne čeká na zprávu a tlačítko
+  *Zkontrolovat a vydat*: otevře *K vydání* jen pro tuhle skupinu a den a *Vydat
+  a další* je projde jednoho po druhém. Nic se předem nezakládá. Poslední sloupec
   tabulky ukazuje *zpráva* (odkaz) nebo *bez zprávy*.
 
 ## Přehled na týden

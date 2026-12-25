@@ -237,11 +237,12 @@ Texty souvislosti s genetikou procházejí kontrolou **nepřípustných výroků
 - při **schválení garantem** (s nepřípustným výrokem schválit nejde),
 - při **přeformulování** souvislosti nebo jejího doporučení v úpravách zprávy,
 - u **textu od jazykového modelu** (jedna oprava, pak šablona),
-- při **vydání** zprávy se souvislostí s genetikou (souhrn, komentář, znění
+- při **vydání** zprávy se souvislostí s genetikou (text, doporučení, znění
   souvislostí; stránka zprávy na výrok upozorní předem).
 
-**Jazykový model** dostane schválený text souvislosti, co se sešlo **bez
-genotypu** a další krok – genotypy ne. Kontrola čísel platí jako vždy.
+**Jazykový model** o souvislosti s genetikou nedostane nic: text, který píše, čte
+i trenér. Souvislost zůstává v části *Souvislosti mezi metodikami*, kterou má klient
+a lékař. Z ostatních souvislostí dostane schválený text, co se sešlo, a další krok.
 
 ### V přehledu pravidel
 
@@ -251,13 +252,14 @@ schválena“), případně „nepřípustný výrok“. Návrhy AI genotyp nikd
 
 ## Na co má vliv
 
-- **Koncept zprávy z testovacího dne** – při jeho vzniku se vyhodnotí platná
+- **Rozepsaná zpráva z testovacího dne** – při jejím vzniku se vyhodnotí platná
   pravidla **pracoviště testovacího dne a sdílená** (pravidla jiného
   pracoviště na téže instanci ne): části Nálezy, Souvislosti mezi metodikami,
   Doporučení, Nálezy bez doporučení a citace z pravidel.
-- **Jazykový model** dostane nálezy a doporučení z pravidel; v souhrnu na
-  doporučení jen odkáže, v návrhu doporučení je převezme a smí rozvést, ale ne
-  změnit ani oslabit. Kontrola čísel hlídá, že text nemá čísla mimo data.
+- **Nabídka doporučení** na stránce zprávy – doporučení z pravidel je předvybrané;
+  odškrtnuté do zprávy nejde (nález zůstává).
+- **Jazykový model** dostane nálezy a doporučení z pravidel; do textu je neopisuje,
+  v návrhu doporučení na ně naváže, ale nesmí je změnit ani oslabit. Kontrola čísel hlídá, že text nemá čísla mimo data.
 - **Vydaná zpráva** je zmrazená (snímek nálezů, doporučení a citací při
   vydání) – pozdější změna pravidla ji nezmění. Nález nese verzi pravidla
   („pravidlo pomer_ir_er v2“) a doporučení bere ze šablony své verze.

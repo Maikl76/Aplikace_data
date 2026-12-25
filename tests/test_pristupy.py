@@ -220,7 +220,7 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
     assert "přístup nepotvrzen" in row and "všechny sporty" in row
     # tabulka po oblastech: klienti a měření, zprávy, genetika, objednávky, nastavení
     cells = re.findall(r"<td>(.*?)</td>", row, re.S)
-    assert "<td>měření, klienti, vyšetření</td>" in row and "<td>koncepty</td>" in row
+    assert "<td>měření, klienti, vyšetření</td>" in row and "<td>příprava zpráv</td>" in row
     assert '<span class="text-muted">jen čte texty genů</span>' in cells
     assert "<td>objednávky</td>" in row and '<span class="text-muted">jen čte</span>' in cells
 

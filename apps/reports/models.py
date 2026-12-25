@@ -41,6 +41,11 @@ AUDIENCE_FOR = {Audience.ATHLETE: "pro klienta", Audience.COACH: "pro trenéra",
                 Audience.CLINICIAN: "pro lékaře / fyzioterapeuta"}
 
 
+def period_text(first, last) -> str:
+    """„1. 1. 2026 – 30. 6. 2026“ – období souhrnu a týmové zprávy na stránkách a v e‑mailu."""
+    return " – ".join(f"{d.day}. {d.month}. {d.year}" for d in (first, last))
+
+
 class Report(OrgScopedModel):
     class Kind(models.TextChoices):
         TESTING = "testovani", "Z funkčního testování"
@@ -48,15 +53,15 @@ class Report(OrgScopedModel):
         PERIOD = "obdobi", "Souhrn za období"
 
     class Status(models.TextChoices):
-        DRAFT = "draft", "Koncept"
-        RELEASED = "released", "Vydáno"
-        SUPERSEDED = "superseded", "Nahrazeno novější verzí"
-        WITHDRAWN = "withdrawn", "Stažena z oběhu"
+        DRAFT = "draft", "Rozepsaná"
+        RELEASED = "released", "Vydaná"
+        SUPERSEDED = "superseded", "Nahrazená novější verzí"
+        WITHDRAWN = "withdrawn", "Stažená z oběhu"
 
     class Rating(models.TextChoices):
-        GOOD = "dobry", "Dobrý – stačily drobnosti"
-        USABLE = "pouzitelny", "Použitelný – musel jsem upravit"
-        REWRITTEN = "prepsano", "Nepoužitelný – přepsal jsem ho"
+        GOOD = "dobry", "Dobrý, stačily drobnosti"
+        USABLE = "pouzitelny", "Použitelný, ale bylo co opravit"
+        REWRITTEN = "prepsano", "Nepoužitelný, bylo třeba ho přepsat"
 
     subject = models.ForeignKey("subjects.Subject", verbose_name="klient",
                                 on_delete=models.PROTECT, related_name="reports")
@@ -180,6 +185,26 @@ class Report(OrgScopedModel):
     # a z dat zprávy (apps.analytics.sport_profile) a mění se s nimi.
     conclusion = models.JSONField("závěr pro sport – úpravy diagnostika", default=dict, blank=True)
 
+    # Jedna práce pro všechny čtenáře (apps.reports.readers): koncept je jeden, čtenáři se
+    # zaškrtnou a každý při vydání dostane svou zprávu ve své podobě.
+    readers = models.JSONField(
+        "komu zpráva půjde", default=list, blank=True,
+        help_text="Čtenáři zaškrtnutí u konceptu. Prázdné = výchozí: klient, a když sdílí "
+                  "výsledky s trenérem, i trenér.")
+    reader_compositions = models.JSONField(
+        "vlastní skladba pro další čtenáře", default=dict, blank=True,
+        help_text="Skladba upravená u tohoto konceptu pro jiného čtenáře, než je hlavní: "
+                  "{čtenář: {skladba, podle}}. Jinak platí šablona nebo výchozí skladba.")
+    # Co má klient dělat (apps.reports.advice): vybraná nabídnutá doporučení mimo pravidla –
+    # priorita sportu, minulá zpráva, návrh modelu. Doporučení z pravidel se odškrtávají
+    # jako úprava zprávy (adjustments), vlastní text je v komentáři.
+    advice = models.JSONField(
+        "vybraná doporučení", null=True, blank=True,
+        help_text="[{klic, text, zdroj}]; prázdné (null) = ještě se nevybíralo a platí výchozí "
+                  "výběr.")
+    advice_offer = models.JSONField(
+        "návrh doporučení od modelu", default=dict, blank=True,
+        help_text="Doporučení, která navrhl jazykový model – jen nabídka k zaškrtnutí.")
     pdf = models.FileField("PDF", upload_to="reports/%Y/%m/", blank=True)
     data_json = models.FileField("strojově čitelná příloha", upload_to="reports/%Y/%m/",
                                  blank=True)
@@ -236,7 +261,7 @@ class Report(OrgScopedModel):
     def period_text(self) -> str:
         if not self.is_period or not self.period_from:
             return ""
-        return f"{self.period_from:%d.%m.%Y} – {self.period_to:%d.%m.%Y}"
+        return period_text(self.period_from, self.period_to)
 
     @property
     def is_writing(self) -> bool:
@@ -261,6 +286,11 @@ class Report(OrgScopedModel):
     @property
     def written_by_model(self) -> bool:
         return bool(self.llm_model) and self.llm_model != "šablona"
+
+    @property
+    def text_author(self) -> str:
+        """Kdo napsal text zprávy – do patičky a na stránku vydané zprávy."""
+        return self.llm_model if self.written_by_model else "aplikace z výsledků"
 
     @property
     def rewrite_share(self) -> float | None:
@@ -374,16 +404,22 @@ class RecommendationReview(TimeStampedModel):
 
 class ReportStyle(OrgScopedModel):
     """
-    Pokyny pro model k jedné variantě zprávy (tón, struktura, délka),
-    upravitelné v aplikaci. Pevná pravidla (žádná vymyšlená čísla ani
+    Pokyny pro model (tón, struktura, délka), upravitelné v aplikaci: jedny pro text
+    To hlavní, jedny pro návrh doporučení. Pevná pravidla (žádná vymyšlená čísla ani
     diagnózy) jsou v kódu a měnit nejdou.
+
+    ``audience`` je prázdné – text je jeden pro všechny čtenáře. Vyplněné mají jen pokyny
+    z doby, kdy měl každý čtenář svůj text; nepoužívají se, v nastavení jdou přečíst.
     """
 
+    EVERYONE = ""
+
     class Kind(models.TextChoices):
-        SUMMARY = "souhrn", "Souhrn zprávy"
+        SUMMARY = "souhrn", "To hlavní"
         RECOMMENDATION = "doporuceni", "Návrh doporučení"
 
-    audience = models.CharField("pro koho", max_length=10, choices=Audience.choices)
+    audience = models.CharField("pro koho", max_length=10, choices=Audience.choices, blank=True,
+                                default="")
     kind = models.CharField("k čemu", max_length=12, choices=Kind.choices,
                             default=Kind.SUMMARY)
     instructions = models.TextField("pokyny pro model")
@@ -400,7 +436,8 @@ class ReportStyle(OrgScopedModel):
         ]
 
     def __str__(self):
-        return f"{self.get_audience_display()} – {self.get_kind_display().lower()}"
+        return f"{self.get_audience_display() or 'všichni čtenáři'} – " \
+               f"{self.get_kind_display().lower()}"
 
 
 class ModelTrial(TimeStampedModel):
@@ -537,9 +574,9 @@ class TeamReport(OrgScopedModel):
     """
 
     class Status(models.TextChoices):
-        DRAFT = "draft", "Koncept"
-        RELEASED = "released", "Vydáno"
-        WITHDRAWN = "withdrawn", "Stažena z oběhu"
+        DRAFT = "draft", "Rozepsaná"
+        RELEASED = "released", "Vydaná"
+        WITHDRAWN = "withdrawn", "Stažená z oběhu"
 
     report_number = models.CharField("číslo zprávy", max_length=32, db_index=True)
     title = models.CharField("název", max_length=200, default="Týmová zpráva pro trenéra")
@@ -621,4 +658,4 @@ class TeamReport(OrgScopedModel):
 
     @property
     def period_text(self) -> str:
-        return f"{self.period_from:%d.%m.%Y} – {self.period_to:%d.%m.%Y}"
+        return period_text(self.period_from, self.period_to)

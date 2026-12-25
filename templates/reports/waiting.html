@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}K vydání – Zprávy – FTVS{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" with tab="vydani" %}
+<h1 class="text-2xl font-semibold">K vydání</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">{% if filters %}{% if filters.day %}Měření {{ filters.day|date:"j. n. Y" }}{% endif %}{% if group_label %}{% if filters.day %}, {% endif %}{{ group_label }}{% endif %}. <a class="link" href="{% url 'report_list' %}">Ukázat všechny</a>{% else %}Kdo je změřený a na zprávu ještě čeká.{% endif %}</p>
+
+<div x-data="{ hledat: '' }">
+  {% if rows|length > 8 %}<label class="block max-w-sm mb-3"><span class="sr-only">Hledat v seznamu</span><input type="search" class="input" x-model="hledat" placeholder="Hledat jméno, kód nebo sport"></label>{% endif %}
+  <section class="card px-5 py-1" id="k-vydani">
+    <ul class="pr-seznam">
+      {% for i in rows %}{% include "reports/_waiting_row.html" with primary=first.key %}
+      {% empty %}<li class="text-sm text-muted" data-prazdno>Na zprávu teď nikdo nečeká. Jakmile někoho změříte, objeví se tu sám.</li>{% endfor %}
+    </ul>
+  </section>
+
+{% if older %}
+<details class="mt-4" data-starsi>
+  <summary class="link cursor-pointer text-sm">Starší měření bez zprávy ({{ older_total }})</summary>
+  {% if older_total > older|length %}<p class="text-xs text-muted mt-2">Vypsaných je {{ older|length }} nejnovějších.</p>{% endif %}
+  <section class="card px-5 py-1 mt-2"><ul class="pr-seznam">{% for i in older %}{% include "reports/_waiting_row.html" with primary="" %}{% endfor %}</ul></section>
+  {% if may_draft %}<form method="post" action="{% url 'report_postpone_older' %}" class="mt-3" onsubmit="return confirm('Odložit všechna měření starší než {{ recent_days }} dnů, která zprávu nemají? Vrátit je půjde po jednom.')">{% csrf_token %}<button class="btn btn-sm">Odložit všechna starší</button></form>{% endif %}
+</details>
+{% endif %}
+</div>
+
+{% if postponed %}
+<details class="mt-4" data-odlozene>
+  <summary class="link cursor-pointer text-sm">Odložená, zpráva se k nim nedělá ({{ postponed|length }})</summary>
+  <section class="card px-5 py-1 mt-2"><ul class="pr-seznam">
+    {% for s in postponed %}
+    <li><div class="min-w-0 pr-radek-text"><a class="link" href="{% url 'session_detail' s.pk %}">{{ names|klic:s.subject_id }}</a><p class="text-xs text-muted">{% if s.subject.sport %}{{ s.subject.sport }} · {% endif %}měření {{ s.date|date:"j. n. Y" }}</p></div>
+      {% if may_draft %}<form method="post" action="{% url 'report_bring_back' s.pk %}">{% csrf_token %}<button class="btn btn-sm">Vrátit</button></form>{% endif %}</li>
+    {% endfor %}
+  </ul></section>
+</details>
+{% endif %}
+{% endblock %}

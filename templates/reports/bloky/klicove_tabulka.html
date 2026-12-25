@@ -1,0 +1,16 @@
+{# Hodnoty v tabulce – klíčové ukazatele i se stranami (block_data.key_table). #}
+<h2>Hodnoty v tabulce</h2>
+<table class="vysledky" data-klicova-tabulka>
+  <thead><tr><th>Ukazatel</th><th>Hodnota</th><th>Minule</th><th>Změna</th><th>Posouzení změny</th></tr></thead>
+  <tbody>
+    {% for r in b.data.rows %}
+      <tr>
+        <td>{{ r.name }}</td>
+        <td class="cislo">{{ r.value_txt }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
+        <td class="cislo">{{ r.previous_txt|default:"—" }}{% if r.previous_date %}<br><span class="pokusy">{{ r.previous_date|date:"d.m.y" }}</span>{% endif %}</td>
+        <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
+        <td class="posouzeni {{ r.verdict_kind }}">{{ r.verdict|default:"první měření" }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

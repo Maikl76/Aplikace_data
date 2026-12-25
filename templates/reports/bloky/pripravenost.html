@@ -1,5 +1,5 @@
 {# Připravenost a dotazníky – semafor dne a odpovědi v dotaznících za poslední testovací dny. #}
-<h2>{{ b.cislo }}. Připravenost a dotazníky</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Připravenost a dotazníky</h2>
 {% with s=b.data.semafor %}{% if s %}
   <p class="semafor {{ s.tone }}"><strong>Semafor: {{ s.color }} – {{ s.label }}</strong> ({{ s.count }} z {{ s.evaluated }} posuzovaných signálů{% if s.signals_txt %}: {{ s.signals_txt }}{% endif %}; výkon proti {{ s.against_text }}).</p>
   <p class="vysvetlivka">Semafor sčítá nezávislé signály dne: odpovědi v dotazníku za prahem a klíčové ukazatele zhoršené víc než MDC. 0–1 signál zelená, 2–3 oranžová, 4 a víc červená. Je to pomůcka pro trenéra, ne diagnóza.</p>

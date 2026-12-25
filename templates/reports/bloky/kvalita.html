@@ -1,5 +1,5 @@
 {# Kvalita měření – pokusy, neplatné pokusy a shoda pokusů (variační koeficient) u klíčových ukazatelů. #}
-<h2>{{ b.cislo }}. Kvalita měření</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Kvalita měření</h2>
 <table class="vysledky">
   <thead><tr><th style="width:30%">Test</th><th>Ukazatel</th><th class="cislo" style="text-align:right">Pokusů</th><th class="cislo" style="text-align:right">Rozptyl pokusů</th><th>Shoda pokusů</th></tr></thead>
   <tbody>

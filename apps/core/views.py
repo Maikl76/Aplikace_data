@@ -7,7 +7,6 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.measurements.models import Measurement, TestSession
-from apps.reports.models import Report
 from apps.subjects.models import Subject
 
 
@@ -38,12 +37,9 @@ def dashboard(request):
         s.jmeno = names.get(s.subject_id) or s.subject.code
         s.protokoly = sorted({run.protocol.name for run in s.protocol_runs.all()})
 
-    drafts = (Report.objects.for_user(request.user).filter(status=Report.Status.DRAFT)
-              .select_related("subject").order_by("-created_at"))
-    draft_names = names_for([r.subject for r in drafts[:6]], request.user)
-    draft_list = list(drafts[:6])
-    for r in draft_list:
-        r.jmeno = draft_names.get(r.subject_id) or r.subject.code
+    from apps.reports import waiting
+
+    waits = waiting.count(request.user)      # kdo čeká na zprávu – jako Zprávy → K vydání
 
     from apps.core import access
 
@@ -81,7 +77,7 @@ def dashboard(request):
     from apps.measurements import week
 
     context = {
-        "dnes": daily_steps(request.user),
+        "dnes": daily_steps(request.user, waits=waits),
         "tyden": week.overview(request.user, week.monday_of(today), today=today)["days"],
         "may_act": request.user.is_superuser or request.user.role not in READ_ONLY,
         "nastaveni_ceka": nastaveni_ceka,
@@ -93,14 +89,14 @@ def dashboard(request):
              .filter(is_active=True).count(), "users"),
             ("Testovací dny za 30 dní", sessions.filter(
                 date__gte=today - timedelta(days=30)).count(), "calendar"),
-            ("Zprávy v konceptu", drafts.count(), "file"),
+            ("Čeká na zprávu", waits["all"], "file"),
             ("Importy ke kontrole", ImportBatch.objects.for_user(request.user)
              .filter(status=ImportBatch.Status.PARSED).count(), "upload"),
         ],
         "pocet_mereni": Measurement.objects.filter(
             trial__protocol_run__session__in=sessions).count(),
         "posledni_session": recent,
-        "koncepty": draft_list,
+        "na_zpravu": waits["items"][:6],
         "dnes_datum": today,
         "na_rade": na_rade[:8], "na_rade_celkem": len(na_rade), "pripominky_dnes": pripominky,
         "email_enabled": bool(settings.EMAIL_HOST),

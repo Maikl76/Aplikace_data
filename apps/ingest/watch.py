@@ -140,7 +140,7 @@ def _result_text(result: dict, out_of_range: int) -> str:
     if out_of_range:
         text += f"; {out_of_range} hodnot mimo rozsah označených"
     if result.get("koncepty"):
-        text += "; koncepty zpráv: " + ", ".join(result["koncepty"])
+        text += "; připravené zprávy: " + ", ".join(result["koncepty"])
     return text + "."
 
 

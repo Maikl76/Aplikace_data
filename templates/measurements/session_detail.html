@@ -21,17 +21,10 @@
       <button type="submit" class="btn" title="Dnes založí testovací den se stejnými testy jako {{ session.date|date:'j. n. Y' }}; hodnoty zadáte znovu">{% icon "plus" %}Zopakovat dnes</button>
     </form>
   {% endif %}
-  <form method="post" action="{% url 'report_create' session.pk %}" class="flex gap-2" id="nova-zprava" data-jednou="Připravuji zprávu…">
+  {% if pristup.reports_draft %}<form method="post" action="{% url 'report_create' session.pk %}" id="nova-zprava" data-jednou="Připravuji zprávu…">
     {% csrf_token %}
-    <select name="pro" class="input w-auto" title="Pro koho je zpráva – podle toho se volí jazyk a hloubka textu">
-      <option value="sportovec">pro klienta</option>
-      <option value="trener" selected>pro trenéra</option>
-      <option value="lekar">pro lékaře</option>
-    </select>
-    {% ai_model_select %}
-    <button type="submit" class="btn btn-primary" title="Vznikne koncept ke kontrole, nic se nevydává">
-      {% icon "file" %}<span>Vytvořit zprávu</span></button>
-  </form>
+    <button type="submit" class="btn btn-primary">{% icon "file" %}<span>{% if report_state == "vydana" %}Otevřít zprávu{% elif report_state == "koncept" %}Zkontrolovat a vydat zprávu{% else %}Připravit zprávu{% endif %}</span></button>
+  </form>{% endif %}
   </div>
   {% if may_set_baseline and not is_baseline %}
     <form method="post" action="{% url 'subject_baseline' session.subject.pk %}" class="w-full flex flex-wrap items-center gap-2 text-xs text-muted">{% csrf_token %}
@@ -42,7 +35,7 @@
       <button class="btn btn-sm" title="Další měření klienta se budou srovnávat s tímto dnem (proti MDC)">Nastavit tento den jako výchozí měření</button>
     </form>
   {% endif %}
-  {% if session.draft_deleted %}<p class="text-xs text-muted w-full">Koncept zprávy k tomuto dni byl smazán ručně{% if session.organization.auto_draft %}, sám už nevznikne{% endif %}. Založíte ho tlačítkem „Vytvořit zprávu“.</p>{% elif session.organization.auto_draft %}<p class="text-xs text-muted w-full">Koncept vzniká sám, až jsou všechny testy dne vyplněné (pro trenéra při sdílení s trenérem, jinak pro klienta). Tady ho založíte ručně nebo pro jiného čtenáře.</p>{% endif %}
+  {% if session.draft_deleted and not reports %}<p class="text-xs text-muted w-full">Zpráva se k tomuto dni nedělá, někdo ji odložil. Tlačítkem Připravit zprávu to vrátíte.</p>{% endif %}
 </div>
 
 {% if restriction %}
@@ -171,7 +164,7 @@
         </li>
       {% empty %}
         <li class="px-4 py-4 text-sm text-muted border-t" style="border-color: var(--border)">
-          Zatím žádná. Tlačítko „Vytvořit zprávu“ založí koncept ke kontrole – nic se nevydává.
+          Zatím žádná. Připravíte ji tlačítkem nahoře na stránce.
         </li>
       {% endfor %}
     </ul>
@@ -181,7 +174,7 @@
   <section class="card min-w-0" id="doporuceni-minule"{% if not followup.done %} style="border-color: var(--accent)"{% endif %}>
     <div class="px-4 pt-4 pb-2">
       <h2 class="card-title">Doporučení z minulé zprávy</h2>
-      <p class="text-xs text-muted">{{ followup.report.report_number }} · {% if followup.report.session %}měření {{ followup.report.session.date|date:"d.m.Y" }}{% else %}za období {{ followup.report.period_text }}{% endif %} · {{ followup.report.audience_for }}. Označte, zda se plnilo – nová zpráva na to naváže a trenér to uvidí v portálu.</p>
+      <p class="text-xs text-muted">{{ followup.report.report_number }} · {% if followup.report.session %}měření {{ followup.report.session.date|date:"j. n. Y" }}{% else %}za období {{ followup.report.period_text }}{% endif %} · {{ followup.report.audience_for }}. Označte, zda se plnilo – nová zpráva na to naváže a trenér to uvidí v portálu.</p>
     </div>
     <form method="post" action="{% url 'session_followup' session.pk %}" class="px-4 pb-4 space-y-3 text-sm">{% csrf_token %}
       {% for r in followup.rows %}

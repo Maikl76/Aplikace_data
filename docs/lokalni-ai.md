@@ -10,15 +10,18 @@ nikdy jméno.
 chybu měření, je asymetrie nad prahem – dělají pravidla a analytika,
 auditovatelně a vždy stejně.
 
-**Píše.** Dostane hotová fakta (nálezy, klíčové metriky se změnou proti
-minulému měření, asymetrie, doporučení z pravidel, citace) a z nich
-sestaví souvislý český souhrn s celkovým zhodnocením.
+**Píše.** Dostane hotová fakta (nálezy, klíčové ukazatele se změnou proti
+minulému měření, asymetrie, doporučení z pravidel, články) a z nich napíše
+krátký český text *To hlavní*, kterým zpráva začíná.
 
-**Navrhuje skladbu zprávy.** Ve skladateli zprávy umí navrhnout, které bloky
+**Navrhuje doporučení.** Na vyžádání, do nabídky u otázky *Co má dělat?* –
+do zprávy jde jen to, co člověk zaškrtne.
+
+**Navrhuje části zprávy.** Na stránce *Části zprávy* umí navrhnout, které části
 dát do zprávy pro konkrétního klienta a čtenáře, v jakém pořadí a s jakým
-nastavením – u každého bloku s důvodem – a jednu větu pod každý graf.
-Skladbu mění až metodik přijetím návrhu; bloky, volby i čísla ve větách
-pod grafy aplikace před tím zkontroluje (viz `docs/zpravy.md`).
+nastavením – u každé s důvodem – a jednu větu pod každý graf. Zprávu mění až
+člověk přijetím návrhu; části, volby i čísla ve větách pod grafy aplikace před
+tím zkontroluje (viz `docs/zpravy.md`).
 
 **Pojistky:**
 
@@ -27,28 +30,24 @@ pod grafy aplikace před tím zkontroluje (viz `docs/zpravy.md`).
   „12 týdnů posilování“), text se zahodí a použije se šablona.
 - Když model neběží nebo neodpoví, zpráva vznikne ze šablony. Model
   nikdy nezastaví práci.
-- U každé zprávy je vidět, kdo text sestavil (model, nebo šablona),
-  a když model neprošel, proč.
+- U každé zprávy je pod otázkou *Co je hlavní?* vidět, kdo text sestavil
+  (model, nebo šablona), a když model neprošel, proč.
 - Zprávu vydává člověk. Text od modelu si před vydáním přečtěte – kontrola
   čísel neodhalí nešikovnou formulaci.
 
-## Varianty zprávy: klient, trenér, lékař
+## Jeden text pro klienta, trenéra i lékaře
 
-Při vytváření zprávy (testovací den → *Vytvořit zprávu*) se vybere čtenář:
+Model píše **jednou** – krátký text, který si přečtou všichni tři (3 až 6 vět):
+neoslovuje, vysvětlí odborné slovo, řekne nejdůležitější výsledek a skutečné
+změny. Doporučení ani odkazy na studie do něj nepíše. Podobu pro jednotlivé
+čtenáře dělá aplikace: klient a trenér dostanou krátkou zprávu, lékař podrobnou
+s tabulkami a zdroji (viz `docs/zpravy.md`).
 
-| Varianta | Jak model píše |
-|---|---|
-| **klient** | srozumitelně, vyká, vysvětlí odborné pojmy, nejdřív co se povedlo; do 200 slov |
-| **trenér** | prakticky k tréninku, skutečné změny, stranové rozdíly, vývoj; do 250 slov |
-| **lékař / fyzioterapeut** | odborně, asymetrie, změny proti chybě měření, subjektivní údaje, bez tréninkových rad |
-
-Ze stejného testovacího dne jde udělat víc variant (detail zprávy → *Další
-varianty*). Zprávu pro lékaře lze vydat jen se souhlasem s předáním zprávy
-poskytovateli zdravotních služeb.
+O genetice model do společného textu nedostane nic, protože ho čte i trenér.
 
 ## Výběr modelu
 
-*Zprávy → AI zprávy → Modely* (správce) ukazuje modely, které nabízí
+*Zprávy → Další nastavení → Umělá inteligence → Modely* (správce) ukazuje modely, které nabízí
 LM Studio nebo Ollama. U každého:
 
 - **název v aplikaci** (např. „Gemma (rychlá)“, „Muse Glimmer (kvalitní)“),
@@ -58,9 +57,8 @@ LM Studio nebo Ollama. U každého:
 - **Nastavit jako výchozí** – ten píše nové zprávy.
 
 Dokud v aplikaci nic nastaveno není, platí `LLM_MODEL` a `LLM_TIMEOUT`
-z `.env`. Při vytváření zprávy jde model zvolit vedle „pro koho“ a u
-rozpracované zprávy jde souhrn **napsat znovu** jiným modelem – dosavadní
-text zůstane v historii zprávy (*dřívější texty souhrnu*).
+z `.env`. U rozepsané zprávy jde text **napsat znovu** i jiným modelem (*Víc
+možností*) – dosavadní text zůstane u zprávy v části *Dřívější znění textu*.
 
 LM Studio si model načte samo, když o něj aplikace požádá – první zpráva
 po přepnutí trvá déle. Dva velké modely v paměti najednou počítač zpomalí;
@@ -68,10 +66,10 @@ v nastavení serveru LM Studia zapněte *Idle TTL / Auto-Evict*.
 
 ## Psaní na pozadí
 
-Zpráva se založí hned (souhrn zatím ze šablony) a model píše souhrn na
-pozadí – stránku jde zavřít a pracovat dál. Než dopíše, zprávu nejde
-upravit ani vydat; stránka se po dopsání obnoví sama. Kdyby se aplikace
-mezitím restartovala, zpráva se po čase sama uvolní a souhrn jde nechat
+Zpráva je hned s textem ze šablony a model píše na pozadí – stránku jde zavřít
+a pracovat dál. Než dopíše, jde zprávu upravovat i vydat: vydá se text, který je
+vidět, a znění od modelu se vloží, jen když do textu mezitím nikdo nepsal. Kdyby se
+aplikace mezitím restartovala, zpráva se po čase sama uvolní a text jde nechat
 napsat znovu. Vypnout (psát hned, stránka čeká): `LLM_BACKGROUND=False`.
 
 ## Jak model učit (bez doučování)
@@ -81,24 +79,26 @@ Model se neučí sám od sebe. Lépe píše díky tomu, co dostane:
 1. **Kontext** – model dostává cíl testování, tréninkové období a zranění
    uvedené v objednávce, slovní postavení vůči normě a vývoj klíčových
    metrik za víc měření (pole `kontext` a `vyvoj` ve faktech).
-2. **Pokyny pro model** – *Zprávy → AI zprávy → Pokyny pro model*. Každá
-   varianta má dvoje pokyny, které správce upraví bez programování: pro
-   **souhrn** (tón, struktura, délka) a pro **návrh doporučení** (co a jak
+2. **Pokyny pro model** – *Zprávy → Další nastavení → Umělá inteligence → Pokyny
+   pro model*. Jsou dvoje a správce je upraví bez programování: pro **text
+   zprávy** (tón, struktura, délka) a pro **návrh doporučení** (co a jak
    odvážně navrhovat, kolik bodů, dávkování). **Pevná pravidla** (jen čísla
-   z dat, žádné diagnózy, žádné zdroje kromě zařazených článků, u každého
-   doporučení z čeho vychází) jsou v kódu a měnit nejdou. Pokyny se
-   přenášejí s katalogem (`ulozit-katalog.bat`).
+   z dat, žádné diagnózy, nikoho neoslovovat, nic o genetice, žádné odkazy na
+   zdroje) jsou v kódu a měnit nejdou. Pokyny se přenášejí s katalogem
+   (`ulozit-katalog.bat`). Pokyny z doby, kdy měl každý čtenář svůj text, se už
+   nepoužívají; stránka je ukáže ke čtení, aby z nich šlo kopírovat.
    *Návrh doporučení je jen jedna věta?* Model navrhuje tam, kde k tomu fakta
    dávají důvod. Když nejsou zapnutá pravidla, chybí MDC (změnu nejde
    posoudit) a normy, důvodů je málo. Doplňte MDC a normy, zapněte pravidla,
    zařaďte články k měřeným ukazatelům – nebo v pokynech modelu řekněte, ať
    je odvážnější (např. „Navrhni 5–8 bodů…“).
 3. **Vzorové zprávy** – u dobré vydané zprávy správce klikne *Použít jako
-   vzorovou zprávu*. Model u podobné zprávy (stejná varianta, nejlépe stejný
-   sport a testy) dostane 1–2 vzorové souhrny jako ukázku stylu. Čísla ze
-   vzoru použít nesmí; kdyby je opsal, kontrola čísel text odmítne.
+   vzorovou zprávu* (*Víc o téhle zprávě*). Model u podobné zprávy (nejlépe stejný
+   sport a testy) dostane 1–2 vzorové texty jako ukázku stylu. Vzorem je jen krátký
+   text (do 130 slov) – dlouhé souhrny z dřívějška by model učily psát dlouze. Čísla
+   ze vzoru použít nesmí; kdyby je opsal, kontrola čísel text odmítne.
 4. **Hodnocení** – u textu od AI diagnostik označí *dobrý / použitelný /
-   přepsal jsem ho* a co vadilo. *AI zprávy → Kvalita textů* ukazuje
+   nepoužitelný* a co vadilo. *Umělá inteligence → Kvalita textů* ukazuje
    hodnocení, kolik textu se u vydaných zpráv přepisuje a odmítnuté texty.
 5. **Zkušební sada** – vybrané vydané zprávy (*Přidat do zkušební sady*),
    na kterých se zkouší jiný model nebo nové pokyny. Text, který se vydal,
@@ -113,8 +113,8 @@ Model se neučí sám od sebe. Lépe píše díky tomu, co dostane:
 
 6. **Vědecké články** – v menu *Články*. Model dostane u citovaných
    článků hlavní zjištění pro praxi, omezení, úroveň evidence a populaci
-   studie (ne abstrakt). Ve zprávě pro lékaře se o ně smí opřít jen s odkazem
-   [n]; ve zprávě pro klienta a trenéra na zdroje neodkazuje. Články jdou
+   studie (ne abstrakt) jako podklad; v textu na ně neodkazuje. Odkazy [n]
+   a seznam zdrojů má zpráva pro lékaře u nálezů a doporučení. Články jdou
    ke zprávě přes pravidlo (nález) nebo přes téma (měřený ukazatel či test).
    Podrobně v [clanky.md](clanky.md).
 
@@ -316,9 +316,8 @@ Pak `python manage.py runserver` jako obvykle.
 
 ## Zkouška na zprávě
 
-**Přehled testování → testovací den → Vytvořit zprávu z tohoto měření.** Na stránce
-zprávy vpravo v části *Doložitelnost* uvidíte, kdo text sestavil
-a za jak dlouho.
+**Zprávy → K vydání → Zkontrolovat a vydat.** Pod otázkou *Co je hlavní?* je
+napsané, kdo text sestavil a za jak dlouho.
 
 Aby měl model o čem psát, zapněte v **Katalogu → Pravidla** ukázková
 pravidla (zakládají se vypnutá, protože jejich prahy jsou ilustrativní).
@@ -327,35 +326,32 @@ Co ve zprávě píše model a co ne:
 
 | Část zprávy | Kdo ji tvoří |
 |---|---|
-| 1. Souhrn | model (nebo šablona, když model neuspěje) |
-| 2. Výsledky testů – tabulky | aplikace z naměřených hodnot |
-| 3. Vývoj v čase – grafy | aplikace |
-| 4. Stranové rozdíly | aplikace |
-| 5. Nálezy | pravidla laboratoře |
-| 6. Doporučení | pravidla laboratoře + komentář diagnostika |
+| To hlavní (v podrobné zprávě Souhrn) | model (nebo šablona, když model neuspěje) |
+| Co s tím (Doporučení) | pravidla laboratoře, nároky sportu a co vybral nebo napsal člověk |
+| Výsledky – věty, karty, tabulky | aplikace z naměřených hodnot |
+| Vývoj – grafy | aplikace |
+| Stranové rozdíly | aplikace |
+| Nálezy | pravidla laboratoře |
 
-Model tedy nemůže změnit žádné číslo v tabulkách ani sám vložit doporučení
+Model tedy nemůže změnit žádné číslo ve výsledcích ani sám vložit doporučení
 do zprávy.
 
-**Úpravy textu.** Dokud zpráva není vydaná, souhrn i komentář jdou na
-stránce zprávy přepsat. Po uložení aplikace ohlásí čísla, která nejsou ve
-výsledcích měření (neblokuje – rozhodujete vy). Původní text od modelu
-zůstává schovaný a ve zprávě je uvedeno, že ho diagnostik upravil.
-
-**Návrh doporučení (AI).** Tlačítko pod komentářem nechá model navrhnout
-doporučení z výsledků, nálezů, pravidel, kontextu testování a zařazených
-článků (podle pokynů pro návrh doporučení). Návrh se připojí na konec
-komentáře a **zprávu nelze vydat, dokud ho neprojdete a neuložíte**.
-Čísla, která model doplnil sám (typicky dávkování), aplikace vypíše
-k ověření.
-Když v souhrnu napíše číslo, které v datech není, dostane jednu šanci text
+**Úpravy textu.** Dokud zpráva není vydaná, jde text na stránce zprávy přepsat. Je-li
+v něm číslo, které ve výsledcích není, aplikace se před vydáním zeptá (neblokuje –
+rozhoduje člověk). Původní text od modelu zůstává uložený.
+Když model napíše číslo, které v datech není, dostane jednu šanci text
 opravit; teprve pak se použije šablona.
+
+**Návrh doporučení.** *Víc možností → Navrhnout doporučení* nechá model navrhnout
+doporučení z výsledků, nálezů, pravidel, kontextu testování a zařazených
+článků (podle pokynů pro návrh doporučení). Návrhy se objeví v nabídce u otázky *Co má
+dělat?* **nezaškrtnuté** – do zprávy jde jen to, co se vybere. Čísla, která model doplnil
+sám (typicky dávkování), aplikace vypíše k ověření.
 
 ## Rychlost
 
-Bez grafické karty trvá souhrn jednoho klienta řádově desítky sekund
-až pár minut. Stránka mezitím čeká – u zkoušení to nevadí, pro provoz se
-generování přesune na pozadí.
+Bez grafické karty trvá text jedné zprávy řádově desítky sekund
+až pár minut. Píše se na pozadí, práci to nezdrží (viz *Psaní na pozadí*).
 
 ## Nastavení
 
@@ -366,10 +362,10 @@ generování přesune na pozadí.
 | `LLM_BASE_URL` | `http://localhost:11434/v1` | adresa serveru: Ollama `:11434`, LM Studio `http://localhost:1234/v1` |
 | `LLM_TIMEOUT` | `300` | kolik sekund čekat na odpověď |
 | `LLM_TEMPERATURE` | `0.2` | nízká = střídmější, méně vymýšlí |
-| `LLM_BACKGROUND` | `True` | souhrn zprávy píše model na pozadí |
+| `LLM_BACKGROUND` | `True` | text zprávy píše model na pozadí |
 | `LLM_API_KEY` | prázdné | klíč pro cloudový model; LM Studio ani Ollama ho nepotřebují |
 
-`LLM_MODEL` a `LLM_TIMEOUT` platí, dokud v *AI zprávy → Modely* není nastaveno jinak.
+`LLM_MODEL` a `LLM_TIMEOUT` platí, dokud v *Umělá inteligence → Modely* není nastaveno jinak.
 
 ## Zkušební provoz na PythonAnywhere a cloudový model
 
@@ -380,6 +376,6 @@ kompatibilní s OpenAI (postup v `deploy/pythonanywhere.md`). Platí
 přitom pojistka: cloudový model, tedy veřejná adresa mimo počítač a síť
 pracoviště, se použije **jen při zapnutém `DEMO_MODE`**. Na serveru
 fakulty, kde je `DEMO_MODE` vypnutý, aplikace takový model odmítne, řekne
-to při startu (`manage.py check`) i ve *Stavu pracoviště*, a souhrny píše
-šablona. Model na jiném počítači v síti laboratoře (soukromá adresa nebo
+to při startu (`manage.py check`) i ve *Stavu pracoviště*, a texty zpráv
+píše šablona. Model na jiném počítači v síti laboratoře (soukromá adresa nebo
 název bez tečky) pojistka nezastaví.

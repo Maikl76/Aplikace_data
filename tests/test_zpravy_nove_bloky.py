@@ -269,20 +269,21 @@ def test_fakta_pro_model_jen_z_bloku_ve_zprave(lab):
     assert narrative.verify_numbers("Vrcholová síla 1 700 N je pod 1 900 N.", [], reduced)
 
 
-def test_predvolby_pouzivaji_nove_bloky():
-    athlete = [e["blok"] for e in blocks.preset(blocks.TESTING, "sportovec")]
-    coach = [e["blok"] for e in blocks.preset(blocks.TESTING, "trener")]
-    clinician = [e["blok"] for e in blocks.preset(blocks.TESTING, "lekar")]
-    # za hlavičkou co klient absolvoval a co dostává (produkty), pak obrázek profilu
-    # a hned za ním, co výsledky znamenají pro sport
-    assert athlete[:6] == ["hlavicka", "produkty", "hlavni_zpravy", "souhrn", "profil",
-                           "naroky"]
-    assert coach[:6] == athlete[:6]
-    assert clinician[:2] == ["hlavicka", "produkty"]
-    assert {"akcni_plan", "jak_test_probiha", "qr"} <= set(athlete)
-    assert {"pripravenost", "skupina", "akcni_plan"} <= set(coach)
-    assert "kvalita" in clinician
-    # lékař má nálezy a doporučení první, nároky sportu až za nimi
+def test_hotove_podoby_podle_ctenare():
+    """Co jde vybrat jako začátek vlastní podoby: krátká pro klienta a trenéra, podrobné dvě."""
+    labels = dict(blocks.presets(blocks.TESTING))
+    assert list(labels) == ["sportovec", "trener", "vychozi", "lekar"]
+    keys = {k: [e["blok"] for e in blocks.preset(blocks.TESTING, k)] for k in labels}
+    for reader in ("sportovec", "trener"):
+        assert blocks.preset(blocks.TESTING, reader) == blocks.default_composition(audience=reader)
+        assert blocks.is_short(blocks.preset(blocks.TESTING, reader))
+        # za hlavičkou co klient absolvoval a co dostává (produkty), pak to hlavní a co s tím
+        assert keys[reader][:4] == ["hlavicka", "produkty", "hlavni", "co_s_tim"]
+    assert set(keys["trener"]) - set(keys["sportovec"]) == {"klicove_tabulka"}
+    assert not blocks.is_short(blocks.preset(blocks.TESTING, "vychozi"))
+    # podrobná pro lékaře má nálezy a doporučení první, nároky sportu až za nimi
+    clinician = keys["lekar"]
+    assert "kvalita" in clinician and clinician[:2] == ["hlavicka", "produkty"]
     assert clinician.index("doporuceni") < clinician.index("naroky") < clinician.index("vysledky")
 
 

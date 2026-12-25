@@ -30,6 +30,7 @@ from apps.reports import services as report_services
 from apps.reports.models import Audience
 from apps.subjects import goals
 from apps.subjects.models import Goal, Sharing, Sport, Subject, SubjectIdentity
+from tests.zpravy import podrobna
 
 
 @pytest.fixture
@@ -229,7 +230,7 @@ def test_zprava_fakta_text_a_vysvetlivky(org):
     session = _history(org, subject, protocol, metric)
     goals.create(subject, metric, 40.0, due_date=date(2026, 12, 31))
 
-    facts = report_facts.build(session, [], [], audience=Audience.ATHLETE)
+    facts = report_facts.build(session, [], [])
     m = facts["klicove_metriky"][0]
     assert m["od_zacatku_sezony"] == {"prvni_mereni": "01. 10. 2025", "hodnota": 35.0,
                                       "zmena": 2.2, "posouzeni": "zlepšení přesahující chybu měření"}
@@ -239,13 +240,16 @@ def test_zprava_fakta_text_a_vysvetlivky(org):
                               "aktualni": 37.2, "zbyva": 2.8,
                               "posouzeni": "zbývá více než chyba měření", "do": "31. 12. 2026"}]
     text = narrative.compose(session, [], [], facts)
-    assert "Od začátku sezóny:" in text and "+2,2 cm od prvního měření v sezóně 01. 10. 2025" in text
-    assert "Cíle:" in text and "cíl 40 cm, do 31. 12. 2026, aktuálně 37,2 cm, zbývá 2,8 cm" in text
+    assert text.split("\n") == [
+        "Klíčové výsledky zůstaly na úrovni minulého měření.",
+        "Cíl výška výskoku 40 cm do 31. 12. 2026: zbývá 2,8 cm."]
     assert narrative.verify_numbers(text, [], facts) == []
 
-    # zpráva: tabulka dlouhodobého srovnání, cíle, čára cíle a sezóna v grafu, vysvětlivky
-    report = report_services.build_draft(session, user=lab, audience=Audience.ATHLETE)
-    html = report_services.render_html(report)
+    # podrobná zpráva: tabulka dlouhodobého srovnání, cíle, čára cíle a sezóna v grafu, vysvětlivky
+    report = report_services.build_draft(session, user=lab)
+    short = report_services.render_html(report)
+    assert metric.athlete_text in short and "Cíl výška výskoku 40 cm" in short
+    html = report_services.render_html(podrobna(report))
     assert "Od začátku sezóny" in html and "Osobní maximum" in html and "sezóna od září" in html
     assert ">Cíle<" in html and "zbývá více než chyba měření" in html
     assert "cíl 40,0 cm" in html and "začátek sezóny" in html

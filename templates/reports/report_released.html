@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ report.report_number }} – Zprávy – FTVS{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" with tab="vydane" %}
+<a href="{% url 'report_archive' %}" class="text-sm link">← Vydané</a>
+<h1 class="text-2xl font-semibold mt-1">{{ report.jmeno }}</h1>
+<p class="text-sm text-muted mt-1 mb-4"><a class="link" href="{% url 'subject_detail' subject.pk %}">{% if report.jmeno != subject.code %}{{ subject.code }}{% else %}karta klienta{% endif %}</a>{% if subject.sport %} · {{ subject.sport.name }}{% endif %} · {% if session %}<a class="link" href="{% url 'session_detail' session.pk %}">měření {{ session.date|date:"j. n. Y" }}</a>{% elif report.is_period %}souhrn za období {{ report.period_text }}{% else %}genetika{% endif %} · zpráva {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% endif %}</p>
+
+{% if report.status == "superseded" %}<p class="card px-4 py-3 mb-4 text-sm ge-pozor">Tuhle zprávu nahradila novější{% if newer %}: <a class="link" href="{% url 'report_detail' newer.pk %}">{{ newer.report_number }}</a>{% endif %}. Zůstává v archivu.</p>{% endif %}
+{% if report.is_withdrawn %}<p class="card px-4 py-3 mb-4 text-sm ge-pozor" data-stazena>Stažená z oběhu {{ report.withdrawn_at|date:"j. n. Y" }}{% if report.withdrawn_by %}, {{ report.withdrawn_by.get_full_name|default:report.withdrawn_by.get_username }}{% endif %}: {{ report.withdrawn_reason }}. V aplikaci ji klient ani trenér nevidí.</p>{% endif %}
+
+<div class="vys-mrizka zp-mrizka">
+<div class="space-y-4">
+  <section class="card p-5" id="komu-sla">
+    <h2 class="card-title">Komu zpráva šla</h2>
+    <ul class="pr-seznam mt-2">
+      {% for r in family %}
+      <li data-vydana="{{ r.audience }}"><div class="min-w-0 pr-radek-text"><p class="font-medium">{% if r.audience == "sportovec" %}Klient{% elif r.audience == "trener" %}Trenér{% else %}Lékař{% endif %}{% if r.pk != report.pk %} <a class="link text-xs" href="{% url 'report_detail' r.pk %}">{{ r.report_number }}</a>{% endif %}</p>
+        <p class="text-xs text-muted">{% if r.is_withdrawn %}stažená z oběhu{% else %}vydaná {{ r.released_at|date:"j. n. Y" }}{% if r.audience == "lekar" %}{% if r.deliveries.all %}, předaná: {% for d in r.deliveries.all %}{{ d.recipient }} {{ d.delivered_at|date:"j. n." }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}, zatím nepředaná{% endif %}{% elif r.opened_at %}, otevřená {{ r.opened_at|date:"j. n. Y" }}{% else %}, zatím neotevřená{% endif %}{% endif %}</p></div>
+        {% if may_open %}<a class="btn btn-sm" target="_blank" href="{% url 'report_preview' r.pk %}?okno=1">Otevřít k tisku</a>{% if r.pdf %}<a class="btn btn-sm" href="{% url 'report_pdf' r.pk %}">{% icon "download" %}PDF</a>{% endif %}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if report.status == "released" and notice and report.audience != "lekar" %}<div class="text-xs text-muted mt-3">{{ notice }}{% if may_notify %} <form method="post" action="{% url 'report_notify' report.pk %}" class="inline">{% csrf_token %}<button class="link ge-tlacitko-odkaz">Poslat upozornění znovu</button></form>{% endif %}</div>{% endif %}
+  </section>
+
+  {% if report.audience == "lekar" and report.status == "released" and may_release %}
+  <section class="card p-5" id="predani">
+    <h2 class="card-title">Předání lékaři</h2>
+    {% if has_consent %}
+    <p class="text-sm text-2 mt-1">Zapište, komu a jak jste zprávu předali.</p>
+    <form method="post" action="{% url 'report_deliver' report.pk %}" class="flex flex-wrap items-end gap-2 mt-3" data-jednou="Zapisuji…">{% csrf_token %}
+      <label class="block"><span class="text-xs text-2">Komu</span><input type="text" name="recipient" required class="input mt-1" style="width: 15rem"></label>
+      <label class="block"><span class="text-xs text-2">Jak</span><select name="channel" class="input mt-1 w-auto">{% for value, label in channels %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+      <button class="btn{% if not report.deliveries.all %} btn-primary{% endif %}">Zapsat předání</button></form>
+    {% else %}<p class="text-sm mt-1" style="color: var(--warn)">Klient nemá platný souhlas s předáním zprávy lékaři. Doplňte ho na {% if pristup.subjects_edit %}<a class="link" href="{% url 'subject_edit' subject.pk %}">kartě klienta</a>{% else %}kartě klienta{% endif %}.</p>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if draft %}<section class="card p-5" id="oprava"><h2 class="card-title">Oprava je rozepsaná</h2><div class="vys-akce"><a class="btn btn-primary" href="{% url 'report_detail' draft.pk %}">Pokračovat v opravě</a></div></section>
+  {% elif may_release and report.status != "superseded" %}
+  <section class="card p-5" id="oprava">
+    <h2 class="card-title">Oprava nebo další čtenář</h2>
+    <p class="text-sm text-2 mt-1">Vydaná zpráva se nemění. Připraví se nová verze s vašimi texty, upravíte je a vydáte. Tahle zůstane v archivu.</p>
+    <form method="post" action="{% url 'report_supersede' report.pk %}" class="vys-akce" data-jednou="Připravuji…">{% csrf_token %}<button class="btn">Připravit novou verzi</button></form>
+  </section>{% endif %}
+
+  <details class="card p-5 text-sm" id="vic">
+    <summary class="link cursor-pointer">Víc o téhle zprávě</summary>
+    <dl class="produkt-popis mt-3">
+      {% if report.released_by %}<dt class="text-muted">Vydal</dt><dd>{{ report.released_by.get_full_name|default:report.released_by.get_username }}, {{ report.released_at|date:"j. n. Y H:i" }}</dd>{% endif %}
+      {% if report.supersedes %}<dt class="text-muted">Nahrazuje</dt><dd><a class="link" href="{% url 'report_detail' report.supersedes.pk %}">{{ report.supersedes.report_number }}</a></dd>{% endif %}
+      {% if composition_text %}<dt class="text-muted">Části</dt><dd>{{ composition_text }}{% if report.composition_source %} <span class="text-muted">({{ report.composition_source }})</span>{% endif %}</dd>{% endif %}
+      <dt class="text-muted">Text napsal</dt><dd>{{ report.text_author }}{% if report.summary_edited %}, upravil diagnostik{% endif %}{% if report.note_ai_model %}; doporučení navrhl model {{ report.note_ai_model }}{% endif %}</dd>
+      {% if report.rules_version %}<dt class="text-muted">Pravidla</dt><dd>{{ report.rules_version }}</dd>{% endif %}
+      {% if report.input_fingerprint %}<dt class="text-muted">Otisk vstupů</dt><dd>{{ report.input_fingerprint|slice:":16" }}</dd>{% endif %}
+    </dl>
+    {% if adjustments or hidden_parts %}
+    <h3 class="card-title mt-4">Co diagnostik upravil</h3>
+    <ul class="mt-1 space-y-1" data-upravy>
+      {% for a in adjustments %}<li>{{ a.druh_nazev }} „{{ a.nazev }}“: {{ a.akce_nazev }}{% if a.text %} na „{{ a.text }}“{% endif %}. Důvod: {{ a.duvod|default:"neuveden" }} <span class="text-muted">({{ a.kdo }})</span>{% if not a.uplatneno %} <span class="text-muted">Neuplatnilo se: {{ a.proc }}</span>{% endif %}</li>{% endfor %}
+      {% for h in hidden_parts %}<li>Skrytá část {{ h.nazev }}{% if h.duvod %}. Důvod: {{ h.duvod }}{% endif %}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if can_manage_ai and report.written_by_model and report.status != "withdrawn" %}
+    <h3 class="card-title mt-4">Jak se textu od modelu daří</h3>
+    <form method="post" action="{% url 'report_rate' report.pk %}" class="flex flex-wrap items-end gap-2 mt-1">{% csrf_token %}
+      <select name="hodnoceni" class="input text-sm w-auto" aria-label="Hodnocení textu">{% for value, label in ratings %}<option value="{{ value }}"{% if value == report.ai_rating %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <input name="poznamka" class="input text-sm" style="width: 14rem" maxlength="300" value="{{ report.ai_rating_note }}" placeholder="co bylo špatně"><button class="btn btn-sm">Uložit hodnocení</button></form>
+    <div class="flex flex-wrap gap-2 mt-2">
+      <form method="post" action="{% url 'report_rate' report.pk %}">{% csrf_token %}<input type="hidden" name="vzor" value="{% if report.is_example %}0{% else %}1{% endif %}"><button class="btn btn-sm">{% if report.is_example %}Už nebrat jako vzor{% else %}Použít jako vzor pro model{% endif %}</button></form>
+      <form method="post" action="{% url 'report_rate' report.pk %}">{% csrf_token %}<input type="hidden" name="sada" value="{% if report.in_test_set %}0{% else %}1{% endif %}"><button class="btn btn-sm">{% if report.in_test_set %}Vyřadit ze zkušební sady{% else %}Přidat do zkušební sady{% endif %}</button></form></div>{% endif %}
+    {% if history %}<details class="mt-3"><summary class="cursor-pointer link">Dřívější znění textu ({{ history|length }})</summary>{% for t in history %}<div class="mt-2"><p class="text-xs text-muted">{{ t.model }} · {{ t.created_at|date:"j. n. Y H:i" }}</p><p class="whitespace-pre-line text-2">{{ t.text }}</p></div>{% endfor %}</details>{% endif %}
+    {% if report.status == "released" and may_release %}
+    <h3 class="card-title mt-4" id="stazeni">Stáhnout z oběhu</h3>
+    <p class="text-2 mt-1">Pro zprávu vydanou omylem. Klient ani trenér ji už neuvidí, v archivu zůstane.{% if report.deliveries.all %} Už byla předaná, příjemce informujte sami.{% endif %}</p>
+    <form method="post" action="{% url 'report_withdraw' report.pk %}" class="flex flex-wrap items-end gap-2 mt-2" data-jednou="Stahuji…" onsubmit="return confirm('Stáhnout zprávu {{ report.report_number }} z oběhu? Vrátit to nejde.')">{% csrf_token %}
+      <input name="duvod" required minlength="5" maxlength="500" class="input text-sm" style="width: 18rem" placeholder="proč" aria-label="Důvod stažení"><button class="btn btn-sm" style="color: var(--bad)">Stáhnout z oběhu</button></form>{% endif %}
+  </details>
+</div>
+
+<aside class="zp-nahled"><div class="card">
+  <div class="zp-nahled-lista"><span class="text-xs text-muted">Zpráva, jak ji {% if report.audience == "sportovec" %}klient{% elif report.audience == "trener" %}trenér{% else %}lékař{% endif %} dostal</span></div>
+  {% if may_open %}<iframe title="Vydaná zpráva" src="{% url 'report_preview' report.pk %}?ramec=1{% if live_version %}&amp;zive=1{% endif %}"></iframe>
+  {% else %}<p class="p-4 text-sm text-muted">Zpráva obsahuje jméno klienta. Otevřít ji smí jen ten, kdo jména vidí.</p>{% endif %}
+</div></aside>
+</div>
+{% endblock %}

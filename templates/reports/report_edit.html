@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load ui static %}
+{% block title %}{{ report.jmeno }} – Zprávy – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/zprava.js' %}" defer></script>{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" with tab="vydani" %}
+{% if report.is_genetic %}<a href="{{ genetic_url }}?krok=zprava" class="text-sm link">← Genetika klienta</a>
+{% else %}<a href="{% url 'report_list' %}{{ query }}" class="text-sm link">← K vydání</a>{% endif %}
+<h1 class="text-2xl font-semibold mt-1">{{ report.jmeno }}</h1>
+<p class="text-sm text-muted mt-1 mb-4">{% if report.jmeno != subject.code %}{{ subject.code }} · {% endif %}{% if subject.sport %}{{ subject.sport.name }}{% if age %}, {% else %} · {% endif %}{% endif %}{% if age %}{{ age }} let · {% endif %}{% if session %}<a class="link" href="{% url 'session_detail' session.pk %}">měření {{ session.date|date:"j. n. Y" }}</a>{% elif report.is_period %}souhrn za období {{ report.period_text }}{% else %}genetická zpráva {{ report.audience_for }}{% endif %}{% if report.supersedes %} · oprava zprávy {{ report.supersedes.report_number }}{% endif %}</p>
+
+{% if missing %}<p class="card px-4 py-3 mb-4 text-sm ge-pozor" data-chybi>Chybí hodnoty: {% for r in missing %}{% if may_measure %}<a class="link" href="{% url 'run_entry' r.pk %}">{{ r.protocol.name }}</a>{% else %}{{ r.protocol.name }}{% endif %}{% if r.zbyva and r.vyplneno %} ({{ r.zbyva }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}. Zprávu jde vydat i bez nich.</p>{% endif %}
+
+<div class="vys-mrizka zp-mrizka">
+<form method="post" class="card p-5" id="zprava" data-zprava data-jednou="Ukládám…">
+  {% csrf_token %}
+  <input type="hidden" name="formular" value="1">
+  {% if filters.day %}<input type="hidden" name="den" value="{{ filters.day|date:'Y-m-d' }}">{% endif %}{% if filters.group %}<input type="hidden" name="skupina" value="{{ filters.group }}">{% endif %}
+  <fieldset{% if not may_draft %} disabled data-jen-cteni{% endif %}>
+
+  {% if not brief %}
+  <h2 class="card-title" id="co-je-hlavni"><label for="hlavni">{% if report.is_genetic %}Souhrn{% else %}1. Co je hlavní?{% endif %}</label></h2>
+  <p class="text-sm text-2 mt-1">{% if report.is_genetic %}Text na začátku zprávy.{% else %}Text je připravený z výsledků. Můžete ho přepsat.{% endif %}</p>
+  {% if report.is_writing %}<p class="text-sm mt-2" data-pise="{% url 'report_writing' report.pk %}" role="status">Jazykový model píše vlastní znění. Pracovat můžete dál, text se sem vloží, jen když do něj mezitím nenapíšete.</p>{% endif %}
+  {% if summary_state %}<p class="text-sm mt-2" style="color: var(--warn)" data-stary-text>Od napsání textu se změnily {% if summary_state == "skladba" %}části zprávy{% else %}výsledky{% endif %}. Přečtěte ho, nebo ho nechte <button name="sablona" value="1" formaction="{% url 'report_rewrite' report.pk %}" class="link ge-tlacitko-odkaz">sestavit znovu</button>.</p>{% endif %}
+  <textarea id="hlavni" name="summary" class="input mt-2 text-sm leading-relaxed" rows="4" data-hlavni-pole>{{ report.summary }}</textarea>
+  {% endif %}
+
+  <h2 class="card-title{% if not brief %} mt-6{% endif %}" id="co-ma-delat">{% if report.is_genetic %}<label for="vlastni">Slovo z laboratoře</label>{% else %}2. Co má dělat?{% endif %}</h2>
+  {% if report.is_genetic %}
+  <p class="text-sm text-2 mt-1">Nepovinné. Vlastní věta pro {% if brief %}klienta{% else %}lékaře{% endif %}; genotypy a texty ke genům do zprávy dá aplikace.</p>
+  <textarea id="vlastni" name="custom_note" class="input mt-2 text-sm leading-relaxed" rows="4" data-vlastni-pole>{{ report.custom_note }}</textarea>
+  {% else %}
+  <p class="text-sm text-2 mt-1">{% if offers %}Vyberte jedno i víc, nebo napište vlastní.{% else %}Z výsledků zatím žádné doporučení nevyplývá. Napište vlastní.{% endif %}</p>
+  {% for o in offers %}
+  <label class="vyber" data-rada><input type="checkbox" name="rada" value="{{ o.klic }}"{% if o.on %} checked{% endif %} data-text="{{ o.text }}"><span>{{ o.text }} <span class="block text-xs text-muted">{{ o.popis }}{% if o.proc %}: {{ o.proc }}{% endif %}</span></span></label>
+  {% endfor %}
+  <div class="vyber zp-vlastni"><label class="block w-full"><strong>Vlastní doporučení</strong> <span class="text-xs text-muted">každé na nový řádek</span>
+    <textarea name="custom_note" class="input mt-2 text-sm leading-relaxed" rows="3" data-vlastni-pole>{{ report.custom_note }}</textarea></label></div>
+  {% if genetic_link %}<p class="text-xs text-muted mt-2">Souvislost s genetikou má klient a lékař ve vlastní části zprávy. Do textů nahoře ji nepište, čte je i trenér.</p>{% endif %}
+
+  <h2 class="card-title mt-6" id="komu">3. Komu zpráva půjde?</h2>
+  {% for r in reader_options %}
+  <label class="vyber{% if r.blocked %} je-zamcena{% endif %}" data-ctenar-radek="{{ r.value }}"><input type="checkbox" name="komu" value="{{ r.value }}"{% if r.on %} checked{% endif %}{% if r.blocked %} disabled{% endif %}><span><strong>{{ r.label }}</strong> <span class="block text-xs text-muted">{{ r.note }}{% if r.blocked == "souhlas" and pristup.subjects_edit %} (<a class="link" href="{% url 'subject_edit' subject.pk %}">doplnit souhlas</a>){% endif %}</span></span></label>
+  {% endfor %}
+  {% for d in other_drafts %}
+  <details class="text-sm mt-3" data-dalsi-koncept><summary class="cursor-pointer link">Rozepsaný koncept {{ d.audience_for }} ({{ d.report_number }}) se vydáním nahradí tímhle textem</summary>
+    <div class="mt-2 text-2 whitespace-pre-line">{{ d.summary }}{% if d.custom_note %}
+
+{{ d.custom_note }}{% endif %}</div></details>
+  {% endfor %}
+  {% endif %}
+
+  </fieldset>
+
+  {% if not may_draft %}<p class="text-sm text-muted mt-6">Zprávu tu jen čtete. Připravuje a vydává ji {% if releasers %}{{ releasers|join:", " }}{% else %}laborant nebo metodik{% endif %}.</p>{% else %}
+  {% if forbidden %}<p class="card px-4 py-3 mt-6 text-sm ge-pozor" data-nepripustne>V textu je nepřípustný výrok: „{{ forbidden|join:"“, „" }}“. Dokud tam je, zprávu nejde vydat.</p>{% endif %}
+  {% if ask %}
+  <div class="card px-4 py-3 mt-6 ge-pozor" id="dotaz" role="alert" tabindex="-1" data-dotaz>
+    {% for q in ask %}<p class="text-sm">{{ q }}</p>{% endfor %}
+    <input type="hidden" name="presto" value="1">
+  </div>
+  {% endif %}
+
+  <div class="vys-akce">
+    {% if may_release %}
+    {% if upcoming %}<button class="btn btn-primary" formaction="{% url 'report_release' report.pk %}" name="dalsi" value="1" data-vydat>{% if ask %}Vydat přesto a další{% else %}Vydat a další{% endif %}</button>
+    <button class="link" formaction="{% url 'report_release' report.pk %}" name="dalsi" value="0" data-vydat-konec>{% if ask %}Vydat přesto a skončit{% else %}Vydat a skončit{% endif %}</button>
+    {% else %}<button class="btn btn-primary" formaction="{% url 'report_release' report.pk %}" name="dalsi" value="0" data-vydat>{% if ask %}Vydat přesto{% else %}Vydat zprávu{% endif %}</button>{% endif %}
+    <button class="link" name="akce" value="ulozit" data-ulozit>Jen uložit</button>
+    {% else %}
+    <button class="btn btn-primary" name="dalsi" value="{% if upcoming %}1{% else %}0{% endif %}" data-ulozit>{% if upcoming %}Uložit a další{% else %}Uložit{% endif %}</button>
+    {% endif %}
+  </div>
+  <p class="text-xs text-muted mt-2">{% if may_release %}{% if upcoming %}Čeká ještě {{ upcoming }}. {% endif %}Vydaná zpráva se už nemění, oprava se dělá novou verzí.{% else %}Vydat ji smí {% if releasers %}{{ releasers|join:", " }}{% else %}kolega s oprávněním vydávat{% endif %}.{% endif %}</p>
+
+  {% if not report.is_genetic %}
+  <details class="mt-4 text-sm" id="vic" data-vic>
+    <summary class="link cursor-pointer">Víc možností</summary>
+    <div class="mt-3 space-y-3">
+      {% if may_show_name %}<label class="flex items-start gap-2"><input type="hidden" name="jmeno_je" value="1"><input type="checkbox" name="show_name" value="1" class="mt-1"{% if report.show_name %} checked{% endif %}><span>Uvést ve zprávě jméno klienta <span class="block text-xs text-muted">jinak je v ní jen kód {{ subject.code }}</span></span></label>{% endif %}
+      <label class="flex items-start gap-2"><input type="checkbox" name="podrobna" value="1" class="mt-1"{% if detailed %} checked{% endif %}><span>Podrobná zpráva i pro klienta a trenéra <span class="block text-xs text-muted">všechny tabulky a grafy, 7 až 13 stran</span></span></label>
+      <p>{% if llm_enabled %}<span class="block mb-1">Text a doporučení od jazykového modelu:</span>
+        {% if model_choices|length > 1 %}<select name="model" class="input text-sm w-auto inline-block" aria-label="Jazykový model">{% for value, name in model_choices %}<option value="{{ value }}">{{ name }}</option>{% endfor %}</select>{% endif %}
+        <button class="btn btn-sm" formaction="{% url 'report_rewrite' report.pk %}">Napsat text znovu</button>
+        <button class="btn btn-sm" formaction="{% url 'report_suggest' report.pk %}" data-navrhnout>Navrhnout doporučení</button>{% endif %}
+        <button class="btn btn-sm" formaction="{% url 'report_rewrite' report.pk %}" name="sablona" value="1">Sestavit text z výsledků</button></p>
+      <p><a class="link" href="{% url 'report_compose' report.pk %}">Upravit části zprávy</a> <span class="text-muted">skrýt výsledek nebo nález, změnit pořadí, přidat graf</span></p>
+      {% if conclusion_form %}<details><summary class="cursor-pointer link">Závěr pro sport v podrobné zprávě{% if report.conclusion %} (upravený){% endif %}</summary>
+        <input type="hidden" name="zaver" value="1">
+        {% for key, label, text in conclusion_form %}<label class="block mt-2"><span class="text-xs text-2">{{ label }}</span><textarea name="zaver_{{ key }}" class="input text-sm mt-1" rows="3">{{ text }}</textarea></label>{% endfor %}
+        <label class="flex items-center gap-2 mt-2"><input type="checkbox" name="zaver_znovu" value="1"> Sestavit znovu z výsledků</label></details>{% endif %}
+      {% if history %}<details data-historie><summary class="cursor-pointer link">Dřívější znění textu ({{ history|length }})</summary>
+        {% for t in history %}<p class="text-xs text-muted mt-2">{{ t.model }} · {{ t.created_at|date:"j. n. Y H:i" }}</p><p class="text-2 whitespace-pre-line">{{ t.text }}</p>{% endfor %}</details>{% endif %}
+      {% if report.supersedes %}<p><button class="link ge-tlacitko-odkaz" formaction="{% url 'report_delete' report.pk %}" formnovalidate onclick="return confirm('Zahodit rozepsanou opravu? Vydaná zpráva platí dál.')" data-zahodit>Zahodit rozepsanou opravu</button></p>
+      {% elif session %}<p><button class="link ge-tlacitko-odkaz" formaction="{% url 'report_postpone' session.pk %}" formnovalidate onclick="return confirm('K tomuto měření zprávu nedělat? Rozepsaný text se smaže, měření zůstane.')" data-odlozit>K tomuto měření zprávu nedělat</button></p>
+      {% else %}<p><button class="link ge-tlacitko-odkaz" formaction="{% url 'report_delete' report.pk %}" formnovalidate onclick="return confirm('Smazat rozepsanou zprávu? Měření zůstanou.')">Smazat rozepsanou zprávu</button></p>{% endif %}
+    </div>
+  </details>
+  {% else %}
+  <details class="mt-4 text-sm" id="vic"><summary class="link cursor-pointer">Víc možností</summary>
+    <div class="mt-3 space-y-3">
+      {% if may_show_name %}<label class="flex items-start gap-2"><input type="hidden" name="jmeno_je" value="1"><input type="checkbox" name="show_name" value="1" class="mt-1"{% if report.show_name %} checked{% endif %}><span>Uvést ve zprávě jméno klienta</span></label>{% endif %}
+      {% if not brief and llm_enabled %}<p><button class="btn btn-sm" formaction="{% url 'report_rewrite' report.pk %}">Napsat text znovu jazykovým modelem</button></p>{% endif %}
+      {% if history %}<details data-historie><summary class="cursor-pointer link">Dřívější znění textu ({{ history|length }})</summary>
+        {% for t in history %}<p class="text-xs text-muted mt-2">{{ t.model }} · {{ t.created_at|date:"j. n. Y H:i" }}</p><p class="text-2 whitespace-pre-line">{{ t.text }}</p>{% endfor %}</details>{% endif %}
+      <p><button class="link ge-tlacitko-odkaz" formaction="{% url 'report_delete' report.pk %}" formnovalidate onclick="return confirm('Smazat rozepsanou zprávu? Výsledek vyšetření zůstane.')">Smazat rozepsanou zprávu</button></p>
+    </div></details>
+  {% endif %}
+  {% endif %}
+</form>
+
+<aside class="zp-nahled" data-nahled data-adresa="{% url 'report_preview' report.pk %}">
+  <div class="card">
+    <div class="zp-nahled-lista">
+      {% if report.is_genetic %}<span class="text-xs text-muted">Takhle zprávu dostane {% if brief %}klient{% else %}lékař{% endif %}</span>
+      {% else %}<span class="text-xs text-muted">Takhle zprávu dostane</span>
+      {% for r in reader_options %}<button type="button" class="zp-ctenar{% if r.value == preview_reader %} je-ted{% endif %}" data-ctenar="{{ r.value }}" aria-pressed="{% if r.value == preview_reader %}true{% else %}false{% endif %}">{% if r.value == "sportovec" %}klient{% elif r.value == "trener" %}trenér{% else %}lékař{% endif %}</button>{% endfor %}{% endif %}
+      <a class="link text-xs ml-auto" data-tisk target="_blank" href="{% url 'report_preview' report.pk %}?okno=1{% if not report.is_genetic %}&amp;pro={{ preview_reader }}{% endif %}">Otevřít k tisku</a>
+    </div>
+    {% if may_open %}<iframe title="Náhled zprávy" data-ramec src="{% url 'report_preview' report.pk %}?ramec=1{% if not report.is_genetic %}&amp;pro={{ preview_reader }}{% if preview_reader != 'lekar' %}&amp;zive=1{% endif %}{% endif %}"></iframe>
+    {% else %}<p class="p-4 text-sm text-muted">Ve zprávě je jméno klienta. Náhled uvidí jen ten, kdo jména vidět smí.</p>{% endif %}
+  </div>
+</aside>
+</div>
+{% endblock %}

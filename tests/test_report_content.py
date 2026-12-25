@@ -13,6 +13,7 @@ from apps.measurements.models import Measurement, ProtocolRun, Side, TestSession
 from apps.reports import narrative, results, services, svg
 from apps.rules.models import Rule, Severity
 from apps.subjects.models import Sex, Subject
+from tests.zpravy import podrobna
 
 
 @pytest.fixture
@@ -83,8 +84,10 @@ def test_zprava_obsahuje_vysledky_grafy_a_asymetrii(lab):
     mereni(lab, date(2026, 1, 10), [38.0])
     session = mereni(lab, date(2026, 3, 1), [41.0], stisk=(40.0, 30.0))
     report = services.build_draft(session, user=lab["user"])
-    html = services.render_html(report)
+    short = services.render_html(report)
+    assert "Co jsme naměřili" in short and "41,0" in short and "Výsledky testů" not in short
 
+    html = services.render_html(podrobna(report))
     assert "2. Výsledky testů" in html
     assert "Výskok z podřepu" in html
     assert "41,0" in html
@@ -95,7 +98,8 @@ def test_zprava_obsahuje_vysledky_grafy_a_asymetrii(lab):
 
 def test_prvni_mereni_nema_graf_vyvoje(lab):
     session = mereni(lab, date(2026, 3, 1), [41.0])
-    context = services.report_context(services.build_draft(session, user=lab["user"]))
+    report = podrobna(services.build_draft(session, user=lab["user"]))
+    context = services.report_context(report)
     assert context["trends"] == []
     assert "zatím není starší měření" in services.render_html(context["report"])
 
@@ -116,9 +120,11 @@ def test_sablona_shrne_klicove_vysledky(lab):
     session = mereni(lab, date(2026, 3, 1), [41.0])
     report = services.build_draft(session, user=lab["user"])
 
-    assert "přesahují chybu měření" in report.summary
-    assert "Výška výskoku: 41 cm; minule 38 cm, změna +3 cm – zlepšení" in report.summary
-    assert narrative.verify_numbers(report.summary, []) != []   # bez faktů by neprošla
+    assert report.summary == ("Zlepšení proti minulému měření: výška výskoku +3 cm.\n"
+                              "Nové osobní maximum: výška výskoku.")
+    # čísla v textu se kontrolují proti faktům – cizí by neprošlo
+    assert narrative.verify_numbers(report.summary, [], narrative.report_facts(report)[1]) == []
+    assert narrative.verify_numbers("Výskok +9,9 cm.", [], narrative.report_facts(report)[1])
     assert report.llm_model == "šablona"
 
 
@@ -131,7 +137,11 @@ def test_doporuceni_ma_vlastni_cast(lab):
         recommendation_template="Zařadit plyometrický trénink.",
     )
     report = services.build_draft(session, user=lab["user"])
-    html = services.render_html(report)
+    short = services.render_html(report)
+    # krátká zpráva: Co s tím hned za tím hlavním; nález řekl už text, u doporučení se neopakuje
+    assert short.index("To hlavní") < short.index("Co s tím") < short.index("Co jsme naměřili")
+    assert short.count("Výška výskoku 30,0 cm je pod 35,0 cm.") == 1
+    html = services.render_html(podrobna(report))
 
     # kapitola Postava a stranové rozdíly tu nemá co ukázat → ve zprávě není a čísla navazují
     assert "5. Doporučení" in html and "4. Nálezy" in html
@@ -149,8 +159,12 @@ def test_doporuceni_ma_vlastni_cast(lab):
 def test_komentar_diagnostika_je_v_doporucenich(lab):
     session = mereni(lab, date(2026, 3, 1), [41.0])
     report = services.build_draft(session, user=lab["user"])
-    report.custom_note = "Pokračovat v současném tréninku."
-    html = services.render_html(report)
+    report.custom_note = "Pokračovat v současném tréninku.\n• Příště přidat stisk."
+    # krátká zpráva: každý řádek je jedno doporučení, bez odrážky navíc
+    short = services.render_html(report)
+    assert short.index("Co s tím") < short.index("Pokračovat v současném tréninku.")
+    assert "Příště přidat stisk.</li>" in short and "• Příště" not in short
+    html = services.render_html(podrobna(report))
     assert html.index("5. Doporučení") < html.index("Pokračovat v současném tréninku.")
 
 
@@ -210,5 +224,16 @@ def test_sablona_nevypisuje_zmeny_v_pasmu_chyby(lab):
     mereni(lab, date(2026, 1, 10), [38.0])
     session = mereni(lab, date(2026, 3, 1), [38.5])
     report = services.build_draft(session, user=lab["user"])
-    assert "(výška výskoku) je změna v pásmu chyby měření" in report.summary
-    assert "38,5" not in report.summary
+    # nejvyšší hodnota, ale rozdíl je v chybě měření: maximum text neslaví
+    assert report.summary == "Klíčové výsledky zůstaly na úrovni minulého měření."
+
+
+def test_osobni_maximum_v_chybe_mereni_se_neohlasi():
+    """Text nesmí tvrdit víc než karta výsledku: rekord o míň, než je chyba měření, není zpráva."""
+    row = {"metrika": "Výška výskoku", "upresneni": "", "hodnota": "33 cm",
+           "jednotka": "cm", "zmena": 1.0,
+           "zmena_posouzeni": "v pásmu chyby měření", "osobni_maximum": {"stav": "nové osobní maximum"}}
+    text = " ".join(narrative.changes([row]))
+    assert "maximum" not in text and "na úrovni minulého měření" in text
+    text = " ".join(narrative.changes([{**row, "zmena_posouzeni": "zlepšení přesahující chybu měření"}]))
+    assert "Nové osobní maximum: výška výskoku." in text

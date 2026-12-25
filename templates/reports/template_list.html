@@ -1,38 +1,36 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Šablony zpráv – FTVS{% endblock %}
+{% block title %}Jak zpráva vypadá – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="sablony" %}
-<div class="mb-5">
-  <div class="eyebrow">Metodika testování</div>
-  <h1 class="text-2xl font-semibold">Šablony zpráv</h1>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Šablona určuje, z jakých bloků a v jakém pořadí vznikne koncept zprávy – pro produkt, pro sport nebo zaměření a pro čtenáře. Platí ta nejkonkrétnější: šablona produktu, který se v den měřil (u víc produktů první v pořadí, který šablonu má), jinak šablona sportu, jinak obecná, jinak výchozí skladba. Zpráva vždy začíná tím, co klient absolvoval a co dostává; víc produktů v jednom dni = jedna společná zpráva s kapitolou výsledků za každý produkt. U konkrétní zprávy metodik skladbu ještě upraví. Změna šablony už vzniklé ani vydané zprávy nemění.</p>
-</div>
+{% if vnejsi_vchod %}{% include "catalog/_tabs.html" with tab="sablony" %}{% else %}{% include "reports/_tabs.html" with tab="podoba" %}{% endif %}
+<h1 class="text-2xl font-semibold">Jak zpráva vypadá</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Klient a trenér dostanou krátkou zprávu, lékař podrobnou. Co tu změníte, platí pro všechny nové zprávy.</p>
 
-{% for section in sections %}
-  <div class="card overflow-x-auto mb-4">
-    <div class="px-4 pt-4 pb-2"><h2 class="card-title">{{ section.label }}</h2></div>
-    <table class="table text-sm">
-      <thead><tr><th style="width: 26%">Produkt, sport nebo zaměření</th>{% for a, label in section.audiences %}<th>{{ label }}</th>{% endfor %}</tr></thead>
-      <tbody>
-        {% for row in section.rows %}
-          <tr>
-            <td class="font-medium"{% if row.product %} data-sablona-produktu="{{ row.product.code }}"{% endif %}>{% if row.product %}{{ row.product.name }}<span class="block text-xs text-muted font-normal">{% if row.product.parent_id %}modul k produktu {{ row.product.parent.name }}{% else %}produkt{% endif %}</span>{% elif row.sport %}{{ row.sport.name }}{% else %}Všechny sporty<span class="block text-xs text-muted font-normal">obecná šablona</span>{% endif %}</td>
-            {% for c in row.cells %}
-              <td>
-                {% if c.template %}
-                  <a class="link" href="{% url 'report_template_edit' section.kind c.audience row.key %}">vlastní šablona</a>
-                  <span class="block text-xs text-muted">{% if c.template.changed_by_name %}{{ c.template.changed_by_name }} · {% endif %}{{ c.template.updated_at|date:"j. n. Y" }}</span>
-                {% else %}
-                  <a class="{% if row.editable %}link{% else %}text-muted{% endif %}" href="{% url 'report_template_edit' section.kind c.audience row.key %}">{% if row.product %}podle sportu nebo obecné{% elif row.sport %}podle obecné{% else %}výchozí skladba{% endif %}</a>
-                {% endif %}
-              </td>
-            {% endfor %}
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+{% for section in general %}
+<section class="card px-5 py-1 mb-4" data-druh="{{ section.kind }}">
+  <h2 class="card-title pt-4">{{ section.label }}</h2>
+  <ul class="pr-seznam">
+    {% for c in section.cells %}
+    <li><div class="min-w-0 pr-radek-text"><p class="font-medium">{{ c.label }}</p><p class="text-xs text-muted">{% if c.template %}vlastní podoba{% if c.template.changed_by_name %}, upravil {{ c.template.changed_by_name }}{% endif %} {{ c.template.updated_at|date:"j. n. Y" }}{% else %}{{ c.default }}{% endif %}</p></div>
+      <a class="btn btn-sm" href="{% url 'report_template_edit' section.kind c.audience 'vse' %}" aria-label="{% if section.editable %}Upravit{% else %}Zobrazit{% endif %}: {{ section.label }}, {{ c.label }}">{% if section.editable %}Upravit{% else %}Zobrazit{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</section>
 {% endfor %}
-<p class="text-xs text-muted">Šablonu produktu upravuje metodik produktu (nastavení testů), šablonu sportu metodik toho sportu (nastavení sportů), obecnou správce nebo účet se všemi sporty; ostatní šablony jen čtou. Nálezy a doporučení z pravidel šablona skrýt nesmí – to jde jen u konkrétní zprávy s důvodem.</p>
+
+<section class="card p-5" id="zvlast">
+  <h2 class="card-title">Zvlášť pro sport nebo produkt</h2>
+  <p class="text-sm text-2 mt-1">Jen když má mít některý sport nebo produkt zprávu jinou než ostatní.</p>
+  {% if own %}<ul class="pr-seznam mt-2">
+    {% for t in own %}<li><div class="min-w-0 pr-radek-text"><p class="font-medium">{% if t.product %}Produkt {{ t.product.name }}{% else %}{{ t.sport.name }}{% endif %}</p><p class="text-xs text-muted">{{ t.kind_label }}, {{ t.get_audience_display|lower }}{% if t.changed_by_name %} · upravil {{ t.changed_by_name }}{% endif %}</p></div>
+      <a class="btn btn-sm" href="{% url 'report_template_edit' t.kind t.audience t.key %}">{% if t.editable %}Upravit{% else %}Zobrazit{% endif %}</a></li>{% endfor %}
+  </ul>{% endif %}
+  {% if choices %}
+  <form method="get" action="{% url 'report_template_new' %}" class="flex flex-wrap items-end gap-3 mt-3" data-nova-podoba>
+    <label class="block"><span class="block text-xs text-2">Pro co</span><select name="co" class="input mt-1 w-auto" required><option value="">vyberte</option>{% for value, label in choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label class="block"><span class="block text-xs text-2">Pro koho</span><select name="pro" class="input mt-1 w-auto">{% for value, label in audiences %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <label class="block"><span class="block text-xs text-2">Která zpráva</span><select name="druh" class="input mt-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+    <button class="btn">Nastavit</button>
+  </form>{% endif %}
+</section>
 {% endblock %}

@@ -323,57 +323,17 @@ def today(request):
             row["zprava"] = reports.get(row["session"].pk) if row["session"] else None
 
     from apps.core import access
+    from apps.reports import waiting
 
     done = sum(r["hotovo"] for r in rows)
     return render(request, "measurements/today.html", {
         **choice, "rows": rows, "day": day, "hotovo": done,
         "celkem": len(rows) * len(protocols),
-        "bez_zpravy": [r for r in rows if r["kompletni"] and r["zprava"] is None],
+        # kolik klientů skupiny z tohoto dne na zprávu čeká (Zprávy → K vydání, jen tahle skupina)
+        "zpravy_cekaji": waiting.sessions(request.user, day=day, group=choice["group"]).count(),
         "may_draft": access.can(request.user, "reports_draft"),
         "may_measure": access.can(request.user, "measure"),
     })
-
-
-@login_required
-def today_drafts(request):
-    """Koncepty zpráv pro všechny hotové testovací dny skupiny v jednom dni."""
-    from datetime import date as date_cls
-
-    from apps.reports import auto
-    from apps.reports.models import Audience
-
-    choice = _team_choice(request, request.POST)
-    try:
-        day = date_cls.fromisoformat(request.POST.get("datum") or "")
-    except ValueError:
-        day = timezone.localdate()
-    back = f"{reverse('today')}?datum={day.isoformat()}&{choice['query']}"
-    if request.method != "POST" or not choice["subjects"]:
-        return redirect(back)
-    audience = request.POST.get("pro") or None
-    if audience not in Audience.values:
-        audience = None   # podle sdílení, jako u konceptu, který vzniká sám
-    sessions = list(TestSession.objects.for_user(request.user)
-                    .filter(date=day, subject__in=choice["subjects"])
-                    .select_related("subject"))
-    result = auto.drafts_for(sessions, user=request.user, audience=audience)
-    record(request, AuditLog.Action.CREATE, choice["battery"] or choice["sport"],
-           skupina=choice["group_label"], datum=day.isoformat(), koncepty=result["vytvoreno"])
-    from apps.reports.narrative import plural
-
-    n = result["vytvoreno"]
-    parts = [f"{plural(n, 'Vznikl', 'Vznikly', 'Vzniklo')} {n} "
-             f"{plural(n, 'koncept zprávy', 'koncepty zpráv', 'konceptů zpráv')} ke kontrole."]
-    if n := result["uz_ma"]:
-        parts.append(f"{n} {plural(n, 'den už zprávu má', 'dny už zprávu mají', 'dnů už zprávu má')}.")
-    if n := result["nekompletni"]:
-        parts.append(f"{n} {plural(n, 'den ještě nemá', 'dny ještě nemají', 'dnů ještě nemá')} "
-                     "všechny testy vyplněné.")
-    if result["chyby"]:
-        parts.append("Koncept nevznikl u: " + ", ".join(result["chyby"]) + " – otevřete den "
-                     "a zkuste to ručně.")
-    (messages.success if result["vytvoreno"] else messages.info)(request, " ".join(parts))
-    return redirect(back)
 
 
 @login_required
@@ -567,6 +527,9 @@ def session_detail(request, pk):
         "followup": previous,
         "followup_statuses": followup.RecommendationReview.Status.choices,
         "reports": reports,
+        # co udělá tlačítko zprávy nahoře: připravit, pokračovat, nebo otevřít vydanou
+        "report_state": ("koncept" if any(r.is_editable for r in reports) else "vydana"
+                         if any(r.status == r.Status.RELEASED for r in reports) else ""),
         "steps": steps, "next_step": next_step(steps),
         "add_form": AddProtocolForm(organization=session.organization),
         # produkty dne (Co budete měřit) a ty, které jde ještě přidat
@@ -922,8 +885,8 @@ def _run_entry(request, pk, *, device: bool):
             from apps.reports import services as report_services
 
             if drafts := report_services.data_changed(run.session):
-                message += (" Nálezy " + ", ".join(d.report_number for d in drafts)
-                            + " se přepočítaly podle nových hodnot – zkontrolujte souhrn.")
+                message += (" Zpráva " + ", ".join(d.report_number for d in drafts)
+                            + " se přepočítala podle nových hodnot, zkontrolujte její text.")
         if result.changes:
             message += (f" Opraveno {len(result.changes)} "
                         + plural_cz(len(result.changes), "údaj", "údaje", "údajů")
@@ -935,8 +898,7 @@ def _run_entry(request, pk, *, device: bool):
             if draft is not None:
                 record(request, AuditLog.Action.CREATE, draft,
                        subject_code=run.session.subject.code, automaticky=True)
-                message += (f" Koncept zprávy {draft.report_number} je připravený ke kontrole "
-                            "(Zprávy).")
+                message += " Zpráva je připravená ke kontrole (Zprávy → K vydání)."
         if deleted:
             message += f" Smazáno {deleted} vymazaných hodnot."
         if invalid:

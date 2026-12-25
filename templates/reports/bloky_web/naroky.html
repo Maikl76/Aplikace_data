@@ -1,6 +1,6 @@
 {% comment %} Živá verze: závěr pro sport jako karty, tabulka schopností sbalená pod odkazem. {% endcomment %}
 <section class="zz-blok zz-naroky">
-  <h2>{{ b.cislo }}. Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
+  <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Co to znamená pro {% if b.data.is_sport %}váš sport{% else %}vaše zaměření{% endif %} ({{ b.data.sport }})</h2>
   {% with p=b.data %}
     {% if p.empty %}
       {% if p.empty_note %}<p>{{ p.empty_note }}</p>{% endif %}

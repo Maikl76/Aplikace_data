@@ -18,6 +18,8 @@ from django.utils.safestring import mark_safe
 
 from apps.analytics.charts import PALETTE, STATUS_WARNING, _trend_subtitle, _y_range, cz
 
+SPARK = "#2a78d6"                # minigraf v kartě výsledku (tisk)
+
 C = PALETTE["light"]
 FONT = 'system-ui, -apple-system, &quot;Segoe UI&quot;, sans-serif'
 
@@ -524,6 +526,24 @@ def scatter_svg(metric_x, metric_y, pairs) -> str:
             parts.append(_text(px(a) + 9, py(b) - 7, f"{day.day}. {day.month}. {day.year}",
                                size=10, color=C["text_secondary"]))
     return _svg(width, height, parts, label=f"{metric_x.name} a {metric_y.name}")
+
+
+def spark_svg(values: list[float], *, width: int = 110, height: int = 30) -> str:
+    """Minigraf vývoje do karty klíčového výsledku v tisku (barvy přímo ve SVG kvůli PDF)."""
+    if len(values) < 2:
+        return ""
+    low, high, pad = min(values), max(values), 5
+    span = (high - low) or abs(high) or 1
+    points = [(pad + i * (width - 2 * pad) / (len(values) - 1),
+               height - pad - (v - low) / span * (height - 2 * pad)) for i, v in enumerate(values)]
+    path = " ".join(f"{'M' if i == 0 else 'L'}{x:.1f},{y:.1f}" for i, (x, y) in enumerate(points))
+    x, y = points[-1]
+    return mark_safe(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}" aria-hidden="true">'
+        f'<path d="{path}" fill="none" stroke="{SPARK}" stroke-width="1.8" '
+        f'stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="{SPARK}"/></svg>')
 
 
 def noise_svg(delta: float, mdc: float, *, verdict_kind: str, unit: str = "",

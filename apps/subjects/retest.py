@@ -50,7 +50,7 @@ def weeks_text(weeks: int) -> str:
 class Plan:
     subject: Subject
     weeks: int | None = None        # interval, který platí
-    source: str = ""                # „klient“ (vlastní) nebo „baterie“
+    source: str = ""                # „sportovec“ (vlastní interval klienta) nebo „baterie“
     last_date: date | None = None   # poslední měření s hodnotami
     due: date | None = None         # termín dalšího měření
     explicit: bool = False          # termín je zapsané datum, ne interval

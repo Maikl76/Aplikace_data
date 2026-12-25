@@ -1,7 +1,7 @@
 {% load charts %}
 {# Vývoj v čase: srovnání jako karty a interaktivní grafy (stejné jako na kartě klienta). #}
 <section class="zz-blok zz-vyvoj">
-  <h2>{{ b.cislo }}. Vývoj v čase</h2>
+  <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Vývoj v čase</h2>
   {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
   {% if long_term and b.volby.tabulka %}
     <div class="zz-karty">

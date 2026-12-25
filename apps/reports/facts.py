@@ -19,10 +19,11 @@ from .results import change_verdict
 
 MAX_METRICS = 20
 MAX_ASYMMETRIES = 5
+# text To hlavní je jeden pro všechny (apps.reports.readers)
+READERS = "klient, jeho trenér i lékař (jeden text pro všechny)"
 
 
-def build(session, findings, citations, *, audience=None, composition=None,
-          adjustments=None) -> dict:
+def build(session, findings, citations, *, composition=None, adjustments=None) -> dict:
     """
     Fakta pro model a pro kontrolu čísel. S ``composition`` (skladba zprávy) jen
     z bloků, které ve zprávě jsou – o skryté části model nic nedostane, a proto
@@ -30,7 +31,6 @@ def build(session, findings, citations, *, audience=None, composition=None,
     bez skrytých nálezů, doporučení a ukazatelů a s přeformulovaným zněním.
     """
     from . import adjust, blocks, souvislosti
-    from .models import Audience
 
     findings = adjust.apply_findings(findings, adjustments)
     # souvislosti mezi metodikami mají vlastní kapitolu i vlastní fakta (bez genotypu)
@@ -38,7 +38,7 @@ def build(session, findings, citations, *, audience=None, composition=None,
 
     subject = session.subject
     facts = {
-        "ctenar": Audience(audience or Audience.COACH).label.lower(),
+        "ctenar": READERS,
         "kontext": _context(session),
         "klient": {
             "kod": subject.code,
@@ -90,10 +90,8 @@ def build(session, findings, citations, *, audience=None, composition=None,
     from . import sport_profile
 
     if profile := sport_profile.build(session, hidden=adjust.hidden_metrics(adjustments)):
-        from . import prompts
-
-        facts["profil_sportu"] = sport_profile.facts(profile,
-                                                     sources=prompts.cites_sources(audience))
+        # odkud je cílové pásmo, má podrobná zpráva pro lékaře u ukazatele – text bez zdrojů
+        facts["profil_sportu"] = sport_profile.facts(profile, sources=False)
     return adjust.filter_facts(blocks.filter_facts(facts, composition, session), adjustments)
 
 

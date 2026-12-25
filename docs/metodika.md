@@ -7,7 +7,7 @@ místa a na každé stránce jedno hlavní tlačítko, které vede dál.
 |---|---|
 | **Produkty** (`/sporty/produkty/`) | co laboratoř klientovi nabízí; tady se nastaví všechno, co zpráva potřebuje |
 | **Články** (`/clanky/`) | nahrát studii a vybrat, co z ní zprávy použijí (`docs/clanky.md`) |
-| **Další nastavení** (`/nastaveni/metodika/`) | testy, dotazníky, šablony zpráv, sporty, všechny hodnoty na jednom místě i s historií; pro běžnou přípravu produktu tam není potřeba chodit |
+| **Další nastavení** (`/nastaveni/metodika/`) | testy, dotazníky, jak zpráva vypadá, sporty, všechny hodnoty na jednom místě i s historií; pro běžnou přípravu produktu tam není potřeba chodit |
 
 Sport je jen **upřesnění**: odpovědi platí pro všechny klienty a jen tam, kde má mít sport jinou
 hodnotu (norma pro tenis), se zapíše zvlášť v Dalším nastavení.
@@ -24,7 +24,7 @@ Tlačítko u produktu (*Začít*, *Pokračovat*, *Otevřít*) vede přesně tam,
    uložení se aplikace vrátí k produktu.
 3. **Co zpráva řekne** – u každého hlavního výsledku čtyři otázky.
 
-Kdo za produkt odpovídá, volitelný modul, šablona zprávy, pořadí a smazání jsou sbalené v *Dalších
+Kdo za produkt odpovídá, volitelný modul, vzhled zprávy, pořadí a smazání jsou sbalené v *Dalších
 možnostech produktu* (`docs/produkty.md`).
 
 ## Čtyři otázky u výsledku

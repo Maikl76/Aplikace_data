@@ -1,0 +1,6 @@
+{# To hlavní – krátký text ze stránky zprávy (Co je hlavní?); řádek = věta. Jeden pro všechny čtenáře. #}
+{% load bloky %}
+<div class="kr-hlavni" data-hlavni>
+  <h2>To hlavní</h2>
+  <div data-text-hlavni="radky">{% for r in report.summary|radky %}<p>{{ r }}</p>{% endfor %}</div>
+</div>

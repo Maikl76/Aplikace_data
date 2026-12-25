@@ -32,6 +32,7 @@ from apps.reports import blocks, facts, prompts, services, web
 from apps.reports.models import Audience, ReportTemplate
 from apps.subjects.models import Sex, Sport, Subject
 from tests.test_zpravy_sablony import _post
+from tests.zpravy import podrobna
 
 CHAPTERS = re.compile(r"data-kapitola-produktu>([^<]+)<")
 
@@ -120,7 +121,7 @@ def test_zprava_zacina_tim_co_klient_absolvoval_a_co_dostava(lab):
     assert "Zátěžový test" in part and "Stupňovaný test na běhátku do vyčerpání." in part
     assert "Dostáváte:" in part and "Tréninkové zóny podle prahů." in part
     # hned za hlavičkou, před souhrnem; s jedním produktem výsledky bez kapitol
-    assert html.index("data-produkty-zpravy") < html.index("Souhrn</h2>")
+    assert html.index("data-produkty-zpravy") < html.index("To hlavní</h2>")
     assert "data-kapitola-produktu" not in html
     # pro trenéra a lékaře ve třetí osobě a „Výstup“
     coach = _products_part(services.render_html(_draft(lab, session, Audience.COACH)))
@@ -132,7 +133,7 @@ def test_den_bez_produktu_zpravu_nemeni(lab):
     report = _draft(lab, _session(lab, ["beh", "cmj"]))
     html = services.render_html(report)
     assert "data-produkty-zpravy" not in html and "data-kapitola-produktu" not in html
-    assert report.composition_source == "výchozí skladba"
+    assert report.composition_source == "výchozí podoba"
     # ve skladbě zprávy část je (vypnout ani odebrat nejde) a říká, proč ve zprávě chybí
     page = _client(lab["admin"]).get(reverse("report_compose", args=[report.pk]))
     page = page.content.decode()
@@ -150,10 +151,12 @@ def test_vic_produktu_jedna_zprava_s_kapitolou_za_produkt(lab):
     assert "volitelný modul k produktu Zátěžový test" in part
     chapters = CHAPTERS.findall(html)
     assert chapters == ["Zátěžový test", "Laktátové prahy", "Diagnostika síly", "Další testy"]
-    results = html.split("Výsledky testů</h2>")[1]
+    detailed = services.render_html(podrobna(report))
+    assert CHAPTERS.findall(detailed) == chapters
+    results = detailed.split("Výsledky testů</h2>")[1]
     assert (results.index("Spiroergometrie na běhátku") < results.index("Laktátová křivka")
             < results.index("Výskok s protipohybem") < results.index("Stisk ruky"))
-    # živá verze v portálu: stejné kapitoly u karet i v tabulce pod nimi, část o produktech
+    # živá verze v portálu (podrobná): stejné kapitoly u karet i v tabulce pod nimi, produkty
     live = web.render(report, services.report_context(report))
     assert CHAPTERS.findall(live) == chapters + chapters
     assert "Laktátové prahy" in _products_part(live)
@@ -169,16 +172,16 @@ def test_sablona_produktu_ma_prednost_pred_sportem(lab):
                                   composition=_after_products("vyvoj"))
     # den s produktem, který má šablonu → šablona produktu
     report = _draft(lab, _session(lab, ["cmj"], ["sila"]))
-    assert report.composition_source == "šablona produkt Diagnostika síly – pro klienta"
+    assert report.composition_source == "podoba produkt Diagnostika síly – pro klienta"
     assert [e["blok"] for e in report.composition][:3] == ["hlavicka", "produkty", "vyvoj"]
     # víc produktů: první v pořadí, který šablonu má (zátěžový test ji nemá)
     both = _draft(lab, _session(lab, ["beh", "cmj"], ["zatez", "sila"], day=date(2026, 3, 2)))
-    assert both.composition_source == "šablona produkt Diagnostika síly – pro klienta"
+    assert both.composition_source == "podoba produkt Diagnostika síly – pro klienta"
     # produkt bez šablony → šablona sportu; jiný čtenář → výchozí skladba
     plain = _draft(lab, _session(lab, ["beh"], ["zatez"], day=date(2026, 3, 3)))
-    assert plain.composition_source == "šablona Florbal – pro klienta"
-    assert _draft(lab, plain.session, Audience.COACH).composition_source == "výchozí skladba"
-    # „Vrátit skladbu ze šablony“ u zprávy počítá s produkty dne
+    assert plain.composition_source == "podoba Florbal – pro klienta"
+    assert _draft(lab, plain.session, Audience.COACH).composition_source == "výchozí podoba"
+    # „Vrátit původní“ u zprávy počítá s produkty dne
     client = _client(lab["admin"])
     compose = reverse("report_compose", args=[report.pk])
     changed = [dict(e) for e in report.composition]
@@ -186,7 +189,7 @@ def test_sablona_produktu_ma_prednost_pred_sportem(lab):
     client.post(compose, _post(changed))
     client.post(compose, {"akce": "vychozi"})
     report.refresh_from_db()
-    assert report.composition_source == "šablona produkt Diagnostika síly – pro klienta"
+    assert report.composition_source == "podoba produkt Diagnostika síly – pro klienta"
     assert next(e for e in report.composition if e["blok"] == "postava")["zap"]
 
 
@@ -194,10 +197,12 @@ def test_sablonu_produktu_upravi_jeho_metodik_nebo_spravce(lab):
     url = reverse("report_template_edit", args=[blocks.TESTING, Audience.ATHLETE, "p-sila"])
     composition = _after_products("postava")
     admin = _client(lab["admin"])
-    # přehled šablon má řádek za každý produkt s testy
+    # vlastní podoba jde založit pro každý produkt s testy; výběr otevře její úpravu
     page = admin.get(reverse("report_templates")).content.decode()
-    assert 'data-sablona-produktu="sila"' in page and 'data-sablona-produktu="zatez"' in page
-    assert url in page
+    assert 'value="p-sila"' in page and 'value="p-zatez"' in page
+    chosen = admin.get(reverse("report_template_new"), {
+        "co": "p-sila", "pro": Audience.ATHLETE, "druh": blocks.TESTING})
+    assert chosen.url == url
     assert "Produkt Diagnostika síly – pro klienta" in admin.get(url).content.decode()
     # metodik jiného produktu, metodik sportu bez nastavení testů ani laborant neuloží
     other = _user(lab, "metodik_zatez", Role.METHODOLOGIST, all_families=False,
@@ -205,7 +210,7 @@ def test_sablonu_produktu_upravi_jeho_metodik_nebo_spravce(lab):
     sport_only = _user(lab, "metodik_sportu", Role.METHODOLOGIST, settings_tests=False)
     for user in (other, sport_only, _user(lab, "laborant", Role.LAB)):
         assert _client(user).post(url, _post(composition)).status_code == 403
-    assert "Vy ji jen čtete" in _client(other).get(url).content.decode()
+    assert "Vy tu jen čtete" in _client(other).get(url).content.decode()
     assert not ReportTemplate.objects.exists()
     # metodik produktu ano – šablona patří produktu, ne sportu
     owner = _user(lab, "metodik_sila", Role.METHODOLOGIST, all_families=False,
@@ -214,8 +219,9 @@ def test_sablonu_produktu_upravi_jeho_metodik_nebo_spravce(lab):
     template = ReportTemplate.objects.get()
     assert template.product == lab["sila"] and template.sport is None
     assert [e["blok"] for e in template.composition][:3] == ["hlavicka", "produkty", "postava"]
-    assert "vlastní šablona" in admin.get(reverse("report_templates")).content.decode()
-    # obecná šablona je vedle šablony produktu zvlášť
+    own = admin.get(reverse("report_templates")).content.decode().split('id="zvlast"')[1]
+    assert "Produkt Diagnostika síly" in own and url in own
+    # podoba pro všechny je vedle podoby produktu zvlášť
     general = reverse("report_template_edit", args=[blocks.TESTING, Audience.ATHLETE, "vse"])
     admin.post(general, _post(blocks.default_composition()))
     assert ReportTemplate.objects.filter(product__isnull=True, sport__isnull=True).count() == 1
@@ -235,7 +241,7 @@ def test_nahled_sablony_produktu_na_dni_s_produktem(lab):
     assert admin.get(preview).status_code == 404          # zatím žádný den se zátěžovým testem
     _session(lab, ["beh"], ["zatez"], day=date(2026, 2, 1))
     html = admin.get(preview).content.decode()
-    assert "NÁHLED ŠABLONY" in html and "Tréninkové zóny podle prahů." in html
+    assert "UKÁZKA" in html and "Tréninkové zóny podle prahů." in html
 
 
 def test_sablony_produktu_se_prenaseji_s_nastavenim(lab):
@@ -247,11 +253,11 @@ def test_sablony_produktu_se_prenaseji_s_nastavenim(lab):
     assert item["produkt"] == "sila" and not item["sport"]
     saved = ReportTemplate.objects.get().composition
     ReportTemplate.objects.all().delete()
-    assert transfer.import_catalog(data)["šablony zpráv"]["nove"] == 1
+    assert transfer.import_catalog(data)["podoby zpráv"]["nove"] == 1
     template = ReportTemplate.objects.get()
     assert (template.product, template.composition, template.note) == (lab["sila"], saved,
                                                                         "Síla")
-    assert transfer.import_catalog(data)["šablony zpráv"]["beze_zmeny"] == 1
+    assert transfer.import_catalog(data)["podoby zpráv"]["beze_zmeny"] == 1
     # produkt, který v databázi není (ani v souboru), šablonu nepřenese
     ReportTemplate.objects.all().delete()
     item["produkt"] = "neexistuje"
@@ -273,10 +279,10 @@ def test_vydana_zprava_si_texty_produktu_pamatuje(lab):
 
 def test_fakta_a_pokyny_pro_model_maji_produkty_jen_u_dne_s_produkty(lab):
     session = _session(lab, ["beh", "krivka"], ["zatez", "laktat"])
-    data = facts.build(session, [], [], audience=Audience.ATHLETE)
+    data = facts.build(session, [], [])
     assert [p["nazev"] for p in data["produkty"]] == ["Zátěžový test", "Laktátové prahy"]
     assert data["produkty"][0]["co_dostane"] == "Tréninkové zóny podle prahů."
-    assert "Pole produkty" in prompts.system_prompt(session, Audience.ATHLETE)
+    assert "Pole produkty" in prompts.system_prompt(session)
     plain = _session(lab, ["beh"], day=date(2026, 3, 2))
-    assert "produkty" not in facts.build(plain, [], [], audience=Audience.ATHLETE)
-    assert "Pole produkty" not in prompts.system_prompt(plain, Audience.ATHLETE)
+    assert "produkty" not in facts.build(plain, [], [])
+    assert "Pole produkty" not in prompts.system_prompt(plain)

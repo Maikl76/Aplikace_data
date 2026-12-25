@@ -1,5 +1,5 @@
 {# Výsledky testů dne – volby: jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky. #}
-<h2>{{ b.cislo }}. Výsledky testů</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Výsledky testů</h2>
 {% load bloky %}
 {% for block in results|klicove:b.volby.jen_klicove %}
   {% ifchanged block.kapitola %}{% if block.kapitola %}<h3 class="kapitola-produktu" data-kapitola-produktu>{{ block.kapitola }}</h3>{% endif %}{% endifchanged %}

@@ -58,7 +58,8 @@ def groups(user) -> list[tuple[str, list[Item]]]:
             item("dotazniky", "Dotazníky", "Co se ptáme klienta před měřením a po něm.",
                  "questionnaires_settings")]),
         ("Zpráva a odpovědnost", [
-            item("sablony", "Šablony zpráv", "Které části zpráva má a v jakém pořadí.",
+            item("sablony", "Jak zpráva vypadá",
+                 "Krátká pro klienta a trenéra, podrobná pro lékaře; vlastní podoba.",
                  "report_templates"),
             item("odpovednosti", "Kdo za co odpovídá", "Komu patří který produkt a sport.",
                  "responsibilities")]),

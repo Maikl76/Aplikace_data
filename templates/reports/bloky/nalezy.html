@@ -1,5 +1,5 @@
 {# Nálezy z pravidel (povinná část – skrýt jen s důvodem). #}
-<h2>{{ b.cislo }}. Nálezy</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Nálezy</h2>
 {% if findings %}
   {% for f in findings %}
     <p class="nalez {{ f.severity }}">

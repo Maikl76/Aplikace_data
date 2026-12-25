@@ -20,6 +20,7 @@ from apps.reports.models import Audience
 from apps.subjects.models import Consent, Sport
 from tests.test_llm import model  # noqa: F401  (fixtura)
 from tests.test_zpravy_nove_bloky import _two_days, lab  # noqa: F401  (fixtura)
+from tests.zpravy import formular, podrobna
 
 KEY, IMPORTANT, SUPPORTING = (SportDemand.Importance.KEY, SportDemand.Importance.IMPORTANT,
                               SportDemand.Importance.SUPPORTING)
@@ -64,8 +65,9 @@ def _insight(data, ability, text, *, kind=Insight.Kind.TRAINING,
 
 
 def _report(data, audience=Audience.ATHLETE):
+    """Koncept s podrobnou podobou – část Co to znamená pro váš sport má jen ona."""
     session = _two_days(data)
-    return services.build_draft(session, user=data["user"], audience=audience)
+    return podrobna(services.build_draft(session, user=data["user"], audience=audience))
 
 
 # --- výpočet --------------------------------------------------------------------------
@@ -82,7 +84,7 @@ def test_bez_platnych_naroku_zprava_cast_nema(lab):  # noqa: F811
     assert "Co to znamená pro" not in services.render_html(report)
     _, data = narrative.report_facts(report)
     assert "profil_sportu" not in data
-    assert "profil_sportu" not in prompts.system_prompt(report.session, report.audience)
+    assert "profil_sportu" not in prompts.system_prompt(report.session)
 
 
 def test_postaveni_schopnosti_priority_a_zaver(lab):  # noqa: F811
@@ -198,7 +200,7 @@ def test_vlastni_data_rozhoduji_prvni(lab):  # noqa: F811
     fact = next(m for m in data["klicove_metriky"] if m["metrika"] == "Výška výskoku (CMJ)")
     assert fact["postaveni_podle"] == "vlastní data"
     assert fact["vuci_vlastnim_datum"] == "pod P25 skupiny klientů pracoviště"
-    assert "postaveni_podle" in prompts.system_prompt(report.session, report.audience)
+    assert "postaveni_podle" in prompts.system_prompt(report.session)
 
     # bez vlastních dat rozhoduje norma (30 ± 4 → nad), bez normy pásmo metodika
     lab["org"].reference_enabled = False
@@ -288,8 +290,9 @@ def test_cast_ve_zprave_v_zive_verzi_a_po_vydani_se_nemeni(lab):  # noqa: F811
     live = web.render(report, context)
     assert "Co to znamená pro váš sport (Florbal)" in live
     assert "Schopnosti podle nároků sportu" in live and "zz-chip rezerva" in live
-    # šablonový souhrn na část odkáže (nic z ní neopakuje)
-    assert "Co výsledky znamenají pro sport" in report.summary
+    # text To hlavní řekne jednou větou silné stránky a jednou rezervy
+    assert "Silné stránky: výbušná síla nohou." in report.summary
+    assert "Rezervy: maximální síla" in report.summary
 
     Consent.objects.create(subject=lab["subject"], scope=Consent.Scope.REPORT_HANDOVER,
                            granted_on=date(2026, 1, 1))
@@ -335,7 +338,7 @@ def test_vypnuta_cast_neni_ve_zprave_ani_ve_faktech(lab):  # noqa: F811
 # --- úprava závěru diagnostikem -------------------------------------------------------
 
 def _post(client, report, **fields):
-    data = {"summary": report.summary, "custom_note": report.custom_note, "zaver": "1"}
+    data = formular(report, zaver="1")
     profile = services.report_context(report)["sport_profile"]
     for key, _ in sport_profile.PARTS:
         data[f"zaver_{key}"] = "\n".join(profile["parts"][key])
@@ -349,9 +352,9 @@ def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
     client = Client()
     client.force_login(lab["user"])
     page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    card = page.split('id="zaver-sport"')[1].split("</section>")[0]
-    assert "sestaveno z výsledků a nároků sportu" in card and 'name="zaver_priority"' in card
-    assert "Maximální síla (rozhodující)" in card and "Sestavit znovu z dat" not in card
+    card = page.split("Závěr pro sport v podrobné zprávě")[1].split("</details>")[0]
+    assert 'name="zaver_priority"' in card and "(upravený)" not in card
+    assert "Maximální síla (rozhodující)" in card
 
     # uložení beze změny závěr neuloží – zůstává živý
     _post(client, report)
@@ -366,9 +369,9 @@ def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
                                              "Stisk nechat být"]
     assert report.conclusion["silne"] == [] and report.conclusion["rezervy"]
     page = response.content.decode()
-    card = page.split('id="zaver-sport"')[1].split("</section>")[0]
-    assert "upraveno diagnostikem" in card and "Sestavit znovu z dat" in card
-    assert "závěr sestavený z dat" in card and "Výbušná síla nohou (důležitá)" in card
+    card = page.split("Závěr pro sport v podrobné zprávě")[1].split("</details>")[0]
+    assert card.startswith(" (upravený)") and "Sestavit znovu z výsledků" in card
+    assert "Stisk nechat být" in card
     html = services.render_html(report)
     part = html.split("Co to znamená pro váš sport (Florbal)</h2>")[1].split("<h2>")[0]
     assert "Stisk nechat být" in part and "Silné stránky" not in part
@@ -379,7 +382,7 @@ def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
         profile["parts"])
     assert "Zrychlení a rychlost" in sport_profile.parts_text(profile["computed"])
 
-    # „Sestavit znovu z dat“ úpravu zahodí
+    # „Sestavit znovu z výsledků“ úpravu zahodí
     _post(client, report, zaver_znovu="1")
     report.refresh_from_db()
     assert report.conclusion == {}
@@ -412,9 +415,8 @@ def test_cisla_v_upravenem_zaveru_se_hlasi(lab):  # noqa: F811
     client = Client()
     client.force_login(lab["user"])
     page = _post(client, report, zaver_rezervy="Síla 1700 N je nízká; cílem je 2350 N.")
-    card = page.content.decode().split('id="zaver-sport"')[1].split("</section>")[0]
-    assert "čísla, která nejsou ve výsledcích měření" in card and "2350" in card
-    assert "1700" not in card.split("čísla, která nejsou")[1].split("</div>")[0]
+    warning = " ".join(str(m) for m in page.context["messages"])
+    assert "čísla, která ve výsledcích nejsou: 2350." in warning and "1700" not in warning
 
 
 def test_smazany_zaver_zustane_prazdny(lab):  # noqa: F811
@@ -441,7 +443,8 @@ def test_fakta_a_pokyny_pro_model(lab, model, settings):  # noqa: F811
     report = services.build_draft(session, user=lab["user"], audience=Audience.COACH)
     system, sent = (m["content"] for m in model.requests[0]["body"]["messages"][:2])
     # model dostal profil a smí z něj vykládat – jen z něj
-    assert "profil_sportu" in system and "smer_treninku" in system
+    assert "profil_sportu" in system and "kde je rezerva" in system
+    assert "Jak trénovat, do textu nepiš" in system          # směr má část Co s tím
     assert '"profil_sportu"' in sent and '"postaveni": "rezerva"' in sent
     assert "Zařadit těžký silový trénink dolních končetin." in sent
     assert '"priority": [' in sent and "Síla nohou je základ pro souboje" in sent
@@ -470,10 +473,34 @@ def test_fakta_a_pokyny_pro_model(lab, model, settings):  # noqa: F811
 
 def test_bez_profilu_se_pokyny_modelu_nemeni(lab):  # noqa: F811
     session = _two_days(lab)
-    plain = prompts.system_prompt(session, Audience.COACH)
+    plain = prompts.system_prompt(session)
     _profile(lab)
-    with_profile = prompts.system_prompt(session, Audience.COACH)
+    with_profile = prompts.system_prompt(session)
     assert "profil_sportu" not in plain and "profil_sportu" in with_profile
     assert with_profile.startswith(plain[:200])
-    data = facts_module.build(session, [], [], audience=Audience.COACH)
+    data = facts_module.build(session, [], [])
     assert data["profil_sportu"]["schopnosti"]
+
+
+def test_priority_sportu_jsou_v_nabidce_doporuceni(lab):  # noqa: F811
+    """Krátká zpráva: priorita se směrem tréninku je předvybraná v „Co má dělat?“."""
+    _profile(lab)
+    _insight(lab, "max-sila", "Zařadit těžký silový trénink dolních končetin.")
+    report = services.build_draft(_two_days(lab), user=lab["user"])
+    client = Client()
+    client.force_login(lab["user"])
+    page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    offer = page.split('id="co-ma-delat"')[1].split('id="komu"')[0]
+    rows = offer.split("data-rada")[1:]
+    strength = next(r for r in rows if "Zařadit těžký silový trénink" in r)
+    assert "checked" in strength and "podle nároků sportu" in strength
+    # priorita bez schváleného směru se jen nabízí
+    grip = next(r for r in rows if "Síla stisku" in r)
+    assert "checked" not in grip
+    html = services.render_html(report)
+    assert html.index("Co s tím") < html.index("Zařadit těžký silový trénink dolních končetin.")
+    assert "Schopnosti podle nároků sportu" not in html     # tabulka je jen v podrobné zprávě
+    # odškrtnutá ve zprávě není
+    client.post(reverse("report_detail", args=[report.pk]), formular(report, rada=[]))
+    report.refresh_from_db()
+    assert "Zařadit těžký silový" not in services.render_html(report)

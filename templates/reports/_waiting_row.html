@@ -1,0 +1,12 @@
+{# Řádek seznamu K vydání: kdo, z čeho, co chybí a jedno tlačítko (apps/reports/waiting.py). #}
+{% load ui %}
+<li data-radek="{{ i.key }}" data-hledat="{{ i.name|lower }} {{ i.code|lower }} {{ i.detail|lower }}" x-show="!hledat || $el.dataset.hledat.includes(hledat.trim().toLowerCase())">
+  <div class="min-w-0 pr-radek-text">
+    <p class="font-medium">{{ i.name }}</p>
+    <p class="text-xs text-muted">{% if i.kind == "den" %}{% if i.detail %}{{ i.detail }} · {% endif %}měření {{ i.day|date:"j. n." }}{% if i.missing %} · {{ i.missing }}{% elif i.tests %} · {{ i.tests|slice:":4"|join:", " }}{% if i.tests|length > 4 %} a další{% endif %}{% endif %}{% else %}{{ i.detail }}{% endif %}</p>
+  </div>
+  <span class="badge {{ i.badge.0 }}" data-stav>{{ i.badge.1 }}</span>
+  {% if i.url %}<a class="btn btn-sm{% if primary and primary == i.key %} btn-primary{% endif %}" href="{{ i.url }}{% if i.kind == 'den' %}{{ query }}{% endif %}" aria-label="{% if may_draft %}{{ i.button }}{% else %}Otevřít{% endif %}: {{ i.name }}">{% if may_draft %}{{ i.button }}{% else %}Otevřít{% endif %}</a>
+  {% elif may_draft %}<form method="post" action="{% url 'report_create' i.session_id %}" data-jednou="Připravuji…">{% csrf_token %}{% if filters.day %}<input type="hidden" name="den" value="{{ filters.day|date:'Y-m-d' }}">{% endif %}{% if filters.group %}<input type="hidden" name="skupina" value="{{ filters.group }}">{% endif %}<button class="btn btn-sm{% if primary and primary == i.key %} btn-primary{% endif %}" aria-label="{{ i.button }}: {{ i.name }}">{{ i.button }}</button></form>
+  {% else %}<a class="btn btn-sm" href="{% url 'session_detail' i.session_id %}">Zobrazit měření</a>{% endif %}
+</li>

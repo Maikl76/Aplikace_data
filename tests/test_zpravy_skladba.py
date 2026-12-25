@@ -1,7 +1,7 @@
 """
 Skladba zprávy – zpráva jako stavebnice:
 
-- výchozí skladba = dosavadní podoba zprávy (kapitoly 1–6, genetika jako 7.),
+- krátká podoba podle čtenáře; podrobná = dosavadní zpráva (kapitoly 1–6, genetika jako 7.),
 - metodik u konceptu bloky zapne/vypne, seřadí a nastaví; kapitoly se přečíslují,
 - hlavička, doložka a citace jsou vždy; nálezy a doporučení z pravidel jdou
   skrýt jen s důvodem (zůstane ve skladbě, v auditu, v detailu a v příloze),
@@ -17,10 +17,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.core.models import AuditLog, Role, User
-from apps.reports import blocks, services
+from apps.reports import blocks, readers, services
 from apps.reports.models import Report
 from apps.rules.models import Rule, Severity
 from tests.test_report_content import lab, mereni  # noqa: F401
+from tests.zpravy import podrobna
 
 
 def _rule():
@@ -30,13 +31,18 @@ def _rule():
                         recommendation_template="Zařadit plyometrický trénink.")
 
 
-def _draft(data, *, finding=True):
+def _draft(data, *, finding=True, audience=None):
     mereni(data, date(2026, 1, 10), [38.0, 39.0], stisk=(40.0, 44.0))
     session = mereni(data, date(2026, 3, 1), [30.0, 31.0] if finding else [40.0, 41.0],
                      stisk=(41.0, 48.0))
     if finding:
         _rule()
-    return services.build_draft(session, user=data["user"])
+    return services.build_draft(session, user=data["user"], audience=audience)
+
+
+def _full(data, *, finding=True):
+    """Koncept s podrobnou podobou (Víc možností → Podrobná zpráva i pro klienta a trenéra)."""
+    return podrobna(_draft(data, finding=finding))
 
 
 def _client(user):
@@ -74,26 +80,11 @@ def _entry(composition, key):
     return next(e for e in composition if e["blok"] == key)
 
 
-def test_vychozi_skladba_je_dosavadni_podoba(lab, monkeypatch):  # noqa: F811
-    report = _draft(lab)
-    assert [e["blok"] for e in report.composition] == list(blocks.DEFAULTS[blocks.TESTING])
-    # doložka zprávy nese čas vytvoření – obě vykreslení ho musí mít stejný i přes hranici minuty
-    moment = timezone.now()
-    monkeypatch.setattr(timezone, "now", lambda: moment)
-    html = services.render_html(report)
-    assert _headings(html) == ["1. Souhrn", "2. Výsledky testů", "3. Vývoj v čase",
-                               "4. Postava a stranové rozdíly", "5. Nálezy", "6. Doporučení"]
-    # starší zpráva bez skladby se vykreslí stejně
-    Report.objects.filter(pk=report.pk).update(composition=None)
-    report.refresh_from_db()
-    assert services.render_html(report) == html
-
-
 def test_vypnuti_poradi_a_volby_bloku(lab):  # noqa: F811
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
-    assert "Skladba zprávy" in client.get(url).content.decode()
+    assert "Části zprávy" in client.get(url).content.decode()
 
     def change(composition):
         _entry(composition, "vyvoj")["zap"] = False
@@ -120,7 +111,7 @@ def test_vypnuti_poradi_a_volby_bloku(lab):  # noqa: F811
 
 
 def test_hlavicka_dolozka_a_citace_vypnout_nejde(lab):  # noqa: F811
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
 
     def change(composition):
@@ -143,7 +134,7 @@ def test_hlavicka_dolozka_a_citace_vypnout_nejde(lab):  # noqa: F811
 
 
 def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
 
@@ -153,7 +144,7 @@ def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
 
     # bez důvodu: neuloží se, stránka ukáže chybu a rozpracovanou skladbu
     page = client.post(url, _form(report, off)).content.decode()
-    assert "povinnou část zprávy jde skrýt jen s důvodem" in page and "skladba-chyba" in page
+    assert "tuhle část jde skrýt jen s důvodem" in page and "skladba-chyba" in page
     report.refresh_from_db()
     assert _entry(report.composition, "nalezy")["zap"]
 
@@ -167,13 +158,13 @@ def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
     html = services.render_html(report)
     assert not any("Nálezy" in h for h in _headings(html)) and 'class="nalez' not in html
     assert "5. Doporučení" in html
-    # souhrn napsaný před skrytím nález dál zmiňuje – skladatel na to upozorní
-    assert "Souhrn dál zmiňuje skryté nálezy" in page
-    detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "Skryto: Nálezy – Nález probereme osobně na konzultaci." in detail
+    # text napsaný před skrytím nález dál zmiňuje – stránka na to upozorní
+    assert "Text zprávy dál zmiňuje skryté nálezy" in page
     log = AuditLog.objects.filter(object_type="Report", action=AuditLog.Action.UPDATE).latest("pk")
     assert log.detail["skryto"] == ["Nálezy: Nález probereme osobně na konzultaci."]
     released = services.release(report, user=lab["user"])
+    detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "Skrytá část Nálezy. Důvod: Nález probereme osobně na konzultaci." in detail
     data = json.loads(released.data_json.read())
     hidden = [b for b in data["skladba"] if not b["zapnuto"]]
     assert hidden == [{"blok": "nalezy", "zapnuto": False, "volby": {},
@@ -181,7 +172,7 @@ def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
 
 
 def test_prazdne_nalezy_jde_vypnout_bez_duvodu(lab):  # noqa: F811
-    report = _draft(lab, finding=False)
+    report = _full(lab, finding=False)
     client = _client(lab["user"])
 
     def off(composition):
@@ -195,7 +186,7 @@ def test_prazdne_nalezy_jde_vypnout_bez_duvodu(lab):  # noqa: F811
 
 
 def test_pridat_a_odebrat_blok(lab):  # noqa: F811
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
     genetika = _entry(report.composition, "genetika")
@@ -213,15 +204,15 @@ def test_pridat_a_odebrat_blok(lab):  # noqa: F811
     client.post(url, _form(report, akce=f"odebrat:{nalezy['id']}"))
     report.refresh_from_db()
     assert "nalezy" in [e["blok"] for e in report.composition]
-    # výchozí skladba
+    # Vrátit původní: podoba, jakou má mít zpráva pro klienta
     client.post(url, {"akce": "vychozi"})
     report.refresh_from_db()
-    assert [e["blok"] for e in report.composition] == list(blocks.DEFAULTS[blocks.TESTING])
+    assert report.composition == blocks.default_composition(audience="sportovec")
 
 
 def test_nova_cast_se_zaradi_tam_kam_ve_zprave_patri(lab):  # noqa: F811
     """3 hlavní zprávy za hlavičku a produkty, kvalita za výsledky, akční plán za doporučení."""
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
     for key in ("hlavni_zpravy", "kvalita", "akcni_plan", "vlastni_graf"):
@@ -242,25 +233,8 @@ def test_nova_cast_se_zaradi_tam_kam_ve_zprave_patri(lab):  # noqa: F811
     assert order.index("profil") == order.index("souhrn") + 1
 
 
-def test_skladba_a_upravy_v_jedne_karte(lab):  # noqa: F811
-    """Skladba i úpravy textu se dělají na jedné stránce – na stránce zprávy je jedna karta."""
-    report = _draft(lab)
-    page = _client(lab["user"]).get(reverse("report_detail", args=[report.pk])).content.decode()
-    card = page.split('id="skladba-zpravy"')[1].split("</section>")[0]
-    assert page.count('id="skladba-zpravy"') == 1 and "Skladba a úpravy zprávy" in card
-    assert card.count(reverse("report_compose", args=[report.pk])) == 1
-    assert "Části zprávy" in card and "Úpravy ve zprávě" in card and 'id="upravy-zpravy"' in card
-    assert "Upravit v náhledu" not in page and 'id="upravy-zpravy">' not in page.split(card)[1]
-    # výzkumník (bez práva na koncepty) skladbu jen vidí
-    viewer = User.objects.create(username="vyzkumnik", organization=report.organization,
-                                 role=Role.RESEARCHER)
-    page = _client(viewer).get(reverse("report_detail", args=[report.pk])).content.decode()
-    card = page.split('id="skladba-zpravy"')[1].split("</section>")[0]
-    assert "Zobrazit skladbu" in card and "Obojí na jedné stránce" not in card
-
-
 def test_vydana_zprava_skladbu_nemeni_nova_verze_ji_prevezme(lab):  # noqa: F811
-    report = _draft(lab)
+    report = _full(lab)
     client = _client(lab["user"])
     url = reverse("report_compose", args=[report.pk])
 
@@ -273,10 +247,10 @@ def test_vydana_zprava_skladbu_nemeni_nova_verze_ji_prevezme(lab):  # noqa: F811
     services.release(report, user=lab["user"])
     before = report.composition
     response = client.post(url, _form(report), follow=True)
-    assert "Vydanou zprávu nelze upravit" in response.content.decode()
+    assert "Vydaná zpráva se nemění" in response.content.decode()
     report.refresh_from_db()
     assert report.composition == before
-    assert "skladba je, jak byla při vydání" in client.get(url).content.decode()
+    assert "části jsou takové, jaké byly při vydání" in client.get(url).content.decode()
     new = services.supersede(report, user=lab["user"])
     assert not _entry(new.composition, "vyvoj")["zap"]
 
@@ -294,3 +268,76 @@ def test_vyzkumnik_skladbu_neupravi(lab):  # noqa: F811
     response = _client(researcher).post(reverse("report_compose", args=[report.pk]),
                                         _form(report))
     assert response.status_code == 403
+
+
+def test_podrobna_podoba_je_dosavadni_zprava(lab, monkeypatch):  # noqa: F811
+    report = _full(lab)
+    assert [e["blok"] for e in report.composition] == list(blocks.DEFAULTS[blocks.TESTING])
+    # doložka zprávy nese čas vytvoření – obě vykreslení ho musí mít stejný i přes hranici minuty
+    moment = timezone.now()
+    monkeypatch.setattr(timezone, "now", lambda: moment)
+    html = services.render_html(report)
+    assert _headings(html) == ["1. Souhrn", "2. Výsledky testů", "3. Vývoj v čase",
+                               "4. Postava a stranové rozdíly", "5. Nálezy", "6. Doporučení"]
+    # vydaná zpráva z doby bez skladby zůstává podrobná, krátká podoba se jí netýká
+    Report.objects.filter(pk=report.pk).update(composition=None, status=Report.Status.RELEASED)
+    report.refresh_from_db()
+    assert _headings(services.render_html(report)) == _headings(html)
+
+
+def test_kratka_podoba_podle_ctenare(lab):  # noqa: F811
+    """Klient to hlavní, co s tím a výsledky; trenér navíc tabulku; lékař podrobnou zprávu."""
+    report = _draft(lab)
+    assert [e["blok"] for e in report.composition] == [
+        k if isinstance(k, str) else k[0] for k in blocks.SHORT[blocks.TESTING, "sportovec"]]
+    headings = {a: _headings(services.render_html(readers.variant(report, a)))
+                for a in ("sportovec", "trener", "lekar")}
+    assert headings["sportovec"] == ["To hlavní", "Co s tím", "Co jsme naměřili"]
+    assert headings["trener"] == ["To hlavní", "Co s tím", "Co jsme naměřili",
+                                  "Hodnoty v tabulce"]
+    assert headings["lekar"][0] == "1. Souhrn" and "2. Výsledky testů" in headings["lekar"]
+    # přepnutí na podrobnou podobu text nezestárne – fakta jsou pro všechny podoby stejná
+    assert services.summary_state(report) == "" == services.summary_state(podrobna(report))
+
+
+def test_casti_zpravy_pro_kazdeho_ctenare_zvlast(lab):  # noqa: F811
+    """Jeden koncept, tři podoby: úprava pro trenéra klientovu zprávu nezmění."""
+    report = _draft(lab)
+    client = _client(lab["user"])
+    url = reverse("report_compose", args=[report.pk])
+    page = client.get(url).content.decode()
+    assert page.count("zp-ctenar") == 3 and 'href="?pro=trener"' in page
+    coach = readers.variant(report, "trener")
+
+    def off(composition):
+        _entry(composition, "klicove_tabulka")["zap"] = False
+        return composition
+
+    response = client.post(url + "?pro=trener", _form(coach, off))
+    assert response["Location"] == url + "?pro=trener"
+    before = list(report.composition)
+    report.refresh_from_db()
+    assert report.composition == before
+    assert set(report.reader_compositions) == {"trener"}
+    assert report.reader_compositions["trener"]["podle"].endswith("(upraveno u zprávy)")
+    assert "Hodnoty v tabulce" not in services.render_html(readers.variant(report, "trener"))
+    # vydaný trenér má upravenou podobu, vrácení původní ji zase zruší
+    client.post(url + "?pro=trener", {"akce": "vychozi"})
+    report.refresh_from_db()
+    assert "Hodnoty v tabulce" in services.render_html(readers.variant(report, "trener"))
+
+
+def test_na_casti_zpravy_vede_jeden_odkaz_a_vyzkumnik_jen_cte(lab):  # noqa: F811
+    report = _draft(lab)
+    url = reverse("report_detail", args=[report.pk])
+    page = _client(lab["user"]).get(url).content.decode()
+    assert page.count(reverse("report_compose", args=[report.pk])) == 1
+    assert "Upravit části zprávy" in page
+    # výzkumník (bez práva na koncepty) zprávu jen čte: žádné tlačítko, které by odmítlo
+    viewer = User.objects.create(username="vyzkumnik", organization=report.organization,
+                                 role=Role.RESEARCHER)
+    client = _client(viewer)
+    page = client.get(url).content.decode()
+    form = page.split('id="zprava"')[1].split("</form>")[0]
+    assert "data-jen-cteni" in form and "<button" not in form and "Zprávu tu jen čtete." in form
+    assert client.post(url, {"formular": "1", "summary": "x"}).status_code == 403

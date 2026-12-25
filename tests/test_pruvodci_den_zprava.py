@@ -15,6 +15,7 @@ from apps.catalog.models import (
     TestBattery,
     TestFamily,
 )
+from apps.core import access
 from apps.core.models import Organization, Role, User
 from apps.measurements import questionnaires
 from apps.measurements.models import (
@@ -27,6 +28,7 @@ from apps.measurements.models import (
 from apps.reports import services as report_services
 from apps.reports.models import Audience, Report
 from apps.subjects.models import Consent, Sport, Subject
+from tests.zpravy import formular
 
 
 @pytest.fixture
@@ -113,7 +115,7 @@ def test_testovaci_den_vede_kroky(org, den):
                         source=QuestionnaireResponse.Source.OPERATOR)
     steps, nxt, _ = _steps(client, session)
     assert steps["RPE"]["done"] and nxt["title"] == "Zpráva"
-    assert nxt["url"] == "#nova-zprava" and nxt["button"] == "Vytvořit zprávu"
+    assert nxt["url"] == "#nova-zprava" and nxt["button"] == "Připravit zprávu"
 
     report = report_services.build_draft(session, user=lab, audience=Audience.ATHLETE)
     steps, nxt, _ = _steps(client, session)
@@ -138,65 +140,55 @@ def test_testovaci_den_kontrola_nestabilnich_pokusu(org, den):
     assert steps["Kontrola"]["url"] == "#pokusy" and 'id="pokusy"' in page.content.decode()
 
 
-def test_zprava_vede_kroky(org, den):
+def test_stranka_zpravy_se_zepta_nez_vyda(org, den):
+    """Místo postupu o šesti krocích tři otázky; co chybí, připomene až tlačítko Vydat."""
     lab, client = _user(org, Role.LAB, "laborant")
+    access.grant(lab, reports_release=True)
     session, run = den["session"], den["run"]
     _measure(run, den["cmj_m"], 30, 31, 30.5)
-    report = report_services.build_draft(session, user=lab, audience=Audience.CLINICIAN)
+    report = report_services.build_draft(session, user=lab)
     url = reverse("report_detail", args=[report.pk])
+    release = reverse("report_release", args=[report.pk])
+    page = client.get(url).content.decode()
+    for question in ("1. Co je hlavní?", "2. Co má dělat?", "3. Komu zpráva půjde?"):
+        assert question in page
+    # lékař bez souhlasu nejde ani zaškrtnout
+    doctor = page.split('data-ctenar-radek="lekar"')[1].split("</label>")[0]
+    assert "disabled" in doctor and "chybí souhlas klienta" in doctor
 
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert list(steps) == ["Koncept", "Souhrn", "Doporučení", "Kontrola", "Vydání", "Předání"]
-    assert steps["Koncept"]["done"] and steps["Souhrn"]["done"] and steps["Doporučení"]["done"]
-    assert not steps["Kontrola"]["done"] and "souhlas" in steps["Kontrola"]["text"]
-    assert page.context["next_step"]["title"] == "Kontrola"
-    assert steps["Vydání"]["button"] == ""  # bez souhlasu zprávu pro lékaře vydat nejde
-    assert "Postup zprávy" in page.content.decode()
+    # číslo bez opory a chybějící doporučení: otázka, ne zákaz – text se neztratí
+    form = formular(report, summary="Výskok 99 cm je skvělý.")
+    page = client.post(release, form)
+    assert page.status_code == 200
+    text = page.content.decode().split("data-dotaz")[1].split("</div>")[0]
+    assert "Zpráva neříká, co má klient dělat." in text and "99" in text
+    report.refresh_from_db()
+    assert report.is_editable and report.summary == "Výskok 99 cm je skvělý."
+    assert "Vydat přesto" in page.content.decode()
+    # doplněné doporučení a opravené číslo: vydá se bez ptaní
+    form = formular(report, summary="Výskok je skvělý.", custom_note="Odpočinek.")
+    response = client.post(release, form)
+    assert response.status_code == 302
+    report.refresh_from_db()
+    assert report.status == Report.Status.RELEASED and "Odpočinek." in report.rendered_html
 
+
+def test_vydana_zprava_pro_lekare_vede_k_predani(org, den):
+    lab, client = _user(org, Role.LAB, "laborant")
+    access.grant(lab, reports_release=True)
+    _measure(den["run"], den["cmj_m"], 30, 31, 30.5)
     Consent.objects.create(subject=den["subject"], scope=Consent.Scope.REPORT_HANDOVER,
                            granted_on=timezone.localdate())
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Kontrola"]["done"] and page.context["next_step"]["title"] == "Vydání"
-    assert steps["Vydání"]["button"] == "Vydat" and steps["Vydání"]["url"] == "#vydat"
-    assert not steps["Předání"]["optional"]
-
-    # číslo bez opory ve výsledcích blokuje jen jako upozornění
-    client.post(url, {"summary": "Výskok 99 cm je skvělý.", "custom_note": ""})
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Kontrola"]["done"] and "99" in steps["Kontrola"]["text"]
-    assert steps["Vydání"]["button"] == "Vydat"
-
-    # návrh od modelu čeká na kontrolu
-    Report.objects.filter(pk=report.pk).update(note_pending_review=True, summary="Souhrn bez čísel.")
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Doporučení"]["done"] and steps["Vydání"]["button"] == ""
-    client.post(url, {"summary": "Souhrn bez čísel.", "custom_note": "Doporučuji odpočinek."})
-
+    report = report_services.build_draft(den["session"], user=lab)
+    client.post(reverse("report_release", args=[report.pk]),
+                formular(report, komu=["sportovec", "lekar"], custom_note="Odpočinek."))
+    doctor = Report.objects.get(audience=Audience.CLINICIAN)
+    page = client.get(reverse("report_detail", args=[doctor.pk])).content.decode()
+    assert 'id="predani"' in page and "Zapsat předání" in page and "zatím nepředaná" in page
+    report_services.deliver(doctor, recipient="AKESO", channel="handover", user=lab)
+    page = client.get(reverse("report_detail", args=[doctor.pk])).content.decode()
+    assert "předaná: AKESO" in page
+    # u klientovy zprávy se nic předávat nemá
     report.refresh_from_db()
-    report_services.release(report, user=lab)
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Vydání"]["done"] and page.context["next_step"]["title"] == "Předání"
-    assert steps["Předání"]["button"] == "Zaznamenat předání"
-    assert 'id="predani"' in page.content.decode() and 'id="vydat"' not in page.content.decode()
-
-    report_services.deliver(report, recipient="AKESO", channel="handover", user=lab)
-    page = client.get(url)
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Předání"]["done"] and "AKESO" in steps["Předání"]["text"]
-    assert page.context["next_step"] is None
-
-
-def test_zprava_pro_sportovce_ma_predani_volitelne(org, den):
-    lab, client = _user(org, Role.LAB, "laborant")
-    _measure(den["run"], den["cmj_m"], 30, 31, 30.5)
-    report = report_services.build_draft(den["session"], user=lab, audience=Audience.ATHLETE)
-    report_services.release(report, user=lab)
-    page = client.get(reverse("report_detail", args=[report.pk]))
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert steps["Předání"]["optional"] and page.context["next_step"]["title"] == "Předání"
-    assert "vše hotovo" not in page.content.decode()
+    page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert 'id="predani"' not in page and "Komu zpráva šla" in page

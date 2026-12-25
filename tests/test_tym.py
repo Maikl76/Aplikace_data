@@ -126,7 +126,7 @@ def test_sjednocene_obrazovky_se_vykresli(tym):
     assert "FTVS-0005" not in client.get("/mereni/?q=0001").content.decode()
 
     detail = client.get(f"/mereni/{session.pk}/").content.decode()
-    assert "vyplněno 1 z " in detail and "zbývá" in detail and "Vytvořit zprávu" in detail
+    assert "vyplněno 1 z " in detail and "zbývá" in detail and "Připravit zprávu" in detail
     assert "DSI" not in detail.split('name="protocol"')[1].split("</select>")[0]
 
     assert "Uložit hodnoty" in client.get(f"/mereni/provedeni/{run.pk}/").content.decode()
@@ -134,8 +134,9 @@ def test_sjednocene_obrazovky_se_vykresli(tym):
 
     client.post(f"/zpravy/z-mereni/{session.pk}/")
     report = Report.objects.get()
-    assert "koncept" in client.get("/zpravy/").content.decode()
-    # filtr „vydané“ nemá v tabulce žádný koncept (poznámka pod tabulkou o mazání konceptů se nepočítá)
-    vydane = client.get("/zpravy/?stav=released").content.decode()
-    assert "koncept" not in vydane.split("<tbody>")[1].split("</tbody>")[0]
-    assert "Otevřít celou zprávu" in client.get(f"/zpravy/{report.pk}/").content.decode()
+    ceka = client.get("/zpravy/").content.decode()
+    assert "FTVS-0001" in ceka and f'href="/zpravy/{report.pk}/"' in ceka
+    # mezi vydanými rozepsaná zpráva není
+    assert "FTVS-0001" not in client.get("/zpravy/vydane/").content.decode()
+    stranka = client.get(f"/zpravy/{report.pk}/").content.decode()
+    assert "1. Co je hlavní?" in stranka and "3. Komu zpráva půjde?" in stranka

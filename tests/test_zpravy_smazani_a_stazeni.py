@@ -19,9 +19,8 @@ from apps.core import access
 from apps.core.models import AuditLog, Organization, Role, User
 from apps.measurements.models import ProtocolRun, TestSession
 from apps.reports import auto as report_auto
-from apps.reports import notify, services
+from apps.reports import notify, services, waiting
 from apps.reports.models import Audience, Report, ReportSeries
-from apps.reports.steps import report_steps
 from apps.subjects.models import Sharing, Sport
 from tests.test_koncept_a_doruceni import _account, _day, _measure, _user
 
@@ -48,15 +47,15 @@ def _messages(response) -> str:
 def test_koncept_jde_smazat_a_cislo_se_nepouzije(org):
     lab, client = _user(org, Role.LAB, "laborant")
     d = _measured_day(org)
-    draft = services.build_draft(d["session"], user=lab, audience=Audience.ATHLETE)
+    draft = services.build_draft(d["session"], user=lab)
     assert draft.report_number.endswith("0001") and draft.can_delete
     detail = reverse("report_detail", args=[draft.pk])
     delete = reverse("report_delete", args=[draft.pk])
 
     page = client.get(detail).content.decode()
-    assert "Smazat koncept" in page and f'action="{delete}"' in page
+    assert "K tomuto měření zprávu nedělat" in page
+    assert reverse("report_postpone", args=[d["session"].pk]) in page
     assert "Stáhnout z oběhu" not in page                   # koncept se nestahuje, maže se
-    assert f'action="{delete}"' in client.get(reverse("report_list")).content.decode()
     assert client.get(delete).url == detail                 # GET nic nemaže
     assert Report.objects.filter(pk=draft.pk).exists()
 
@@ -64,7 +63,7 @@ def test_koncept_jde_smazat_a_cislo_se_nepouzije(org):
     assert response.redirect_chain[0][0] == reverse("session_detail", args=[d["session"].pk]) + "#zpravy"
     assert not Report.objects.exists()
     text = _messages(response)
-    assert f"Koncept {draft.report_number} je smazaný" in text and "Číslo se už nepoužije" in text
+    assert f"{draft.report_number} je smazaná" in text and "Číslo se už nepoužije" in text
     log = AuditLog.objects.get(action=AuditLog.Action.DELETE, object_type="Report")
     assert log.object_id == str(draft.pk) and log.subject_code == "FTVS-0001"
     assert log.detail["cislo"] == draft.report_number and log.detail["pro"] == Audience.ATHLETE
@@ -72,7 +71,7 @@ def test_koncept_jde_smazat_a_cislo_se_nepouzije(org):
 
     # číslo smazaného konceptu se už nepřidělí
     assert ReportSeries.objects.get(organization=org).last == 1
-    second = services.build_draft(d["session"], user=lab, audience=Audience.ATHLETE)
+    second = services.build_draft(d["session"], user=lab)
     assert second.report_number.endswith("0002")
     # smazání staršího konceptu nechá mezeru, řada pokračuje od nejvyššího
     third = services.build_draft(d["session"], user=lab, audience=Audience.COACH)
@@ -93,13 +92,12 @@ def test_smazany_koncept_sam_znovu_nevznikne(org):
     client.post(reverse("run_entry", args=[d["run_cmj"].pk]), {f"v|{cmj_pm.pk}|||||1": "30"})
     client.post(reverse("run_entry", args=[d["run_imtp"].pk]), {f"v|{imtp_pm.pk}|||||1": "2000"})
     draft = Report.objects.get()
-    assert draft.auto_created
+    assert draft.auto_created and draft.audience == Audience.ATHLETE
 
-    # smazání ze seznamu vrátí do seznamu se stejným filtrem
-    back = reverse("report_list") + "?stav=draft"
+    # smazání vrátí tam, odkud se mazalo
+    back = reverse("report_list")
     response = client.post(reverse("report_delete", args=[draft.pk]), {"zpet": back}, follow=True)
     assert response.redirect_chain[0][0] == back and not Report.objects.exists()
-    assert "koncept sám nevznikne" in _messages(response)
     d["session"].refresh_from_db()
     assert d["session"].draft_deleted
 
@@ -108,17 +106,19 @@ def test_smazany_koncept_sam_znovu_nevznikne(org):
     assert not Report.objects.exists()
     assert report_auto.ensure_draft(d["session"], user=lab) is None
     page = client.get(reverse("session_detail", args=[d["session"].pk]))
-    text = page.content.decode()
-    assert "byl smazán ručně" in text and "Koncept vzniká sám" not in text
+    assert "Zpráva se k tomuto dni nedělá, někdo ji odložil." in page.content.decode()
     steps = {s["title"]: s for s in page.context["steps"]}
-    assert "byl smazán, sám už nevznikne" in steps["Zpráva"]["text"]
+    assert "někdo ji odložil" in steps["Zpráva"]["text"]
+    # v K vydání není mezi čekajícími, ale mezi odloženými
+    listing = client.get(back).content.decode()
+    assert "Odložená, zpráva se k nim nedělá (1)" in listing
+    assert "Na zprávu teď nikdo nečeká" in listing
 
-    # ručně založit jde dál – tlačítkem i hromadně z Týmového testování
-    assert report_auto.drafts_for([d["session"]], user=lab)["vytvoreno"] == 1
-    manual = Report.objects.get()
-    client.post(reverse("report_delete", args=[manual.pk]))
-    response = client.post(reverse("report_create", args=[d["session"].pk]), {"pro": "sportovec"})
+    # ručně založit jde dál a den tím přestane být odložený
+    response = client.post(reverse("report_create", args=[d["session"].pk]))
     assert response.status_code == 302 and Report.objects.count() == 1
+    d["session"].refresh_from_db()
+    assert not d["session"].draft_deleted
 
     # zpět na jiné stránky než vlastní adresy se nepřesměruje
     again = Report.objects.get()
@@ -127,47 +127,40 @@ def test_smazany_koncept_sam_znovu_nevznikne(org):
 
 
 def test_druhy_koncept_pro_tehoz_ctenare_nevznikne(org):
-    """„Vytvořit zprávu“ podruhé otevře existující zprávu, místo aby založilo další."""
+    """„Připravit zprávu“ podruhé otevře tutéž zprávu, místo aby založila další."""
     lab, client = _user(org, Role.LAB, "laborant")
     access.grant(lab, reports_release=True)
     d = _measured_day(org)
     create = reverse("report_create", args=[d["session"].pk])
-    first = client.post(create, {"pro": "sportovec"})
+    first = client.post(create)
     draft = Report.objects.get()
     assert first.url == reverse("report_detail", args=[draft.pk])
-    # podruhé pro téhož čtenáře: žádný nový koncept, otevře se ten první a řekne proč
-    again = client.post(create, {"pro": "sportovec"}, follow=True)
-    assert Report.objects.count() == 1 and again.redirect_chain[-1][0] == first.url
-    assert f"Koncept pro klienta k tomuto dni už existuje ({draft.report_number})" \
-        in again.content.decode()
-    # jiný čtenář je jiná zpráva
-    client.post(create, {"pro": "trener"})
-    assert Report.objects.count() == 2
+    assert client.post(create).url == first.url and Report.objects.count() == 1
     # vedle vydané zprávy nový koncept nevznikne – oprava je nová verze
     services.release(draft, user=lab)
-    after = client.post(create, {"pro": "sportovec"}, follow=True)
-    assert Report.objects.count() == 2 and after.redirect_chain[-1][0] == first.url
-    assert "už byla vydána" in after.content.decode() and "novou verzi" in after.content.decode()
-    # staženou z oběhu nahradí nový koncept
+    after = client.post(create, follow=True)
+    assert Report.objects.count() == 1 and after.redirect_chain[-1][0] == first.url
+    assert "už je vydaná" in after.content.decode() and "novou verzí" in after.content.decode()
+    # staženou z oběhu nahradí nová zpráva
     Report.objects.filter(pk=draft.pk).update(status=Report.Status.WITHDRAWN)
-    client.post(create, {"pro": "sportovec"})
-    assert Report.objects.count() == 3
+    client.post(create)
+    assert Report.objects.count() == 2
 
 
 def test_vydanou_ani_psanou_zpravu_smazat_nejde(org):
     lab, client = _user(org, Role.LAB, "laborant")
     access.grant(lab, reports_release=True)
     d = _measured_day(org)
-    released = services.release(services.build_draft(d["session"], user=lab,
-                                                     audience=Audience.ATHLETE), user=lab)
+    released = services.release(services.build_draft(d["session"], user=lab), user=lab)
     assert not released.can_delete
     response = client.post(reverse("report_delete", args=[released.pk]), follow=True)
     assert Report.objects.filter(pk=released.pk).exists()
-    assert "Smazat lze jen koncept" in _messages(response)
+    assert "Smazat jde jen rozepsaná" in _messages(response)
     page = client.get(reverse("report_detail", args=[released.pk])).content.decode()
-    assert "Smazat koncept" not in page and "Stáhnout z oběhu" in page
-    assert reverse("report_delete", args=[released.pk]) not in client.get(reverse("report_list")).content.decode()
-    with pytest.raises(services.ReportError, match="jen koncept"):
+    assert "nedělat" not in page and "Stáhnout z oběhu" in page
+    for name in ("report_list", "report_archive"):
+        assert reverse("report_delete", args=[released.pk]) not in client.get(reverse(name)).content.decode()
+    with pytest.raises(services.ReportError, match="jen rozepsaná"):
         services.delete_draft(released, user=lab)
 
     # koncept, který právě píše model, počká
@@ -177,14 +170,15 @@ def test_vydanou_ani_psanou_zpravu_smazat_nejde(org):
     draft.refresh_from_db()
     assert draft.is_writing and not draft.can_delete
     response = client.post(reverse("report_delete", args=[draft.pk]), follow=True)
-    assert Report.objects.filter(pk=draft.pk).exists() and "píše souhrn" in _messages(response)
+    assert Report.objects.filter(pk=draft.pk).exists() and "píše" in _messages(response)
     page = client.get(reverse("report_detail", args=[draft.pk])).content.decode()
-    assert "Vydat nebo smazat koncept půjde, až model dopíše" in page
+    assert "Jazykový model píše vlastní znění." in page
     assert not AuditLog.objects.filter(action=AuditLog.Action.DELETE).exists()
 
     # koncept, který je novou verzí: po smazání původní vydaná zpráva platí dál
     newer = services.supersede(released, user=lab)
-    assert "Původní vydaná zpráva platí dál" in client.get(reverse("report_detail", args=[newer.pk])).content.decode()
+    assert f"oprava zprávy {released.report_number}" in client.get(
+        reverse("report_detail", args=[newer.pk])).content.decode()
     client.post(reverse("report_delete", args=[newer.pk]))
     released.refresh_from_db()
     assert released.status == Report.Status.RELEASED and not Report.objects.filter(pk=newer.pk).exists()
@@ -283,30 +277,26 @@ def test_stazeni_z_obehu_skryje_zpravu_v_portalu_a_necha_ji_v_archivu(org):
     assert coach_client.get(coach_view).status_code == 404
     assert coach_client.get(reverse("coach_report_pdf", args=[d["subject"].pk, coach_report.pk])).status_code == 404
 
-    # v laboratoři zůstává v archivu: stránka, seznam, filtr, karta klienta, testovací den
-    page = client.get(detail)
-    text = page.content.decode()
-    assert "Zpráva je stažená z oběhu" in text and "chybné hodnoty CMJ" in text
-    assert "Stažená zpráva se nepředává" in text and "Učení modelu" not in text
-    assert f'action="{withdraw}"' not in text and "Smazat koncept" not in text
-    assert "Vytvořit novou verzi" in text
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert "staženo z oběhu" in steps["Vydání"]["text"] and steps["Vydání"]["done"]
-    assert steps["Předání"]["done"] and "nepředává" in steps["Předání"]["text"]
-    assert "Další krok" not in text and "uzavřeno – stažena z oběhu" in text
-    listing = client.get(reverse("report_list") + "?stav=withdrawn").content.decode()
-    assert report.report_number in listing and "stažena z oběhu" in listing
-    assert "Stažené z oběhu" in client.get(reverse("report_list")).content.decode()
-    assert "Stažena z oběhu" in client.get(reverse("subject_detail", args=[d["subject"].pk])).content.decode()
+    # v laboratoři zůstává v archivu: stránka, hledání, karta klienta, testovací den
+    text = client.get(detail).content.decode()
+    assert "Stažená z oběhu" in text and "chybné hodnoty CMJ" in text
+    assert "Předání lékaři" not in text and "Jak se textu od modelu daří" not in text
+    assert f'action="{withdraw}"' not in text and "nedělat" not in text
+    assert "Připravit novou verzi" in text
+    archive = reverse("report_archive")
+    assert report.report_number not in client.get(archive).content.decode()   # jen platné
+    listing = client.get(archive + "?vse=1").content.decode()
+    assert report.report_number in listing and "stažená z oběhu" in listing
+    assert "Stažená z oběhu" in client.get(reverse("subject_detail", args=[d["subject"].pk])).content.decode()
     day = client.get(reverse("session_detail", args=[d["session"].pk]))
-    assert "stažena z oběhu" in day.content.decode()
+    assert "stažená z oběhu" in day.content.decode()
     day_steps = {s["title"]: s for s in day.context["steps"]}
     assert "je stažená z oběhu" in day_steps["Zpráva"]["text"] and not day_steps["Zpráva"]["done"]
     assert client.get(reverse("report_preview", args=[report.pk])).status_code == 200   # archiv jde otevřít
 
     # se staženou zprávou už nejde nic: smazat, znovu stáhnout, předat, upozornit, dát za vzor
     assert notify.notice(report) == ""
-    for name, data, needle in (("report_delete", {}, "Smazat lze jen koncept"),
+    for name, data, needle in (("report_delete", {}, "Smazat jde jen rozepsaná"),
                                ("report_withdraw", {"duvod": "ještě jednou"}, "jen platnou vydanou"),
                                ("report_deliver", {"recipient": "AKESO"}, "Předat lze jen vydanou"),
                                ("report_notify", {}, "Upozornit jde jen u vydané")):
@@ -316,9 +306,9 @@ def test_stazeni_z_obehu_skryje_zpravu_v_portalu_a_necha_ji_v_archivu(org):
         services.set_flags(report, example=True)
     report.refresh_from_db()
     assert report.status == Report.Status.WITHDRAWN and report.withdrawn_reason.startswith("Vydáno omylem")
-    # automat ani hromadné koncepty den se staženou zprávou neřeší – rozhoduje člověk
+    # automat den se staženou zprávou neřeší a mezi čekajícími není – rozhoduje člověk
     assert report_auto.ensure_draft(d["session"], user=lab) is None
-    assert report_auto.drafts_for([d["session"]], user=lab)["uz_ma"] == 1
+    assert waiting.count(lab)["all"] == 0
 
     # opravená zpráva vznikne jako nová verze; stažená zůstane staženou
     newer = services.supersede(report, user=lab)
@@ -337,10 +327,10 @@ def test_koncept_a_predana_zprava_pri_stazeni(org):
     access.grant(lab, reports_release=True)
     d = _measured_day(org)
     draft = services.build_draft(d["session"], user=lab, audience=Audience.CLINICIAN)
-    with pytest.raises(services.ReportError, match="můžete ho smazat"):
+    with pytest.raises(services.ReportError, match="Můžete ji smazat"):
         services.withdraw(draft, user=lab, reason="omyl omyl")
     response = client.post(reverse("report_withdraw", args=[draft.pk]), {"duvod": "omyl omyl"}, follow=True)
-    assert "můžete ho smazat" in _messages(response)
+    assert "Můžete ji smazat" in _messages(response)
 
     # zpráva pro lékaře už předaná příjemci: stáhnout jde, ale laboratoř ví, že příjemce musí informovat
     Consent.objects.create(subject=d["subject"], scope=Consent.Scope.REPORT_HANDOVER,
@@ -348,14 +338,11 @@ def test_koncept_a_predana_zprava_pri_stazeni(org):
     released = services.release(draft, user=lab)
     services.deliver(released, recipient="AKESO", channel="handover", user=lab)
     page = client.get(reverse("report_detail", args=[released.pk])).content.decode()
-    assert "Zpráva už byla předána" in page
+    assert "předaná: AKESO" in page and "Už byla předaná, příjemce informujte sami." in page
     response = client.post(reverse("report_withdraw", args=[released.pk]),
                            {"duvod": "záměna klienta"}, follow=True)
     assert "Už byla předána (AKESO)" in _messages(response)
-    text = response.content.decode()
-    assert "Před stažením už byla předána" in text and "AKESO" in text
-    steps = report_steps(Report.objects.get(pk=released.pk), has_consent=True)
-    assert steps[5]["done"] and "Předáno: AKESO" in steps[5]["text"]
+    assert "Stažená z oběhu" in response.content.decode()
 
 
 # --- administrace ---------------------------------------------------------------------------

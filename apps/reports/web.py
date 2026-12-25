@@ -17,8 +17,9 @@ from django.template.loader import render_to_string
 from . import sentences, svg
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
-WEB_TEMPLATES = {"hlavicka", "hlavni_zpravy", "souhrn", "naroky", "vysledky", "vyvoj", "citace",
-                 "qr", "dolozka", "obdobi_hlavicka", "obdobi_vyvoj", "tym_hlavicka", "zony"}
+WEB_TEMPLATES = {"hlavicka", "hlavni", "co_s_tim", "vysledky_karty", "klicove_tabulka", "priste",
+                 "hlavni_zpravy", "souhrn", "naroky", "vysledky", "vyvoj", "citace", "qr",
+                 "dolozka", "obdobi_hlavicka", "obdobi_vyvoj", "tym_hlavicka", "zony"}
 
 
 def _number(text) -> float | None:

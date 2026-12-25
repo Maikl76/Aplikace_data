@@ -102,34 +102,34 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
 - **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
   nebo tým (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`) – a den; pak Co budete
   měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
-  vybrané* založí dny s těmito testy a produkty. Export za skupinu i koncepty zpráv
-  pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
+  vybrané* založí dny s těmito testy a produkty. Export za skupinu i odkaz na zprávy
+  k vydání pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
   podle baterie.
 - **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.
 
 ## Zprávy podle produktů
 
 - Zpráva z testovacího dne s produkty **začíná tím, co klient absolvoval a co
-  dostává** – blok *Co klient absolvoval a co dostává* (texty produktů, modul
+  dostává** – část *Co klient absolvoval a co dostává* (texty produktů, modul
   s poznámkou „volitelný modul k produktu …“). Pro klienta „Co jste
   absolvovali a co dostáváte“ a „Dostáváte:“, pro trenéra a lékaře ve třetí
   osobě a „Výstup:“. Den bez produktů tuto část nemá.
-- **Víc produktů v jednom dni = jedna společná zpráva**: výsledky testů jsou po
-  kapitolách za produkt (v pořadí produktů; test ve více produktech jen pod
+- **Víc produktů v jednom dni = jedna společná zpráva**: v podrobné zprávě jsou výsledky
+  testů po kapitolách za produkt (v pořadí produktů; test ve více produktech jen pod
   prvním), testy mimo produkty na konci pod *Další testy*. S jedním produktem
   zůstávají výsledky bez kapitol. Totéž v živé verzi v portálu.
-- **Šablona produktu** (*Metodika testování → Další nastavení → Šablony zpráv*, řádek produktu,
-  jen zpráva z testovacího dne): má přednost před šablonou sportu a obecnou;
-  u víc produktů platí první v pořadí, který šablonu má. Upravuje ji správce
-  a metodik produktu (*nastavení testů* a produkt v rozsahu). Náhled ukáže
-  poslední testovací den s produktem.
+- **Vlastní podoba zprávy pro produkt** (*Jak zpráva vypadá → Přidat vlastní podobu*, jen
+  zpráva z testovacího dne): má přednost před podobou sportu a společnou; u víc
+  produktů platí první v pořadí, který ji má. Upravuje ji správce a metodik
+  produktu (*nastavení testů* a produkt v rozsahu). Náhled ukáže poslední
+  testovací den s produktem.
 - Jazykový model dostane produkty dne ve faktech (`produkty`: název, co klient
-  absolvoval, co dostane) s pokynem, ať je v souhrnu neopakuje a u víc
+  absolvoval, co dostane) s pokynem, ať je v textu neopakuje a u víc
   produktů píše o výsledcích každého zvlášť.
 - Vydaná zpráva si texty produktů pamatuje (snímek `produkty`) – pozdější úprava
   produktu ji nezmění.
 
-Podrobně v [zprávách](zpravy.md#šablony-zpráv).
+Podrobně v [zprávách](zpravy.md#jak-zpráva-vypadá).
 
 ## Kdo co smí
 
@@ -141,8 +141,8 @@ Podrobně v [zprávách](zpravy.md#šablony-zpráv).
   odpovědnosti se zapíše do historie přístupu kolegy (Kolegové → Přístup) –
   je to tentýž údaj.
 - **Smazat** jde produkt vždy, s potvrzením, které předem řekne, co se stane:
-  testy, ukazatele i naměřená data zůstanou v Testech; smažou se šablony zpráv
-  produktu; testovací dny, kde se produkt měřil, si ho přestanou pamatovat
+  testy, ukazatele i naměřená data zůstanou v Testech; smaže se vlastní podoba
+  zprávy pro produkt; testovací dny, kde se produkt měřil, si ho přestanou pamatovat
   (vydané zprávy se nemění); jeho moduly budou samostatné; z přístupů kolegů
   kód produktu zmizí.
 - Kód produktu se po založení nemění: přejmenování nerozbije přístupy ani

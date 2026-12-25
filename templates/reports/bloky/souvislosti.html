@@ -4,7 +4,7 @@
   u genotypu genetická zpráva a karta), co z toho plyne, další krok a zdroje. Souvislost
   s genetikou je tu jen pro čtenáře, který smí genetiku (klient, lékař se souhlasem).
 {% endcomment %}
-<h2>{{ b.cislo }}. Souvislosti mezi metodikami</h2>
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Souvislosti mezi metodikami</h2>
 <p class="vysvetlivka" style="margin-top:0">Výsledky z různých metodik, které podle pravidel laboratoře patří k sobě. U každé hodnoty je datum, kdy vznikla.</p>
 {% for c in connections %}
   <div class="souvislost {{ c.zavaznost }}">

@@ -1,0 +1,15 @@
+{# Živá verze zprávy v rámečku vedle formuláře – jen zpráva, bez nabídky aplikace. #}
+{% load static ui %}<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Náhled zprávy</title>
+  <script>(function () { var s = null; try { s = localStorage.getItem("rezim"); } catch (e) {} if (s === "dark" || (!s && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); })();</script>
+  <link rel="stylesheet" href="{% static_v 'vendor/tailwind.css' %}">
+  <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
+  <script src="{% static 'vendor/plotly-basic.min.js' %}" defer></script>
+  <script src="{% static_v 'js/grafy.js' %}" defer></script>
+</head>
+<body class="zp-ramec">{{ obsah }}</body>
+</html>

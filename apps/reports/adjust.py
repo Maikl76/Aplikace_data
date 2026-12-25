@@ -126,11 +126,12 @@ def apply_findings(findings, adjustments) -> list:
     return out
 
 
-def recommendation_items(findings, adjustments=None) -> list[dict]:
+def recommendation_items(findings, adjustments=None, *, with_hidden: bool = False) -> list[dict]:
     """
     Doporučení z pravidel bez opakování a bez potlačených nálezů – s klíčem (klíč
-    nálezu, ze kterého doporučení vzešlo jako první) a s úpravami této zprávy.
-    Skrytý nález své doporučení nevydá; vydá ho jiný nález se stejným doporučením.
+    nálezu, ze kterého doporučení vzešlo jako první), s nálezem jako důvodem a s úpravami
+    této zprávy. Skrytý nález své doporučení nevydá; vydá ho jiný nález se stejným
+    doporučením. ``with_hidden`` = i doporučení skrytá v této zprávě (nabídka k zaškrtnutí).
     """
     from apps.rules.engine import formatter
 
@@ -147,10 +148,13 @@ def recommendation_items(findings, adjustments=None) -> list[dict]:
             continue
         seen.add(text)
         key = getattr(finding, "adjust_key", "") or finding_key(finding)
-        item = {"key": key, "text": text, "original": text, "adjusted": False}
+        item = {"key": key, "text": text, "original": text, "adjusted": False,
+                "why": finding.text, "hidden": False}
         found = entries.get(key)
         if found and found["akce"] == SKRYT:
-            continue
+            if not with_hidden:
+                continue
+            item["hidden"] = True
         if found and found["akce"] == PREPSAT and _same(found.get("puvodni"), text):
             item.update(text=found["text"], adjusted=True)
         out.append(item)
@@ -263,6 +267,17 @@ def findings_and_citations(report, findings=None) -> tuple[list, list]:
     return shown, evidence.report_citations(session, shown, frozen=report.literature)
 
 
+def text_findings(report) -> tuple[list, list]:
+    """
+    Nálezy a články pro společný text zprávy (To hlavní): bez souvislostí s genetikou – text
+    čte i trenér, který genetiku nevidí. Klient a lékař ji mají ve vlastní části zprávy.
+    """
+    from . import souvislosti
+
+    findings, citations = findings_and_citations(report)
+    return [f for f in findings if not souvislosti.is_genetic(f)], citations
+
+
 # ---------------------------------------------------------------------------
 # Uložení a vrácení úpravy
 # ---------------------------------------------------------------------------
@@ -344,6 +359,19 @@ def carry_over(source) -> dict:
 # ---------------------------------------------------------------------------
 # Přehled úprav (stránka zprávy, strojově čitelná příloha, snímek při vydání)
 # ---------------------------------------------------------------------------
+
+# důvod u doporučení, které diagnostik jen odškrtl na stránce zprávy (apps.reports.advice)
+NOT_CHOSEN = "nevybráno na stránce zprávy"
+
+
+def by_hand(report) -> list[dict]:
+    """
+    Úpravy částí zprávy, bez doporučení jen odškrtnutých na stránce zprávy – ta se vracejí
+    zase zaškrtnutím. Podle nich zpráva uvádí, že ji diagnostik upravil.
+    """
+    return [u for u in overview(report)
+            if not (u["druh"] == DOPORUCENI and u["duvod"] == NOT_CHOSEN)]
+
 
 def overview(report) -> list[dict]:
     """
@@ -506,7 +534,7 @@ def allowed_numbers(report, kind: str, key: str) -> set:
         narrative._numbers_in(finding.text, allowed)
     shown = apply_findings(raw, adjustments)
     citations = evidence.report_citations(report.session, shown, frozen=report.literature)
-    facts = facts_module.build(report.session, shown, citations, audience=report.audience,
+    facts = facts_module.build(report.session, shown, citations,
                                composition=report.composition, adjustments=adjustments)
     narrative._numbers_in(facts, allowed)
     return allowed

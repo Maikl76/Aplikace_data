@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Vydané – Zprávy – FTVS{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" with tab="vydane" %}
+<h1 class="text-2xl font-semibold">Vydané zprávy</h1>
+<form method="get" class="flex flex-wrap items-end gap-3 mt-3 mb-4" role="search">
+  <label class="block"><span class="text-xs text-2">Jméno, kód nebo číslo zprávy</span><input type="search" name="q" value="{{ q }}" class="input mt-1" style="width: 17rem"></label>
+  <label class="block"><span class="text-xs text-2">Pro koho</span><select name="pro" class="input mt-1 w-auto"><option value="">všichni</option>{% for value, label in readers %}<option value="{{ value }}"{% if value == pro %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" name="vse" value="1"{% if vse %} checked{% endif %}> i nahrazené a stažené</label>
+  <button class="btn">Najít</button>
+  {% if any %}<a class="link text-sm pb-2" href="{% url 'report_archive' %}">Zrušit</a>{% endif %}
+</form>
+<section class="card px-5 py-1" id="vydane"><ul class="pr-seznam">
+  {% for r in team %}
+  <li data-tym="{{ r.pk }}"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'team_report_detail' r.pk %}">{{ r.group_label }}</a><p class="text-xs text-muted">týmová zpráva pro trenéra · období {{ r.period_text }} · {{ r.report_number }}</p></div>
+    <span class="badge {% if r.is_withdrawn %}badge-warn{% endif %}">{% if r.is_withdrawn %}stažená{% else %}vydaná {{ r.released_at|date:"j. n. Y" }}{% endif %}</span><a class="btn btn-sm" href="{% url 'team_report_detail' r.pk %}">Otevřít</a></li>
+  {% endfor %}
+  {% for r in rows %}
+  <li data-zprava="{{ r.report_number }}"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'report_detail' r.pk %}">{{ r.jmeno }}</a>
+    <p class="text-xs text-muted">{{ r.audience_for }} · {% if r.session %}měření {{ r.session.date|date:"j. n. Y" }}{% elif r.is_period %}souhrn za období {{ r.period_text }}{% else %}genetika{% endif %} · {{ r.report_number }}{% if r.version > 1 %}, verze {{ r.version }}{% endif %}{% if r.opened_at %} · otevřená {{ r.opened_at|date:"j. n." }}{% endif %}</p></div>
+    <span class="badge {% if r.status == 'withdrawn' %}badge-warn{% endif %}">{% if r.status == "released" %}vydaná {{ r.released_at|date:"j. n. Y" }}{% elif r.status == "withdrawn" %}stažená z oběhu{% else %}nahrazená novější{% endif %}</span>
+    <a class="btn btn-sm" href="{% url 'report_detail' r.pk %}" aria-label="Otevřít zprávu {{ r.report_number }}">Otevřít</a></li>
+  {% empty %}{% if not team %}<li class="text-sm text-muted">{% if any %}Nic takového tu není.{% else %}Zatím nebyla vydaná žádná zpráva.{% endif %}</li>{% endif %}
+  {% endfor %}
+</ul></section>
+{% if more %}<p class="text-xs text-muted mt-2">Ukazuje se posledních {{ rows|length }}. Starší najdete hledáním.</p>{% endif %}
+{% endblock %}

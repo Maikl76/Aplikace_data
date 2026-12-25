@@ -1,4 +1,5 @@
-"""AI zprávy: varianty pro čtenáře, upravitelné pokyny, vzory, kontext, hodnocení, zkušební sada."""
+"""Umělá inteligence ve zprávách: jeden text pro všechny čtenáře, upravitelné pokyny, vzory,
+kontext, hodnocení, zkušební sada."""
 
 from datetime import date, datetime, timedelta
 
@@ -42,42 +43,18 @@ def _released(session, user, *, audience=Audience.COACH, summary=VERNY, example=
     return report
 
 
-def test_varianta_urci_pokyny_nadpis_i_fakta(mereni, model):  # noqa: F811
-    user, session = mereni
-    model.reply = VERNY
-    report = services.build_draft(session, user=user, audience=Audience.ATHLETE)
-    assert report.audience == "sportovec" and report.audience_for == "pro klienta"
-    system = _system(model)
-    assert "Čtenář: klient" in system and "Používej výhradně čísla" in system
-    assert '"ctenar": "klient"' in model.requests[0]["body"]["messages"][1]["content"]
-    # Nová verze drží variantu.
-    report.status = Report.Status.RELEASED
-    report.save()
-    assert services.supersede(report, user=user).audience == "sportovec"
-
-
 def test_upravene_pokyny_pouzije_pevna_pravidla_zustanou(mereni, model):  # noqa: F811
     user, session = mereni
     model.reply = VERNY
-    ReportStyle.objects.create(organization=session.organization, audience=Audience.COACH,
-                               instructions="Piš jako zkušený kondiční trenér, max 120 slov.")
+    ReportStyle.objects.create(organization=session.organization,
+                               instructions="Piš jako zkušený kondiční trenér, max 60 slov.")
+    # pokyny z doby, kdy měl každý čtenář svůj text, se už nepoužijí
+    ReportStyle.objects.create(organization=session.organization, audience=Audience.ATHLETE,
+                               instructions="Vykej a piš aspoň 200 slov.")
     services.build_draft(session, user=user)
     system = _system(model)
     assert "kondiční trenér" in system and "Používej výhradně čísla" in system
-    assert prompts.DEFAULT_STYLES[Audience.COACH] not in system
-
-
-def test_vzor_se_prida_jen_ke_stejne_variante(mereni, model):  # noqa: F811
-    user, session = mereni
-    model.reply = VERNY
-    earlier = _second_session(session)
-    _released(earlier, user, summary="Vzorový souhrn pro trenéra.", example=True)
-    model.requests.clear()
-    services.build_draft(session, user=user, audience=Audience.COACH)
-    assert "Vzorový souhrn pro trenéra." in _system(model)
-    model.requests.clear()
-    services.build_draft(session, user=user, audience=Audience.CLINICIAN)
-    assert "Vzorový souhrn" not in _system(model)
+    assert prompts.DEFAULT_STYLE not in system and "200 slov" not in system
 
 
 def test_cislo_opsane_ze_vzoru_text_neprojde(mereni, model):  # noqa: F811
@@ -116,8 +93,7 @@ def test_kontext_z_objednavky_a_vyvoj(mereni, settings):  # noqa: F811
     _second_session(session, value=0.8, days=120)
     _second_session(session, value=0.82, days=60)
 
-    data = facts.build(session, [], [], audience=Audience.CLINICIAN)
-    assert data["ctenar"] == "lékař / fyzioterapeut"
+    data = facts.build(session, [], [])
     assert data["kontext"] == {"cil_testovani": "návrat po zranění",
                                "cil_upresneni": "Chce se vrátit do zápasů",
                                "treninkove_obdobi": "návrat po zranění",
@@ -175,8 +151,9 @@ def test_zkusebni_sada_a_statistika(mereni, model):  # noqa: F811
 
     for tab in ("pokyny", "kvalita", "sada"):
         page = admin.get(f"/zpravy/ai/?tab={tab}").content.decode()
-        assert "AI zprávy" in page
+        assert "Umělá inteligence ve zprávách" in page
     stats = services.quality_stats(session.organization)
+    assert len(stats["rows"]) == 1
     row = stats["rows"][0]
     assert row["model"] == "testovaci-model" and row["prepis_pct"] > 0
     assert row["hodnoceni"][0][0] == 1
@@ -184,6 +161,14 @@ def test_zkusebni_sada_a_statistika(mereni, model):  # noqa: F811
     lab = Client()
     lab.force_login(user)
     assert lab.get("/zpravy/ai/").status_code == 403   # pokyny pro model spravuje správce
+
+    # týž text vydaný i trenérovi a lékaři se nepočítá třikrát
+    for audience in (Audience.COACH, Audience.CLINICIAN):
+        other = _released(session, user, audience=audience)
+        Report.objects.filter(pk=other.pk).update(readers=["sportovec", "trener", "lekar"],
+                                                  llm_model="testovaci-model")
+    again = services.quality_stats(session.organization)
+    assert again["celkem"] == stats["celkem"] and again["rows"][0]["zprav"] == row["zprav"]
 
     call_command("porovnat_modely", "--model", "dalsi-model", verbosity=0)
     assert ModelTrial.objects.filter(model="dalsi-model").exists()
@@ -193,27 +178,62 @@ def test_pokyny_se_upravi_vrati_a_prenesou(mereni):  # noqa: F811
     from apps.catalog.transfer import export_catalog, import_catalog
 
     user, session = mereni
+    org = session.organization
     admin = Client()
-    admin.force_login(User.objects.create(username="sp", organization=session.organization,
-                                          role=Role.ADMIN))
-    admin.post("/zpravy/ai/", {"akce": "pokyny", "audience": "lekar",
-                               "instructions": "Jen odborně."})
-    assert prompts.style_for(session.organization, "lekar") == "Jen odborně."
+    admin.force_login(User.objects.create(username="sp", organization=org, role=Role.ADMIN))
+    admin.post("/zpravy/ai/", {"akce": "pokyny", "instructions": "Jen odborně."})
+    assert prompts.style_for(org) == "Jen odborně."
     data = export_catalog()
     ReportStyle.objects.all().delete()
     import_catalog(data)
-    assert prompts.style_for(session.organization, "lekar") == "Jen odborně."
-    admin.post("/zpravy/ai/", {"akce": "pokyny", "audience": "lekar",
-                               "instructions": "x", "vychozi": "1"})
-    assert prompts.style_for(session.organization, "lekar") == prompts.DEFAULT_STYLES["lekar"]
+    assert prompts.style_for(org) == "Jen odborně."
+    admin.post("/zpravy/ai/", {"akce": "pokyny", "instructions": "x", "vychozi": "1"})
+    assert prompts.style_for(org) == prompts.DEFAULT_STYLE
+    # uložení nezměněných výchozích pokynů vlastní pokyny nezaloží
+    admin.post("/zpravy/ai/", {"akce": "pokyny", "instructions": prompts.DEFAULT_STYLE})
+    assert not ReportStyle.objects.exists()
+    # dřívější pokyny podle čtenáře se nepoužívají, ale jdou přečíst a zkopírovat
+    ReportStyle.objects.create(organization=org, audience="lekar", instructions="Pro lékaře stručně.")
+    page = admin.get("/zpravy/ai/?tab=pokyny").content.decode()
+    old = page.split("data-drivejsi-pokyny")[1].split("</details>")[0]
+    assert "Pro lékaře stručně." in old and "Lékař / fyzioterapeut" in old
+    assert prompts.style_for(org) == prompts.DEFAULT_STYLE
 
 
-def test_vytvoreni_zpravy_pro_vybraneho_ctenare(mereni):  # noqa: F811
+def test_text_je_jeden_pro_vsechny_ctenare(mereni, model):  # noqa: F811
+    """Pokyny i fakta jsou stejné, ať je koncept pro kohokoli – liší se jen podoba zprávy."""
     user, session = mereni
-    client = Client()
-    client.force_login(user)
-    response = client.post(f"/zpravy/z-mereni/{session.pk}/", {"pro": "sportovec"})
-    report = Report.objects.get()
-    assert response.url == f"/zpravy/{report.pk}/" and report.audience == "sportovec"
-    page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "pro klienta" in page and "Další varianty" in page
+    model.reply = VERNY
+    report = services.build_draft(session, user=user)
+    assert report.audience == "sportovec" and report.audience_for == "pro klienta"
+    system = _system(model)
+    assert "Používej výhradně čísla" in system and "Rozsah nejvýš 90 slov" in system
+    assert "Nikoho neoslovuj" in system and "Nezmiňuj genetiku" in system
+    sent = model.requests[0]["body"]["messages"][1]["content"]
+    assert '"ctenar": "klient, jeho trenér i lékař (jeden text pro všechny)"' in sent
+    model.requests.clear()
+    services.build_draft(session, user=user, audience=Audience.CLINICIAN)
+    assert _system(model) == system
+    assert model.requests[0]["body"]["messages"][1]["content"] == sent
+    # Nová verze drží čtenáře.
+    report.status = Report.Status.RELEASED
+    report.save()
+    assert services.supersede(report, user=user).audience == "sportovec"
+
+
+def test_vzor_ukaze_styl_a_dlouhy_text_vzorem_neni(mereni, model):  # noqa: F811
+    user, session = mereni
+    model.reply = VERNY
+    earlier = _second_session(session)
+    _released(earlier, user, summary="Vzorový text pro všechny.", example=True)
+    old = _released(earlier, user, summary="Dlouhý souhrn. " * 100, example=True)
+    assert not prompts.usable_example(old)
+    model.requests.clear()
+    for audience in (Audience.ATHLETE, Audience.CLINICIAN):
+        services.build_draft(session, user=user, audience=audience)
+        assert "Vzorový text pro všechny." in _system(model, -1)
+        assert "Dlouhý souhrn." not in _system(model, -1)
+    # týž text vydaný dalšímu čtenáři není druhý vzor
+    _released(earlier, user, summary="Vzorový text pro všechny.", example=True,
+              audience=Audience.CLINICIAN)
+    assert len(prompts.examples_for(session)) == 1

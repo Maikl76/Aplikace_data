@@ -87,44 +87,56 @@ def _audience(audience, kind=None):
 
 @login_required
 def template_list(request):
-    """Přehled: druh zprávy × (obecná + sporty účtu) × čtenář; šablona, nebo výchozí skladba."""
+    """
+    Jak zpráva vypadá: jedna podoba na čtenáře (obecná šablona, jinak výchozí) a zvlášť jen
+    sporty a produkty, které ji mají mít jinou – ne tabulka všech kombinací.
+    """
     from apps.measurements import selection
 
-    sports = list(Sport.objects.for_user(request.user).order_by("name"))
-    products = [row["kind"] for row in selection.products(request.user)]
-    templates = {(t.kind, t.sport_id, t.product_id, t.audience): t
-                 for t in ReportTemplate.objects.filter(organization=request.user.organization)
-                 .select_related("sport", "product")}
-    sections = []
-    for kind in blocks.TEMPLATE_KINDS:
-        audiences = [(a, label) for a, label in Audience.choices
-                     if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)]
-        rows = []
-        # šablony produktů jen u zprávy z testovacího dne (produkty dne)
-        for product in products if kind == blocks.TESTING else []:
-            rows.append({
-                "sport": None, "product": product, "key": _key(None, product),
-                "editable": may_edit(request.user, None, product),
-                "cells": [{"audience": a, "label": label,
-                           "template": templates.get((kind, None, product.pk, a))}
-                          for a, label in audiences],
-            })
-        for sport in [None, *sports]:
-            sport_id = getattr(sport, "pk", None)
-            rows.append({
-                "sport": sport, "product": None, "key": _key(sport, None),
-                "editable": may_edit(request.user, sport_id),
-                "cells": [{"audience": a, "label": label,
-                           "template": templates.get((kind, sport_id, None, a))}
-                          for a, label in audiences],
-            })
-        sections.append({"kind": kind, "label": blocks.KIND_LABELS[kind], "rows": rows,
-                         "audiences": [(a, label) for a, label in Audience.choices
-                                       if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)]})
+    user = request.user
+    sports = list(Sport.objects.for_user(user).order_by("name"))
+    products = [row["kind"] for row in selection.products(user)]
+    templates = list(ReportTemplate.objects.filter(organization=user.organization)
+                     .select_related("sport", "product"))
+    general = {(t.kind, t.audience): t for t in templates
+               if t.sport_id is None and t.product_id is None}
+    own, visible = [], {s.pk for s in sports}
+    for t in templates:
+        if (t.product_id is None and t.sport_id is None) or (
+                t.sport_id and t.sport_id not in visible):
+            continue
+        t.kind_label, t.key = blocks.KIND_LABELS[t.kind], _key(t.sport, t.product)
+        t.editable = may_edit(user, t.sport_id, t.product)
+        own.append(t)
+    own.sort(key=lambda t: (t.product_id is None, str(t.product or t.sport).lower(), t.kind,
+                            t.audience))
+    choices = [(_key(None, p), f"Produkt {p.name}") for p in products if may_edit(user, None, p)]
+    choices += [(_key(s, None), s.name) for s in sports if may_edit(user, s.pk)]
     return render(request, "reports/template_list.html", {
-        "sections": sections, "audiences": Audience.choices,
-        "may_any": access.can(request.user, "settings_sports"),
+        "general": [{"kind": kind, "label": blocks.KIND_LABELS[kind],
+                     "editable": may_edit(user, None),
+                     "cells": [{"audience": a, "label": label, "template": general.get((kind, a)),
+                                "default": blocks.default_note(kind, a)}
+                               for a, label in Audience.choices
+                               if a in blocks.KIND_AUDIENCES.get(kind, Audience.values)]}
+                    for kind in blocks.TEMPLATE_KINDS],
+        "own": own, "choices": choices, "audiences": Audience.choices,
+        "kinds": [(k, blocks.KIND_LABELS[k]) for k in blocks.TEMPLATE_KINDS],
     })
+
+
+@login_required
+def template_new(request):
+    """Podoba pro sport nebo produkt: z výběru na přehledu otevře její úpravu."""
+    kind, audience = request.GET.get("druh", ""), request.GET.get("pro", "")
+    key = request.GET.get("co", "")
+    if kind not in blocks.TEMPLATE_KINDS or not key:
+        return redirect("report_templates")
+    if audience not in blocks.KIND_AUDIENCES.get(kind, Audience.values):
+        audience = blocks.KIND_AUDIENCES[kind][0]
+    if key.startswith("p-") and kind != blocks.TESTING:      # produkt má jen zprávu z měření
+        kind = blocks.TESTING
+    return redirect("report_template_edit", kind=kind, audience=audience, sport_key=key)
 
 
 def _composer_rows(composition):
@@ -159,15 +171,15 @@ def template_edit(request, kind, audience, sport_key):
     if request.method == "POST":
         if not editable:
             return render(request, "core/odepreno.html", {
-                "duvod": ("Šablonu produktu upravuje metodik produktu, šablonu sportu metodik "
-                          "toho sportu, obecnou správce nebo účet se všemi sporty."
+                "duvod": ("Podobu zprávy u produktu mění metodik produktu, u sportu metodik "
+                          "toho sportu, pro všechny správce nebo účet se všemi sporty."
                           + access.HINT)}, status=403)
         action = request.POST.get("akce", "ulozit")
         if action == "smazat":
             if template is not None:
                 record(request, AuditLog.Action.DELETE, template, sablona=template.label)
                 template.delete()
-                messages.success(request, f"Šablona smazána – zprávy vzniknou podle: {source}.")
+                messages.success(request, f"Vlastní podoba je zrušená. Teď platí: {source}.")
             return redirect(url)
         if action.startswith("predvolba:"):
             new = blocks.preset(kind, action.split(":", 1)[1])
@@ -186,8 +198,7 @@ def template_edit(request, kind, audience, sport_key):
                       "note": " ".join(request.POST.get("poznamka", "").split())[:300]})
         record(request, AuditLog.Action.CREATE if created else AuditLog.Action.UPDATE, template,
                sablona=template.label, skladba=blocks.summary_text(new))
-        messages.success(request, "Šablona uložena – nové koncepty zpráv vzniknou podle ní."
-                         if created else "Šablona uložena.")
+        messages.success(request, "Uloženo. Platí pro nové zprávy." if created else "Uloženo.")
         return redirect(url)
 
     present = {e["blok"] for e in composition}
@@ -230,10 +241,10 @@ def _team_preview(request, audience, sport):
     composition = (blocks.normalize_template(template.composition, blocks.TEAM) if template
                    else blocks.composition_for(org, blocks.TEAM, audience, sport)[0])
     date_from, date_to = default_period()
-    report = TeamReport(organization=org, report_number="NÁHLED ŠABLONY", coach=request.user,
+    report = TeamReport(organization=org, report_number="UKÁZKA", coach=request.user,
                         battery=battery, group_label=battery.label, period_from=date_from,
                         period_to=date_to, composition=composition,
-                        summary="Souhrn sestaví šablona při vzniku zprávy.")
+                        summary="Tady bude text, který se napíše u konkrétní zprávy.")
     data = team.compute(team.group_subjects(request.user, battery), battery, date_from, date_to)
     context = {"report": report, "data": data, "jmena": team.names(report, data, request.user),
                "session": None, "subject": None, "coach_name": "(trenér)",
@@ -288,13 +299,13 @@ def template_preview(request, kind, audience, sport_key):
                         kind=Report.Kind.PERIOD, period_to=session.date,
                         period_from=session.date - timedelta(days=365), audience=audience,
                         title=period.TITLES[audience], composition=composition,
-                        report_number="NÁHLED ŠABLONY",
-                        summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
+                        report_number="UKÁZKA",
+                        summary="Tady bude text, který se napíše u konkrétní zprávy.")
     else:
         report = Report(organization=session.organization, subject=session.subject,
                         session=session, audience=audience, title=services.TITLES[audience],
-                        composition=composition, report_number="NÁHLED ŠABLONY",
-                        summary="Souhrn napíše model nebo šablona při vzniku zprávy.")
+                        composition=composition, report_number="UKÁZKA",
+                        summary="Tady bude text, který se napíše u konkrétní zprávy.")
     record(request, AuditLog.Action.VIEW, session, subject_code=session.subject.code,
            nahled_sablony=f"{kind}/{audience}/{sport_key}")
     context = services.report_context(report)

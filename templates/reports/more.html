@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Další nastavení – Zprávy – FTVS{% endblock %}
+{% block content %}
+{% include "reports/_tabs.html" with tab="dalsi" %}
+<h1 class="text-2xl font-semibold">Další nastavení</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">K běžnému vydávání zpráv nic z toho není potřeba.</p>
+<section class="card px-5 py-1"><ul class="pr-seznam">
+  <li><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'report_templates' %}">Jak zpráva vypadá</a><p class="text-xs text-muted">Krátká pro klienta a trenéra, podrobná pro lékaře. Vlastní podobu můžete dát i sportu nebo produktu.</p></div><a class="btn btn-sm" href="{% url 'report_templates' %}">Otevřít</a></li>
+  <li><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'client_texts' %}">Popisy pro klienta</a><p class="text-xs text-muted">Co ukazatele a testy znamenají. Tyhle věty klient a trenér ve zprávě čtou.</p></div><a class="btn btn-sm" href="{% url 'client_texts' %}">Otevřít</a></li>
+  {% if can_manage_ai %}<li><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'ai_settings' %}">Umělá inteligence</a><p class="text-xs text-muted">{% if llm_enabled %}Který model píše texty, jaké má pokyny a jak se mu daří.{% else %}Teď je vypnutá, texty se skládají z výsledků.{% endif %}</p></div><a class="btn btn-sm" href="{% url 'ai_settings' %}">Otevřít</a></li>{% endif %}
+  {% if is_admin %}<li><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'workplace_org' %}#zpravy">Zprávy připravovat samy</a><p class="text-xs text-muted">{% if auto_draft %}Zapnuto: jakmile má den všechny hodnoty, zpráva se připraví ke kontrole.{% else %}Vypnuto: zpráva se připraví, až ji otevřete.{% endif %}</p></div><a class="btn btn-sm" href="{% url 'workplace_org' %}#zpravy">Otevřít</a></li>{% endif %}
+</ul></section>
+{% endblock %}

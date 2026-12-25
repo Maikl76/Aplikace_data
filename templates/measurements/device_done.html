@@ -39,7 +39,7 @@
     {% if reports %}
       <p class="text-sm mt-3">Zpráva: {% for r in reports %}<a class="link" href="{% url 'report_detail' r.pk %}">{{ r.report_number }}</a> ({{ r.get_status_display|lower }}){% if not forloop.last %}, {% endif %}{% endfor %}.</p>
     {% elif not pending and session.organization.auto_draft %}
-      <p class="text-xs text-muted mt-3">Koncept zprávy vzniká sám, až jsou všechny testy vyplněné – najdete ho ve Zprávách.</p>
+      <p class="text-xs text-muted mt-3">Zprávu k vydání najdete ve <a class="link" href="{% url 'report_list' %}">Zprávách</a>.</p>
     {% endif %}
   </section>
 </div>
