@@ -58,6 +58,17 @@ def test_menu_individualni_testovani_nad_tymovym(lab):
     header = page[page.index('<header class="app-topbar'):page.index("</header>")]
     assert "Individuální testování</span>" in header and "Nové měření" not in header
 
+
+def test_genetika_je_v_menu_hned_pod_clanky(lab):
+    *_, client = lab
+    page = client.get("/").content.decode()
+    nav = page[page.index("<nav"):page.index("</nav>")]
+    names = re.findall(r"</svg>\s*<span>([^<]+)</span>", nav)
+    assert names[names.index("Články") + 1] == "Genetika"
+    # ve stejné skupině jako Metodika testování a Články, ne u testování a zpráv
+    group = next(g for g in nav.split('class="nav-skupina"') if ">Genetika<" in g)
+    assert ">Metodika testování<" in group and ">Zprávy<" not in group
+
     form = client.get("/mereni/novy/").content.decode()
     assert re.search(r'href="/mereni/novy/" class="nav-link active"', form)
     assert re.search(r'href="/mereni/" class="nav-link"', form)       # Přehled testování ne
