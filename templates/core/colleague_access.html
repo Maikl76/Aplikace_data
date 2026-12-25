@@ -140,7 +140,7 @@ function pristup(d) {
       if (this.role === 'metodik' && this.karty.length) gen.push('upravuje karty: ' + this.nazvy(this.karty));
       if (this.role !== 'researcher' && this.garant.length) gen.push('garant: ' + this.nazvy(this.garant));
       return [
-        ['Klienti', this.sportovci(), true],
+        ['Klienti', this.klienti(), true],
         ['Jména', this.f.names ? 'vidí jména' : 'jen kódy klientů', this.f.names],
         ['Klienti a měření', ...ano(this.seznam(['measure', 'subjects_edit', 'exams']), 'jen čte')],
         ['Zprávy', ...ano(this.seznam(['reports_draft', 'reports_release']), 'jen čte')],

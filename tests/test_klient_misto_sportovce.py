@@ -162,3 +162,22 @@ def test_ukazkovy_ucet_se_prejmenuje_a_heslo_zustane(db, settings):
     assert old.username == "klient" and old.check_password("puvodni-heslo-123")
     assert not User.objects.filter(username="sportovec").exists()
     assert User.objects.filter(role=Role.ATHLETE).count() == 2          # klient a rodič
+
+
+# funkce, které skriptům dává prohlížeč nebo Alpine
+Z_PROHLIZECE = {"$dispatch", "$nextTick", "$watch", "closest", "querySelector", "querySelectorAll",
+                "select", "reset", "focus", "blur", "submit", "click"}
+
+
+def test_skripty_volaji_jen_funkce_ktere_maji():
+    """
+    Přejmenování funkce ve skriptu stránky musí projít i všemi místy, kde se volá: v Kolegové
+    → Přístup jinak zmizel souhrn „Co účet uvidí a smí“.
+    """
+    chybi = []
+    for soubor in [*ROOT.glob("static/js/*.js"), *ROOT.glob("templates/**/*.html")]:
+        text = soubor.read_text(encoding="utf-8")
+        for jmeno in set(re.findall(r"\bthis\.([A-Za-z_$][\w$]*)\(", text)) - Z_PROHLIZECE:
+            if not re.search(rf"(?<![\w.$]){re.escape(jmeno)}\s*(\([^)]*\)\s*\{{|[:=])", text):
+                chybi.append(f"{soubor.relative_to(ROOT)}: {jmeno}()")
+    assert chybi == []
