@@ -159,7 +159,7 @@ def test_dalsi_nastaveni_ma_vsechno_a_jen_to_co_se_pouziva(lab, settings):  # no
     eva = _client(lab["eva"])
     page = eva.get(url)
     html = page.content.decode()
-    assert _links(html) == ["testy", "dotazniky", "sablony", "odpovednosti", "sporty", "naroky",
+    assert _links(html) == ["testy", "pristroje", "dotazniky", "sablony", "odpovednosti", "sporty", "naroky",
                             "poznatky", "hodnoceni", "normy", "mdc", "pravidla", "popisy",
                             "reference"]
     for _, items in page.context["groups"]:                       # každý odkaz se otevře

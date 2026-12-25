@@ -261,9 +261,9 @@ class ReferenceIndex:
         if not primary:
             return
         codes = dict(Protocol.objects.values_list("pk", "code"))
-        rows = (Measurement.objects
+        rows = (Measurement.objects.counted()
                 .filter(trial__protocol_run__session__subject__in=list(subjects),
-                        trial__is_valid=True, trial__protocol_run__is_primary=True,
+                        trial__protocol_run__is_primary=True,
                         metric__in=list(primary))
                 .order_by("trial__number")
                 .values_list("trial__protocol_run__session__subject_id",

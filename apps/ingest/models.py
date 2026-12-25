@@ -1,9 +1,9 @@
 """
 Import dat z přístrojů.
 
-Pravidlo: import nikdy nezapisuje rovnou do provozních tabulek. Nejdřív
-staging s náhledem ("našel jsem 12 klientů, 3 neznámé, 5 hodnot mimo
-rozsah"), potvrzení člověkem, teprve pak commit.
+Soubor se nejdřív jen přečte (staging). Když je v něm všechno jasné, uloží se hned; jinak čeká,
+až člověk odpoví na to, co aplikace neví: Kdo to je? Kdy se měřilo? Sedí hodnoty? (review.py).
+Uložený soubor jde vrátit zpět (undo.py).
 
 Adaptér na formát přístroje je jedna malá třída v adapters/, testovatelná
 na uložených vzorových souborech.
@@ -18,10 +18,14 @@ from apps.core.models import OrgScopedModel
 class ImportBatch(OrgScopedModel):
     class Status(models.TextChoices):
         UPLOADED = "uploaded", "Nahráno"
-        PARSED = "parsed", "Zpracováno, čeká na kontrolu"
+        PARSED = "parsed", "Čeká na odpověď"
+        UNKNOWN = "unknown", "Neznámý přístroj nebo test"
         COMMITTED = "committed", "Uloženo"
         FAILED = "failed", "Chyba"
-        CANCELLED = "cancelled", "Zrušeno"
+        CANCELLED = "cancelled", "Zahozeno"
+
+    # Na co ještě někdo musí odpovědět (seznam Čeká na vás).
+    WAITING = (Status.PARSED, Status.UNKNOWN)
 
     raw_file = models.ForeignKey("measurements.RawFile", verbose_name="zdrojový soubor",
                                  on_delete=models.PROTECT, related_name="import_batches")
@@ -36,6 +40,9 @@ class ImportBatch(OrgScopedModel):
                                     on_delete=models.PROTECT, related_name="import_batches")
     summary = models.JSONField("souhrn kontroly", default=dict, blank=True)
     error = models.TextField("chyba", blank=True)
+    committed_at = models.DateTimeField("uloženo", null=True, blank=True)
+    # Co uložení založilo a změnilo (jen čísla záznamů) – podle toho jde vrátit zpět (undo.py).
+    journal = models.JSONField("co import založil", default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = "import"
@@ -47,6 +54,7 @@ class ImportBatch(OrgScopedModel):
 
     @property
     def adapter_label(self) -> str:
+        """Přístroj lidsky: „VALD ForceDecks“, „InBody 770“; prázdné, když ho aplikace nezná."""
         from apps.catalog.models import DeviceFormat
 
         from .adapters import registry
@@ -56,7 +64,12 @@ class ImportBatch(OrgScopedModel):
                 code=self.adapter.removeprefix(DeviceFormat.PREFIX)).first()
             return device.name if device else self.adapter
         adapter = registry.get(self.adapter)
-        return adapter.label if adapter else self.adapter
+        return adapter.label.split(" (")[0] if adapter else self.adapter
+
+    @property
+    def saved_at(self):
+        """Kdy se soubor uložil (u starších importů bez záznamu kdy se nahrál)."""
+        return self.committed_at or self.created_at
 
     def purge_staging(self):
         """
@@ -82,7 +95,7 @@ class StagedMeasurement(models.Model):
     row_number = models.PositiveIntegerField("řádek zdroje", default=0)
     subject_hint = models.CharField("identifikace ze souboru", max_length=200, blank=True,
                                     help_text="Jen pro náhled. Po uložení se maže.")
-    subject_key = models.CharField("klíč klienta", max_length=64, blank=True, db_index=True,
+    subject_key = models.CharField("klíč klienta", max_length=128, blank=True, db_index=True,
                                    help_text="Hash identifikace ze zdroje – páruje opakované "
                                              "importy téže osoby bez ukládání jména.")
     subject = models.ForeignKey("subjects.Subject", verbose_name="klient",

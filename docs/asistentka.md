@@ -77,7 +77,7 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 | Složitější pravidlo | účet, který nastavuje testy nebo sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
 | Připravit gen | správce, garant, určený metodik | otevřít gen, čtyři otázky, ukázka zprávy, přečíst text, použít a dál |
 | Genetika klienta | účet s přístupem ke genetice | klienti, tři kroky, co je na řadě, jedno hlavní tlačítko |
-| Import z přístroje | účet, který zadává měření | vybrat soubor, načíst, klienti v souboru, uložit, kam se zapsalo, testovací dny |
+| Import z přístroje | účet, který zadává měření | vybrat soubor, kdo to je, sedí den a hodnoty, uložit, hotovo; jasný soubor se uloží hned a průvodce kontrolu přeskočí |
 
 ### Aby průvodce neskončil ve slepé uličce
 

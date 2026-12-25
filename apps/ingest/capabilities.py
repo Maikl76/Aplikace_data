@@ -1,5 +1,5 @@
 """
-Které testy umí aplikace načíst z exportu přístroje a z jakého.
+Které testy umí aplikace načíst ze souboru z přístroje a z jakého.
 
 Zdrojem pravdy jsou profily importu (přístroj + typ testu → test) a
 přístroje přidané průvodcem. Test bez profilu se zadává ručně – a je lepší
@@ -9,7 +9,6 @@ to říct u testu předem, než to zjistit až z odmítnutého souboru.
 from collections import defaultdict
 
 from django.db.models import Q
-from django.urls import reverse
 
 from apps.catalog.models import DeviceFormat, ImportProfile
 
@@ -49,9 +48,5 @@ def import_sources(protocols, organization) -> dict[int, list[str]]:
 
 
 def hint(sources: list[str] | None) -> str:
-    """Krátký text k testu: „import: VALD ForceDecks“, nebo „jen ruční zadání“."""
-    return f"import: {', '.join(sources)}" if sources else "jen ruční zadání"
-
-
-def add_device_url() -> str:
-    return reverse("device_new")
+    """Krátký text k testu: „z přístroje: VALD ForceDecks“, nebo „zadává se ručně“."""
+    return f"z přístroje: {', '.join(sources)}" if sources else "zadává se ručně"

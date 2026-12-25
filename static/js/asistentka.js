@@ -529,6 +529,13 @@
           }
         }
       }
+      // Po kliknutí je hotové i to, co by jinak následovalo (jasný soubor se uložil bez ptaní):
+      // rovnou na poslední krok téže stránky.
+      if (!state.back && state.seen === index && step.done && shown(step.done)) {
+        for (var last = state.steps.length - 1; last > index; last--) {
+          if (matches(state.steps[last])) { save(TOUR, state); goTo(last); return; }
+        }
+      }
       var following = stepAfter(state, index), next = state.steps[following];
       if (!state.back && next && step.ready && value(step.ready)) {
         save(TOUR, state);

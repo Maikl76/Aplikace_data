@@ -1,0 +1,19 @@
+{# Našeptávač klienta u jedné osoby ze souboru (static/js/vyber_sportovce.js). pole = jméno pole, klic = osoba. #}
+{% load ui %}
+<div class="relative mt-2 max-w-sm" x-data="vyberSportovce('{{ vybrany }}', {nepovinny: true, id: 'k{{ cislo }}'})" @click.outside="otevreno = false">
+  <input type="hidden" name="{{ pole }}" x-ref="hodnota" value="{{ vybrany }}">
+  <input type="text" class="input" autocomplete="off" spellcheck="false" placeholder="Příjmení, jméno nebo kód" aria-label="Vyhledat klienta pro {{ hint }}"
+         role="combobox" aria-autocomplete="list" aria-controls="k{{ cislo }}-nabidka" :aria-expanded="otevreno ? 'true' : 'false'"
+         :aria-activedescendant="otevreno && aktivni >= 0 ? predpona + '-' + vysledky[aktivni].id : ''"
+         x-ref="vstup" x-model="dotaz" @input="hledat()" @click="hledat()"
+         @keydown.arrow-down.prevent="posunout(1)" @keydown.arrow-up.prevent="posunout(-1)"
+         @keydown.enter.prevent="potvrdit()" @keydown.escape.prevent="otevreno = false" @keydown.tab="otevreno = false">
+  <ul id="k{{ cislo }}-nabidka" class="search-results absolute left-0 mt-1 z-50 w-full overflow-y-auto im-nabidka" role="listbox" x-show="otevreno" x-cloak>
+    <template x-for="(s, i) in vysledky" :key="s.id">
+      <li :id="predpona + '-' + s.id" role="option" :aria-selected="i === aktivni ? 'true' : 'false'" class="px-3 py-2 cursor-pointer" :style="i === aktivni && 'background: var(--accent-soft)'"
+          @mouseenter="aktivni = i" @mousedown.prevent="vybrat(s)"><span class="text-sm" x-text="s.label"></span> <span class="text-xs text-muted" x-text="s.kde"></span></li>
+    </template>
+    <li class="px-3 py-2 text-sm text-muted" x-show="!vysledky.length">Nikdo takový tu není.</li>
+    <li class="px-3 py-2 text-xs text-muted" x-show="dalsi" x-text="'a další ' + dalsi + ', pište dál'"></li>
+  </ul>
+</div>

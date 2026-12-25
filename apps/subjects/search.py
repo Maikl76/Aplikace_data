@@ -99,6 +99,33 @@ def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
     return annotate(found, user, limit=limit)
 
 
+def picker_options(subjects, user) -> list[dict]:
+    """
+    Klienti pro našeptávač (static/js/vyber_sportovce.js): „Příjmení Jméno (kód)“, kde sportuje,
+    a slova k hledání bez diakritiky. Jména jen ta, která účet smí vidět – ostatní jen pod kódem.
+    """
+    def words(text):
+        return plain(text).replace("-", " ").split()
+
+    subjects = list(subjects.select_related("sport", "team"))
+    parts = name_parts_for(subjects, user)
+    options = []
+    for subject in subjects:
+        first, last = parts.get(subject.pk, ("", ""))
+        name = " ".join(x for x in (last, first) if x)
+        where = [subject.sport.name if subject.sport_id else "bez sportu"]
+        if subject.category:
+            where.append(subject.category)
+        if subject.team_id:
+            where.append(subject.team.name)
+        options.append({
+            "id": subject.pk, "label": f"{name} ({subject.code})" if name else subject.code,
+            "kde": " · ".join(where), "jmeno": words(f"{first} {last}"), "prijmeni": words(last),
+            "kod": plain(subject.code), "ostatni": words(" ".join(where)),
+        })
+    return sorted(options, key=lambda o: plain(o["label"]))
+
+
 def label(items, user, subject=lambda item: item.subject) -> list:
     """
     Doplní k záznamům (testovací den, zpráva…) jméno klienta k zobrazení:

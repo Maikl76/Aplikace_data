@@ -213,7 +213,7 @@ def _has_content():
 
     from apps.measurements.models import Answer, Measurement
 
-    measured = Measurement.objects.filter(trial__protocol_run__session=OuterRef("pk"),
-                                          trial__protocol_run__is_primary=True)
+    measured = Measurement.objects.counted().filter(
+        trial__protocol_run__session=OuterRef("pk"), trial__protocol_run__is_primary=True)
     answered = Answer.objects.filter(response__session=OuterRef("pk"))
     return Q(Exists(measured)) | Q(Exists(answered))

@@ -8,7 +8,7 @@ nepatří.
 """
 
 import io
-from datetime import datetime
+from datetime import date, datetime
 
 import openpyxl
 import pytest
@@ -123,8 +123,8 @@ def test_forcedecks_pokusy_strany_a_prevody(lab):
     assert rows[0].run_started_at.hour == 11
     assert rows[0].subject_attrs["birth_year"] == 2003
     assert rows[0].subject_ids["vald"] == "uuid-1"
-    # Flight Time v profilu není – neimportuje se, ale řekne se to
-    assert any("další sloupec" in n for n in adapter.notes)
+    # Flight Time si žádný ukazatel nebere – nenačte se, ale v kontrole je to vidět
+    assert adapter.ignored_columns == ["Flight Time [ms]"]
 
 
 def test_stoj_na_jedne_noze_bere_stranu_z_pokusu(lab):
@@ -145,7 +145,14 @@ def test_neznamy_typ_testu_se_ohlasi(lab):
                       test_type="Drop Jump")
     adapter = get_adapter("vald_forcedecks")
     assert list(adapter.parse(io.BytesIO(data))) == []
-    assert any("Drop Jump" in n and "nemá profil" in n for n in adapter.notes)
+    assert adapter.unknown_tests == {"Drop Jump": 1}
+
+
+def test_vypnuty_test_se_nenacte_a_nikdo_se_na_nej_nepta(lab):
+    ImportProfile.objects.filter(test_type="Countermovement Jump").update(is_active=False)
+    adapter = get_adapter("vald_forcedecks")
+    data = forcedecks([("Petr Novák", "uuid-1", "19.05.2003", T1, "Trial 1", cmj(30))])
+    assert list(adapter.parse(io.BytesIO(data))) == [] and not adapter.unknown_tests
 
 
 # --- uložení ---------------------------------------------------------------------
@@ -189,7 +196,7 @@ def test_dalsi_soubor_pozna_sportovce_podle_vald_id(lab):
                       test_type="Isometric Mid-Thigh Pull", columns=["Peak Vertical Force [N]"])
     batch = nahraj(lab, imtp, "imtp.xlsx")
     assert batch.summary["novych_sportovcu"] == 0
-    assert list(batch.summary["subjects"].values())[0]["shoda"] == "ID ve VALD"
+    assert list(batch.summary["subjects"].values())[0]["shoda"] == "číslo klienta v přístroji"
     services.commit_batch(batch, user=lab[1])
     assert Subject.objects.count() == 1
     assert TestSession.objects.count() == 1     # stejný den = stejný testovací den
@@ -197,6 +204,9 @@ def test_dalsi_soubor_pozna_sportovce_podle_vald_id(lab):
 
 def test_humantrak_pozna_sportovce_podle_jmena_i_bez_diakritiky(lab):
     uloz(lab, forcedecks([("Petr Novák", "uuid-1", "19.05.2003", T1, "Trial 1", cmj(33))]))
+    # HumanTrak datum narození nepíše – jméno samo stačí, jen když má klient ten den testování
+    TestSession.objects.create(organization=lab[0], subject=Subject.objects.get(),
+                               date=date(2026, 8, 24))
     result, _ = uloz(lab, humantrak([("Petr Novak", datetime(2026, 8, 24), "14:28", "11.24",
                                       "36.45")]), "boxlift.xlsx")
     assert result["sportovci"] == 0
@@ -215,8 +225,7 @@ def test_dva_stejna_jmena_se_neparuji_naslepo(lab):
     batch = nahraj(lab, humantrak([("Jan Novák", datetime(2026, 8, 24), "14:28", "5", "30")]),
                    "boxlift.xlsx")
     info = list(batch.summary["subjects"].values())[0]
-    assert info["kod"] is None
-    assert "víc klientům" in info["upozorneni"]
+    assert info["kod"] is None and batch.summary["novych_sportovcu"] == 1
 
 
 def test_opakovany_import_nezdvoji_a_aktualizuje(lab):
@@ -235,7 +244,7 @@ def test_opakovany_import_nezdvoji_a_aktualizuje(lab):
 def test_stejny_soubor_podruhe_odmitne(lab):
     data = forcedecks([("Petr Novák", "uuid-1", "19.05.2003", T1, "Trial 1", cmj(33))])
     uloz(lab, data)
-    with pytest.raises(services.ImportError_, match="načíst znovu"):
+    with pytest.raises(services.NothingNew, match="už je uložený"):
         services.stage_file(uploaded_file=SimpleUploadedFile("x.xlsx", data),
                             user=lab[1], organization=lab[0])
 

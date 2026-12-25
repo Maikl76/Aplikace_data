@@ -1,137 +1,140 @@
-# Import z VALD (ForceDecks, HumanTrak)
+# Import z přístrojů (VALD a další)
+
+Soubor z přístroje přetáhnete do **Importu**. Co je jasné, se uloží hned. Na zbytek se
+aplikace zeptá, a jen na to, co opravdu neví.
 
 ## Jak na to
 
-1. Ve VALD Hubu vyexportujte výsledky: **ForceDecks → Test Results Export**
-   (varianta „Results from all trials“, jeden řádek na pokus), u HumanTraku
-   běžný export testů. Formát xlsx i csv.
-2. V aplikaci **Import** → vyberte jeden nebo víc souborů → *Načíst
-   a zkontrolovat*. Formát se pozná sám.
-3. Na obrazovce kontroly zkontrolujte **klienty v souboru** (kdo je nový,
-   podle čeho se kdo poznal) a **hodnoty mimo věrohodný rozsah**.
-4. *Uložit do databáze*.
+1. Uložte výsledky z přístroje do souboru (Excel nebo CSV). Ve VALD Hubu je to **ForceDecks →
+   Test Results Export**, varianta „Results from all trials“ (jeden řádek na pokus),
+   u HumanTraku běžný export testů.
+2. V aplikaci **Import** přetáhněte soubor, klidně víc najednou. Načte se hned, přístroj
+   aplikace pozná sama.
+3. Když aplikace pozná všechny klienty, den i test a hodnoty dávají smysl, soubor **rovnou
+   uloží** a ukáže, komu co přibylo. Tlačítko *Zkontrolovat zprávy* vede k těm, kdo teď na
+   zprávu čekají.
+4. Když něco neví, rovnou se zeptá: na jedné stránce jsou nejvýš tři otázky. Odpovědět jde
+   i později, soubor do té doby zůstane v části **Čeká na vás**.
 
-Co se stane při uložení:
+## Tři otázky
 
-- každý test (klient + typ + čas) se uloží jako jedno provedení protokolu
-  se všemi pokusy; bilaterální metriky i s levou a pravou stranou,
-- testovací den vznikne podle data testu,
-- nový klient dostane kód `FTVS-xxxx`; jméno se uloží do šifrované
-  identity, rok narození a pohlaví do karty,
-- aplikace si zapamatuje jeho **ID ve VALD** – příště ho pozná sama, i když
-  se jméno napíše jinak. HumanTrak ID nemá, tam se páruje podle jména
-  (bez ohledu na diakritiku); dva lidé se stejným jménem se naslepo
-  nespárují, aplikace na to upozorní.
+Na stránce kontroly je vlevo jen to, na co aplikace potřebuje odpověď, vpravo **Co se uloží**:
+kdo, který test a jeho hlavní výsledek. U toho, co je jasné, stojí *hotovo*.
+
+### Kdo to je?
+
+Sama aplikace rozhodne jen tam, kde se nemůže splést:
+
+- číslo klienta v přístroji (ID ve VALD) a k němu známé nebo podobné jméno,
+- jméno a datum narození, na pořadí slov a diakritice nezáleží,
+- jen jméno, když ho má jediný klient a ten den má testování.
+
+Jinak se zeptá a nabídne podobné klienty i s důvodem („podobné jméno, stejné datum narození“).
+Vyberete nabídnutého, vyhledáte jiného, založíte nového, nebo osobu vynecháte. Co vyberete, si
+aplikace zapamatuje a příště se neptá.
+
+**Jmenovec s jiným datem narození** ani cizí jméno pod známým číslem se nikdy nepřiřadí samy.
+Hodnoty by se zapsaly někomu jinému a omyl by se opakoval u každého dalšího souboru.
+
+Nový klient dostane kód `FTVS-xxxx`, jméno se uloží šifrovaně a sport vyberete pro všechny nové
+najednou.
+
+### Kdy se měřilo?
+
+Den se bere ze souboru. Aplikace se zeptá, jen když:
+
+- v souboru datum chybí,
+- ten den ještě nebyl (nabídne i prohozený den a měsíc),
+- je z doby před rokem 2005, tedy má přístroj špatně nastavené hodiny,
+- nahráváte z testu nebo testovacího dne a v souboru je jiný den,
+- všichni poznaní klienti mají stejný test naplánovaný o pár dní vedle.
+
+### Sedí hodnoty?
+
+Číslo mimo obvyklé rozmezí ukazatele (výskok 330 cm) se **nepočítá, dokud ho někdo nepotvrdí**.
+Uloží se, ale do výsledků, přehledů ani do zprávy nejde. Když nesedí celý sloupec, přístroj
+nejspíš píše jiné jednotky a rozhodnete o všech najednou.
+
+Stejně to platí pro čísla zadaná ručně i pro ta, která už v aplikaci jsou. Všechna, která
+čekají na rozhodnutí, najdete v Importu v části *Čeká na vás* a u testovacího dne. Obvyklé
+rozmezí se nastavuje u ukazatele (Metodika testování → Další nastavení → Testy → *upravit*).
+Když ho metodik rozšíří nebo zúží, srovnají se s ním i uložená čísla.
+
+## Vrátit zpět
+
+**Import → Uložené** ukazuje, co se odkud načetlo. *Vrátit zpět* odebere všechno, co soubor
+přinesl: hodnoty, testy, testovací dny, nově založené klienty i zapamatovaná čísla z přístroje.
+Naplánované testy zůstanou, jen zase prázdné. Soubor pak čeká na opravu: můžete změnit, kdo je
+kdo, a uložit ho znovu, nebo ho zahodit.
+
+Vrátit nejde:
+
+- soubor, z jehož hodnot už je **vydaná zpráva** – opravte hodnotu v testu a vydejte novou verzi,
+- soubor, jehož testy později doplnil jiný soubor – vraťte nejdřív ten novější,
+- soubory uložené dřív, než aplikace vracení uměla (do 25. 12. 2026) – nemá u nich zapsané, co
+  založily.
+
+Když někdo v testech mezitím něco upravil ručně, aplikace se nejdřív zeptá.
+
+## Stejný soubor podruhé
+
+Nic se nezdvojí. Aplikace doplní, co chybí, a přepíše čísla, která přístroj mezitím přepočítal.
+**Co jste opravili ručně, zůstane.** Když v souboru nic nového není, jen to řekne.
+
+Přidal metodik k přístroji další ukazatel? V *Uložených* u souboru klikněte na **Načíst znovu**,
+nový ukazatel se doplní i do starších testů.
+
+## Z testu, z testovacího dne a za skupinu
+
+- **V testovacím dni** tlačítko *Nahrát soubor z přístroje*.
+- **Na stránce testu** (i v režimu u přístroje) *Nahrát soubor k tomuto testu* – hodnoty se
+  zapíšou přesně do něj, což je důležité u opakovaného měření téhož testu v jednom dni.
+- **V Týmovém testování** *Nahrát soubor za skupinu* – hodnoty se rozdělí ke klientům a doplní
+  do založených testů.
+
+Kontrola je všude stejná a po uložení se vrátíte, odkud jste nahrávali. Když jste nahrávali od
+jednoho klienta a v souboru je lidí víc, jde uložit jen jeho.
+
+U každého testu je napsáno, ze kterého přístroje ho aplikace umí načíst, nebo že se zadává ručně.
+
+## Neznámý přístroj nebo test
+
+Soubor, kterému aplikace nerozumí, se neztratí, počká. **Laborant** ho tlačítkem *Předat
+metodikovi* pošle tomu, kdo přístroje nastavuje. **Metodik** klikne na *Vysvětlit*, odpoví na
+tři otázky a soubor se rovnou načte. Podrobně v [novy-pristroj.md](novy-pristroj.md).
+
+Když je v souboru z VALD jen jeden neznámý test (třeba Drop Jump), ostatní testy se uloží hned
+a neznámý se doplní, až ho někdo vysvětlí.
 
 ## Sledovaná složka
 
 Nahrávání odpadne, když aplikace složku s exporty hlídá sama:
 
-1. Ve VALD Hubu nastavte, kam se exporty ukládají (nebo je ukládejte do
-   jedné složky ručně).
-2. Do `.env` na počítači laboratoře doplňte `IMPORT_WATCH_DIR=` a cestu
-   k té složce (např. `C:\Users\laborator\Documents\VALD exporty`);
-   `IMPORT_WATCH_INTERVAL` je interval kontroly v sekundách (výchozí 30).
-3. Spusťte aplikaci přes `spustit.bat` – otevře se navíc minimalizované okno
-   „Sledovana slozka“ (`python manage.py hlidat_slozku`). Zavřením okna hlídání
-   skončí, aplikace běží dál.
+1. Ve VALD Hubu nastavte, kam se exporty ukládají (nebo je ukládejte do jedné složky ručně).
+2. Do `.env` na počítači laboratoře doplňte `IMPORT_WATCH_DIR=` a cestu k té složce (např.
+   `C:\Users\laborator\Documents\VALD exporty`); `IMPORT_WATCH_INTERVAL` je interval kontroly
+   v sekundách (výchozí 30).
+3. Spusťte aplikaci přes `spustit.bat` – otevře se navíc minimalizované okno „Sledovana slozka“
+   (`python manage.py hlidat_slozku`). Zavřením okna hlídání skončí, aplikace běží dál.
 
-Co hlídač dělá s novým souborem (`apps/ingest/watch.py`):
+S novým souborem hlídač udělá totéž, co ruční nahrání: jasný uloží, u ostatních počká v Importu
+na odpověď. Soubor, který už uložený je, přeskočí; rozepsaný (mladší než 5 s) nechá na příště.
+Soubory ve složce zůstávají, aplikace je nepřesouvá ani nemaže.
 
-- načte ho do Importu stejně jako ruční nahrání (nic se nezapisuje bez kontroly),
-- když aplikace **všechny klienty ze souboru jednoznačně pozná** (ID ve
-  VALD, nebo jméno v jiném pořadí u někoho s naplánovaným testováním) a každý
-  má na datum testu **naplánovaný testovací den** (Týmové testování), import
-  rovnou **uloží**; hodnoty mimo rozsah se uloží označené jako jindy,
-- jinak import **čeká na kontrolu** v Importu – nepoznaný klient, neznámý
-  ukazatel, hodnoty bez data, nenaplánovaný den,
-- soubor, který už byl importován, přeskočí; nerozpoznaný formát ohlásí
-  jednou a víc se o něj nepokouší; rozepsaný soubor (mladší než 5 s) nechá
-  na příští kontrolu.
-
-Soubory se nikam nepřesouvají ani nemažou – složka patří přístroji. Co se
-s kterým souborem stalo, je v Importu v kartě **Sledovaná složka** (uloženo
-samo / čeká na kontrolu / přeskočeno / nešlo načíst) a v auditu pod účtem
-„Sledovaná složka“. Karta také ukazuje, zda hlídač běží (poslední kontrola).
-Ruční kontrola jednou: `python manage.py hlidat_slozku --jednou`.
-
-## Když aplikace klienta nepozná
-
-Export obsahuje všechny klienty, kteří se ten den měřili; aplikace je
-zpracuje všechny najednou, každého do jeho testovacího dne. V kontrole před
-uložením má každý klient ze souboru výběr *Patří k*: poznaný je
-předvybraný, nepoznaného přiřadíte, nebo se založí jako nový. Volba
-**neimportovat – přeskočit** klienta vynechá i s hodnotami (někdo z jiné
-skupiny, nebo už načtený z jiného souboru). Při nahrání ze stránky testu
-nebo testovacího dne je navíc zaškrtnutí **Načíst jen tohoto klienta**;
-ostatní se přeskočí a soubor jde později nahrát znovu z Importu.
-
-Typicky nový klient z objednávky, kterého VALD zná pod jinak napsaným jménem
-(„Nováková Jana“ × „Jana Nováková“, překlep). V náhledu importu je u každého
-klienta ze souboru výběr **Patří k**:
-
-- nabízejí se ti, kdo mají ve dnech ze souboru naplánované testování
-  (Týmové testování, schválená objednávka);
-- stejná jména v jiném pořadí aplikace navrhne sama (s poznámkou „zkontrolujte“);
-- „nový klient“ ho založí.
-
-Po uložení si aplikace ID z VALD zapamatuje a příště klienta pozná sama.
-
-Export jde nahrát i přímo z testovacího dne (tlačítko **Nahrát export
-z přístroje**) – v náhledu se pak předvybere klient toho dne. Datum se bere
-z exportu, takže hodnoty se zapíšou do naplánovaných testů jen tehdy, když
-datum v exportu sedí s datem testovacího dne.
-
-## Z testovacího dne a za celou skupinu
-
-Export nemusíte nahrávat přes menu Import:
-
-- **V testovacím dni** tlačítko *Nahrát export z přístroje* nahraje soubor
-  a náhled předvybere tohoto klienta. Po uložení se aplikace vrátí do
-  testovacího dne.
-- **Na stránce testu** je nad ručním zadáváním karta *Hodnoty z přístroje*
-  s tlačítkem *Nahrát export k tomuto testu* (je i v režimu u přístroje):
-  hodnoty se zapíší přesně do tohoto provedení (záleží na tom u opakovaného
-  měření téhož testu v jednom dni), řádky bez typu testu se berou jako
-  tento test a náhled upozorní, když soubor nese i jiné testy – ty se
-  zapíší ke svým testům téhož dne. Po uložení se aplikace vrátí na test.
-  Karta říká, z jakého přístroje test načíst jde; u testu bez profilu
-  importu nabídne přidání přístroje. Nahrání funguje i ve zkušebním
-  provozu na webu.
-- **U každého testu** v detailu dne i na stránce testu je napsáno, z čeho
-  ho aplikace umí načíst (*import: VALD ForceDecks*), nebo že je *jen na
-  ruční zadání*; pak buď zadáte hodnoty ručně, nebo přidáte přístroj
-  průvodcem (`docs/novy-pristroj.md`).
-- **V Týmovém testování** tlačítko *Nahrát export za skupinu* (pod tabulkou)
-  nahraje jeden export pro celou skupinu. V náhledu jsou klienti skupiny
-  v nabídce přiřazení první – i ti, kdo ten den založený nemají –, řádky
-  bez data se zapíší k vybranému dni a hodnoty se doplní do založených
-  testů. Po uložení se aplikace vrátí do Týmového testování stejného dne
-  a skupiny.
-
-V obou případech náhled říká, odkud se nahrávalo; klienty, které aplikace
-nepozná, přiřadíte stejně jako jindy.
-
-## Opakované nahrání
-
-- **Stejný soubor** podruhé aplikace odmítne.
-- **Nový export se stejnými testy** nic nezdvojí: chybějící hodnoty doplní
-  a hodnoty, které VALD mezitím přepočítal, aktualizuje.
-- **Doplnili jste metriku do profilu importu?** V historii importů u souboru
-  klikněte na *načíst znovu* – nová metrika se dopočítá zpětně.
+Co se s kterým souborem stalo a jestli hlídač běží, je v **Import → Další nastavení**.
+V auditu je pod účtem „Sledovaná složka“. Ruční kontrola jednou:
+`python manage.py hlidat_slozku --jednou`.
 
 ## Víc testů téhož dne
 
-Když se test ten den opakoval (např. před zátěží a po ní), **hodnotou dne je
-první měření** – z něj se počítají trendy, pravidla a srovnání s minulým
-testováním. Opakovaná měření jsou ve zprávě v tabulce vedle prvního
-i s rozdílem. V administraci lze u provedení protokolu přepnout, které
-měření je „hlavní“.
+Když se test ten den opakoval (před zátěží a po ní), **hodnotou dne je první měření** – z něj se
+počítají trendy, pravidla a srovnání s minulým testováním. Opakovaná měření jsou ve zprávě
+v tabulce vedle prvního i s rozdílem.
 
-## Co se importuje
+## Co se načítá z VALD
 
-Určují to **profily importu** (Katalog → Profily importu): typ testu
-z exportu → protokol, sloupec → metrika. Výchozí sada:
+Který test ze souboru je který test v aplikaci a které sloupce se načítají, je v **Import →
+Další nastavení → VALD ForceDecks a HumanTrak → Co se načítá**. Výchozí sada:
 
 | Test | Sloupce |
 |---|---|
@@ -140,24 +143,41 @@ z exportu → protokol, sloupec → metrika. Výchozí sada:
 | Single Leg Stand | Area of CoP Ellipse, Total Excursion, Mean Velocity – strana podle pokusu |
 | Box Lift – Overhead (HumanTrak) | 10 úhlů (kyčel, koleno, rameno, trup, páteř); opakování a zátěž boxu jako podmínky testu |
 
-Výška výskoku je **z impulzu (Imp-Mom)**, ne z doby letu – metody se liší
-o několik cm a nesmí se míchat.
+Výška výskoku je **z impulzu (Imp-Mom)**, ne z doby letu – metody se liší o několik cm a nesmí
+se míchat. Jeden ukazatel proto může mít jen jeden sloupec.
 
-U sloupce stačí zadat souhrnný název, např. `Concentric Peak Force [N]`;
-varianty `(Left)` a `(Right)` se najdou samy. Pole *násobek* převádí
-hodnotu (hloubka protipohybu je v exportu záporná → −1). U časů vypněte
-*i levá a pravá strana* – rozdíl stran tam nic neříká.
+U sloupce stačí souhrnný název, např. `Concentric Peak Force [N]`; varianty `(Left)` a `(Right)`
+se najdou samy. *Násobek* převádí hodnotu (hloubka protipohybu je v souboru záporná → −1).
+U časů vypněte *i strany*, rozdíl stran tam nic neříká. Nastavení se přenáší s katalogem.
 
-Profily se přenášejí s katalogem (`ulozit-katalog.bat`).
-
-Jiný přístroj než VALD (DEXA, InBody…) se přidává průvodcem, viz
-[novy-pristroj.md](novy-pristroj.md).
+Datum píše VALD podle nastavení počítače. Americký zápis (měsíc první) aplikace pozná podle
+celého sloupce, den a měsíc se neprohodí.
 
 ## Jména a ochrana údajů
 
-Jména se ukládají šifrovaně a jen když je v `.env` šifrovací klíč
-(`IDENTITY_ENCRYPTION_KEY`). `spustit.bat` a `zalozit.bat` ho doplní samy.
-**Klíč zálohujte spolu s databází** – bez něj uložená jména nejdou přečíst.
+Jména se ukládají šifrovaně a jen když je v `.env` šifrovací klíč (`IDENTITY_ENCRYPTION_KEY`).
+`spustit.bat` a `zalozit.bat` ho doplní samy. **Klíč zálohujte spolu s databází** – bez něj
+uložená jména nejdou přečíst.
 
-Skutečná data klientů patří na laboratorní počítač nebo fakultní server,
-ne na domácí notebook ani do veřejné ukázky (tam je nahrávání vypnuté).
+Jména tak, jak stála v souboru, si aplikace drží jen do uložení nebo zahození. Soubor, na který
+30 dní nikdo neodpoví, se smaže celý.
+
+Skutečná data klientů patří na laboratorní počítač nebo fakultní server, ne na domácí notebook
+ani do veřejné ukázky.
+
+## Pro programátora
+
+- `apps/ingest/adapters/` – čtení souborů (VALD, přístroje z průvodce, původní Excel). Adaptér
+  nezapisuje do databáze. Test bez data má v označení otisk souboru (`BaseAdapter.when`), aby
+  druhý soubor nepřepsal první.
+- `services.py` – přečtení do stagingu (`stage_file`), uložení (`commit_batch`). Řádek se
+  stejným číslem pokusu a jinou hodnotou dostane další číslo (`_distinct_trials`).
+- `matching.py` – Kdo to je? Jistá shoda, nebo nabídka podobných. Stejné pravidlo pro jmenovce
+  používá schvalování objednávek (`apps/booking/services.match`).
+- `review.py` – tři otázky; `Review.clear` = není se na co ptát, `process` jasný soubor uloží.
+  Ruční nahrání, sledovaná složka i vysvětlený soubor jdou stejnou cestou.
+- `undo.py` – `Journal` (`ImportBatch.journal`) = čísla záznamů, které uložení založilo nebo
+  změnilo; `check` řekne, co vrácení brání.
+- `explain.py`, `device_views.py` – soubor, kterému aplikace nerozumí (stav `unknown`).
+- `apps/measurements/unusual.py` – neobvyklá čísla. Co se počítá, určuje jediné místo:
+  `Measurement.objects.counted()`; test hlídá, že výsledky nic jiného nečtou.

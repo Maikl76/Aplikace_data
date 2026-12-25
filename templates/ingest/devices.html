@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Přístroje – FTVS{% endblock %}
+{% block content %}
+{% if measure %}{% include "ingest/_tabs.html" with tab="dalsi" %}<a href="{% url 'import_more' %}" class="text-sm link">← Další nastavení</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
+<h1 class="text-2xl font-semibold mt-1">Přístroje</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Soubory z těchto přístrojů aplikace pozná sama.</p>
+{% if waiting %}
+<h2 class="card-title mb-2">Čeká na vás</h2>
+<section class="card px-5 py-1 mb-6" id="ceka"><ul class="pr-seznam">{% for i in waiting %}
+  <li data-ceka="{{ i.batch.pk }}"><div class="min-w-0 pr-radek-text"><span class="font-medium break-all">{{ i.batch.raw_file.original_name }}</span><p class="text-xs text-muted">{% if i.detail %}{{ i.detail }} · {% endif %}{{ i.batch.uploaded_by.get_full_name|default:i.batch.uploaded_by.get_username }}, {{ i.batch.created_at|date:"j. n. H:i" }}</p></div><span class="badge badge-warn">{{ i.why }}</span><a class="btn btn-sm btn-primary" href="{{ i.url }}">{{ i.button }}</a></li>{% endfor %}
+</ul></section>
+{% endif %}
+{% include "ingest/_pristroje.html" with can_edit_devices=True %}
+{% endblock %}

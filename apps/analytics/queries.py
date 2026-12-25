@@ -45,8 +45,8 @@ def primary_metric_series(subject, *, limit_metrics: int = 6, until=None, norms=
     řadu na měření do daného dne včetně – zpráva nesmí ukazovat budoucnost.
     """
     measurements = (
-        Measurement.objects
-        .filter(trial__protocol_run__session__subject=subject, trial__is_valid=True,
+        Measurement.objects.counted()
+        .filter(trial__protocol_run__session__subject=subject,
                 trial__protocol_run__is_primary=True,
                 metric__protocol_metrics__is_primary=True)
         .select_related("metric", "trial__protocol_run__session",
@@ -145,7 +145,7 @@ def latest_asymmetries(subject, *, threshold_pct: float = 10.0):
 
 def has_side_data(subject) -> bool:
     """Nese klient vůbec data se stranou? Historická data ji nemají."""
-    return Measurement.objects.filter(
+    return Measurement.objects.counted().filter(
         trial__protocol_run__session__subject=subject,
         side__in=[Side.LEFT, Side.RIGHT],
     ).exists()
@@ -163,8 +163,8 @@ def session_metric_values(session) -> dict:
     """
     buckets: dict[tuple, dict] = defaultdict(dict)   # klíč -> test -> hodnoty pokusů
     metrics = {}
-    for m in (Measurement.objects
-              .filter(trial__protocol_run__session=session, trial__is_valid=True,
+    for m in (Measurement.objects.counted()
+              .filter(trial__protocol_run__session=session,
                       trial__protocol_run__is_primary=True)
               .select_related("metric", "trial__protocol_run__protocol")
               .order_by("trial__number")):
@@ -220,10 +220,10 @@ def previous_session_values(session, *, protocol=None) -> dict:
     srovnává s minulým měřením téhož testu (hmotnost z plošiny s hmotností
     z plošiny). Bez něj hodnota dne podle testu, kde je ukazatel klíčový.
     """
-    qs = (Measurement.objects
+    qs = (Measurement.objects.counted()
           .filter(trial__protocol_run__session__subject=session.subject,
                   trial__protocol_run__session__date__lt=session.date,
-                  trial__is_valid=True, trial__protocol_run__is_primary=True)
+                  trial__protocol_run__is_primary=True)
           .select_related("metric", "trial__protocol_run__session",
                           "trial__protocol_run__protocol")
           .order_by("trial__number"))

@@ -1,0 +1,2 @@
+{# Co jde s uloženým souborem: vrátit zpět, u neznámého testu vysvětlit nebo předat metodikovi. #}
+{% if r.undo %}<form method="post" action="{% url 'import_undo' r.batch.pk %}" data-jednou="Vracím…">{% csrf_token %}<button class="btn btn-sm" aria-label="Vrátit zpět soubor {{ r.batch.raw_file.original_name }}">Vrátit zpět</button></form>{% endif %}

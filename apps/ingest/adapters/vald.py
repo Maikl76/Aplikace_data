@@ -18,7 +18,6 @@ import csv
 import io
 import re
 import unicodedata
-from collections import Counter
 from collections.abc import Iterator
 from datetime import date, datetime, time
 from typing import IO
@@ -30,7 +29,8 @@ from apps.subjects.crypto import search_hash
 from .base import BaseAdapter, ParsedRow, register
 
 FORCEDECKS_TITLE = "ForceDecks Test Results Export"
-TRIAL_RE = re.compile(r"(?:(Left|Right)\s*\((\d+)\)|Trial\s*(\d+))", re.IGNORECASE)
+# „Trial 2“, u stoje na jedné noze „Left (1)“; někdy jen číslo
+TRIAL_RE = re.compile(r"(?:(Left|Right)\s*\((\d+)\)|(?:Trial\s*|^)(\d+))", re.IGNORECASE)
 
 
 # --- čtení souboru -----------------------------------------------------------
@@ -40,6 +40,9 @@ def read_rows(fileobj: IO[bytes]) -> list[list]:
     fileobj.seek(0)
     head = fileobj.read(4)
     fileobj.seek(0)
+    if head.startswith(b"\xd0\xcf\x11\xe0"):
+        raise ValueError("Tohle je starý formát Excelu (.xls). Uložte soubor v Excelu jako .xlsx "
+                         "a nahrajte ho znovu.")
     if head.startswith(b"PK"):
         import openpyxl
 
@@ -50,15 +53,26 @@ def read_rows(fileobj: IO[bytes]) -> list[list]:
             workbook.close()
 
     raw = fileobj.read()
-    for encoding in ("utf-8-sig", "cp1250"):
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):            # „Text v kódu Unicode“ z Excelu
+        text = raw.decode("utf-16")
+    else:
         try:
-            text = raw.decode(encoding)
-            break
+            text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
-            continue
-    sample = text[:5000]
-    delimiter = ";" if sample.count(";") > sample.count(",") else ","
-    return [row for row in csv.reader(io.StringIO(text), delimiter=delimiter)]
+            text = raw.decode("cp1250", errors="replace")
+    return [row for row in csv.reader(io.StringIO(text), delimiter=_delimiter(text))]
+
+
+def _delimiter(text: str) -> str:
+    """
+    Oddělovač sloupců. Středník nebo tabulátor vyhrává, když je na většině řádků – počet by
+    zmátly desetinné čárky („71,5;14,2“).
+    """
+    lines = [line for line in text[:5000].splitlines() if line.strip()][:20]
+    for mark in ";\t":
+        if 2 * sum(mark in line for line in lines) > len(lines):
+            return mark
+    return ","
 
 
 def _cell(value) -> str:
@@ -76,23 +90,44 @@ def _number(value) -> float | None:
         return None
 
 
-def _datetime(value, clock=None) -> datetime | None:
-    """Datum a čas testu jako aware datetime v časové zóně aplikace."""
+SLASHED = re.compile(r"^\s*(\d{1,2})/(\d{1,2})/\d{4}")
+
+
+def month_first(values) -> bool:
+    """
+    Píše přístroj datum americky (12/24/2026)? Pozná se podle celého sloupce: druhé číslo je
+    někde větší než 12 a první nikde. Jeden řádek by to nerozhodl a den by se tiše prohodil
+    s měsícem.
+    """
+    pairs = [(int(m.group(1)), int(m.group(2))) for v in values
+             if isinstance(v, str) and (m := SLASHED.match(v))]
+    return any(b > 12 for _, b in pairs) and not any(a > 12 for a, _ in pairs)
+
+
+CLOCKS = ("", " %H:%M:%S", " %H:%M", " %I:%M:%S %p", " %I:%M %p")
+
+
+def _text_datetime(text: str, *, us: bool) -> datetime | None:
+    text = " ".join(text.replace("T", " ", 1).split()) if text[:4].isdigit() else text
+    slashed = "%m/%d/%Y" if us else "%d/%m/%Y"
+    for day in (slashed, "%d.%m.%Y", "%d. %m. %Y", "%Y-%m-%d"):
+        for clock in CLOCKS:
+            for candidate in (text, text[:19]):          # „…:33.120“, „…+02:00“
+                try:
+                    return datetime.strptime(candidate, day + clock)
+                except ValueError:
+                    continue
+    return None
+
+
+def _datetime(value, clock=None, *, us: bool = False) -> datetime | None:
+    """Datum a čas testu jako aware datetime v časové zóně aplikace (``us`` = month_first)."""
     if isinstance(value, datetime):
         moment = value
     elif isinstance(value, date):
         moment = datetime.combine(value, time())
     else:
-        text = _cell(value)
-        moment = None
-        for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d.%m.%Y %H:%M:%S",
-                    "%d.%m.%Y %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S",
-                    "%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d"):
-            try:
-                moment = datetime.strptime(text[:19], fmt)
-                break
-            except ValueError:
-                continue
+        moment = _text_datetime(_cell(value), us=us)
         if moment is None:
             return None
     if clock is not None:
@@ -107,18 +142,13 @@ def _datetime(value, clock=None) -> datetime | None:
     return moment
 
 
-def _birth_date(value) -> date | None:
+def _birth_date(value, *, us: bool = False) -> date | None:
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    text = _cell(value)
-    for fmt in ("%d.%m.%Y", "%d/%m/%Y", "%Y-%m-%d"):
-        try:
-            return datetime.strptime(text[:10], fmt).date()
-        except ValueError:
-            continue
-    return None
+    moment = _text_datetime(_cell(value), us=us)
+    return moment.date() if moment else None
 
 
 # --- identita klienta ----------------------------------------------------------
@@ -167,11 +197,12 @@ def _side_variant(column: str, side: str) -> str:
 
 
 def _profiles(device: str) -> dict:
+    """Testy, které aplikace z přístroje zná – i vypnuté, ať se na ně nikdo znovu neptá."""
     from apps.catalog.models import ImportProfile
 
     return {
         p.test_type: p
-        for p in ImportProfile.objects.filter(device=device, is_active=True)
+        for p in ImportProfile.objects.filter(device=device).order_by("is_active", "pk")
         .select_related("protocol").prefetch_related("columns__metric")
     }
 
@@ -212,21 +243,25 @@ class ForceDecksAdapter(BaseAdapter):
         profiles = _profiles(self.code)
         used_columns: set[str] = set()
         missing: set[str] = set()
-        skipped_types: Counter = Counter()
+        body = rows[header_at + 1:]
+        us = month_first(get(row, "Test Date") for row in body)
+        us_birth = month_first(get(row, "Date of Birth") for row in body)
 
-        for row_number, row in enumerate(rows[header_at + 1:], start=header_at + 2):
+        for row_number, row in enumerate(body, start=header_at + 2):
             name = _cell(get(row, "Athlete"))
             if not name:
                 continue
             test_type = _cell(get(row, "Test Type"))
             profile = profiles.get(test_type)
             if profile is None:
-                skipped_types[test_type] += 1
+                self.unknown_tests[test_type] += 1
+                continue
+            if not profile.is_active:         # metodik načítání tohohle testu vypnul
                 continue
 
-            started = _datetime(get(row, "Test Date"))
+            started = _datetime(get(row, "Test Date"), us=us)
             athlete_id = _cell(get(row, "Athlete Id"))
-            birth = _birth_date(get(row, "Date of Birth"))
+            birth = _birth_date(get(row, "Date of Birth"), us=us_birth)
             first, last = split_name(name)
             ids = {"vald": athlete_id} if athlete_id else {}
             if ext := _cell(get(row, "ExtId")):
@@ -261,7 +296,7 @@ class ForceDecksAdapter(BaseAdapter):
                 "protocol_code": profile.protocol.code,
                 "session_date": started.date() if started else None,
                 "run_key": (f"vald:{athlete_id or ids['hash_jmeno']}:{test_type}:"
-                            f"{started.isoformat() if started else row_number}"),
+                            f"{self.when(started, row_number)}"),
                 "run_started_at": started,
                 "run_conditions": conditions,
                 "trial_number": trial_number,
@@ -294,23 +329,9 @@ class ForceDecksAdapter(BaseAdapter):
                 if not found:
                     missing.add(column.column)
 
-        ignored = [c for c in header[header.index("Trial") + 1:] if c and c not in used_columns]
-        if ignored:
-            count = len(ignored)
-            word = ("další sloupec, který se neimportuje" if count == 1 else
-                    f"další {count} sloupce, které se neimportují" if count < 5 else
-                    f"dalších {count} sloupců, které se neimportují")
-            self.notes.append(
-                f"Soubor obsahuje {word}. Chcete-li některý sledovat, přidejte ho "
-                f"v Katalogu → Profily importu a soubor načtěte znovu.")
-        if missing:
-            self.notes.append("V souboru chybí sloupce, které profil importu očekává: "
-                              + ", ".join(f"„{c}“" for c in sorted(missing))
-                              + ". Jiný profil exportu ve VALD Hubu?")
-        for test_type, count in skipped_types.items():
-            self.notes.append(
-                f"Typ testu „{test_type}“ nemá profil importu – {count} řádků se přeskočilo. "
-                f"Založte ho v Katalogu → Profily importu.")
+        self.ignored_columns = [c for c in header[header.index("Trial") + 1:]
+                                if c and c not in used_columns]
+        self.note_missing(missing, "Je ve VALD Hubu nastavený stejný export jako minule?")
 
 
 # --- HumanTrak -----------------------------------------------------------------------
@@ -345,8 +366,8 @@ class HumanTrakAdapter(BaseAdapter):
 
         profiles = _profiles(self.code)
         used = set(HUMANTRAK_IDENTITY) | set(HUMANTRAK_CONDITIONS)
-        skipped_types: Counter = Counter()
         missing: set[str] = set()
+        us = month_first(get(row, "Date") for row in rows[1:])
 
         for row_number, row in enumerate(rows[1:], start=2):
             name = _cell(get(row, "Name"))
@@ -355,10 +376,12 @@ class HumanTrakAdapter(BaseAdapter):
             test_type = _cell(get(row, "Test"))
             profile = profiles.get(test_type)
             if profile is None:
-                skipped_types[test_type] += 1
+                self.unknown_tests[test_type] += 1
+                continue
+            if not profile.is_active:         # metodik načítání tohohle testu vypnul
                 continue
 
-            started = _datetime(get(row, "Date"), get(row, "Time"))
+            started = _datetime(get(row, "Date"), get(row, "Time"), us=us)
             ids = identity_ids(name, None)
             if ext := _cell(get(row, "ExternalId")):
                 ids["extid"] = ext
@@ -374,7 +397,7 @@ class HumanTrakAdapter(BaseAdapter):
                 "protocol_code": profile.protocol.code,
                 "session_date": started.date() if started else None,
                 "run_key": (f"humantrak:{ids['hash_jmeno']}:{test_type}:"
-                            f"{started.isoformat() if started else row_number}"),
+                            f"{self.when(started, row_number)}"),
                 "run_started_at": started,
                 "run_conditions": conditions,
                 "trial_number": 1,
@@ -391,12 +414,5 @@ class HumanTrakAdapter(BaseAdapter):
                 yield ParsedRow(metric_code=column.metric.code, value=value * column.factor,
                                 side="B", extra={"source_column": column.column}, **common)
 
-        if ignored := [c for c in header if c and c not in used]:
-            self.notes.append(f"Neimportované sloupce: {', '.join(ignored)}.")
-        if missing:
-            self.notes.append("V souboru chybí sloupce, které profil importu očekává: "
-                              + ", ".join(f"„{c}“" for c in sorted(missing))
-                              + ". Jiný profil exportu ve VALD Hubu?")
-        for test_type, count in skipped_types.items():
-            self.notes.append(
-                f"Typ testu „{test_type}“ nemá profil importu – {count} řádků se přeskočilo.")
+        self.ignored_columns = [c for c in header if c and c not in used]
+        self.note_missing(missing, "Je ve VALD Hubu nastavený stejný export jako minule?")

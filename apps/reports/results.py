@@ -78,8 +78,8 @@ def _run_values(run) -> tuple[dict, dict]:
     """Průměry platných pokusů jednoho provedení: {klíč: [hodnoty]}, {klíč: metrika}."""
     buckets = defaultdict(list)
     metrics = {}
-    for m in (Measurement.objects
-              .filter(trial__protocol_run=run, trial__is_valid=True)
+    for m in (Measurement.objects.counted()
+              .filter(trial__protocol_run=run)
               .select_related("metric", "trial").order_by("trial__number")):
         buckets[_key(m)].append(m.value)
         metrics[_key(m)] = m.metric

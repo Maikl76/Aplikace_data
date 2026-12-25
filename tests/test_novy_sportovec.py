@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from cryptography.fernet import Fernet
+from django.core.management import call_command
 from django.test import Client
 
 from apps.core.models import Organization, Role, User
@@ -52,14 +53,23 @@ def test_zalozeni_ulozi_jmeno_a_datum_sifrovane(lab):
 
 
 def test_import_pozna_rucne_zalozeneho(lab):
-    from apps.ingest.adapters.vald import identity_ids
-    from apps.ingest.services import _match_subjects
+    from datetime import datetime
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from apps.ingest import matching, services
+    from tests.test_vald import cmj, forcedecks
 
     org, sport, client = lab
     client.post("/klienti/novy/", form(sport))
-    ids = identity_ids("Jana Novakova", date(2009, 5, 20))
-    found, how, _ = _match_subjects(org, {"k": {"ids": ids}})["k"]
-    assert found == Subject.objects.get() and how == "jméno a datum narození"
+    user = User.objects.get()
+    call_command("seed_catalog", verbosity=0)
+    batch = services.stage_file(uploaded_file=SimpleUploadedFile("cmj.xlsx", forcedecks([
+        ("Jana Novakova", "uuid-1", "20.05.2009", datetime(2026, 8, 21, 10), "Trial 1",
+         cmj(30))])), user=user, organization=org)
+    (osoba,) = matching.people(batch, user)
+    assert osoba.sure and osoba.subject == Subject.objects.get()
+    assert osoba.why == "jméno a datum narození"
 
 
 def test_duplicita_se_ohlasi_a_jde_potvrdit(lab):

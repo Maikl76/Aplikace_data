@@ -146,18 +146,16 @@ rozpracovaným (něco zadané je, povinné chybí).
 
 Zaškrtnete klienty a **Založit testování pro vybrané** – každému vznikne
 testovací den se všemi testy baterie. Hodnoty pak zadáte ručně, nebo
-nahrajete export z přístroje: **import doplní hodnoty do založených testů**
+nahrajete soubor z přístroje: **hodnoty se doplní do založených testů**
 (nevznikne vedle nich druhý).
 
 Vypočtené ukazatele (DSI, EUR) se v baterii nezakládají, dopočítají se samy.
 
 Pod tabulkou jsou dvě akce **za celou skupinu**:
 
-- **Export za celou skupinu** – jeden export z přístroje pro všechny. V náhledu
-  importu jsou klienti skupiny v nabídce přiřazení první (i ti, kdo ten den
-  založený nemají), řádky bez data se zapíší k vybranému dni a hodnoty se
-  doplní do založených testů. Po uložení se aplikace vrátí do Dnešního
-  testování (z testovacího dne zase do něj).
+- **Soubor za celou skupinu** – jeden soubor z přístroje pro všechny. Hodnoty se
+  rozdělí ke klientům a doplní do založených testů; když aplikace něco neví, zeptá
+  se (viz [import-vald.md](import-vald.md)). Po uložení se vrátíte do Týmového testování.
 - **Zprávy** – kolik klientů skupiny z toho dne čeká na zprávu a tlačítko
   *Zkontrolovat a vydat*: otevře *K vydání* jen pro tuhle skupinu a den a *Vydat
   a další* je projde jednoho po druhém. Nic se předem nezakládá. Poslední sloupec

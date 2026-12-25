@@ -136,6 +136,9 @@ SYNONYMS = {
     "percent": "pct", "power": "vykon", "peak": "maximalni", "force": "sila",
     "time": "cas", "speed": "rychlost", "velocity": "rychlost", "jump": "vyskok",
     "torque": "moment", "heart": "srdecni", "rate": "frekvence", "hr": "srdecni frekvence",
+    # zkratky z přístrojů na složení těla (InBody, Tanita)
+    "pbf": "podil telesneho tuku", "ffm": "celkova beztukova hmota",
+    "lbm": "celkova beztukova hmota",
 }
 SIDES = {"L": ("left", "leva", "levy", "lt", "l"), "R": ("right", "prava", "pravy", "rt", "r")}
 SEGMENTS = {"paze": ("arm", "arms", "paze", "ruka"), "noha": ("leg", "legs", "noha", "nohy"),
@@ -184,17 +187,40 @@ def _units_fit(column_unit: str, metric_unit: str) -> float:
 
 
 def suggest_columns(header: list[str], protocol, metrics: list[MetricDef],
-                    skip: set[str]) -> dict[str, ColumnSuggestion]:
+                    skip: set[str], *, own_only: bool = False) -> dict[str, ColumnSuggestion]:
     """
     Návrh metriky pro každý sloupec. Nejdřív to, co už je někde přiřazené
     (stejný název sloupce u jiného přístroje), pak shoda slov a jednotek.
+    ``own_only`` = jen ukazatele zvoleného testu a tělesná hmotnost: VALD má u všech skoků
+    stejné sloupce, výška ze seskoku ale nepatří do výšky výskoku z protipohybu.
     """
-    known = {c.column: c for c in ImportColumn.objects.select_related("metric")}
     in_protocol = (set(protocol.protocol_metrics.values_list("metric_id", flat=True))
                    if protocol is not None else set())
+    if own_only:
+        metrics = [m for m in metrics if m.pk in in_protocol or m.code == "body_mass"]
+    allowed = {m.pk for m in metrics}
+    known: dict[str, ImportColumn] = {}
+    for c in ImportColumn.objects.filter(column__in=header).select_related("metric"):
+        if c.metric_id in allowed and (c.column not in known or c.metric_id in in_protocol):
+            known[c.column] = c
     names = {m.pk: normalize(m.name).split() for m in metrics}
     qualifier_words = {w for hints in (*SIDES.values(), *SEGMENTS.values()) for w in hints}
     out = {}
+    # jeden ukazatel (strana, část těla) = jeden sloupec: výška z impulzu a výška z doby letu
+    # jsou dvě metody, nejvýš jedna z nich smí dostat stejný návrh
+    winners: dict[tuple, tuple[float, str]] = {}
+
+    def suggest(column, suggestion, score):
+        key = (suggestion.metric.pk, suggestion.side, suggestion.segment)
+        if key in winners and winners[key][0] >= score:
+            out[column] = ColumnSuggestion(side=suggestion.side, segment=suggestion.segment)
+            return
+        if key in winners:
+            loser = out[winners[key][1]]
+            out[winners[key][1]] = ColumnSuggestion(side=loser.side, segment=loser.segment)
+        winners[key] = (score, column)
+        out[column] = suggestion
+
     for column in header:
         if not column or column in skip:
             continue
@@ -208,7 +234,7 @@ def suggest_columns(header: list[str], protocol, metrics: list[MetricDef],
             suggestion.metric = known[column].metric
             suggestion.factor = known[column].factor
             suggestion.why = "stejný sloupec už má jiný přístroj"
-            out[column] = suggestion
+            suggest(column, suggestion, 10.0)
             continue
 
         tokens = [t for w in words if w not in qualifier_words
@@ -237,7 +263,9 @@ def suggest_columns(header: list[str], protocol, metrics: list[MetricDef],
             suggestion.metric = best
             suggestion.why = "podle názvu"
             suggestion.factor = FACTORS.get((unit.lower(), best.unit.lower()), 1.0)
-        out[column] = suggestion
+            suggest(column, suggestion, best_score)
+        else:
+            out[column] = suggestion
     return out
 
 
@@ -350,10 +378,15 @@ def prepare_device(*, name: str, protocol, organization, sample: Sample,
     return device
 
 
+def all_metrics(organization) -> list[MetricDef]:
+    """Ukazatele katalogu, které pracoviště vidí."""
+    return list(MetricDef.objects.filter(is_active=True).filter(
+        Q(organization=organization) | Q(organization__isnull=True)).order_by("name"))
+
+
 def metric_choices(protocol, organization) -> tuple[list[MetricDef], list[MetricDef]]:
     """Metriky testu (nabízí se nahoře) a všechny ostatní."""
-    metrics = list(MetricDef.objects.filter(is_active=True).filter(
-        Q(organization=organization) | Q(organization__isnull=True)).order_by("name"))
+    metrics = all_metrics(organization)
     own = set(protocol.protocol_metrics.values_list("metric_id", flat=True))
     return [m for m in metrics if m.pk in own], [m for m in metrics if m.pk not in own]
 
@@ -416,28 +449,38 @@ def save_device(device: DeviceFormat, *, identity: dict, mappings: list[Mapping]
         organization=device.organization, device=device.adapter_code, test_type="",
         defaults={"protocol": device.protocol, "is_active": True})
 
-    created_metrics = []
+    created = fill_metrics(mappings, device.protocol, organization)
     keep = set()
     for item in mappings:
-        metric = item.metric
-        if metric is None and item.new_name:
-            metric = MetricDef.objects.create(
-                organization=organization, name=item.new_name.strip(),
-                code=unique_code(MetricDef, item.new_name, max_length=64, sep="_"),
-                family=device.protocol.family, unit=item.new_unit.strip(),
-                direction=item.new_direction, decimals=2)
-            created_metrics.append(metric)
-        if metric is None:
-            continue
         ImportColumn.objects.update_or_create(
             profile=profile, column=item.column,
-            defaults={"metric": metric, "factor": item.factor or 1.0, "side": item.side,
+            defaults={"metric": item.metric, "factor": item.factor or 1.0, "side": item.side,
                       "segment": item.segment.strip(), "with_sides": False})
         keep.add(item.column)
-        _add_to_protocol(device.protocol, metric, item.side or "B", item.segment.strip())
+        _add_to_protocol(device.protocol, item.metric, item.side or "B", item.segment.strip())
 
     profile.columns.exclude(column__in=keep).delete()
-    return {"sloupcu": len(keep), "novych_metrik": len(created_metrics)}
+    return {"sloupcu": len(keep), "novych_metrik": created}
+
+
+def fill_metrics(mappings: list[Mapping], protocol, organization) -> int:
+    """
+    Nové ukazatele založí v katalogu a doplní k přiřazením; stejně pojmenovaný nový ukazatel
+    u víc sloupců (levá a pravá strana) je jeden. Vrací, kolik jich založil.
+    """
+    created: dict[tuple, MetricDef] = {}
+    for item in mappings:
+        if item.metric is not None:
+            continue
+        name, unit = item.new_name.strip(), item.new_unit.strip()
+        key = (name.lower(), unit.lower())
+        if key not in created:
+            created[key] = MetricDef.objects.create(
+                organization=organization, name=name,
+                code=unique_code(MetricDef, name, max_length=64, sep="_"),
+                family=protocol.family, unit=unit, direction=item.new_direction, decimals=2)
+        item.metric = created[key]
+    return len(created)
 
 
 def _add_to_protocol(protocol, metric, side: str, segment: str):

@@ -5,7 +5,8 @@ pokusu) a kolik ještě zbývá.
 Test s jednou hodnotou ještě není hotový. Hotový je, až má hodnotu každý
 ukazatel, který se do mřížky zadává (vypočtené ukazatele – W/kg z W a
 hmotnosti – se nepočítají, přepočítají se samy). Hodnota z neplatného
-pokusu se nepočítá, do výsledků nejde. Volitelný ukazatel (nastavení testu
+pokusu a číslo, které nesedí a nikdo ho nepotvrdil (unusual.py), se
+nepočítají, do výsledků nejdou. Volitelný ukazatel (nastavení testu
 v katalogu) se do vyplněnosti nepočítá – test je hotový i bez něj.
 
 Řádky se párují jako v analytice a ve zprávě: oboustranná hodnota uložená
@@ -57,11 +58,13 @@ def annotate(runs) -> list:
     runs = list(runs)
     if not runs:
         return runs
-    filled = defaultdict(set)
-    for row in (Measurement.objects.filter(trial__protocol_run__in=runs, trial__is_valid=True)
-                .values_list("trial__protocol_run_id", "metric_id", "side", "mode", "speed",
-                             "segment").order_by().distinct()):
+    fields = ("trial__protocol_run_id", "metric_id", "side", "mode", "speed", "segment")
+    filled, wrong = defaultdict(set), defaultdict(set)
+    values = Measurement.objects.filter(trial__protocol_run__in=runs)
+    for row in values.counted().values_list(*fields).order_by().distinct():
         filled[row[0]].add(_key(*row[1:]))
+    for row in values.unusual().values_list(*fields).order_by().distinct():
+        wrong[row[0]].add(_key(*row[1:]))
     slots_by_protocol: dict = {}
     for run in runs:
         if run.protocol_id not in slots_by_protocol:
@@ -71,10 +74,12 @@ def annotate(runs) -> list:
         metrics = {key[0] for key in keys}
         have = filled[run.pk]
         required = [(key, label) for key, label, optional in slots if not optional]
-        missing = [label for key, label in required if key not in have]
+        missing = [label + (" (číslo nesedí, čeká na ověření)" if key in wrong[run.pk] else "")
+                   for key, label in required if key not in have]
         run.ukazatelu = len(required)
         run.vyplneno = len(required) - len(missing)
         run.zbyva = len(missing)
+        run.nesedi = sum(1 for key, _ in required if key not in have and key in wrong[run.pk])
         run.chybi = missing[:MISSING_SHOWN]
         run.chybi_dalsi = max(0, len(missing) - MISSING_SHOWN)
         run.volitelne_chybi = [label for key, label, optional in slots
@@ -83,7 +88,7 @@ def annotate(runs) -> list:
         optional_filled = any(optional and key in have for key, _, optional in slots)
         if have and not missing:
             run.stav = DONE      # i test, kde se nic povinného nezadává
-        elif run.vyplneno or run.mimo or optional_filled:
+        elif run.vyplneno or run.mimo or optional_filled or wrong[run.pk]:
             run.stav = PARTIAL
         else:
             run.stav = EMPTY

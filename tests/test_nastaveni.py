@@ -158,6 +158,8 @@ def test_profily_importu_v_aplikaci(org):
     cmj = ImportProfile.objects.get(device="vald_forcedecks", test_type="Countermovement Jump")
     column = cmj.columns.get(column="Body Weight [kg]")
     height = MetricDef.objects.get(code="cmj_height", organization__isnull=True)
+    doba = MetricDef.objects.create(code="doba_letu", name="Doba letu", family="force_plate",
+                                    unit="ms", decimals=0)
     sj = Protocol.objects.get(code="sj", organization__isnull=True)
 
     data = {}
@@ -177,11 +179,17 @@ def test_profily_importu_v_aplikaci(org):
                  f"n{cmj.pk}_1_column": "Body Weight (kg)", f"n{cmj.pk}_1_metric": str(height.pk),
                  "np_device": "vald_forcedecks", "np_test_type": "Drop Jump", "np_protocol": str(sj.pk)})
     text = client.post(url, data, follow=True).content.decode()
-    assert "uložené" in text and "už v profilu je" in text  # duplicitní nový řádek
+    assert "Uloženo." in text and "podruhé se neuložil" in text       # duplicitní nový řádek
+    # dva sloupce do jednoho ukazatele nejdou, druhý by první tiše přepsal
+    assert "už se načítá ze sloupce „Jump Height (Imp-Mom) [cm]“" in text
+    assert not cmj.columns.filter(column="Jump Height (Flight Time) [cm]").exists()
+    client.post(url, {**{k: v for k, v in data.items() if not k.startswith("np_")},
+                      f"n{cmj.pk}_0_column": "Flight Time [ms]",
+                      f"n{cmj.pk}_0_metric": str(doba.pk)})
     column.refresh_from_db()
     assert column.column == "Body Weight (kg)" and not column.with_sides
-    new = cmj.columns.get(column="Jump Height (Flight Time) [cm]")
-    assert new.metric == height and new.with_sides is False and new.factor == 1.0
+    new = cmj.columns.get(column="Flight Time [ms]")
+    assert new.metric == doba and new.with_sides is False and new.factor == 1.0
     assert ImportProfile.objects.get(device="vald_forcedecks", test_type="Drop Jump").protocol == sj
     assert "Drop Jump" in client.get(url).content.decode()
 

@@ -1,216 +1,103 @@
 {% extends "base.html" %}
-{% load mereni ui %}
+{% load ui mereni %}
+{% block title %}{{ batch.raw_file.original_name }} – Import – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/vyber_sportovce.js' %}"></script><script src="{% static_v 'js/import.js' %}"></script>{% endblock %}
 {% block content %}
-<div class="mb-5">
-  <a href="{% url 'import_list' %}" class="text-sm link">← Import</a>
-  <h1 class="text-2xl font-semibold mt-1">Kontrola před uložením</h1>
-  <p class="text-sm text-muted break-all">{{ batch.raw_file.original_name }}</p>
-</div>
+{% include "ingest/_tabs.html" with tab="nahrat" %}
+<a href="{% url 'import_list' %}" class="text-sm link">← Import</a>
+<h1 class="text-2xl font-semibold mt-1 break-all">{{ batch.raw_file.original_name }}</h1>
+<p class="text-sm text-muted mt-1 mb-4">{{ batch.adapter_label }}{% if summary.testy %} · {{ summary.testy|join:", " }}{% endif %}{% if cil.zpet %} · po uložení se vrátíte <a class="link" href="{{ cil.zpet }}">{% if cil.run %}k testu{% elif cil.session %}do testovacího dne{% else %}do Týmového testování{% endif %}</a>{% endif %}</p>
 
-{% steps steps heading="Postup importu" compact=True may_act=read_only|yesno:"False,True" %}
+{% if unknown_tests %}<section class="card px-4 py-3 mb-4 border-l-4" style="border-left-color: var(--warn)">{% include "ingest/_neznamy_test.html" with text=unknown_tests handed=summary.predano %}</section>{% endif %}
+{% for note in summary.poznamky %}<p class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--warn)">{{ note }}</p>{% endfor %}
+{% if review.problem %}<p class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--bad)" role="alert">{{ review.problem }}</p>{% endif %}
+{% if review.errors %}<p class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--bad)" role="alert">{{ review.errors.vse|default:"Ještě něco chybí. Podívejte se na červené věty u otázek." }}</p>{% endif %}
 
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4" id="nahled">
-  {% for popisek, hodnota in dlazdice %}
-    <div class="card p-4">
-      <div class="kpi-value tabular-nums">{{ hodnota|default_if_none:"—" }}</div>
-      <div class="text-sm text-muted">{{ popisek }}</div>
-    </div>
-  {% endfor %}
-</div>
-
-<p class="text-sm text-2 mb-4">
-  {% if datum_od %}
-    Rozsah dat: {{ datum_od }} až {{ datum_do }}.
-  {% else %}
-    Soubor neobsahuje datum měření — doplňte ho níže.
-  {% endif %}
-  {% if bez_data %} {{ bez_data }} hodnot je bez data.{% endif %}
-</p>
-
-<div class="space-y-2 mb-6">
-  {% if cil.zpet %}
-    <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--accent)">
-      {% if cil.run %}Nahráno k testu <strong>{{ cil.test }}</strong>{% if cil_den %} dne {{ cil_den|date:"j. n. Y" }}{% endif %}: hodnoty se zapíší do tohoto provedení, klient je v nabídce přiřazení první a řádky bez typu testu se berou jako tento test.
-        {% if cil_jine %}<br><strong>Soubor obsahuje i jiné testy:</strong> {{ cil_jine|join:", " }} – zapíší se ke svým testům téhož dne (chybějící se založí).{% endif %}
-      {% elif cil.session %}Nahráno z testovacího dne{% if cil_den %} {{ cil_den|date:"j. n. Y" }}{% endif %}: jeho klient je v nabídce přiřazení první.
-      {% else %}Nahráno z Týmového testování{% if cil.skupina %} – skupina <strong>{{ cil.skupina }}</strong>{% endif %}{% if cil_den %}, den {{ cil_den|date:"j. n. Y" }}{% endif %}:
-        klienti skupiny jsou v nabídce přiřazení první{% if cil_den %}, řádky bez data se zapíší k tomuto dni{% endif %} a hodnoty se doplní do založených testů.{% endif %}
-      Po uložení se vrátíte <a class="link" href="{{ cil.zpet }}">zpět</a>.
-    </div>
-  {% endif %}
-  {% for poznamka in summary.poznamky %}
-    <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--accent)">{{ poznamka }}</div>
-  {% endfor %}
-  {% if summary.nezmapovane_sloupce %}
-    <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--warn)">
-      <strong>Nezmapované sloupce:</strong> {{ summary.nezmapovane_sloupce|join:", " }}.
-      Tyto sloupce se neimportují.
-    </div>
-  {% endif %}
-  {% if summary.nezname_metriky %}
-    <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--warn)">
-      <strong>Neznámé ukazatele:</strong> {{ summary.nezname_metriky|join:", " }}.
-      Tyto hodnoty se neuloží. Doplňte ukazatel do katalogu.
-    </div>
-  {% endif %}
-  {% if summary.existujici_testy %}
-    <div class="card px-4 py-3 text-sm border-l-4" style="border-left-color: var(--accent)">
-      {{ summary.existujici_testy }} testů z tohoto souboru už v aplikaci je.
-      Nezdvojí se: chybějící hodnoty se doplní a hodnoty, které VALD mezitím
-      přepočítal, se aktualizují.
-    </div>
-  {% endif %}
-</div>
-
-{% if summary.nestabilnich_celkem %}
-  <h2 class="card-title mb-2">Nestabilní pokusy ({{ summary.nestabilnich_celkem }})</h2>
-  <p class="text-sm text-2 mb-2">Pokusy téhož testu se liší víc, než je u ukazatele obvyklé
-    (mez je v katalogu u ukazatele). Pokud je klient ještě v laboratoři, stojí za to test zopakovat.</p>
-  <div class="card overflow-x-auto mb-6"><table class="table">
-    <thead>
-      <tr><th>Klient</th><th>Datum</th><th>Ukazatel</th>
-          <th>Pokusy</th><th class="text-right">Rozptyl (CV)</th></tr>
-    </thead>
-    <tbody>
-      {% for u in summary.nestabilni_pokusy %}
-        <tr>
-          <td>{{ u.sportovec }}</td>
-          <td>{{ u.datum }}{% if u.cas %} {{ u.cas|slice:"11:16" }}{% endif %}</td>
-          <td>{{ u.metrika }}{% if u.strana == "L" %} · levá{% elif u.strana == "R" %} · pravá{% endif %}</td>
-          <td class="tabular-nums">{{ u.hodnoty|join:" · " }}</td>
-          <td class="text-right tabular-nums">{{ u.cv }} % <span class="text-muted">(mez {{ u.mez|floatformat:0 }} %)</span></td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-{% endif %}
-
-{% if sportovci %}
-  <h2 class="card-title mb-2" id="sportovci">Klienti v souboru ({{ sportovci|length }})</h2>
-  <div class="card overflow-x-auto mb-2"><table class="table">
-    <thead>
-      <tr><th>Ve zdroji</th><th>Patří k</th><th class="text-right">Testů</th></tr>
-    </thead>
-    <tbody>
-      {% for s in sportovci %}
-        <tr>
-          <td class="font-medium">{{ s.hint }}</td>
-          <td>
-            <select name="prirazeni_{{ s.key }}" form="ulozit" class="input w-auto max-w-full"
-                    aria-label="Ke komu patří {{ s.hint }}">
-              {% for pk, label in s.options %}<option value="{{ pk }}" {% if s.selected == pk and not s.preskocit %}selected{% endif %}>{{ label }}</option>{% endfor %}
-              <option value="" {% if not s.selected and not s.preskocit %}selected{% endif %}>nový klient – založí se</option>
-              <option value="preskocit" {% if s.preskocit %}selected{% endif %}>neimportovat – přeskočit</option>
-            </select>
-            {% if s.navrh %}<div class="text-xs mt-1" style="color: var(--accent-strong)">navrženo: {{ s.navrh }} – zkontrolujte</div>{% endif %}
-            {% if s.upozorneni %}<div class="text-xs mt-1" style="color: var(--warn)">{{ s.upozorneni }}</div>{% endif %}
-          </td>
-          <td class="text-right">{{ s.testu }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-  <p class="text-xs text-muted mb-6">
-    Aplikace páruje podle ID v přístroji (VALD, DEXA…), jinak podle jména a data narození.
-    Když je klient v přístroji zapsaný jinak (překlep, jiné pořadí jmen), vyberte ho ručně –
-    nabízejí se ti, kdo mají ve dnech ze souboru naplánované testování. Po uložení si aplikace
-    ID z přístroje zapamatuje a příště ho pozná sama.
-    {% if ma_klic %}Noví klienti dostanou kód a jméno se uloží do šifrované identity.
-    {% else %}Noví klienti dostanou kód. <strong>Jména se neuloží</strong> – chybí šifrovací
-      klíč; spusťte <code>spustit.bat</code>, který ho doplní.{% endif %}
-  </p>
-{% elif summary.novych_sportovcu %}
-  <div class="card px-4 py-3 mb-6 text-sm border-l-4" style="border-left-color: var(--accent)">
-    {{ summary.novych_sportovcu }} klientů v souboru zatím v databázi není —
-    při uložení se založí s pseudonymním kódem.
-  </div>
-{% endif %}
-
-{% if problems %}
-  <h2 class="card-title mb-2" id="pozornost">Vyžaduje pozornost ({{ problems|length }})</h2>
-  <div class="card overflow-x-auto mb-6"><table class="table">
-    <thead>
-      <tr>
-        <th>Řádek</th><th>Klient</th><th>Ukazatel</th>
-        <th>Hodnota</th><th>Příznak</th><th>Poznámka</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in problems %}
-        <tr>
-          <td>{{ r.row_number }}</td>
-          <td>{{ r.subject_hint }}</td>
-          <td>{{ r.metric_code }}</td>
-          <td>{{ r.value|floatformat:2 }}</td>
-          <td>{{ r.get_flag_display }}</td>
-          <td class="text-muted">{{ r.message }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table></div>
-{% endif %}
-
-<h2 class="card-title mb-2">Ukázka načtených hodnot</h2>
-<div class="card overflow-x-auto mb-6"><table class="table">
-  <thead>
-    <tr>
-      <th>Klient</th><th>Datum</th><th>Protokol</th>
-      <th>Ukazatel</th><th>Strana</th><th>Režim</th>
-      <th>Rychlost</th><th>Segment</th><th>Hodnota</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for r in sample %}
-      <tr>
-        <td>{{ r.subject_hint }}</td>
-        <td>{{ r.session_date|date:"d.m.Y"|default:"—" }}</td>
-        <td>{{ r.protocol.name|default:r.protocol_code }}</td>
-        <td>{{ r.metric.name|default:r.metric_code }}</td>
-        <td>{{ r.side|strana }}</td>
-        <td>{{ r.mode|rezim }}</td>
-        <td>{{ r.speed|floatformat:0|default:"—" }}</td>
-        <td>{{ r.segment|default:"—" }}</td>
-        <td>{{ r.value|floatformat:2 }}</td>
-      </tr>
-    {% empty %}
-      <tr><td colspan="9" class="text-muted py-6 text-center">
-        Žádné hodnoty k zobrazení.
-      </td></tr>
-    {% endfor %}
-  </tbody>
-</table></div>
-
-<form method="post" action="{% url 'import_commit' batch.pk %}" id="ulozit"
-      class="card p-4 sticky bottom-4" style="box-shadow: 0 8px 24px rgba(16, 24, 40, .12)">
+{{ live|json_script:"kontrola-data" }}
+{{ options|json_script:"sportovci-data" }}
+<form method="post" action="{% url 'import_commit' batch.pk %}" class="vys-mrizka" x-data="kontrolaSouboru()" @submit="uklada = true" id="kontrola">
   {% csrf_token %}
-  <div class="flex flex-wrap gap-4 items-end">
-    {% if bez_data %}
-    <label class="block">
-      <span class="block text-sm text-2">Datum pro řádky bez data</span>
-      <input type="date" name="default_date" value="{{ dnes|date:'Y-m-d' }}"
-             class="input mt-1 w-auto">
-    </label>
+  <section class="card p-5 min-w-0">
+    <h2 class="card-title" id="kdo">1. Kdo to je?{% if not review.asked %} <span class="badge badge-good">hotovo</span>{% endif %}</h2>
+    {% for p in similar %}{% include "ingest/_osoba.html" with cislo=forloop.counter chyba=review.errors|klic:p.key %}{% endfor %}
+    {% if fresh %}
+      <div class="mt-4" data-nove>
+        <p class="text-sm text-2">{% if fresh|length == 1 %}Tohohle klienta aplikace nezná a nikoho podobného nemá.{% if review.new_allowed %} Založí se jako nový.{% endif %}{% else %}Těchhle {{ fresh|length }} klientů aplikace nezná a nikoho podobného nemá.{% if review.new_allowed %} Založí se jako noví.{% endif %}{% endif %}</p>
+        {% if fresh|length > 5 %}
+          <details class="mt-2"{% if review.errors %} open{% endif %}><summary class="link text-sm cursor-pointer">Projít je po jednom</summary>{% for p in fresh %}{% include "ingest/_osoba.html" with cislo=forloop.counter|add:1000 chyba=review.errors|klic:p.key %}{% endfor %}</details>
+        {% else %}{% for p in fresh %}{% include "ingest/_osoba.html" with cislo=forloop.counter|add:1000 chyba=review.errors|klic:p.key %}{% endfor %}{% endif %}
+      </div>
     {% endif %}
-    <label class="flex items-center gap-2 text-sm pb-2">
-      <input type="checkbox" name="skip_out_of_range">
-      Neukládat hodnoty mimo věrohodný rozsah
-    </label>
-    {% if cil_sportovec and sportovci|length > 1 %}
-    <label class="flex items-center gap-2 text-sm pb-2" title="Ostatní klienti ze souboru se přeskočí i s hodnotami; soubor jde později nahrát znovu z Importu">
-      <input type="checkbox" name="jen_cil">
-      Načíst jen tohoto klienta ({{ cil_sportovec }})
-    </label>
+    {% if review.new_allowed %}
+      <label class="flex flex-wrap items-center gap-2 mt-3 text-sm text-2" x-show="novych()" x-cloak><span x-text="novych() === 1 ? 'Sport nového klienta' : 'Sport nových klientů'">Sport nových klientů</span>
+        <select name="sport" class="input text-sm" style="width: auto"><option value="">bez sportu</option>{% for s in review.sports %}<option value="{{ s.pk }}"{% if review.sport == s.pk|stringformat:"s" %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      {% if not has_key %}<p class="text-xs mt-2" style="color: var(--warn)" x-show="novych()" x-cloak>Noví klienti dostanou jen kód, jména se neuloží: chybí šifrovací klíč. Doplní ho spustit.bat.</p>{% endif %}
     {% endif %}
-    <button type="submit" class="btn btn-primary"
-            onclick="this.textContent='Ukládám…'">
-      {% icon "check" %}Uložit do databáze
-    </button>
-    <button type="submit" formaction="{% url 'import_cancel' batch.pk %}"
-            class="btn">Zrušit</button>
-  </div>
-  <p class="text-xs text-muted mt-3">
-    Hodnoty mimo rozsah se ve výchozím stavu uloží označené – chyba přístroje
-    je taky informace. Uložení velkého souboru může trvat několik desítek sekund.
-  </p>
+    {% if review.known %}
+      <details class="mt-4"{% if review.batch.summary.vraceno %} open{% endif %} data-poznani><summary class="link text-sm cursor-pointer">{% if review.asked %}Ostatní aplikace poznala{% else %}Všechny aplikace poznala{% endif %} ({{ review.known|length }})</summary>
+        {% for p in review.known %}{% include "ingest/_osoba.html" with cislo=forloop.counter|add:5000 chyba=review.errors|klic:p.key %}{% endfor %}</details>
+    {% endif %}
+
+    <h2 class="card-title mt-6" id="kdy">2. Kdy se měřilo?{% if not review.days %} <span class="badge badge-good">hotovo</span>{% endif %}</h2>
+    {% if not review.days %}<p class="text-sm text-2 mt-1">{{ days_text }}.</p>{% endif %}
+    {% for q in review.days %}
+      <div class="mt-3" x-data="{ volba: '{{ q.choice }}' }" data-den>
+        <p class="text-sm">{{ q.reason }}</p>
+        <div class="flex flex-wrap items-center gap-2 mt-2" role="radiogroup" aria-label="{{ q.reason }}">
+          {% for value, label in q.options %}<label class="vyber-cip im-cip"><input type="radio" name="{{ q.name }}" value="{{ value }}" x-model="volba">{{ label }}</label>{% endfor %}
+          <label class="vyber-cip im-cip"><input type="radio" name="{{ q.name }}" value="jiny" x-model="volba">Jiný den</label>
+          <input type="date" name="{{ q.name }}_jiny" value="{{ q.other }}" class="input text-sm" style="width: auto" aria-label="Jiný den měření" x-show="volba === 'jiny'" x-cloak>
+        </div>
+        {% if q.error %}<p class="text-sm mt-1" style="color: var(--bad)" role="alert">{{ q.error }}</p>{% endif %}
+      </div>
+    {% endfor %}
+
+    <h2 class="card-title mt-6" id="hodnoty">3. Sedí hodnoty?{% if not review.values %} <span class="badge badge-good">hotovo</span>{% endif %}</h2>
+    {% if not review.values %}<p class="text-sm text-2 mt-1">Všechna čísla jsou v obvyklém rozmezí.</p>{% endif %}
+    {% for g in review.values %}
+      <div class="mt-3" data-cisla="{{ g.metric.code }}">
+        {% if g.bulk %}
+          <p class="text-sm"><strong>{{ g.metric.name }}</strong> nesedí u {{ g.rows|length }} měření. Obvykle bývá {{ g.span }}. Přístroj nejspíš píše jiné jednotky.</p>
+          <details class="mt-1"><summary class="link text-sm cursor-pointer">Která to jsou</summary><ul class="text-sm text-2 mt-1">{% for row in g.rows %}<li>{{ row.person.hint }}{% if row.label %}, {{ row.label }}{% endif %}: {{ row.values|join:", " }}</li>{% endfor %}</ul></details>
+          <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-label="{{ g.metric.name }}"><label class="vyber-cip im-cip"><input type="radio" name="{{ g.name }}" value="ne"{% if not g.keep %} checked{% endif %}>Nepočítat</label><label class="vyber-cip im-cip"><input type="radio" name="{{ g.name }}" value="ano"{% if g.keep %} checked{% endif %}>Jsou správně</label></div>
+        {% else %}{% for row in g.rows %}
+          <p class="text-sm{% if not forloop.first %} mt-3{% endif %}"><strong>{{ row.person.hint }}:</strong> {{ g.metric.name|maly_zacatek }}{% if row.label %}, {{ row.label }}{% endif %} {{ row.values|join:", " }}. Obvykle bývá {{ g.span }}.</p>
+          <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-label="{{ row.person.hint }}: {{ g.metric.name|maly_zacatek }}"><label class="vyber-cip im-cip"><input type="radio" name="{{ row.name }}" value="ne"{% if not row.keep %} checked{% endif %}>Nepočítat</label><label class="vyber-cip im-cip"><input type="radio" name="{{ row.name }}" value="ano"{% if row.keep %} checked{% endif %}>Je to správně</label></div>
+        {% endfor %}{% endif %}
+      </div>
+    {% endfor %}
+    {% if review.values %}<p class="text-xs text-muted mt-2">Co se nepočítá, do výsledků ani do zprávy se nedostane. V datech testu číslo zůstane.</p>{% endif %}
+
+    <div class="vys-akce">
+      <button type="submit" class="btn btn-primary" :disabled="uklada" x-text="uklada ? 'Ukládám…' : 'Uložit'"{% if review.problem %} disabled{% endif %}>Uložit</button>
+      {% if only %}<button type="submit" name="jen_cil" value="1" class="btn">Uložit jen klienta {{ only_name }}</button>{% endif %}
+      <button type="submit" class="link" formaction="{% url 'import_cancel' batch.pk %}" formnovalidate onclick="return confirm('Zahodit tenhle soubor? Nic z něj se neuloží.')">Zahodit soubor</button>
+    </div>
+  </section>
+
+  <aside class="min-w-0"><section class="card ukazka-zpravy" data-co-se-ulozi>
+    <p class="text-xs text-muted">Co se uloží</p>
+    <p class="ukazka-cislo"><span x-text="klientu(pocet())">{{ count }}</span></p>
+    {% if days_text and not review.days %}<p class="text-sm text-2">{{ days_text }}</p>{% endif %}
+    <div class="im-prehled">
+    {% for row in preview %}{% with k=row.person.key|escapejs %}
+      <div class="ukazka-veta" :class="osoby['{{ k }}'] === 'preskocit' ? 'neni' : 'je'"><strong x-text="komu('{{ k }}')">{{ row.person.hint }}</strong><span class="text-sm text-muted" x-show="stav('{{ k }}')" x-text="' · ' + stav('{{ k }}')"></span>
+        {% for line in row.lines %}<span class="block text-sm">{{ line }}</span>{% endfor %}{% if row.more %}<span class="block text-xs text-muted">a další testy: {{ row.more }}</span>{% endif %}</div>
+    {% endwith %}{% endfor %}
+    </div>
+  </section></aside>
 </form>
+
+<details class="mt-4" data-vsechny-hodnoty><summary class="link cursor-pointer text-sm">Všechny načtené hodnoty ({{ value_count }})</summary>
+  {% if summary.nenactene_sloupce %}<p class="text-xs text-muted mt-2">Z přístroje se nenačítá: {{ summary.nenactene_sloupce|slice:":12"|join:", " }}{% if summary.nenactene_sloupce|length > 12 %} a další{% endif %}.{% if can_explain %} <a class="link" href="{% url 'import_more' %}">Přidat některý</a>{% endif %}</p>{% endif %}
+  {% if summary.nezmapovane_sloupce %}<p class="text-xs text-muted mt-2">Sloupce, které aplikace nezná: {{ summary.nezmapovane_sloupce|join:", " }}. Neuloží se.</p>{% endif %}
+  {% if unknown_metrics %}<p class="text-xs text-muted mt-2">Hodnoty bez názvu ukazatele se neuloží, v katalogu nejsou.</p>{% endif %}
+  <div class="card overflow-x-auto mt-2"><table class="table text-sm">
+    <thead><tr><th>Klient v souboru</th><th>Den</th><th>Test</th><th>Ukazatel</th><th>Strana</th><th class="text-right">Pokus</th><th class="text-right">Hodnota</th></tr></thead>
+    <tbody>{% for r in values %}<tr><td>{{ r.subject_hint }}</td><td class="whitespace-nowrap">{{ r.session_date|date:"j. n. Y"|default:"—" }}</td><td>{{ r.protocol.name|default:r.protocol_code }}</td>
+      <td>{{ r.metric.name|default:r.metric_code }}{% if r.mode %}, {{ r.mode|rezim }}{% endif %}{% if r.speed %}, {{ r.speed|floatformat:0 }}°/s{% endif %}{% if r.segment %}, {{ r.segment }}{% endif %}</td><td>{% if r.side %}{{ r.side|strana }}{% endif %}</td>
+      <td class="text-right tabular-nums">{{ r.trial_number }}</td><td class="text-right tabular-nums"{% if r.flag == "range" %} style="color: var(--warn)"{% endif %}>{{ r.value|floatformat:-2 }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if value_count > values|length %}<p class="text-xs text-muted mt-2">Ukazuje se prvních {{ values|length }}.</p>{% endif %}
+</details>
 {% endblock %}

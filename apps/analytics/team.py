@@ -99,9 +99,9 @@ def team_table(subjects, columns, *, today, reference=None, against: str = "minu
               for i, c in enumerate(columns)}
     # (klient, sloupec) -> {den: [hodnoty]}
     days = defaultdict(lambda: defaultdict(list))
-    measurements = (Measurement.objects
+    measurements = (Measurement.objects.counted()
                     .filter(trial__protocol_run__session__subject__in=subjects,
-                            trial__protocol_run__is_primary=True, trial__is_valid=True,
+                            trial__protocol_run__is_primary=True,
                             trial__protocol_run__protocol__in={c["protocol"].pk
                                                                for c in columns},
                             metric__in={c["metric"].pk for c in columns})

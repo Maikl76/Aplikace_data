@@ -49,8 +49,8 @@ def _batch(org, user, *, status, days_old, name="export.xlsx"):
                                        uploaded_by=user, status=status,
                                        summary={"subjects": {"k": {"jmeno": "Jana Nováková"}}})
     StagedMeasurement.objects.create(batch=batch, subject_hint="Nováková Jana", subject_key="k")
-    ImportBatch.objects.filter(pk=batch.pk).update(
-        created_at=timezone.now() - timedelta(days=days_old))
+    when = timezone.now() - timedelta(days=days_old)      # rozhoduje, kdy na něj někdo naposledy sáhl
+    ImportBatch.objects.filter(pk=batch.pk).update(created_at=when, updated_at=when)
     return batch
 
 

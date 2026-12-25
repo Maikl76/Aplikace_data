@@ -10,7 +10,7 @@
     <section class="card px-5 py-4">
       <h2 class="card-title">{{ title }}</h2>
       <ul class="pr-seznam mt-1">
-        {% for i in items %}<li data-dalsi="{{ i.key }}"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{{ i.url }}">{{ i.title }}</a><p class="text-sm text-2">{{ i.text }}</p></div>{% if i.waiting %}<span class="badge badge-warn">{{ i.waiting }} {% if i.waiting == 1 %}návrh čeká{% elif i.waiting < 5 %}návrhy čekají{% else %}návrhů čeká{% endif %}</span>{% endif %}</li>{% endfor %}
+        {% for i in items %}<li data-dalsi="{{ i.key }}"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{{ i.url }}">{{ i.title }}</a><p class="text-sm text-2">{{ i.text }}</p></div>{% if i.waiting %}<span class="badge badge-warn">{{ i.waiting }}</span>{% endif %}</li>{% endfor %}
       </ul>
     </section>
   {% endfor %}

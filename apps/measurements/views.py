@@ -14,7 +14,7 @@ from apps.core.models import AuditLog
 from apps.external.models import ExternalExam
 from apps.subjects.models import Subject
 
-from . import completeness, planning, questionnaires, removal
+from . import completeness, planning, questionnaires, removal, unusual
 from .forms import AddProtocolForm, TestSessionForm, build_grid, parse_field_name, parse_value
 from .models import Measurement, ProtocolRun, QuestionnaireResponse, TestSession, Trial
 from .trials import apply_trial_states, trial_states
@@ -55,34 +55,10 @@ def _active_subject(user, raw):
 
 
 def _subject_options(form, user) -> list[dict]:
-    """
-    Klienti pro našeptávač ve formuláři (static/js/vyber_sportovce.js):
-    „Příjmení Jméno (kód)“, kde sportuje, a slova k hledání bez diakritiky.
-    Jména jen ta, která účet smí vidět – ostatní klienti jen pod kódem.
-    """
-    from apps.subjects.search import name_parts_for, plain
+    """Klienti pro našeptávač ve formuláři (apps.subjects.search.picker_options)."""
+    from apps.subjects.search import picker_options
 
-    def words(text):
-        return plain(text).replace("-", " ").split()
-
-    field = form.fields["subject"]
-    subjects = list(field.queryset.select_related("sport", "team"))
-    parts = name_parts_for(subjects, user)
-    options = []
-    for subject in subjects:
-        first, last = parts.get(subject.pk, ("", ""))
-        name = " ".join(x for x in (last, first) if x)
-        where = [subject.sport.name if subject.sport_id else "bez sportu"]
-        if subject.category:
-            where.append(subject.category)
-        if subject.team_id:
-            where.append(subject.team.name)
-        options.append({
-            "id": subject.pk, "label": f"{name} ({subject.code})" if name else subject.code,
-            "kde": " · ".join(where), "jmeno": words(f"{first} {last}"), "prijmeni": words(last),
-            "kod": plain(subject.code), "ostatni": words(" ".join(where)),
-        })
-    return sorted(options, key=lambda o: plain(o["label"]))
+    return picker_options(form.fields["subject"].queryset, user)
 
 
 def _products_param(params):
@@ -522,6 +498,9 @@ def session_detail(request, pk):
         "readiness": readiness.for_session(session),
         "je_minuly": session.date < timezone.localdate(),
         "unstable": unstable,
+        # čísla, která nesedí a čekají na rozhodnutí (unusual.py)
+        "unusual": unusual.pending(request.user, session=session),
+        "may_measure": access.can(request.user, "measure"),
         "runs": runs,
         "device_url": device_url(runs),
         "followup": previous,
@@ -878,8 +857,8 @@ def _run_entry(request, pk, *, device: bool):
             from apps.reports.narrative import plural
 
             message += (f" U {unstable} {plural(unstable, 'ukazatele', 'ukazatelů', 'ukazatelů')} "
-                        "se pokusy liší víc než obvykle, nebo je hodnota mimo rozsah – viz "
-                        "upozornění v mřížce.")
+                        "se pokusy liší víc než obvykle, nebo číslo nesedí – viz upozornění "
+                        "v mřížce.")
         if result.changed or (stages and stages["changed"]):
             # koncepty dne si přepočtou nálezy (živě je čtou); souhrn se označí jako starší
             from apps.reports import services as report_services
@@ -904,9 +883,15 @@ def _run_entry(request, pk, *, device: bool):
         if invalid:
             message += (" Neplatný pokus: " + ", ".join(str(n) for n in invalid)
                         + " – do výsledků se nepočítá.")
+        if result.confirmed:
+            message += (f" Potvrzeno {result.confirmed} "
+                        + plural_cz(result.confirmed, "neobvyklé číslo", "neobvyklá čísla",
+                                    "neobvyklých čísel") + ", počítá se s nimi.")
         if flagged:
-            message += (f" {flagged} mimo věrohodný rozsah – hodnoty jsou uložené "
-                        f"a označené, zkontrolujte je.")
+            message += (" Jedno číslo nesedí, proto se nepočítá. Opravte ho, nebo ho v mřížce "
+                        "potvrďte." if flagged == 1 else
+                        f" {flagged} {plural_cz(flagged, 'číslo', 'čísla', 'čísel')} nesedí, proto "
+                        "se nepočítají. Opravte je, nebo je v mřížce potvrďte.")
         if flagged or unstable or (stages and stages["errors"]):
             messages.warning(request, message)
         else:
@@ -978,8 +963,6 @@ def session_device_done(request, pk):
     for run in runs:
         run.rpe_chybi = run.protocol.rpe_after and run.hodnot and not questionnaires.rpe_for_run(run)
     unstable = [(block, row) for block in protocol_results(session) for row in block["unstable"]]
-    out_of_range = Measurement.objects.filter(
-        trial__protocol_run__session=session).exclude(quality=Measurement.Quality.OK).count()
     pending = [r for r in runs if r.stav != completeness.DONE]
     following = _next_subject_run(session, request.user)
     from apps.reports.narrative import plural
@@ -988,7 +971,8 @@ def session_device_done(request, pk):
         "session": session, "runs": runs, "pending": pending, "unstable": unstable,
         "pending_text": (f"zbývá {len(pending)} {plural(len(pending), 'test', 'testy', 'testů')}"
                          if pending else ""),
-        "out_of_range": out_of_range, "rpe_missing": [r for r in runs if r.rpe_chybi],
+        "unusual": unusual.pending(request.user, session=session),
+        "rpe_missing": [r for r in runs if r.rpe_chybi],
         "reports": list(session.reports.order_by("-created_at")),
         "next_session": following[0] if following else None,
         "next_run": following[1] if following else None,
@@ -1218,7 +1202,8 @@ class ReasonMissing(Exception):
 @dataclass
 class GridSave:
     saved: int = 0                 # zapsané hodnoty (i beze změny)
-    flagged: int = 0               # mimo věrohodný rozsah
+    flagged: int = 0               # nesedí a čeká na ověření (nepočítá se)
+    confirmed: int = 0             # právě potvrzené neobvyklé hodnoty
     deleted: int = 0
     invalid: list = field(default_factory=list)    # čísla neplatných pokusů
     added: int = 0                 # nové hodnoty
@@ -1228,7 +1213,7 @@ class GridSave:
 
     @property
     def changed(self) -> bool:
-        return bool(self.added or self.changes or self.answers)
+        return bool(self.added or self.changes or self.answers or self.confirmed)
 
 
 def _cell_text(metric, trial_number, side, mode, speed, segment) -> str:
@@ -1254,6 +1239,8 @@ def _save_grid(request, run, *, reason: str = "", require_reason: bool = False,
                for pm in run.protocol.protocol_metrics.select_related("metric")}
     before = {(m.trial.number, m.metric_id, m.side, m.mode, m.speed, m.segment): m.value
               for m in Measurement.objects.filter(trial__protocol_run=run).select_related("trial")}
+    # „Je to správně“ u řádku s neobvyklým číslem (unusual.py): potvrdí se po uložení mřížky
+    confirm = parse_field_name(request.POST.get("potvrdit", ""))
     validity = dict(run.trials.values_list("number", "is_valid"))
     trials: dict[int, Trial] = {}
     result = GridSave()
@@ -1287,9 +1274,11 @@ def _save_grid(request, run, *, reason: str = "", require_reason: bool = False,
         if number not in trials:
             trials[number], _ = Trial.objects.get_or_create(protocol_run=run, number=number)
 
-        quality = (Measurement.Quality.OK if metric.is_plausible(value)
-                   else Measurement.Quality.OUT_OF_RANGE)
-        result.flagged += int(quality != Measurement.Quality.OK)
+        quality = unusual.quality_of(metric, value)
+        # oprava čísla z přístroje: další import téhož testu ji nesmí přepsat
+        edited = {"note": unusual.EDITED} if old is not None and run.external_ref else {}
+        if edited and quality == Measurement.Quality.OK:
+            quality = Measurement.Quality.MANUAL
         result.saved += 1
         if old is not None and value == round(old, metric.decimals):
             # mřížka ukazuje hodnotu zaokrouhlenou; nezměněná se nepřepisuje – hodnota
@@ -1299,13 +1288,20 @@ def _save_grid(request, run, *, reason: str = "", require_reason: bool = False,
         Measurement.objects.update_or_create(
             trial=trials[number], metric=metric, side=parsed["side"],
             mode=parsed["mode"], speed=parsed["speed"], segment=parsed["segment"],
-            defaults={"value": value, "quality": quality},
+            defaults={"value": value, "quality": quality, **edited},
         )
         if old is None:
             result.added += 1
         elif old != value:
             result.changes.append({"co": _cell_text(metric, number, *where),
                                    "puvodne": _num(old), "nove": _num(value)})
+
+    values = Measurement.objects.filter(trial__protocol_run=run)
+    if confirm and (metric := metrics.get(confirm["protocol_metric_id"])):
+        result.confirmed = values.filter(
+            metric=metric, side=confirm["side"], mode=confirm["mode"], speed=confirm["speed"],
+            segment=confirm["segment"], quality__in=Measurement.NOT_COUNTED,
+        ).update(quality=Measurement.Quality.CONFIRMED)
 
     if run.protocol.rpe_after and (rpe := questionnaires.questionnaire(
             questionnaires.RPE, run.session.organization)):
@@ -1322,8 +1318,11 @@ def _save_grid(request, run, *, reason: str = "", require_reason: bool = False,
                                    "nove": "platný" if is_valid else "neplatný"})
     if require_reason and result.changes and not reason:
         raise ReasonMissing   # transakce se vrátí – nic se nezapíše
+    result.flagged = values.unusual().count()
     detail = {"hodnot": result.saved, "smazano": result.deleted,
               "neplatne_pokusy": result.invalid}
+    if result.confirmed:
+        detail["potvrzeno_neobvyklych"] = result.confirmed
     if result.changes:
         detail["zmeny"] = result.changes[:100]
         if reason:

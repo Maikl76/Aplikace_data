@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ title }} – Import – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/import.js' %}"></script>{% endblock %}
+{% block content %}
+{% if pristup.measure %}{% if batch %}{% include "ingest/_tabs.html" with tab="nahrat" %}{% else %}{% include "ingest/_tabs.html" with tab="dalsi" %}{% endif %}{% endif %}
+<a href="{{ back }}" class="text-sm link">← Zpět</a>
+<h1 class="text-2xl font-semibold mt-1 break-all">{{ title }}</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">{% if device %}Jak aplikace čte soubory z tohoto přístroje.{% elif layout.builtin %}{{ layout.device_name }} aplikace zná, ale test „{{ layout.test_type }}“ ještě ne. Vysvětlete jí ho jednou, příště ho pozná sama.{% else %}Tenhle soubor aplikace zatím nezná. Vysvětlete jí ho jednou, příště ho pozná sama.{% endif %}</p>
+{% if errors %}<p class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--bad)" role="alert">Ještě něco chybí. Podívejte se na červené věty u otázek.</p>{% endif %}
+{{ explain_data|json_script:"vysvetleni-data" }}
+<form method="post" class="vys-mrizka" id="vysvetleni" x-data="vysvetleniSouboru()">
+  {% csrf_token %}
+  <section class="card p-5 min-w-0">
+    {% if not layout.builtin %}
+    <h2 class="card-title">1. Z jakého je přístroje?</h2>
+    <input name="name" value="{{ name }}" maxlength="120" class="input mt-2" style="max-width: 22rem" placeholder="třeba InBody 770" aria-label="Název přístroje">
+    {% if errors.name %}<p class="text-sm mt-1" style="color: var(--bad)" role="alert">{{ errors.name }}</p>{% endif %}
+    {% endif %}
+    <h2 class="card-title{% if not layout.builtin %} mt-6{% endif %}">{% if layout.builtin %}1. Který test to je?{% else %}2. Který test měří?{% endif %}</h2>
+    <select name="protocol" class="input mt-2" style="max-width: 22rem" x-model="test" @change="navrhnout()" aria-label="Test"><option value="">vyberte</option>{% for p in protocols %}<option value="{{ p.pk }}"{% if protocol.pk == p.pk %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select>
+    {% if errors.protocol %}<p class="text-sm mt-1" style="color: var(--bad)" role="alert">{{ errors.protocol }}</p>{% endif %}
+    <p class="text-xs text-muted mt-1">Test tu není? <a class="link" href="{% url 'test_new' %}">Založte ho</a> a pak se sem vraťte, soubor počká.</p>
+
+    <h2 class="card-title mt-6">{% if layout.builtin %}2{% else %}3{% endif %}. Co je ve sloupcích?</h2>
+    <p class="text-sm text-2 mt-1">Co aplikace poznala, je vyplněné. Zkontrolujte to a doplňte, co chcete sledovat.{% if layout.builtin %} Levou a pravou stranu si najde sama.{% endif %}</p>
+    {% if errors.sloupce %}<p class="text-sm mt-1" style="color: var(--bad)" role="alert">{{ errors.sloupce }}</p>{% endif %}
+    <ul class="pr-seznam mt-1">
+      <template x-for="s in sloupce" :key="s.i">
+        <li x-show="s.main || vsechny" :data-sloupec="s.name">
+          <div class="min-w-0" style="flex: 1 1 9rem"><span class="font-medium break-words" x-text="s.name"></span><p class="text-xs text-muted" x-show="s.samples.length" x-text="'např. ' + s.samples.join(' · ')"></p>
+            <p class="text-sm" style="color: var(--bad)" role="alert" x-show="s.error" x-text="s.error"></p>
+            <p class="text-sm" style="color: var(--warn)" x-show="jineJednotky(s)" x-text="jineJednotky(s)"></p></div>
+          <div style="flex: 0 1 15rem" class="min-w-0">
+            <select class="input text-sm" :name="'c' + s.i" x-model="s.what" @change="vybrano(s)" :aria-label="'Co je ve sloupci ' + s.name">
+              <option value="">nepoužít</option>
+              {% if roles %}<optgroup label="Kdo a kdy">{% for code, label in roles %}<option value="{{ code }}" :selected="s.what === '{{ code }}'">{{ label }}</option>{% endfor %}</optgroup>{% endif %}
+              <template x-if="ukazateleTestu().length"><optgroup label="Ukazatele testu"><template x-for="m in ukazateleTestu()" :key="m.id"><option :value="String(m.id)" x-text="m.name" :selected="s.what === String(m.id)"></option></template></optgroup></template>
+              <optgroup label="Další ukazatele"><template x-for="m in ostatni()" :key="m.id"><option :value="String(m.id)" x-text="m.name" :selected="s.what === String(m.id)"></option></template></optgroup>
+              <option value="nova" :selected="s.what === 'nova'">nový ukazatel…</option>
+            </select>
+          </div>
+          <template x-if="s.what === 'nova'"><div class="im-novy">
+            <label class="block"><span class="text-xs text-2">Název</span><input class="input text-sm" :name="'c' + s.i + '_new_name'" x-model="s.new_name" maxlength="200"></label>
+            <label class="block"><span class="text-xs text-2">Jednotka</span><input class="input text-sm" :name="'c' + s.i + '_new_unit'" x-model="s.new_unit" maxlength="30"></label>
+            <label class="block"><span class="text-xs text-2">Co je lepší</span><select class="input text-sm" :name="'c' + s.i + '_new_dir'" x-model="s.new_dir">{% for value, label in directions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label></div></template>
+          <details class="im-upresnit" x-show="jeHodnota(s)"{% if layout.builtin %} hidden{% endif %}><summary class="text-xs link cursor-pointer">strana, část těla, převod<span x-show="s.side || s.segment || (s.factor && s.factor !== '1')" x-text="': ' + [s.side === 'L' ? 'levá' : s.side === 'R' ? 'pravá' : '', s.segment, s.factor && s.factor !== '1' ? '× ' + s.factor : ''].filter(Boolean).join(', ')"></span></summary>
+            <div class="im-novy"><label class="block"><span class="text-xs text-2">Strana</span><select class="input text-sm" :name="'c' + s.i + '_side'" x-model="s.side"><option value="">celkem</option><option value="L">levá</option><option value="R">pravá</option></select></label>
+              <label class="block"><span class="text-xs text-2">Část těla</span><input class="input text-sm" :name="'c' + s.i + '_segment'" x-model="s.segment" list="segmenty" maxlength="32"></label>
+              <label class="block"><span class="text-xs text-2">Vynásobit číslem</span><input class="input text-sm" :name="'c' + s.i + '_factor'" x-model="s.factor" inputmode="decimal"></label></div></details>
+        </li>
+      </template>
+    </ul>
+    <button type="button" class="link text-sm" style="background:none;border:0;cursor:pointer;padding:.25rem 0" x-show="!vsechny && sloupce.some(s => !s.main)" @click="vsechny = true" x-text="'Ukázat i sloupce s textem (' + sloupce.filter(s => !s.main).length + ')'"></button>
+    <datalist id="segmenty">{% for s in segments %}<option value="{{ s }}">{% endfor %}</datalist>
+    <div class="vys-akce"><button type="submit" class="btn btn-primary">{% if batch %}Uložit a načíst soubor{% else %}Uložit{% endif %}</button><a class="link text-sm" href="{{ back }}">Zpět bez uložení</a></div>
+  </section>
+
+  <aside class="min-w-0"><section class="card ukazka-zpravy" data-prvni-radek>
+    <p class="text-xs text-muted">Takhle aplikace přečte první řádek</p>
+    {% if layout.rows %}
+    {% if not layout.builtin %}<p class="ukazka-cislo" x-text="kdo() || 'Kdo to je, zatím neví'"></p>
+    <div class="ukazka-veta" :class="prvni('date_column') ? 'je' : 'neni'"><strong>Den měření</strong><br><span x-text="prvni('date_column') || 'V souboru není, aplikace se na něj pokaždé zeptá.'"></span></div>{% endif %}
+    <template x-for="h in hodnoty()" :key="h.nazev"><div class="ukazka-veta je"><strong x-text="h.nazev"></strong><br><span x-text="h.hodnota + ' ' + h.jednotka"></span></div></template>
+    <div class="ukazka-veta neni" x-show="!hodnoty().length" x-cloak>Zatím žádná naměřená hodnota.</div>
+    {% else %}<p class="text-sm text-2 mt-2">Ukázkové hodnoty si aplikace nenechává. Chcete-li je vidět, nahrajte níže nový soubor.</p>{% endif %}
+  </section></aside>
+</form>
+
+{% if device %}
+<div class="grid md:grid-cols-2 gap-4 mt-6">
+  <form method="post" action="{% url 'device_sample' device.pk %}{% if z_testu %}?test={{ z_testu|urlencode }}{% endif %}" enctype="multipart/form-data" class="card p-4">{% csrf_token %}
+    <h2 class="card-title">Přístroj píše jiné sloupce?</h2><p class="text-sm text-muted mt-1 mb-3">Nahrajte nový soubor. Co platí dál, zůstane přiřazené.</p>
+    <div class="flex flex-wrap gap-2"><input type="file" name="file" accept=".xlsx,.csv,.txt" required class="text-sm" aria-label="Nový soubor z přístroje"><button type="submit" class="btn btn-sm">Načíst</button></div></form>
+  <form method="post" action="{% url 'device_delete' device.pk %}{% if z_testu %}?test={{ z_testu|urlencode }}{% endif %}" class="card p-4" onsubmit="return confirm('Smazat přístroj {{ device.name|escapejs }}? Uložené výsledky z něj zůstanou.')">{% csrf_token %}
+    <h2 class="card-title">Přístroj už nemáte?</h2><p class="text-sm text-muted mt-1 mb-3">Aplikace přestane jeho soubory poznávat. Uložené výsledky zůstanou.</p>
+    <button type="submit" class="btn btn-sm" style="color: var(--bad)">Smazat přístroj</button></form>
+</div>
+{% endif %}
+{% endblock %}

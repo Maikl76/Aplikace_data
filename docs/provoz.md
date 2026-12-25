@@ -24,14 +24,17 @@ nesedí (stará nebo chybějící záloha, málo místa, údržba neběží).
    úplná a jde zkopírovat jinam. Když na disku dojde místo, záloha to řekne;
    starší zálohy kvůli místu maže sama jen ukázka na PythonAnywhere
    (`DEMO_MODE`), jinde o nich rozhodne člověk.
-2. **Úklid starých importů**: nedokončené a zrušené importy starší než
-   30 dní se smažou i se souborem (uložené importy nikdy).
-3. **Připomínky dalšího měření** (totéž, co dělal Přehled a příkaz
+2. **Úklid starých importů**: soubory z přístrojů, na které 30 dní nikdo
+   neodpověděl, a zahozené se smažou (uložené nikdy).
+3. **Čísla mimo obvyklé rozmezí**: když metodik rozmezí ukazatele změnil,
+   srovnají se s ním i uložená čísla. Co do něj nepatří, čeká na potvrzení
+   a nepočítá se ([import-vald.md](import-vald.md)).
+4. **Připomínky dalšího měření** (totéž, co dělal Přehled a příkaz
    `pripomenout_mereni`): e‑mail klientům, kterým se blíží termín.
-4. **Stav správci e‑mailem** jednou týdně (`STATUS_MAIL_WEEKDAY`,
+5. **Stav správci e‑mailem** jednou týdně (`STATUS_MAIL_WEEKDAY`,
    0 = pondělí): za posledních 7 dní počty testovacích dnů, vydaných
-   zpráv, nových klientů a importů; co čeká (klienti bez zprávy, importy na
-   kontrolu, připomínky kolegů, kdo je na řadě); záloha, místo na disku,
+   zpráv, nových klientů a importů; co čeká (klienti bez zprávy, soubory
+   z přístrojů bez odpovědi, připomínky kolegů, kdo je na řadě); záloha, místo na disku,
    chyby (importy, které nešly načíst; selhaná záloha), jazykový model,
    hlídač sledované složky. **Bez jmen a výsledků klientů.** Jde
    správcům pracoviště, kteří mají v účtu e‑mail; bez poštovního serveru

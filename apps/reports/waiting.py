@@ -72,8 +72,7 @@ def _days(user):
     from apps.measurements.models import Measurement, TestSession
 
     reports = Report.objects.filter(session=OuterRef("pk"), kind=Report.Kind.TESTING)
-    values = Measurement.objects.filter(trial__protocol_run__session=OuterRef("pk"),
-                                        trial__is_valid=True)
+    values = Measurement.objects.counted().filter(trial__protocol_run__session=OuterRef("pk"))
     return (TestSession.objects.for_user(user)
             .filter(date__lte=timezone.localdate(), subject__is_active=True)
             .annotate(has_values=Exists(values),
@@ -171,9 +170,13 @@ def missing_text(runs) -> str:
         if run.stav == completeness.EMPTY:
             out.append(f"{run.protocol.name}: bez hodnot")
         elif run.stav == completeness.PARTIAL:
-            n = run.zbyva
-            out.append(f"{run.protocol.name}: chybí {n} "
-                       f"{plural(n, 'hodnota', 'hodnoty', 'hodnot')}")
+            n, wrong = run.zbyva - run.nesedi, run.nesedi
+            parts = []
+            if n:
+                parts.append(f"chybí {n} {plural(n, 'hodnota', 'hodnoty', 'hodnot')}")
+            if wrong:
+                parts.append(f"{wrong} {plural(wrong, 'číslo', 'čísla', 'čísel')} nesedí")
+            out.append(f"{run.protocol.name}: {', '.join(parts) or 'část hodnot chybí'}")
     return ", ".join(out)
 
 

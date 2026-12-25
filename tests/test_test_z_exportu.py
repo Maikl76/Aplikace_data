@@ -1,14 +1,14 @@
 """
-Formulář testu → krok „Co se měří“ → Načíst z exportu přístroje.
+Formulář testu → krok „Co se měří“ → Načíst ze souboru z přístroje.
 
 - z ukázkového exportu se navrhnou metriky jen ze sloupců s čísly; jméno,
   datum a další údaje o člověku i textové sloupce se vynechají;
 - sloupce téže metriky (levá/pravá, části těla) se spojí do jednoho řádku;
   známé sloupce dostanou metriku z katalogu (i s převodem jednotek);
 - po uložení testu může vzniknout přístroj s přiřazenými sloupci – vypnutý,
-  dokud se v průvodci neurčí jméno a datum; import ho do té doby nepoužije;
-- průvodce přístrojem je nastavení testů: metodik bez importu do něj smí
-  a po uložení se vrací na Testy; laborant bez nastavení testů ne.
+  dokud ho člověk nezkontroluje a neuloží; soubory z něj do té doby čekají;
+- přístroje patří k nastavení testů: metodik bez importu do nich smí a po
+  uložení se vrací k testu, ze kterého přišel; laborant bez nastavení testů ne.
 """
 
 import json
@@ -29,6 +29,8 @@ from apps.core.middleware import section_rule
 from apps.core.models import Organization, Role, User
 from apps.ingest import device_setup as setup
 from apps.ingest import services
+from apps.ingest.models import ImportBatch
+from tests.test_pristroje import odpovedi
 
 BASE = Path(dj_settings.BASE_DIR)
 IZOKINETIKA = BASE / setup.DEMO_EXPORTS["izokinetika"][1]
@@ -106,9 +108,9 @@ def test_nacteni_ukazky_a_souboru(lab):
     response = client.post(URL, {"ukazka": "izokinetika"})
     assert response.status_code == 200
     data = response.json()
-    assert data["soubor"] == "ukazkovy-export-izokinetika.csv" and data["datum"] is True
+    assert data["soubor"] == "ukazkovy-export-izokinetika.csv"
     assert len(data["skupiny"]) == 4
-    assert "Datum měření: Test Date" in data["identita"]
+    assert "Den měření: Test Date" in data["identita"]
     assert "Jméno a příjmení: Name" in data["identita"]
     stored = client.session[SESSION_EXPORT]
     assert stored["header"][:3] == ["Patient ID", "Name", "Test Date"] and len(stored["rows"]) == 3
@@ -169,7 +171,7 @@ def test_ulozeni_testu_pripravi_pristroj_a_import_ho_pak_pozna(lab):
     client = _client(metodik)
     response = client.post(reverse("test_new"), _form_from_export(client))
     device = DeviceFormat.objects.get(name="Izokinetický dynamometr")
-    assert response.url == reverse("device_edit", args=[device.pk])
+    assert response.url == reverse("device_edit", args=[device.pk]) + "?test=novy"
     protocol = Protocol.objects.get(name="Izokinetika kolene")
     assert device.protocol == protocol and not device.is_active
     assert (device.date_column, device.name_column, device.id_column) == (
@@ -182,32 +184,28 @@ def test_ulozeni_testu_pripravi_pristroj_a_import_ho_pak_pozna(lab):
     assert pm.sides == ["L", "R"]
     assert SESSION_EXPORT not in client.session                     # ukázka z relace pryč
 
-    # vypnutý přístroj import nepoužije
-    with pytest.raises(services.ImportError_):
-        services.stage_file(uploaded_file=SimpleUploadedFile("a.csv", IZOKINETIKA.read_bytes()),
-                            user=lab["admin"], organization=org)
+    # nedokončený přístroj import nepoužije – soubor zatím čeká
+    batch = services.stage_file(
+        uploaded_file=SimpleUploadedFile("koleno.csv", IZOKINETIKA.read_bytes()),
+        user=lab["admin"], organization=org)
+    assert batch.status == ImportBatch.Status.UNKNOWN
 
-    # průvodce: sloupce už přiřazené, jméno a datum navržené – stačí uložit
-    page = client.get(reverse("device_edit", args=[device.pk]))
-    assert page.status_code == 200 and "← Testy" in page.content.decode()
-    ctx = page.context
-    data = {f: value for f, _, _, value in ctx["identity_fields"] if value}
-    mapped = [c for c in ctx["columns"] if c.get("metric")]
-    assert len(mapped) == 8 and not any(c.get("navrh") for c in mapped)
-    for c in mapped:
-        data.update({f"c{c['i']}_metric": c["metric"], f"c{c['i']}_side": c.get("side", ""),
-                     f"c{c['i']}_segment": c.get("segment", ""),
-                     f"c{c['i']}_factor": c.get("factor", "1")})
-    response = client.post(reverse("device_edit", args=[device.pk]), data)
-    assert response.url == reverse("test_list")                     # metodik nemá Import
+    # tři otázky: všechno vyplněné, stačí uložit
+    page = client.get(response.url)
+    assert page.status_code == 200 and page.context["back"] == reverse("test_list")
+    found = [c["what"] for c in page.context["columns"]]
+    assert sum(what.isdigit() for what in found) == 8
+    assert {"name_column", "date_column", "id_column"} <= set(found)
+    response = client.post(response.url, odpovedi(page))
+    assert response.url == reverse("test_list")                     # zpátky, kde test zakládal
     device.refresh_from_db()
     profile.refresh_from_db()
     assert device.is_active and profile.is_active
 
-    batch = services.stage_file(
-        uploaded_file=SimpleUploadedFile("koleno.csv", IZOKINETIKA.read_bytes()),
-        user=lab["admin"], organization=org)
-    assert batch.adapter == device.adapter_code
+    # soubor, který na přístroj čekal, se mezitím načetl sám
+    batch.refresh_from_db()
+    assert batch.adapter == device.adapter_code and batch.status == ImportBatch.Status.PARSED
+    assert any("koleno.csv" in str(m) for m in response.wsgi_request._messages)
     staged = {(s.subject_hint, s.metric_code, s.side): s.value for s in batch.staged.all()}
     torque = MetricDef.objects.get(name="Peak Torque Ext").code
     assert staged[("Testovací Adam", torque, "L")] == pytest.approx(212.4)
@@ -250,7 +248,7 @@ def test_bez_nacteneho_exportu_pristroj_nevznikne(lab):
 
 def test_formular_nabizi_nacteni_z_exportu(lab):
     page = _client(lab["metodik"]).get(reverse("test_new")).content.decode()
-    assert "Načíst z exportu přístroje" in page and reverse("test_from_export") in page
+    assert "Načíst ze souboru z přístroje" in page and reverse("test_from_export") in page
     assert "nacistExport('izokinetika')" in page and "nacistExport('dexa')" in page
 
 
@@ -260,12 +258,16 @@ def test_pruvodce_pristrojem_je_nastaveni_testu(lab):
     assert section_rule("/import/", "GET") == "measure"
     metodik = _client(lab["metodik"])
     page = metodik.get(reverse("device_new"))
-    assert page.status_code == 200 and "← Testy" in page.content.decode()
+    assert page.status_code == 200 and page.context["back"] == reverse("device_list")
+    page = metodik.get(reverse("device_list")).content.decode()
+    assert "← Testy" in page and 'href="/import/"' not in page
     assert metodik.get(reverse("import_list")).status_code == 403      # data neimportuje
     laborant = User.objects.create(username="lab", organization=lab["org"], role=Role.LAB)
     response = _client(laborant).get(reverse("device_new"))
     assert response.status_code == 403 and "přístroje nastavuje" in response.content.decode()
-    assert "← Import" in _client(lab["admin"]).get(reverse("device_new")).content.decode()
+    assert "← Další nastavení" in _client(lab["admin"]).get(
+        reverse("device_list")).content.decode()
+    assert reverse("device_list") in metodik.get(reverse("method_settings")).content.decode()
 
 
 def test_formular_testu_ukaze_odkud_se_importuje(lab):
@@ -281,12 +283,19 @@ def test_formular_testu_ukaze_odkud_se_importuje(lab):
 
     text = line(protocol.pk)
     assert "Izokinetický dynamometr" in text and "nedokončený" in text and "dokončit" in text
-    assert reverse("device_edit", args=[device.pk]) in text
+    assert f"{reverse('device_edit', args=[device.pk])}?test={protocol.pk}" in text
     assert f"{reverse('device_new')}?test={protocol.pk}" in text
     assert "VALD ForceDecks" in line(Protocol.objects.get(code="cmj").pk)    # vestavěný přístroj
     assert "zatím žádný" in line(Protocol.objects.get(code="bodycomp").pk)
-    page = client.get(f"{reverse('device_new')}?test={protocol.pk}").content.decode()
-    assert f'<option value="{protocol.pk}" selected>' in page
+    # nový přístroj k testu: test je vybraný a po uložení se jde zpátky k testu
+    url = f"{reverse('device_new')}?test={protocol.pk}"
+    assert client.get(url).context["back"] == reverse("test_edit", args=[protocol.pk])
+    response = client.post(url, {"file": SimpleUploadedFile("dexa.csv", DEXA.read_bytes())})
+    assert response.url == f"{reverse('device_columns')}?test={protocol.pk}"
+    page = client.get(response.url)
+    assert page.context["protocol"] == protocol
+    response = client.post(response.url, {**odpovedi(page), "name": "DEXA"})
+    assert response.url == reverse("test_edit", args=[protocol.pk])
 
 
 def test_prevod_podle_konecne_jednotky_metriky(lab):
@@ -316,16 +325,19 @@ def test_pristroj_jen_k_testu_druhu_za_ktery_metodik_odpovida(lab):
     access.grant(spiro, configured=True, all_families=False, families=["spiro"])
     other = _client(spiro)
 
-    page = other.get(reverse("device_new")).content.decode()
-    assert "Izokinetika kolene" not in page                            # v nabídce testů není
-    other.post(reverse("device_new"), {"name": "Cizí", "protocol": device.protocol_id,
-                                       "file": SimpleUploadedFile("a.csv", IZOKINETIKA.read_bytes())})
-    assert DeviceFormat.objects.count() == 1
+    other.post(reverse("device_new"), {"file": SimpleUploadedFile("a.csv", DEXA.read_bytes())})
+    page = other.get(reverse("device_columns"))
+    assert "Izokinetika kolene" not in page.content.decode()           # v nabídce testů není
+    response = other.post(reverse("device_columns"), {
+        **odpovedi(page), "name": "Cizí", "protocol": device.protocol_id})
+    assert response.status_code == 422 and DeviceFormat.objects.count() == 1
     response = other.get(reverse("device_edit", args=[device.pk]))
-    assert response.url == reverse("test_list")
+    assert response.url == reverse("device_list")
     messages = [str(m) for m in response.wsgi_request._messages]
     assert any("neodpovídáte" in m for m in messages)
-    assert other.post(reverse("device_delete", args=[device.pk])).url == reverse("test_list")
+    assert other.post(reverse("device_delete", args=[device.pk])).url == reverse("device_list")
     assert DeviceFormat.objects.filter(pk=device.pk).exists()
-    page = _client(lab["admin"]).get(reverse("import_list")).content.decode()
+    assert reverse("device_edit", args=[device.pk]) not in other.get(
+        reverse("device_list")).content.decode()
+    page = _client(lab["admin"]).get(reverse("import_more")).content.decode()
     assert reverse("device_edit", args=[device.pk]) in page             # správce smí vše

@@ -84,7 +84,7 @@ function pauza() {
 }
 
 /*
-  Kontrola hned při zadávání: rozptyl pokusů a věrohodný rozsah se počítají
+  Kontrola hned při zadávání: rozptyl pokusů a obvyklé rozmezí se počítají
   v prohlížeči z toho, co je v políčkách – stejnými slovy, jaká pak napíše
   server po uložení. Klient ještě stojí na desce, pokus jde změřit znovu.
 */
@@ -102,6 +102,10 @@ function parseCislo(raw) {
 }
 
 function cz0(v) { return Math.round(v).toString(); }
+function czCislo(v) {
+  var casti = v.toString().split(".");
+  return casti[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + (casti[1] ? "," + casti[1] : "");
+}
 
 function kontrolaRadku(tr) {
   var box = tr.querySelector("[data-kontrola]");
@@ -117,7 +121,7 @@ function kontrolaRadku(tr) {
     if (v === null) return;
     var neplatny = document.querySelector('input[name="neplatny|' + n + '"]');
     if (!(neplatny && neplatny.checked)) values.push([n, v]);
-    if ((min !== null && v < min) || (max !== null && v > max)) outside.push(n);
+    if (!(neplatny && neplatny.checked) && ((min !== null && v < min) || (max !== null && v > max))) outside.push(n);
   });
   var texts = [];
   if (!isNaN(limit) && values.length >= 2) {
@@ -140,10 +144,14 @@ function kontrolaRadku(tr) {
     }
   }
   if (outside.length) {
-    var span = (min !== null && max !== null) ? min + "–" + max + unit : (min !== null ? "od " + min + unit : "do " + max + unit);
-    texts.push((outside.length === 1 ? "Pokus " : "Pokusy ") + outside.join(", ") + " mimo věrohodný rozsah (" + span + ") – překlep, nebo chyba přístroje?");
+    var one = outside.length === 1;
+    var span = (min !== null && max !== null) ? czCislo(min) + " až " + czCislo(max) + unit : (min !== null ? "od " + czCislo(min) + unit : "do " + czCislo(max) + unit);
+    texts.push((one ? "Pokus " : "Pokusy ") + outside.join(", ") + " nesedí (obvykle " + span + "), proto se " + (one ? "nepočítá" : "nepočítají") + ". Překlep, nebo chyba přístroje?");
   }
   box.innerHTML = texts.map(function (t) { return "<div>⚠ " + t + "</div>"; }).join("");
+  // „Je to správně“ patří k uloženému číslu – rozepsané se nejdřív uloží
+  var potvrdit = tr.querySelector("[data-potvrdit]");
+  if (potvrdit) potvrdit.hidden = true;
 }
 
 document.addEventListener("input", function (e) {

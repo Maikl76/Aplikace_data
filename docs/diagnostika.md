@@ -48,7 +48,7 @@ U metrik s vyplněnou mezí („max. rozptyl pokusů (CV %)“, výchozí 10 %
 u výšky výskoku, RSI, sil v CMJ a IMTP) aplikace hlídá, jestli se pokusy
 téhož dne neliší víc, než je obvyklé:
 
-- v **náhledu importu** (klient je často ještě v laboratoři),
+- při **kontrole souboru z přístroje** (klient je často ještě v laboratoři),
 - na **testovacím dni**,
 - ve **zprávě** u dané hodnoty („rozptyl pokusů 11,8 % ▲“).
 

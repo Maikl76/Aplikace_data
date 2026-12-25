@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.shortcuts import render
 from django.urls import reverse
 
-from apps.core import entrance, modules
+from apps.core import access, entrance, modules
 
 from .models import ChangeThreshold, Norm
 
@@ -25,16 +25,17 @@ class Item:
     title: str
     text: str
     url: str
-    waiting: int = 0          # návrhy, které čekají na rozhodnutí
+    waiting: str = ""         # co tu čeká na rozhodnutí: „2 návrhy čekají“, „1 soubor čeká“
 
 
-def _waiting(user) -> dict:
-    """Kolik návrhů čeká v Dalším nastavení (normy, MDC, upozornění, poznatky)."""
+def _waiting(user) -> dict[str, str]:
+    """Co čeká v Dalším nastavení: návrhy (normy, MDC, upozornění, poznatky) a neznámé soubory."""
     from apps.evidence import insights
+    from apps.reports.narrative import plural
     from apps.rules.models import Rule
 
     shared = Q(organization__isnull=True) | Q(organization=user.organization)
-    return {
+    counts = {
         "normy": Norm.objects.filter(shared, status=Norm.Status.PROPOSED).count(),
         "mdc": ChangeThreshold.objects.filter(status=ChangeThreshold.Status.PROPOSED).count(),
         # vzorová pravidla katalogu jsou návrhy bez navrhovatele – ta na nikoho nečekají
@@ -42,6 +43,14 @@ def _waiting(user) -> dict:
             Q(ai__isnull=False) | Q(proposed_by__isnull=False)).count(),
         "poznatky": insights.counts(user)[insights.Status.PROPOSED],
     }
+    out = {key: f"{n} {plural(n, 'návrh čeká', 'návrhy čekají', 'návrhů čeká')}"
+           for key, n in counts.items() if n}
+    if not entrance.is_outer() and access.can(user, "settings_tests"):
+        from apps.ingest.explain import to_explain
+
+        if n := len(to_explain(user)):
+            out["pristroje"] = f"{n} {plural(n, 'soubor čeká', 'soubory čekají', 'souborů čeká')}"
+    return out
 
 
 def groups(user) -> list[tuple[str, list[Item]]]:
@@ -49,12 +58,15 @@ def groups(user) -> list[tuple[str, list[Item]]]:
     on, waiting = modules.flags(user), _waiting(user)
 
     def item(key, title, text, name, waiting_key=""):
-        return Item(key, title, text, reverse(name), waiting.get(waiting_key, 0))
+        return Item(key, title, text, reverse(name), waiting.get(waiting_key, ""))
 
     out = [
         ("Měření", [
             item("testy", "Testy", "Co se při testu měří, kolik pokusů, čím a hlavní výsledek.",
                  "test_list"),
+            *([item("pristroje", "Přístroje",
+                    "Ze kterých přístrojů aplikace čte soubory a co je v jejich sloupcích.",
+                    "device_list", "pristroje")] if access.can(user, "settings_tests") else []),
             item("dotazniky", "Dotazníky", "Co se ptáme klienta před měřením a po něm.",
                  "questionnaires_settings")]),
         ("Zpráva a odpovědnost", [

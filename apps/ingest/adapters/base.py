@@ -1,5 +1,6 @@
 """Základ pro adaptéry na formáty přístrojů."""
 
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -57,8 +58,28 @@ class BaseAdapter:
         # Tiše zahozený sloupec je při migraci dat to nejhorší, co se
         # může stát – nikdo si toho nevšimne.
         self.unmapped_columns: list[str] = []
-        # Upozornění pro náhled („typ testu X nemá profil importu“).
+        # Sloupce, které export má, ale žádný ukazatel si je nebere (jen pro zájemce).
+        self.ignored_columns: list[str] = []
+        # Testy v exportu, které aplikace nezná: {typ testu: počet řádků}. Nezahodí se mlčky –
+        # metodik je jednou vysvětlí (apps/ingest/explain.py) a soubor se načte znovu.
+        self.unknown_tests: Counter = Counter()
+        # Upozornění pro kontrolu (v souboru chybí očekávaný sloupec).
         self.notes: list[str] = []
+        # Otisk souboru. Test bez data se podle něj odliší od testu z jiného souboru – jinak by
+        # druhý export téhož klienta přepsal čísla z prvního.
+        self.file_mark: str = ""
+
+    def when(self, started: datetime | None, row_number: int | str = "") -> str:
+        """Konec označení testu ve zdroji: čas testu, u testu bez data soubor a řádek."""
+        if started is not None:
+            return started.isoformat()
+        return ":".join(str(part) for part in ("bez-data", self.file_mark, row_number) if part)
+
+    def note_missing(self, columns, hint: str) -> None:
+        """Sloupce, které přístroj mívá a v tomhle souboru nejsou – jejich hodnoty budou chybět."""
+        if columns:
+            names = ", ".join(f"„{c}“" for c in sorted(columns))
+            self.notes.append(f"V souboru chybí {names}, tyhle hodnoty se neuloží. {hint}")
 
     def parse(self, fileobj: IO[bytes]) -> Iterator[ParsedRow]:
         raise NotImplementedError

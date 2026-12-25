@@ -1,124 +1,91 @@
-# Nový přístroj – import z dalšího přístroje bez programování
+# Nový přístroj – soubory z dalšího přístroje bez programování
 
-Aplikace umí od začátku exporty z VALD (ForceDecks, HumanTrak). Další
-přístroj – **DEXA**, InBody, Tanita, Biodex, spiroergometrie… – přidá
-správce nebo metodik sám průvodcem, pokud přístroj umí uložit výsledky jako
-**tabulku** (CSV nebo Excel). Stačí jeden ukázkový export a pár kliknutí.
+Aplikace umí od začátku soubory z VALD (ForceDecks, HumanTrak). Další přístroj – **DEXA**,
+InBody, Tanita, Biodex, spiroergometrie… – jí jednou vysvětlíte, pokud umí uložit výsledky jako
+**tabulku** (CSV nebo Excel). Příště ho pozná sama.
 
-Na vyzkoušení jsou v repozitáři vymyšlené exporty (smyšlení lidé):
+## Nejkratší cesta: soubor prostě nahrajte
+
+1. Kdokoli, kdo měří, nahraje soubor v **Importu** (nebo z testovacího dne). Aplikace napíše
+   *přístroj neznám* a soubor počká, nic se neztratí.
+2. **Laborant** klikne na **Předat metodikovi**. Soubor se objeví metodikovi mezi úkoly
+   Asistentky (*Co teď*) a v *Metodika testování → Další nastavení → Přístroje*.
+3. **Metodik nebo správce** klikne na **Vysvětlit** a odpoví na tři otázky.
+4. *Uložit a načíst soubor* – soubor se rovnou načte a uloží klientům. Načtou se i další
+   soubory ze stejného přístroje, které mezitím čekaly.
+
+## Tři otázky
+
+Co aplikace poznala, je vyplněné. Vpravo je vidět, **jak přečte první řádek** souboru.
+
+**1. Z jakého je přístroje?** Jak mu v laboratoři říkáte, třeba *InBody 770*.
+
+**2. Který test měří?** Aplikace ho navrhne podle ukazatelů v souboru. Když test ještě není,
+založte ho a vraťte se, soubor počká.
+
+**3. Co je ve sloupcích?** U každého sloupce jedna volba:
+
+- *Kdo a kdy* – jméno (v jednom sloupci, nebo křestní jméno a příjmení zvlášť), číslo klienta
+  v přístroji, den a čas měření, datum narození, pohlaví. Povinné je jen jméno nebo číslo
+  klienta. Když v souboru není den, aplikace se na něj při každém nahrání zeptá.
+- *Ukazatel* – co se naměřilo. Každý ukazatel může mít jen jeden sloupec.
+- *Nový ukazatel* – název, jednotka a co je lepší. Přidá se k testu.
+- *Nepoužít* – sloupec se přeskočí.
+
+Pod *strana, část těla, převod* jde upřesnit, že sloupec patří levé ruce nebo že se má hodnota
+vynásobit. Převod g → kg, ms → s a mm → cm aplikace nastaví sama.
+
+> Číslo klienta z přístroje stojí za to vybrat, páruje spolehlivěji než jméno. Jakmile se člověk
+> jednou přiřadí, příští soubor ho pozná i s překlepem.
+
+Kdo nesmí vidět jména klientů, vidí u sloupců se jmény tečky; čísla a data vidí.
+
+## Neznámý test z VALD
+
+VALD aplikace umí, ale nemusí znát každý test, třeba Drop Jump. Známé testy ze souboru se uloží
+hned, u neznámého stojí *Test Drop Jump aplikace nezná* a tlačítko *Vysvětlit* (nebo *Předat
+metodikovi*). Zbývají jen dvě otázky: který je to test a co je ve sloupcích. Kdo a kdy, aplikace
+u VALD ví a levou a pravou stranu si najde sama.
+
+## Přístroj předem, bez čekajícího souboru
+
+- **Import → Další nastavení → Přidat přístroj**, metodik v *Metodika testování → Další nastavení
+  → Přístroje*. Nahrajete jeden běžný soubor a odpovíte na stejné otázky.
+- **Při zakládání testu:** *Nový test* → *Co se měří* → **Načíst ze souboru z přístroje**.
+  Aplikace ke sloupcům s čísly navrhne ukazatele – z katalogu, nebo nové. Levou a pravou stranu
+  a části těla spojí do jednoho ukazatele. Odškrtněte, co nechcete, a *Přidat vybrané do testu*.
+  Po uložení testu zkontrolujete, co je ve sloupcích, a přístroj je hotový. Do té doby má štítek
+  *nedokončený* a jeho soubory čekají.
+
+Na vyzkoušení jsou v repozitáři vymyšlené soubory (smyšlení lidé):
 [`demo/ukazkovy-export-dexa.csv`](../demo/ukazkovy-export-dexa.csv) a
-[`demo/ukazkovy-export-izokinetika.csv`](../demo/ukazkovy-export-izokinetika.csv).
-Ve formuláři testu jdou načíst jedním klikem, bez stahování.
+[`demo/ukazkovy-export-izokinetika.csv`](../demo/ukazkovy-export-izokinetika.csv). Ve formuláři
+testu jdou načíst jedním klikem.
 
-## Kdo a kde
+## Kdo přístroje nastavuje
 
-Přístroje nastavuje **správce** nebo **metodik s nastavením testů**
-(Kolegové → Přístup → *Testy, ukazatele, MDC, popisy, přístroje*), metodik
-jen u testů druhů, za které odpovídá – uložení přístroje test mění (umí do
-něj přidat nové metriky). Průvodce přístrojem je nastavení testů, ne import
-dat – metodik do něj smí i bez přístupu k Importu a po uložení se vrátí na
-Testy.
+**Správce**, nebo **metodik s nastavením testů** (Kolegové → Přístup → *Testy, ukazatele, MDC,
+popisy, přístroje*), metodik jen u testů svých produktů – uložení přístroje test mění. Metodik to
+smí i bez oprávnění k měření, stránku Import k tomu nepotřebuje.
 
-- **Nový test rovnou z exportu** (nejkratší cesta, viz níže):
-  Metodika testování → Další nastavení → Testy → *Nový test* → krok 2 *Co se měří* →
-  **Načíst z exportu přístroje**.
-- **K hotovému testu:** Import → Přístroje → **Přidat přístroj**, nebo
-  u testu *upravit* → krok 2 → *přidat přístroj* (test je předvybraný).
-- **Úprava přístroje:** Import → Přístroje → *upravit*; metodik ho najde
-  u testu v kroku 2 (*Import z přístroje: … (sloupce)*), nedokončený
-  s odkazem *dokončit*.
+## Když výrobce změní soubor
 
-## Nový test rovnou z exportu přístroje
+Otevřete přístroj (*Upravit*) a dole u *Přístroj píše jiné sloupce?* nahrajte nový soubor.
+Aplikace řekne, které sloupce zmizely; co platí dál, zůstane přiřazené. Zbytek doplňte a uložte.
+Starší soubory doplníte v *Import → Uložené* odkazem *Načíst znovu*.
 
-Když test teprve zakládáte a měří ho přístroj s exportem do tabulky,
-nemusíte metriky vypisovat ručně:
+## Dobré vědět
 
-1. V kroku *Co se měří* klikněte **Načíst z exportu přístroje** a nahrajte
-   jeden běžný export (nebo zvolte smyšlený export na vyzkoušení).
-2. Aplikace sloupce se jménem, ID, datem, datem narození a pohlavím pozná
-   a **vynechá**, stejně jako textové sloupce (poznámka). Ke sloupcům
-   s čísly navrhne metriku:
-   - **z katalogu**, když sloupec pozná (stejný název u jiného přístroje,
-     shoda slov a jednotek) – i s převodem jednotek (g → kg);
-   - jinak **novou** – název bez jednotky a strany, jednotka ze závorky,
-     desetinná místa podle hodnot v souboru.
-   Sloupce téže hodnoty pro **levou a pravou stranu** nebo **části těla**
-   spojí do jedné metriky se stranami a částmi těla (v testu je to jeden
-   řádek, při zadávání se rozpadne na řádky L/P).
-3. Odškrtněte, co nechcete, a **Přidat vybrané do testu**. U nových metrik
-   zkontrolujte český název, *co je lepší* a věrohodný rozsah – to ze
-   souboru poznat nejde. Jednotku můžete změnit (např. g → kg): převod
-   sloupce se po uložení testu dopočítá z jednotky v názvu sloupce
-   a konečné jednotky metriky (g → kg, ms → s, mm → cm…).
-4. Zaškrtnuté *Po uložení testu nastavit i import z tohoto přístroje*
-   (výchozí) a název přístroje. Po **Založit test** se otevře průvodce
-   přístrojem: sloupce s hodnotami jsou přiřazené, zbývá zkontrolovat
-   sloupec se jménem a datem (aplikace je předvyplní) a **Uložit**.
+- Jeden řádek souboru = jedno měření jednoho člověka. Víc řádků téhož člověka se stejným datem
+  (a časem) jsou pokusy jednoho testu.
+- Z ukázkového souboru se ukládají jen **názvy sloupců**. Jména a hodnoty ne.
+- Smazání přístroje nesmaže výsledky, aplikace jen přestane jeho soubory poznávat.
+- Přístroje se přenášejí s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`), jen nastavení,
+  žádná data.
 
-Ze souboru se v databázi neuloží nic kromě názvů sloupců. Pár řádků ukázky
-se drží jen v relaci prohlížeče pro náhled v průvodci a po uložení se
-zahodí.
+## Co nejde
 
-> Přístroj založený z formuláře testu je do uložení v průvodci
-> **nedokončený** – Import ho nepoužije, dokud nebude jasné, ve kterém
-> sloupci je jméno a datum. V Importu i u testu má štítek *nedokončený*.
-
-## Přístroj k hotovému testu – čtyři kroky
-
-**1. Ukázkový soubor.** Název přístroje (jak mu v laboratoři říkáte),
-který test měří (např. *Složení těla*) a jeden běžný export z přístroje.
-Ze souboru se uloží jen **názvy sloupců**; pár řádků se ukáže jako ukázka
-hodnot a po uložení přístroje se zahodí.
-
-**2. Kdo a kdy.** Ve kterém sloupci je jméno (v jednom sloupci, nebo
-křestní jméno a příjmení zvlášť) a **datum měření** (povinné). Nepovinně
-ID člověka v přístroji, čas, datum narození a pohlaví. Aplikace je
-předvyplní podle názvů sloupců a ukáže hodnotu z prvního řádku.
-
-> ID z přístroje stojí za to vybrat: páruje spolehlivěji než jméno.
-> Jakmile se člověk jednou spáruje, příští export ho pozná i s překlepem
-> ve jméně.
-
-**3. Naměřené hodnoty.** U každého sloupce s čísly vyberte metriku, nebo
-nechte *nepoužít*. Řádky označené **návrh** předvyplnila aplikace podle
-názvu sloupce a jednotky – zkontrolujte je.
-
-- **Metrika chybí?** *＋ Nová metrika* – název, jednotka a co je lepší.
-  Založí se v katalogu a přidá k testu. Věrohodný rozsah doplníte později
-  u testu (Metodika testování → Další nastavení → Testy → *upravit*), MDC v záložce MDC.
-- **Upřesnit** – strana (levá / pravá), část těla (paže, noha, trup) a
-  **převod**. Když přístroj píše gramy a metrika je v kg, převod je 0,001
-  (u g, ms a mm ho aplikace nastaví sama).
-- Dlouhý export (DEXA má desítky sloupců): pole *Hledat sloupec*,
-  přepínače *jen sloupce s čísly* a *jen přiřazené*.
-
-**4. Uložit.** Lišta dole ukazuje, kolik sloupců se bude importovat.
-
-## Pak už jen Import
-
-Export z přístroje nahrajte v **Importu** jako z VALD – aplikace ho pozná
-podle sloupců sama. Dál je to stejné: kontrola před uložením, párování
-klientů (i s objednaným termínem), uložení.
-
-Jeden řádek exportu = jedno měření jednoho člověka. Víc řádků téhož
-člověka se stejným datem (a časem) jsou pokusy jednoho testu.
-
-## Když výrobce změní export
-
-Import → Přístroje → *upravit* (metodik: u testu → *sloupce* u přístroje)
-→ **Nový ukázkový soubor**. Aplikace řekne,
-které sloupce zmizely; přiřazení, které platí dál, zůstane. Nové nebo
-přejmenované sloupce přiřaďte a uložte. Staré importy jdou doplnit
-tlačítkem *načíst znovu* v historii importů.
-
-## Přenos na jiný počítač a na server
-
-Přístroje (jen nastavení, žádná data) se přenášejí s katalogem
-(`ulozit-katalog.bat` / `nacist-katalog.bat`), stejně jako profily importu.
-
-## Co průvodce neumí
-
-- Výsledky jen v **PDF** nebo jako obrázek grafu – to je potřeba
-  doprogramovat (adaptér v `apps/ingest/adapters/`).
-- Víc různých testů v jednom souboru se sloupcem „typ testu“ (jako VALD).
-  Pro každý test přidejte přístroj zvlášť, nebo exportujte testy zvlášť.
+- Výsledky jen v **PDF** nebo jako obrázek grafu – to je potřeba doprogramovat (adaptér
+  v `apps/ingest/adapters/`).
+- Víc různých testů v jednom souboru se sloupcem „typ testu“ u jiného přístroje než VALD. Pro
+  každý test přidejte přístroj zvlášť, nebo ukládejte testy do zvláštních souborů.

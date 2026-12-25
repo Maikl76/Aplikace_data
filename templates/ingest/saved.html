@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Uložené – Import – FTVS{% endblock %}
+{% block content %}
+{% include "ingest/_tabs.html" with tab="ulozene" %}
+<h1 class="text-2xl font-semibold">Uložené soubory</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Kliknutím na jméno otevřete výsledky. Když se do aplikace dostalo něco, co tam nepatří, vraťte soubor zpět.</p>
+{% if rows or q %}
+<form method="get" class="flex flex-wrap items-end gap-3 mb-4" role="search">
+  <label class="block"><span class="block text-xs text-2">Klient nebo název souboru</span><input type="search" name="q" value="{{ q }}" class="input mt-1" style="width: 17rem"></label>
+  <button class="btn">Najít</button>{% if q %}<a class="link text-sm pb-2" href="{% url 'import_saved' %}">Zrušit</a>{% endif %}
+</form>
+{% endif %}
+<section class="card px-5 py-1" id="ulozene"><ul class="pr-seznam">
+  {% for r in rows %}
+  <li id="import-{{ r.batch.pk }}" data-import="{{ r.batch.pk }}">
+    <div class="min-w-0 pr-radek-text">
+      <p>{% for p in r.people %}<a class="link font-medium" href="{% url 'session_detail' p.session %}">{{ p.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if r.others %} a další {{ r.others }}{% endif %}{% if not r.people %}<span class="font-medium">{% if r.nothing %}Nic nového{% else %}{{ r.count|default:"Starší import" }}{% endif %}</span>{% endif %}</p>
+      <p class="text-xs text-muted">{% if r.days %}{{ r.days }} · {% endif %}{% if r.tests %}{{ r.tests|slice:":3"|join:", " }}{% if r.tests|length > 3 %} a další{% endif %} · {% endif %}{{ r.batch.adapter_label }}</p>
+      <p class="text-xs text-muted"><span class="break-all">{{ r.batch.raw_file.original_name }}</span>, uloženo {{ r.batch.saved_at|date:"j. n. Y H:i" }}, {{ r.batch.uploaded_by.get_full_name|default:r.batch.uploaded_by.get_username }}</p>
+      {% if r.unknown %}{% include "ingest/_neznamy_test.html" with text=r.unknown batch=r.batch handed=r.handed can_explain=r.can_explain zpet="ulozene" %}{% endif %}
+      {% if r.explained %}<p class="text-sm mt-2" data-doplnit>{% if r.explained|length == 1 %}Test {{ r.explained.0 }} už aplikace zná, jen ho z tohohle souboru ještě nemá.{% else %}Testy {{ r.explained|join:", " }} už aplikace zná, jen je z tohohle souboru ještě nemá.{% endif %}</p>{% endif %}
+    </div>
+    <form method="post" action="{% url 'import_restage' r.batch.pk %}" data-jednou="Načítám…">{% csrf_token %}{% if r.explained %}<button class="btn btn-sm">Doplnit ze souboru</button>{% else %}<button class="link text-sm" style="background:none;border:0;cursor:pointer" title="Když v nastavení přístroje přibyl ukazatel, doplní se. Nic se nezdvojí.">Načíst znovu</button>{% endif %}</form>
+    {% include "ingest/_ulozeno_akce.html" %}
+  </li>
+  {% empty %}<li class="text-sm text-muted">{% if q %}Nic takového tu není.{% else %}Zatím tu nic není. Uložené soubory se tu objeví samy.{% endif %}</li>
+  {% endfor %}
+</ul></section>
+{% if old %}<p class="text-xs text-muted mt-2">U souborů bez tlačítka Vrátit zpět si aplikace ještě nepamatovala, co založily. Chybnou hodnotu opravte přímo v testu.</p>{% endif %}
+{% if more %}<p class="text-xs text-muted mt-2">Ukazuje se posledních {{ rows|length }}. Starší najdete hledáním.</p>{% endif %}
+{% endblock %}

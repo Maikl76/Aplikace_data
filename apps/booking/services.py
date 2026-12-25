@@ -156,14 +156,20 @@ MATCH_ORDER = [
 
 
 def match(participant: Participant, org) -> tuple[Subject | None, str]:
-    """Existující klient k účastníkovi. Shoda jen podle jména platí, jen když je jediná."""
+    """
+    Existující klient k účastníkovi. Shoda jen podle jména platí, jen když je jediná a datum
+    narození nesedí špatně – jmenovec s jiným datem narození je někdo jiný (jako u importu,
+    apps/ingest/matching.py).
+    """
+    from apps.ingest.matching import same_birth
+
     ids = identity_ids(participant.full_name, participant.birth_date)
     for system, label in MATCH_ORDER:
         if not ids.get(system):
             continue
         found = list(Subject.objects.filter(organization=org, external_ids__system=system,
                                             external_ids__value=ids[system]).distinct()[:2])
-        if len(found) == 1:
+        if len(found) == 1 and same_birth(found[0], participant.birth_date) is not False:
             return found[0], label
     return None, ""
 

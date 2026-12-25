@@ -1,0 +1,12 @@
+{# Místo pro soubory: načtou se hned po přetažení nebo výběru (static/js/import.js). #}
+{% load ui %}
+<form method="post" action="{% url 'import_upload' %}" enctype="multipart/form-data" id="nahrat" class="card p-5 mb-5" x-data="nahraniSouboru()">
+  {% csrf_token %}
+  <label class="im-misto" :class="tahne && 'im-tahne'" @dragover.prevent="tahne = true" @dragleave="tahne = false" @drop.prevent="pustit($event)">
+    <span class="avatar w-11 h-11">{% icon "upload" "w-5 h-5" %}</span>
+    <span class="font-medium" x-text="nacita ? 'Načítám ' + nazvy + '…' : 'Přetáhněte soubory, nebo klikněte a vyberte'">Přetáhněte soubory, nebo klikněte a vyberte</span>
+    <span class="text-sm text-muted" x-show="!nacita">Excel nebo CSV, i víc najednou. Přístroj aplikace pozná sama.</span>
+    <input type="file" name="file" required multiple accept=".xlsx,.xls,.csv,.txt" x-ref="soubor" class="sr-only" @change="odeslat()">
+  </label>
+  <noscript><button type="submit" class="btn btn-primary mt-3">Nahrát</button></noscript>
+</form>

@@ -195,6 +195,13 @@ class Command(BaseCommand):
                 },
             )
 
+        # čísla, která už v aplikaci jsou, podle (nových) obvyklých rozmezí ukazatelů
+        from apps.measurements import unusual
+
+        if found := unusual.refresh():
+            self.stdout.write(f"Čísla mimo obvyklé rozmezí: změna u {found} hodnot "
+                              "(Import → Čeká na vás).")
+
         if only_missing:
             return
 

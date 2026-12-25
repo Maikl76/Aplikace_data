@@ -9,6 +9,16 @@ from .models import Measurement
 from .questionnaires import RPE
 
 
+def suspicious_text(count: int) -> str:
+    """„2 čísla nesedí a nepočítají se, dokud je někdo nepotvrdí“ (apps/measurements/unusual.py)."""
+    if count == 1:
+        return "1 číslo nesedí a nepočítá se, dokud ho někdo nepotvrdí"
+    from apps.reports.narrative import plural
+
+    return (f"{count} {plural(count, 'číslo', 'čísla', 'čísel')} nesedí a nepočítají se, dokud je "
+            "někdo nepotvrdí")
+
+
 def _values_text(empty, partial) -> str:
     """Kolik testů čeká na hodnoty a kolik je rozpracovaných (s tím, co zbývá)."""
     from apps.reports.narrative import plural
@@ -52,8 +62,8 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
                    .values_list("protocol_run_id", flat=True))
     rpe_needed = [r for r in measured if r.protocol.rpe_after and r.pk not in rpe_done]
     rpe_any = any(r.protocol.rpe_after for r in runs)
-    suspicious = (Measurement.objects.filter(trial__protocol_run__session=session)
-                  .exclude(quality=Measurement.Quality.OK).count())
+    suspicious = Measurement.objects.unusual().filter(
+        trial__protocol_run__session=session).count()
     released = [r for r in reports if r.status == Report.Status.RELEASED]
     drafts = [r for r in reports if r.status == Report.Status.DRAFT]
     withdrawn = [r for r in reports if r.status == Report.Status.WITHDRAWN]
@@ -64,7 +74,7 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
     if unstable:
         checks.append(f"{len(unstable)}× pokusy se liší víc, než je obvyklé")
     if suspicious:
-        checks.append(f"{suspicious}× hodnota mimo věrohodný rozsah")
+        checks.append(suspicious_text(suspicious))
     return [
         step(1, "Testy podle baterie" if battery is not None else "Testy",
              bool(runs) and not missing,
@@ -94,7 +104,8 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
         step(5, "Kontrola", bool(measured) and not empty and not checks,
              ("; ".join(checks) + ". Pokud je klient ještě tady, test zopakujte."
               if checks else ("Nic k zopakování." if measured else "Po zadání hodnot.")),
-             url="#pokusy" if unstable else "#nahrat", button="Zkontrolovat",
+             url="#pokusy" if unstable else "#nesedi" if suspicious else "#nahrat",
+             button="Zkontrolovat",
              count=(len(unstable) + suspicious) or None),
         step(6, "Zpráva", bool(released),
              (f"Vydáno: {', '.join(r.report_number for r in released)}." if released else

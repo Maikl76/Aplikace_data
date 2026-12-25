@@ -1,5 +1,7 @@
 {% load ui %}
 <div id="mrizka" class="card overflow-x-auto">
+  {# Enter v textovém poli spustí první tlačítko formuláře – ať je to uložení, ne „Je to správně“ #}
+  <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Uložit hodnoty</button>
   {% if chyba %}
     <p class="px-4 py-3 text-sm border-b" role="alert" style="background: var(--bad-soft); color: var(--bad); border-color: var(--border)">
       {{ chyba }}
@@ -38,6 +40,9 @@
               {{ row.label|default:"bez rozlišení" }}{% if row.metric.unit and row.metric.unit != "-" %} · {{ row.metric.unit }}{% endif %}{% if row.metric.trial_rule_note %} · počítá se {{ row.metric.trial_rule_note }}{% endif %}{% if row.long_time %} · lze psát i min:s{% endif %}
             </div>
             <div class="text-xs mt-1 kontrola" data-kontrola style="color: var(--warn)">{% for w in row.warnings %}<div>{% icon "alert" "w-3.5 h-3.5 inline" %} {{ w }}</div>{% endfor %}</div>
+            {# neobvyklé číslo se nepočítá, dokud ho někdo nepotvrdí (apps/measurements/unusual.py) #}
+            {% if row.waiting %}<button type="submit" name="potvrdit" value="{{ row.decide }}" class="btn btn-sm mt-1" data-potvrdit>Je to správně</button>
+            {% elif row.excluded %}<div class="text-xs mt-1" data-potvrdit>{% if row.excluded|length == 1 %}Pokus {{ row.excluded.0 }} se nepočítá.{% else %}Pokusy {{ row.excluded|join:", " }} se nepočítají.{% endif %} <button type="submit" name="potvrdit" value="{{ row.decide }}" class="link">Počítat</button></div>{% endif %}
           </td>
           {% for cell in row.cells %}
             <td class="min-w-[6.5rem]">
@@ -47,7 +52,7 @@
                        value="{{ cell.value }}" autocomplete="off" data-pokus="{{ forloop.counter }}"
                        aria-label="{{ row.metric.name }} {{ row.label }} – {{ forloop.counter }}. pokus"
                        class="input js-hodnota text-center text-lg py-2.5 tabular-nums{% if row.is_time %} pr-9{% endif %}"
-                       {% if cell.quality == 'range' %}style="border-color: var(--warn); background: var(--warn-soft)" title="Mimo věrohodný rozsah – zkontrolujte"{% elif cell.invalid %}style="opacity: .55; text-decoration: line-through" title="Neplatný pokus – do výsledků se nepočítá"{% endif %}>
+                       {% if cell.invalid %}style="opacity: .55; text-decoration: line-through" title="Neplatný pokus – do výsledků se nepočítá"{% elif cell.quality == 'range' or cell.quality == 'suspect' %}style="border-color: var(--warn); background: var(--warn-soft)" title="Číslo nesedí – nepočítá se, dokud ho nepotvrdíte"{% elif cell.quality == 'excluded' %}style="opacity: .55; text-decoration: line-through" title="Nepočítá se"{% elif cell.quality == 'confirmed' %}title="Neobvyklé číslo, ověřené – počítá se"{% endif %}>
                 {% if row.is_time %}
                   <button type="button" class="stopky-tlacitko" title="Změřit stopkami"
                           onclick="window.dispatchEvent(new CustomEvent('stopky', {detail: {pole: this.previousElementSibling, des: {{ row.metric.decimals }}}}))">

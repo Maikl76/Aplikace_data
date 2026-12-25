@@ -1,111 +1,179 @@
+"""
+Import: Nahrát (a co čeká na odpověď), Uložené, Další nastavení.
+
+Soubor se načte hned po přetažení. Jasný se rovnou uloží, u ostatních se aplikace zeptá jen na
+to, co neví (review.py). Uložený jde vrátit zpět (undo.py). Soubor z neznámého přístroje jednou
+vysvětlí metodik (explain_views.py).
+"""
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
+from django.views.decorators.http import require_POST
 
 from apps.catalog.models import Protocol
+from apps.core import access
 from apps.core.audit import record
+from apps.core.cestina import datum, datum_s_dnem
 from apps.core.models import AuditLog
+from apps.core.sqlite import chunks
+from apps.measurements import unusual
 
-from . import device_views, services, watch
-from .adapters import registry
+from . import device_views, explain, review, services, undo, watch
 from .models import ImportBatch, StagedMeasurement, WatchedFile
 
+SAVED_SHOWN = 40
+VALUES_SHOWN = 300
+
+
+# --- Nahrát ------------------------------------------------------------------------------
 
 @login_required
 def import_list(request):
     # Zapomenuté náhledy drží jména ze souboru – po měsíci se uklidí samy.
     services.expire_stale()
-    batches = (ImportBatch.objects.for_user(request.user)
-               .select_related("raw_file", "uploaded_by")[:50])
-    devices = device_views.device_cards(request.user)
-    from .steps import import_list_steps
-
-    org = request.user.organization
-    files = list(WatchedFile.objects.filter(organization=org).select_related("batch")[:12]) if org else []
-    watched = {
-        "dir": settings.IMPORT_WATCH_DIR,
-        "checked_at": org.import_checked_at if org else None,
-        "running": bool(org) and watch.is_running(org),
-        "files": files,
-        "waiting": [w for w in files if w.status == WatchedFile.Status.WAITING],
-    }
+    done = [int(pk) for pk in request.GET.get("hotovo", "").split(",") if pk.isdigit()]
+    saved = ImportBatch.objects.for_user(request.user).filter(
+        pk__in=done, status=ImportBatch.Status.COMMITTED).select_related("raw_file", "uploaded_by")
     return render(request, "ingest/import_list.html", {
-        "steps": import_list_steps(request.user, batches, watched=watched),
-        "watched": watched,
-        "batches": batches,
-        "adapters": sorted(registry.values(), key=lambda a: a.label),
-        "devices": devices,
-        "ready_devices": [d for d in devices if d.is_active],
-        "can_edit_devices": device_views.can_edit(request.user),
-        "protocols": Protocol.objects.filter(is_active=True),
+        "saved": describe(saved, request.user),
+        "waiting": explain.waiting(request.user),
+        "unusual": unusual.count(request.user),
+        "watched": watched_state(request.user.organization),
+        "can_draft": access.can(request.user, "reports_draft"),
     })
 
 
 @login_required
 def import_upload(request):
     """
-    Nahrání jednoho nebo víc souborů. Nic se neuloží – vznikne jen náhled
-    ke kontrole (u víc souborů jeden náhled na soubor).
+    Nahrání jednoho nebo víc souborů. Co je jasné, se rovnou uloží; soubor, u kterého aplikace
+    něco neví, počká na odpověď. Nahráno z testu, dne nebo Týmového testování: po uložení zpět.
     """
     files = request.FILES.getlist("file")
     if request.method != "POST" or not files:
         return redirect("import_list")
-
     protocol = None
-    if protocol_id := request.POST.get("protocol"):
+    if (protocol_id := request.POST.get("protocol", "")).isdigit():
         protocol = Protocol.objects.filter(pk=protocol_id).first()
+    target = upload_target(request)
 
-    ready = []
+    saved, waiting = [], []
     for uploaded in files:
         try:
             batch = services.stage_file(
-                uploaded_file=uploaded,
-                user=request.user,
+                uploaded_file=uploaded, user=request.user,
                 organization=request.user.organization,
                 adapter_code=request.POST.get("adapter", "auto"),
-                protocol=protocol,
-            )
+                protocol=protocol, target=target)
+            if batch.status == ImportBatch.Status.FAILED:
+                messages.error(request, f"{uploaded.name}: soubor se nepodařilo přečíst "
+                                        f"({batch.error})")
+                continue
+            _, result = review.process(batch, request.user)
+        except services.NothingNew as exc:
+            messages.info(request, already_saved(exc, request.user))
+            continue
         except services.ImportError_ as exc:
-            messages.error(request, f"{uploaded.name}: {exc}")
+            messages.error(request, str(exc))
             continue
-        if batch.status == ImportBatch.Status.FAILED:
-            messages.error(request, f"{uploaded.name}: soubor se nepodařilo zpracovat "
-                                    f"({batch.error})")
-            continue
-        ready.append(batch)
+        if result is None:
+            waiting.append(batch)
+        else:
+            record(request, AuditLog.Action.CREATE, batch, **result)
+            saved.append((batch, result))
 
-    # Nahráno z testovacího dne nebo z Týmového testování: náhled předvybere
-    # jeho klienta a po uložení se aplikace vrátí tam, odkud se nahrávalo.
-    if ready and (target := upload_target(request)):
-        for batch in ready:
-            batch.summary = {**(batch.summary or {}), "cil": target}
-            batch.save(update_fields=["summary"])
+    if len(waiting) == 1 and len(files) == 1:
+        return redirect(waiting_url(waiting[0], request.user))
+    if target.get("zpet") and saved and not waiting:
+        for batch, result in saved:
+            messages.success(request, saved_message(batch, result))
+        return redirect(target["zpet"])
+    for _, result in saved:
+        warn_names(request, result)
+    if target.get("zpet") and not saved and not waiting:
+        return redirect(target["zpet"])            # nic nového nebo chyba: zůstat, odkud se nahrávalo
+    done = QueryDict(mutable=True)
+    if saved:
+        done["hotovo"] = ",".join(str(batch.pk) for batch, _ in saved)
+    return redirect(f"{reverse('import_list')}{'?' + done.urlencode() if saved else ''}")
 
-    if len(ready) == 1:
-        return redirect("import_detail", pk=ready[0].pk)
-    if ready:
-        messages.info(request, f"Načteno {len(ready)} souborů. Zkontrolujte a uložte "
-                               f"každý zvlášť (odkaz „zkontrolovat“ v historii).")
-    return redirect("import_list")
+
+def waiting_url(batch, user) -> str:
+    """Kde se na čekající soubor odpovídá."""
+    if batch.status == ImportBatch.Status.UNKNOWN:
+        return (reverse("import_explain", args=[batch.pk]) if device_views.can_edit(user)
+                else reverse("import_list"))
+    return reverse("import_detail", args=[batch.pk])
+
+
+def already_saved(exc, user):
+    """Tentýž soubor podruhé: kdy se uložil a kde ho najít (a případně vrátit)."""
+    if exc.batch is None or not ImportBatch.objects.for_user(user).filter(pk=exc.batch.pk).exists():
+        return str(exc)
+    return format_html('{} <a class="link" href="{}#import-{}">Najít ho v Uložených</a>',
+                       str(exc), reverse("import_saved"), exc.batch.pk)
+
+
+def saved_message(batch, result: dict):
+    """Hláška po uložení: kolika klientům a kudy to jde vrátit."""
+    return format_html(
+        '{} <a class="link" href="{}#import-{}">Vrátit zpět</a>',
+        result_text(result), reverse("import_saved"), batch.pk)
+
+
+def result_text(result: dict, *, start: str = "Uloženo ") -> str:
+    """„Uloženo 198 hodnot, 6 testů. Založen 1 nový klient.“ (bez ``start`` pod nadpis Uloženo)."""
+    from apps.reports.narrative import plural
+
+    count, tests = result["hodnoty"], result["testy"]
+    if not (count or result["aktualizovano"]):
+        parts = ["Všechny testy ze souboru už v aplikaci jsou."]
+    else:
+        parts = [f"{start}{count} {plural(count, 'hodnota', 'hodnoty', 'hodnot')}, "
+                 f"{tests} {plural(tests, 'test', 'testy', 'testů')}."]
+    if n := result["sportovci"]:
+        parts.append(f"{plural(n, 'Založen', 'Založeni', 'Založeno')} {n} "
+                     f"{plural(n, 'nový klient', 'noví klienti', 'nových klientů')}.")
+    if n := result["aktualizovano"]:
+        parts.append(f"Aktualizováno {n} {plural(n, 'číslo', 'čísla', 'čísel')}, "
+                     f"{plural(n, 'které', 'která', 'která')} přístroj přepočítal.")
+    if n := result["ponechano"]:
+        parts.append(f"{n} {plural(n, 'ručně opravené číslo zůstává', 'ručně opravená čísla zůstávají', 'ručně opravených čísel zůstává')}, jak je.")
+    if n := result.get("preskoceni_sportovci"):
+        parts.append(f"{n} {plural(n, 'osoba je vynechaná', 'osoby jsou vynechané', 'osob je vynechaných')}.")
+    if n := result["nepocitano"]:
+        parts.append(f"{n} {plural(n, 'číslo se nepočítá', 'čísla se nepočítají', 'čísel se nepočítá')}.")
+    return " ".join(parts)
+
+
+def warn_names(request, result: dict) -> None:
+    if result.get("jmena_neulozena"):
+        messages.warning(request, (
+            f"Jména {result['jmena_neulozena']} nových klientů se neuložila – chybí "
+            f"šifrovací klíč. Spusťte aplikaci přes spustit.bat, klíč se doplní sám; "
+            f"jména pak doplníte v administraci (Identity klientů)."))
 
 
 def upload_target(request) -> dict:
     """
-    Odkud se export nahrál: z testovacího dne (jeden klient), nebo
-    z Týmového testování (skupina v jeden den). Drží se v souhrnu náhledu
+    Odkud se export nahrál: z testu nebo testovacího dne (jeden klient), nebo
+    z Týmového testování (skupina v jeden den). Drží se v souhrnu importu
     jako ``cil``: koho nabídnout první, kam zapsat řádky bez data a kam se
     po uložení vrátit.
     """
     from datetime import date
     from urllib.parse import parse_qsl, urlencode
 
-    from django.urls import reverse
-
     from apps.measurements.models import ProtocolRun, TestSession
 
-    if run_id := request.POST.get("provedeni"):
+    if (run_id := request.POST.get("provedeni", "")).isdigit():
         run = (ProtocolRun.objects.filter(pk=run_id, session__in=TestSession.objects
                                           .for_user(request.user))
                .select_related("session", "protocol").first())
@@ -115,7 +183,7 @@ def upload_target(request) -> dict:
                 "protokol": run.protocol.code, "test": run.protocol.name,
                 "den": run.session.date.isoformat(),
                 "zpet": reverse("run_entry", args=[run.pk])}
-    if session_id := request.POST.get("testovaci_den"):
+    if (session_id := request.POST.get("testovaci_den", "")).isdigit():
         session = TestSession.objects.for_user(request.user).filter(pk=session_id).first()
         if session is None:
             return {}
@@ -154,162 +222,305 @@ def upload_target(request) -> dict:
     return {}
 
 
-def _back_url(request, batch) -> str:
-    """Kam po uložení: tam, odkud se nahrávalo (jen adresa v aplikaci), jinak seznam importů."""
-    from django.urls import reverse
+def _back_url(batch, target: dict) -> str:
+    """Kam po uložení: tam, odkud se nahrávalo (jen adresa v aplikaci), jinak seznam."""
     from django.utils.http import url_has_allowed_host_and_scheme
 
-    back = ((batch.summary or {}).get("cil") or {}).get("zpet") or ""
+    back = target.get("zpet") or ""
     if back.startswith("/") and url_has_allowed_host_and_scheme(back, allowed_hosts=None):
         return back
-    return reverse("import_list")
+    return f"{reverse('import_list')}?hotovo={batch.pk}"
+
+
+# --- kontrola: tři otázky ---------------------------------------------------------------------
+
+def _waiting_batch(request, pk):
+    return get_object_or_404(ImportBatch.objects.for_user(request.user)
+                             .select_related("raw_file"), pk=pk)
 
 
 @login_required
 def import_detail(request, pk):
-    """Náhled před uložením: co se našlo a na co se podívat."""
-    batch = get_object_or_404(ImportBatch.objects.for_user(request.user), pk=pk)
-    staged = batch.staged.select_related("metric", "protocol")
-    summary = batch.summary or {}
+    """Kontrola souboru: Kdo to je? Kdy se měřilo? Sedí hodnoty? Vedle, co se uloží."""
+    batch = _waiting_batch(request, pk)
+    if batch.status == ImportBatch.Status.COMMITTED:
+        return redirect(f"{reverse('import_saved')}#import-{batch.pk}")
+    if batch.status not in ImportBatch.WAITING:
+        messages.info(request, f"Soubor {batch.raw_file.original_name} už na odpověď nečeká. "
+                               "Pokud ho chcete uložit, nahrajte ho znovu.")
+        return redirect("import_list")
+    if batch.status == ImportBatch.Status.UNKNOWN:
+        return redirect(waiting_url(batch, request.user))
+    services.recognize(batch, request.user)            # klient mohl mezitím přibýt
+    found = review.build(batch, request.user)
+    review.remember(found)
+    return _render_check(request, found)
 
-    # Nový klient při prvním importu není problém, je to očekávaný stav.
-    # Kdyby se míchal mezi skutečné problémy, utopil by je – u prvního
-    # importu je tak označený každý řádek.
-    # Test, který už v aplikaci je, taky není problém – při uložení se jen
-    # aktualizuje. Hlásí se souhrnně nad tabulkou.
-    problem_flags = [
-        StagedMeasurement.Flag.OUT_OF_RANGE,
-        StagedMeasurement.Flag.UNKNOWN_METRIC,
-    ]
-    sportovci = services.assignment_choices(batch, request.user)
-    problems = list(staged.filter(flag__in=problem_flags)[:100])
-    from .steps import import_detail_steps
 
-    cil = summary.get("cil") or {}
-    try:
-        from datetime import date
+def _render_check(request, found, *, status=200):
+    from apps.subjects.models import Subject
+    from apps.subjects.search import picker_options
 
-        cil_den = date.fromisoformat(cil.get("den") or "")
-    except ValueError:
-        cil_den = None
-    # Nahráno k jednomu testu, ale soubor nese i jiné: ty se zapíší ke svým testům dne.
-    cil_sportovec = ""
-    if cil.get("subject"):
-        from apps.subjects.models import Subject
-        from apps.subjects.search import names_for
-
-        target_subject = Subject.objects.filter(organization=batch.organization,
-                                                pk=cil["subject"]).first()
-        if target_subject is not None:
-            cil_sportovec = names_for([target_subject], request.user).get(
-                target_subject.pk) or target_subject.code
-    cil_jine = []
-    if cil.get("protokol"):
-        cil_jine = sorted({name for name in staged.exclude(protocol__code=cil["protokol"])
-                           .exclude(protocol__isnull=True)
-                           .values_list("protocol__name", flat=True)})
-
+    batch, summary = found.batch, found.batch.summary or {}
+    target = summary.get("cil") or {}
+    subjects = Subject.objects.for_user(request.user).filter(organization=batch.organization)
+    only = None
+    if target.get("subject") and len(found.people) > 1:
+        only = subjects.filter(pk=target["subject"]).first()
+    problem_flag = StagedMeasurement.Flag.UNKNOWN_METRIC
+    unknown, _ = explain.unknown_tests(batch)
+    options = picker_options(subjects, request.user)
+    # nepoznané osoby bez jediného podobného klienta: založí se jako nové, stačí jeden pohled
+    fresh = [p for p in found.asked if not p.candidates and not p.outside]
     return render(request, "ingest/import_detail.html", {
-        "steps": import_detail_steps(batch, sportovci, problems),
-        "batch": batch,
-        "summary": summary,
-        "cil": cil, "cil_den": cil_den, "cil_jine": cil_jine, "cil_sportovec": cil_sportovec,
-        "dlazdice": [
-            ("klientů", summary.get("sportovcu")),
-            ("nepoznaných automaticky", summary.get("novych_sportovcu")),
-            ("testů", summary.get("testu")),
-            ("hodnot", summary.get("hodnot")),
-            ("metrik", summary.get("metrik")),
-            ("mimo rozsah", summary.get("mimo_rozsah")),
-        ],
-        "sportovci": sportovci,
-        "ma_klic": bool(settings.IDENTITY_ENCRYPTION_KEY),
-        "datum_od": summary.get("datum_od"),
-        "datum_do": summary.get("datum_do"),
-        "bez_data": summary.get("novych_hodnot_bez_data") or 0,
-        "problems": problems,
-        "sample": staged.exclude(flag__in=problem_flags)[:25],
-        # řádky bez data: den, ze kterého se nahrávalo, jinak dnešek
-        "dnes": cil_den or timezone.localdate(),
-    })
+        "batch": batch, "review": found, "cil": target, "summary": summary,
+        "preview": review.preview(found),
+        "count": len([p for p in found.people if p.choice != review.SKIP]),
+        "days_text": days_text(found.file_days),
+        "options": options,
+        "similar": [p for p in found.asked if p.candidates or p.outside], "fresh": fresh,
+        "live": {"osoby": {p.key: p.choice for p in found.people},
+                 "hinty": {p.key: p.hint for p in found.people},
+                 "jmena": _choice_names(found, options)},
+        "only": only, "only_name": _name(only, request.user) if only else "",
+        "unknown_tests": explain.unknown_text(unknown), "can_explain": device_views.can_edit(request.user),
+        "values": batch.staged.select_related("metric", "protocol")[:VALUES_SHOWN],
+        "value_count": batch.staged.count(),
+        "unknown_metrics": batch.staged.filter(flag=problem_flag).exists(),
+        "has_key": bool(settings.IDENTITY_ENCRYPTION_KEY),
+    }, status=status)
+
+
+def _choice_names(found, options) -> dict[str, str]:
+    """{číslo klienta: jméno} pro živý náhled – koho aplikace nabízí i koho jde vyhledat."""
+    names = {str(o["id"]): o["label"] for o in options}
+    for person in found.people:
+        if person.sure and person.subject and person.name:
+            names[str(person.subject.pk)] = person.name
+        names.update({str(c.subject.pk): c.name for c in person.candidates})
+    return names
+
+
+def _name(subject, user) -> str:
+    from apps.subjects.search import names_for
+
+    return names_for([subject], user).get(subject.pk) or subject.code
+
+
+def days_text(days) -> str:
+    if not days:
+        return ""
+    if len(days) == 1:
+        text = datum_s_dnem(days[0])
+        return text[0].upper() + text[1:]
+    from apps.reports.narrative import plural
+
+    return (f"{len(days)} {plural(len(days), 'den', 'dny', 'dnů')}, od {datum(days[0])} do "
+            f"{datum(days[-1])}")
 
 
 @login_required
 def import_commit(request, pk):
-    batch = get_object_or_404(ImportBatch.objects.for_user(request.user), pk=pk)
-    if request.method != "POST":
+    """Odpovědi na otázky: když chybí, vrátí se kontrola s větou u otázky; jinak uložit."""
+    batch = _waiting_batch(request, pk)
+    if request.method != "POST" or batch.status != ImportBatch.Status.PARSED:
         return redirect("import_detail", pk=pk)
-
-    default_date = request.POST.get("default_date") or None
-    # Ruční přiřazení klientů z náhledu (pole „prirazeni_<klíč>“).
-    assignments = {name.removeprefix("prirazeni_"): value or None
-                   for name, value in request.POST.items() if name.startswith("prirazeni_")}
-    if assignments and batch.status == ImportBatch.Status.PARSED:
-        services.apply_assignments(batch, assignments, request.user)
-    # Nahráno od jednoho klienta a chceme jen jeho: ostatní ze souboru se přeskočí.
     target = (batch.summary or {}).get("cil") or {}
-    if request.POST.get("jen_cil") and target.get("subject") \
-            and batch.status == ImportBatch.Status.PARSED:
-        services.set_skipped(batch, services.skipped_keys(batch)
-                             | services.restrict_to_subject(batch, target["subject"]))
-    if problem := services.scope_problem(batch, request.user):
-        messages.error(request, problem)
-        return redirect("import_detail", pk=pk)
+    found = review.build(batch, request.user)
+    if not review.answer(found, request.POST, request.user):
+        return _render_check(request, found, status=422)
     try:
-        result = services.commit_batch(
-            batch, user=request.user, default_date=default_date,
-            skip_out_of_range=bool(request.POST.get("skip_out_of_range")),
-        )
+        result = review.save(found, request.user)
     except services.ImportError_ as exc:
         messages.error(request, str(exc))
         return redirect("import_detail", pk=pk)
-
     record(request, AuditLog.Action.CREATE, batch, **result)
-    text = (f"Uloženo {result['hodnoty']} hodnot, {result.get('testy', 0)} testů, "
-            f"{result['session']} nových testovacích dnů, {result['sportovci']} nových klientů.")
-    if result.get("aktualizovano"):
-        text += f" Aktualizováno {result['aktualizovano']} hodnot, které VALD přepočítal."
-    if result.get("koncepty"):
-        text += (f" Zprávy připravené ke kontrole: {', '.join(result['koncepty'])}.")
-    if n := result.get("preskoceni_sportovci"):
-        from apps.reports.narrative import plural
-
-        text += (f" {n} {plural(n, 'klient ze souboru přeskočen', 'klienti ze souboru přeskočeni', 'klientů ze souboru přeskočeno')}"
-                 " – jejich hodnoty se neuložily.")
-    messages.success(request, text)
-    if result.get("jmena_neulozena"):
-        messages.warning(request, (
-            f"Jména {result['jmena_neulozena']} nových klientů se neuložila – chybí "
-            f"šifrovací klíč. Spusťte aplikaci přes spustit.bat, klíč se doplní sám; "
-            f"jména pak doplníte v administraci (Identity klientů)."))
-    return redirect(_back_url(request, batch))
-
-
-@login_required
-def import_restage(request, pk):
-    """Znovu načte uložený soubor – např. po doplnění profilu importu."""
-    batch = get_object_or_404(ImportBatch.objects.for_user(request.user), pk=pk)
-    if request.method != "POST":
-        return redirect("import_list")
-    try:
-        new_batch = services.restage(batch.raw_file, user=request.user,
-                                     organization=request.user.organization)
-    except services.ImportError_ as exc:
-        messages.error(request, str(exc))
-        return redirect("import_list")
-    if new_batch.status == ImportBatch.Status.FAILED:
-        messages.error(request, f"Soubor se nepodařilo zpracovat ({new_batch.error})")
-        return redirect("import_list")
-    return redirect("import_detail", pk=new_batch.pk)
+    if target.get("zpet"):
+        messages.success(request, saved_message(batch, result))
+    warn_names(request, result)
+    return redirect(_back_url(batch, target))
 
 
 @login_required
 def import_cancel(request, pk):
-    batch = get_object_or_404(ImportBatch.objects.for_user(request.user), pk=pk)
-    if request.method == "POST":
+    """Zahodit čekající soubor: nic z něj se neuloží, jména ze souhrnu zmizí hned."""
+    batch = _waiting_batch(request, pk)
+    if request.method == "POST" and batch.status != ImportBatch.Status.COMMITTED:
         batch.status = ImportBatch.Status.CANCELLED
         services.clear_personal_data(batch)
-        batch.save(update_fields=["status", "summary"])
+        batch.save(update_fields=["status", "summary", "updated_at"])
         batch.purge_staging()
-        messages.info(request, "Import zrušen, nic se neuložilo.")
-    return redirect("import_list")
+        messages.info(request, f"Soubor {batch.raw_file.original_name} je zahozený, nic se z něj "
+                               "neuložilo.")
+    return redirect("import_list" if access.can(request.user, "measure") else "device_list")
+
+
+@login_required
+@require_POST
+def import_hand_over(request, pk):
+    """Laborant předá soubor z neznámého přístroje metodikovi – nahrávat ho znovu nemusí."""
+    batch = _waiting_batch(request, pk)
+    if batch.status != ImportBatch.Status.UNKNOWN and not (batch.summary or {}).get("nezname_testy"):
+        return redirect("import_list")
+    explain.hand_over(batch, request.user)
+    record(request, AuditLog.Action.UPDATE, batch, predano_metodikovi=True)
+    if explain.explainers(batch.organization):
+        messages.success(request, "Předáno. Metodik soubor uvidí u přístrojů, a jakmile ho vysvětlí, "
+                                  "načte se sám.")
+    else:
+        messages.warning(request, "Předáno, ale přístroje tu zatím nemá kdo nastavit. Správce to "
+                                  "někomu povolí v Kolegové → Přístup.")
+    return redirect("import_saved" if request.POST.get("zpet") == "ulozene" else "import_list")
+
+
+# --- Uložené -------------------------------------------------------------------------------------
+
+@login_required
+def import_saved(request):
+    """Uložené soubory: co v nich bylo, kdo je nahrál, a Vrátit zpět."""
+    q = request.GET.get("q", "").strip()
+    batches = (ImportBatch.objects.for_user(request.user)
+               .filter(status=ImportBatch.Status.COMMITTED).defer("journal")
+               .select_related("raw_file", "uploaded_by"))
+    batches = sorted(batches.order_by("-pk")[:2000], key=lambda b: b.saved_at, reverse=True)
+    if q:
+        batches = _search(batches, q, request.user)
+    rows = describe(batches[:SAVED_SHOWN], request.user)
+    return render(request, "ingest/saved.html", {
+        "rows": rows, "q": q, "more": len(batches) > SAVED_SHOWN,
+        "old": any(not row["undo"] for row in rows)})
+
+
+def _search(batches, q: str, user) -> list:
+    from apps.subjects.search import plain, search
+
+    needle = plain(q)
+    clients = {s.pk for s in search(user, q, limit=None)}
+    out = []
+    for batch in batches:
+        inside = {pk for pk, _ in ((batch.summary or {}).get("prehled") or {}).get("klienti", [])}
+        if needle in plain(batch.raw_file.original_name) or inside & clients:
+            out.append(batch)
+    return out
+
+
+def describe(batches, user) -> list[dict]:
+    """Uložené soubory do seznamu a do hlášky: klienti s odkazem na jejich den, testy, dny."""
+    from datetime import date
+
+    from apps.subjects.models import Subject
+    from apps.subjects.search import names_for
+
+    batches = list(batches)
+    clients = {pk for b in batches
+               for pk, _ in ((b.summary or {}).get("prehled") or {}).get("klienti", [])}
+    seen = {s.pk: s for some in chunks(clients)
+            for s in Subject.objects.for_user(user).filter(pk__in=some)}
+    names = names_for(list(seen.values()), user)
+    known = explain.known_types()
+    undoable = set(ImportBatch.objects.filter(pk__in=[b.pk for b in batches])
+                   .exclude(Q(journal={}) | Q(journal=None)).values_list("pk", flat=True))
+    rows = []
+    for batch in batches:
+        summary = batch.summary or {}
+        overview = summary.get("prehled") or {}
+        people = [{"name": names.get(pk) or seen[pk].code, "session": session}
+                  for pk, session in overview.get("klienti", []) if pk in seen]
+        dates = [date.fromisoformat(d) for d in overview.get("dny", [])]
+        unknown, explained = explain.unknown_tests(batch, known)
+        rows.append({
+            "batch": batch, "people": people[:4], "others": max(0, len(people) - 4),
+            "count": _clients(overview.get("klientu", len(summary.get("sportovci_kody") or []))),
+            "tests": overview.get("testy", []), "days": days_text(dates),
+            "day": dates[0] if len(dates) == 1 else None,
+            "result": result_text({"ponechano": 0, "nepocitano": 0, **summary["vysledek"]},
+                                  start="") if summary.get("vysledek") else "",
+            "nothing": bool(summary.get("vysledek")) and not (
+                summary["vysledek"].get("hodnoty") or summary["vysledek"].get("aktualizovano")),
+            "undo": batch.pk in undoable,
+            "unknown": explain.unknown_text(unknown, saved=True), "explained": explained,
+            "handed": bool(summary.get("predano")), "can_explain": device_views.can_edit(user),
+        })
+    return rows
+
+
+def _clients(n: int) -> str:
+    from apps.reports.narrative import plural
+
+    return f"{n} {plural(n, 'klient', 'klienti', 'klientů')}" if n else ""
+
+
+@login_required
+@require_POST
+def import_undo(request, pk):
+    """Vrátit zpět: odebere všechno, co soubor přinesl; o ruční úpravy se nejdřív zeptá."""
+    batch = _waiting_batch(request, pk)
+    found = undo.check(batch, request.user)
+    if not found.possible:
+        messages.error(request, " ".join(found.blockers))
+        return redirect(f"{reverse('import_saved')}#import-{pk}")
+    if found.warnings and not request.POST.get("presto"):
+        return render(request, "ingest/undo.html", {"batch": batch, "warnings": found.warnings})
+    try:
+        result = undo.undo(batch, user=request.user)
+    except services.ImportError_ as exc:
+        messages.error(request, str(exc))
+        return redirect("import_saved")
+    record(request, AuditLog.Action.DELETE, batch, vraceno_zpet=True, **result)
+    batch.refresh_from_db()
+    if batch.status not in ImportBatch.WAITING:         # soubor už nejde přečíst
+        messages.success(request, "Vráceno zpět, v aplikaci po souboru nic nezůstalo.")
+        return redirect("import_saved")
+    messages.success(request, "Vráceno zpět, v aplikaci po souboru nic nezůstalo. Můžete ho tady "
+                              "opravit a uložit znovu, nebo zahodit.")
+    return redirect(waiting_url(batch, request.user))
+
+
+@login_required
+@require_POST
+def import_restage(request, pk):
+    """Načíst uložený soubor znovu – doplní ukazatele, které v nastavení přístroje přibyly."""
+    batch = _waiting_batch(request, pk)
+    try:
+        again = services.load_again(batch.raw_file, user=request.user,
+                                    organization=request.user.organization)
+        if again.status == ImportBatch.Status.FAILED:
+            raise services.ImportError_(f"Soubor se nepodařilo přečíst ({again.error}).")
+        _, result = review.process(again, request.user)
+    except services.NothingNew:
+        messages.info(request, f"V souboru {batch.raw_file.original_name} není nic, co by v "
+                               "aplikaci chybělo.")
+        return redirect("import_saved")
+    except services.ImportError_ as exc:
+        messages.error(request, str(exc))
+        return redirect("import_saved")
+    if result is None:
+        return redirect(waiting_url(again, request.user))
+    record(request, AuditLog.Action.CREATE, again, **result)
+    return redirect(f"{reverse('import_list')}?hotovo={again.pk}")
+
+
+# --- Další nastavení ---------------------------------------------------------------------------------
+
+@login_required
+def import_more(request):
+    """Přístroje, sledovaná složka a sloupce exportů – k běžnému nahrávání nejsou potřeba."""
+    org = request.user.organization
+    return render(request, "ingest/more.html", {
+        "devices": device_views.device_cards(request.user),
+        "can_edit_devices": device_views.can_edit(request.user),
+        "watched": watched_state(org, files=True),
+        "stale_days": services.STALE_DAYS,
+    })
+
+
+def watched_state(org, *, files: bool = False) -> dict:
+    """Sledovaná složka: kde je, jestli hlídač běží a co se v ní naposledy stalo."""
+    return {
+        "dir": settings.IMPORT_WATCH_DIR,
+        "checked_at": org.import_checked_at if org else None,
+        "running": bool(org) and watch.is_running(org),
+        "files": (list(WatchedFile.objects.filter(organization=org).select_related("batch")[:12])
+                  if files and org else []),
+        "now": timezone.now(),
+    }

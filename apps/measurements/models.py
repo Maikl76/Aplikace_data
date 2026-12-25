@@ -154,6 +154,24 @@ class Trial(models.Model):
         return f"{self.protocol_run} – pokus {self.number}"
 
 
+class MeasurementQuerySet(models.QuerySet):
+    """
+    Čtení naměřených hodnot. Výsledky, přehledy, srovnání, vlastní data i zprávy čtou jen
+    ``counted()`` – jinak by se do nich dostalo číslo, které nikdo neověřil.
+    """
+
+    def counted(self):
+        """Hodnoty, se kterými se počítá: platný pokus a číslo obvyklé, nebo potvrzené."""
+        return self.filter(trial__is_valid=True).exclude(quality__in=Measurement.NOT_COUNTED)
+
+    def unusual(self):
+        """
+        Čísla mimo obvyklé rozmezí, která čekají, až je někdo potvrdí nebo vyřadí. V neplatném
+        pokusu se na ně není proč ptát – ten se nepočítá celý.
+        """
+        return self.filter(trial__is_valid=True, quality__in=Measurement.WAITING)
+
+
 class Measurement(models.Model):
     """
     Jedna naměřená hodnota. Kvalifikátory rozlišují, čeho se týká –
@@ -162,9 +180,15 @@ class Measurement(models.Model):
 
     class Quality(models.TextChoices):
         OK = "ok", "V pořádku"
-        SUSPECT = "suspect", "Podezřelá hodnota"
-        OUT_OF_RANGE = "range", "Mimo věrohodný rozsah"
+        OUT_OF_RANGE = "range", "Neobvyklá, čeká na ověření"
+        SUSPECT = "suspect", "Podezřelá, čeká na ověření"
+        CONFIRMED = "confirmed", "Neobvyklá, ověřená"
+        EXCLUDED = "excluded", "Nepočítá se"
         MANUAL = "manual", "Ručně upraveno"
+
+    # Neobvyklé číslo se nepočítá, dokud ho někdo nepotvrdí (apps/measurements/unusual.py).
+    WAITING = (Quality.OUT_OF_RANGE, Quality.SUSPECT)
+    NOT_COUNTED = (*WAITING, Quality.EXCLUDED)
 
     trial = models.ForeignKey(Trial, verbose_name="pokus", on_delete=models.CASCADE,
                               related_name="measurements")
@@ -181,6 +205,8 @@ class Measurement(models.Model):
     quality = models.CharField("kvalita", max_length=10, choices=Quality.choices,
                                default=Quality.OK)
     note = models.CharField("poznámka", max_length=255, blank=True)
+
+    objects = MeasurementQuerySet.as_manager()
 
     class Meta:
         verbose_name = "měření"

@@ -1177,3 +1177,19 @@ details > summary.btn::-webkit-details-marker { display: none; }
 .gz .gz-prazdne { margin-top: .75rem; padding: .5rem .7rem; border: 1px dashed var(--border-strong); border-radius: 8px; color: var(--text-2); font-size: .93rem; }
 @media (min-width: 900px) { aside > .gz { max-height: calc(100vh - 7rem); overflow-y: auto; } }
 .ge-tlacitko-odkaz { background: none; border: 0; padding: .35rem 0; cursor: pointer; }
+
+/* Import: místo pro soubory, otázky kontroly a vysvětlení neznámého souboru (docs/import-vald.md) */
+.im-misto { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; text-align: center;
+  border: 2px dashed var(--border-strong); border-radius: 12px; padding: 2rem 1rem; cursor: pointer; }
+.im-misto:hover, .im-tahne, .im-misto:focus-within { border-color: var(--accent); background: var(--accent-soft); }
+.im-osoba { margin-top: 1rem; }
+.im-osoba + .im-osoba { border-top: 1px solid var(--border); padding-top: 1rem; }
+.im-cip { min-height: 2.35rem; }
+.im-cip input { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.im-cip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.im-cip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.im-nabidka { list-style: none; margin: 0; padding: 0; max-height: 16rem; }
+.im-prehled { max-height: 34rem; overflow-y: auto; }
+.im-novy { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem .75rem; }
+.im-upresnit { flex: 1 1 100%; }
+.pr-seznam > template + li { border-top: 0; }

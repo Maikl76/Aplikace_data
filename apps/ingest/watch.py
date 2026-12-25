@@ -2,11 +2,10 @@
 Sledovaná složka s exporty z přístroje.
 
 Místo ručního nahrávání: hlídač (příkaz ``hlidat_slozku``, spouští ho
-spustit.bat) projde složku, nový export založí do importu a když klienta
-jednoznačně pozná a den má naplánovaný, rovnou ho uloží. Nejasné shody,
-neznámé ukazatele nebo hodnoty bez data nechá čekat na kontrolu – přesně
-jako po ručním nahrání. Složka se nastavuje v .env (IMPORT_WATCH_DIR);
-soubory se nikam nepřesouvají, složka patří přístroji.
+spustit.bat) projde složku a s každým novým souborem udělá přesně totéž co
+ruční nahrání (review.process): jasný uloží, u ostatních počká v Importu na
+odpověď. Složka se nastavuje v .env (IMPORT_WATCH_DIR); soubory se nikam
+nepřesouvají, složka patří přístroji.
 """
 
 import logging
@@ -19,9 +18,8 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.core.models import AuditLog, Organization, Role, User
-from apps.measurements.models import TestSession
 
-from . import services
+from . import review, services
 from .models import ImportBatch, WatchedFile
 
 logger = logging.getLogger(__name__)
@@ -112,75 +110,40 @@ def scan(organization, *, user=None, directory=None, settle: float = SETTLE_SECO
     return outcomes
 
 
-def auto_commit_blocker(batch, user) -> str | None:
-    """Proč import nejde uložit bez člověka; None = jde."""
-    summary = services.summarize(batch)
-    if summary["nezname_metriky"]:
-        return "neznámé ukazatele: " + ", ".join(summary["nezname_metriky"][:5])
-    if summary["novych_hodnot_bez_data"]:
-        return f"{summary['novych_hodnot_bez_data']} hodnot bez data měření"
-    rows = services.assignment_choices(batch, user)
-    unmatched = [r for r in rows if r["selected"] is None]
-    if unmatched:
-        return f"{len(unmatched)} klientů ze souboru aplikace nepozná jednoznačně"
-    services.apply_assignments(batch, {r["key"]: r["selected"] for r in rows}, user)
-    pairs = set(batch.staged.filter(subject__isnull=False, session_date__isnull=False)
-                .values_list("subject_id", "session_date").distinct())
-    planned = set(TestSession.objects.filter(
-        subject_id__in={s for s, _ in pairs}, date__in={d for _, d in pairs})
-        .values_list("subject_id", "date"))
-    if missing := pairs - planned:
-        return (f"{len(missing)} testovacích dnů není naplánovaných – založte je v Dnešním "
-                "testování, nebo import uložte ručně")
-    return None
-
-
-def _result_text(result: dict, out_of_range: int) -> str:
-    text = f"Uloženo {result['hodnoty']} hodnot, {result.get('testy', 0)} testů"
-    if out_of_range:
-        text += f"; {out_of_range} hodnot mimo rozsah označených"
-    if result.get("koncepty"):
-        text += "; připravené zprávy: " + ", ".join(result["koncepty"])
-    return text + "."
-
-
 def _process(organization, user, path, size, modified) -> Outcome:
     data = path.read_bytes()
-    record = WatchedFile(organization=organization, name=path.name, size=size,
-                         modified_at=modified, content_hash=services._hash_content(data))
+    entry = WatchedFile(organization=organization, name=path.name, size=size,
+                        modified_at=modified, content_hash=services._hash_content(data))
+    Status = WatchedFile.Status
     try:
         batch = services.stage_file(uploaded_file=_Upload(path.name, data), user=user,
                                     organization=organization)
-    except services.ImportError_ as exc:
-        text = str(exc)
-        record.status = (WatchedFile.Status.SKIPPED if "už byl importován" in text
-                         else WatchedFile.Status.FAILED)
-        record.message = text[:255]
-        record.save()
-        return Outcome(path.name, record.status, record.message)
+        entry.batch = batch
+        if batch.status == ImportBatch.Status.FAILED:
+            entry.status = Status.FAILED
+            entry.message = batch.error or "soubor se nepodařilo přečíst"
+        elif batch.uploaded_by_id != user.pk:
+            entry.status = Status.WAITING
+            entry.message = "stejný soubor už někdo nahrál ručně a čeká na jeho odpověď"
+        else:
+            found, result = review.process(batch, user)
+            if result is not None:
+                from .views import result_text
 
-    record.batch = batch
-    if batch.status == ImportBatch.Status.FAILED:
-        record.status = WatchedFile.Status.FAILED
-        record.message = (batch.error or "soubor se nepodařilo zpracovat")[:255]
-    elif batch.status != ImportBatch.Status.PARSED:
-        record.status = WatchedFile.Status.SKIPPED
-        record.message = f"import je ve stavu {batch.get_status_display().lower()}"
-    elif batch.uploaded_by_id != user.pk:
-        record.status = WatchedFile.Status.WAITING
-        record.message = "soubor už někdo nahrál ručně – čeká na jeho kontrolu"
-    elif reason := auto_commit_blocker(batch, user):
-        record.status = WatchedFile.Status.WAITING
-        record.message = reason[:255]
-    else:
-        out_of_range = services.summarize(batch)["mimo_rozsah"]
-        result = services.commit_batch(batch, user=user)
-        AuditLog.objects.create(user=user, action=AuditLog.Action.CREATE, object_type="ImportBatch",
-                                object_id=str(batch.pk),
-                                detail={**result, "sledovana_slozka": path.name})
-        record.status = WatchedFile.Status.COMMITTED
-        record.message = _result_text(result, out_of_range)[:255]
-    record.save()
-    logger.info("Sledovaná složka: %s – %s (%s)", path.name, record.get_status_display(),
-                record.message)
-    return Outcome(path.name, record.status, record.message, batch)
+                AuditLog.objects.create(
+                    user=user, action=AuditLog.Action.CREATE, object_type="ImportBatch",
+                    object_id=str(batch.pk), detail={**result, "sledovana_slozka": path.name})
+                entry.status, entry.message = Status.COMMITTED, result_text(result)
+            else:
+                entry.status = Status.WAITING
+                entry.message = (found.headline if found is not None else
+                                 "aplikace zatím nezná přístroj nebo test, čeká na vysvětlení")
+    except services.NothingNew as exc:
+        entry.status, entry.message = Status.SKIPPED, str(exc)
+    except services.ImportError_ as exc:
+        entry.status, entry.message = Status.FAILED, str(exc)
+    entry.message = entry.message[:255]
+    entry.save()
+    logger.info("Sledovaná složka: %s – %s (%s)", path.name, entry.get_status_display(),
+                entry.message)
+    return Outcome(path.name, entry.status, entry.message, entry.batch)

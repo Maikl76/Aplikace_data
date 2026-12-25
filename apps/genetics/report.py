@@ -30,13 +30,14 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.analytics import queries
 from apps.analytics.services import NEED_SD, NormIndex, find_norm
 from apps.catalog import thresholds
 from apps.measurements import questionnaires
-from apps.measurements.models import ProtocolRun, TestSession
+from apps.measurements.models import Measurement, ProtocolRun, TestSession
 from apps.reports import results
 from apps.reports.models import Audience, Report
 from apps.rules import engine
@@ -131,12 +132,13 @@ def _window(until):
 
 def _latest_session(subject, until, *, metric=None):
     """Poslední testovací den z posledního roku s platným měřením (daného ukazatele)."""
-    qs = TestSession.objects.filter(subject=subject, date__lte=until, date__gte=_window(until),
-                                    protocol_runs__is_primary=True,
-                                    protocol_runs__trials__is_valid=True)
+    values = Measurement.objects.counted().filter(
+        trial__protocol_run__session=OuterRef("pk"), trial__protocol_run__is_primary=True)
     if metric is not None:
-        qs = qs.filter(protocol_runs__trials__measurements__metric=metric)
-    return qs.distinct().order_by("-date", "-pk").first()
+        values = values.filter(metric=metric)
+    return (TestSession.objects.filter(Exists(values), subject=subject, date__lte=until,
+                                       date__gte=_window(until))
+            .order_by("-date", "-pk").first())
 
 
 def _norm_words(z: float, metric) -> str:
@@ -152,8 +154,6 @@ def _trials(count: int) -> str:
 
 def _run_info(session, protocol_code, metric, cache) -> dict:
     """Test (protokol a verze) a kvalita měření ukazatele v daném dni."""
-    from apps.measurements.models import Measurement
-
     key = ("run", session.pk, protocol_code, metric.pk)
     if key in cache:
         return cache[key]
@@ -163,14 +163,13 @@ def _run_info(session, protocol_code, metric, cache) -> dict:
     info = {"test": "", "kvalita": ""}
     if run is not None:
         info["test"] = f"{run.protocol.name} (v{run.protocol.version})"
-        rows = Measurement.objects.filter(trial__protocol_run=run, trial__is_valid=True,
-                                          metric=metric)
+        rows = Measurement.objects.counted().filter(trial__protocol_run=run, metric=metric)
         parts = [_trials(rows.values("trial").distinct().count())]
         qualities = set(rows.values_list("quality", flat=True))
-        if "manual" in qualities:
+        if Measurement.Quality.MANUAL in qualities:
             parts.append("ručně upraveno")
-        if "suspect" in qualities:
-            parts.append("podezřelá hodnota")
+        if Measurement.Quality.CONFIRMED in qualities:
+            parts.append("neobvyklá hodnota, ověřená")
         info["kvalita"] = ", ".join(parts)
     cache[key] = info
     return info
@@ -183,10 +182,10 @@ def _available(subject, domain, *, until) -> list[dict]:
         session = _latest_session(subject, until, metric=metric)
         if session is None:
             continue
-        runs = (ProtocolRun.objects.filter(session=session, is_primary=True,
-                                           trials__is_valid=True,
-                                           trials__measurements__metric=metric)
-                .select_related("protocol").distinct())
+        runs = (ProtocolRun.objects.filter(
+            Exists(Measurement.objects.counted().filter(trial__protocol_run=OuterRef("pk"),
+                                                        metric=metric)),
+            session=session, is_primary=True).select_related("protocol"))
         for run in runs:
             if (run.protocol_id, session.pk) in seen:
                 continue

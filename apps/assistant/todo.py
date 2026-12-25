@@ -96,7 +96,7 @@ WHY = {
                                  "není kam měřit ani z čeho udělat zprávu.",
     ("dnes", "Hodnoty"): "Zpráva, pravidla i grafy vycházejí z naměřených čísel – bez hodnot "
                          "není co vyhodnotit.",
-    ("dnes", "Kontrola"): "Nestabilní pokus nebo hodnota mimo rozsah se nejlíp opraví hned, "
+    ("dnes", "Kontrola"): "Rozházené pokusy nebo číslo, které nesedí, se nejlíp opraví hned, "
                           "dokud je klient v laboratoři.",
     ("dnes", "Zprávy"): "Klient a trenér uvidí zprávu teprve, až ji zkontrolujete a vydáte.",
     ("dnes", "Předání"): "U zprávy pro lékaře se zapisuje, komu a kdy byla předána – je to "
@@ -110,8 +110,8 @@ WHY = {
     ("pracoviste", "Produkty"): _PRODUCTS,
     ("pracoviste", "Články"): _ARTICLES,
     ("pracoviste", "Sporty"): _SPORTS,
-    ("pracoviste", "Přístroje a import"): "Import z exportu přístroje ušetří ruční "
-                                          "přepisování a chyby při něm.",
+    ("pracoviste", "Přístroje a import"): "Soubor z přístroje ušetří ruční přepisování "
+                                          "a chyby při něm.",
     ("pracoviste", "Objednávky"): "Klienti si o testování řeknou formulářem a termíny máte "
                                   "na jednom místě.",
     ("pracoviste", "Genetika"): "Genetická zpráva řekne jen to, co potvrdí garant; bez "
@@ -156,8 +156,28 @@ def sections_for(user) -> list[Section]:
     return [s for s in SECTIONS if s.allowed(user)]
 
 
+def _files_to_explain(user) -> list[dict]:
+    """Soubory, které laborant předal metodikovi: přístroj nebo test, který aplikace nezná."""
+    from apps.core import entrance
+
+    if entrance.is_outer() or not access.can(user, "settings_tests"):
+        return []
+    from apps.ingest.explain import to_explain
+
+    return [{"title": f"Soubor {batch.raw_file.original_name} čeká na vysvětlení",
+             "text": "Aplikace nezná přístroj nebo test, ze kterého je. Odpovíte na pár otázek "
+                     "a soubor se načte.",
+             "why": "Příště ho aplikace pozná sama a laboratoř nemusí nic opisovat.",
+             "url": reverse("import_explain", args=[batch.pk]), "selector": "",
+             "button": "Vysvětlit"}
+            for batch in reversed(to_explain(user))]
+
+
 def waiting_for(user) -> list[dict]:
-    """Co čeká na tohoto člověka jako garanta: návrhy kolegů, upravené karty, pravidla s genotypem."""
+    """
+    Co čeká na tohoto člověka: soubory z neznámého přístroje, které mu předala laboratoř, a jako
+    na garanta návrhy kolegů, upravené karty, pravidla s genotypem.
+    """
     from django.db.models import Q
 
     from apps.genetics import answers
@@ -165,10 +185,10 @@ def waiting_for(user) -> list[dict]:
     from apps.rules import souvislosti
     from apps.rules.models import Rule
 
+    out = _files_to_explain(user)
     domains = list(user.guaranteed_domains.values_list("pk", flat=True))
     if not domains:
-        return []
-    out = []
+        return out
     for gene in answers.genes(user):
         if gene.variant.is_active and gene.proposals and gene.variant.domain_id in domains:
             out.append({

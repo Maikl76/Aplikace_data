@@ -32,9 +32,10 @@ Kontrola:
 - **rozptyl pokusů** – když se platné pokusy téhož ukazatele liší víc, než
   je mez rozptylu v katalogu (`trial_cv_limit`), napíše „Pokusy se liší
   o 16 % (mez 10 %): pokus 3 se liší o 31 % od ostatních – změřit znovu?“,
-- **věrohodný rozsah** – hodnota mimo rozsah metriky se označí a mřížka
-  napíše „Pokus 3 mimo věrohodný rozsah (5–80 cm) – překlep, nebo chyba
-  přístroje?“.
+- **obvyklé rozmezí** – číslo mimo rozmezí ukazatele zoranžoví a mřížka
+  napíše „Pokus 3 nesedí (obvykle 5 až 80 cm), proto se nepočítá. Překlep,
+  nebo chyba přístroje?“. Do výsledků nejde, dokud ho někdo nepotvrdí
+  tlačítkem *Je to správně*.
 
 Totéž se spočítá po uložení (hláška nahoře a text pod ukazatelem), takže
 upozornění nezávisí na JavaScriptu. Neplatný pokus se do rozptylu nepočítá.
@@ -51,7 +52,7 @@ obrazovku bez menu:
 - velká tlačítka *Uložit hodnoty* a *Uložit a další test: …*; Enter skáče na
   další políčko (číselná klávesnice tabletu nemá tabulátor),
 - po posledním testu **shrnutí dne**: co má hodnoty, co chybí, nestabilní
-  pokusy, hodnoty mimo rozsah, chybějící RPE, odkaz na zprávu
+  pokusy, čísla, která nesedí, chybějící RPE, odkaz na zprávu
   a tlačítko **Další klient** (první test bez hodnot u dalšího klienta
   téhož dne). *Opustit režim* vrátí běžnou obrazovku s menu.
 

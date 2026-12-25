@@ -130,7 +130,8 @@ def test_sjednocene_obrazovky_se_vykresli(tym):
     assert "DSI" not in detail.split('name="protocol"')[1].split("</select>")[0]
 
     assert "Uložit hodnoty" in client.get(f"/mereni/provedeni/{run.pk}/").content.decode()
-    assert "Historie importů" in client.get("/import/").content.decode()
+    assert 'id="nahrat"' in client.get("/import/").content.decode()
+    assert "Uložené soubory" in client.get("/import/ulozene/").content.decode()
 
     client.post(f"/zpravy/z-mereni/{session.pk}/")
     report = Report.objects.get()

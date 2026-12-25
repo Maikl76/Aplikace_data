@@ -75,6 +75,12 @@
   </section>
 {% endwith %}{% endif %}
 
+{% if unusual %}
+  <div id="nesedi">
+    <p class="text-sm mb-2"><strong>Sedí hodnoty?</strong> Dokud tahle čísla někdo nepotvrdí, do výsledků ani do zprávy se nepočítají.</p>
+    {% include "measurements/_nesedi.html" with groups=unusual zpet=request.path may_decide=may_measure bez_jmen=True %}
+  </div>
+{% endif %}
 {% if unstable %}
   <div class="card px-4 py-3 mb-4 text-sm border-l-4" style="border-left-color: var(--warn)" id="pokusy">
     <div class="flex items-center gap-2 font-medium" style="color: var(--warn)">{% icon "alert" "w-4 h-4" %}Pokusy se liší víc, než je obvyklé</div>
@@ -108,7 +114,7 @@
                 {% if not run.is_primary %}<span class="badge ml-1">opakované měření</span>{% endif %}
               </span>
               <span class="block text-xs text-muted">
-                {{ run.protocol.device|default:"" }}{% if run.external_ref|slice:":9" == "odvozeno:" %}{% if run.protocol.device %} · {% endif %}vypočteno automaticky{% elif run.external_ref %}{% if run.protocol.device %} · {% endif %}importováno{% elif not run.hodnot %}{% if run.protocol.device %} · {% endif %}{% if run.import_zdroje %}<span title="Export z tohoto přístroje vyplní tento test">import: {{ run.import_zdroje|join:", " }}</span>{% else %}<span title="Pro tento test není profil importu – hodnoty se zadávají ručně">jen ruční zadání</span>{% endif %}{% endif %}
+                {{ run.protocol.device|default:"" }}{% if run.external_ref|slice:":9" == "odvozeno:" %}{% if run.protocol.device %} · {% endif %}vypočteno automaticky{% elif run.external_ref %}{% if run.protocol.device %} · {% endif %}načteno z přístroje{% elif not run.hodnot %}{% if run.protocol.device %} · {% endif %}{% if run.import_zdroje %}<span title="Soubor z tohoto přístroje vyplní tento test">z přístroje: {{ run.import_zdroje|join:", " }}</span>{% else %}<span title="Soubor z přístroje k tomuto testu aplikace zatím nezná">zadává se ručně</span>{% endif %}{% endif %}
               </span>
             </span>
             {% if run.stav == "hotovy" %}
@@ -123,7 +129,7 @@
         </li>
       {% empty %}
         <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">
-          Zatím žádný test. Přidejte ho níže, nebo nahrajte export z přístroje v {% if pristup.measure %}<a class="link" href="{% url 'import_list' %}">Importu</a>{% else %}Importu{% endif %}.
+          Zatím žádný test. Přidejte ho níž, nebo nahrajte soubor z přístroje.
         </li>
       {% endfor %}
     </ul>

@@ -69,6 +69,7 @@ def weekly_due(organization, today=None) -> bool:
 def daily(organization, *, booking_url: str = "", force: bool = False, today=None) -> Outcome | None:
     """Denní údržba pracoviště; None, když dnes už proběhla (a není ``force``)."""
     from apps.ingest import services as ingest
+    from apps.measurements import unusual
     from apps.subjects import retest
 
     today = today or timezone.localdate()
@@ -101,13 +102,20 @@ def daily(organization, *, booking_url: str = "", force: bool = False, today=Non
         logger.exception("Úklid starých importů selhal")
         out.log["importy_smazano"] = None
 
-    # 3. připomínky dalšího měření (jednou denně; bez pošty jen poznámka)
+    # 3. čísla mimo obvyklé rozmezí podle dnešního nastavení ukazatelů
+    try:
+        out.log["neobvykla_cisla"] = unusual.refresh()
+    except Exception:
+        logger.exception("Kontrola neobvyklých čísel selhala")
+        out.log["neobvykla_cisla"] = None
+
+    # 4. připomínky dalšího měření (jednou denně; bez pošty jen poznámka)
     out.reminders = retest.daily_check(organization, booking_url=booking_url)
     out.log["pripominky"] = ({"na_rade": len(out.reminders["due"]),
                               "odeslano": len(out.reminders["sent"])}
                              if out.reminders is not None else "už dnes proběhly")
 
-    # 4. stav správci jednou týdně
+    # 5. stav správci jednou týdně
     if weekly_due(organization, today):
         sent = send_status(organization, today=today, force=True)
         out.log["stav_spravci"] = ({"odeslano": sent} if sent
@@ -227,7 +235,7 @@ def status(organization, *, today=None) -> dict:
     waiting = {
         "drafts": Report.objects.filter(organization=org, status=Report.Status.DRAFT).count(),
         "imports": ImportBatch.objects.filter(organization=org,
-                                              status=ImportBatch.Status.PARSED).count(),
+                                              status__in=ImportBatch.WAITING).count(),
         "remarks": Remark.objects.filter(organization=org, status=Remark.Status.OPEN).count(),
         "due": sum(1 for p in retest.plans_for(active, today=today) if p.is_due),
     }
@@ -258,7 +266,7 @@ def status(organization, *, today=None) -> dict:
                  f"{week['subjects']} {plural(week['subjects'], 'nový klient', 'noví klienti', 'nových klientů')}, "
                  f"{week['imports']} {plural(week['imports'], 'uložený import', 'uložené importy', 'uložených importů')}")
     waiting_text = (f"{waiting['drafts']} {plural(waiting['drafts'], 'rozepsaná zpráva', 'rozepsané zprávy', 'rozepsaných zpráv')}, "
-                    f"{waiting['imports']} {plural(waiting['imports'], 'import', 'importy', 'importů')} na kontrolu, "
+                    f"{waiting['imports']} {plural(waiting['imports'], 'soubor z přístroje', 'soubory z přístroje', 'souborů z přístroje')} čeká na odpověď, "
                     f"{waiting['remarks']} {plural(waiting['remarks'], 'připomínka', 'připomínky', 'připomínek')} kolegů, "
                     f"{waiting['due']} {plural(waiting['due'], 'klient', 'klienti', 'klientů')} na řadě "
                     "k dalšímu měření")

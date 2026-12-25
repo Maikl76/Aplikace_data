@@ -183,6 +183,7 @@ def recompute(run, setup: dict | None = None) -> bool:
     Laktátové prahy ze stupňů do ukazatelů (Výkon/Rychlost, Tep a Laktát na LT1 a LT2).
     Práh, který nejde určit, se smaže. Zapisuje jen, co se změnilo; vrací, zda se něco změnilo.
     """
+    from apps.measurements import unusual
     from apps.measurements.models import Measurement, Side, Trial
 
     setup = setup if setup is not None else setup_of(run.protocol)
@@ -212,8 +213,9 @@ def recompute(run, setup: dict | None = None) -> bool:
             continue
         metric = stored.metric if stored is not None else shared_metric(code)
         value, note = round(wanted[code][0], metric.decimals), wanted[code][1]
-        quality = (Measurement.Quality.OK if metric.is_plausible(value)
-                   else Measurement.Quality.OUT_OF_RANGE)
+        # rozhodnutí člověka (potvrzeno, nepočítat) platí dál, dokud se číslo nezmění
+        quality = unusual.quality_of(
+            metric, value, keep=stored.quality if stored and stored.value == value else "")
         if stored is not None and (stored.value, stored.note, stored.quality) == (value, note,
                                                                                   quality):
             continue
@@ -254,9 +256,8 @@ def _day_values(run) -> dict:
     from apps.measurements.models import Measurement
 
     by_code, metrics = {}, {}
-    for m in (Measurement.objects.filter(trial__protocol_run=run, trial__is_valid=True,
-                                         mode="", speed=None, segment="",
-                                         side__in=("", "B"))
+    for m in (Measurement.objects.counted().filter(trial__protocol_run=run, mode="", speed=None,
+                                                   segment="", side__in=("", "B"))
               .select_related("metric").order_by("trial__number")):
         by_code.setdefault(m.metric.code, []).append(m.value)
         metrics[m.metric.code] = m.metric

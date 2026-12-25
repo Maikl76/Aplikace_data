@@ -144,8 +144,8 @@ def located_series(subject, *, until=None) -> list[Series]:
     stejně jako na kartě a ve zprávě: z platných pokusů hlavního provedení, z testu,
     kde je ukazatel klíčový (queries.canonical_protocol).
     """
-    qs = (Measurement.objects
-          .filter(trial__protocol_run__session__subject=subject, trial__is_valid=True,
+    qs = (Measurement.objects.counted()
+          .filter(trial__protocol_run__session__subject=subject,
                   trial__protocol_run__is_primary=True)
           .filter(Q(metric__body_region__gt="") | ~Q(segment=""))
           .select_related("metric", "trial__protocol_run__session",

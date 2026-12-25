@@ -598,7 +598,7 @@ def subject_goal(request, pk):
                                 "(dokdy jako datum).")
         return redirect(back)
     if not metric.is_plausible(target):
-        messages.error(request, f"Cíl {target:g} je mimo věrohodný rozsah ukazatele {metric.name}.")
+        messages.error(request, f"Cíl {target:g} je mimo obvyklé rozmezí ukazatele {metric.name}.")
         return redirect(back)
     if Goal.objects.filter(subject=subject, metric=metric, is_active=True).exists():
         messages.error(request, f"Ukazatel {metric.name} už cíl má – nejdřív ho zrušte.")

@@ -90,8 +90,8 @@ def dashboard(request):
             ("Testovací dny za 30 dní", sessions.filter(
                 date__gte=today - timedelta(days=30)).count(), "calendar"),
             ("Čeká na zprávu", waits["all"], "file"),
-            ("Importy ke kontrole", ImportBatch.objects.for_user(request.user)
-             .filter(status=ImportBatch.Status.PARSED).count(), "upload"),
+            ("Soubory čekají", ImportBatch.objects.for_user(request.user)
+             .filter(status__in=ImportBatch.WAITING).count(), "upload"),
         ],
         "pocet_mereni": Measurement.objects.filter(
             trial__protocol_run__session__in=sessions).count(),

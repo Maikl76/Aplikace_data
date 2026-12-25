@@ -22,6 +22,7 @@ from .vald import (
     _number,
     _sex,
     identity_ids,
+    month_first,
     read_rows,
     split_name,
 )
@@ -81,7 +82,7 @@ class DeviceTableAdapter(BaseAdapter):
         profile = device.profile()
         if profile is None or not device.is_active:
             raise ValueError(f"Přístroj „{device.name}“ ještě nemá přiřazené sloupce – "
-                             f"dokončete ho v Importu → Přístroje.")
+                             f"dokončete ho v Importu → Další nastavení.")
         rows = read_rows(fileobj)
         at = header_at(rows, device)
         if at is None:
@@ -97,10 +98,13 @@ class DeviceTableAdapter(BaseAdapter):
             return row[i] if i is not None and i < len(row) else None
 
         columns = list(profile.columns.all())
-        missing = sorted({c.column for c in columns if c.column not in index})
+        missing = {c.column for c in columns if c.column not in index}
         trials: Counter = Counter()
+        body = rows[at + 1:]
+        us = month_first(get(row, device.date_column) for row in body)
+        us_birth = month_first(get(row, device.birth_column) for row in body)
 
-        for row_number, row in enumerate(rows[at + 1:], start=at + 2):
+        for row_number, row in enumerate(body, start=at + 2):
             if device.name_column:
                 name = _cell(get(row, device.name_column))
             else:
@@ -110,7 +114,7 @@ class DeviceTableAdapter(BaseAdapter):
             if not name and not device_id:
                 continue  # prázdný řádek nebo součet pod tabulkou
 
-            birth = _birth_date(get(row, device.birth_column))
+            birth = _birth_date(get(row, device.birth_column), us=us_birth)
             ids = identity_ids(name, birth)
             if device_id:
                 ids["pristroj"] = f"{device.code}:{device_id}"
@@ -122,8 +126,9 @@ class DeviceTableAdapter(BaseAdapter):
                 first, last = split_name(name)
 
             started = _datetime(get(row, device.date_column),
-                                get(row, device.time_column) if device.time_column else None)
-            run_key = f"{device.code}:{person}:{started.isoformat() if started else 'bez-data'}"
+                                get(row, device.time_column) if device.time_column else None,
+                                us=us)
+            run_key = f"{device.code}:{person}:{self.when(started)}"
             trials[run_key] += 1
 
             common = {
@@ -152,15 +157,6 @@ class DeviceTableAdapter(BaseAdapter):
                                 extra={"source_column": column.column}, **common)
 
         used = device.identity_columns | {c.column for c in columns}
-        if ignored := [c for c in header if c and c not in used]:
-            count = len(ignored)
-            word = ("další sloupec, který se neimportuje" if count == 1 else
-                    f"další {count} sloupce, které se neimportují" if count < 5 else
-                    f"dalších {count} sloupců, které se neimportují")
-            self.notes.append(f"Soubor obsahuje {word}. Chcete-li některý sledovat, přiřaďte "
-                              f"ho v Importu → Přístroje → {device.name}.")
-        if missing:
-            self.notes.append("V souboru chybí sloupce, které má přístroj nastavené: "
-                              + ", ".join(f"„{c}“" for c in missing)
-                              + ". Změnil výrobce export? Nahrajte nový ukázkový soubor "
-                                "v Importu → Přístroje.")
+        self.ignored_columns = [c for c in header if c and c not in used]
+        self.note_missing(missing, "Změnil výrobce export? Sloupce upraví metodik v Importu → "
+                                   "Další nastavení → Přístroje.")

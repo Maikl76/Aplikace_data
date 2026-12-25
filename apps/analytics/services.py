@@ -134,8 +134,8 @@ def body_mass_on(subject, day):
     if getattr(subject, "pk", None) is None:
         return None
     day = day or timezone.localdate()
-    values = list(Measurement.objects.filter(
-        metric__code="body_mass", trial__is_valid=True,
+    values = list(Measurement.objects.counted().filter(
+        metric__code="body_mass",
         trial__protocol_run__session__subject=subject,
         trial__protocol_run__session__date=day).order_by("trial__number")
         .values_list("value", flat=True))
@@ -221,8 +221,8 @@ def asymmetry_index(left: float, right: float) -> float:
 def asymmetries_for_run(protocol_run, *, threshold_pct: float = 10.0) -> list[dict]:
     """Projde všechny metriky provedení a spáruje levou a pravou stranu."""
     measurements = (
-        Measurement.objects
-        .filter(trial__protocol_run=protocol_run, trial__is_valid=True)
+        Measurement.objects.counted()
+        .filter(trial__protocol_run=protocol_run)
         .select_related("metric").order_by("trial__number")
     )
 

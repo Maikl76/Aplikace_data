@@ -95,31 +95,30 @@ def test_sportovec_vede_kroky(org):
 
 # --- import --------------------------------------------------------------------------------
 
-def test_import_vede_kroky(org):
+def test_import_ukaze_co_na_koho_ceka(org):
+    """Postup o krocích tu není: nahoře se nahrává, pod tím je jen to, na co se aplikace ptá."""
     lab, client = _user(org, Role.LAB, "laborant")
-    steps, nxt = _steps(client.get(reverse("import_list")))
-    assert list(steps) == ["Přístroje", "Nahrát export", "Zkontrolovat a uložit",
-                           "Výsledky v testovacích dnech", "Sledovaná složka"]
-    assert nxt["title"] == "Nahrát export" and nxt["url"] == "#nahrat"
-    assert steps["Přístroje"]["optional"]
+    page = client.get(reverse("import_list"))
+    assert page.context["waiting"] == [] and "Čeká na vás" not in page.content.decode()
 
     raw = RawFile.objects.create(file=SimpleUploadedFile("export.xlsx", b"PK\x03\x04"),
                                  original_name="export.xlsx", size_bytes=4)
     batch = ImportBatch.objects.create(organization=org, raw_file=raw, adapter="legacy_excel",
                                        status=ImportBatch.Status.PARSED, uploaded_by=lab)
-    steps, nxt = _steps(client.get(reverse("import_list")))
-    assert nxt["title"] == "Zkontrolovat a uložit" and nxt["count"] == 1
-    assert nxt["url"] == reverse("import_detail", args=[batch.pk])
-
-    page = client.get(reverse("import_detail", args=[batch.pk]))
-    steps, nxt = _steps(page)
-    assert list(steps) == ["Nahráno", "Klienti rozpoznáni", "Vyžaduje pozornost", "Uložit do databáze", "Kam se zapsalo"]
-    assert nxt["title"] == "Uložit do databáze" and nxt["url"] == "#ulozit"
+    (ceka,) = client.get(reverse("import_list")).context["waiting"]
+    assert ceka.url == reverse("import_detail", args=[batch.pk]) and ceka.button == "Odpovědět"
+    # soubor bez jediné hodnoty se uložit nedá a řekne proč
+    page = client.get(ceka.url)
+    assert "nejsou žádné hodnoty" in page.context["review"].problem
 
     batch.status = ImportBatch.Status.COMMITTED
     batch.save()
-    steps, nxt = _steps(client.get(reverse("import_detail", args=[batch.pk])))
-    assert steps["Uložit do databáze"]["done"] and steps["Kam se zapsalo"]["done"] and nxt is None
+    assert client.get(ceka.url).url == f"{reverse('import_saved')}#import-{batch.pk}"
+    batch.status = ImportBatch.Status.CANCELLED               # zahozený: zpátky na seznam, ne do kolečka
+    batch.save()
+    response = client.get(ceka.url, follow=True)
+    assert response.redirect_chain == [(reverse("import_list"), 302)]
+    assert "už na odpověď nečeká" in response.content.decode()
 
 
 # --- sporty a testy ---------------------------------------------------------------------------

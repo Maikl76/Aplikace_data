@@ -1,153 +1,47 @@
 {% extends "base.html" %}
 {% load ui %}
+{% block title %}Import – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/import.js' %}"></script>{% endblock %}
 {% block content %}
-<div class="mb-5">
-  <div class="eyebrow">Data z přístrojů</div>
-  <h1 class="text-2xl font-semibold">Import</h1>
-</div>
+{% include "ingest/_tabs.html" with tab="nahrat" %}
+<h1 class="text-2xl font-semibold">Import</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Nahrajte soubor z přístroje. Co je jasné, se uloží hned. Na zbytek se aplikace zeptá.</p>
 
-{% steps steps heading="Postup importu" may_act=read_only|yesno:"False,True" %}
+{% include "ingest/_nahrat.html" %}
 
-<form method="post" action="{% url 'import_upload' %}" enctype="multipart/form-data" id="nahrat"
-      class="card p-5 mb-6" x-data="{ soubory: [], tahne: false }">
-  {% csrf_token %}
-  <label class="flex flex-col items-center justify-center gap-2 text-center rounded-xl px-4 py-8 cursor-pointer"
-         style="border: 2px dashed var(--border-strong)"
-         :style="tahne && 'border-color: var(--accent); background: var(--accent-soft)'"
-         @dragover.prevent="tahne = true" @dragleave="tahne = false"
-         @drop.prevent="tahne = false; $refs.soubor.files = $event.dataTransfer.files; soubory = [...$refs.soubor.files].map(f => f.name)">
-    <span class="avatar w-11 h-11">{% icon "upload" "w-5 h-5" %}</span>
-    <span class="font-medium">Přetáhněte sem exporty, nebo klikněte a vyberte</span>
-    <span class="text-sm text-muted">.xlsx nebo .csv, lze víc souborů najednou</span>
-    <span class="text-sm" x-show="soubory.length" x-cloak x-text="soubory.join(', ')" style="color: var(--accent-strong)"></span>
-    <input type="file" name="file" required multiple accept=".xlsx,.xls,.csv" x-ref="soubor" class="sr-only"
-           @change="soubory = [...$event.target.files].map(f => f.name)">
-  </label>
-  <div class="flex flex-wrap items-end gap-3 mt-4">
-    <label class="block">
-      <span class="block text-sm text-2">Formát</span>
-      <select name="adapter" class="input mt-1 w-auto">
-        <option value="auto">Rozpoznat automaticky</option>
-        {% for a in adapters %}<option value="{{ a.code }}">{{ a.label }}</option>{% endfor %}
-        {% for d in ready_devices %}<option value="{{ d.adapter_code }}">{{ d.name }}</option>{% endfor %}
-      </select>
-    </label>
-    <button type="submit" class="btn btn-primary">Načíst a zkontrolovat</button>
-  </div>
-  <p class="text-xs text-muted mt-3">
-    Soubor se nejdřív jen ukáže ke kontrole – do databáze se nic nezapíše, dokud náhled nepotvrdíte.
-  </p>
-</form>
-
-<section class="card p-4 mb-6" id="slozka">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h2 class="card-title">Sledovaná složka</h2>
-      <p class="text-sm text-muted">Nový export ze složky přístroje se načte sám; jednoznačný se rovnou uloží, ostatní čekají na kontrolu.</p>
+{% for r in saved %}
+<section class="card px-4 py-3 mb-4 border-l-4" style="border-left-color: var(--good)" data-ulozeno="{{ r.batch.pk }}">
+  <div class="flex flex-wrap items-center gap-3">
+    <div style="flex: 1 1 18rem" class="min-w-0">
+      <p>{% if r.nothing %}<strong>Nic nového.</strong>{% else %}<strong>Uloženo.</strong> {% for p in r.people %}<a class="link" href="{% url 'session_detail' p.session %}">{{ p.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% if r.others %} a další {{ r.others }}{% endif %}{% if r.days %} · {{ r.days }}{% endif %}{% endif %}</p>
+      <p class="text-xs text-muted">{{ r.result }} <span class="break-all">{{ r.batch.raw_file.original_name }}</span></p>
+      {% if r.unknown %}{% include "ingest/_neznamy_test.html" with text=r.unknown batch=r.batch handed=r.handed can_explain=r.can_explain %}{% endif %}
     </div>
-    {% if watched.dir %}
-      <span class="badge {% if watched.running %}badge-good{% else %}badge-warn{% endif %}" title="{{ watched.dir }}">{% if watched.running %}hlídač běží · kontrola {{ watched.checked_at|date:"H:i" }}{% elif watched.checked_at %}hlídač neběží · naposledy {{ watched.checked_at|date:"d.m.Y H:i" }}{% else %}hlídač zatím neběžel{% endif %}</span>
-    {% else %}
-      <span class="badge">nenastavená</span>
-    {% endif %}
+    {% if can_draft and not r.nothing %}<a class="btn{% if forloop.first %} btn-primary{% endif %}" href="{% url 'report_list' %}{% if r.day %}?den={{ r.day|date:'Y-m-d' }}{% endif %}">Zkontrolovat zprávy</a>{% endif %}
+    {% include "ingest/_ulozeno_akce.html" %}
   </div>
-  {% if watched.dir %}
-    <p class="text-xs text-muted mt-2">Složka: <code>{{ watched.dir }}</code>{% if not watched.running %} – hlídač spouští <code>spustit.bat</code> (okno „Sledovana slozka“); bez něj se složka nekontroluje.{% endif %}</p>
-    {% if watched.files %}
-      <table class="table text-sm mt-3">
-        <thead><tr><th>Soubor</th><th>Kdy</th><th>Stav</th><th class="max-md:hidden">Poznámka</th><th></th></tr></thead>
-        <tbody>
-          {% for w in watched.files %}
-            <tr>
-              <td class="font-medium break-all">{{ w.name }}</td>
-              <td class="tabular-nums whitespace-nowrap text-2">{{ w.created_at|date:"d.m.Y H:i" }}</td>
-              <td>{% if w.status == "ulozeno" %}<span class="badge badge-good">uloženo samo</span>{% elif w.status == "ceka" %}<span class="badge badge-warn">čeká na kontrolu</span>{% elif w.status == "chyba" %}<span class="badge badge-bad">nešlo načíst</span>{% else %}<span class="badge">přeskočeno</span>{% endif %}</td>
-              <td class="text-2 max-md:hidden">{{ w.message }}</td>
-              <td class="text-right whitespace-nowrap">{% if w.batch and w.status == "ceka" and w.batch.status == "parsed" %}<a class="btn btn-sm btn-primary" href="{% url 'import_detail' w.batch.pk %}">zkontrolovat</a>{% elif w.batch %}<a class="text-sm link" href="{% url 'import_detail' w.batch.pk %}">import</a>{% endif %}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <p class="text-sm text-2 mt-3">Zatím žádný soubor ze složky.</p>
-    {% endif %}
-  {% else %}
-    <p class="text-sm text-2 mt-3">Nastavení (správce, na počítači laboratoře): do souboru <code>.env</code> doplňte <code>IMPORT_WATCH_DIR=</code> a cestu ke složce, kam přístroj ukládá exporty (např. <code>C:\Users\laborator\Documents\VALD exporty</code>). Při dalším spuštění přes <code>spustit.bat</code> se otevře okno „Sledovana slozka“, které složku hlídá. Soubory se nepřesouvají ani nemažou.</p>
-  {% endif %}
 </section>
+{% endfor %}
 
-<section class="card p-4 mb-6" id="pristroje">
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h2 class="card-title">Přístroje</h2>
-      <p class="text-sm text-muted">Exporty z těchto přístrojů aplikace pozná sama.</p>
-    </div>
-    {% if can_edit_devices %}
-      <a class="btn btn-primary" href="{% url 'device_new' %}">{% icon "plus" %}Přidat přístroj</a>
-    {% endif %}
-  </div>
-  <ul class="flex flex-wrap gap-2 mt-3 text-sm">
-    <li class="pristroj"><span class="font-medium">VALD ForceDecks</span>
-      <span class="text-muted">CMJ, IMTP, SJ, stoj na jedné noze</span>
-      {% if can_edit_devices %}<a class="link" href="{% url 'import_profiles' %}#vald_forcedecks" title="Které sloupce se importují">sloupce</a>{% endif %}</li>
-    <li class="pristroj"><span class="font-medium">VALD HumanTrak</span>
-      <span class="text-muted">box lift</span>
-      {% if can_edit_devices %}<a class="link" href="{% url 'import_profiles' %}#vald_humantrak" title="Které sloupce se importují">sloupce</a>{% endif %}</li>
-    <li class="pristroj"><span class="font-medium">Původní Excel</span>
-      <span class="text-muted">data ze staré aplikace</span></li>
-    {% for d in devices %}
-      <li class="pristroj">
-        <span class="font-medium">{{ d.name }}</span>
-        <span class="text-muted">{{ d.protocol.name }}</span>
-        {% if not d.is_active %}<span class="badge badge-warn">nedokončený</span>{% endif %}
-        {% if d.editable %}<a class="link" href="{% url 'device_edit' d.pk %}">{% if d.is_active %}upravit{% else %}dokončit{% endif %}</a>{% endif %}
-      </li>
-    {% endfor %}
-  </ul>
-  {% if can_edit_devices and not devices %}
-    <p class="text-xs text-muted mt-3">Jiný přístroj (DEXA, InBody, Biodex…)? Pokud umí uložit
-      tabulku (CSV nebo Excel), přidejte ho tlačítkem <strong>Přidat přístroj</strong> – stačí
-      ukázkový soubor a pár kliknutí, nic se neprogramuje.</p>
+{% if waiting or unusual %}
+<h2 class="card-title mt-6 mb-2">Čeká na vás</h2>
+<section class="card px-5 py-1" id="ceka"><ul class="pr-seznam">
+  {% for i in waiting %}
+  <li data-ceka="{{ i.batch.pk }}">
+    <div class="min-w-0 pr-radek-text"><span class="font-medium break-all">{{ i.batch.raw_file.original_name }}</span>
+      <p class="text-xs text-muted">{% if i.detail %}{{ i.detail }} · {% endif %}{{ i.batch.uploaded_by.get_full_name|default:i.batch.uploaded_by.get_username }}, {{ i.batch.created_at|date:"j. n. H:i" }}</p></div>
+    <span class="badge {% if i.handed %}{% else %}badge-warn{% endif %}">{{ i.handed|default:i.why }}</span>
+    {% if i.url %}<a class="btn btn-sm{% if forloop.first and not saved %} btn-primary{% endif %}" href="{{ i.url }}" aria-label="{{ i.button }}: {{ i.batch.raw_file.original_name }}">{{ i.button }}</a>
+    {% elif i.hand_over %}<form method="post" action="{% url 'import_hand_over' i.batch.pk %}">{% csrf_token %}<button class="btn btn-sm{% if forloop.first and not saved %} btn-primary{% endif %}">Předat metodikovi</button></form>{% endif %}
+    {% if i.mine and i.batch.status == "unknown" %}<form method="post" action="{% url 'import_cancel' i.batch.pk %}" onsubmit="return confirm('Zahodit soubor {{ i.batch.raw_file.original_name|escapejs }}? Nic z něj se neuloží.')">{% csrf_token %}<button class="link text-sm" style="background:none;border:0;cursor:pointer">Zahodit</button></form>{% endif %}
+  </li>
+  {% endfor %}
+  {% if unusual %}
+  <li data-nesedi><div class="min-w-0 pr-radek-text"><span class="font-medium">Čísla mimo obvyklé rozmezí</span><p class="text-xs text-muted">Jsou už v aplikaci. Dokud je někdo nepotvrdí, do výsledků se nepočítají.</p></div>
+    <span class="badge badge-warn">{{ unusual }}</span><a class="btn btn-sm" href="{% url 'unusual_values' %}?zpet={% url 'import_list' %}">Rozhodnout</a></li>
   {% endif %}
-</section>
+</ul></section>
+{% endif %}
 
-<div class="card overflow-x-auto">
-  <div class="px-4 pt-4 pb-2"><h2 class="card-title" id="historie">Historie importů</h2></div>
-  <p class="text-xs text-muted mb-2">Nedokončené a zrušené importy se po 30 dnech smažou i se souborem – náhled drží jména tak, jak stála v souboru. Uložené importy zůstávají.</p>
-  <table class="table">
-    <thead>
-      <tr><th>Soubor</th><th class="max-md:hidden">Formát</th><th>Stav</th>
-          <th class="max-md:hidden">Nahrál</th><th>Kdy</th><th></th></tr>
-    </thead>
-    <tbody>
-      {% for b in batches %}
-        <tr>
-          <td class="font-medium break-all">{{ b.raw_file.original_name }}</td>
-          <td class="text-2 max-md:hidden">{{ b.adapter_label }}</td>
-          <td>
-            {% if b.status == "committed" %}<span class="badge badge-good">uloženo</span>
-            {% elif b.status == "parsed" %}<span class="badge badge-warn">čeká na kontrolu</span>
-            {% elif b.status == "failed" %}<span class="badge badge-bad">{{ b.get_status_display|lower }}</span>
-            {% else %}<span class="badge">{{ b.get_status_display|lower }}</span>{% endif %}
-          </td>
-          <td class="text-2 max-md:hidden">{{ b.uploaded_by.get_full_name|default:b.uploaded_by.get_username }}</td>
-          <td class="tabular-nums whitespace-nowrap text-2">{{ b.created_at|date:"d.m.Y H:i" }}</td>
-          <td class="text-right whitespace-nowrap">
-            {% if b.status == 'parsed' %}
-              <a class="btn btn-sm btn-primary" href="{% url 'import_detail' b.pk %}">zkontrolovat</a>
-            {% elif b.status == 'committed' %}
-              <form method="post" action="{% url 'import_restage' b.pk %}" class="inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-sm"
-                        title="Po doplnění profilu importu: doplní nové ukazatele, nic nezdvojí">načíst znovu</button>
-              </form>
-            {% endif %}
-          </td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="6" class="text-muted py-6 text-center">Zatím žádné importy.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% if watched.dir %}<p class="text-xs text-muted mt-4">Složka s exporty: {% if watched.running %}hlídač běží, nové soubory se načítají samy.{% else %}hlídač neběží. <a class="link" href="{% url 'import_more' %}#slozka">Co s tím</a>{% endif %}</p>{% endif %}
 {% endblock %}

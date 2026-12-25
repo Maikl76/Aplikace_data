@@ -164,9 +164,8 @@ def test_opakovany_import_spari_tehoz_sportovce(prostredi):
 def test_ulozeny_soubor_uz_podruhe_neprojde(prostredi):
     """
     Kontrola je na otisk OBSAHU, takže testujeme tytéž bajty. Dva exporty
-    téhož měření z Excelu shodné nejsou – nesou v sobě čas vytvoření –
-    a ochrana proti dvojímu uložení se o ně neopírá: duplicitní hodnoty
-    zachytí až get_or_create nad kvalifikátory při ukládání.
+    téhož měření z Excelu shodné nejsou (nesou v sobě čas vytvoření), stejné
+    testy v nich hlídá identifikace testu ze zdroje.
     """
     org, user = prostredi
     data = _legacy_bytes()
@@ -175,7 +174,7 @@ def test_ulozeny_soubor_uz_podruhe_neprojde(prostredi):
                                 user=user, organization=org, adapter_code="legacy_excel")
     services.commit_batch(batch, user=user)
 
-    with pytest.raises(services.ImportError_, match="už byl importován"):
+    with pytest.raises(services.NothingNew, match="už je uložený"):
         services.stage_file(uploaded_file=SimpleUploadedFile("h.xlsx", data),
                             user=user, organization=org, adapter_code="legacy_excel")
 

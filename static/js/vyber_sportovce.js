@@ -7,15 +7,20 @@
   sport, kategorie a tým od začátku slova; víc slov se musí shodovat všechna
   („nov ja“). Shoda v příjmení je první, pak abecedně podle příjmení. Vybraný
   klient se zapíše do skrytého pole „subject“ a HTMX překreslí údaje a testy.
+
+  Kontrola importu používá totéž u každé nepoznané osoby: ``volby.nepovinny`` = formulář se
+  odešle i bez výběru (odpověď hlídá server), ``volby.id`` = předpona pro položky nabídky.
 */
 
 function bezDiakritiky(text) {
   return (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-function vyberSportovce(vychozi) {
+function vyberSportovce(vychozi, volby) {
+  volby = volby || {};
   return {
-    klienti: [], vysledky: [], dalsi: 0, aktivni: -1, dotaz: "", vybrany: null,
+    sportovci: [], vysledky: [], dalsi: 0, aktivni: -1, dotaz: "", vybrany: null,
+    predpona: volby.id || "klient",
     otevreno: false, chyba: "", limit: 30,
 
     init: function () {
@@ -32,7 +37,7 @@ function vyberSportovce(vychozi) {
         this.$nextTick(function () { self.$refs.vstup.focus({ preventScroll: true }); });
       }
       var form = this.$el.closest("form");
-      if (form) {
+      if (form && !volby.nepovinny) {
         form.addEventListener("submit", function (e) {
           if (!self.$refs.hodnota.value) {
             e.preventDefault();
@@ -77,7 +82,7 @@ function vyberSportovce(vychozi) {
       if (!this.otevreno) { this.hledat(); return; }
       if (!this.vysledky.length) return;
       this.aktivni = (this.aktivni + krok + this.vysledky.length) % this.vysledky.length;
-      var el = document.getElementById("klient-" + this.vysledky[this.aktivni].id);
+      var el = document.getElementById(this.predpona + "-" + this.vysledky[this.aktivni].id);
       if (el) el.scrollIntoView({ block: "nearest" });
     },
 
@@ -106,6 +111,7 @@ function vyberSportovce(vychozi) {
       if (String(pole.value) === String(id)) return;
       pole.value = id;
       if (window.htmx) window.htmx.trigger(pole, "vybran");
+      this.$dispatch("klient-vybran", { id: id });
     }
   };
 }

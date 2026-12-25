@@ -105,11 +105,12 @@ schválení**: obecné hodnoty i hodnoty pro sport, který má v rozsahu účtu.
 jen pro svůj sport smí zapsat i metodik toho sportu (nastavení sportů). Ostatní s nastavením testů,
 sportů nebo s úpravami knihovny hodnotu navrhnou a odpovědný metodik ji použije.
 
-Průvodce přístrojem (*Import → Přístroje*, adresy `/import/pristroje/`) patří
-k nastavení testů, ne k importu: metodik do něj smí i bez oprávnění k měření
-(přístroj založí z formuláře testu a najde ho u testu), ale jen u testů
-v produktech, za které odpovídá; laborant bez nastavení testů ne. Nahrávat soubory
-v Importu smí jen účet s oprávněním k měření.
+Přístroje (*Metodika testování → Další nastavení → Přístroje*, adresy
+`/import/pristroje/`) patří k nastavení testů, ne k importu: metodik do nich smí
+i bez oprávnění k měření, ale jen u testů v produktech, za které odpovídá. Soubor
+z neznámého přístroje, který mu laborant předal, tam vysvětlí; jména klientů v ukázce
+nevidí, pokud na ně nemá oprávnění. Laborant bez nastavení testů přístroje nemění.
+Nahrávat soubory v Importu smí jen účet s oprávněním k měření.
 
 **Nový účet kolegy nesmí nic, dokud mu správce přístup nepotvrdí:** nemá
 žádný sport ani žádné oprávnění – nevidí klienty, objednávky (s kontakty
@@ -130,8 +131,8 @@ Seznam a hledání klientů, karta klienta (mimo rozsah neexistuje),
 měření, zprávy, Týmové testování, týmový přehled, Kdo je na řadě, exporty
 a interní reference na kartě. Nastavení sportů ukazuje jen přidělené
 sporty. **Import**: účet s rozsahem uloží jen soubor, jehož klienti jsou
-v jeho rozsahu; nové klienty z importu nezakládá (nový klient by neměl
-sport) a vidí jen importy, které nahrál sám (náhled nese jména ze souboru).
+v jeho rozsahu (ostatní jdou vynechat); nové klienty z importu nezakládá (nový klient
+by vypadl z jeho rozsahu) a vidí jen soubory, které nahrál sám (nesou jména).
 Hlídač sledované složky běží pod systémovým účtem bez omezení.
 
 Bez oprávnění *Jména* se jména nedešifrují nikde: v seznamech, ve zprávách
@@ -219,10 +220,10 @@ Co to znamená uvnitř stránek nastavení:
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání klienta.
-- **Testy, ukazatele, přístroje a profily importu**: testy jsou
+- **Testy, ukazatele a přístroje**: testy jsou
   samostatné a produkt je jejich výběr. Upravit jde test, který je
   v některém produktu, za který účet odpovídá (a jeho ukazatele, přístroj
-  a profil importu); ostatní jsou ke čtení („jen čtení“). U testu je
+  a co se z něj načítá); ostatní jsou ke čtení („jen čtení“). U testu je
   napsáno, ve kterých produktech je a který metodik za ně odpovídá.
 - **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
   s nastavením testů u ukazatelů a testů svých produktů, s nastavením
@@ -257,7 +258,7 @@ ostatní ukázkové účty.
   `unconfigured(org)`, `require(klíč)` pro pohledy, `grant()` pro skripty
   a testy. Záznam `core.Access` (1:1 k účtu), šablony `PRESETS`.
 - `OrgScopedQuerySet.for_user` filtruje každý dotaz podle rozsahu
-  (klient, tabulky s klientem, sport, tým, baterie; náhled importu
+  (klient, tabulky s klientem, sport, tým, baterie; soubor z přístroje
   podle nahrávajícího).
 - `RoleAccessMiddleware` hlídá celé sekce a zapisující akce podle adresy
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).

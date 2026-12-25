@@ -151,8 +151,9 @@ python manage.py import_legacy data/historical_data.xlsx            # jen náhle
 python manage.py import_legacy data/historical_data.xlsx --commit   # uložení
 ```
 
-Obojí jde stejnou pipeline: soubor → staging → kontrola → uložení. Do
-provozních tabulek se nic nezapíše, dokud náhled nepotvrdíte.
+Obojí jde stejnou cestou: soubor → přečtení (staging) → otázky → uložení. Lidé
+z původní aplikace noví v téhle se založí, až to na webu potvrdíte (v příkazu
+přepínačem `--commit`).
 
 Co se při tom děje:
 
@@ -165,10 +166,10 @@ Co se při tom děje:
   Staging drží jméno jen pro náhled a po uložení se maže.
 - **Nezmapované sloupce se ohlásí.** Tiše zahozený sloupec je při migraci
   to nejhorší, co se může stát.
-- **Hodnoty mimo věrohodný rozsah se uloží označené**, ne zahozené — chyba
-  přístroje je taky informace. Volitelně je lze přeskočit.
-- **Stejný soubor podruhé neprojde** (otisk obsahu). Nedokončený náhled se
-  ale znovu otevře, místo aby blokoval.
+- **Hodnoty mimo obvyklé rozmezí se uloží, ale nepočítají**, dokud je někdo
+  nepotvrdí — chyba přístroje je taky informace, do zprávy ale nepatří.
+- **Stejný soubor podruhé nic nezdvojí** (otisk obsahu a označení testu ze
+  zdroje); doplní se jen to, co chybí. Uložený import jde vrátit zpět.
 
 Jedno omezení, které nejde obejít: **původní formát nerozlišoval stranu.**
 Historická data se proto importují bez strany a asymetrii z nich spočítat
@@ -187,7 +188,7 @@ python manage.py seed_roles     # skupiny oprávnění pro role
 ### Nový test
 
 1. **Katalog → Metriky** — založit metriky, které test produkuje (kód,
-   jednotka, žádoucí směr, MDC/SWC, věrohodný rozsah).
+   jednotka, žádoucí směr, MDC/SWC, obvyklé rozmezí).
 2. **Katalog → Protokoly** — založit protokol a dole v tabulce k němu
    přidat metriky i s kvalifikátory: `sides` `["L","R"]`, `modes`
    `["con","ecc"]`, `speeds` `[210, 300]`, `segments`.
@@ -258,8 +259,9 @@ tedy dostane obrazovku sám, bez psaní formuláře.
 
 Obrazovka počítá s tabletem u přístroje: velká pole, číselná klávesnice
 (`inputmode="decimal"`), čárka i tečka jako oddělovač, tlačítko pro uložení
-drží dole. Hodnota mimo věrohodný rozsah se uloží **označená**, stejně jako
-při importu. Rozptyl pokusů nad mezí metriky a hodnoty mimo rozsah hlásí
+drží dole. Číslo mimo obvyklé rozmezí ukazatele se uloží, ale **nepočítá se**,
+dokud ho někdo nepotvrdí, stejně jako při importu (`Measurement.objects.counted()`).
+Rozptyl pokusů nad mezí metriky a čísla, která nesedí, hlásí
 mřížka už při psaní (`static/js/zadavani.js`, po uložení totéž ze serveru).
 
 **Režim u přístroje** (`/mereni/provedeni/<id>/u-pristroje/`) je táž mřížka
@@ -268,9 +270,8 @@ test*, RPE pod mřížkou, po posledním testu shrnutí dne a *Další klient*.
 Viz `docs/terenni-testovani.md`.
 
 **Sledovaná složka**: s `IMPORT_WATCH_DIR` v `.env` spouští `spustit.bat`
-hlídač (`manage.py hlidat_slozku`), který nové exporty z přístroje načte do
-Importu a jednoznačné (poznaný klient, naplánovaný den) uloží sám. Viz
-`docs/import-vald.md`.
+hlídač (`manage.py hlidat_slozku`), který nové soubory z přístroje nahraje za
+vás: jasné uloží, ostatní čekají v Importu na odpověď. Viz `docs/import-vald.md`.
 
 **Denní údržba** (`manage.py udrzba`, spouští ji `spustit.bat`, na serveru
 plánovaná úloha s `--jednou`): záloha SQLite do `Zalohy-FTVS/denni`, úklid
@@ -366,7 +367,8 @@ Hotové:
 
 - datový model, administrace katalogu, scoping podle organizace
 - analytická vrstva (MDC/SWC, asymetrie, výběr normy)
-- import z původního Excelu: adaptér, staging s kontrolou, web i příkaz
+- import z přístrojů: jasný soubor se uloží sám, jinak tři otázky, jde vrátit zpět
+- import z původního Excelu: adaptér, web i příkaz
 - zadávání měření generované z definice protokolu, uzpůsobené tabletu
 - grafy na kartě klienta
 - pravidla, evidence, generování a vydávání zpráv

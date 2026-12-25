@@ -513,6 +513,11 @@ def _factor(text) -> float:
     return value
 
 
+def _same_metric(profile, metric, first: str, second: str) -> str:
+    return (f"{profile}: „{metric.name}“ už se načítá ze sloupce „{first}“. Sloupec „{second}“ "
+            "se neuložil, jeden ukazatel může mít jen jeden sloupec.")
+
+
 def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
     problems = []
     protocol_by_pk = {str(p.pk): p for p in protocols}
@@ -530,7 +535,7 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
                 profile.protocol = protocol
             profile.is_active = f"p{profile.pk}_active" in post
             profile.save()
-            seen = set()
+            seen, taken = set(), {}         # taken: ukazatel → sloupec, který ho už plní
             for column in list(profile.columns.all()):
                 name = post.get(f"c{column.pk}_column", column.column).strip()[:200]
                 if f"c{column.pk}_delete" in post or not name:
@@ -548,7 +553,11 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
                 except ValueError:
                     problems.append(f"{profile}: sloupec „{name}“ má špatný násobek – neuloženo.")
                     continue
+                if metric.pk in taken:
+                    problems.append(_same_metric(profile, metric, taken[metric.pk], name))
+                    continue
                 seen.add(name)
+                taken[metric.pk] = name
                 column.column, column.metric, column.factor = name, metric, factor
                 column.with_sides = f"c{column.pk}_sides" in post
                 column.save()
@@ -561,14 +570,18 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
                     problems.append(f"{profile}: nový sloupec „{name}“ nemá ukazatel – neuloženo.")
                     continue
                 if name in seen or profile.columns.filter(column=name).exists():
-                    problems.append(f"{profile}: sloupec „{name}“ už v profilu je – neuloženo.")
+                    problems.append(f"{profile}: sloupec „{name}“ už tu je, podruhé se neuložil.")
                     continue
                 try:
                     factor = _factor(post.get(f"n{profile.pk}_{i}_factor"))
                 except ValueError:
                     problems.append(f"{profile}: nový sloupec „{name}“ má špatný násobek – neuloženo.")
                     continue
+                if metric.pk in taken:
+                    problems.append(_same_metric(profile, metric, taken[metric.pk], name))
+                    continue
                 seen.add(name)
+                taken[metric.pk] = name
                 ImportColumn.objects.create(profile=profile, column=name, metric=metric,
                                             factor=factor,
                                             with_sides=f"n{profile.pk}_{i}_sides" in post)
@@ -577,16 +590,16 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
         protocol = protocol_by_pk.get(post.get("np_protocol", ""))
         if test_type or protocol is not None:
             if device not in ImportProfile.Device.values:
-                problems.append("Nový profil: vyberte přístroj.")
+                problems.append("Další test z VALD: vyberte přístroj.")
             elif not test_type:
-                problems.append("Nový profil: napište typ testu přesně tak, jak ho píše export.")
+                problems.append("Další test z VALD: napište název testu přesně tak, jak je v souboru.")
             elif protocol is None:
-                problems.append("Nový profil: vyberte test z katalogu.")
+                problems.append("Další test z VALD: vyberte test v aplikaci.")
             elif not access.test_allowed(user, protocol):
-                problems.append(f"Nový profil: test {protocol.name} není v žádném vašem "
+                problems.append(f"Další test z VALD: {protocol.name} není v žádném vašem "
                                 "produktu.")
             elif ImportProfile.objects.filter(device=device, test_type=test_type).exists():
-                problems.append(f"Nový profil: typ testu „{test_type}“ už profil má.")
+                problems.append(f"Další test z VALD: „{test_type}“ už aplikace zná.")
             else:
                 ImportProfile.objects.create(organization=user.organization, device=device,
                                              test_type=test_type, protocol=protocol)
@@ -596,7 +609,7 @@ def _save_profiles(post, profiles, protocols, metrics, user) -> list[str]:
 @login_required
 def import_profiles(request):
     """Které sloupce exportu VALD jsou které ukazatele – a který typ testu je který test."""
-    from apps.ingest.device_views import can_edit
+    from apps.ingest.device_views import can_edit, load_waiting
 
     allowed = can_edit(request.user)
     profiles = list(_builtin_profiles(request.user))
@@ -608,13 +621,14 @@ def import_profiles(request):
                    .order_by("family", "name"))
     if request.method == "POST":
         if not allowed:
-            return _denied(request, "Profily importu nastavuje správce.")
+            return _denied(request, "Co se načítá z přístrojů, nastavuje metodik nebo správce.")
         problems = _save_profiles(request.POST, profiles, protocols, metrics, request.user)
         record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
                nastaveni="profily_importu")
         for problem in problems:
             messages.warning(request, problem)
-        messages.success(request, "Profily importu jsou uložené.")
+        messages.success(request, "Uloženo.")
+        load_waiting(request)
         return redirect("import_profiles")
     labels = dict(ImportProfile.Device.choices)
     groups = []

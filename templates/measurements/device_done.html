@@ -25,12 +25,12 @@
   </section>
   <section class="card p-4" id="kontrola">
     <h2 class="card-title mb-2">Kontrola</h2>
-    {% if unstable or out_of_range or rpe_missing %}
+    {% if unstable or unusual or rpe_missing %}
       <ul class="space-y-1.5 text-sm">
         {% for block, r in unstable %}
           <li class="flex gap-2"><span style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}</span><span>{{ block.protocol.name }}: {{ r.metric.name }}{% if r.label %} ({{ r.label }}){% endif %} – pokusy {{ r.trials_txt }}, rozptyl {{ r.cv_txt }} % (mez {{ r.metric.trial_cv_limit|floatformat:0 }} %). Pokud je klient ještě tady, změřte znovu.</span></li>
         {% endfor %}
-        {% if out_of_range %}<li class="flex gap-2"><span style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}</span><span>{{ out_of_range }} hodnot mimo věrohodný rozsah – uložené a označené, zkontrolujte je.</span></li>{% endif %}
+        {% for g in unusual %}{% for row in g.rows %}<li class="flex gap-2"><span style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}</span><span>{{ row.run.protocol.name }}: {{ g.metric.name }}{% if row.label %} ({{ row.label }}){% endif %} {{ row.values|join:", " }} nesedí{% if g.span %} (obvykle {{ g.span }}){% endif %}, proto se nepočítá. <a class="link" href="{% url 'run_device' row.run.pk %}">Opravit nebo potvrdit</a></span></li>{% endfor %}{% endfor %}
         {% for r in rpe_missing %}<li class="flex gap-2"><span style="color: var(--warn)">{% icon "alert" "w-4 h-4 shrink-0 mt-0.5" %}</span><span>{{ r.protocol.name }}: chybí RPE – <a class="link" href="{% url 'run_device' r.pk %}#rpe">doplnit</a>.</span></li>{% endfor %}
       </ul>
     {% else %}

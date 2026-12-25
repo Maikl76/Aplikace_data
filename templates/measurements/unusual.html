@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Sedí hodnoty? – FTVS{% endblock %}
+{% block content %}
+{% if zpet %}<a href="{{ zpet }}" class="text-sm link">← Zpět</a>{% elif pristup.measure %}<a href="{% url 'import_list' %}" class="text-sm link">← Import</a>{% endif %}
+<h1 class="text-2xl font-semibold mt-1">Sedí hodnoty?</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">{% if groups %}Tahle čísla jsou mimo obvyklé rozmezí. Dokud je někdo nepotvrdí, do výsledků ani do zpráv se nepočítají.{% else %}Žádné číslo nečeká na potvrzení.{% endif %}</p>
+{% include "measurements/_nesedi.html" %}
+{% endblock %}

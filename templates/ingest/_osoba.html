@@ -1,0 +1,23 @@
+{# Jedna osoba ze souboru a odpověď Kdo to je? (apps/ingest/matching.py). p = osoba, cislo = pořadí. #}
+{% load ui %}
+<div class="im-osoba" role="radiogroup" aria-label="Kdo je {{ p.hint }}" data-osoba="{{ p.hint }}" @klient-vybran="hledani['{{ p.key|escapejs }}'] = $event.detail.id">
+  <p><span class="font-medium">{{ p.hint }}</span>{% if p.birth %} <span class="text-sm text-muted">nar. {{ p.birth|date:"j. n. Y" }}</span>{% endif %}</p>
+  {% if p.outside %}
+    <p class="text-sm mt-1">Tenhle klient není ve vašem rozsahu, jeho hodnoty uloží kolega s přístupem ke všem. Soubor pak uloží jen ostatní.</p>
+    <input type="hidden" name="kdo_{{ p.key }}" value="preskocit">
+  {% else %}
+  {% if p.sure %}
+    <label class="vyber"><input type="radio" name="kdo_{{ p.key }}" value="{{ p.subject.pk }}" x-model="osoby['{{ p.key|escapejs }}']"><span><strong>{{ p.name }}</strong> <span class="block text-xs text-muted">{{ p.why }}</span></span></label>
+  {% endif %}
+  {% for c in p.candidates %}
+    <label class="vyber"><input type="radio" name="kdo_{{ p.key }}" value="{{ c.subject.pk }}" x-model="osoby['{{ p.key|escapejs }}']"><span><strong>{{ c.name }}</strong>{% if c.subject.sport_id %}, {{ c.subject.sport.name }}{% endif %} <span class="block text-xs text-muted">{{ c.why }}</span></span></label>
+  {% endfor %}
+  <div class="flex flex-wrap gap-2 mt-2">
+    <label class="vyber-cip im-cip"><input type="radio" name="kdo_{{ p.key }}" value="jiny" x-model="osoby['{{ p.key|escapejs }}']">Vyhledat klienta</label>
+    {% if review.new_allowed %}<label class="vyber-cip im-cip"><input type="radio" name="kdo_{{ p.key }}" value="novy" x-model="osoby['{{ p.key|escapejs }}']">Nový klient</label>{% endif %}
+    <label class="vyber-cip im-cip"><input type="radio" name="kdo_{{ p.key }}" value="preskocit" x-model="osoby['{{ p.key|escapejs }}']">Vynechat</label>
+  </div>
+  <template x-if="osoby['{{ p.key|escapejs }}'] === 'jiny'">{% include "ingest/_vyhledat.html" with pole="klient_"|add:p.key hint=p.hint cislo=cislo vybrany="" %}</template>
+  {% endif %}
+  {% if chyba %}<p class="text-sm mt-1" style="color: var(--bad)" role="alert">{{ chyba }}</p>{% endif %}
+</div>

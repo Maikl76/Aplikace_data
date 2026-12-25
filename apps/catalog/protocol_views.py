@@ -136,7 +136,9 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
     organization = request.user.organization
     labels = TestKind.labels()
     metrics = [{"id": str(m.pk), "label": f"{m.name} [{m.unit}]" if m.unit else m.name,
-                "family": labels.get(m.family, m.family), "region": m.body_region}
+                "family": labels.get(m.family, m.family), "region": m.body_region,
+                "unit": "" if m.unit == "-" else m.unit,
+                "od": setup.span_field(m.plausible_min), "do": setup.span_field(m.plausible_max)}
                for m in setup.available_metrics(organization)]
     batteries = list(_batteries(request.user).select_related("sport").order_by("sport__name",
                                                                                "category"))
@@ -191,7 +193,8 @@ def _imports(user, protocol) -> list[dict]:
     builtin = set(protocol.import_profiles.filter(is_active=True).values_list("device", flat=True))
     out = [{"name": label, "url": reverse("import_profiles") + f"#{code}", "odkaz": "sloupce",
             "hotovy": True} for code, label in ImportProfile.Device.choices if code in builtin]
-    out += [{"name": d.name, "url": reverse("device_edit", args=[d.pk]) if d.editable else "",
+    out += [{"name": d.name, "url": (reverse("device_edit", args=[d.pk]) + f"?test={protocol.pk}"
+                                     if d.editable else ""),
              "odkaz": "sloupce" if d.is_active else "dokončit", "hotovy": d.is_active}
             for d in device_cards(user) if d.protocol_id == protocol.pk]
     return out
@@ -264,7 +267,8 @@ def _edit(request, protocol):
                 kind.protocols.remove(saved)
         record(request, AuditLog.Action.CREATE if result["created"] else AuditLog.Action.UPDATE,
                saved, metrik=result["metrik"], novych_metrik=result["novych_metrik"],
-               produkty=sorted(membership["final"]))
+               produkty=sorted(membership["final"]),
+               **({"obvykle_rozmezi": result["rozmezi"]} if result["rozmezi"] else {}))
         count, new = result["metrik"], result["novych_metrik"]
         text = (f"Test „{saved.name}“ {'založen' if result['created'] else 'uložen'} "
                 f"({count} {plural(count, 'ukazatel', 'ukazatele', 'ukazatelů')}")
@@ -274,16 +278,17 @@ def _edit(request, protocol):
         if result["odebrano"]:
             text += " Odebrané ukazatele se už nebudou zadávat; naměřená data zůstala."
         messages.success(request, text)
+        if result["rozmezi"]:
+            _check_stored(request, result["rozmezi"])
         if not any(row.primary for row in rows):
             messages.warning(request, f"Test „{saved.name}“ nemá hlavní výsledek – zpráva u něj "
                                       "nemá co vysvětlit. Zaškrtněte „hlavní výsledek“ "
                                       "u ukazatele, který ho má zastupovat.")
         linked = link is not None and _link_article(request, link, result)
         if device := _prepare_import(request, result):
-            messages.info(request, f"Ještě import z přístroje „{device.name}“: sloupce s "
-                                   "hodnotami jsou přiřazené a sloupec se jménem a datem měření "
-                                   "aplikace navrhla – zkontrolujte je a uložte přístroj.")
-            return redirect("device_edit", pk=device.pk)
+            messages.info(request, f"Zbývá přístroj {device.name}: zkontrolujte, co je ve "
+                                   "sloupcích, a uložte. Příště aplikace jeho soubory pozná sama.")
+            return redirect(reverse("device_edit", args=[device.pk]) + "?test=novy")
         if link is not None:
             if not linked:
                 messages.info(request, "Ukazatel z článku nepřibyl – článek zůstal beze změny.")
@@ -330,6 +335,19 @@ def _edit(request, protocol):
             rows = rows + [_article_row(item, primary=False)]
     return _form(request, protocol, data=data, rows=rows, battery_ids=battery_ids,
                  from_article=link)
+
+
+def _check_stored(request, names: list[str]) -> None:
+    """Změna obvyklého rozmezí platí i pro čísla, která už v aplikaci jsou."""
+    from apps.measurements import unusual
+
+    changed = unusual.refresh()
+    text = f"Obvyklé rozmezí se změnilo ({', '.join(names)})."
+    if changed:
+        text += (f" Podle něj se {plural(changed, 'změnilo', 'změnila', 'změnilo')} {changed} "
+                 f"{plural(changed, 'uložené číslo', 'uložená čísla', 'uložených čísel')}: co do "
+                 "rozmezí patří, se počítá, ostatní čeká na potvrzení.")
+    messages.info(request, text)
 
 
 def _only_product(user) -> set:
@@ -430,8 +448,7 @@ def test_from_export(request):
                                        "rows": sample.rows, "soubor": filename}
     labels = {f: label for f, label, _ in IDENTITY_LABELS}
     identity = [f"{labels.get(f, f)}: {column}" for f, column in data["identity"].items()]
-    return JsonResponse({"soubor": filename, "skupiny": data["groups"], "identita": identity,
-                         "datum": bool(data["identity"].get("date_column"))})
+    return JsonResponse({"soubor": filename, "skupiny": data["groups"], "identita": identity})
 
 
 def _prepare_import(request, result):

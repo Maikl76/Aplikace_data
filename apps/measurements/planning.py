@@ -5,7 +5,7 @@ Baterie předvyplní, co se má měřit; tady se z ní zakládají provedení
 protokolů (zatím prázdná) a počítá stav: co je změřené, co čeká.
 """
 
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 
 from .models import ProtocolRun, TestSession
 
@@ -126,7 +126,8 @@ def repeat_session(source, *, day, user):
 def empty_run(session, protocol):
     """Prázdné (založené, ale nezměřené) provedení – import ho vyplní místo nového."""
     return (session.protocol_runs.filter(protocol=protocol, external_ref="")
-            .annotate(n=Count("trials__measurements")).filter(n=0).first())
+            .annotate(n=Count("trials__measurements")).filter(n=0)
+            .order_by(F("started_at").asc(nulls_first=True), "created_at", "pk").first())
 
 
 def day_overview(subjects, protocols, day) -> list[dict]:

@@ -155,8 +155,8 @@ def nav_link(context, url_name: str, label: str, icon_name: str, prefix: str = "
 
 
 # Stránky, na které nesmí každý účet laboratoře: název adresy → oprávnění (apps/core/access.py).
-NEEDS = {"import_list": "measure", "session_create": "measure", "booking_list": "bookings",
-         "booking_offers": "bookings", "colleagues": "manage", "remarks": "manage",
+NEEDS = {"import_list": "measure", "import_more": "measure", "session_create": "measure",
+         "booking_list": "bookings", "booking_offers": "bookings", "colleagues": "manage", "remarks": "manage",
          "operations": "manage", "transfer_settings": "manage", "workplace_org": "manage"}
 
 

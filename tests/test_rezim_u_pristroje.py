@@ -60,7 +60,7 @@ def test_kontrola_hned_v_mrizce_a_dalsi_pokus(lab):
     assert row_warnings(metric, [(1, 30.0), (2, 30.5)], []) == []
     assert row_warnings(metric, [(1, 30.0), (2, 31.0), (3, 40.0)], [3]) == [
         "Pokusy se liší o 16 % (mez 10 %): pokus 3 se liší o 31 % od ostatních – změřit znovu?",
-        "Pokus 3 mimo věrohodný rozsah (5–80 cm) – překlep, nebo chyba přístroje?",
+        "Pokus 3 nesedí (obvykle 5 až 80 cm), proto se nepočítá. Překlep, nebo chyba přístroje?",
     ]
 
     url = reverse("run_entry", args=[cmj.pk])
@@ -79,7 +79,7 @@ def test_kontrola_hned_v_mrizce_a_dalsi_pokus(lab):
     # mimo rozsah: v mřížce hned
     response = client.post(url, {_field(cmj, "cmj_height", 3): "150", "pokusy_stav": "1", "pokusu": "3"},
                            HTTP_HX_REQUEST="true")
-    assert "Pokus 3 mimo věrohodný rozsah (5–80 cm)" in response.content.decode()
+    assert "Pokus 3 nesedí (obvykle 5 až 80 cm)" in response.content.decode()
 
     # čtvrtý sloupec pokusu, neplatný 4. pokus se uloží
     html = client.get(url + "?pokusy=4").content.decode()

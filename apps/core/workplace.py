@@ -68,9 +68,8 @@ def workplace_steps(user) -> list[dict]:
         responsibility_step(user, data=metodika),
         *method_steps(user, data=metodika),
         step(5, "Přístroje a import", devices > 0 or imported,
-             (f"{devices} přístrojů s profilem" + (", import už proběhl." if imported else ".")
-              if devices or imported else
-              "Exporty z VALD aplikace pozná sama; další přístroj přidáte průvodcem v Importu."),
+             ("Soubory z VALD aplikace pozná sama. Další přístroj jí jednou vysvětlíte, stačí "
+              "nahrát jeho soubor."),
              url=reverse("import_list"), button="Import", optional=True,
              admin_only=not access.can(user, "measure")) | {"who": "importuje účet s oprávněním k měření"},
         step(7, "Objednávky", offers and slots,
@@ -173,7 +172,6 @@ def pending_count(user) -> int:
 def settings_sections(user) -> list[dict]:
     """Kategorie nastavení: kam co patří, stav z dat a tlačítko přímo tam."""
     from apps.catalog import answers
-    from apps.catalog.models import ImportProfile
     from apps.evidence.models import Article
     from apps.genetics.setup_views import setup_steps as genetics_steps
     from apps.reports.narrative import plural
@@ -183,13 +181,11 @@ def settings_sections(user) -> list[dict]:
     from .roles import COLLEAGUE_ROLES
 
     org = user.organization
-    shared = Q(organization__isnull=True) | Q(organization=org)
     colleagues = (User.objects.filter(organization=org, role__in=COLLEAGUE_ROLES, is_active=True)
                   .exclude(pk=user.pk).count())
     from . import entrance
 
     teams = Team.objects.filter(organization=org).count()
-    profiles = ImportProfile.objects.filter(shared, is_active=True).count()
     articles = Article.objects.filter(status=Article.Status.APPROVED).count()
     remarks = entrance.lab(lambda: Remark.objects.filter(
         organization=org, status=Remark.Status.OPEN).count(), 0)
@@ -220,10 +216,11 @@ def settings_sections(user) -> list[dict]:
                 links=[("Články", reverse("article_list")),
                        ("Další nastavení", reverse("method_settings"))]),
         section("Přístroje a import",
-                f"{profiles} profilů importu (které sloupce exportu jsou které ukazatele).",
-                url=reverse("import_list") if may_import else reverse("import_profiles"),
-                button="Import a přístroje" if may_import else "Sloupce exportů",
-                links=[("Sloupce exportů", reverse("import_profiles"))] if may_import else []),
+                "Přístroje, jejichž soubory aplikace pozná sama, a co se z nich načítá.",
+                url=(reverse("import_more") if may_import else reverse("device_list")
+                     if access.can(user, "settings_tests") else reverse("import_profiles")),
+                button="Přístroje",
+                links=[("Co se načítá z VALD", reverse("import_profiles"))]),
         section("Objednávky", "Nabídka testování a volné termíny, podle nich se klienti objednávají.",
                 url=reverse("booking_offers"), button="Nabídka a termíny",
                 admin_only=not may_book, who="vyřizuje účet s oprávněním Objednávky"),

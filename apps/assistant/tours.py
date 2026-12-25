@@ -65,6 +65,8 @@ class Step:
     target: str
     action: str = LOOK
     ready: str = ""             # pole, jehož vyplnění krok splní – průvodce jde dál sám
+    done: str = ""              # prvek, který říká, že je po kliknutí všechno hotové – průvodce
+                                # přeskočí na poslední krok téže stránky
     side: str = ""              # odbočka (její krátké jméno): krok mimo hlavní řadu a číslování
     offer: str = ""             # tlačítko na kartě kroku, které spustí odbočku hned za ním
 
@@ -137,8 +139,8 @@ _DAY = (
          "#pridat-test[data-prvni] button", CLICK, side=NO_TESTS),
     Step("Otevřete test", "Klikněte na test – otevře se zadávání hodnot.", SESSION,
          '#nahrat ul a[href*="/mereni/provedeni/"]', CLICK),
-    Step("Zapište hodnoty", "Sem pište pokusy. Hodnotu mimo věrohodný rozsah aplikace "
-         "obarví a nestabilní pokusy ohlásí.", RUN, "#mrizka input[inputmode]", FILL),
+    Step("Zapište hodnoty", "Sem pište pokusy. Číslo, které nesedí, aplikace obarví a zeptá se "
+         "na něj; pokusy, které se hodně liší, ohlásí.", RUN, "#mrizka input[inputmode]", FILL),
     Step("Uložte hodnoty", "Klikněte na tlačítko – hodnoty se uloží a vrátíte se na "
          "testovací den (nebo k dalšímu testu).", RUN, "main button[name=dalsi]", CLICK),
     Step("Připravte zprávu", "Klikněte na tlačítko zprávy. Otevře se stránka se třemi otázkami, "
@@ -166,40 +168,21 @@ def _day_start(user) -> tuple[int, str]:
     return 0, ""
 
 
-# Odbočka: přístroj, jehož export aplikace nepozná. Přidává se vlastním průvodcem aplikace;
-# po uložení se uživatel vrátí na Import a průvodce pokračuje výběrem souboru.
-NEW_DEVICE = "nový přístroj"
-_FILE = Step("Vyberte soubor", "Klikněte sem a vyberte soubor exportu z přístroje "
-             "(.xlsx nebo .csv).", "import_list", "#nahrat label", CLICK,
-             ready="#nahrat input[type=file]")
-_DEVICE = Step("Přidejte přístroj", "Klikněte na Přidat přístroj. Otevře se průvodce: nahrajete "
-               "ukázkový export a přiřadíte sloupce k ukazatelům. Až přístroj uložíte, vrátíte "
-               "se k nahrání souboru.", "import_list", '#pristroje a[href$="/pristroje/novy/"]',
-               CLICK, side=NEW_DEVICE)
+# Jasný soubor se uloží hned (``done``) a kontrola se přeskočí; jinak se aplikace zeptá. Bez
+# ``ready``: po výběru souboru se stránka změní sama, jakmile se nahraje – kdyby průvodce šel dál
+# hned, otevřel by jiný čekající soubor a nahrávání by přerušil.
 _IMPORT = (
-    Step("Načtěte soubor", "Klikněte na Načíst a zkontrolovat. Zatím se nic neukládá – "
-         "jen se připraví náhled.", "import_list", "#nahrat button[type=submit]", CLICK),
-    Step("Klienti v souboru", "Zkontrolujte, že aplikace poznala správné klienty. "
-         "Koho nezná, založí jako nového.", BATCH, "#sportovci"),
-    Step("Uložte", "Klikněte na Uložit do databáze. Hodnoty se zapíšou do testovacích "
-         "dnů; den, který neexistuje, vznikne sám.", BATCH,
-         "#ulozit button[type=submit]", CLICK),
-    Step("Kam se zapsalo", "Po uložení jsou hodnoty v testovacích dnech klientů. "
-         "Klikněte na Přehled testování.", "import_list",
-         '#pruvodce a[href$="/mereni/"]', CLICK),
-    Step("Testovací dny", "Tady jsou testovací dny; ten z importu poznáte podle data "
-         "měření. Kliknutím ho otevřete a pokračujete ke zprávě.", "session_list",
-         "main table tbody tr"),
+    Step("Vyberte soubor", "Klikněte sem a vyberte soubor z přístroje (Excel nebo CSV). Načte se "
+         "hned.", "import_list", "#nahrat label", CLICK, done="main [data-ulozeno]"),
+    Step("Kdo to je?", "Tady jsou lidé, u kterých si aplikace není jistá. Vyberte nabídnutého "
+         "klienta, vyhledejte jiného, nebo založte nového.", BATCH, "#kdo"),
+    Step("Sedí den a hodnoty?", "Aplikace se ptá, jen když něco nesedí. Číslo, které nepotvrdíte, "
+         "se do výsledků nepočítá.", BATCH, "#kdy"),
+    Step("Uložte soubor", "Vpravo je vidět, komu se co uloží. Když to sedí, klikněte na Uložit.",
+         BATCH, "#kontrola .vys-akce button[type=submit]", CLICK),
+    Step("Hotovo", "Tady je vidět, čí hodnoty se uložily. Kdyby tam něco nepatřilo, vraťte soubor "
+         "zpět. Jinak pokračujte ke zprávám.", "import_list", "main [data-ulozeno] || #nahrat"),
 )
-
-
-def _import_steps(user) -> tuple:
-    """Kroky importu. Kdo smí nastavovat přístroje, má odbočku „nový přístroj“."""
-    from apps.ingest.device_views import can_edit
-
-    if not can_edit(user):
-        return (_FILE, *_IMPORT)
-    return (replace(_FILE, offer="Aplikace můj přístroj nezná"), _DEVICE, *_IMPORT)
 
 
 TOURS = (
@@ -337,8 +320,8 @@ TOURS = (
                   "main .vys-akce .btn-primary", CLICK),
          )),
     Tour("import", "Import z přístroje", lambda u: access.can(u, "measure"),
-         "Export z přístroje (VALD, DEXA…) do testovacích dnů bez ručního přepisování.",
-         _import_steps),
+         "Soubor z přístroje (VALD, DEXA, InBody…) do testovacích dnů bez ručního přepisování.",
+         _IMPORT),
 )
 
 
@@ -356,7 +339,7 @@ def _pattern(where: str) -> tuple[str, str]:
 def _step(step: Step) -> dict:
     url, path = _pattern(step.page)
     return {"title": step.title, "text": step.text, "url": url, "path": path,
-            "target": step.target, "action": step.action, "ready": step.ready,
+            "target": step.target, "action": step.action, "ready": step.ready, "done": step.done,
             "kind": KINDS.get(step.page, ""), "side": step.side, "offer": step.offer}
 
 
@@ -454,9 +437,8 @@ def _client_page(user) -> str:
 def _batch(user):
     from apps.ingest.models import ImportBatch
 
-    batches = ImportBatch.objects.for_user(user)
-    return (batches.filter(status=ImportBatch.Status.PARSED).order_by("-pk").first()
-            or batches.filter(status=ImportBatch.Status.COMMITTED).order_by("-pk").first())
+    return (ImportBatch.objects.for_user(user).filter(status=ImportBatch.Status.PARSED)
+            .order_by("-pk").first())
 
 
 def _subject(user):

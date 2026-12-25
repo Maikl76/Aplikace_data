@@ -24,8 +24,8 @@ from apps.measurements.models import Measurement, TestSession
 
 def _measured(qs):
     """Jen testovací dny, kdy se v hlavním provedení něco naměřilo."""
-    values = Measurement.objects.filter(trial__protocol_run__session=OuterRef("pk"),
-                                        trial__protocol_run__is_primary=True)
+    values = Measurement.objects.counted().filter(
+        trial__protocol_run__session=OuterRef("pk"), trial__protocol_run__is_primary=True)
     return qs.filter(Exists(values))
 
 

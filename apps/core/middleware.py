@@ -46,7 +46,7 @@ SECTION_RULES = [
     # genové karty (znalostní báze) vidí každý v laboratoři; klienty a jejich výsledky jen s genetikou
     (r"^/genetika/(klienti|klient|sportovec)/", None, "genetics"),
     (r"^/objednavky/", None, "bookings"),
-    # průvodce přístrojem je nastavení testů (sloupce exportu → metriky), ne import dat
+    # přístroje a vysvětlení neznámého souboru je nastavení testů, ne import dat
     (r"^/import/pristroje/", None, "settings_tests"),
     (r"^/import/", None, "measure"),
     (r"^/kolegove/", None, "manage"),

@@ -50,6 +50,7 @@ class MetricRow:
     speeds: list = field(default_factory=list)
     segments: list = field(default_factory=list)
     region: str | None = None      # oblast těla (postava); None = formulář ji neposlal
+    span: tuple | None = None      # obvyklé rozmezí (od, do); None = formulář ho neposlal
 
 
 def can_edit(user) -> bool:
@@ -70,6 +71,22 @@ def available_metrics(organization):
     return (MetricDef.objects.filter(is_active=True)
             .filter(Q(organization=organization) | Q(organization__isnull=True))
             .order_by("family", "name"))
+
+
+def span_field(value: float | None) -> str:
+    """Hranice rozmezí do políčka: 5; 0,35; prázdné, když není."""
+    return "" if value is None else f"{value:.6f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def _span(post, prefix: str, metric) -> tuple | None:
+    """Obvyklé rozmezí ukazatele, který už v katalogu je (číslo mimo něj se nepočítá samo)."""
+    if prefix + "od" not in post:
+        return None
+    low, high = _number(post.get(prefix + "od")), _number(post.get(prefix + "do"))
+    if low is not None and high is not None and low >= high:
+        raise TestSetupError(f"Obvyklé rozmezí ukazatele {metric.name}: první číslo musí být "
+                             "menší než druhé.")
+    return low, high
 
 
 def _number(text):
@@ -115,6 +132,7 @@ def read_rows(post, organization) -> list[MetricRow]:
             row.metric = metrics.get(choice)
             if row.metric is None:
                 continue
+            row.span = _span(post, prefix, row.metric)
         if prefix + "region" in post:
             region = post.get(prefix + "region", "")
             row.region = region if region in BodyRegion.values else ""
@@ -173,7 +191,7 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
     protocol.save()
 
     new_metrics = 0
-    keep = []
+    keep, spans = [], []
     by_key = {}
     for order, row in enumerate(rows, start=1):
         metric = row.metric
@@ -185,10 +203,15 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
                 trial_rule=row.new_rule, plausible_min=row.new_min, plausible_max=row.new_max,
                 body_region=row.region or "")
             new_metrics += 1
+        # oblast těla a obvyklé rozmezí patří ukazateli – platí ve všech testech, kde se měří
         elif row.region is not None and metric.body_region != row.region:
-            # oblast těla patří metrice – platí ve všech testech, kde se měří
             metric.body_region = row.region
             metric.save(update_fields=["body_region", "updated_at"])
+        if row.metric is not None and row.span not in (
+                None, (metric.plausible_min, metric.plausible_max)):
+            metric.plausible_min, metric.plausible_max = row.span
+            metric.save(update_fields=["plausible_min", "plausible_max", "updated_at"])
+            spans.append(metric.name)
         ProtocolMetric.objects.update_or_create(
             protocol=protocol, metric=metric,
             defaults={"order": order, "is_primary": row.primary, "is_optional": row.optional,
@@ -208,7 +231,8 @@ def save_test(protocol: Protocol | None, *, data: dict, rows: list[MetricRow],
             BatteryItem.objects.filter(battery=battery, protocol=protocol).delete()
 
     return {"protocol": protocol, "created": created, "metrik": len(rows),
-            "novych_metrik": new_metrics, "odebrano": removed, "metrics_by_key": by_key}
+            "novych_metrik": new_metrics, "odebrano": removed, "metrics_by_key": by_key,
+            "rozmezi": spans}
 
 
 def rows_for(protocol: Protocol) -> list[dict]:
@@ -230,6 +254,8 @@ def _row_dict(key, pm=None) -> dict:
         "segments": [s for s in segments if s in SEGMENTS],
         "segment_other": ", ".join(s for s in segments if s not in SEGMENTS),
         "region": pm.metric.body_region if pm else "",
+        "od": span_field(pm.metric.plausible_min) if pm else "",
+        "do": span_field(pm.metric.plausible_max) if pm else "",
         "new_name": "", "new_unit": "", "new_dir": Direction.NEUTRAL, "new_decimals": 2,
         "new_rule": MetricDef.TrialRule.MEAN, "new_min": "", "new_max": "",
     }
@@ -249,6 +275,7 @@ def posted_rows(post) -> list[dict]:
             "speeds": post.get(p + "speeds", ""), "segments": post.getlist(p + "segments"),
             "segment_other": post.get(p + "segment_other", ""),
             "region": post.get(p + "region", ""),
+            "od": post.get(p + "od", ""), "do": post.get(p + "do", ""),
             "new_name": post.get(p + "new_name", ""), "new_unit": post.get(p + "new_unit", ""),
             "new_dir": post.get(p + "new_dir", Direction.NEUTRAL),
             "new_decimals": post.get(p + "new_decimals", "2"),

@@ -125,19 +125,18 @@
       <button type="submit" class="btn btn-primary">{% icon "plus" %}Založit testování pro vybrané</button>
       <span class="text-sm text-muted">Vybraným se založí testovací den {{ day|date:"j. n." }} se všemi testy
         z tabulky{% if kinds %} a zapamatuje si produkty{% endif %} (co už existuje, zůstane). Výsledky pak zadáte
-        ručně nebo nahrajete export – import je doplní do založených testů.</span>
+        ručně, nebo nahrajete soubor z přístroje a doplní se samy.</span>
     </div>
   </form>
 
-  {# --- hromadně za celou skupinu: export z přístroje a koncepty zpráv --- #}
+  {# --- hromadně za celou skupinu: soubor z přístroje a koncepty zpráv --- #}
   <div class="grid md:grid-cols-2 gap-4 mt-6" id="hromadne">
     {% if may_measure %}
       <section class="card p-4">
-        <h2 class="card-title mb-1">Export za celou skupinu</h2>
-        <p class="text-sm text-2 mb-3">Jeden export z přístroje pro všechny: v náhledu se klienti
-          skupiny nabídnou první, řádky bez data se zapíší k {{ day|date:"j. n." }} a hodnoty se doplní
-          do založených testů. Po uložení se vrátíte sem.</p>
-        {% include "measurements/_upload_export.html" with skupina_datum=day skupina_baterie=battery.pk|default:"" skupina=group skupina_dotaz=query label="Nahrát export za skupinu" %}
+        <h2 class="card-title mb-1">Soubor za celou skupinu</h2>
+        <p class="text-sm text-2 mb-3">Nahrajte jeden soubor z přístroje pro všechny. Hodnoty se
+          rozdělí ke klientům a k jejich testům, pak se vrátíte sem.</p>
+        {% include "measurements/_upload_export.html" with skupina_datum=day skupina_baterie=battery.pk|default:"" skupina=group skupina_dotaz=query label="Nahrát soubor za skupinu" %}
       </section>
     {% endif %}
     {% if may_draft %}

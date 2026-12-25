@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Další nastavení – Import – FTVS{% endblock %}
+{% block content %}
+{% include "ingest/_tabs.html" with tab="dalsi" %}
+<h1 class="text-2xl font-semibold">Další nastavení</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">K běžnému nahrávání nic z toho není potřeba.</p>
+
+<h2 class="card-title mb-2">Přístroje, které aplikace zná</h2>
+{% include "ingest/_pristroje.html" %}
+
+<h2 class="card-title mt-6 mb-2" id="slozka">Složka, ze které se soubory načítají samy</h2>
+<section class="card p-5">
+  {% if watched.dir %}
+    <p class="text-sm">{% if watched.running %}<span class="badge badge-good">hlídač běží</span>{% else %}<span class="badge badge-warn">hlídač neběží</span>{% endif %} <code>{{ watched.dir }}</code>{% if watched.checked_at %}, naposledy zkontrolovaná {{ watched.checked_at|date:"j. n. Y H:i" }}{% endif %}</p>
+    <p class="text-sm text-2 mt-1">{% if watched.running %}Jasný soubor se uloží sám, ostatní čekají v části Nahrát.{% else %}Zapíná se se spuštěním aplikace přes <code>spustit.bat</code> (okno „Sledovana slozka“). Dokud neběží, nahrávejte soubory ručně.{% endif %} Soubory ve složce zůstávají, aplikace je nepřesouvá ani nemaže.</p>
+    {% if watched.files %}<ul class="pr-seznam mt-2">{% for w in watched.files %}
+      <li><div class="min-w-0 pr-radek-text"><span class="text-sm font-medium break-all">{{ w.name }}</span><p class="text-xs text-muted">{{ w.created_at|date:"j. n. H:i" }}{% if w.message %} · {{ w.message }}{% endif %}</p></div><span class="badge {% if w.status == 'ulozeno' %}badge-good{% elif w.status == 'ceka' %}badge-warn{% elif w.status == 'chyba' %}badge-bad{% endif %}">{{ w.get_status_display|lower }}</span></li>{% endfor %}</ul>{% endif %}
+  {% else %}
+    <p class="text-sm">Zatím není nastavená, soubory se nahrávají ručně.</p>
+    <details class="mt-2"><summary class="link text-sm cursor-pointer">Jak ji zapnout</summary><p class="text-sm text-2 mt-2">Na počítači v laboratoři doplní správce do souboru <code>.env</code> řádek <code>IMPORT_WATCH_DIR=</code> a za něj složku, kam přístroj ukládá exporty, třeba <code>C:\Users\laborator\Documents\VALD exporty</code>. Po dalším spuštění přes <code>spustit.bat</code> se složka hlídá sama.</p></details>
+  {% endif %}
+</section>
+
+<p class="text-xs text-muted mt-6">Soubor, na který {{ stale_days }} dní nikdo neodpoví, se smaže, protože drží jména klientů. Uložené soubory zůstávají.</p>
+{% endblock %}

@@ -1,0 +1,7 @@
+{# Test, který aplikace nezná: co se neuložilo a kdo to spraví (apps/ingest/explain.py). #}
+<div class="flex flex-wrap items-center gap-2 text-sm mt-2" style="color: var(--warn)" data-neznamy-test>
+  <span>{{ text }}</span>
+  {% if can_explain %}<a class="link" href="{% url 'import_explain' batch.pk %}">Vysvětlit aplikaci, co to je</a>
+  {% elif handed %}<span class="text-muted">Předáno metodikovi.</span>
+  {% else %}<form method="post" action="{% url 'import_hand_over' batch.pk %}">{% csrf_token %}{% if zpet %}<input type="hidden" name="zpet" value="{{ zpet }}">{% endif %}<button class="link" style="background:none;border:0;cursor:pointer;padding:0">Předat metodikovi</button></form>{% endif %}
+</div>

@@ -131,8 +131,10 @@ def test_prehled_kontrola_hlida_nestabilni_a_mimo_rozsah(org):
     assert krok["url"] == reverse("session_detail", args=[session.pk])
 
     Measurement.objects.filter(trial__protocol_run=run).update(quality=Measurement.Quality.OUT_OF_RANGE)
+    # čísla, která nesedí, se nepočítají – pokusy se tak už ani nemají mezi sebou v čem lišit
     krok = client.get(reverse("dashboard")).context["dnes"][2]
-    assert "mimo věrohodný rozsah" in krok["text"] and krok["count"] == 4
+    assert "3 čísla nesedí a nepočítají se" in krok["text"] and krok["count"] == 3
+    assert krok["url"] == reverse("session_detail", args=[session.pk])
 
 
 def test_vyzkumnik_vidi_den_bez_tlacitek(org):

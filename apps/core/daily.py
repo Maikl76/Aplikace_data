@@ -16,6 +16,7 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
     from apps.measurements.models import Measurement, TestSession
     from apps.measurements.planning import DERIVED_PROTOCOLS
     from apps.measurements.questionnaires import RPE
+    from apps.measurements.steps import suspicious_text
     from apps.reports import waiting
     from apps.reports.models import Audience, Report
     from apps.reports.results import protocol_results
@@ -33,8 +34,9 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
     rpe_missing = [(s, r) for s, r in measured if r.protocol.rpe_after and not any(
         resp.protocol_run_id == r.pk and resp.questionnaire.code == RPE
         for resp in s.responses.all())]
-    suspicious = (Measurement.objects.filter(trial__protocol_run__session__in=sessions)
-                  .exclude(quality=Measurement.Quality.OK).count()) if sessions else 0
+    unusual = (Measurement.objects.unusual().filter(trial__protocol_run__session__in=sessions)
+               if sessions else Measurement.objects.none())
+    suspicious = unusual.count()
     unstable = 0
     issue_session = None
     if sessions and len(sessions) <= MAX_SESSIONS_FOR_CHECK:
@@ -46,7 +48,8 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
     if issue_session is None and rpe_missing:
         issue_session = rpe_missing[0][0]
     if issue_session is None and suspicious:
-        issue_session = sessions[0]
+        wrong = unusual.values_list("trial__protocol_run__session_id", flat=True).first()
+        issue_session = next(s for s in sessions if s.pk == wrong)
 
     reports = Report.objects.for_user(user)
     waits = waits or waiting.count(user)     # stejný seznam jako Zprávy → K vydání
@@ -59,7 +62,7 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
     if unstable:
         checks.append(f"{unstable}× nestabilní pokusy")
     if suspicious:
-        checks.append(f"{suspicious}× hodnota mimo věrohodný rozsah")
+        checks.append(suspicious_text(suspicious))
     if rpe_missing:
         checks.append(f"{len(rpe_missing)}× chybí RPE po zátěžovém testu")
     from apps.core import access

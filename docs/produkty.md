@@ -102,7 +102,7 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
 - **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
   nebo tým (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`) – a den; pak Co budete
   měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
-  vybrané* založí dny s těmito testy a produkty. Export za skupinu i odkaz na zprávy
+  vybrané* založí dny s těmito testy a produkty. Soubor za skupinu i odkaz na zprávy
   k vydání pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
   podle baterie.
 - **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.

@@ -27,3 +27,16 @@ def maly_zacatek(name: str) -> str:
             len(words) > 1 and words[1][:1].isupper()):
         return name
     return name[0].lower() + name[1:]
+
+
+DNY = ("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")
+
+
+def datum(day) -> str:
+    """„24. 12. 2026“"""
+    return f"{day.day}. {day.month}. {day.year}"
+
+
+def datum_s_dnem(day) -> str:
+    """„čtvrtek 24. 12. 2026“ – na první pohled je vidět, jestli den sedí."""
+    return f"{DNY[day.weekday()]} {datum(day)}"

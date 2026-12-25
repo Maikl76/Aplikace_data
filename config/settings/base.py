@@ -170,6 +170,10 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 MEDIA_URL = "/media/"
+# Kontrola souboru z přístroje posílá jednu odpověď za každého člověka v souboru; výchozích
+# 1000 polí by velký export (celá historie z VALD) odmítlo.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 10_000
+
 # Na serveru leží nahrané soubory mimo složku verze (MEDIA_ROOT v nastavení serveru).
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 

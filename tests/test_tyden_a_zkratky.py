@@ -1,7 +1,7 @@
 """
 Dávka 13: Přehled na týden a méně klikání – zopakovat poslední den,
-zprávy pro celou skupinu, export za celou skupinu z Dnešního
-testování (náhled nabídne skupinu, po uložení návrat).
+zprávy pro celou skupinu, soubor z přístroje za celou skupinu
+z Týmového testování (po uložení návrat).
 """
 
 from datetime import datetime, timedelta
@@ -161,6 +161,8 @@ def test_export_za_skupinu_nabidne_sportovce_a_vrati_se(lab):
     org, user, client, battery, (a, b, c) = lab
     today = timezone.localdate()
     planned = _day(a, today)
+    page = client.get(f"/testovani/?datum={today:%Y-%m-%d}&baterie={battery.pk}").content.decode()
+    assert "Nahrát soubor za skupinu" in page and 'name="testovani_datum"' in page
     when = datetime.combine(today, datetime.min.time().replace(hour=10))
     response = client.post("/import/nahrat/", {
         "adapter": "auto", "testovani_datum": today.isoformat(), "testovani_baterie": battery.pk,
@@ -171,14 +173,12 @@ def test_export_za_skupinu_nabidne_sportovce_a_vrati_se(lab):
     assert batch.summary["cil"]["skupina"] == "Florbal"
     assert sorted(batch.summary["cil"]["subjects"]) == sorted([a.pk, b.pk, c.pk])
 
-    html = client.get(f"/import/{batch.pk}/").content.decode()
-    assert "Nahráno z Týmového testování" in html and "skupina <strong>Florbal</strong>" in html
-    assert "FTVS-0002 – skupina Florbal" in html       # i klient bez založeného dne
-    assert f"FTVS-0001 (FTVS-0001) – testování {today:%d.%m.}" in html or \
-        f"FTVS-0001 – testování {today:%d.%m.}" in html
+    page = client.get(f"/import/{batch.pk}/")
+    assert ">do Týmového testování</a>" in page.content.decode()
+    assert page.context["review"].sport == str(a.sport_id)      # nový klient by dostal florbal
 
     key = next(iter(batch.summary["subjects"]))
-    response = client.post(f"/import/{batch.pk}/ulozit/", {f"prirazeni_{key}": a.pk})
+    response = client.post(f"/import/{batch.pk}/ulozit/", {f"kdo_{key}": a.pk})
     assert response.status_code == 302
     assert response.url == f"/testovani/?datum={today:%Y-%m-%d}&baterie={battery.pk}"
     run = planned.protocol_runs.get(protocol__code="cmj")
@@ -200,23 +200,21 @@ def test_export_z_testovaciho_dne_se_vrati_na_den(lab):
     batch = ImportBatch.objects.get()
     assert batch.summary["cil"]["zpet"] == f"/mereni/{session.pk}/"
     html = client.get(f"/import/{batch.pk}/").content.decode()
-    assert "Nahráno z testovacího dne" in html
+    assert ">do testovacího dne</a>" in html
     key = next(iter(batch.summary["subjects"]))
-    response = client.post(f"/import/{batch.pk}/ulozit/", {f"prirazeni_{key}": a.pk})
+    response = client.post(f"/import/{batch.pk}/ulozit/", {f"kdo_{key}": a.pk})
     assert response.url == f"/mereni/{session.pk}/"
 
 
-def test_navrat_po_ulozeni_jen_do_aplikace(lab, rf):
+def test_navrat_po_ulozeni_jen_do_aplikace(lab):
     from apps.ingest.views import _back_url
 
-    org, user, *_ = lab
-    batch = ImportBatch(organization=org)
-    request = rf.get("/")
+    org, *_ = lab
+    batch = ImportBatch(pk=7, organization=org)
     for bad in ("https://example.com/x", "//example.com", "javascript:alert(1)", ""):
-        batch.summary = {"cil": {"zpet": bad}}
-        assert _back_url(request, batch) == "/import/"
-    batch.summary = {"cil": {"zpet": "/testovani/?datum=2026-11-09"}}
-    assert _back_url(request, batch) == "/testovani/?datum=2026-11-09"
+        assert _back_url(batch, {"zpet": bad}) == "/import/?hotovo=7"
+    assert _back_url(batch, {"zpet": "/testovani/?datum=2026-11-09"}) == \
+        "/testovani/?datum=2026-11-09"
 
 
 def test_zpravy_skupiny_vedou_do_k_vydani(lab):

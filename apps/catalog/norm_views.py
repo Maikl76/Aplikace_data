@@ -117,8 +117,8 @@ def _last_masses(subjects) -> dict:
     from apps.measurements.models import Measurement
 
     out = {}
-    for subject_id, value in (Measurement.objects.filter(
-            metric__code="body_mass", trial__is_valid=True,
+    for subject_id, value in (Measurement.objects.counted().filter(
+            metric__code="body_mass",
             trial__protocol_run__session__subject__in=subjects)
             .order_by("trial__protocol_run__session__date", "trial__number")
             .values_list("trial__protocol_run__session__subject_id", "value")):

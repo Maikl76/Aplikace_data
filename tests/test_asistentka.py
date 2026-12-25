@@ -12,6 +12,7 @@ import json
 import re
 from datetime import timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 from cryptography.fernet import Fernet
@@ -208,7 +209,7 @@ def test_krok_pruvodce_rika_kde_na_co_a_co_s_tim(org):
                 assert re.search(step["path"], step["url"].split("?")[0])
             # šipka se nesmí splést s menu: cíl je kotva (#…), nebo prvek v obsahu stránky
             for selector in filter(None, [*step["target"].split(" || "),
-                                          *step["ready"].split(" || ")]):
+                                          *step["ready"].split(" || "), step["done"]]):
                 assert selector.startswith(("#", "main ", "{kotva}")), (step["title"], selector)
             # tlačítko odbočky má smysl jen tam, kde odbočka hned za krokem je
             if step["offer"]:
@@ -332,16 +333,21 @@ def test_den_bez_testu_ma_znacku_pro_pruvodce(org, den):  # noqa: F811
     assert _has(full, '#nahrat ul a[href*="/mereni/provedeni/"]')
 
 
-def test_import_ma_odbocku_pro_neznamy_pristroj(org):
-    """Přístroj, který aplikace nezná: odbočka jen pro účet, který smí přístroje nastavovat."""
-    admin, client = _user(org, Role.ADMIN, "spravce")
-    steps = next(t for t in tours.for_user(admin) if t["key"] == "import")["steps"]
-    assert steps[0]["offer"] and steps[1]["side"] == tours.NEW_DEVICE
-    assert _has(client.get(reverse("import_list")).content.decode(), steps[1]["target"])
-    laborant, _ = _user(org, Role.LAB, "laborant")
-    assert not access.can(laborant, "settings_tests")
+def test_pruvodce_importem_po_ulozeni_preskoci_kontrolu(org):
+    """Jasný soubor se uloží hned: průvodce z „Vyberte soubor“ skočí rovnou na „Hotovo“."""
+    laborant, client = _user(org, Role.LAB, "laborant")
     steps = next(t for t in tours.for_user(laborant) if t["key"] == "import")["steps"]
-    assert steps[0]["offer"] == "" and not [s for s in steps if s["side"]]
+    prvni, posledni = steps[0], steps[-1]
+    assert prvni["done"] == "main [data-ulozeno]" and prvni["path"] == posledni["path"]
+    page = client.get(reverse("import_list")).content.decode()
+    assert _has(page, prvni["target"])
+    # po výběru souboru průvodce nečeká na políčko: otevřel by starší čekající soubor a tím by
+    # právě běžící nahrávání přerušil
+    assert prvni["ready"] == ""
+    assert "data-ulozeno" not in page                    # dokud se nic neuložilo, nepřeskakuje
+    assert not [s for s in steps if s["side"]]
+    source = Path("static/js/asistentka.js").read_text(encoding="utf-8")
+    assert "step.done && shown(step.done)" in source
 
 
 def test_hlaska_aplikace_ma_znacku(org, den):  # noqa: F811
@@ -489,8 +495,8 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 62
-    assert _pages(client, steps, urls) == len(steps) - 2            # bez dvou kroků nahraného souboru
+    assert len(steps) == 60
+    assert _pages(client, steps, urls) == len(steps) - 3            # bez tří kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),
                        ("pravidlo", tours.RULE), ("gen", tours.GENE), ("klient", tours.CLIENT),
@@ -505,7 +511,7 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
 
 
 def test_kroky_pruvodce_na_nahranem_souboru(db, settings):
-    """Import z přístroje: na náhledu nahraného souboru je seznam klientů i tlačítko Uložit."""
+    """Import z přístroje: na kontrole nahraného souboru jsou všechny tři otázky i Uložit."""
     from apps.ingest import services as ingest
     from tests.test_ingest import _legacy_excel
 
@@ -520,7 +526,7 @@ def test_kroky_pruvodce_na_nahranem_souboru(db, settings):
     assert tours.example(admin, "davka") == url and re.search(tours.BATCH, url)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["path"] == tours.BATCH]
-    assert _pages(client, steps, {tours.BATCH: url}) == 2
+    assert _pages(client, steps, {tours.BATCH: url}) == 3
 
 
 def test_priklad_zaznamu_jen_v_rozsahu_uctu(org, den):  # noqa: F811

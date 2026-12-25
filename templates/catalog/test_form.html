@@ -91,8 +91,8 @@
       <span class="krok-cislo">2</span>
       <div><h2 class="card-title">Co se měří</h2>
         <p class="text-sm text-muted">Ukazatele v pořadí, v jakém se zadávají. Vyberte z katalogu, nebo založte nový volbou
-          <strong>＋ Nový ukazatel</strong>. Měří-li test přístroj s exportem do tabulky, <strong>Načíst z exportu přístroje</strong> je
-          navrhne ze sloupců souboru.</p>
+          <strong>＋ Nový ukazatel</strong>. Když přístroj ukládá soubor, <strong>Načíst ze souboru z přístroje</strong> je
+          navrhne podle jeho sloupců.</p>
         <p class="text-sm text-muted mt-1"><strong>Hlavní výsledek</strong> zpráva klientovi vysvětlí a ukazuje se na kartě klienta.
           <strong>Nepovinný</strong> ukazatel se zadávat nemusí, test je hotový i bez něj.</p></div>
     </div>
@@ -102,7 +102,7 @@
         <input type="hidden" name="radek" :value="r.key">
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-6 text-muted tabular-nums" x-text="(i + 1) + '.'"></span>
-          <select :name="'m' + r.key + '_metric'" x-model="r.metric" @change="if (r.metric !== 'nova') r.region = oblasti[r.metric] || ''" class="input flex-1 min-w-[14rem]">
+          <select :name="'m' + r.key + '_metric'" x-model="r.metric" @change="if (r.metric !== 'nova') { r.region = oblasti[r.metric] || ''; rozmezi(r); }" class="input flex-1 min-w-[14rem]">
             <option value="">— vyberte ukazatel —</option>
             <template x-for="g in skupiny" :key="g.name">
               <optgroup :label="g.name">
@@ -134,11 +134,11 @@
               </select></label>
             <label class="block"><span class="text-xs text-2">Desetinná místa</span>
               <input type="number" min="0" max="4" :name="'m' + r.key + '_new_decimals'" x-model="r.new_decimals" class="input mt-1"></label>
-            <label class="block"><span class="text-xs text-2">Věrohodné od</span>
+            <label class="block"><span class="text-xs text-2">Obvykle od</span>
               <input inputmode="decimal" :name="'m' + r.key + '_new_min'" x-model="r.new_min" class="input mt-1"></label>
             <label class="block"><span class="text-xs text-2">do</span>
               <input inputmode="decimal" :name="'m' + r.key + '_new_max'" x-model="r.new_max" class="input mt-1"></label>
-            <p class="text-xs text-muted sm:col-span-6">Věrohodný rozsah hlídá překlepy při zadávání a importu.
+            <p class="text-xs text-muted sm:col-span-6">Číslo mimo obvyklé rozmezí se nepočítá, dokud ho někdo nepotvrdí. Hlídá to překlepy a chyby přístroje.
               MDC (kdy je změna skutečná) doplníte později v záložce <strong>MDC</strong>.</p>
           </div>
         </template>
@@ -152,6 +152,12 @@
               <option value="">celkový ukazatel (ne na postavě)</option>
               {% for value, label in regions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
             </select></label>
+          <template x-if="r.metric !== 'nova'"><span class="flex items-center gap-1.5" title="Číslo mimo obvyklé rozmezí se nepočítá, dokud ho někdo nepotvrdí. Platí ve všech testech, kde se ukazatel měří.">
+            <span class="text-muted">Obvykle:</span>
+            <input inputmode="decimal" :name="'m' + r.key + '_od'" x-model="r.od" class="input py-1 text-sm" style="width: 5.5rem" aria-label="Obvykle od">
+            <span class="text-muted">až</span>
+            <input inputmode="decimal" :name="'m' + r.key + '_do'" x-model="r.do" class="input py-1 text-sm" style="width: 5.5rem" aria-label="Obvykle do">
+            <span class="text-muted" x-text="jednotky[r.metric] || ''"></span></span></template>
         </div>
         <details class="ml-8" x-show="r.metric" :open="!!(r.segments.length || r.segment_other || r.modes.length || r.speeds)">
           <summary class="text-xs link cursor-pointer">další rozlišení – části těla, režim, rychlost</summary>
@@ -180,24 +186,22 @@
     </template>
     <div class="flex flex-wrap gap-2 mt-3">
       <button type="button" class="btn" @click="pridat()">{% icon "plus" %}Přidat ukazatel</button>
-      <button type="button" class="btn" @click="exp.open = !exp.open" :aria-expanded="exp.open" data-z-exportu>{% icon "upload" %}Načíst z exportu přístroje</button>
+      <button type="button" class="btn" @click="exp.open = !exp.open" :aria-expanded="exp.open" data-z-exportu>{% icon "upload" %}Načíst ze souboru z přístroje</button>
     </div>
     {% if protocol %}
-      <p class="text-xs text-muted mt-2" data-pristroje>Import z přístroje:
+      <p class="text-xs text-muted mt-2" data-pristroje>Soubory, ze kterých se test plní:
         {% for d in imports %}<span class="whitespace-nowrap"><strong class="text-2">{{ d.name }}</strong>{% if not d.hotovy %} <span class="badge badge-warn">nedokončený</span>{% endif %}
           {% if d.url %}(<a class="link" href="{{ d.url }}">{{ d.odkaz }}</a>){% endif %}</span>{% if not forloop.last %}, {% endif %}{% empty %}zatím žádný{% endfor %}
         · <a class="link" href="{% url 'device_new' %}?test={{ protocol.pk }}">přidat přístroj</a></p>
     {% endif %}
 
     <div x-show="exp.open" x-cloak class="mt-3 p-4 rounded-lg space-y-3" style="background: var(--surface-2)" id="z-exportu">
-      <p class="text-sm">Nahrajte jeden běžný export z přístroje (CSV nebo Excel). Aplikace přečte názvy sloupců,
-        sloupce se jménem, datem a dalšími údaji o člověku pozná a vynechá a ke sloupcům s čísly navrhne ukazatele –
-        z katalogu, nebo nové. Levá a pravá strana téže hodnoty se spojí do jednoho ukazatele.
-        Ze souboru se nic neukládá, jen názvy sloupců pro případné nastavení importu.</p>
+      <p class="text-sm">Nahrajte jeden běžný soubor z přístroje (CSV nebo Excel). Ke sloupcům s čísly aplikace navrhne ukazatele.
+        Jména ani hodnoty se neukládají, jen názvy sloupců.</p>
       <div class="flex flex-wrap items-center gap-2">
-        <input type="file" accept=".csv,.txt,.xlsx" x-ref="soubor" class="text-sm" aria-label="Export z přístroje">
+        <input type="file" accept=".csv,.txt,.xlsx" x-ref="soubor" class="text-sm" aria-label="Soubor z přístroje">
         <button type="button" class="btn btn-sm btn-primary" @click="nacistExport()" :disabled="exp.nacita">Načíst</button>
-        <span class="text-xs text-muted">nebo vyzkoušejte smyšlený export:
+        <span class="text-xs text-muted">nebo vyzkoušejte smyšlený soubor:
           {% for kod, popis in demo_exports %}<button type="button" class="link text-sm" @click="nacistExport('{{ kod }}')">{{ popis }}</button>{% if not forloop.last %} · {% endif %}{% endfor %}</span>
       </div>
       <p x-show="exp.nacita" class="text-sm text-muted">Čtu soubor…</p>
@@ -218,14 +222,14 @@
             </template>
           </ul>
           <button type="button" class="btn btn-sm btn-primary" @click="pridatZExportu()">{% icon "plus" %}Přidat vybrané do testu</button>
-          <p class="text-xs text-muted">Zkontrolujte u nových ukazatelů český název, <em>co je lepší</em> a věrohodný rozsah – to ze souboru poznat nejde.
-            Jednotku můžete změnit (např. g → kg) – import pak hodnoty sám převede.</p>
+          <p class="text-xs text-muted">Zkontrolujte u nových ukazatelů český název, <em>co je lepší</em> a obvyklé rozmezí, to ze souboru poznat nejde.
+            Jednotku můžete změnit (např. g → kg), hodnoty se pak převedou samy.</p>
         </div>
       </template>
       <p x-show="exp.pridano" class="text-sm" style="color: var(--good)" x-text="'Přidáno do testu: ' + exp.pridano + ' – najdete je výše v seznamu ukazatelů.'"></p>
       <div x-show="exp.soubor" class="space-y-2 pt-2 border-t" style="border-color: var(--border)">
         <label class="flex items-start gap-2 text-sm"><input type="checkbox" :name="exp.soubor ? 'nastavit_import' : ''" value="on" x-model="exp.importovat" class="mt-1">
-          <span>Po uložení testu nastavit i <strong>import z tohoto přístroje</strong> – sloupce budou přiřazené, zbude určit sloupec se jménem a datem. Exporty pak stačí nahrát v Importu.</span></label>
+          <span>Naučit aplikaci <strong>poznávat soubory z tohoto přístroje</strong>. Po uložení testu jen zkontrolujete, co je ve sloupcích. Soubory pak stačí nahrát v Importu.</span></label>
         <label class="block text-sm" x-show="exp.importovat"><span class="text-xs text-2">Název přístroje</span>
           <input :name="exp.soubor ? 'nazev_pristroje' : ''" x-model="exp.pristroj" maxlength="120" class="input mt-1" style="width: min(20rem, 100%)" placeholder="např. Izokinetický dynamometr"></label>
       </div>
@@ -273,9 +277,14 @@ function novyTest() {
     ...r, sides: r.sides && r.sides.length ? r.sides : ["B"], segments: r.segments || [], modes: r.modes || [],
     region: r.region || "" }));
   const oblasti = Object.fromEntries(metriky.map(m => [m.id, m.region || ""]));
+  const jednotky = Object.fromEntries(metriky.map(m => [m.id, m.unit || ""]));
   let dalsi = radky.length + 100;
   return {
-    radky, skupiny, oblasti,
+    radky, skupiny, oblasti, jednotky,
+    rozmezi(r) {               // obvyklé rozmezí patří ukazateli – po výběru jiného se doplní jeho
+      const m = metriky.find(x => x.id === r.metric);
+      r.od = m ? m.od : ""; r.do = m ? m.do : "";
+    },
     exp: { open: false, nacita: false, chyba: "", skupiny: [], identita: [], soubor: "",
            importovat: true, pristroj: "", pridano: 0 },
     async nacistExport(ukazka) {
@@ -300,7 +309,6 @@ function novyTest() {
         this.exp.soubor = vysledek.soubor;
         const pristroj = this.$root.querySelector("[name=device]");
         this.exp.pristroj = (pristroj && pristroj.value) || this.exp.pristroj;
-        if (!vysledek.datum) this.exp.chyba = "V souboru jsem nenašel sloupec s datem měření – import bude potřebovat, abyste ho v průvodci přístrojem vybrali.";
       } catch (e) {
         this.exp.chyba = "Soubor se nepodařilo odeslat – zkuste to znovu.";
       } finally {
@@ -319,9 +327,10 @@ function novyTest() {
         }
         this.radky.push({ key: String(dalsi++), metric: g.metric, primary: false, optional: false,
           sides: g.sides, modes: [], speeds: "", segments: g.segments, segment_other: "",
-          region: g.metric === "nova" ? "" : (this.oblasti[g.metric] || ""),
+          region: g.metric === "nova" ? "" : (this.oblasti[g.metric] || ""), od: "", do: "",
           new_name: g.new_name, new_unit: g.new_unit, new_dir: "neutral", new_decimals: g.decimals,
           new_rule: "prumer", new_min: "", new_max: "", sloupce: g.columns });
+        this.rozmezi(this.radky[this.radky.length - 1]);
       }
       this.radky = this.radky.filter(r => r.metric !== "");      // prázdný úvodní řádek pryč
       if (this.radky.length && !this.radky.some(r => r.primary)) this.radky[0].primary = true;
@@ -332,7 +341,7 @@ function novyTest() {
       // první přidaná metrika testu bez klíčové je klíčová (jde odškrtnout)
       this.radky.push({ key: String(dalsi++), metric: "", primary: !this.radky.some(r => r.primary),
         optional: false, sides: ["B"], modes: [],
-        speeds: "", segments: [], segment_other: "", region: "", new_name: "", new_unit: "", new_dir: "neutral",
+        speeds: "", segments: [], segment_other: "", region: "", od: "", do: "", new_name: "", new_unit: "", new_dir: "neutral",
         new_decimals: 2, new_rule: "prumer", new_min: "", new_max: "" });
     },
     posun(i, smer) {

@@ -50,8 +50,8 @@ def _day_values(metric, subjects, date_from, date_to) -> dict:
     primary = _primary_protocols().get(metric.pk, set())
     raw = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     codes = {}
-    qs = (Measurement.objects
-          .filter(metric=metric, trial__is_valid=True, trial__protocol_run__is_primary=True,
+    qs = (Measurement.objects.counted()
+          .filter(metric=metric, trial__protocol_run__is_primary=True,
                   trial__protocol_run__session__subject__in=subjects,
                   trial__protocol_run__session__date__gte=date_from,
                   trial__protocol_run__session__date__lte=date_to)

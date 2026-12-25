@@ -1,5 +1,5 @@
 """
-Režim deníku SQLite podle toho, kde databáze leží.
+SQLite: dlouhé dotazy po částech a režim deníku podle toho, kde databáze leží.
 
 WAL (čtení souběžně se zápisem) potřebuje sdílenou paměť mezi procesy,
 které databázi otevírají, a proto funguje jen na místním disku. Na
@@ -20,6 +20,13 @@ import sqlite3
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
+
+
+def chunks(ids, size: int = 500):
+    """Dlouhý seznam po částech – starší SQLite dovolí v jednom dotazu jen 999 hodnot."""
+    ids = list(ids)
+    for start in range(0, len(ids), size):
+        yield ids[start:start + size]
 
 
 def wanted_mode() -> str:

@@ -179,9 +179,12 @@ def odd_trial(values: list[tuple[int, float]]) -> tuple[int, float] | None:
 def row_warnings(metric, values: list[tuple[int, float]], out_of_range: list[int]) -> list[str]:
     """
     Kontrola hned při zadávání – stejná slova, jaká pak říká krok Kontrola:
-    rozptyl platných pokusů nad mezí metriky a hodnoty mimo věrohodný rozsah.
+    rozptyl platných pokusů nad mezí metriky a čísla mimo obvyklé rozmezí, která
+    čekají na ověření (nepočítají se, viz unusual.py). Stejný text má zadavani.js.
     """
     from apps.reports.results import trial_cv
+
+    from .unusual import span_text
 
     out = []
     if metric.trial_cv_limit is not None and len(values) >= 2:
@@ -192,16 +195,11 @@ def row_warnings(metric, values: list[tuple[int, float]], out_of_range: list[int
                 text += f": pokus {worst[0]} se liší o {worst[1]:.0f} % od ostatních – změřit znovu?"
             out.append(text + ("" if worst else " – změřit znovu?"))
     if out_of_range:
-        unit = f" {metric.unit}" if metric.unit and metric.unit != "-" else ""
-        if metric.plausible_min is not None and metric.plausible_max is not None:
-            span = f"{metric.plausible_min:g}–{metric.plausible_max:g}{unit}"
-        elif metric.plausible_min is not None:
-            span = f"od {metric.plausible_min:g}{unit}"
-        else:
-            span = f"do {metric.plausible_max:g}{unit}"
-        out.append(f"{'Pokus' if len(out_of_range) == 1 else 'Pokusy'} "
-                   f"{', '.join(str(n) for n in out_of_range)} mimo věrohodný rozsah ({span}) – "
-                   "překlep, nebo chyba přístroje?")
+        one = len(out_of_range) == 1
+        span = span_text(metric)
+        out.append(f"{'Pokus' if one else 'Pokusy'} {', '.join(str(n) for n in out_of_range)} "
+                   f"nesedí{f' (obvykle {span})' if span else ''}, proto se "
+                   f"{'nepočítá' if one else 'nepočítají'}. Překlep, nebo chyba přístroje?")
     return out
 
 
@@ -244,10 +242,13 @@ def build_grid(protocol_run, *, columns: int | None = None) -> list[dict]:
                      for n in trials if n not in invalid
                      and (pm.metric_id, combo["side"], combo["mode"], combo["speed"],
                           combo["segment"], n) in existing]
-            outside = [n for n in trials
-                       if (m := existing.get((pm.metric_id, combo["side"], combo["mode"],
-                                              combo["speed"], combo["segment"], n)))
-                       and m.quality == Measurement.Quality.OUT_OF_RANGE]
+            qualities = {n: m.quality for n in trials
+                         if (m := existing.get((pm.metric_id, combo["side"], combo["mode"],
+                                                combo["speed"], combo["segment"], n)))}
+            outside = [n for n, quality in qualities.items()
+                       if quality in Measurement.WAITING and n not in invalid]
+            excluded = [n for n, quality in qualities.items()
+                        if quality == Measurement.Quality.EXCLUDED and n not in invalid]
             rows.append({
                 "protocol_metric": pm,
                 "metric": pm.metric,
@@ -258,6 +259,10 @@ def build_grid(protocol_run, *, columns: int | None = None) -> list[dict]:
                 "label": _combo_label(combo),
                 "cells": cells,
                 "warnings": row_warnings(pm.metric, valid, outside),
+                # čísla, která se nepočítají: čekají na ověření, nebo je někdo vyřadil
+                "waiting": bool(outside),
+                "excluded": excluded,
+                "decide": field_name(pm, combo, 0) if outside or excluded else "",
             })
     return rows
 

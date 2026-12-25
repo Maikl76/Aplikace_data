@@ -8,7 +8,7 @@
     <a href="{% url 'session_detail' run.session_id %}" class="text-sm link">← {{ run.session.jmeno }} · {{ run.session.date|date:"j. n. Y" }}</a>
     <h1 class="text-2xl font-semibold mt-1">{{ run.protocol.name }}{% if not run.is_primary %} <span class="badge align-middle">opakované měření</span>{% endif %}</h1>
     <p class="text-sm text-muted">
-      {% if run.protocol.device %}{{ run.protocol.device }}{% endif %}{% if run.started_at %} · {{ run.started_at|time:"H:i" }}{% endif %}{% if not run.external_ref and not ma_hodnoty %} · {% if import_zdroje %}<span title="Export z tohoto přístroje vyplní tento test">import: {{ import_zdroje|join:", " }}</span>{% else %}<span title="Pro tento test není profil importu – hodnoty se zadávají ručně">jen ruční zadání</span>{% if pristup.manage %} · <a class="link" href="{% url 'device_new' %}">přidat přístroj</a>{% endif %}{% endif %}{% endif %}{% if run.external_ref|slice:":9" == "odvozeno:" %} · vypočteno automaticky z ostatních testů{% elif run.external_ref %} · importováno z přístroje{% endif %}
+      {% if run.protocol.device %}{{ run.protocol.device }}{% endif %}{% if run.started_at %} · {{ run.started_at|time:"H:i" }}{% endif %}{% if not run.external_ref and not ma_hodnoty %} · {% if import_zdroje %}<span title="Soubor z tohoto přístroje vyplní tento test">z přístroje: {{ import_zdroje|join:", " }}</span>{% else %}<span title="Soubor z přístroje k tomuto testu aplikace zatím nezná">zadává se ručně</span>{% endif %}{% endif %}{% if run.external_ref|slice:":9" == "odvozeno:" %} · vypočteno automaticky z ostatních testů{% elif run.external_ref %} · načteno z přístroje{% endif %}
     </p>
   </div>
   <div class="flex flex-wrap gap-2">
@@ -50,13 +50,12 @@
   <div class="flex-1 min-w-[16rem]">
     <h2 class="card-title">Hodnoty z přístroje</h2>
     <p class="text-sm text-2 mt-0.5">
-      {% if import_zdroje %}Export z <strong>{{ import_zdroje|join:", " }}</strong> (xlsx nebo csv) nahrajte sem – hodnoty se zapíší do tohoto testu, nic není třeba opisovat.
-      {% else %}Pro tento test aplikace zatím nezná formát exportu; export můžete zkusit nahrát, nebo hodnoty zapište ručně níže.{% if pristup.manage %} Formát přidáte průvodcem <a class="link" href="{% url 'device_new' %}">Nový přístroj</a>.{% endif %}{% endif %}
-      {% if ma_hodnoty %}<br><span class="text-muted">Tento test už má ručně zadané hodnoty; export by vedle nich založil další provedení.</span>{% endif %}
-      Ručně zadávejte jen to, co přístroj neexportuje.
+      {% if import_zdroje %}Nahrajte sem soubor z <strong>{{ import_zdroje|join:", " }}</strong>, hodnoty se zapíšou do tohohle testu.
+      {% else %}Přístroj k tomuhle testu aplikace zatím nezná. Soubor z něj přesto nahrajte, aplikace se zeptá, co v něm je. Nebo hodnoty zapište ručně níž.{% endif %}
+      {% if ma_hodnoty %}<br><span class="text-muted">Tenhle test už má ručně zadané hodnoty. Soubor by vedle nich založil další měření.</span>{% endif %}
     </p>
   </div>
-  {% include "measurements/_upload_export.html" with run_pk=run.pk protocol_pk=run.protocol_id label="Nahrát export k tomuto testu" css=ma_hodnoty|yesno:",btn-primary" title="Hodnoty se zapíší do tohoto provedení; v náhledu se předvybere tento klient" %}
+  {% include "measurements/_upload_export.html" with run_pk=run.pk protocol_pk=run.protocol_id label="Nahrát soubor k tomuto testu" css=ma_hodnoty|yesno:",btn-primary" title="Hodnoty se zapíšou do tohoto testu" %}
 </section>
 {% endif %}
 

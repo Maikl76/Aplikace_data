@@ -68,7 +68,7 @@
         </li>
       {% empty %}
         <li class="px-4 py-6 text-sm text-muted border-t" style="border-color: var(--border)">
-          Zatím žádná data. Nahrajte export z přístroje v {% if pristup.measure %}<a class="link" href="{% url 'import_list' %}">Importu</a>{% else %}Importu{% endif %}
+          Zatím žádná data. Nahrajte soubor z přístroje v {% if pristup.measure %}<a class="link" href="{% url 'import_list' %}">Importu</a>{% else %}Importu{% endif %}
           nebo založte {% if pristup.measure %}<a class="link" href="{% url 'session_create' %}">nové měření</a>{% else %}nové měření{% endif %}.
         </li>
       {% endfor %}

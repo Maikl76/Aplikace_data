@@ -1,7 +1,8 @@
 {% load ui %}
-{% comment %}Nahrání exportu z přístroje přímo z testu (run_pk + protocol_pk: hodnoty do tohoto provedení,
+{% comment %}Nahrání souboru z přístroje přímo z testu (run_pk + protocol_pk: hodnoty do tohoto provedení,
 řádky bez typu testu jako tento test), z testovacího dne (session_pk) nebo z Týmového testování
-(skupina_datum + skupina a skupina_baterie): náhled předvybere klienta, po uložení se sem aplikace vrátí.{% endcomment %}
+(skupina_datum + skupina a skupina_baterie). Jasný soubor se uloží hned, na zbytek se aplikace
+zeptá (Import); po uložení se sem vrátí.{% endcomment %}
 <form method="post" action="{% url 'import_upload' %}" enctype="multipart/form-data" class="inline-flex">
   {% csrf_token %}
   {% if run_pk %}<input type="hidden" name="provedeni" value="{{ run_pk }}"><input type="hidden" name="protocol" value="{{ protocol_pk }}">
@@ -12,8 +13,9 @@
     {% if skupina %}<input type="hidden" name="testovani_skupina" value="{{ skupina }}"><input type="hidden" name="testovani_dotaz" value="{{ skupina_dotaz }}">{% endif %}
   {% endif %}
   <input type="hidden" name="adapter" value="auto">
-  <label class="btn {{ css|default:'' }} cursor-pointer" title="{{ title|default:'Export z VALD (xlsx, csv) – po nahrání se ukáže náhled ke kontrole' }}">
-    {% icon "upload" %}{{ label|default:"Nahrát export z přístroje" }}
-    <input type="file" name="file" accept=".xlsx,.xls,.csv" multiple class="sr-only" onchange="this.form.submit()">
+  <label class="btn {{ css|default:'' }} cursor-pointer" title="{{ title|default:'Soubor z přístroje (Excel nebo CSV). Co je jasné, se uloží hned.' }}">
+    {% icon "upload" %}<span>{{ label|default:"Nahrát soubor z přístroje" }}</span>
+    <input type="file" name="file" accept=".xlsx,.xls,.csv,.txt" multiple class="sr-only" onchange="if (this.files.length) { var t = this.previousElementSibling; t.dataset.nahrava = t.textContent; t.textContent = 'Načítám…'; this.form.submit(); }">
   </label>
+  <script>window.addEventListener("pageshow", function (e) { if (e.persisted) document.querySelectorAll("[data-nahrava]").forEach(function (t) { t.textContent = t.dataset.nahrava; }); });</script>
 </form>

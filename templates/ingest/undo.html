@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Vrátit zpět – Import – FTVS{% endblock %}
+{% block content %}
+{% include "ingest/_tabs.html" with tab="ulozene" %}
+<a href="{% url 'import_saved' %}" class="text-sm link">← Uložené</a>
+<h1 class="text-2xl font-semibold mt-1">Opravdu vrátit zpět?</h1>
+<p class="text-sm text-muted mt-1 mb-4 break-all">{{ batch.raw_file.original_name }}</p>
+<section class="card p-5 max-w-2xl">
+  {% for w in warnings %}<p class="text-sm">{{ w }}</p>{% endfor %}
+  <form method="post" action="{% url 'import_undo' batch.pk %}" class="vys-akce">{% csrf_token %}
+    <input type="hidden" name="presto" value="1">
+    <button class="btn">Přesto vrátit</button>
+    <a class="btn btn-primary" href="{% url 'import_saved' %}">Nechat, jak to je</a>
+  </form>
+</section>
+{% endblock %}
