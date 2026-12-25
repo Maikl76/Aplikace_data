@@ -36,7 +36,7 @@ from .models import Role, User
 
 logger = logging.getLogger(__name__)
 
-DAILY_SUBDIR = "denni"        # denní zálohy zvlášť, ať nevytlačí zálohy před aktualizací
+DAILY_SUBDIR = backup.DAILY   # denní zálohy zvlášť, ať nevytlačí zálohy před aktualizací
 BACKUP_MAX_AGE_DAYS = 2       # starší záloha = varování
 DISK_MIN_FREE_GB = 2.0
 WEEKDAYS = ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"]
@@ -79,8 +79,10 @@ def daily(organization, *, booking_url: str = "", force: bool = False, today=Non
 
     # 1. záloha
     try:
+        # ukázka běží na účtu s kvótou: při nedostatku místa ustoupí nejstarší zálohy; na
+        # počítači s opravdovými daty o nich rozhoduje člověk (stav to napíše)
         result = backup.backup_sqlite(root=daily_backup_dir(), keep=settings.BACKUP_KEEP_DAILY,
-                                      label="denni")
+                                      label="denni", free_space=settings.DEMO_MODE)
         out.log["zaloha"] = {"ok": True, "cesta": str(result.path), "mb": round(result.size_mb, 1),
                              "soubory": result.files, "env": result.has_env}
         organization.backup_at = now

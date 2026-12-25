@@ -22,18 +22,25 @@ class Command(BaseCommand):
                             help="Soubor databáze; výchozí je ten z nastavení (DATABASE_URL).")
         parser.add_argument("--popis", default="",
                             help="Připojí se k názvu složky, např. pred-aktualizaci.")
+        parser.add_argument("--uvolnit-misto", action="store_true",
+                            help="Když dojde místo, nejdřív smaže nejstarší zálohy (nejnovější "
+                                 "zůstanou). Pro účet s kvótou, třeba na PythonAnywhere.")
 
     def handle(self, *args, **options):
         try:
             result = backup.backup_sqlite(
                 root=Path(options["cil"]) if options["cil"] else None,
-                keep=options["ponechat"], label=options["popis"], database=options["databaze"])
+                keep=options["ponechat"], label=options["popis"], database=options["databaze"],
+                free_space=options["uvolnit_misto"])
         except backup.BackupError as exc:
             raise CommandError(str(exc)) from exc
 
         self.stdout.write(self.style.SUCCESS(f"Záloha: {result.path}"))
         self.stdout.write(f"  databáze {result.size_mb:.1f} MB, nahraných souborů {result.files}, "
                           f".env {'ano' if result.has_env else 'NE – chybí, jména by ze zálohy nešla přečíst'}")
+        if result.freed:
+            self.stdout.write(f"  na disku docházelo místo, smazáno nejstarších záloh: "
+                              f"{result.freed}")
         if result.removed:
             self.stdout.write(f"  smazáno starších záloh: {result.removed} "
                               f"(nechávám {max(options['ponechat'], 1)})")

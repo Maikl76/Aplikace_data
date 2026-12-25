@@ -19,7 +19,11 @@ nesedí (stará nebo chybějící záloha, málo místa, údržba neběží).
    profilu), nechává posledních `BACKUP_KEEP_DAILY` (výchozí 7). Zálohy
    před aktualizací (`pa-update.sh`, `zalohovat.bat`) leží o složku výš
    a mají vlastní limit. Server s PostgreSQL zálohuje `deploy/backup.sh`
-   z cronu – tam se tento krok přeskočí.
+   z cronu – tam se tento krok přeskočí. Nahraný soubor, který se od minulé
+   zálohy nezměnil, se podruhé neukládá (pevný odkaz), každá záloha je ale
+   úplná a jde zkopírovat jinam. Když na disku dojde místo, záloha to řekne;
+   starší zálohy kvůli místu maže sama jen ukázka na PythonAnywhere
+   (`DEMO_MODE`), jinde o nich rozhodne člověk.
 2. **Úklid starých importů**: nedokončené a zrušené importy starší než
    30 dní se smažou i se souborem (uložené importy nikdy).
 3. **Připomínky dalšího měření** (totéž, co dělal Přehled a příkaz
@@ -66,6 +70,7 @@ MAINTENANCE_IN_WEB=True
 `apps/core/maintenance.py`: `daily(org)` (jednou denně, `force=` podruhé),
 `ensure_today(org)` z Přehledu, `status(org)` čísla a varování,
 `status_message(org, info)` text e‑mailu, `send_status(org)`. Záloha je
-v `apps/core/backup.py` (`backup_sqlite`), kterou používá i příkaz
-`zalohovat`. Stav u pracoviště: `maintenance_at`, `maintenance_log`,
-`backup_at`, `backup_note`, `status_mailed_on`. Testy: `tests/test_provoz.py`.
+v `apps/core/backup.py` (`backup_sqlite`, místo na disku `missing_space`
+a `make_room`), kterou používá i příkaz `zalohovat` (`--uvolnit-misto`). Stav u pracoviště: `maintenance_at`, `maintenance_log`,
+`backup_at`, `backup_note`, `status_mailed_on`. Testy: `tests/test_provoz.py`,
+`tests/test_zaloha_misto.py`.

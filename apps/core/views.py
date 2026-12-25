@@ -634,7 +634,8 @@ def operations(request):
         if action == "zaloha":
             try:
                 result = backup.backup_sqlite(root=maintenance.daily_backup_dir(),
-                                              keep=settings.BACKUP_KEEP_DAILY, label="rucni")
+                                              keep=settings.BACKUP_KEEP_DAILY, label="rucni",
+                                              free_space=settings.DEMO_MODE)
             except backup.BackupError as exc:
                 messages.error(request, f"Záloha se nepovedla: {exc}")
             else:

@@ -193,13 +193,27 @@ bash deploy/pa-update.sh
 ```
 
 Stáhne novou verzi, **zazálohuje databázi a nahrané soubory** do složky
-`~/Zalohy-FTVS` (posledních 10 záloh), upraví databázi, doplní do katalogu
+`~/Zalohy-FTVS` (posledních 5 záloh), upraví databázi, doplní do katalogu
 nové testy a do ukázky chybějící ukázkové účty portálu (`klient`,
 `rodic`, `trener`, `metodik`) a restartuje aplikaci. **Data zůstanou** – účty, zprávy,
 cokoli jste v ukázce zadali. Pak v prohlížeči **Ctrl+F5**.
 
 `git pull` zvlášť předem je důležitý: skript se při stahování sám mění
 a bash by jinak dojel starou verzi.
+
+**Místo na disku.** Volný účet má 512 MB. Když se nová záloha nevejde, skript nejdřív
+smaže nejstarší zálohy (nejnovější před aktualizací i nejnovější denní zůstanou vždy)
+a řekne kolik. Nestačí-li to, skončí dřív, než na databázi sáhne, a vypíše, co kolik
+místa zabírá. Soubory, které se nezměnily (PDF článků), jsou ve všech zálohách uložené
+jen jednou. Po aktualizaci se smažou i staré verze stylů a skriptů.
+
+Když se kvůli plnému disku nestáhne ani nová verze (*Disk quota exceeded*), nebo se
+zálohou skončí starší verze skriptu (*disk I/O error*), smažte nejdřív nejstarší zálohu
+a pusťte aktualizaci znovu:
+
+```
+rm -r "$(ls -1d ~/Zalohy-FTVS/ftvs-zaloha-* | head -n 1)"
+```
 
 ### Denní údržba (plánovaná úloha)
 
@@ -210,7 +224,7 @@ Na záložce **Tasks** založte denní úlohu (čas podle sebe, třeba 03:00):
 ```
 
 Jednou denně zazálohuje databázi a nahrané soubory do `~/Zalohy-FTVS/denni`
-(posledních 7), smaže staré nedokončené importy, rozešle připomínky měření
+(poslední 3; `BACKUP_KEEP_DAILY` v `.env`), smaže staré nedokončené importy, rozešle připomínky měření
 a v pondělí pošle správci e‑mail se stavem (jen s nastaveným poštovním
 serverem). Bez úlohy to jako pojistka udělá první otevření Přehledu v daný
 den. Stav je v aplikaci v *Nastavení → Provoz a zálohy*. Volné účty mají
@@ -371,16 +385,16 @@ Nejčastější příčiny:
 | *DisallowedHost* | v `.env` nesedí `DJANGO_ALLOWED_HOSTS` s adresou |
 | stránka bez stylů | neproběhl `collectstatic` (krok 6) |
 | nejde se přihlásit | heslo `admin` se bere z `.env` jen při prvním `bootstrap_demo`; změna pak `python manage.py changepassword admin`. Kolegovi pošle správce nový odkaz na stránce *Kolegové* |
-| *Disk quota exceeded* | instalace bez `--no-cache-dir`; smažte `~/.cache/pip`; zálohy v `~/Zalohy-FTVS` (nechává se jich 10) |
+| *disk I/O error* při záloze, *Disk quota exceeded*, *marshal data too short* | účet má plnou kvótu – viz *Místo na disku* v části *Aktualizace po změnách* |
 | po aktualizaci chybí data | `bash deploy/pa-update.sh --obnovit` vrátí stav před poslední aktualizací |
 | aplikace je prázdná a přidání sportu či klienta skončí chybou | účet nemá vyplněnou organizaci; aktualizace ji doplní sama, jinak v administraci u uživatele vyberte organizaci |
 | *Administrace genetiky* (nebo jiná nová část administrace) hlásí „nenalezeno“ | skupiny oprávnění rolí jsou ze starší verze; aktualizace je srovná sama, jinak `python manage.py seed_roles` (superuživatele se netýká) |
 
 ## Co tu nepoběží
 
-- **PDF zpráv** — chybí systémové knihovny pro WeasyPrint. Aplikace zprávu
-  ukáže v HTML a řekne to.
-- **Lokální jazykový model** — LM Studio tu neběží; buď souhrny píše šablona
+- **PDF zpráv** — chybí systémové knihovny pro WeasyPrint. Zpráva je úplná i bez
+  něj, PDF si každý uloží z okna tisku (*Otevřít k tisku*).
+- **Lokální jazykový model** — LM Studio tu neběží; buď texty zpráv skládá aplikace
   a ukázky od modelu se nahrávají z laboratorního PC, nebo se pro zkušební
   provoz nastaví cloudový Gemini (viz výše).
 

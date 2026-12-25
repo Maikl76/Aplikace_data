@@ -4,9 +4,12 @@
 #     cd ~/Aplikace_data && git pull && bash deploy/pa-update.sh
 #
 # Stáhne novou verzi, ZAZÁLOHUJE databázi a nahrané soubory (~/Zalohy-FTVS,
-# posledních 10 záloh), upraví databázi, doplní do katalogu nové testy
+# posledních 5 záloh), upraví databázi, doplní do katalogu nové testy
 # a do ukázky chybějící ukázkové účty a restartuje webovou aplikaci.
 # Data v ukázce – účty, zprávy, cokoli jste tu zadali – zůstanou.
+# Dojde-li místo (účet má kvótu), smažou se nejdřív nejstarší zálohy. Když se
+# záloha nepovede, skript skončí dřív, než na databázi sáhne, a vypíše, co
+# zabírá místo.
 #
 #     bash deploy/pa-update.sh --nova-data
 #
@@ -89,6 +92,11 @@ main() {
         echo "Doinstalovávám knihovny..."
         "$VENV/bin/pip" install --no-cache-dir --quiet -r requirements/demo.txt
     fi
+    # Přeložené soubory Pythonu: při plném disku zůstávají useknuté („marshal data too
+    # short“) a aplikace by s nimi nenaběhla. Vytvoří se znovu, až bude po záloze místo.
+    find "$APP/apps" "$APP/config" -name __pycache__ -type d -prune -exec rm -rf {} +
+    export PYTHONDONTWRITEBYTECODE=1
+
     # Tajný klíč Djanga je v produkčním nastavení povinný – bez něj by se
     # nespustil ani následující příkaz. Chybí-li nebo je ukázkový, doplní se.
     if ! grep -qE '^DJANGO_SECRET_KEY=.{32,}$' .env \
@@ -111,7 +119,22 @@ main() {
         echo "Zálohuji databázi a nahrané soubory..."
         local LABEL="pred-aktualizaci"
         [ "$MODE" = "--obnovit" ] && LABEL="pred-obnovou"
-        "$PY" manage.py zalohovat --cil "$BACKUPS" --ponechat 10 --popis "$LABEL"
+        if ! "$PY" manage.py zalohovat --cil "$BACKUPS" --ponechat 5 --popis "$LABEL" --uvolnit-misto; then
+            {
+                echo
+                echo "AKTUALIZACE NEPROBĚHLA: bez zálohy se databáze nemění. Vaše data jsou, jak byla."
+                echo "V záložce Web teď neklikejte na Reload, dokud aktualizace neprojde celá."
+                echo "Kolik místa co zabírá:"
+                du -sh "$BACKUPS" "$VENV" "$APP/.git" "$APP/media" "$APP/staticfiles" "$DB" \
+                    "$HOME/.cache" "$HOME/.local" 2>/dev/null | sort -rh || true
+            } >&2
+            exit 1
+        fi
+    fi
+    unset PYTHONDONTWRITEBYTECODE
+    # Denních záloh stačí na účtu s kvótou méně; vlastní hodnota v .env zůstane.
+    if ! grep -qE '^BACKUP_KEEP_DAILY=' .env; then
+        printf '\n# Kolik denních záloh nechat (účet na PythonAnywhere má omezené místo).\nBACKUP_KEEP_DAILY=3\n' >> .env
     fi
 
     case "$MODE" in
@@ -184,6 +207,8 @@ main() {
     # se vrátí do klasického režimu (jde to, jen když ji nikdo jiný nemá otevřenou).
     sleep 5
     "$PY" manage.py rezim_databaze --opakovat 10 || true
+    # Staré verze stylů a skriptů, které po aktualizacích zůstávají ve staticfiles.
+    "$PY" manage.py uklid_statickych || true
     # Kontrola: databáze, zápis, účty bez pracoviště, poslední chyba webu.
     "$PY" manage.py kontrola_ukazky || true
 

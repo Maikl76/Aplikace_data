@@ -29,7 +29,9 @@ def org(db, settings, tmp_path, monkeypatch):
     settings.EMAIL_HOST = "smtp.test"
     settings.STATUS_MAIL_WEEKDAY = timezone.localdate().weekday()
 
-    def fake_backup(*, root=None, keep=10, label="", database=None):
+    def fake_backup(*, root=None, keep=10, label="", database=None, free_space=False):
+        # starší zálohy smí kvůli místu mazat jen ukázka, na počítači laboratoře rozhodne člověk
+        assert free_space is settings.DEMO_MODE
         target = Path(root) / f"ftvs-zaloha-test-{label}"
         target.mkdir(parents=True, exist_ok=True)
         (target / "db.sqlite3").write_bytes(b"x" * 1000)
