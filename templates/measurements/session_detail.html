@@ -10,7 +10,7 @@
         <a href="{% url 'subject_detail' session.subject.pk %}" class="hover:underline">{{ session.jmeno }}</a>
       </h1>
       <p class="text-sm text-muted">
-        {{ session.subject.sport|default:"bez sportu" }}{% if products %} · <span data-produkty-dne>{% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if battery_note %} · baterie {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
+        {% if session.subject.sport or not products %}{{ session.subject.comes_for }}{% if products %} · {% endif %}{% endif %}{% if products %}<span data-produkty-dne>{% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if battery_note %} · baterie {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
       </p>
     </div>
   </div>

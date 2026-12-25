@@ -46,6 +46,7 @@ class Command(BaseCommand):
         while True:
             for org in orgs:
                 try:
+                    org.refresh_from_db()     # běží celé dny – nastavení se mezitím mění
                     out = maintenance.daily(org, booking_url=link, force=options["force"])
                 except Exception:   # údržba nesmí spadnout kvůli jednomu kroku
                     logger.exception("Denní údržba pracoviště %s selhala", org.short_name)

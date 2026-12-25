@@ -94,9 +94,7 @@ def test_interakce_variant_v_aplikaci(org):
     PanelItem.objects.create(panel=panel, variant=ace)
     assert client.get(url).context["step"]["done"]
 
-    # mazat smí správce; kombinace genů do přípravy nepatří
+    # mazat smí správce
     assert lab.post(reverse("genetics_interaction_delete", args=[inter.pk])).status_code == 403
     client.post(reverse("genetics_interaction_delete", args=[inter.pk]))
     assert not GeneInteraction.objects.exists()
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert "z 3 kroků" in steps["Genetika"]["text"]

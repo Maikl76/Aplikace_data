@@ -113,7 +113,7 @@ def _session_key(device) -> str:
 
 def _denied(request):
     messages.error(request, "Přístroje nastavuje správce nebo metodik s nastavením testů "
-                            "(Kolegové → Přístup).")
+                            "(Nastavení → Kolegové).")
     return redirect("dashboard")
 
 

@@ -105,12 +105,12 @@ def session_create(request):
     if post and form.existing is not None and len(form.errors) == 1:
         # Den už existuje: druhý se nezakládá, zvolené testy se přidají do něj.
         session = form.existing
+        session.products.add(*products)
         added = planning.ensure_runs(session, planning.in_order(
             form.cleaned_data.get("protocols") or [], setup["order"]))
         if session.battery_id is None and setup["battery"] is not None:
             session.battery = setup["battery"]
             session.save(update_fields=["battery", "updated_at"])
-        session.products.add(*products)
         messages.info(request, f"Testovací den {session.date:%d.%m.%Y} pro "
                                f"{session.subject.code} už existoval – otevřen"
                                + (f", přidáno testů: {added}." if added else "."))
@@ -164,9 +164,9 @@ def _battery_subjects(request, battery):
 
 def _team_choice(request, params) -> dict:
     """
-    Týmové testování: u koho (skupina – sport, kategorie, tým) a co se měří (produkty, nebo
-    sada testů – baterie sportu skupiny se zapnutým Zaměřením a bateriemi, nebo vlastní
-    výběr testů). Starší odkazy s ?baterie= vyberou skupinu i sadu podle baterie.
+    Týmové testování: u koho (skupina – sport, kategorie, tým, klienti produktu) a co se měří
+    (produkty, nebo sada testů – baterie sportu skupiny se zapnutým Zaměřením a bateriemi,
+    nebo vlastní výběr testů). Starší odkazy s ?baterie= vyberou skupinu i sadu podle baterie.
     """
     from urllib.parse import urlencode
 
@@ -199,7 +199,11 @@ def _team_choice(request, params) -> dict:
     allowed = {p.pk: p for p in planning.protocol_choices(user.organization)}
     kinds, notes, battery, sada, chosen_tests = [], [], None, "", []
     if co == selection.PRODUCT:
-        kinds, notes = selection.chosen_products(user, params.getlist("produkty"))
+        codes = params.getlist("produkty")
+        if not codes and params.get("pro_skupinu") != group \
+                and (own := selection.group_product(user, group)) is not None:
+            codes = [own.code]          # právě vybraná skupina klientů produktu: měří se on
+        kinds, notes = selection.chosen_products(user, codes)
         protocols = selection.product_protocols(kinds, user.organization)
     else:
         sada = params.get("sada") or (str(legacy.pk) if legacy is not None else "")
@@ -716,7 +720,8 @@ def session_add_protocol(request, pk):
         elif existing is not None:
             run = existing
         else:
-            run = ProtocolRun.objects.create(session=session, protocol=protocol)
+            planning.ensure_runs(session, [protocol])
+            run = session.protocol_runs.filter(protocol=protocol).order_by("pk").first()
         return redirect("run_entry", pk=run.pk)
     return redirect("session_detail", pk=pk)
 
@@ -733,9 +738,9 @@ def session_add_product(request, pk):
     if not kinds:
         messages.error(request, "Vyberte produkt.")
         return redirect("session_detail", pk=pk)
+    session.products.add(*kinds)
     added = planning.ensure_runs(session, selection.product_protocols(kinds,
                                                                       session.organization))
-    session.products.add(*kinds)
     names = ", ".join(k.name for k in kinds)
     record(request, AuditLog.Action.UPDATE, session, subject_code=session.subject.code,
            pridan_produkt=names, pridano_testu=added)

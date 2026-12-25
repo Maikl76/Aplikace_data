@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.analytics.derived import REF_PREFIX
 from apps.core.sqlite import chunks
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
+from apps.subjects import products
 from apps.subjects.models import Subject, SubjectExternalId
 
 from .models import ImportBatch
@@ -51,6 +52,7 @@ class Journal:
     touched: list = field(default_factory=list)        # testy, které už tu byly a import je měnil
     primary: list = field(default_factory=list)        # [test, byl před uložením hlavní]
     reports: list = field(default_factory=list)        # rozepsané zprávy, které se připravily samy
+    products: list = field(default_factory=list)       # [klient, produkt] doplněné na jeho kartu
     prints: dict = field(default_factory=dict)         # otisky testů po uložení (ruční úpravy)
 
     def seal(self, runs) -> dict:
@@ -116,8 +118,8 @@ def check(batch, user) -> Check:
                                      {run.session_id for run in runs} | set(journal.sessions))}
     seen = {s.pk for s in _found(TestSession.objects.for_user(user), sessions)}
     if sessions - seen:
-        out.blockers.append("V souboru jsou i klienti mimo váš rozsah. Vrátit ho může kolega "
-                            "s přístupem ke všem.")
+        out.blockers.append("V souboru jsou i klienti, které váš účet nevidí. Vrátit ho může "
+                            "kolega, který vidí všechny.")
         return out
     released = sorted({number for some in chunks(sessions)
                        for number in Report.objects.filter(session__in=some)
@@ -211,6 +213,7 @@ def undo(batch, *, user) -> dict:
     _restore_primary(journal, affected)
     result["dny"] = _clean_days({session for session, _ in affected}, journal)
     result["klienti"] = _forget_people(journal)
+    products.forget([tuple(pair) for pair in journal.products])
 
     batch.status, batch.committed_at = ImportBatch.Status.PARSED, None
     cil = (batch.summary or {}).get("cil")

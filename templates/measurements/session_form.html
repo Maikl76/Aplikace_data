@@ -52,7 +52,7 @@
       {# Klient, který v aplikaci ještě není: založí se a formulář se vrátí s ním vybraným. #}
       {% if may_add_subject or not subject_options %}
       <span id="novy-sportovec" class="block text-xs text-muted mt-1">
-        {% if not subject_options %}V aplikaci zatím není žádný klient{% if not may_add_subject %}, kterého váš účet vidí. Klienta zakládá účet s oprávněním Klienti a Jména klientů (Kolegové → Přístup){% endif %}.{% else %}Není ještě v aplikaci?{% endif %}
+        {% if not subject_options %}V aplikaci zatím není žádný klient{% if not may_add_subject %}, kterého váš účet vidí. Klienta zakládá účet s oprávněním Klienti a Jména klientů (Nastavení → Kolegové){% endif %}.{% else %}Není ještě v aplikaci?{% endif %}
         {% if may_add_subject %}<a class="link" href="{% url 'subject_new' %}?zpet=mereni">{% if subject_options %}Založit nového klienta{% else %}Založit prvního klienta{% endif %}</a>{% endif %}
       </span>
       {% endif %}

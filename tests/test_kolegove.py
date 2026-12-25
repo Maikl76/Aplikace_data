@@ -37,9 +37,10 @@ def _link(html: str) -> str:
 
 
 def _novy(client, **data):
-    base = {"akce": "novy", "first_name": "Eva", "last_name": "Metodička", "role": Role.LAB,
-            "username": "", "email": ""}
-    return client.post(reverse("colleagues"), {**base, **data}, follow=True)
+    role = data.get("role", Role.LAB)
+    base = {"first_name": "Eva", "last_name": "Metodička", "role": role, "pro_roli": role,
+            "username": "", "email": "", "klienti": "vse"}
+    return client.post(reverse("colleague_new"), {**base, **data}, follow=True)
 
 
 def test_spravce_zalozi_kolegu_a_dostane_odkaz(org):
@@ -52,12 +53,17 @@ def test_spravce_zalozi_kolegu_a_dostane_odkaz(org):
     assert user.email == "eva@example.cz" and not user.has_usable_password()
     assert list(user.groups.values_list("name", flat=True)) == ["Diagnostik"]
     html = page.content.decode()
+    assert page.redirect_chain[-1][0] == reverse("colleagues")
     assert "eva.metodicka" in html and "čeká na heslo" in html
     link = _link(html)
     assert colleagues.user_from_password_link(link.rsplit("/", 2)[1]) == user
     assert AuditLog.objects.filter(action=AuditLog.Action.CREATE, object_type="User").exists()
-    # odkaz se ukáže jen jednou; další načtení stránky ho neopakuje
-    assert "nastavit-heslo" not in client.get(reverse("colleagues")).content.decode()
+    # další načtení stránky odkaz nenese, ale dokud kolega heslo nemá, jde ho ukázat znovu
+    html = client.get(reverse("colleagues")).content.decode()
+    assert "nastavit-heslo" not in html and "Odkaz na heslo" in html
+    html = client.post(reverse("colleagues"), {"akce": "odkaz", "ucet": user.pk},
+                       follow=True).content.decode()
+    assert colleagues.user_from_password_link(_link(html).rsplit("/", 2)[1]) == user
 
 
 def test_odkaz_nastavi_heslo_jen_jednou_a_prihlasi(org):
@@ -101,15 +107,13 @@ def test_kolegove_jen_pro_spravce(org):
     for role in (Role.LAB, Role.RESEARCHER):
         _, client = _user(org, role, f"ucet-{role}")
         assert client.get(reverse("colleagues")).status_code == 403
+        assert client.get(reverse("colleague_new")).status_code == 403
     assert Client().get(reverse("colleagues")).status_code == 302
-    _, client = _user(org, Role.LAB, "laborant")
-    assert client.post(reverse("colleagues"), {"akce": "novy", "first_name": "X",
-                                               "last_name": "Y", "role": Role.LAB}).status_code == 403
+    laborant, client = _user(org, Role.LAB, "laborant")
+    assert _novy(client, first_name="X", last_name="Y").status_code == 403
     assert not User.objects.filter(username="x.y").exists()
-    # nabídka v menu jen správci
-    _, admin_client = _user(org, Role.ADMIN, "spravce")
-    assert 'href="/kolegove/"' in admin_client.get(reverse("dashboard")).content.decode()
-    assert 'href="/kolegove/"' not in client.get(reverse("dashboard")).content.decode()
+    for method in (client.get, client.post):
+        assert method(reverse("colleague", args=[laborant.pk])).status_code == 403
 
 
 def test_prihlasovaci_jmeno_navrh_a_kolize(org):
@@ -120,12 +124,14 @@ def test_prihlasovaci_jmeno_navrh_a_kolize(org):
     html = _novy(client, first_name="Petr", last_name="Nový", username="jana.novakova").content.decode()
     assert "už někdo má" in html and not User.objects.filter(first_name="Petr").exists()
     html = _novy(client, first_name="Petr", last_name="Nový", username="Petr Nový").content.decode()
-    assert "bez diakritiky" in html and not User.objects.filter(first_name="Petr").exists()
+    assert "bez diakritiky; aspoň" not in html and "Malá písmena bez diakritiky" in html
+    assert not User.objects.filter(first_name="Petr").exists()
     html = _novy(client, first_name="", last_name="Nový").content.decode()
-    assert "povinn" in html.lower() and not User.objects.filter(last_name="Nový").exists()
+    assert "Vyplňte jméno a příjmení." in html and not User.objects.filter(last_name="Nový").exists()
     assert not User.objects.filter(role=Role.ATHLETE).exists()
-    html = _novy(client, first_name="Jan", last_name="Sportovec", role=Role.ATHLETE).content.decode()
-    assert not User.objects.filter(last_name="Sportovec").exists()
+    # účet klienta tu založit nejde – neznámá role je laborant
+    _novy(client, first_name="Jan", last_name="Klient", role=Role.ATHLETE)
+    assert User.objects.get(last_name="Klient").role == Role.LAB
 
 
 def test_vypnuti_zapnuti_a_novy_odkaz(org):
@@ -140,7 +146,7 @@ def test_vypnuti_zapnuti_a_novy_odkaz(org):
     assert not kolega.is_active
     assert not Client().login(username="laborant", password="Stare-heslo-1234567")
     assert colleagues.user_from_password_link(colleagues.password_link_token(kolega)) is None
-    assert "vypnutý" in client.get(url).content.decode()
+    assert "Vypnuté účty (1)" in client.get(url).content.decode()
 
     client.post(url, {"akce": "zapnout", "ucet": kolega.pk})
     kolega.refresh_from_db()

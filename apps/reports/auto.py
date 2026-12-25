@@ -5,7 +5,7 @@ Jakmile jsou všechny testy dne vyplněné – hodnotu má každý ukazatel (odv
 testy a vypočtené ukazatele se nepočítají) –, vznikne koncept, aby jazykový model stihl
 napsat text dřív, než diagnostik zprávu otevře. Koncept je jeden pro všechny čtenáře
 (apps.reports.readers) a nic se nevydává. Den bez konceptu v seznamu K vydání nechybí –
-koncept mu vznikne po kliknutí. Vypíná se v Nastavení → Pracoviště a týmy.
+koncept mu vznikne po kliknutí. Vypíná se v Nastavení → Pracoviště.
 """
 
 import logging

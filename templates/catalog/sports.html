@@ -8,7 +8,7 @@
     {% if not moduly.sporty %}
     <h1 class="text-2xl font-semibold">Sporty klientů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl" data-bez-bateri>Sport u klienta určuje, které normy a interní reference platí.
-      Baterie testů pracoviště nepoužívá (Nastavení → Pracoviště a týmy → Co aplikace ukazuje) – testuje se podle produktů nebo vlastní sady testů.</p>
+      Baterie testů pracoviště nepoužívá (Nastavení → Pracoviště) – testuje se podle produktů nebo vlastní sady testů.</p>
     {% else %}
     <h1 class="text-2xl font-semibold">Zaměření a baterie testů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Zaměření klienta je <strong>sport</strong>
@@ -48,7 +48,7 @@
           {% if may_add_sport %}<a class="text-xs text-muted hover:underline" href="{% url 'sport_delete' sport.pk %}" title="Ukáže, co se smaže, a zeptá se">smazat</a>{% endif %}
         </span>
       </div>
-      <p class="text-xs text-muted mb-2">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika – odpovědnost přidělí správce v Kolegové → Přístup.{% endif %}</p>
+      <p class="text-xs text-muted mb-2">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika – odpovědnost přidělí správce v Nastavení → Kolegové.{% endif %}</p>
       <form method="post" action="{% url 'sport_season' sport.pk %}" class="flex flex-wrap items-center gap-2 text-xs mb-3">
         {% csrf_token %}
         <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění popisky (u klienta „Sport“, nebo „Zaměření“); jiné zaměření nemá sezónu.">

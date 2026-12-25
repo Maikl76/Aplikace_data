@@ -18,8 +18,8 @@ from apps.catalog.models import (
     TestFamily,
     TestKind,
 )
+from apps.catalog.responsibility import method_steps
 from apps.core.models import Organization, Role, User
-from apps.core.workplace import method_steps
 from apps.evidence.models import Article
 from apps.ingest.models import ImportBatch
 from apps.measurements.models import Measurement, ProtocolRun, RawFile, TestSession, Trial
@@ -124,7 +124,7 @@ def test_import_ukaze_co_na_koho_ceka(org):
 # --- sporty a testy ---------------------------------------------------------------------------
 
 def test_metodika_ma_jeden_dalsi_krok(org):
-    """Stav pracoviště: produkty (co je na řadě a kdo za to odpovídá) a nepovinné sporty."""
+    """Asistentka: produkty (co je na řadě) a nepovinné sporty – každému jen to jeho."""
     admin, client = _user(org, Role.ADMIN, "spravce")
 
     def steps(who):
@@ -148,11 +148,10 @@ def test_metodika_ma_jeden_dalsi_krok(org):
     methodologist_user, _ = _user(org, Role.METHODOLOGIST, "metodik")
     mine = steps(methodologist_user)
     assert mine["Produkty"]["mine"] and mine["Produkty"]["owner"] == "metodik"
-    # a správce vidí, na koho se čeká
-    waits = steps(admin)["Produkty"]
-    assert not waits["mine"] and waits["owner"] == "metodik"
-    html = client.get(reverse("workplace")).content.decode()
-    assert "Čeká na: metodik" in html
+    # a správce ho mezi svými nemá: nic dalšího u produktů na něj nečeká
+    assert steps(admin)["Produkty"]["done"] and steps(admin)["Sporty"]["done"]
+    html = client.get(reverse("dashboard")).content.decode()
+    assert 'data-ceka="produkty"' not in html and 'data-ceka="odpovida"' not in html
 
 
 # --- objednávky -----------------------------------------------------------------------------------

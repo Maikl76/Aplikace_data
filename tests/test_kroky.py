@@ -37,11 +37,10 @@ def test_sipky_sedi_s_mrizkou():
 
 def test_postup_ma_sipky_a_neznovu_nenacita_otevrenou_stranku(lab):  # noqa: F811
     admin = _client(lab["admin"])
-    response = admin.get(reverse("workplace"))
+    response = admin.get(reverse("booking_offers"))
     page = response.content.decode()
     assert re.search(r'<ol class="postup-kroky grid [^"]*postup-od-[a-z0-9]+ gap-3">', page)
-    assert page.count('<li class="postup-krok') == len(response.context["steps"]) > 5
-    assert _button(page, "Kolegové") == reverse("colleagues")
+    assert page.count('<li class="postup-krok') == len(response.context["steps"]) == 5
     # krok, který vede na otevřenou stránku, skočí pod postup; kotva zůstává kotvou
     request = RequestFactory().get("/import/")
     request.user = lab["admin"]

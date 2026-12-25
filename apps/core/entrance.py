@@ -53,7 +53,7 @@ class LabOnly(PermissionDenied):
 # Co vnější vchod pouští. Všechno ostatní – klienti, měření, zprávy, import, objednávky,
 # portál klienta a trenéra, účty kolegů, administrace – je jen pro laboratoř.
 ALLOWED_PATHS = (
-    r"^/$",                              # úvodní adresa vede na Nastavení
+    r"^/$",                              # úvodní adresa vede na Metodiku testování
     r"^/static/",
     r"^/zdravi/$",                       # kontrola, že vchod běží (hlídač serveru)
     r"^/o-aplikaci/",                    # nápověda
@@ -73,7 +73,7 @@ ALLOWED_PATHS = (
 LAB_ONLY_PATHS = (
     r"^/nastaveni/provoz/",              # provoz, zálohy, klíče
     r"^/nastaveni/prenos/",              # balíčky nastavení a kopie aplikace
-    r"^/nastaveni/pracoviste/",          # pracoviště a týmy
+    r"^/nastaveni/(pracoviste|dalsi)/",  # pracoviště, týmy a další nastavení
     r"^/nastaveni/mdc/\d+/z-dat/",       # odhad MDC z vlastních měření
     r"^/nastaveni/pravidla/(\d+/)?zkouska/",   # zkouška pravidla na skutečných testovacích dnech
     r"^/nastaveni/reference/",           # interní reference se počítají z vlastních měření
@@ -143,6 +143,7 @@ OUTER_TABLES = {
     "core_access": READ,
     "core_access_sports": READ,
     "core_access_teams": READ,
+    "core_access_client_products": READ,
     "core_twofactor": WRITE,             # kód z telefonu: poslední použitý krok, chybné pokusy
     "core_outersession": WRITE,          # přihlášení vnějšího vchodu (vlastní, ne laboratorní)
     "axes_accessattempt": WRITE,         # zámek po špatných heslech
@@ -213,7 +214,8 @@ OUTER_TABLES = {
 # Co vnější vchod nesmí vůbec. Vyjmenované proto, aby se u nové tabulky muselo rozhodnout.
 LAB_ONLY_TABLES = frozenset({
     # klienti: identita, souhlasy, cíle, zástupci, sdílení, pozvánky
-    "subjects_subject", "subjects_subjectidentity", "subjects_subjectexternalid",
+    "subjects_subject", "subjects_subject_products", "subjects_subjectidentity",
+    "subjects_subjectexternalid",
     "subjects_consent", "subjects_goal", "subjects_guardian", "subjects_retestreminder",
     "subjects_sharing", "subjects_accountinvitation",
     # měření a import

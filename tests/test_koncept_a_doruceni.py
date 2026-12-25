@@ -122,7 +122,7 @@ def test_koncept_vznikne_sam_po_dokonceni_dne(org):
     _, admin = _user(org, Role.ADMIN, "spravce")
     page = admin.get(reverse("workplace_org"))
     assert 'name="auto_draft"' in page.content.decode() and "checked" in page.content.decode()
-    admin.post(reverse("workplace_org"), {"nazev": org.name})
+    admin.post(reverse("workplace_org"), {"nazev": org.name, "prepinace": "1"})
     org.refresh_from_db()
     assert not org.auto_draft
     another = TestSession.objects.create(organization=org, subject=d["subject"],
@@ -132,7 +132,8 @@ def test_koncept_vznikne_sam_po_dokonceni_dne(org):
     assert another.pk in {i.session_id for i in waiting.items(lab)}
     client.post(reverse("report_create", args=[another.pk]))
     assert another.reports.count() == 1
-    admin.post(reverse("workplace_org"), {"nazev": org.name, "auto_draft": "on"})
+    admin.post(reverse("workplace_org"), {"nazev": org.name, "prepinace": "1",
+                                          "auto_draft": "on"})
     org.refresh_from_db()
     assert org.auto_draft
 

@@ -38,7 +38,7 @@ def battery_tests(user) -> set:
 
 
 def catalog_status(user) -> dict:
-    """Čísla, ze kterých se skládají kroky tady i ve Stavu pracoviště."""
+    """Čísla, ze kterých se skládají kroky tady i na stránkách metodiky."""
     from apps.rules.models import Rule
     from apps.subjects.models import Sport
 

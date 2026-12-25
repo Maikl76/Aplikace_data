@@ -1,5 +1,7 @@
 """Drobnosti českého pravopisu pro věty, které aplikace skládá z čísel a názvů."""
 
+import unicodedata
+
 # číslovky, před kterými je „ze“: dvou, tří, čtyř, šesti, sedmi, dvanácti… i „ze sta“
 _ZE_UNITS = {2, 3, 4, 6, 7, 12, 13, 14, 16, 17}
 
@@ -27,6 +29,17 @@ def maly_zacatek(name: str) -> str:
             len(words) > 1 and words[1][:1].isupper()):
         return name
     return name[0].lower() + name[1:]
+
+
+# písmena, která mají v abecedě vlastní místo za svým základem (ostatní čárky a háčky ne)
+_VLASTNI = {"č": "c~", "ř": "r~", "š": "s~", "ž": "z~"}
+
+
+def abecedne(text: str) -> str:
+    """Klíč řazení podle české abecedy: Čermák za Cyrilem, Chalupa za Hrubým, Žák poslední."""
+    letters = "".join(_VLASTNI.get(c, c) for c in str(text).lower().replace("ch", "h~"))
+    return "".join(c for c in unicodedata.normalize("NFKD", letters)
+                   if not unicodedata.combining(c))
 
 
 DNY = ("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")

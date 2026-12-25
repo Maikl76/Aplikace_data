@@ -4,18 +4,27 @@
 {% block content %}
 <div class="max-w-xl">
   <h1 class="text-2xl font-semibold">Připomínka</h1>
-  <p class="text-sm text-muted mt-1 mb-4">Co vám na tomhle postupu nesedí, co chybí, co by mělo být jinak. Správce připomínky sbírá a vyřizuje; podle nich se aplikace mění.</p>
-  <form method="post" class="card p-4 space-y-3">{% csrf_token %}
+  <p class="text-sm text-muted mt-1 mb-4">Co vám nesedí, co chybí, co by mělo být jinak. Čte ji správce a odpověď najdete tady.</p>
+  <form method="post" class="card p-5">{% csrf_token %}
     <input type="hidden" name="stranka" value="{{ page }}">
-    <label class="block"><span class="text-xs text-2">K čemu</span>
-      <input name="oddil" value="{{ context_text }}" maxlength="200" class="input text-sm py-1.5" placeholder="např. Testovací den · krok 3 Hodnoty"></label>
-    {% if page %}<p class="text-xs text-muted">Stránka: <code>{{ page }}</code></p>{% endif %}
-    <label class="block"><span class="text-xs text-2">Připomínka</span>
-      <textarea name="text" rows="5" required autofocus class="input text-sm" placeholder="Co nesedí a jak by to mělo být"></textarea></label>
-    <div class="flex flex-wrap gap-2">
-      <button class="btn btn-primary">{% icon "check" %}Uložit připomínku</button>
-      {% if page %}<a href="{{ page }}" class="btn">Zpět</a>{% endif %}
+    <label class="block"><span class="text-xs text-2">Co nesedí a jak by to mělo být</span>
+      <textarea name="text" rows="5" required autofocus class="input text-sm mt-1"></textarea></label>
+    <label class="block mt-3"><span class="text-xs text-2">K čemu, nepovinné</span>
+      <input name="oddil" value="{{ context_text }}" maxlength="200" class="input text-sm mt-1" placeholder="např. Testovací den, krok 3 Hodnoty"></label>
+    {% if page %}<p class="text-xs text-muted mt-2">Uloží se i to, že jde o stránku <code>{{ page }}</code>.</p>{% endif %}
+    <div class="vys-akce">
+      <button class="btn btn-primary">Uložit připomínku</button>
+      {% if page %}<a href="{{ page }}" class="link">Zpět</a>{% endif %}
     </div>
   </form>
+  {% if mine %}
+  <h2 class="card-title mt-6 mb-2" id="moje">Vaše připomínky</h2>
+  <section class="card px-5 py-1"><ul class="pr-seznam">
+    {% for r in mine %}<li><div class="min-w-0 pr-radek-text"><p class="text-sm whitespace-pre-line">{{ r.text }}</p>
+      {% if r.answer %}<p class="text-sm mt-1 whitespace-pre-line" data-odpoved><strong>Odpověď správce:</strong> {{ r.answer }}</p>{% endif %}
+      <p class="text-xs text-muted">{{ r.created_at|date:"j. n. Y" }}{% if r.context %} · {{ r.context }}{% endif %}</p></div>
+      <span class="badge{% if r.status == 'done' %} badge-good{% endif %}">{% if r.status == "done" %}vyřízená{% if r.answer and not r.seen_at %}, nová odpověď{% endif %}{% else %}čeká{% endif %}</span></li>{% endfor %}
+  </ul></section>
+  {% endif %}
 </div>
 {% endblock %}

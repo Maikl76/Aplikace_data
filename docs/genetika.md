@@ -30,7 +30,7 @@ Jak modul odpovídá obsahovým podkladům v02 a co zůstává k rozhodnutí:
   smaže genotypy i hlavní cíl, vydané zprávy zůstávají.
 - **Genotypy leží šifrovaně vlastním klíčem** (`GENETICS_ENCRYPTION_KEY`,
   jiný než klíč identity). Vidí je jen správce a účet s přístupem ke genetice
-  klientů (Kolegové → Přístup). Trenér genetiku nevidí nikdy, výzkumník vidí
+  klientů (Nastavení → Kolegové). Trenér genetiku nevidí nikdy, výzkumník vidí
   texty genů, ne genotypy.
 - **Aplikace zápis laboratoře nehádá.** Viz *Jak laboratoř píše výsledky*.
 - **Žádné genetické skóre, žádné doporučení sportu podle genů.** Měření genotyp
@@ -66,7 +66,7 @@ Jak modul odpovídá obsahovým podkladům v02 a co zůstává k rozhodnutí:
      (*nechat*).
 3. **Geny** – aspoň jeden připravit (další kapitola).
 
-Stav těchto tří kroků ukazuje *Nastavení → Stav pracoviště* i asistentka.
+Stav těchto tří kroků ukazuje Genetika i asistentka (*Co teď*).
 
 ## Geny: čtyři otázky
 
@@ -378,7 +378,7 @@ jde založit jen vyjmenovaným klientům:
 
 Genetika se připravuje na jednom místě – třeba ve zkušebním provozu na
 PythonAnywhere – a do ostatních instancí (laboratorní počítač, fakultní
-server) se přenese balíčkem: **Nastavení → Přenos nastavení → Jen genetika
+server) se přenese balíčkem: **Nastavení → Další nastavení → Přenos nastavení → Jen genetika
 a články** (nebo celý balíček tlačítkem *Stáhnout balíček*), v cílové
 instanci *Nahrát balíček* a po kontrole náhledu *Načíst do této aplikace*.
 Přes git totéž s celým katalogem: `ulozit-katalog.bat` / `nacist-katalog.bat`.

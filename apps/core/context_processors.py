@@ -66,18 +66,24 @@ def booking_counts(request):
 
 
 def remark_counts(request):
-    """Počet nových připomínek do menu – jen správci, který je vyřizuje."""
-    from .models import Remark, Role
-
+    """
+    Připomínky do menu: správci u Nastavení kolik nových čeká na vyřízení, autorovi
+    u Připomínky kolik odpovědí ještě nečetl.
+    """
     user = getattr(request, "user", None)
-    if not user or not user.is_authenticated or not (user.is_superuser or user.role == Role.ADMIN):
+    if not user or not user.is_authenticated:
         return {}
+    from . import access, remark_views
     from . import entrance as vchod
+    from .models import Remark
 
     if vchod.is_outer():                   # připomínky zvenku jen přibývají, čtou se v laboratoři
         return {}
-    return {"nove_pripominky": Remark.objects.filter(organization=user.organization,
-                                                     status=Remark.Status.OPEN).count()}
+    counts = {"nove_odpovedi": remark_views.unread_answers(user).count()}
+    if access.manage(user):
+        counts["nove_pripominky"] = Remark.objects.filter(
+            organization=user.organization, status=Remark.Status.OPEN).count()
+    return counts
 
 
 def access_flags(request):

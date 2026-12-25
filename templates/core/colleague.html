@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{% if a.person %}{{ a.person.get_full_name|default:a.person.get_username }}{% else %}Nový kolega{% endif %} – Kolegové – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/kolega.js' %}"></script>{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" with tab="kolegove" %}
+<a href="{% url 'colleagues' %}" class="text-sm link">← Kolegové</a>
+<h1 class="text-2xl font-semibold mt-1 mb-4">{% if a.person %}{{ a.person.get_full_name|default:a.person.get_username }}{% else %}Nový kolega{% endif %}{% if a.person and not a.person.is_active %} <span class="badge">vypnutý účet</span>{% endif %}</h1>
+{{ live|json_script:"kolega-data" }}
+<form method="post" class="vys-mrizka" id="kolega" x-data="kolega()" data-jednou="Ukládám…" novalidate>{% csrf_token %}
+  <input type="hidden" name="pro_roli" value="{{ a.role }}" :value="role">
+  <section class="card p-5 min-w-0">
+    {% if a.errors %}<p class="text-sm mb-3" style="color: var(--bad)" role="alert">Ještě něco chybí. Podívejte se na červené věty.</p>{% endif %}
+    <h2 class="card-title" id="kdo">1. Kdo to je?</h2>
+    <div class="grid sm:grid-cols-3 gap-3 mt-2">
+      <label class="block text-sm"><span class="text-xs text-2">Jméno</span><input name="first_name" value="{{ a.first_name }}" maxlength="150" autocomplete="off" class="input mt-1"{% if not a.person %} autofocus{% endif %}></label>
+      <label class="block text-sm"><span class="text-xs text-2">Příjmení</span><input name="last_name" value="{{ a.last_name }}" maxlength="150" autocomplete="off" class="input mt-1"></label>
+      <label class="block text-sm"><span class="text-xs text-2">E‑mail, nepovinný</span><input type="email" name="email" value="{{ a.email }}" maxlength="254" autocomplete="off" class="input mt-1"></label>
+    </div>
+    {% if a.errors.jmeno %}<p class="text-sm mt-1" style="color: var(--bad)">{{ a.errors.jmeno }}</p>{% endif %}
+    {% if a.errors.email %}<p class="text-sm mt-1" style="color: var(--bad)">{{ a.errors.email }}</p>{% endif %}
+    {% if not a.person %}
+    <details class="mt-2"{% if a.username %} open{% endif %}><summary class="link text-sm cursor-pointer">Vlastní přihlašovací jméno</summary>
+      <label class="block text-sm mt-2" style="max-width: 18rem"><span class="text-xs text-2">Prázdné = jméno.příjmení bez diakritiky</span><input name="username" value="{{ a.username }}" maxlength="150" autocomplete="off" class="input mt-1"></label></details>
+    {% if a.errors.username %}<p class="text-sm mt-1" style="color: var(--bad)">{{ a.errors.username }}</p>{% endif %}
+    {% endif %}
+
+    <h2 class="card-title mt-6 mb-2" id="co">2. Co bude dělat?</h2>
+    {% if itself %}<p class="text-sm text-2">{{ a.person.get_role_display }}. Vlastní roli si nezměníte, může to jen jiný správce.</p>
+    {% else %}<div class="space-y-2" role="radiogroup" aria-labelledby="co">
+      {% for value, name, text in roles %}<label class="vyber"><input type="radio" name="role" value="{{ value }}"{% if a.role == value %} checked{% endif %} x-model="role" @change="podleRole()"><span class="flex-1"><strong>{{ name }}</strong> <span class="text-sm text-2">{{ text }}</span></span></label>{% endfor %}
+    </div>{% endif %}
+
+    <div x-show="vybira()"{% if not a.scoped %} style="display: none"{% endif %} @change="opraveno = true">
+      <h2 class="card-title mt-6" id="koho">3. Které klienty uvidí?</h2>
+      <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-labelledby="koho">
+        <label class="vyber-cip im-cip"><input type="radio" name="klienti" value="{{ EVERYONE }}"{% if a.clients == EVERYONE %} checked{% endif %} x-model="klienti">Všechny</label>
+        {% if options.choosable %}<label class="vyber-cip im-cip"><input type="radio" name="klienti" value="{{ CHOSEN }}"{% if a.clients == CHOSEN %} checked{% endif %} x-model="klienti">Jen vybrané</label>{% endif %}
+        <label class="vyber-cip im-cip"><input type="radio" name="klienti" value="{{ NOBODY }}"{% if a.clients == NOBODY %} checked{% endif %} x-model="klienti">Žádné</label>
+      </div>
+      {% if options.choosable %}
+      <div x-show="klienti === '{{ CHOSEN }}'"{% if a.clients != CHOSEN %} style="display: none"{% endif %} data-vyber-klientu>
+        {% if options.sports %}
+        <p class="text-xs text-2 mt-3" id="podle-sportu">Podle sportu</p>
+        <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="podle-sportu">
+          {% for s in options.sports %}<label class="vyber-cip im-cip"><input type="checkbox" name="sporty" value="{{ s.pk }}"{% if s in a.sports %} checked{% endif %} x-model="sporty">{{ s.name }}</label>{% endfor %}
+        </div>
+        {% endif %}
+        {% if options.client_products %}
+        <p class="text-xs text-2 mt-3" id="podle-produktu">Podle produktu, i když sport nemají</p>
+        <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="podle-produktu">
+          {% for p in options.client_products %}<label class="vyber-cip im-cip"><input type="checkbox" name="klienti_produktu" value="{{ p.pk }}"{% if p in a.client_products %} checked{% endif %}>{{ p.name }}</label>{% endfor %}
+        </div>
+        {% endif %}
+        {% if options.teams %}
+        <details class="mt-3"{% if a.teams %} open{% endif %}><summary class="link text-sm cursor-pointer">Jen některé týmy</summary>
+          <div class="flex flex-wrap gap-2 mt-2" role="group" aria-label="Týmy">
+            {% for t in options.teams %}<label class="vyber-cip im-cip" x-show="!sporty.includes('{{ t.sport_id }}')"><input type="checkbox" name="tymy" value="{{ t.pk }}"{% if t in a.teams %} checked{% endif %}>{{ t.name }} <span class="text-xs text-muted">{{ t.sport.name }}</span></label>{% endfor %}
+          </div>
+          <p class="text-xs text-muted mt-1">Tým vybraného sportu je v něm celý, proto se tu neukazuje.</p></details>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% if a.errors.klienti %}<p class="text-sm mt-2" style="color: var(--bad)" x-show="!opraveno">{{ a.errors.klienti }}</p>{% endif %}
+      <label class="flex items-center gap-2 mt-3 text-sm" x-show="klienti !== '{{ NOBODY }}'"{% if a.clients == NOBODY %} style="display: none"{% endif %}><input type="checkbox" name="names"{% if a.flags.names %} checked{% endif %} x-model="f.names"> Uvidí i jména. Jinak jen kódy.</label>
+
+      <div x-show="f.settings_tests && role !== 'researcher'"{% if not a.flags.settings_tests or a.role == "researcher" %} style="display: none"{% endif %} data-produkty>
+        <h2 class="card-title mt-6" id="za-co">4. Za které produkty odpovídá?</h2>
+        <div class="flex flex-wrap gap-2 mt-2" role="radiogroup" aria-labelledby="za-co">
+          <label class="vyber-cip im-cip"><input type="radio" name="produkty" value="{{ EVERYONE }}"{% if a.all_products %} checked{% endif %} x-model="produkty">Všechny</label>
+          <label class="vyber-cip im-cip"><input type="radio" name="produkty" value="{{ CHOSEN }}"{% if not a.all_products %} checked{% endif %} x-model="produkty">Jen vybrané</label>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-3" role="group" aria-label="Produkty" x-show="produkty === '{{ CHOSEN }}'"{% if a.all_products %} style="display: none"{% endif %}>
+          {% for code, name in options.products %}<label class="vyber-cip im-cip"><input type="checkbox" name="produkt" value="{{ code }}"{% if code in a.products %} checked{% endif %}>{{ name }}</label>{% endfor %}
+        </div>
+        <p class="text-xs text-muted mt-2" x-show="produkty === '{{ CHOSEN }}'"{% if a.all_products %} style="display: none"{% endif %}>Za nový produkt odpovídá hned ten, kdo ho založí.</p>
+      </div>
+
+      <details class="mt-5" id="upresnit"><summary class="link text-sm cursor-pointer">Upřesnit, co smí</summary>
+        <div class="space-y-3 mt-3">
+          {% for group in details %}
+          <fieldset x-show="skupina({% for i in group.items %}'{{ i.key }}'{% if not forloop.last %}, {% endif %}{% endfor %})">
+            <legend class="text-sm font-medium">{{ group.title }}</legend>
+            <div class="grid sm:grid-cols-2 gap-x-4 gap-y-2 mt-1 text-sm">
+              {% for i in group.items %}<label class="flex items-start gap-2" x-show="smiMit('{{ i.key }}')"><input type="checkbox" name="{{ i.key }}" class="mt-1"{% if i.on %} checked{% endif %} x-model="f.{{ i.key }}"><span>{{ i.label }}{% if i.help %}<span class="block text-xs text-muted">{{ i.help }}</span>{% endif %}</span></label>{% endfor %}
+            </div>
+          </fieldset>
+          {% endfor %}
+          {% if options.domains %}
+          <fieldset x-show="role !== 'researcher'" data-geny>
+            <legend class="text-sm font-medium">Texty genů</legend>
+            <p class="text-xs text-muted">Co garant potvrdí, řekne zpráva hned.<span x-show="role === 'metodik'"> Co metodik navrhne, musí garant potvrdit.</span></p>
+            {% for d in options.domains %}<div class="flex flex-wrap gap-x-4 gap-y-1 text-sm mt-1"><span style="flex: 0 1 14rem">{{ d.name }}</span>
+              <label class="inline-flex items-center gap-1"><input type="checkbox" name="garant" value="{{ d.pk }}"{% if d in a.guarantor %} checked{% endif %}> garant</label>
+              <label class="inline-flex items-center gap-1" x-show="role === 'metodik'"><input type="checkbox" name="karty" value="{{ d.pk }}"{% if d in a.editor %} checked{% endif %}> smí navrhovat</label></div>{% endfor %}
+          </fieldset>
+          {% endif %}
+        </div>
+      </details>
+    </div>
+
+    <div class="vys-akce"><button type="submit" class="btn btn-primary">{% if a.person %}Uložit{% else %}Založit účet{% endif %}</button><a class="link" href="{% url 'colleagues' %}">Zrušit</a></div>
+  </section>
+  <aside class="min-w-0"><section class="card ukazka-zpravy" id="ukazka" aria-live="polite" data-co-uvidi>{% include "core/_kolega_ukazka.html" %}</section>
+    <div hx-post="{{ request.get_full_path }}" hx-trigger="input from:closest form delay:500ms, change from:closest form delay:100ms" hx-include="closest form" hx-vals='{"nahled": "1"}' hx-target="#ukazka" hx-swap="innerHTML" hx-sync="this:replace" hidden></div></aside>
+</form>
+
+{% if a.person %}
+{% if not itself %}
+<section class="card p-5 mt-4" id="ucet">
+  <h2 class="card-title">Účet</h2>
+  <p class="text-sm text-2 mt-1">{% if a.person.last_login %}Poslední přihlášení {{ a.person.last_login|date:"j. n. Y H:i" }}.{% else %}Zatím bez přihlášení.{% endif %}{% if kod_z_telefonu and a.role != "coach" %} Kód z telefonu {% if code_set %}je nastavený{% else %}zatím není nastavený{% endif %}.{% endif %}</p>
+  <form method="post" action="{% url 'colleagues' %}" class="vys-akce" style="margin-top: .75rem">{% csrf_token %}<input type="hidden" name="ucet" value="{{ a.person.pk }}">
+    {% if a.person.is_active %}
+      <button class="btn btn-sm" name="akce" value="odkaz">Odkaz na heslo</button>
+      {% if kod_z_telefonu and code_set %}<button class="btn btn-sm" name="akce" value="kod" onclick="return confirm('Zrušit kód z telefonu? Z internetu se kolega nepřihlásí, dokud si v laboratoři nenastaví nový.')">Zrušit kód z telefonu</button>{% endif %}
+      <button class="link" name="akce" value="vypnout" onclick="return confirm('Vypnout účet? Kolega se nepřihlásí, data zůstanou a účet jde zase zapnout.')">Vypnout účet</button>
+    {% else %}<button class="btn btn-sm btn-primary" name="akce" value="zapnout">Zapnout účet</button>{% endif %}
+    {% if may_delete %}<button class="link" style="color: var(--bad)" name="akce" value="smazat" onclick="return confirm('Smazat účet? Nejde to vrátit. Jméno zůstane jen v historii u toho, co účet v aplikaci dělal.')">Smazat účet</button>{% endif %}
+  </form>
+</section>
+{% endif %}
+<details class="mt-4" id="historie"><summary class="link text-sm cursor-pointer">Historie změn</summary>
+  <section class="card px-5 py-1 mt-2"><ul class="pr-seznam">{% for h in history %}<li><div class="min-w-0 pr-radek-text text-sm">{{ h.co }}<p class="text-xs text-muted">{{ h.kdy|date:"j. n. Y H:i" }} · {{ h.kdo }}</p></div></li>{% empty %}<li class="text-sm text-muted">Účet zatím nikdo neměnil.</li>{% endfor %}</ul></section>
+</details>
+{% endif %}
+{% endblock %}

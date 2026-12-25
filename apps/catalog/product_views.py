@@ -7,7 +7,7 @@ produkt je jen jejich výběr (``TestKind.protocols``) a jeden test může být 
 produktech. Přidání ani odebrání testu z produktu test nemění, nemaže ani nebere
 naměřená data. Produkt je zároveň oblastí odpovědnosti: test (ukazatele, MDC, popisy)
 nastavuje správce a metodik, který odpovídá za některý produkt, ve kterém test je
-(``Access.families`` = kódy produktů, totéž co v Kolegové → Přístup).
+(``Access.families`` = kódy produktů, totéž co v Nastavení → Kolegové).
 
 Stránky:
 - seznam ``/sporty/produkty/`` – u každého produktu, jak daleko je, a jedno tlačítko (Začít,
@@ -166,18 +166,26 @@ def _tests_for(kind: TestKind, organization, inside: set) -> list[dict]:
 
 
 def _usage(kinds) -> dict:
-    """Co smazání produktu dotkne: {pk: {sablon, dnu}} – šablony zpráv a testovací dny."""
+    """
+    Čeho se smazání produktu dotkne: {pk: {sablon, dnu, klientu, ucty}} – šablony zpráv,
+    testovací dny, karty klientů a kolegové, kteří podle produktu klienty vidí.
+    """
     from apps.measurements.models import TestSession
     from apps.reports.models import ReportTemplate
+    from apps.subjects.models import Subject
 
     templates = dict(ReportTemplate.objects.filter(product__in=kinds).values_list("product")
                      .annotate(n=Count("pk")))
-    # testovací dny jsou data klientů – z vnějšího vchodu se nepočítají (smazat jde stejně
-    # jen z laboratoře)
-    days = entrance.lab(lambda: dict(
-        TestSession.products.through.objects.filter(testkind__in=kinds)
+    # testovací dny a karty jsou data klientů – z vnějšího vchodu se nepočítají (smazat jde
+    # stejně jen z laboratoře)
+    days, clients = (entrance.lab(lambda through=through: dict(
+        through.objects.filter(testkind__in=kinds)
         .values_list("testkind").annotate(n=Count("pk"))), {})
-    return {k.pk: {"sablon": templates.get(k.pk, 0), "dnu": days.get(k.pk, 0)} for k in kinds}
+        for through in (TestSession.products.through, Subject.products.through))
+    return {k.pk: {"sablon": templates.get(k.pk, 0), "dnu": days.get(k.pk, 0),
+                   "klientu": clients.get(k.pk, 0),
+                   "ucty": list(Access.objects.filter(client_products=k).select_related("user"))}
+            for k in kinds}
 
 
 def _delete_warning(kind, usage: dict, modules: list) -> str:
@@ -189,6 +197,11 @@ def _delete_warning(kind, usage: dict, modules: list) -> str:
     if usage["dnu"]:
         text += (f" Testovací dny, kde se produkt měřil ({usage['dnu']}), si ho přestanou "
                  "pamatovat; vydané zprávy se nemění.")
+    if usage["klientu"]:
+        text += f" Zmizí i z karet klientů ({usage['klientu']})."
+    if usage["ucty"]:
+        text += (" Klienty podle něj vidí " + ", ".join(_name(a.user) for a in usage["ucty"])
+                 + ", tenhle výběr jim zmizí.")
     if modules:
         text += " Jeho moduly (" + ", ".join(m.name for m in modules) + ") budou samostatné."
     return text
@@ -511,8 +524,9 @@ def _set_key_result(request, kind: TestKind):
 def _delete(request, kind: TestKind):
     """
     Smazání produktu: testy, ukazatele i naměřená data zůstanou; šablony zpráv produktu
-    se smažou, moduly osamostatní, testovací dny ho přestanou pamatovat. Kdo za produkt
-    odpovídal, ten kód ztratí z přístupu. Testy a ukazatele, které v produktu vznikly,
+    se smažou, moduly osamostatní, testovací dny a karty klientů ho přestanou pamatovat. Kdo
+    za produkt odpovídal nebo podle něj viděl klienty, ten ho ztratí z přístupu. Testy
+    a ukazatele, které v produktu vznikly,
     dostanou za výchozí produkt jiný produkt, ve kterém jsou (metodika v Souvislostech).
     """
     from .membership import products_by_metric, products_by_test
@@ -527,6 +541,10 @@ def _delete(request, kind: TestKind):
     record(request, AuditLog.Action.DELETE, kind, produkt=name, testu=len(tests),
            sablon_zprav=usage["sablon"], testovacich_dnu=usage["dnu"])
     kind.delete()
+    for user in access.left_without_clients(usage["ucty"]):
+        messages.warning(request, f"{_name(user)} teď nevidí žádného klienta, vybraní byli jen "
+                                  "podle tohohle produktu. Klienty určí správce v Nastavení → "
+                                  "Kolegové.")
     # výchozí produkt testů a ukazatelů ze smazaného produktu: jiný produkt, kde jsou
     others = products_by_test(Protocol.objects.filter(family=code).values_list("pk", flat=True))
     for protocol in Protocol.objects.filter(family=code):

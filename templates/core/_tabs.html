@@ -1,0 +1,8 @@
+{# Nastavení: tři místa jen pro správce – Kolegové, Pracoviště, Další nastavení (docs/nastaveni.md). #}
+<nav class="ml-lista ml-tri" aria-label="Nastavení">
+  <div class="ml-mrizka">
+    {% include "catalog/_tab.html" with kod="kolegove" adresa="colleagues" nazev="Kolegové" ikona="users" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="pracoviste" adresa="workplace_org" nazev="Pracoviště" ikona="home" skupina="vysvetlujeme" %}
+    {% include "catalog/_tab.html" with kod="dalsi" adresa="settings_more" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" %}
+  </div>
+</nav>

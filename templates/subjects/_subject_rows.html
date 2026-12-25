@@ -10,7 +10,7 @@
         </span>
       </a>
     </td>
-    <td>{{ s.sport|default:"—" }}</td>
+    <td>{% if s.sport %}{{ s.sport }}{% elif not s.products.all %}—{% endif %}{% if s.products.all %}<span class="block text-xs text-muted">{% for p in s.products.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td>
     <td class="tabular-nums">{{ s.age|default:"—" }}</td>
     <td>{{ s.get_level_display }}</td>
     <td class="text-right tabular-nums">{{ s.pocet_mereni }}</td>

@@ -141,7 +141,7 @@ def test_stranka_stahne_a_nahraje_balicek_s_nahledem(instance):
     assert item.applied_at and not item.file and item.counts["vysledek"]["týmy"]["nove"] == 1
 
     html = client.get("/nastaveni/prenos/").content.decode()
-    assert "načteno" in html and "staženo" in html and "ukazka.example.cz" in html
+    assert "načtený" in html and "stažený" in html and "ukazka.example.cz" in html
 
 
 def test_spatny_soubor_a_cizi_ucet(instance):
@@ -163,6 +163,6 @@ def test_spatny_soubor_a_cizi_ucet(instance):
     assert other.get("/nastaveni/prenos/").status_code == 403
     assert other.post("/nastaveni/prenos/", {"akce": "stahnout"}).status_code == 403
 
-    # správce vidí v Nastavení odkaz
-    html = client.get("/nastaveni/").content.decode()
-    assert "/nastaveni/prenos/" in html and "Přenos nastavení" in html
+    # správce vidí odkaz v Dalším nastavení
+    html = client.get("/nastaveni/dalsi/").content.decode()
+    assert 'href="/nastaveni/prenos/"' in html and "Přenos nastavení" in html

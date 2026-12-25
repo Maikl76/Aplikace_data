@@ -98,14 +98,31 @@ seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
 
 - **Individuální testování**: bez výběru se předvyplní produkty z posledního dne;
   když poslední den produkty neměl, platí dřívější chování – baterie sportu, jinak
-  stejné testy jako minule; nový klient bez baterie začne výběrem produktu.
+  stejné testy jako minule; u nového klienta produkty z jeho karty.
 - **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
-  nebo tým (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`) – a den; pak Co budete
-  měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
+  tým, nebo klienti produktu (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`,
+  `produkt-<id>`) – a den; pak Co budete měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
   vybrané* založí dny s těmito testy a produkty. Soubor za skupinu i odkaz na zprávy
   k vydání pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
   podle baterie.
 - **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.
+
+## Klienti produktu
+
+Klient **nemusí mít sport**: přijít může jen na produkt. Karta klienta proto nese vedle sportu
+i produkty (`Subject.products`).
+
+- Vybere je, kdo klienta zakládá (*Nový klient → Produkty*), a jdou změnit v úpravě údajů.
+- **Co se u klienta měří, doplní se samo**: produkty testovacího dne, u dne bez produktu (sada
+  testů, import, objednávka) produkt, do kterého test patří; test ve více produktech ten, ve
+  kterém vznikl. Vrácený import po sobě kartu uklidí. (`apps/subjects/products.py`)
+- **První testovací den** má produkty z karty předvybrané, další jako minule.
+- **Týmové testování** nabízí skupinu *klienti produktu* i pro ty bez sportu a produkt rovnou vybere.
+- Seznam *Klienti* jde filtrovat podle produktu.
+- Kolegovi jde podle produktu vybrat klienty, které uvidí ([pristupy.md](pristupy.md)).
+
+Dosavadním klientům doplnila produkty z jejich měření migrace `subjects/0014`. Smazáním produktu
+zmizí i z karet; klient a jeho měření zůstanou.
 
 ## Zprávy podle produktů
 
@@ -138,7 +155,7 @@ Podrobně v [zprávách](zpravy.md#jak-zpráva-vypadá).
 - **Upravit** (název, co klient absolvuje a dostane, modul), **seřadit**,
   **přidat a odebrat test**, **přidat nebo odebrat odpovědného metodika**
   a **smazat** smí správce a metodik, který za produkt odpovídá. Změna
-  odpovědnosti se zapíše do historie přístupu kolegy (Kolegové → Přístup) –
+  odpovědnosti se zapíše do historie přístupu kolegy (Nastavení → Kolegové) –
   je to tentýž údaj.
 - **Smazat** jde produkt vždy, s potvrzením, které předem řekne, co se stane:
   testy, ukazatele i naměřená data zůstanou v Testech; smaže se vlastní podoba
@@ -158,7 +175,7 @@ Podrobně v [zprávách](zpravy.md#jak-zpráva-vypadá).
 
 Co chybí, počítá `apps/catalog/answers.py` (`ProductState`): popis pro klienta → testy → hlavní
 výsledek u každého testu → nezodpovězené otázky u výsledků. Stejnou větu ukazuje *Kdo za co
-odpovídá*, *Stav pracoviště* i Asistentka (`docs/odpovednosti.md`). Produkt je *připravený*, když má
+odpovídá* i Asistentka (`docs/odpovednosti.md`). Produkt je *připravený*, když má
 popis, testy a u všech hlavních výsledků všechny odpovědi; zpráva se ale vydá i z nehotového.
 
 ## Přenos nastavení

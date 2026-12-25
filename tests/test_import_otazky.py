@@ -14,7 +14,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.catalog.models import Protocol
+from apps.catalog.models import Protocol, TestKind
 from apps.core.models import AuditLog, Organization, Role, User
 from apps.ingest import review, services, undo
 from apps.ingest.models import ImportBatch, StagedMeasurement
@@ -628,3 +628,15 @@ def test_zahozeny_soubor(lab):
     lab["client"].post(reverse("import_cancel", args=[ulozeny.pk]))
     ulozeny.refresh_from_db()
     assert ulozeny.status == ImportBatch.Status.COMMITTED and vysky(lab["adam"]) == [34]
+
+
+def test_soubor_doplni_produkt_na_kartu_klienta_a_vraceni_ho_odebere(lab):
+    """Podle karty se vybírá, kdo klienta vidí (docs/pristupy.md) – i když přišel jen z přístroje."""
+    adam, petr = lab["adam"], lab["petr"]
+    petr.products.set(TestKind.objects.filter(code="force_plate"))   # Petr ho na kartě měl
+    nahraj(lab, soubor(radky(ADAM, 34, 35), radky(PETR, 31)))
+    batch = ImportBatch.objects.get()
+    assert [k.code for k in adam.products.all()] == ["force_plate"]
+    assert batch.journal["products"] == [[adam.pk, petr.products.get().pk]]
+    undo.undo(batch, user=lab["user"])
+    assert not adam.products.exists() and petr.products.count() == 1

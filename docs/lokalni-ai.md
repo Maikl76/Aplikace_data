@@ -376,6 +376,6 @@ kompatibilní s OpenAI (postup v `deploy/pythonanywhere.md`). Platí
 přitom pojistka: cloudový model, tedy veřejná adresa mimo počítač a síť
 pracoviště, se použije **jen při zapnutém `DEMO_MODE`**. Na serveru
 fakulty, kde je `DEMO_MODE` vypnutý, aplikace takový model odmítne, řekne
-to při startu (`manage.py check`) i ve *Stavu pracoviště*, a texty zpráv
+to při startu (`manage.py check`) i v *Nastavení → Další nastavení*, a texty zpráv
 píše šablona. Model na jiném počítači v síti laboratoře (soukromá adresa nebo
 název bez tečky) pojistka nezastaví.

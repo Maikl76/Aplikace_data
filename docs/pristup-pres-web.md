@@ -34,8 +34,8 @@ Cíl je A. Hned začít B, aby v laboratoři byla jedna databáze. D přidat,
 jen když mezi metodiky budou lidé bez účtu UK, nebo když se server od IT
 protáhne. C jen s dvoufaktorem a souhlasem fakulty.
 
-Správa na dálku: většina je už ve webu (Kolegové a přístupy, Nastavení,
-Provoz a zálohy, katalog, model). Mimo prohlížeč zůstává aktualizace
+Správa na dálku: většina je už ve webu (kolegové, pracoviště, zálohy
+a provoz, metodika, model). Mimo prohlížeč zůstává aktualizace
 verze (SSH přes VPN, nebo tlačítko v Provozu, které by na serveru
 stáhlo vydanou verzi a restartovalo – zvážit až na fakultním serveru se
 zálohou před každou aktualizací), obnova ze zálohy a změna klíčů v `.env`.

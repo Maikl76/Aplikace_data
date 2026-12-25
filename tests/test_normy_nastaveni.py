@@ -67,8 +67,8 @@ def test_prehled_norem(org):
     text = lab.get(url).content.decode()
     assert "Nová norma" not in text and "Normy podle ukazatele" in text
     # vede sem Další nastavení, ne administrace
-    assert f'href="{url}"' in client.get(reverse("method_settings")).content.decode()
-    assert "/admin/catalog/norm/" not in client.get(reverse("workplace")).content.decode()
+    more = client.get(reverse("method_settings")).content.decode()
+    assert f'href="{url}"' in more and "/admin/catalog/norm/" not in more
 
     # neúplná norma se v přehledu označí a za odpověď „hodně, nebo málo“ se nepočítá
     Norm.objects.create(organization=org, metric=key, mean=100, source_citation="krátké")

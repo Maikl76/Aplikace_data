@@ -100,7 +100,7 @@
       <p class="text-sm text-muted mb-2">Z jejich textu se model učí, jak pracoviště píše. Vzor označíte u vydané zprávy v části Víc o téhle zprávě.</p>
       <ul class="text-sm space-y-1">
         {% for r in examples %}<li><a class="link" href="{% url 'report_detail' r.pk %}">{{ r.report_number }}</a>
-          <span class="text-muted">· {{ r.subject.sport|default:"bez sportu" }}{% if not r.pouzitelny_vzor %} · dlouhý text z dřívějška, jako vzor se nepoužívá{% endif %}</span></li>
+          <span class="text-muted">· {{ r.subject.comes_for }}{% if not r.pouzitelny_vzor %} · dlouhý text z dřívějška, jako vzor se nepoužívá{% endif %}</span></li>
         {% empty %}<li class="text-muted">Zatím žádné.</li>{% endfor %}
       </ul>
     </section>

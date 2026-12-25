@@ -4,7 +4,7 @@ Načte do lokální verze kopii celé aplikace z PythonAnywhere (zkušební prov
     python manage.py nacist_kopii                 # poslední ftvs-kopie-*.zip ve Stažených souborech
     python manage.py nacist_kopii C:\\cesta\\ftvs-kopie-2026-12-01-1030.zip
 
-Kopie se stahuje na PythonAnywhere: Nastavení → Přenos nastavení → Stáhnout
+Kopie se stahuje na PythonAnywhere: Nastavení → Další nastavení → Přenos nastavení → Stáhnout
 kopii celé aplikace. Lokální databáze, nahrané soubory a .env se nejdřív
 zazálohují (zalohovat), pak se nahradí kopií a databáze se upraví na tuto verzi
 aplikace. Pro Windows: nacist-z-pythonanywhere.bat. Podrobnosti apps/core/kopie.py.
@@ -35,7 +35,7 @@ class Command(BaseCommand):
         path = Path(options["soubor"]) if options["soubor"] else kopie.find_copy()
         if path is None or not path.is_file():
             raise CommandError(
-                "Kopii jsem nenašel. Na PythonAnywhere: Nastavení → Přenos nastavení → Stáhnout "
+                "Kopii jsem nenašel. Na PythonAnywhere: Nastavení → Další nastavení → Přenos nastavení → Stáhnout "
                 "kopii celé aplikace; soubor ftvs-kopie-….zip nechte ve Stažených souborech "
                 "(nebo ho přetáhněte myší na nacist-z-pythonanywhere.bat).")
         try:

@@ -81,8 +81,8 @@ def test_vychozi_produkty_a_seznam_z_databaze(lab):  # noqa: F811
     admin = _client(lab["admin"])
     page = admin.get(reverse("test_new")).content.decode()
     assert 'name="produkty" value="izokinetika"' in page and "V produktech" in page
-    page = admin.get(reverse("colleague_access", args=[lab["admin"].pk])).content.decode()
-    assert 'value="izokinetika"' in page and "Produkty, za které odpovídá" in page
+    page = admin.get(reverse("colleague_new")).content.decode()
+    assert 'name="produkt" value="izokinetika"' in page and "Za které produkty odpovídá?" in page
     tests_page = admin.get(reverse("test_list")).content.decode()
     assert "v produktech: " in tests_page and _detail("force_plate") in tests_page
     # záložka Produkty v Metodice a stará adresa Druhů testů vede sem

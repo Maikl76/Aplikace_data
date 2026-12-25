@@ -3,7 +3,7 @@
 {% block title %}Co se načítá z VALD – FTVS{% endblock %}
 {% block content %}
 <div class="max-w-5xl">
-  {% if pristup.settings_tests %}<a href="{% url 'device_list' %}" class="text-sm link">← Přístroje</a>{% else %}<a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>{% endif %}
+  {% if pristup.settings_tests %}<a href="{% url 'device_list' %}" class="text-sm link">← Přístroje</a>{% elif pristup.measure and not vnejsi_vchod %}<a href="{% url 'import_more' %}" class="text-sm link">← Import, další nastavení</a>{% else %}<a href="{% url 'products' %}" class="text-sm link">← Metodika testování</a>{% endif %}
   <h1 class="text-2xl font-semibold leading-tight">Co se načítá z VALD</h1>
   <p class="text-sm text-2 mt-1 mb-4 max-w-2xl">Který test ze souboru je který test v aplikaci a které sloupce se z něj načítají. Měnit to musíte, jen když VALD sloupec přejmenuje, nebo když chcete sledovat další ukazatel.</p>
 

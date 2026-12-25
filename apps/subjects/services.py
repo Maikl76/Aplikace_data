@@ -97,6 +97,8 @@ def _apply_profile(subject, organization, data):
     subject.dominant_side = data.get("dominant_side", "")
     subject.note = data.get("note", "").strip()
     subject.save()
+    if "products" in data:
+        subject.products.set(data["products"])
 
 
 def _apply(subject, identity, organization, data):
@@ -113,6 +115,39 @@ def _apply(subject, identity, organization, data):
     _learn_name(subject, data["first_name"].strip(), data["last_name"].strip(),
                 data["birth_date"])
     _consents(subject, set(data.get("consents", [])))
+
+
+def choices_for(user, subject=None) -> dict:
+    """
+    Z čeho jde klientovi vybrat sport, tým a produkt. Účet, který vidí klienty podle produktu, je
+    vidí s jakýmkoli sportem, proto vybírá ze všech – jinak by úprava jiného údaje sport smazala.
+    """
+    from apps.catalog.models import TestKind
+    from apps.core import access
+
+    from .models import Team
+
+    scope = access.scope(user)
+    sports, teams = Sport.objects.for_user(user), Team.objects.for_user(user)
+    organization = subject.organization if subject is not None else user.organization
+    if scope is not None and scope.products:
+        sports = Sport.objects.filter(organization=organization)
+        teams = Team.objects.filter(organization=organization)
+    has = subject.products.all() if subject is not None else ()
+    return {"sports": sports.order_by("name"),
+            "teams": teams.select_related("sport").order_by("name"),
+            "products": TestKind.measured(also=has)}
+
+
+def preset_for(user) -> dict:
+    """Nový klient účtu, který vidí jediný sport nebo produkt: rovnou s ním."""
+    from apps.core import access
+
+    scope = access.scope(user)
+    if scope is None or scope.teams or len(scope.sports) + len(scope.products) != 1:
+        return {}
+    return {"sport": next(iter(scope.sports))} if scope.sports else {
+        "products": list(scope.products)}
 
 
 def may_create(user) -> bool:
@@ -152,6 +187,7 @@ def update_profile(subject, data) -> Subject:
 def initial(subject, *, identity: bool = True) -> dict:
     """Hodnoty pro formulář úprav (dešifrovaná identita jen s oprávněním ke jménům)."""
     data = {"sport": subject.sport_id, "team": subject.team_id, "sex": subject.sex,
+            "products": [kind.pk for kind in subject.products.all()],
             "category": subject.category,
             "level": subject.level, "dominant_side": subject.dominant_side,
             "note": subject.note,

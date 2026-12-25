@@ -7,7 +7,7 @@
       <span class="min-w-0 flex-1 leading-tight">
         <span class="block text-sm font-medium truncate">{{ s.zobrazeni }}</span>
         <span class="block text-xs text-muted">
-          {% if s.jmeno %}{{ s.code }} · {% endif %}{{ s.sport|default:"bez sportu" }}{% if s.posledni_mereni %} · {{ s.posledni_mereni|date:"d.m.Y" }}{% endif %}
+          {% if s.jmeno %}{{ s.code }} · {% endif %}{{ s.comes_for }}{% if s.posledni_mereni %} · {{ s.posledni_mereni|date:"d.m.Y" }}{% endif %}
         </span>
       </span>
       <span class="text-muted">{% icon "chevron-right" "w-4 h-4" %}</span>

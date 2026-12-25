@@ -177,10 +177,9 @@ def test_volby_pracoviste_meni_jen_spravce_i_proti_metodikovi_sportu(lab):
                         "minimum": "3"}).status_code == 403
     org.refresh_from_db()
     assert (org.reference_source, org.reference_min_subjects) == ("vyzkum", 8)
-    # panel přístupů to říká stejně: nastavení sportů = pravidla sportu, pracoviště „Jen správce“
-    assert "interní reference sportu" in access.LABELS["settings_sports"]
-    assert any(item.startswith("Interní reference") and "souhlasy" in item
-               for item in access.ADMIN_ONLY)
+    # stránka kolegy to říká stejně: nastavovat sporty = i pravidla referencí sportu
+    helps = {key: text for _, items in access.DETAILS for key, _, text in items}
+    assert "interní reference sportů" in helps["settings_sports"]
 
 
 def test_graf_dostane_interni_pasmo_jen_bez_normy_s_prumerem_a_sd(lab):

@@ -51,9 +51,9 @@ def _measured_count(battery) -> int:
 
 def _mode(co, sada, *, last, last_kinds, default_battery, offered) -> str:
     """
-    Produkt, nebo sada testů: zvolené; jinak produkty z minula, baterie, která klientovi
-    patří, stejné testy jako minule (den bez produktů) a nakonec produkty (když nějaké
-    jsou co měřit).
+    Produkt, nebo sada testů: zvolené; jinak produkty z minula (u nového klienta ty z jeho
+    karty), baterie, která klientovi patří, stejné testy jako minule (den bez produktů)
+    a nakonec produkty (když nějaké jsou co měřit).
     """
     if co in (selection.PRODUCT, selection.SET):
         return co
@@ -94,7 +94,7 @@ def build(user, subject, *, day, sada: str | None = None, checked=None, co=None,
                   else MINULE if last is not None else RUCNE)
 
     # Co budete měřit: produkt (i víc), nebo sada testů
-    last_kinds = list(last.products.all()) if last is not None else []
+    last_kinds = selection.last_products(subject, before=day, last=last)
     offered = selection.products(user)
     mode = _mode(co, sada, last=last, last_kinds=last_kinds, offered=offered,
                  default_battery=default if default is not None
@@ -215,7 +215,7 @@ def _about(user, subject, *, day, last, consent) -> dict:
 
     from .models import Measurement, TestSession
 
-    facts = [subject.sport.name if subject.sport_id else "bez sportu"]
+    facts = [subject.comes_for]
     if subject.category:
         facts.append(f"kategorie {subject.category}")
     if subject.team_id:
@@ -261,7 +261,8 @@ def _about(user, subject, *, day, last, consent) -> dict:
             "url": edit_url, "link": "Upravit údaje" if edit_url else ""})
     from apps.core import modules
 
-    if not subject.sport_id and modules.enabled("sporty", user.organization):
+    if (not subject.sport_id and not subject.products.all()
+            and modules.enabled("sporty", user.organization)):
         warnings.append({
             "tone": "accent",
             "text": "Klient nemá zadaný sport, proto se nenabízí baterie jeho sportu.",

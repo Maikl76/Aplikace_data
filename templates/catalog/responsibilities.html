@@ -12,14 +12,14 @@
   {% if is_admin %}
     <p class="text-sm">Jako správce smíte všechno.
       {% if nobody %}Bez odpovědného metodika – nastavujete jen vy: <strong>{% for r in nobody %}{{ r.title }}{% if not forloop.last %}, {% endif %}{% endfor %}</strong>.
-        {% if may_colleagues %}Odpovědné určíte v <a class="link" href="{% url 'colleagues' %}">Kolegové → Přístup</a> (u produktů i v <a class="link" href="{% url 'products' %}">Produktech</a>).{% endif %}
+        {% if may_colleagues %}Odpovědné určíte v <a class="link" href="{% url 'colleagues' %}">Nastavení → Kolegové</a> (u produktů i v <a class="link" href="{% url 'products' %}">Produktech</a>).{% endif %}
       {% elif data.has_methodologists %}Každý produkt, jehož testy se měří, i každý sport má odpovědného metodika.
       {% else %}Pracoviště zatím nemá metodiky s nastavením testů nebo sportů – metodiku nastavujete vy.{% if may_colleagues %} Kolegu metodika přidáte v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>.{% endif %}{% endif %}</p>
   {% else %}
     <p class="text-sm">Odpovídáte za
       produkty: <strong>{{ data.my_kinds|join:", "|default:"žádné" }}</strong> ·
       sporty a zaměření: <strong>{{ data.my_sports|join:", "|default:"žádné" }}</strong>.
-      {% if not data.my_kinds and not data.my_sports %}Za co odpovídáte, určuje správce v Kolegové → Přístup.{% endif %}</p>
+      {% if not data.my_kinds and not data.my_sports %}Za co odpovídáte, určuje správce v Nastavení → Kolegové.{% endif %}</p>
   {% endif %}
   <div class="flex flex-wrap items-center gap-2 mt-3">
     <a class="btn btn-sm{% if not mine %} btn-primary{% endif %}" href="{% url 'responsibilities' %}"{% if not mine %} aria-current="true"{% endif %}>Vše</a>

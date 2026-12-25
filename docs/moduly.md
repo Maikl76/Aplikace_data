@@ -1,8 +1,8 @@
 # Co aplikace ukazuje
 
 Části Metodiky testování, které pracoviště nepoužívá, jde vypnout – aplikace je pak
-jednodušší. Nastavuje správce: **Nastavení → Pracoviště a týmy → Co aplikace ukazuje**
-(jen v laboratoři). Po aktualizaci je vše zapnuté jako dřív.
+jednodušší. Nastavuje správce: **Nastavení → Pracoviště**
+(jen v laboratoři), část *Co aplikace dělá a ukazuje*. Po aktualizaci je vše zapnuté jako dřív.
 
 | Část | Co vypnutí udělá |
 |---|---|
@@ -16,7 +16,7 @@ asistentky a z nápovědy (kapitoly i časté otázky). Její stránky se neotev
 je věta, kde se část zapíná.
 
 **Data zůstanou.** Vypnutím se nic nemaže (MDC, nároky, baterie); po zapnutí je vše zpátky.
-Přepínače se přenášejí s nastavením (Nastavení → Přenos nastavení).
+Přepínače se přenášejí s nastavením (Nastavení → Další nastavení → Přenos nastavení).
 
 Výpočty bez přihlášeného účtu (zpráva na pozadí, příkazy správy) se řídí pracovišti
 instalace: část je vypnutá, když ji vypnula všechna aktivní pracoviště – instalace má
@@ -24,7 +24,7 @@ zpravidla jedno.
 
 ## Postupy na stránkách
 
-Kde má stránka postup (kroky průvodce – Nastavení, testovací den, zpráva, import, objednávky,
+Kde má stránka postup (kroky průvodce – Přehled, testovací den, objednávky,
 genetika), je sbalený do jednoho řádku: název, kolik kroků je hotovo a další krok. Metodika
 testování postup nemá, vede ji produkt a jeho čtyři otázky (`docs/metodika.md`). Karty kroků se ukážou po rozkliknutí. Asistentka sbalený postup při
 ukazování rozbalí sama.

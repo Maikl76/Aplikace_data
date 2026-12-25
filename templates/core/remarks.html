@@ -1,38 +1,33 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Připomínky – FTVS{% endblock %}
+{% block title %}Připomínky kolegů – Nastavení – FTVS{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+{% include "core/_tabs.html" with tab="dalsi" %}
+<a href="{% url 'settings_more' %}" class="text-sm link">← Další nastavení</a>
+<div class="flex flex-wrap items-end justify-between gap-3 mt-1 mb-4">
   <div>
-    <h1 class="text-2xl font-semibold">Připomínky</h1>
-    <p class="text-sm text-muted mt-1">Co kolegům na postupech nesedí. Vyřízená připomínka zůstává s odpovědí, aby bylo vidět, co se změnilo a proč.{% if pristup.manage %} Na co se kolegové ptají asistentky a kde nevěděla, ukazují <a class="link" href="{% url 'assistant_questions' %}">Dotazy asistentce</a>.{% endif %}</p>
+    <h1 class="text-2xl font-semibold">Připomínky kolegů</h1>
+    <p class="text-sm text-muted mt-1">Co kolegům v aplikaci nesedí. Vaši odpověď uvidí ten, kdo připomínku napsal.</p>
   </div>
   <div class="flex gap-1 text-sm">
-    <a href="?stav=open" class="btn btn-sm {% if show == 'open' %}btn-primary{% endif %}">Nové{% if open_count %} ({{ open_count }}){% endif %}</a>
-    <a href="?stav=done" class="btn btn-sm {% if show == 'done' %}btn-primary{% endif %}">Vyřízené</a>
-    <a href="?stav=vse" class="btn btn-sm {% if show == 'vse' %}btn-primary{% endif %}">Vše</a>
+    <a href="{% url 'remarks' %}" class="btn btn-sm{% if not done %} btn-primary{% endif %}"{% if not done %} aria-current="true"{% endif %}>Nové{% if open_count %} ({{ open_count }}){% endif %}</a>
+    <a href="?stav=done" class="btn btn-sm{% if done %} btn-primary{% endif %}"{% if done %} aria-current="true"{% endif %}>Vyřízené</a>
   </div>
 </div>
 <div class="space-y-3">
   {% for r in rows %}
-    <section class="card p-4">
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span class="font-medium">{{ r.user.get_full_name|default:r.user.get_username|default:"—" }}</span>
-        <span class="text-muted">{{ r.created_at|date:"d.m.Y H:i" }}</span>
-        {% if r.context %}<span class="badge">{{ r.context }}</span>{% endif %}
-        {% if r.page %}<a href="{{ r.page }}" class="link text-xs">otevřít stránku</a>{% endif %}
-        {% if r.status == "done" %}<span class="badge badge-good ml-auto">vyřízená{% if r.resolved_by %} · {{ r.resolved_by.get_username }}{% endif %}</span>{% else %}<span class="badge badge-warn ml-auto">nová</span>{% endif %}
-      </div>
-      <p class="text-sm mt-2 whitespace-pre-line">{{ r.text }}</p>
-      <form method="post" class="mt-3 flex flex-wrap items-end gap-2">{% csrf_token %}
-        <input type="hidden" name="pripominka" value="{{ r.pk }}"><input type="hidden" name="stav" value="{{ show }}">
-        <label class="block flex-1 min-w-[16rem]"><span class="text-xs text-2">Odpověď</span>
-          <textarea name="odpoved" rows="2" class="input text-sm" placeholder="Co se změnilo, nebo proč ne">{{ r.answer }}</textarea></label>
-        {% if r.status == "open" %}<button name="akce" value="vyridit" class="btn btn-sm btn-primary">{% icon "check" %}Vyřízeno</button>{% else %}<button name="akce" value="vyridit" class="btn btn-sm">Uložit odpověď</button><button name="akce" value="otevrit" class="btn btn-sm">Znovu otevřít</button>{% endif %}
+    <section class="card p-5" data-pripominka="{{ r.pk }}">
+      <p class="whitespace-pre-line">{{ r.text }}</p>
+      <p class="text-xs text-muted mt-1">{{ r.user.get_full_name|default:r.user.get_username|default:"smazaný účet" }}, {{ r.created_at|date:"j. n. Y H:i" }}{% if r.context %} · {{ r.context }}{% endif %}{% if r.page %} · <a href="{{ r.page }}" class="link">otevřít stránku</a>{% endif %}{% if done and r.resolved_by %} · vyřídil účet {{ r.resolved_by.get_username }}{% endif %}</p>
+      <form method="post" class="mt-3">{% csrf_token %}
+        <input type="hidden" name="pripominka" value="{{ r.pk }}"><input type="hidden" name="stav" value="{{ done|yesno:'done,open' }}">
+        <label class="block"><span class="text-xs text-2">Odpověď</span>
+          <textarea name="odpoved" rows="2" class="input text-sm mt-1" placeholder="Co se změnilo, nebo proč ne">{{ r.answer }}</textarea></label>
+        <div class="vys-akce" style="margin-top: .75rem">{% if done %}<button name="akce" value="vyridit" class="btn btn-sm">Uložit odpověď</button><button name="akce" value="otevrit" class="link">Znovu otevřít</button>{% else %}<button name="akce" value="vyridit" class="btn btn-sm btn-primary">Vyřízeno</button>{% endif %}</div>
       </form>
     </section>
   {% empty %}
-    <div class="card p-6 text-sm text-muted">{% if show == 'open' %}Žádná nová připomínka.{% else %}Zatím nic.{% endif %} Tlačítko <em>Připomínka</em> je u každého postupu a dole v menu.</div>
+    <div class="card p-6 text-sm text-muted">{% if done %}Zatím žádná vyřízená připomínka.{% else %}Žádná nová připomínka.{% endif %}</div>
   {% endfor %}
 </div>
 {% endblock %}

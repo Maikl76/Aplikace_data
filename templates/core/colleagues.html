@@ -1,104 +1,35 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Kolegové – FTVS{% endblock %}
+{% block title %}Kolegové – Nastavení – FTVS{% endblock %}
+{% block head %}<script src="{% static_v 'js/kolega.js' %}"></script>{% endblock %}
 {% block content %}
-<div class="mb-4 flex flex-wrap items-end gap-3">
-  <div class="flex-1 min-w-0">
+{% include "core/_tabs.html" with tab="kolegove" %}
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
     <h1 class="text-2xl font-semibold">Kolegové</h1>
-    <p class="text-sm text-muted mt-1 max-w-3xl">Každý kolega má vlastní účet s rolí. Tabulka ukazuje po oblastech, <strong>na co kdo vidí a co smí</strong>; změníte to tlačítkem <strong>Přístup</strong>. Heslo si kolega nastaví sám z jednorázového odkazu – poštovní server není potřeba – a později ho změní v <strong>Můj účet</strong> (klíč vlevo dole). <strong>Smazat</strong> odstraní účet: kdo v aplikaci nic neudělal, zmizí celý; u účtu s historií zůstane jen jméno v historii (kdo měřil, vydal zprávu…).</p>
+    <p class="text-sm text-muted mt-1">Kdo s aplikací pracuje a co v ní smí.</p>
   </div>
-  <a href="#novy-ucet" class="btn btn-primary" onclick="document.getElementById('novy-ucet').open = true">{% icon "plus" %}Nový účet</a>
+  <a href="{% url 'colleague_new' %}" class="btn btn-primary" id="novy-kolega">{% icon "plus" %}Nový kolega</a>
 </div>
 
 {% if link %}
-  <section class="card p-4 mb-5 border-l-4" style="border-left-color: var(--good)" x-data="{ ok: false }">
-    <h2 class="card-title mb-1">Odkaz pro {{ link_for.get_full_name|default:link_for.get_username }}</h2>
-    <p class="text-sm text-2 mb-2">Pošlete ho kolegovi zprávou nebo e‑mailem, nebo ho nechte otevřít rovnou tady. Platí {{ link_days }} dní a jen jednou: po nastavení hesla přestane fungovat. Přihlašovací jméno je <strong>{{ link_for.get_username }}</strong>.</p>
-    <div class="flex flex-wrap items-center gap-2">
-      <input id="odkaz" readonly value="{{ link }}" class="input text-sm py-1.5 flex-1 min-w-[16rem]" onfocus="this.select()">
-      <button type="button" class="btn btn-sm" @click="navigator.clipboard.writeText(document.getElementById('odkaz').value).then(() => ok = true)"><span x-show="!ok">Kopírovat</span><span x-show="ok" x-cloak>Zkopírováno</span></button>
-    </div>
-    {% if link_new %}<p class="text-sm text-2 mt-3">Nový účet zatím nic nevidí ani neupraví. <a href="{% url 'colleague_access' link_for.pk %}" class="btn btn-sm btn-primary ml-1">Nastavit přístup</a></p>{% endif %}
-  </section>
+<section class="card px-4 py-3 mb-4 border-l-4" style="border-left-color: var(--good)" data-odkaz-na-heslo x-data="odkazNaHeslo()">
+  <p><strong>{{ link_for.get_full_name|default:link_for.get_username }}:</strong> tímhle odkazem si nastaví heslo. Přihlašovací jméno je <strong>{{ link_for.get_username }}</strong>.</p>
+  <div class="flex flex-wrap items-center gap-2 mt-2">
+    <input id="odkaz" x-ref="odkaz" readonly value="{{ link }}" class="input text-sm" style="flex: 1 1 16rem" aria-label="Odkaz na nastavení hesla" onfocus="this.select()">
+    <button type="button" class="btn btn-sm" @click="zkopirovat()" x-text="popis">Kopírovat</button>
+    {% if link_local %}<a class="btn btn-sm" href="{{ link }}">Otevřít tady</a>{% endif %}
+  </div>
+  <p class="text-xs text-muted mt-2">{% if link_local %}Odkaz funguje jen na tomhle počítači, proto si tu heslo nastaví rovnou. Vás to přitom odhlásí.{% else %}Pošlete ho zprávou nebo e‑mailem. Platí {{ link_days }} dní a po nastavení hesla přestane fungovat. Nový dostanete kdykoli tlačítkem Odkaz na heslo.{% endif %}</p>
+</section>
 {% endif %}
 
-<section class="card overflow-x-auto mb-5" id="prehled">
-  <table class="table text-sm" data-prehled-pristupu>
-    <thead><tr>
-      <th>Kdo</th>
-      <th title="Na které sporty (a případně týmy) účet vidí">Rozsah</th>
-      <th title="Jména klientů; jinak jen kódy">Jména</th>
-      {% for code, title, empty in columns %}<th>{{ title }}</th>{% endfor %}
-      <th>Stav</th><th></th>
-    </tr></thead>
-    <tbody>
-      {% for u in people %}
-        <tr{% if not u.is_active %} class="text-muted"{% endif %} data-ucet="{{ u.get_username }}">
-          <td><span class="font-medium">{{ u.get_full_name|default:u.get_username }}</span>
-            <span class="block text-xs text-muted whitespace-nowrap">{{ u.get_username }} · {{ u.role_short }}{% if u.is_superuser %} · superuživatel{% endif %}</span></td>
-          {% with o=u.prehled %}
-            {% if o.admin %}
-              <td colspan="{{ span }}"><span class="badge badge-good">vše</span> <span class="text-xs text-2">správce – všechny sporty se jmény, genetika i správa pracoviště{% if o.garant %} · garant: {{ o.garant|join:", " }}{% endif %}</span></td>
-            {% elif o.portal %}
-              <td colspan="{{ span }}" class="text-xs text-2">{{ o.portal }}</td>
-            {% elif o.waiting %}
-              <td colspan="{{ span }}"><span class="badge badge-warn">nový účet – zatím nic nevidí ani neupraví</span> <span class="text-xs text-2">nastavte a potvrďte v Přístup</span></td>
-            {% else %}
-              <td>{{ o.rozsah }}{% if not u.pristup_potvrzen %} <span class="badge badge-warn" title="Platí výchozí šablona role; správce rozsah a oprávnění ještě nepotvrdil">přístup nepotvrzen</span>{% endif %}</td>
-              <td>{% if o.jmena %}ano{% else %}<span class="text-muted">jen kódy</span>{% endif %}</td>
-              {% for items, empty in u.bunky %}<td>{% if items %}{{ items|join:", " }}{% else %}<span class="text-muted">{{ empty }}</span>{% endif %}</td>{% endfor %}
-            {% endif %}
-          {% endwith %}
-          <td>{% if not u.is_active %}<span class="badge">vypnutý</span>{% elif not u.has_usable_password %}<span class="badge badge-warn">čeká na heslo</span>{% elif u.last_login %}<span class="text-xs text-muted whitespace-nowrap">naposledy {{ u.last_login|date:"d.m.Y" }}</span>{% else %}<span class="text-xs text-muted">zatím nepřihlášen</span>{% endif %}{% if kod_z_telefonu and u.is_active and u.role != "coach" %}<div class="text-xs text-muted whitespace-nowrap" data-kod="{{ u.ma_kod|yesno:'ano,ne' }}">{% if u.ma_kod %}kód z telefonu ✓{% else %}bez kódu z telefonu{% endif %}</div>{% endif %}</td>
-          <td class="text-right">
-            {# akce se zalamují pod sebe – tabulka je široká a tlačítka nesmí utéct za okraj #}
-            <div class="flex flex-wrap justify-end gap-1 min-w-[12rem]">
-            {% if u.pk != user.pk %}
-              {% if u.role != "coach" %}<a href="{% url 'colleague_access' u.pk %}" class="btn btn-sm{% if not u.pristup_potvrzen and u.is_active %} btn-primary{% endif %}" title="Na co vidí a co smí">Přístup</a>{% endif %}
-              <form method="post" class="flex flex-wrap justify-end gap-1">{% csrf_token %}<input type="hidden" name="ucet" value="{{ u.pk }}">
-                {% if u.is_active %}
-                  <button name="akce" value="odkaz" class="btn btn-sm" title="Nový jednorázový odkaz pro nastavení hesla – i když kolega heslo zapomněl">Odkaz</button>
-                  {% if kod_z_telefonu and u.ma_kod %}<button name="akce" value="kod" class="btn btn-sm" title="Kolega přišel o telefon nebo má nový: kód se zruší a v laboratoři si nastaví nový (Můj účet)" onclick="return confirm('Zrušit kód z telefonu účtu {{ u.get_username|escapejs }}? Z internetu se nepřihlásí, dokud si v laboratoři nenastaví nový.')">Zrušit kód</button>{% endif %}
-                  <button name="akce" value="vypnout" class="btn btn-sm" onclick="return confirm('Vypnout účet {{ u.get_username|escapejs }}? Data zůstanou, jen se nepřihlásí.')">Vypnout</button>
-                {% else %}
-                  <button name="akce" value="zapnout" class="btn btn-sm">Zapnout</button>
-                {% endif %}
-                {% if not u.is_superuser %}
-                  <button name="akce" value="smazat" class="btn btn-sm btn-smazat" title="Smazat účet – nepřihlásí se a zmizí z Kolegů; jméno zůstane jen v historii, pokud účet něco dělal"
-                          onclick="return confirm('Smazat účet {{ u.get_full_name|default:u.get_username|escapejs }} ({{ u.get_username|escapejs }})?\n\nÚčet se už nepřihlásí a zmizí z Kolegů i ze všech výběrů; uvolní se přihlašovací jméno, smaže e-mail, heslo i oprávnění. Pokud v aplikaci něco dělal (měření, zprávy, audit), jeho jméno zůstane v historii. Smazání nejde vrátit.')">{% icon "trash" %}Smazat</button>
-                {% endif %}
-              </form>
-            {% else %}{% if u.role != "coach" %}<a href="{% url 'colleague_access' u.pk %}" class="btn btn-sm">Přístup</a> {% endif %}<span class="text-xs text-muted self-center">vy</span>{% endif %}
-            </div>
-          </td>
-        </tr>
-      {% empty %}<tr><td colspan="{{ span|add:3 }}" class="text-muted py-6">Zatím žádný účet.</td></tr>{% endfor %}
-    </tbody>
-  </table>
-</section>
-
-<div class="grid lg:grid-cols-2 gap-4 items-start">
-  <details class="card p-4" id="novy-ucet" {% if form.errors or not people %}open{% endif %}>
-    <summary class="card-title cursor-pointer">Nový účet kolegy</summary>
-    <p class="text-xs text-muted mt-1 mb-3">Po uložení dostanete odkaz, kterým si kolega nastaví heslo. Nový účet nic nevidí ani neupraví, dokud mu v <strong>Přístup</strong> nenastavíte a nepotvrdíte rozsah a oprávnění.</p>
-    <form method="post" class="space-y-3">{% csrf_token %}<input type="hidden" name="akce" value="novy">
-      {% for error in form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ error }}</p>{% endfor %}
-      {% for field in form %}
-        <label class="block"><span class="text-xs text-2">{{ field.label }}</span>{{ field }}{% if field.help_text %}<span class="block text-xs text-muted">{{ field.help_text }}</span>{% endif %}{% for error in field.errors %}<span class="block text-xs" style="color: var(--bad)">{{ error }}</span>{% endfor %}</label>
-      {% endfor %}
-      <button class="btn btn-primary">{% icon "plus" %}Založit a vytvořit odkaz</button>
-    </form>
-  </details>
-
-  <section class="card p-4 text-xs text-2 space-y-2" id="role">
-    <h2 class="card-title text-base">Role</h2>
-    <p>Role je šablona oprávnění; v <strong>Přístup</strong> ji upravíte po oblastech a vyberete sporty, na které kolega vidí.</p>
-    <p><strong>Správce</strong> má vše a jako jediný spravuje pracoviště: kolegy a přístupy, provoz a zálohy, přenos a kopii aplikace, klíče a jazykový model a garanty genů.</p>
-    <p><strong>Laborant</strong> zadává a importuje měření a připravuje zprávy k vydání pro své sporty, vidí jména.</p>
-    <p><strong>Metodik</strong> odpovídá za sporty a produkty: nastavuje produkty, testy, baterie, normy a pravidla a vydává zprávy pro své sporty; jména nevidí, dokud mu je nezapnete. Texty genů navrhuje jen v oblastech, které mu v Přístupu určíte.</p>
-    <p><strong>Garant genů</strong> (kdokoli kromě výzkumníka, určíte v Přístupu) potvrzuje, co smí genetická zpráva říct; jeho odpověď platí hned.</p>
-    <p><strong>Výzkumník</strong> jen čte, bez jmen. <strong>Trenér</strong> má vlastní portál jen pro klienty, kteří mu sdílení potvrdí.</p>
-    <p class="text-muted">Do administrace Djanga (pro pokročilé) se dostane jen správce. Účet klienta se tu nezakládá: vzniká z pozvánky na jeho kartě.</p>
-  </section>
-</div>
+<section class="card px-5 py-1" id="kolegove"><ul class="pr-seznam">
+  {% for p in people %}{% include "core/_kolega.html" %}{% endfor %}
+</ul></section>
+{% if off %}
+<details class="mt-4" id="vypnute"><summary class="link text-sm cursor-pointer">Vypnuté účty ({{ off|length }})</summary>
+  <section class="card px-5 py-1 mt-2"><ul class="pr-seznam">{% for p in off %}{% include "core/_kolega.html" %}{% endfor %}</ul></section>
+</details>
+{% endif %}
 {% endblock %}

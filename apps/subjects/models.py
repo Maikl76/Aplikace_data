@@ -102,6 +102,11 @@ class Subject(OrgScopedModel):
                               related_name="subjects", null=True, blank=True)
     team = models.ForeignKey(Team, verbose_name="tým", on_delete=models.SET_NULL,
                              related_name="subjects", null=True, blank=True)
+    # Na co klient přichází – vedle sportu, nebo místo něj. Co se u něj měří, si karta doplní
+    # sama (apps/subjects/products.py).
+    products = models.ManyToManyField("catalog.TestKind", verbose_name="produkty", blank=True,
+                                      related_name="clients",
+                                      help_text="Na co klient přichází. Nemusí mít sport.")
     sex = models.CharField("pohlaví", max_length=1, choices=Sex.choices, default=Sex.OTHER)
     birth_year = models.PositiveSmallIntegerField("rok narození", null=True, blank=True,
                                                   help_text="Jen rok. Přesné datum je šifrovaně "
@@ -146,6 +151,13 @@ class Subject(OrgScopedModel):
 
     def __str__(self):
         return self.code
+
+    @property
+    def comes_for(self) -> str:
+        """Čím se klient v seznamech pozná: sport, u klienta bez sportu na co přichází."""
+        if self.sport_id:
+            return self.sport.name
+        return ", ".join(kind.name for kind in self.products.all()) or "bez sportu"
 
     @property
     def age(self):

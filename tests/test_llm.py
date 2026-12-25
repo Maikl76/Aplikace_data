@@ -430,7 +430,7 @@ def test_llm_check_rekne_ze_cloud_je_mimo_zkusebni_provoz_blokovany(settings, db
     assert "Cloudový model" in out and "CHYBÍ" in out and "nepoužije" in out
 
 
-def test_o_aplikaci_a_stav_pracoviste_rikaji_pravdu_o_modelu(settings, db):
+def test_o_aplikaci_a_dalsi_nastaveni_rikaji_pravdu_o_modelu(settings, db):
     from django.test import Client
 
     org = Organization.objects.create(name="FTVS", short_name="ftvs")
@@ -442,14 +442,14 @@ def test_o_aplikaci_a_stav_pracoviste_rikaji_pravdu_o_modelu(settings, db):
     settings.DEMO_MODE = True
     html = client.get("/o-aplikaci/").content.decode()
     assert "cloudový model" in html and "AI běží lokálně" not in html
-    steps = {s["title"]: s for s in client.get("/nastaveni/").context["steps"]}
-    assert "cloudový" in steps["Klíče a model"]["text"]
+    page = client.get("/nastaveni/dalsi/")
+    assert page.context["model"]["remote"] and "Běží mimo laboratoř" in page.content.decode()
 
     settings.DEMO_MODE = False
     html = client.get("/o-aplikaci/").content.decode()
     assert "AI běží lokálně" in html and "nepoužije" in html
-    steps = {s["title"]: s for s in client.get("/nastaveni/").context["steps"]}
-    assert not steps["Klíče a model"]["done"] and "nepoužije" in steps["Klíče a model"]["text"]
+    html = client.get("/nastaveni/dalsi/").content.decode()
+    assert "nepoužije" in html and "zablokovaný" in html
 
 
 def test_navrh_doporuceni_je_jen_nabidka(mereni, model):

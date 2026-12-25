@@ -70,11 +70,16 @@ class Organization(TimeStampedModel):
         help_text="Vypnuto: testuje se podle produktů nebo vlastní sady testů.")
 
     # Denní údržba (záloha, úklid, připomínky, týdenní stav správci) – co
-    # a kdy naposledy proběhlo; ukazuje to Nastavení → Provoz a zálohy.
+    # a kdy naposledy proběhlo; ukazuje to Nastavení → Další nastavení → Zálohy a provoz.
     maintenance_at = models.DateTimeField("denní údržba naposledy", null=True, blank=True)
     maintenance_log = models.JSONField("výsledek poslední údržby", default=dict, blank=True)
     backup_at = models.DateTimeField("záloha naposledy", null=True, blank=True)
     backup_note = models.CharField("záloha – kam, nebo proč ne", max_length=300, blank=True)
+    # Kopie zálohy na jiném disku (apps/core/backup_copy.py)
+    backup_copy_dir = models.CharField("kopie zálohy – složka", max_length=400, blank=True)
+    backup_copy_at = models.DateTimeField("kopie zálohy naposledy", null=True, blank=True)
+    backup_copy_note = models.CharField("kopie zálohy – proč ne", max_length=300, blank=True)
+    backup_copy_off = models.BooleanField("kopii zálohy nechceme", default=False)
     status_mailed_on = models.DateField("stav správci naposledy odeslán", null=True, blank=True)
 
     class Meta:
@@ -235,7 +240,7 @@ class Access(TimeStampedModel):
     Přístup účtu kolegy: na co vidí (rozsah dat) a co smí (oprávnění).
 
     Role je jen šablona výchozích hodnot (access.PRESETS); správce položky
-    upraví u konkrétního účtu v Kolegové → Přístup. Správce má vždy vše,
+    upraví u konkrétního účtu v Nastavení → Kolegové. Správce má vždy vše,
     portálové role (klient, trenér) záznam nemají – jejich rozsah určuje
     účet a sdílení (apps.subjects.access). O všem rozhoduje apps/core/access.py.
     """
@@ -245,14 +250,19 @@ class Access(TimeStampedModel):
     configured = models.BooleanField(
         "přístup potvrdil správce", default=False,
         help_text="Nový kolega do potvrzení nemá žádná oprávnění; účty z doby před přístupy "
-                  "mají do potvrzení šablonu role. Stav pracoviště na nepotvrzené upozorní.")
-    # rozsah dat
-    all_sports = models.BooleanField("všechny sporty", default=True)
+                  "mají do potvrzení šablonu role. Přehled na nepotvrzené správce upozorní.")
+    # koho vidí: všechny klienty, nebo klienty vybraných sportů, produktů a týmů (sčítají se)
+    all_sports = models.BooleanField("všichni klienti", default=True)
     sports = models.ManyToManyField("subjects.Sport", verbose_name="sporty", blank=True,
                                     related_name="+")
-    teams = models.ManyToManyField("subjects.Team", verbose_name="jen týmy", blank=True,
+    teams = models.ManyToManyField("subjects.Team", verbose_name="týmy", blank=True,
                                    related_name="+",
-                                   help_text="Užší než sporty; prázdné = všechny týmy sportů.")
+                                   help_text="Klienti těchto týmů, navíc ke klientům vybraných "
+                                             "sportů.")
+    client_products = models.ManyToManyField(
+        "catalog.TestKind", verbose_name="klienti produktů", blank=True, related_name="+",
+        help_text="Klienti, kteří mají tyto produkty, ať mají jakýkoli sport nebo žádný. Za které "
+                  "produkty účet odpovídá, je zvlášť.")
     all_families = models.BooleanField("všechny produkty", default=True)
     families = models.JSONField("produkty (kódy)", default=list, blank=True)
     names = models.BooleanField("jména klientů", default=True)
@@ -307,6 +317,7 @@ class Remark(TimeStampedModel):
                                     on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name="+")
     resolved_at = models.DateTimeField("vyřízeno", null=True, blank=True)
+    seen_at = models.DateTimeField("odpověď si autor přečetl", null=True, blank=True)
 
     class Meta:
         verbose_name = "připomínka"

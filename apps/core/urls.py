@@ -16,17 +16,23 @@ from apps.catalog import (
 from apps.reports import template_views as report_template_views
 from apps.rules import setup_views as rule_views
 
-from . import views
+from . import colleague_views, remark_views, views, workplace_views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("o-aplikaci/", views.about, name="about"),
-    path("kolegove/", views.colleagues, name="colleagues"),
-    path("kolegove/<int:pk>/pristup/", views.colleague_access, name="colleague_access"),
-    path("nastaveni/", views.workplace, name="workplace"),
+    # Nastavení (jen správce): Kolegové, Pracoviště, Další nastavení
+    path("nastaveni/", workplace_views.workplace, name="workplace"),
     path("stav/", RedirectView.as_view(url="/nastaveni/", permanent=True)),  # starý odkaz
-    path("nastaveni/pracoviste/", views.organization_settings, name="workplace_org"),
-    path("nastaveni/provoz/", views.operations, name="operations"),
+    path("kolegove/", colleague_views.colleagues, name="colleagues"),
+    path("kolegove/novy/", colleague_views.colleague_new, name="colleague_new"),
+    path("kolegove/<int:pk>/", colleague_views.colleague, name="colleague"),
+    path("kolegove/<int:pk>/pristup/", colleague_views.colleague_access,
+         name="colleague_access"),                                              # starý odkaz
+    path("nastaveni/pracoviste/", workplace_views.organization_settings, name="workplace_org"),
+    path("nastaveni/dalsi/", workplace_views.settings_more, name="settings_more"),
+    path("nastaveni/provoz/", workplace_views.operations, name="operations"),
+    path("nastaveni/provoz/kopie/", workplace_views.backup_copy_place, name="backup_copy"),
     path("nastaveni/prenos/", transfer_views.transfer_settings, name="transfer_settings"),
     path("nastaveni/prenos/<int:pk>/", transfer_views.transfer_preview, name="transfer_preview"),
     path("nastaveni/metodika/", more_views.method_settings, name="method_settings"),
@@ -79,7 +85,7 @@ urlpatterns = [
          name="question_edit"),
     path("nastaveni/dotazniky/<int:pk>/otazka/<int:qpk>/smazat/",
          questionnaire_views.question_delete, name="question_delete"),
-    path("pripominky/", views.remarks, name="remarks"),
-    path("pripominky/nova/", views.remark_new, name="remark_new"),
+    path("pripominky/", remark_views.remarks, name="remarks"),
+    path("pripominky/nova/", remark_views.remark_new, name="remark_new"),
     path("zdravi/", views.health, name="health"),
 ]

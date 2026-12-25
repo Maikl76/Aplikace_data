@@ -2,7 +2,7 @@
 Asistentka – „Co teď“: další kroky napříč aplikací pro přihlášený účet.
 
 Nic nového se tu nepočítá: skládají se kroky, které už jednotlivé části aplikace
-počítají z dat (denní režim, stav pracoviště, metodika testování, genetika), a přidává se
+počítají z dat (denní režim, co čeká na správce, metodika testování, genetika), a přidává se
 k nim věta **proč** na tom záleží. Bez jazykového modelu – asistentka si tu nic nevymyslí.
 V metodice je vždy jen jeden další krok u produktů, ne postup na každé stránce.
 
@@ -28,7 +28,6 @@ class Section:
     page: str                                  # název adresy stránky, kde kroky jsou
     allowed: Callable                          # (user) -> bool
     steps: Callable                            # (user) -> list[dict]
-    skip: tuple = ()                           # názvy kroků, které má podrobněji jiná část
 
 
 def _daily(user):
@@ -37,17 +36,21 @@ def _daily(user):
     return daily_steps(user)
 
 
-def _workplace(user):
-    from apps.core.workplace import workplace_steps
+def _administrator(user):
+    """Čeká na správce (apps/core/attention.py); produkty má podrobněji metodika níž."""
+    from apps.core import attention
 
-    return workplace_steps(user)
+    return [{"title": item.title, "text": item.text, "done": False, "why": item.why,
+             "url": item.url, "button": item.button,
+             "for_model": attention.WITHOUT_NAMES.get(item.key, item.title)}
+            for item in attention.items(user) if item.key != "produkty"]
 
 
 def _method(user):
+    from apps.catalog.responsibility import method_steps
     from apps.core import entrance
-    from apps.core.workplace import method_steps
 
-    return method_steps(user, outer=entrance.is_outer(), only_mine=True)
+    return method_steps(user, outer=entrance.is_outer())
 
 
 def _genetics(user):
@@ -75,17 +78,15 @@ def _genetics_allowed(user) -> bool:
 SECTIONS = (
     Section("dnes", "Dnes v laboratoři", "dashboard",
             lambda u: access.can(u, "measure") or access.can(u, "reports_draft"), _daily),
-    # správce má metodiku ve stavu pracoviště (produkty, články, sporty); genetiku níž
-    Section("pracoviste", "Nastavení pracoviště", "workplace", access.manage, _workplace,
-            skip=("Genetika",)),
-    # metodik: jeden další krok u svých produktů, články, které čekají, a sporty
-    Section("metodika", "Metodika testování", "products",
-            lambda u: not access.manage(u) and _sets_up(u), _method),
+    Section("spravce", "Čeká na správce", "dashboard", access.manage, _administrator),
+    # jeden další krok u svých produktů (správce u těch, za které nikdo neodpovídá), články,
+    # které čekají, a sporty
+    Section("metodika", "Metodika testování", "products", _sets_up, _method),
     Section("genetika", "Genetika", "genetics_home", _genetics_allowed, _genetics),
 )
 
 # Proč na kroku záleží – jedna věta pro člověka, který krok vidí poprvé.
-# Klíč: (část, název kroku). Test hlídá, že každý krok věta má.
+# Klíč: (část, název kroku); u správce je věta přímo u položky. Test hlídá, že ji má každý krok.
 _PRODUCTS = ("Každá odpověď u výsledku je ve zprávě jedna věta: co číslo znamená, jestli je to "
              "hodně, nebo málo, jestli je změna skutečná a co doporučit.")
 _ARTICLES = ("Co z článku potvrdíte, použijí zprávy – s odkazem na článek a větu, ze které to je.")
@@ -103,25 +104,6 @@ WHY = {
                          "jediné místo, kde data opouštějí laboratoř.",
     ("dnes", "Na řadě"): "Opakované měření ve správném termínu ukáže, jestli se trénink "
                          "projevil.",
-    ("pracoviste", "Kolegové"): "Každý má pracovat pod vlastním účtem – podle něj se řídí, "
-                                "co vidí, a v historii je, kdo co udělal.",
-    ("pracoviste", "Kdo za co odpovídá"): "Za co nikdo neodpovídá, nastavuje jen správce – "
-                                         "metodik to ani neuvidí jako svůj úkol.",
-    ("pracoviste", "Produkty"): _PRODUCTS,
-    ("pracoviste", "Články"): _ARTICLES,
-    ("pracoviste", "Sporty"): _SPORTS,
-    ("pracoviste", "Přístroje a import"): "Soubor z přístroje ušetří ruční přepisování "
-                                          "a chyby při něm.",
-    ("pracoviste", "Objednávky"): "Klienti si o testování řeknou formulářem a termíny máte "
-                                  "na jednom místě.",
-    ("pracoviste", "Genetika"): "Genetická zpráva řekne jen to, co potvrdí garant; bez "
-                                "přípravy ji nejde vydat.",
-    ("pracoviste", "Klíče a model"): "Šifrovací klíče chrání jména a genotypy; jazykový model "
-                                     "píše texty zpráv (bez něj se skládají z výsledků).",
-    ("pracoviste", "Provoz a zálohy"): "Záloha je jediná cesta zpět, když se pokazí disk nebo "
-                                       "někdo něco omylem smaže.",
-    ("pracoviste", "Přístupy kolegů"): "Nový účet nic nevidí, dokud mu správce nenastaví, "
-                                       "na co má vidět a co smí.",
     ("metodika", "Produkty"): _PRODUCTS,
     ("metodika", "Články"): _ARTICLES,
     ("metodika", "Sporty"): _SPORTS,
@@ -233,7 +215,7 @@ def overview(user) -> dict:
         page_url = reverse(section.page)
         required, optional = [], []
         for step in section.steps(user):
-            if step["done"] or step["title"] in section.skip:
+            if step["done"]:
                 continue
             # krok, za který odpovídá někdo jiný: „čeká na“ místo tlačítka
             waits = step.get("mine") is False and not step["done"]
@@ -241,7 +223,9 @@ def overview(user) -> dict:
             url, selector = _target(step.get("url") or page_url, page_url)
             item = {
                 "title": step["title"], "text": step["text"],
-                "why": why(section.key, step["title"]), "count": step.get("count"),
+                "for_model": step.get("for_model") or step["title"],
+                "why": step.get("why") or why(section.key, step["title"]),
+                "count": step.get("count"),
                 "url": "" if blocked else url, "selector": selector,
                 "button": step.get("button") or "Otevřít",
                 "blocked": (f"čeká na: {step.get('owner') or 'správce'}" if waits else
@@ -263,8 +247,8 @@ def overview(user) -> dict:
 def pending_titles(user) -> list[str]:
     """
     Stav nastavení pro jazykový model: názvy nehotových povinných kroků a jejich počty
-    („Pravidla: Zdroje (3)“). Texty kroků se nepředávají – jen názvy a čísla.
+    („Pravidla: Zdroje (3)“). Texty kroků ani jména kolegů se nepředávají – jen názvy a čísla.
     """
     data = overview(user)
-    return [f"{g['title']}: {item['title']}" + (f" ({item['count']})" if item["count"] else "")
+    return [f"{g['title']}: {item['for_model']}" + (f" ({item['count']})" if item["count"] else "")
             for g in data["groups"] for item in g["required"]]

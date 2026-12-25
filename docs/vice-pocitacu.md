@@ -5,9 +5,9 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 | Co | Kde je | Jak se přenáší |
 |---|---|---|
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
-| nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
+| nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Další nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
 | klienti, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
-| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač se skutečnými měřeními, tam **balíček** |
+| všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Další nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač se skutečnými měřeními, tam **balíček** |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
 
 Na počítačích jsou jen vymyšlená data (`seed_demo`), takže každý má svoje
@@ -58,12 +58,12 @@ karta, baterie, sport, nabídka objednávek, dotazník, volby pracoviště),
 uloží se do databáze té instance. Aby to měla i druhá instance – zkušební
 provoz na webu, druhý počítač, jednou fakultní server:
 
-1. V instanci, kde jste to nastavili: **Nastavení → Přenos nastavení →
+1. V instanci, kde jste to nastavili: **Nastavení → Další nastavení → Přenos nastavení →
    Stáhnout balíček**. Uloží se soubor `nastaveni-<zkratka>-<datum>.json`.
    Tlačítko **Jen genetika a články** stáhne jen genetiku, knihovnu článků
    a dotazník ke genetice (`genetika-<zkratka>-<datum>.json`) – bez
    zkušebních úprav testů, norem a voleb pracoviště.
-2. V druhé instanci: **Nastavení → Přenos nastavení → Nahrát balíček**.
+2. V druhé instanci: **Nastavení → Další nastavení → Přenos nastavení → Nahrát balíček**.
    Ukáže se náhled, co je nové, co se změní a co je stejné; nic se nezapíše,
    dokud nekliknete **Načíst do této aplikace**.
 
@@ -102,7 +102,7 @@ soubory a šifrovací klíče. Lokální verze je pak přesnou kopií webu – i
 smazaným a přejmenovaným, s účty (přihlašujete se stejně jako na webu),
 připomínkami kolegů a smyšlenými klienty – a dá se v ní všechno ladit.
 
-1. Na PythonAnywhere: **Nastavení → Přenos nastavení → Stáhnout kopii celé
+1. Na PythonAnywhere: **Nastavení → Další nastavení → Přenos nastavení → Stáhnout kopii celé
    aplikace**. Do Stažených souborů se uloží `ftvs-kopie-<datum>.zip`.
 2. Na počítači zavřete okna aplikace: okno `spustit.bat` a minimalizovaná
    okna „Denni udrzba“ a „Sledovana slozka“.
@@ -157,7 +157,7 @@ s klíči do složky `Zalohy-FTVS` ve vašem profilu; jinam ji uloží
 šifrovaný disk nebo síťové úložiště fakulty; obsahuje jména klientů.
 Nechává se posledních deset záloh, starší se mažou samy. Kromě toho
 se jednou denně zálohuje samo – do podsložky `Zalohy-FTVS\denni`
-(posledních sedm), viz `docs/provoz.md` a Nastavení → Provoz a zálohy.
+(posledních sedm), viz `docs/provoz.md` a Nastavení → Další nastavení → Zálohy a provoz.
 
 Bez `.env` jsou jména v záloze databáze nečitelná (klíč
 `IDENTITY_ENCRYPTION_KEY`), proto patří do zálohy i on.

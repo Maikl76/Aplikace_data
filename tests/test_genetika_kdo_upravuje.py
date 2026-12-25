@@ -1,5 +1,5 @@
 """
-Kdo upravuje genové karty a co je jen pro správce (Kolegové → Přístup):
+Kdo upravuje genové karty a co je jen pro správce (Nastavení → Kolegové):
 
 - genové karty (průvodce kartou, revize krok za krokem, odeslání garantovi, nová verze,
   kombinace variant) připravuje a upravuje jen správce, garant své oblasti a metodik,
@@ -122,11 +122,10 @@ def test_spravu_pracoviste_ma_jen_spravce(org):  # noqa: F811
         for url in urls:
             assert client.get(url).status_code == 403, url
             assert client.post(url, {}).status_code == 403, url
-    page = m_client.get(reverse("workplace")).content.decode()
-    assert reverse("operations") not in page and "nastavuje správce" in page
+    assert m_client.get(reverse("workplace")).url == reverse("products")
     _, a_client = _user(org, Role.ADMIN, "spravce")
     assert a_client.get(reverse("operations")).status_code == 200
-    assert reverse("operations") in a_client.get(reverse("workplace")).content.decode()
+    assert reverse("operations") in a_client.get(reverse("settings_more")).content.decode()
 
 
 def test_panel_pristupu_urci_oblasti_karet_a_garanci(org):  # noqa: F811
@@ -135,13 +134,18 @@ def test_panel_pristupu_urci_oblasti_karet_a_garanci(org):  # noqa: F811
     card = _card(_variant(org))
     kolega = colleagues.create_colleague(org, role=Role.METHODOLOGIST, first_name="Mirka",
                                          last_name="Metodická")
-    url = reverse("colleague_access", args=[kolega.pk])
+    url = reverse("colleague", args=[kolega.pk])
+    # starší adresa vede na stránku kolegy
+    assert a_client.get(reverse("colleague_access", args=[kolega.pk])).url == url
     page = a_client.get(url).content.decode()
-    assert 'name="karty"' in page and 'name="garant"' in page and 'id="jen-spravce"' in page
-    assert "Provoz a zálohy" in page and "Přístup zatím nikdo neměnil." in page
-    a_client.post(url, {"role": Role.METHODOLOGIST, "rozsah": "vse", "metodiky": "vse",
-                        "reports_draft": "on", "karty": [vykon.pk], "garant": [kofein.pk],
-                        "akce": "ulozit"})
+    assert 'name="karty"' in page and 'name="garant"' in page
+    assert "Účet zatím nikdo neměnil." in page
+
+    def uloz(role, **data):
+        return a_client.post(url, {"first_name": "Mirka", "last_name": "Metodická", "role": role,
+                                   "pro_roli": role, "klienti": "vse", "produkty": "vse", **data})
+
+    uloz(Role.METHODOLOGIST, reports_draft="on", karty=[vykon.pk], garant=[kofein.pk])
     assert list(kolega.card_domains.all()) == [vykon]
     assert list(kolega.guaranteed_domains.all()) == [kofein]
     assert services.may_edit_card(User.objects.get(pk=kolega.pk), card)
@@ -151,20 +155,19 @@ def test_panel_pristupu_urci_oblasti_karet_a_garanci(org):  # noqa: F811
     page = a_client.get(url).content.decode()
     assert f'name="karty" value="{vykon.pk}" checked' in page           # i bez JavaScriptu
     assert f'name="garant" value="{kofein.pk}" checked' in page
-    assert "Geny – smí navrhovat texty: Výkon a trénink" in page         # historie změn
+    assert "Potvrzuje texty genů: Kofein." in page and "Navrhuje texty genů: Výkon a trénink." in page
+    assert "Geny, u kterých smí navrhovat texty: Výkon a trénink" in page     # historie změn
     page = a_client.get(reverse("colleagues")).content.decode()
-    row = re.search(rf'data-ucet="{kolega.get_username()}">(.*?)</tr>', page, re.S).group(1)
-    assert "navrhuje: Výkon a trénink" in row and "garant: Kofein" in row
+    row = re.search(rf'data-ucet="{kolega.get_username()}">(.*?)</li>', page, re.S).group(1)
+    assert "garant genů" in row
 
     # Laborant oblasti karet nedostane (jen garanci); výzkumník ani garanci.
-    a_client.post(url, {"role": Role.LAB, "rozsah": "vse", "metodiky": "vse",
-                        "karty": [vykon.pk, kofein.pk], "garant": [kofein.pk], "akce": "ulozit"})
+    uloz(Role.LAB, karty=[vykon.pk, kofein.pk], garant=[kofein.pk])
     kolega = User.objects.get(pk=kolega.pk)
     assert kolega.role == Role.LAB and not kolega.card_domains.exists()
     assert list(kolega.guaranteed_domains.all()) == [kofein]
     assert not services.may_edit_card(kolega, card)                    # Výkon už neupravuje
-    a_client.post(url, {"role": Role.RESEARCHER, "rozsah": "vse", "metodiky": "vse",
-                        "garant": [kofein.pk], "akce": "ulozit"})
+    uloz(Role.RESEARCHER, garant=[kofein.pk])
     assert not User.objects.get(pk=kolega.pk).guaranteed_domains.exists()
 
 

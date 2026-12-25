@@ -63,7 +63,7 @@ aplikace poběží i v ostrém nasazení. Reálná data sem nepatří.
 | `zalohovat.bat` | záloha navíc, mimo denní: databáze, nahrané soubory a `.env` s klíči do `Zalohy-FTVS` (nebo do složky zadané jako parametr) |
 | `ulozit-katalog.bat` | po změně katalogu v administraci: uloží ho do repozitáře a nahraje |
 | `nacist-katalog.bat` | na druhém počítači: načte uložený katalog |
-| `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
+| `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Další nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
 | `vyzkouset-vchody.bat` | zkouška serveru se dvěma vchody na vlastním počítači: `localhost:8000` celá aplikace, `localhost:8001` vnější vchod jen pro nastavení (heslo a kód z telefonu); aplikace spuštěná přes `spustit.bat` musí být zavřená – viz [docs/server.md](docs/server.md) |
 | `vytvorit-balicek.bat` | balíček vyzkoušené verze pro server (`ftvs-verze-….zip`, i s knihovnami); na server se přenese na flash disku |
 
@@ -197,19 +197,16 @@ Zadávací obrazovka pro ten test vznikne sama — nic se neprogramuje.
 
 ### Lidé a přístup
 
-Účty kolegů zakládá správce v aplikaci na stránce **Kolegové**: jméno,
-příjmení, role → vznikne účet bez hesla a jednorázový odkaz (platí 7 dní),
-kterým si kolega heslo nastaví sám. Odkaz mu správce předá jakkoli,
-poštovní server není potřeba; *Odkaz na heslo* u účtu slouží i jako
-„zapomenuté heslo“. Heslo si pak každý změní sám v *Můj účet* (ikona klíče
-vlevo dole). Účet jde *Vypnout*, nebo *Smazat* – účet bez historie zmizí
-celý, u účtu s historií zůstane jen jméno v historii (kdo měřil, vydal
-zprávu). Skupina oprávnění se přiřadí podle role sama
-(administrace → *Uživatelé* je pro pokročilé, jen pro správce):
-
-Role je šablona: skutečný přístup (na které sporty účet vidí, zda vidí
-jména a genetiku, co smí) nastaví správce u každého účtu v *Kolegové →
-Přístup*; viz [docs/pristupy.md](docs/pristupy.md). Výchozí šablony:
+Účty kolegů zakládá správce v **Nastavení → Kolegové** na jedné stránce:
+kdo to je, co bude dělat a které klienty uvidí; vedle je hned vidět, co
+bude smět. Vznikne účet bez hesla a jednorázový odkaz (platí 7 dní), kterým
+si kolega heslo nastaví sám. Odkaz mu správce předá jakkoli, poštovní
+server není potřeba; *Odkaz na heslo* slouží i jako „zapomenuté heslo“.
+Heslo si pak každý změní sám v *Můj účet* (ikona klíče vlevo dole). Účet
+jde vypnout, nebo smazat – účet bez historie zmizí celý, u účtu s historií
+zůstane jen jméno v historii (kdo měřil, vydal zprávu). Celé Nastavení
+popisuje [docs/nastaveni.md](docs/nastaveni.md), přístupy
+[docs/pristupy.md](docs/pristupy.md). Role předvyplní oprávnění:
 
 | Role | Co smí (výchozí) |
 |---|---|
@@ -276,8 +273,9 @@ vás: jasné uloží, ostatní čekají v Importu na odpověď. Viz `docs/import
 **Denní údržba** (`manage.py udrzba`, spouští ji `spustit.bat`, na serveru
 plánovaná úloha s `--jednou`): záloha SQLite do `Zalohy-FTVS/denni`, úklid
 starých importů, připomínky měření a jednou týdně e‑mail správci se stavem
-pracoviště (bez jmen). Stav je v Nastavení → Provoz a zálohy. Viz
-`docs/provoz.md`.
+pracoviště (bez jmen). Zálohu umí kopírovat i na flash disk nebo síťový disk.
+Stav je v Nastavení → Další nastavení → Zálohy a provoz a co nesedí, řekne správci
+Přehled. Viz `docs/provoz.md`.
 
 **Interní referenční hodnoty** (`apps/analytics/reference.py`): pásmo
 P25–P75 z vlastních měření pracoviště podle sportu, pohlaví a věku, od

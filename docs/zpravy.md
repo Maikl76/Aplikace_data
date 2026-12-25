@@ -25,7 +25,7 @@ seznamem. Den, ke kterému zpráva nepatří, jde **odložit**; měření zůsta
 v části *Odložená* a jde vrátit. Z Týmového testování vede odkaz na tentýž seznam
 jen pro vybraný den a skupinu.
 
-**Zprávy připravovat samy** (Nastavení → Pracoviště a týmy, `Organization.auto_draft`)
+**Zprávy připravovat samy** (Nastavení → Pracoviště, `Organization.auto_draft`)
 znamená jen to, že koncept vznikne hned po vyplnění posledního testu, aby jazykový model
 stihl text napsat dřív, než zprávu někdo otevře. Den bez konceptu v seznamu nechybí –
 koncept vznikne po kliknutí.

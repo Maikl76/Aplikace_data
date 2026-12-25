@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Kopie zálohy – Nastavení – FTVS{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" with tab="dalsi" %}
+<a href="{% url 'operations' %}" class="text-sm link">← Zálohy a provoz</a>
+<h1 class="text-2xl font-semibold mt-1">Kopie zálohy na jiném místě</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Kdyby se pokazil disk tohohle počítače, přijdete o data i o zálohu. Vyberte druhé místo a aplikace tam zálohu každý den uloží sama.</p>
+<form method="post" class="card p-5 max-w-2xl" id="misto" data-jednou="Zkouším, ukládám první kopii…">{% csrf_token %}
+  {% if error %}<p class="text-sm mb-3" style="color: var(--bad)" role="alert">{{ error }}</p>{% endif %}
+  <h2 class="card-title mb-2" id="kam">Kam zálohu kopírovat?</h2>
+  <div class="space-y-2" role="radiogroup" aria-labelledby="kam">
+    {% for d in drives %}<label class="vyber"><input type="radio" name="disk" value="{{ d.folder }}"{% if d.folder == folder or not folder and forloop.first %} checked{% endif %}><span class="flex-1"><strong>{{ d.path }}{% if d.label %} {{ d.label }}{% endif %}</strong> <span class="text-sm text-2">{{ d.kind }}, volných {{ d.free_gb|floatformat:0 }} GB</span></span></label>{% endfor %}
+    <label class="vyber"><input type="radio" name="disk" value="jina"{% if other %} checked{% endif %}><span class="flex-1"><strong>{% if drives %}Jiná složka{% else %}Složka{% endif %}</strong>
+      <input name="slozka" value="{% if other %}{{ folder }}{% endif %}" maxlength="400" class="input text-sm mt-1" placeholder="E:\Zalohy-FTVS" aria-label="Celá cesta ke složce" onfocus="this.closest('label').querySelector('input[type=radio]').checked = true"></span></label>
+  </div>
+  {% if not drives %}<p class="text-sm text-2 mt-2">Aplikace teď žádný jiný disk nevidí. Připojte flash disk a <a class="link" href="{% url 'backup_copy' %}">načtěte stránku znovu</a>, nebo napište cestu k síťovému disku.</p>{% endif %}
+  <p class="text-sm mt-4 p-3 rounded-lg" style="background: var(--warn-soft)"><strong>Záloha obsahuje jména klientů i šifrovací klíče.</strong> Flash disk proto zašifrujte (ve Windows na něj klikněte pravým tlačítkem a zapněte BitLocker), nebo vyberte síťový disk fakulty.</p>
+  <div class="vys-akce"><button class="btn btn-primary" name="akce" value="vybrat">Vybrat a hned vyzkoušet</button><button class="link" name="akce" value="nechci" formnovalidate>Kopii nechci</button></div>
+</form>
+{% endblock %}

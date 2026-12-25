@@ -1,8 +1,9 @@
 """
-Kroky napříč aplikací: společná součástka, Přehled jako „dnes“, Stav
-pracoviště a připomínky. Kroky se počítají z dat, nic se neodškrtává.
+Kroky napříč aplikací: společná součástka, Přehled jako „dnes“, co čeká
+na správce, a připomínky. Kroky se počítají z dat, nic se neodškrtává.
 """
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -19,6 +20,7 @@ from apps.catalog.models import (
     TestFamily,
     TestKind,
 )
+from apps.core import access
 from apps.core.models import Organization, Remark, Role, User
 from apps.core.steps import next_step, step
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
@@ -144,37 +146,31 @@ def test_vyzkumnik_vidi_den_bez_tlacitek(org):
     assert "Týmové testování</a>" not in page.content.decode()
 
 
-# --- stav pracoviště ------------------------------------------------------------------------
+# --- čeká na správce ------------------------------------------------------------------------
 
-def test_stav_pracoviste_pocita_z_dat(org):
+def test_prehled_rika_co_ceka_na_spravce(org):
     admin, client = _user(org, Role.ADMIN, "spravce")
-    page = client.get(reverse("workplace"))
-    assert page.status_code == 200
-    steps = {s["title"]: s for s in page.context["steps"]}
-    assert not steps["Kolegové"]["done"] and steps["Kolegové"]["admin_only"]
-    assert not steps["Produkty"]["done"] and "Založte první produkt" in steps["Produkty"]["text"]
-    assert steps["Sporty"]["optional"]
-    assert steps["Přístroje a import"]["optional"] and steps["Objednávky"]["optional"]
-    assert page.context["next_step"]["title"] == "Kolegové"
-    assert "Nastavení pracoviště" in page.content.decode()
-    # přehled správce upozorní, kolik kroků čeká
-    assert client.get(reverse("dashboard")).context["nastaveni_ceka"] >= 2
 
-    User.objects.create(username="kolega", organization=org, role=Role.LAB)
+    def waiting():
+        return {i.key: i for i in client.get(reverse("dashboard")).context["ceka_na_spravce"]}
+
+    # prázdné pracoviště: správce je tu sám a není žádný produkt
+    assert waiting()["kolegove"].url == reverse("colleague_new")
+    assert "Založte první produkt" in waiting()["produkty"].text
+    html = client.get(reverse("dashboard")).content.decode()
+    assert "data-ceka-na-spravce" in html and "Zatím jste tu jen vy" in html
+
+    kolega = User.objects.create(username="kolega", organization=org, role=Role.LAB)
+    access.grant(kolega, configured=True)
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     protocol, metric = _protocol(org, mdc=None)
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
-    steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
     # produkt s testem nejdřív chce popis pro klienta (co absolvuje a co dostane)
-    assert steps["Produkty"]["text"] == \
+    assert waiting()["produkty"].text == \
         "Force plate: Doplňte, co klient absolvuje a co dostane."
     # bez metodiků nastavuje produkty i sporty správce – „nikdo neodpovídá“ není úkol
-    assert steps["Kolegové"]["done"] and steps["Kdo za co odpovídá"]["done"]
-
-    def product():
-        page = client.get(reverse("workplace"))
-        return {s["title"]: s for s in page.context["steps"]}["Produkty"]
+    assert "kolegove" not in waiting() and "odpovida" not in waiting()
 
     kind = TestKind.objects.get(code="force_plate")
     TestKind.objects.filter(pk=kind.pk).update(description="Co klient absolvuje.",
@@ -184,28 +180,24 @@ def test_stav_pracoviste_pocita_z_dat(org):
                 "no_alert": True}
     for (field, value), question in zip(answered.items(), (
             "popis", "srovnani", "zmena", "upozorneni"), strict=True):
-        now = product()
-        assert not now["done"] and f"otazka={question}&" in now["url"], question
+        assert f"otazka={question}&" in waiting()["produkty"].url, question
         MetricDef.objects.filter(pk=metric.pk).update(**{field: value})
-    assert product()["done"]
+    assert "produkty" not in waiting()
 
     # bez hlavního výsledku
     ProtocolMetric.objects.update(is_primary=False)
-    now = product()
-    assert not now["done"] and "Vyberte hlavní výsledek testu CMJ." in now["text"]
-    assert now["url"] == reverse("product_detail", args=["force_plate"]) + "?krok=3"
+    now = waiting()["produkty"]
+    assert "Vyberte hlavní výsledek testu CMJ." in now.text
+    assert now.url == reverse("product_detail", args=["force_plate"]) + "?krok=3"
 
 
-def test_stav_pracoviste_vidi_i_laborant_a_vyzkumnik(org):
-    _, lab_client = _user(org, Role.LAB, "laborant")
-    html = lab_client.get(reverse("workplace")).content.decode()
-    assert "nastavuje správce" in html and "Stav pracoviště" in html
-    assert reverse("colleagues") not in html
-    _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
-    page = r_client.get(reverse("workplace"))
-    assert page.status_code == 200 and not page.context["may_act"]
-    assert "nastaveni_ceka" not in lab_client.get(reverse("dashboard")).context or \
-        lab_client.get(reverse("dashboard")).context["nastaveni_ceka"] == 0
+def test_co_ceka_na_spravce_nikdo_jiny_nevidi(org):
+    """Laborant, metodik ani výzkumník na Přehledu práci správce nemají (dřív „kroky čekají“)."""
+    for role in (Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER):
+        _, client = _user(org, role, role)
+        page = client.get(reverse("dashboard"))
+        assert page.status_code == 200 and not page.context["ceka_na_spravce"], role
+        assert "data-ceka-na-spravce" not in page.content.decode(), role
 
 
 # --- připomínky -----------------------------------------------------------------------------
@@ -232,17 +224,22 @@ def test_pripominka_vznikne_kde_ji_kolega_napadne_a_spravce_ji_vyridi(org):
     assert Remark.objects.count() == 2 and resp.url == reverse("dashboard")
     assert Remark.objects.latest("pk").page == ""
 
-    # seznam jen správce; v menu počet nových
+    # seznam jen správce; počet nových má v menu u Nastavení a poslední na Přehledu
     assert lab_client.get(reverse("remarks")).status_code == 403
-    html = admin_client.get(reverse("dashboard")).content.decode()
-    assert 'href="/pripominky/"' in html and "nav-pocet" in html
+    page = admin_client.get(reverse("dashboard"))
+    html = page.content.decode()
+    menu = html.split("<nav", 1)[1].split("</nav>", 1)[0]
+    assert re.search(r'href="/kolegove/"[^>]*>.*?Nastavení.*?nav-pocet[^>]*>2<', menu, re.S)
+    item = {i.key: i for i in page.context["ceka_na_spravce"]}["pripominky"]
+    assert item.title == "2 nové připomínky" and item.url == reverse("remarks")
+    assert item.text == "Poslední: x"
     page = admin_client.get(reverse("remarks"))
     assert page.status_code == 200 and "Načtení z Wordu" in page.content.decode()
     admin_client.post(reverse("remarks"), {"pripominka": remark.pk, "akce": "vyridit",
                                           "odpoved": "Hotovo: hlášení po načtení."})
     remark.refresh_from_db()
     assert remark.status == Remark.Status.DONE and remark.resolved_by == admin
-    assert remark.answer.startswith("Hotovo")
+    assert remark.answer.startswith("Hotovo") and remark.seen_at is None
     assert "Načtení z Wordu" not in admin_client.get(reverse("remarks")).content.decode()
     assert "Načtení z Wordu" in admin_client.get(reverse("remarks") + "?stav=done").content.decode()
 

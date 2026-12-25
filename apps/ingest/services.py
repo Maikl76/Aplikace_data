@@ -503,8 +503,8 @@ def summarize(batch) -> dict:
 
 def scope_problem(batch, user) -> str:
     """
-    Účet s rozsahem po sportech nesmí importem uložit klienta mimo rozsah
-    ani založit nového (nový by neměl sport a vypadl by z každého rozsahu).
+    Účet, který vidí jen vybrané klienty, nesmí importem uložit jiného
+    ani založit nového (nový by neměl sport ani produkt a účet by ho neviděl).
     Vrací větu pro uživatele, nebo prázdný řetězec.
     """
     from apps.core import access
@@ -521,11 +521,12 @@ def scope_problem(batch, user) -> str:
         return ""
     parts = []
     if outside:
-        parts.append(f"{len(outside)} klientů mimo váš rozsah sportů")
+        parts.append(f"klienti, které váš účet nevidí ({len(outside)})")
     if new_keys:
-        parts.append(f"{len(new_keys)} nových klientů, které účet s omezeným rozsahem nezakládá")
-    return ("Soubor nejde uložit: " + " a ".join(parts) + ". Přiřaďte je ke klientům ve svém "
-            "rozsahu, vynechte je, nebo soubor předejte kolegovi s přístupem ke všem sportům.")
+        parts.append("noví klienti, které smí založit jen účet, který vidí všechny "
+                     f"({len(new_keys)})")
+    return ("Soubor nejde uložit, jsou v něm " + " a ".join(parts) + ". Přiřaďte je ke klientům, "
+            "které vidíte, vynechte je, nebo soubor předejte kolegovi, který vidí všechny klienty.")
 
 
 def skipped_keys(batch) -> set[str]:
@@ -816,9 +817,11 @@ def commit_batch(batch, *, user, default_date=None, skip_out_of_range=False, day
     from apps.analytics.derived import recompute
     from apps.reports import auto as report_auto
     from apps.reports import services as report_services
+    from apps.subjects import products
 
     result["koncepty"] = []
     session_ids = {s for s, _ in touched}
+    journal.products = products.remember(session_ids)
     for session in (TestSession.objects.filter(pk__in=session_ids)
                     .select_related("subject", "organization")):
         recompute(session)

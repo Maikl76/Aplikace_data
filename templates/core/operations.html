@@ -1,91 +1,59 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Provoz a zálohy – FTVS{% endblock %}
+{% block title %}Zálohy a provoz – Nastavení – FTVS{% endblock %}
 {% block content %}
-<div class="max-w-4xl">
-  <a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>
-  <h1 class="text-2xl font-semibold leading-tight">Provoz a zálohy</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Jednou denně proběhne sama <strong>údržba</strong>: záloha databáze, nahraných souborů a <code>.env</code> s klíči (jen u databáze SQLite – na laboratorním počítači a ve zkušebním provozu), úklid nedokončených importů starších než 30 dní, připomínky dalšího měření a v {{ info.status_mail.weekday }} e‑mail správci se stavem pracoviště. Na laboratorním počítači ji spouští <code>spustit.bat</code> (okno „Denni udrzba“), na serveru plánovaná úloha <code>manage.py udrzba --jednou</code>{% if in_web %}; když ani jedno neběží, spustí ji první otevření Přehledu v daný den{% endif %}.</p>
+{% include "core/_tabs.html" with tab="dalsi" %}
+<a href="{% url 'settings_more' %}" class="text-sm link">← Další nastavení</a>
+<h1 class="text-2xl font-semibold mt-1 mb-4">Zálohy a provoz</h1>
+<div class="max-w-3xl">
+<section class="card px-5 py-4 mb-4 border-l-4" style="border-left-color: var(--{% if info.problems %}warn{% else %}good{% endif %})" data-stav="{% if info.problems %}nesedi{% else %}ok{% endif %}">
+  {% if info.problems %}<ul class="space-y-2">{% for p in info.problems %}<li><strong>{{ p.title }}.</strong> {{ p.text }}</li>{% endfor %}</ul>
+  {% else %}<p><strong>Všechno běží.</strong> Zálohuje se každý den samo.</p>{% endif %}
+</section>
 
-  {% if info.warnings %}
-    <div class="card p-4 mb-4" style="border-color: var(--warn)">
-      <div class="flex items-center gap-2 font-medium">{% icon "alert" "w-5 h-5" %}Co nesedí</div>
-      <ul class="text-sm mt-1 list-disc pl-5">{% for w in info.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
-    </div>
+<section class="card px-5 py-1 mb-4"><ul class="pr-seznam">
+  {% if info.sqlite %}
+  <li data-zaloha><div class="min-w-0 pr-radek-text"><span class="font-medium">Záloha</span><p class="text-sm text-2">{% if last_backup %}Naposledy {{ last_backup }}. Nechává se posledních {{ keep }} dní.{% else %}Zatím neproběhla.{% endif %}</p></div>
+    <form method="post" data-jednou="Zálohuji…">{% csrf_token %}<button class="btn btn-sm btn-primary" name="akce" value="zaloha">Zálohovat teď</button></form></li>
+  {% if info.copy.available %}
+  <li data-kopie><div class="min-w-0 pr-radek-text"><span class="font-medium">Kopie na jiném místě</span><p class="text-sm text-2">{% if info.copy.dir %}<span class="break-all">{{ info.copy.dir }}</span>{% if last_copy %}, naposledy {{ last_copy }}{% endif %}.{% elif info.copy.off %}Vypnutá, záloha je jen na tomhle počítači.{% else %}Zatím žádná. Kdyby se pokazil disk, přijdete o data i o zálohu.{% endif %}</p></div>
+    <a class="btn btn-sm" href="{% url 'backup_copy' %}">{% if info.copy.dir %}Změnit{% else %}Vybrat místo{% endif %}</a></li>
   {% endif %}
+  {% elif info.backup.server %}
+  <li data-zaloha-serveru><div class="min-w-0 pr-radek-text"><span class="font-medium">Záloha databáze</span><p class="text-sm text-2">{% if info.backup.server.at %}Naposledy {{ info.backup.server.at|date:"j. n. Y H:i" }}{% if info.backup.server.age_text %} ({{ info.backup.server.age_text }}){% endif %}.{% else %}Zatím neproběhla.{% endif %} Dělá ji jednou denně hlídač serveru do složky <code class="break-all">{{ info.backup.server.dir }}</code>, denních záloh je tam {{ info.backup.server.count }}. Složku kopírujte i mimo server.</p></div></li>
+  {% else %}
+  <li><div class="min-w-0 pr-radek-text"><span class="font-medium">Záloha databáze</span><p class="text-sm text-2">Dělá ji server příkazem <code>deploy/backup.sh</code>. Složku záloh kopírujte i mimo server.</p></div></li>
+  {% endif %}
+  <li><div class="min-w-0 pr-radek-text"><span class="font-medium">Místo na disku</span><p class="text-sm text-2">{% if info.disk.free_gb is not None %}Volných {{ info.disk.free_gb|floatformat:0 }} GB z {{ info.disk.total_gb|floatformat:0 }} GB.{% else %}Nejde zjistit.{% endif %}</p></div></li>
+  {% if info.mail %}
+  <li><div class="min-w-0 pr-radek-text"><span class="font-medium">Týdenní e‑mail správcům</span><p class="text-sm text-2">{% if info.status_mail.recipients %}Každé {{ info.status_mail.weekday }}{% if info.status_mail.last %}, naposledy {{ info.status_mail.last|date:"j. n. Y" }}{% endif %}. Jen počty a stav, bez jmen klientů.{% else %}Neodchází: žádný správce nemá vyplněný e‑mail. Doplníte ho v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>.{% endif %}</p></div>
+    {% if info.status_mail.recipients %}<form method="post">{% csrf_token %}<button class="btn btn-sm" name="akce" value="stav">Poslat teď</button></form>{% endif %}</li>
+  {% endif %}
+</ul></section>
 
-  <div class="grid sm:grid-cols-2 gap-3 mb-4">
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Záloha</h2>
-      {% if info.sqlite %}
-        <p class="text-sm">Naposledy: <strong>{% if info.backup.at %}{{ info.backup.at|date:"d.m.Y H:i" }}{% else %}nikdy{% endif %}</strong>{% if info.backup_age_text %} <span class="text-muted">({{ info.backup_age_text }})</span>{% endif %}</p>
-        {% if info.backup.note %}<p class="text-xs text-2 mt-1 break-all">{{ info.backup.note }}</p>{% endif %}
-        <p class="text-xs text-muted mt-2">Denní zálohy: <code>{{ info.backup.dir }}</code>, nechává se posledních {{ keep }}. Složku kopírujte i mimo tento počítač (šifrovaný disk, síťové úložiště) – obsahuje jména klientů. Zálohy před aktualizací leží o složku výš.</p>
-      {% elif info.backup.server %}
-        <p class="text-sm" data-zaloha-serveru>Naposledy: <strong>{% if info.backup.server.at %}{{ info.backup.server.at|date:"d.m.Y H:i" }}{% else %}nikdy{% endif %}</strong>{% if info.backup.server.age_text %} <span class="text-muted">({{ info.backup.server.age_text }})</span>{% endif %}</p>
-        <p class="text-xs text-muted mt-2">Databázi zálohuje jednou denně hlídač serveru (a před každou aktualizací zvlášť): <code>{{ info.backup.server.dir }}</code>, denních záloh je tam {{ info.backup.server.count }}. Složku kopírujte i mimo server (síťový disk, jiný stroj) – obsahuje jména klientů. Když se záloha nepovede, hlídač to zkusí za hodinu znovu a důvod zapíše do <code>protokoly/hlidac.log</code>.</p>
-      {% else %}
-        <p class="text-sm text-2">Databáze běží na serveru – zálohuje ji <code>deploy/backup.sh</code> z cronu (viz dokumentace serveru). Složku záloh kopírujte i mimo server.</p>
-      {% endif %}
-    </section>
-    <section class="card p-4" data-vchody>
-      <h2 class="card-title mb-1">Vchody a přihlášení</h2>
-      {% if entrances.offered %}
-        <p class="text-sm">Vnější vchod (z internetu, jen nastavení): {% if vnejsi_adresa %}<a class="link" href="{{ vnejsi_adresa }}">{{ vnejsi_adresa }}</a>{% else %}<span class="text-muted">adresa není v nastavení serveru (OUTER_URL)</span>{% endif %}</p>
-        <p class="text-sm mt-1">Kód z telefonu má nastavený <strong>{{ entrances.with_code }} z {{ entrances.accounts }}</strong> účtů laboratoře{% if entrances.inside %}; aplikace ho chce i v laboratoři{% else %}; v laboratoři stačí heslo{% endif %}.</p>
-        <p class="text-xs text-muted mt-2">Bez kódu se z internetu nikdo nepřihlásí. Kdo ho má, je vidět v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>; tam ho správce také zruší, když kolega přijde o telefon.</p>
-      {% else %}
-        <p class="text-sm text-2">Tahle instalace nemá vnější vchod: aplikace je dostupná jen tady. Server se dvěma vchody (vnitřní pro laboratoř, vnější z internetu jen pro nastavení) popisuje <code>docs/server.md</code>.</p>
-      {% endif %}
-    </section>
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Místo na disku</h2>
-      {% if info.disk.free_gb is not None %}
-        <p class="text-sm"><strong>{{ info.disk.free_gb|floatformat:1 }} GB</strong> volných z {{ info.disk.total_gb|floatformat:0 }} GB ({{ info.disk.pct_free|floatformat:0 }} %)</p>
-        <div class="mt-2 h-1.5 rounded-full overflow-hidden" style="background: var(--surface-2)"><div class="h-full rounded-full" style="width: {{ info.disk.pct_free|floatformat:0 }}%; background: var(--accent)"></div></div>
-      {% else %}<p class="text-sm text-muted">Nejde zjistit.</p>{% endif %}
-      <p class="text-xs text-muted mt-2">Varování pod 2 GB. Místo berou hlavně zálohy a nahrané soubory (exporty, PDF).</p>
-    </section>
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Denní údržba</h2>
-      <p class="text-sm">Naposledy: <strong>{% if info.maintenance.at %}{{ info.maintenance.at|date:"d.m.Y H:i" }}{% else %}nikdy{% endif %}</strong>{% if info.maintenance_age_text %} <span class="text-muted">({{ info.maintenance_age_text }})</span>{% endif %}</p>
-      {% with log=info.maintenance.log %}{% if log %}
-        <ul class="text-xs text-2 mt-1 space-y-0.5">
-          {% if log.zaloha %}<li>záloha: {% if log.zaloha.ok and log.zaloha.cesta %}ok ({{ log.zaloha.mb }} MB){% elif log.zaloha.ok %}netýká se{% else %}neproběhla – {{ log.zaloha.chyba }}{% endif %}</li>{% endif %}
-          <li>starých importů smazáno: {{ log.importy_smazano|default:"0" }}</li>
-          {% if log.pripominky.odeslano is not None %}<li>připomínky měření: odesláno {{ log.pripominky.odeslano }}, na řadě {{ log.pripominky.na_rade }}</li>{% elif log.pripominky %}<li>připomínky měření: {{ log.pripominky }}</li>{% endif %}
-          {% if log.stav_spravci %}<li>stav správci: {% if log.stav_spravci.odeslano %}odeslán ({{ log.stav_spravci.odeslano }} adres){% else %}{{ log.stav_spravci }}{% endif %}</li>{% endif %}
-        </ul>
-      {% endif %}{% endwith %}
-      <p class="text-xs text-muted mt-2">Sledovaná složka: {% if info.folder.running %}hlídač běží{% elif info.folder.configured %}nastavená, hlídač neběží{% else %}není nastavená{% endif %}. Jazykový model: {{ info.model }}.</p>
-    </section>
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Stav správci e‑mailem</h2>
-      <p class="text-sm">Každé {{ info.status_mail.weekday }}; naposledy <strong>{% if info.status_mail.last %}{{ info.status_mail.last|date:"d.m.Y" }}{% else %}nikdy{% endif %}</strong>.</p>
-      <p class="text-xs text-muted mt-1">{% if not info.mail %}Poštovní server není nastavený (EMAIL_HOST) – e‑mail neodejde, stav je jen tady.{% elif not info.status_mail.recipients %}Žádný správce nemá e‑mail – doplňte ho v Kolegové.{% else %}Příjemci: {{ info.status_mail.recipients|length }} (správci pracoviště s e‑mailem).{% endif %} Bez jmen a výsledků klientů – jen počty a stav.</p>
-    </section>
-  </div>
-
-  {# stránku otevře jen správce (Provoz a zálohy nikdo jiný ani nečte) #}
-  <form method="post" class="flex flex-wrap gap-2 mb-4">{% csrf_token %}
-    {% if info.sqlite %}<button class="btn btn-primary" name="akce" value="zaloha">{% icon "download" %}Zálohovat teď</button>{% endif %}
-    <button class="btn" name="akce" value="udrzba">{% icon "timer" %}Spustit údržbu teď</button>
-    <button class="btn" name="akce" value="stav" {% if not info.mail %}disabled title="Poštovní server není nastavený"{% endif %}>{% icon "inbox" %}Poslat stav správci teď</button>
-  </form>
-
-  <details class="card p-4">
-    <summary class="cursor-pointer card-title">Co správce dostane e‑mailem (náhled)</summary>
-    <p class="text-xs text-muted mt-2">Předmět: {{ mail_subject }}</p>
-    <pre class="text-xs mt-2 whitespace-pre-wrap">{{ mail_body }}</pre>
-  </details>
-
-  <h2 class="card-title mt-6 mb-2">Za posledních 7 dní</h2>
-  <div class="grid sm:grid-cols-4 gap-3 text-sm">
-    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.sessions }}</div><div class="text-xs text-muted">testovacích dnů ({{ info.week.measured }} s hodnotami)</div></div>
-    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.released }}</div><div class="text-xs text-muted">vydaných zpráv</div></div>
-    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.subjects }}</div><div class="text-xs text-muted">nových klientů</div></div>
-    <div class="card p-3"><div class="kpi-value tabular-nums">{{ info.week.imports }}</div><div class="text-xs text-muted">uložených importů</div></div>
-  </div>
-  <p class="text-sm text-2 mt-3">Čeká: {{ info.waiting_text }}. Chyby za týden: {% if info.errors %}{{ info.errors|join:"; " }}{% else %}žádné{% endif %}.</p>
+{% if info.sqlite %}
+<details class="mb-3" id="obnova"><summary class="link text-sm cursor-pointer">Jak se vrátit k záloze</summary>
+  <section class="card p-5 mt-2 text-sm"><ol class="list-decimal pl-5 space-y-1">
+    <li>Zavřete všechna okna aplikace, i <em>Denni udrzba</em> a <em>Sledovana slozka</em>.</li>
+    <li>Otevřete složku <code class="break-all">{{ info.backup.dir }}</code>{% if info.copy.dir %} nebo <code class="break-all">{{ info.copy.dir }}</code>{% endif %} a v ní zálohu ze dne, ke kterému se chcete vrátit.</li>
+    <li>Ve složce aplikace <code class="break-all">{{ app_dir }}</code> přejmenujte dnešní <code>db.sqlite3</code>, <code>.env</code> a složku <code>media</code>, ať o ně nepřijdete. Soubory <code>db.sqlite3-wal</code> a <code>db.sqlite3-shm</code> smažte, pokud tam jsou.</li>
+    <li>Zkopírujte na jejich místo <code>db.sqlite3</code>, <code>.env</code> a <code>media</code> ze zálohy.</li>
+    <li>Aplikaci spusťte souborem <code>spustit.bat</code>.</li>
+  </ol></section>
+</details>
+{% endif %}
+<details class="mb-3" id="podrobnosti"><summary class="link text-sm cursor-pointer">Podrobnosti</summary>
+  <section class="card p-5 mt-2 text-sm space-y-3">
+    <div>
+      <p><strong>Denní údržba</strong> naposledy {% if info.maintenance.at %}{{ info.maintenance.at|date:"j. n. Y H:i" }}{% else %}nikdy{% endif %}. Zálohuje, maže soubory z přístrojů, na které 30 dní nikdo neodpověděl, kontroluje čísla mimo obvyklé rozmezí a posílá připomínky měření. Na počítači v laboratoři ji pouští <code>spustit.bat</code>{% if in_web %}, jinak první otevření Přehledu v daný den{% endif %}.</p>
+      {% with log=info.maintenance.log %}{% if log %}<p class="text-xs text-muted">Záloha {% if log.zaloha.ok and log.zaloha.cesta %}v pořádku ({{ log.zaloha.mb }} MB){% elif log.zaloha.ok %}se netýká{% else %}neproběhla: {{ log.zaloha.chyba }}{% endif %}, smazaných souborů {{ log.importy_smazano|default:"0" }}{% if log.pripominky.odeslano is not None %}, odeslaných připomínek {{ log.pripominky.odeslano }}{% endif %}.</p>{% endif %}{% endwith %}
+      <form method="post" class="mt-2" data-jednou="Pracuji…">{% csrf_token %}<input type="hidden" name="akce" value="udrzba"><button class="btn btn-sm">Spustit údržbu teď</button></form>
+    </div>
+    {% if info.sqlite %}<p><strong>Kde zálohy jsou:</strong> <code class="break-all">{{ info.backup.dir }}</code>. Zálohy před aktualizací leží o složku výš. Obsahují jména klientů i šifrovací klíče.</p>{% endif %}
+    <p><strong>Sledovaná složka:</strong> {% if info.folder.running %}hlídá se{% elif info.folder.configured %}nastavená, ale nehlídá se{% else %}není nastavená{% endif %}. <strong>Jazykový model:</strong> {{ info.model }}.</p>
+    <p><strong>Za posledních 7 dní:</strong> {{ info.week_text }}. <strong>Čeká:</strong> {{ info.waiting_text }}. <strong>Chyby:</strong> {% if info.errors %}{{ info.errors|join:"; " }}{% else %}žádné{% endif %}.</p>
+    <details><summary class="link cursor-pointer">Co je v týdenním e‑mailu</summary><p class="text-xs text-muted mt-2">{{ mail_subject }}</p><pre class="text-xs mt-1 whitespace-pre-wrap">{{ mail_body }}</pre></details>
+  </section>
+</details>
 </div>
 {% endblock %}

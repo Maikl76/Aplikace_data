@@ -1,57 +1,47 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Pracoviště a týmy – FTVS{% endblock %}
+{% block title %}Pracoviště – Nastavení – FTVS{% endblock %}
 {% block content %}
-<div class="max-w-3xl">
-  <a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>
-  <h1 class="text-2xl font-semibold leading-tight">Pracoviště a týmy</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Název pracoviště je v hlavičce zpráv. Zkratka se nemění: podle ní se párují přenosy katalogu mezi počítači. Tým je skupina klientů jednoho sportu (např. ročník nebo družstvo); klient může být v jednom týmu, smazání týmu klienta nemaže.</p>
-  <form method="post" class="space-y-3">{% csrf_token %}
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Pracoviště</h2>
-      <div class="grid sm:grid-cols-2 gap-3 text-sm">
-        <label class="block"><span class="text-xs text-2">Název</span>
-          <input name="nazev" value="{{ org.name }}" maxlength="200" required class="input text-sm py-1.5"></label>
-        <label class="block"><span class="text-xs text-2">Zkratka (nemění se)</span>
-          <input value="{{ org.short_name }}" readonly class="input text-sm py-1.5 text-muted"></label>
-      </div>
-      <label class="flex items-start gap-2 text-sm mt-3" id="zpravy"><input type="checkbox" name="auto_draft" class="mt-1" {% if org.auto_draft %}checked{% endif %}> <span><strong>Zprávy připravovat samy</strong><span class="block text-muted">Jakmile mají všechny testy dne hodnoty, zpráva se připraví ke kontrole. Nic se samo nevydává.</span></span></label>
-    </section>
-    <section class="card p-4">
-      <h2 class="card-title mb-2">Týmy</h2>
-      {% if not sports %}<p class="text-sm text-muted">Nejdřív založte sport nebo zaměření (Metodika testování → Další nastavení → Zaměření a baterie).</p>{% endif %}
-      <div class="space-y-2 text-sm">
-        {% for t in teams %}
-          <div class="grid sm:grid-cols-3 gap-2 items-center p-2 rounded-lg" style="background: var(--surface-2)">
-            <input name="t{{ t.pk }}_name" value="{{ t.name }}" maxlength="120" class="input text-sm py-1.5">
-            <select name="t{{ t.pk }}_sport" class="input text-sm py-1.5">{% for sp in sports %}<option value="{{ sp.pk }}" {% if t.sport_id == sp.pk %}selected{% endif %}>{{ sp.name }}</option>{% endfor %}</select>
-            <div class="flex items-center gap-3 text-xs text-muted"><span>{{ t.sportovcu }} klientů</span><label class="inline-flex items-center gap-1"><input type="checkbox" name="t{{ t.pk }}_delete"> smazat</label></div>
-          </div>
-        {% empty %}<p class="text-sm text-muted">Zatím žádný tým.</p>{% endfor %}
-        {% if sports %}
-          <div class="grid sm:grid-cols-3 gap-2 items-center p-2 rounded-lg border border-dashed" style="border-color: var(--border)">
-            <input name="nt_name" maxlength="120" class="input text-sm py-1.5" placeholder="Nový tým (prázdné se neuloží)">
-            <select name="nt_sport" class="input text-sm py-1.5"><option value="">— sport —</option>{% for sp in sports %}<option value="{{ sp.pk }}">{{ sp.name }}</option>{% endfor %}</select>
-            <span class="text-xs text-muted">klienta k týmu přiřadíte na jeho kartě</span>
-          </div>
-        {% endif %}
-      </div>
-    </section>
-    <button class="btn btn-primary">{% icon "check" %}Uložit</button>
-  </form>
+{% include "core/_tabs.html" with tab="pracoviste" %}
+<h1 class="text-2xl font-semibold mb-4">Pracoviště</h1>
+<form method="post" class="space-y-4 max-w-3xl" id="pracoviste">{% csrf_token %}<input type="hidden" name="prepinace" value="1">
+  <section class="card p-5">
+    <label class="block"><span class="card-title">Název</span><span class="block text-xs text-muted">Je v hlavičce zpráv.</span>
+      <input name="nazev" value="{{ org.name }}" maxlength="200" required class="input mt-2"></label>
+  </section>
 
-  <form method="post" class="card p-4 mt-6" id="moduly" data-moduly>{% csrf_token %}
-    <input type="hidden" name="akce" value="moduly">
-    <h2 class="card-title">Co aplikace ukazuje</h2>
-    <p class="text-sm text-2 mt-1 mb-3">Části, které pracoviště nepoužívá, vypněte – zmizí z menu, z postupů i z nápovědy a zprávy je nepoužijí.
-      Data zůstanou; po zapnutí je vše zpátky.</p>
-    <div class="space-y-3 text-sm">
-      {% for m in modules %}
-        <label class="flex items-start gap-2"><input type="checkbox" name="{{ m.key }}" class="mt-1"{% if m.on %} checked{% endif %}>
-          <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Vypnuto: {{ m.off_text }}</span></span></label>
+  <section class="card p-5" id="tymy">
+    <h2 class="card-title">Týmy</h2>
+    <p class="text-xs text-muted">Skupiny klientů jednoho sportu, třeba ročník nebo družstvo. Klienta do týmu zařadíte na jeho kartě.</p>
+    <ul class="pr-seznam mt-1">
+      {% for t in teams %}
+      <li data-tym="{{ t.pk }}">
+        <input name="t{{ t.pk }}_name" value="{{ t.name }}" maxlength="120" class="input text-sm" style="flex: 1 1 13rem; width: auto" aria-label="Název týmu {{ t.name }}">
+        {% if t.klientu %}<span class="text-sm text-2" style="flex: 0 1 9rem">{{ t.sport.name }}</span>
+        {% else %}<select name="t{{ t.pk }}_sport" class="input text-sm" style="flex: 0 1 11rem; width: auto" aria-label="Sport týmu {{ t.name }}">{% for sp in sports %}<option value="{{ sp.pk }}"{% if t.sport_id == sp.pk %} selected{% endif %}>{{ sp.name }}</option>{% endfor %}</select>{% endif %}
+        <span class="text-xs text-muted" style="flex: 0 0 5rem">{{ t.klientu }} {% if t.klientu == 1 %}klient{% elif t.klientu > 1 and t.klientu < 5 %}klienti{% else %}klientů{% endif %}</span>
+        <button class="link text-sm" name="smazat_tym" value="{{ t.pk }}" formnovalidate aria-label="Smazat tým {{ t.name }}" onclick="return confirm('Smazat tým {{ t.name|escapejs }}?{% if t.klientu %} Jeho klienti zůstanou, jen bez týmu.{% endif %}')">Smazat</button>
+      </li>
       {% endfor %}
+      {% if sports %}
+      <li>
+        <input name="nt_name" maxlength="120" class="input text-sm" style="flex: 1 1 13rem; width: auto" placeholder="Nový tým" aria-label="Název nového týmu">
+        <select name="nt_sport" class="input text-sm" style="flex: 0 1 11rem; width: auto" aria-label="Sport nového týmu"><option value="">vyberte sport</option>{% for sp in sports %}<option value="{{ sp.pk }}">{{ sp.name }}</option>{% endfor %}</select>
+      </li>
+      {% else %}<li class="text-sm text-muted">Nejdřív založte sport: {% kam "sport_list" "Metodika testování → Další nastavení → Zaměření a baterie" %}.</li>{% endif %}
+    </ul>
+  </section>
+
+  <section class="card p-5" id="moduly" data-moduly>
+    <h2 class="card-title">Co aplikace dělá a ukazuje</h2>
+    <p class="text-xs text-muted">Co vypnete, zmizí ze stránek, z nápovědy i ze zpráv. Data zůstanou a zapnutím se všechno vrátí.</p>
+    <div class="space-y-3 text-sm mt-3">
+      <label class="flex items-start gap-2" id="zpravy"><input type="checkbox" name="auto_draft" class="mt-1"{% if org.auto_draft %} checked{% endif %}>
+        <span><strong>Zprávy připravovat samy</strong><span class="block text-xs text-muted">Jakmile mají všechny testy dne hodnoty, zpráva čeká na kontrolu. Nic se samo nevydává.</span></span></label>
+      {% for m in modules %}<label class="flex items-start gap-2"><input type="checkbox" name="{{ m.key }}" class="mt-1"{% if m.on %} checked{% endif %}>
+        <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Po vypnutí: {{ m.off_text }}</span></span></label>{% endfor %}
     </div>
-    <button class="btn btn-primary btn-sm mt-4">{% icon "check" %}Uložit, co aplikace ukazuje</button>
-  </form>
-</div>
+  </section>
+  <div class="vys-akce"><button class="btn btn-primary">Uložit</button></div>
+</form>
 {% endblock %}

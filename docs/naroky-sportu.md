@@ -192,7 +192,7 @@ zakazuje, a kdyby je přesto napsal, aplikace je z textu odstraní.
 
 ## Přenos mezi instalacemi
 
-Balíček nastavení (Nastavení → Přenos nastavení) nese schopnosti, nároky
+Balíček nastavení (Nastavení → Další nastavení → Přenos nastavení) nese schopnosti, nároky
 sportů (podle sportu a schopnosti, s ukazateli a cílovými pásmy, i návrhy)
 a poznatky z článků (podle stálého klíče, i zamítnuté). Kdo navrhl
 a rozhodl, je v balíčku jen celým jménem. Běhy návrhů modelem se nepřenášejí.

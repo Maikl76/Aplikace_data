@@ -19,7 +19,7 @@ nadiktovat otázku a nechat si kroky číst nahlas (část [Hlas](#hlas)).
 ## Co teď
 
 Asistentka nic nového nepočítá. Skládá kroky, které už jednotlivé části
-aplikace počítají z dat (denní postup na Přehledu, stav pracoviště, metodika
+aplikace počítají z dat (denní postup na Přehledu, co čeká na správce, metodika
 testování, genetika – viz [pruvodci.md](pruvodci.md)), a přidává k nim (v metodice je vždy jen
 jeden další krok u produktů, viz [odpovednosti.md](odpovednosti.md)):
 
@@ -31,9 +31,9 @@ jeden další krok u produktů, viz [odpovednosti.md](odpovednosti.md)):
   karta klienta…). Ty čte přímo ze stránky v prohlížeči; nikam se
   neposílají.
 
-Co se komu ukáže, řídí oprávnění účtu (*Kolegové → Přístup*): laborant vidí
-denní postup, metodik svoje produkty, články, které čekají, a sporty, správce navíc
-nastavení pracoviště. Krok, který nastavuje správce, vidí ostatní bez
+Co se komu ukáže, řídí oprávnění účtu (*Nastavení → Kolegové*): laborant vidí
+denní postup, metodik svoje produkty, články, které čekají, a sporty, správce to,
+co má udělat právě on (*Čeká na správce*, [nastaveni.md](nastaveni.md)). Krok, který nastavuje správce, vidí ostatní bez
 tlačítka. Výzkumník jen čte, kroky tedy nemá – zeptat se a nechat se provést
 může.
 
@@ -69,7 +69,7 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 
 | Průvodce | Pro koho | Kroky |
 |---|---|---|
-| První nastavení pracoviště | správce | stav pracoviště, účet kolegy a jeho přístup, produkty, články, další nastavení, zálohy |
+| První nastavení pracoviště | správce | nový kolega a co bude smět, produkty, články, další nastavení metodiky, zálohy |
 | Připravit produkt | účet, který nastavuje testy | otevřít produkt, tři kroky produktu, hlavní tlačítko, čtyři otázky u výsledku, ukázka zprávy, použít a dál |
 | Článek do zpráv | účet, který upravuje články | nahrát článek, co jsme v něm našli, vlastní informace, hotovo, co zpráva umí |
 | Testovací den až zpráva | účet, který zadává měření | vybrat klienta, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, připravit zprávu, tři otázky, náhled, vydat |
@@ -179,8 +179,8 @@ Do otázky proto **nepište jména klientů ani jejich výsledky**.
 
 Každá otázka se uloží **bez účtu**: text, stránka, odkud přišla, které pasáže
 se našly, odpověď a jestli pomohla (*Pomohlo? Ano / Ne*). Odpověď si vyzvedne
-jen prohlížeč, který se ptal. Správce má přehled *Dotazy asistentce* (odkaz
-na stránce *Připomínky* a v panelu v záložce Zeptat se): na co se lidé ptají,
+jen prohlížeč, který se ptal. Správce má přehled *Dotazy asistentce* (*Nastavení → Další
+nastavení*, odkaz je i v panelu v záložce Zeptat se): na co se lidé ptají,
 z které pasáže odpověď vyšla, kde asistentka nevěděla a co nepomohlo. Štítek
 *vybral model* u pasáže znamená, že ji hledání podle slov nenašlo a vybral ji
 až jazykový model.

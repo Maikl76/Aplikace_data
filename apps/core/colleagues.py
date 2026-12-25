@@ -14,6 +14,7 @@ import re
 import unicodedata
 from collections import Counter
 
+from django.contrib.auth.hashers import check_password
 from django.core import signing
 from django.db import transaction
 from django.utils import timezone
@@ -69,6 +70,37 @@ def create_colleague(organization, *, role: str, first_name: str, last_name: str
     if role != Role.COACH:
         access.initial_for(user)   # šablona podle role, zatím bez sportů – nastaví správce
     return user
+
+
+# Heslo, které dostane správce při založení aplikace na počítači (zalozit.bat, seed_demo). Je
+# v návodu, takže ho zná každý; kdo ho nezměnil, na toho upozorní Přehled správce.
+INSTALL_PASSWORD = "demo-heslo-1234"
+INSTALL_ACCOUNTS = ("admin", "metodik", "trener")
+
+
+def install_passwords(organization, known: dict | None = None) -> dict:
+    """
+    Účty založené instalací: {přihlašovací jméno: [otisk hesla, má ještě heslo z instalace]}.
+    Ověření hesla schválně trvá, proto se dělá v denní údržbě a jen u změněného hesla
+    (``known`` = minulý výsledek).
+    """
+    out = {}
+    for user in User.objects.filter(organization=organization, username__in=INSTALL_ACCOUNTS,
+                                    is_active=True):
+        mark = user.password[-12:]
+        old = (known or {}).get(user.username)
+        out[user.username] = (old if old and old[0] == mark else
+                              [mark, check_password(INSTALL_PASSWORD, user.password)])
+    return out
+
+
+def with_install_password(organization) -> list[User]:
+    """Komu heslo z instalace pořád platí (podle poslední denní údržby)."""
+    found = (organization.maintenance_log or {}).get("hesla_z_instalace") or {}
+    marks = {name: mark for name, (mark, still) in found.items() if still}
+    return [user for user in User.objects.filter(organization=organization, is_active=True,
+                                                 username__in=marks)
+            if user.password[-12:] == marks[user.username]]
 
 
 def password_link_token(user) -> str:

@@ -4,14 +4,18 @@
 <div class="mb-5">
   <div class="eyebrow">{{ dnes_datum|date:"l j. F Y" }}</div>
   <h1 class="text-2xl font-semibold">Přehled laboratoře</h1>
-  {% if ceka_na_pristup %}<p class="text-sm mt-2 p-3 rounded-lg" style="background: var(--warn-soft); color: var(--warn)" data-ceka-na-pristup>Správce vám ještě nenastavil přístup – zatím nevidíte klienty ani objednávky a nic neupravíte. Ozvěte se mu; nastaví vám ho v Kolegové → Přístup.</p>{% elif rozsah %}<p class="text-sm text-muted mt-1">Váš rozsah: <strong>{{ rozsah }}</strong>. Vidíte jen klienty, měření a zprávy těchto sportů{% if not pristup.names %}, pod kódy{% endif %}.</p>{% endif %}
+  {% if ceka_na_pristup %}<p class="text-sm mt-2 p-3 rounded-lg" style="background: var(--warn-soft); color: var(--warn)" data-ceka-na-pristup>Správce vám ještě nenastavil přístup – zatím nevidíte klienty ani objednávky a nic neupravíte. Ozvěte se mu, nastaví vám ho v Nastavení → Kolegové.</p>{% elif rozsah %}<p class="text-sm text-muted mt-1">Vidíte jen klienty z výběru: <strong>{{ rozsah }}</strong>{% if not pristup.names %}, bez jmen{% endif %}. Nastavuje ho správce.</p>{% endif %}
 </div>
 
-{% if nastaveni_ceka %}
-  <div class="card px-4 py-3 mb-5 text-sm flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--warn)">
-    <span class="flex-1">Nastavení pracoviště: <strong>{{ nastaveni_ceka }}</strong> {% if nastaveni_ceka == 1 %}krok čeká{% elif nastaveni_ceka < 5 %}kroky čekají{% else %}kroků čeká{% endif %}.</span>
-    <a href="{% url 'workplace' %}" class="btn btn-sm">{% icon "chevron-right" %}Nastavení</a>
-  </div>
+{% if ceka_na_spravce %}
+<h2 class="card-title mb-2" id="ceka-na-spravce">Čeká na správce</h2>
+<section class="card px-5 py-1 mb-5" data-ceka-na-spravce><ul class="pr-seznam">
+  {% for i in ceka_na_spravce %}
+  <li data-ceka="{{ i.key }}"><div class="min-w-0 pr-radek-text"><span class="font-medium">{{ i.title }}</span>{% if i.text %}<p class="text-sm text-2">{{ i.text }}</p>{% endif %}</div>
+    {% if i.action %}<form method="post" action="{{ i.url }}" data-jednou="Pracuji…">{% csrf_token %}<input type="hidden" name="zpet" value="prehled"><input type="hidden" name="akce" value="{{ i.action }}"><button class="btn btn-sm{% if forloop.first %} btn-primary{% endif %}">{{ i.button }}</button></form>
+    {% else %}<a class="btn btn-sm{% if forloop.first %} btn-primary{% endif %}" href="{{ i.url }}">{{ i.button }}</a>{% endif %}</li>
+  {% endfor %}
+</ul></section>
 {% endif %}
 
 {% steps dnes heading="Dnes" may_act=may_act done_label="dnes nic nečeká" %}

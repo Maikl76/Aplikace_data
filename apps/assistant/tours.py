@@ -101,7 +101,7 @@ _PICK = Step("Vyberte klienta", "Začněte psát příjmení, jméno nebo kód a
 # vybraným (?zpet=mereni). Karta klienta je tu pro případ, že na ni uživatel dojde jinudy.
 NEW_ATHLETE = "nový klient"
 _ATHLETE = (
-    Step("Údaje klienta", "Vyplňte jméno, příjmení, datum narození a pohlaví, níž sport. "
+    Step("Údaje klienta", "Vyplňte jméno, příjmení, datum narození a pohlaví, níž produkt nebo sport. "
          "Kód dostane klient sám.", "subject_new?zpet=mereni",
          "main form input[name=first_name]", FILL, side=NEW_ATHLETE),
     Step("Založte klienta", "Klikněte na Založit klienta. Vrátíte se k testovacímu dni "
@@ -189,13 +189,12 @@ TOURS = (
     Tour("pracoviste", "První nastavení pracoviště", access.manage,
          "Projdeme hlavní místa nastavení: kolegové, produkty, články, další nastavení a zálohy.",
          (
-             Step("Stav pracoviště", "Tady je vidět, co je nastavené a co chybí. Hlavní místa "
-                  "teď projdeme – otevřu je sama.", "workplace", "#pruvodce"),
-             Step("Účet kolegy", "Tady založíte účet kolegovi: jméno, příjmení a role. Aplikace "
-                  "vytvoří odkaz, kterým si kolega nastaví heslo.", "colleagues", "#novy-ucet"),
-             Step("Přístup kolegy", "Nový účet nic nevidí, dokud mu tímhle tlačítkem "
-                  "nenastavíte, na které sporty vidí a co smí.", "colleagues",
-                  'main table a[href*="pristup"]'),
+             Step("Kolegové", "Každý pracuje pod vlastním účtem. Klikněte sem, založení jsou tři "
+                  "otázky na jedné stránce.", "colleagues", "#novy-kolega", CLICK),
+             Step("Tři otázky", "Kdo to je, co bude dělat a které klienty uvidí. Jestli teď "
+                  "nikoho zakládat nechcete, dejte Další.", "colleague_new", "#kdo"),
+             Step("Co kolega uvidí a smí", "Mění se to hned, jak odpovídáte. Po založení "
+                  "dostanete odkaz, kterým si kolega nastaví heslo.", "colleague_new", "#ukazka"),
              Step("Produkty", "Co laboratoř klientům nabízí. Tlačítko u produktu vede krok za "
                   "krokem: co klient dostane, které testy se měří a co o výsledcích řekne "
                   "zpráva.", "products", "main a.btn[data-otevrit-produkt] || #novy-produkt"),
@@ -205,9 +204,9 @@ TOURS = (
              Step("Další nastavení", "Testy, sporty a jejich baterie, dotazníky, vzhled zpráv "
                   "a všechny hodnoty i s historií. Pro běžnou přípravu produktu sem nemusíte.",
                   "method_settings", "main .dalsi-mrizka"),
-             Step("Zálohy", "Tady vidíte, kdy proběhla poslední záloha, a můžete ji spustit "
-                  "hned. Záloha je jediná cesta zpět, když se něco pokazí.",
-                  "operations", "main section"),
+             Step("Zálohy", "Tady vidíte, jestli se zálohuje, a můžete vybrat i druhé místo, "
+                  "třeba flash disk. Když něco nesedí, řekne to Přehled sám.",
+                  "operations", "main [data-stav]"),
          )),
     Tour("produkt", "Připravit produkt", lambda u: access.can(u, "settings_tests"),
          "Od seznamu produktů ke čtyřem otázkám, ze kterých se skládá zpráva.",

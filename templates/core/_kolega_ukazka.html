@@ -1,0 +1,5 @@
+{# Co kolega uvidí a smí – mění se hned, jak správce odpovídá (apps/core/colleague_form.py). #}
+<p class="text-xs text-muted">Co {{ a.first_name|default:"kolega" }} uvidí a smí</p>
+<p class="ukazka-cislo"{% if a.undecided %} style="color: var(--muted)"{% endif %}>{{ headline }}</p>
+{% for may, text in sentences %}<div class="ukazka-veta {{ may|yesno:'je,neni' }}">{{ text }}</div>{% endfor %}
+{% if login_name %}<p class="text-xs text-muted mt-3">Přihlašovací jméno: <strong>{{ login_name }}</strong></p>{% endif %}

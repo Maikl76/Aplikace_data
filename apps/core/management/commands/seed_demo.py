@@ -18,6 +18,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import MetricDef, Protocol
+from apps.core.colleagues import INSTALL_PASSWORD
 from apps.core.models import Organization, Role, User
 from apps.measurements import questionnaires
 from apps.measurements.models import (
@@ -285,8 +286,11 @@ class Command(BaseCommand):
                                             run=run, source=QuestionnaireResponse.Source.SUBJECT)
 
         from apps.analytics.derived import recompute
+        from apps.subjects import products
 
-        for session in TestSession.objects.filter(organization=org):
+        sessions = TestSession.objects.filter(organization=org)
+        products.remember(sessions.values_list("pk", flat=True))
+        for session in sessions:
             recompute(session)
 
         self._demo_booking(org, protocols)
@@ -391,8 +395,8 @@ class Command(BaseCommand):
                     "Spusťte s --admin-password, nebo nastavte DEMO_ADMIN_PASSWORD."
                 ))
                 return None
-            password = "demo-heslo-1234"
-            self.stdout.write("Vytvořen účet admin / demo-heslo-1234 (jen pro vývoj).")
+            password = INSTALL_PASSWORD
+            self.stdout.write(f"Vytvořen účet admin / {INSTALL_PASSWORD} (jen pro vývoj).")
         else:
             self.stdout.write("Vytvořen účet admin se zadaným heslem.")
 

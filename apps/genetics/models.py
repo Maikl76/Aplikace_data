@@ -59,7 +59,7 @@ class Domain(CatalogModel):
         settings.AUTH_USER_MODEL, verbose_name="metodici pro genové karty", blank=True,
         related_name="card_domains",
         help_text="Metodici, které správce určil k přípravě a úpravám genových karet oblasti "
-                  "(Kolegové → Přístup). Schvaluje dál jen garant.")
+                  "(Nastavení → Kolegové). Schvaluje dál jen garant.")
     # Fenotyp oblasti: co se v ní měří. Zpráva to ukáže PŘED genotypem –
     # měření mluví první, genotyp je kontext.
     metrics = models.ManyToManyField(

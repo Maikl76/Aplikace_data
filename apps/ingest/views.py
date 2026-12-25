@@ -369,7 +369,7 @@ def import_hand_over(request, pk):
                                   "načte se sám.")
     else:
         messages.warning(request, "Předáno, ale přístroje tu zatím nemá kdo nastavit. Správce to "
-                                  "někomu povolí v Kolegové → Přístup.")
+                                  "někomu povolí v Nastavení → Kolegové.")
     return redirect("import_saved" if request.POST.get("zpet") == "ulozene" else "import_list")
 
 

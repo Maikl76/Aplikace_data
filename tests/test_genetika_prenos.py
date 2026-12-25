@@ -250,7 +250,7 @@ def test_prejmenovane_a_smazane_v_genetice_bez_kopii(org):
     assert nahled["nepřípustné výroky"] == {"nove": 1, "zmenene": 0, "beze_zmeny": 0, "smazane": 1}
     assert nahled["oblasti"]["smazane"] == 1
     html = client.get(f"/nastaveni/prenos/{item.pk}/").content.decode()
-    assert "Smazané" in html and "smazaných v genetice" in html and "v genetice smaže" in html
+    assert "Smaže se: " in html and "smazané: 2" in html and "smazané: 1" in html
     assert GeneInteraction.objects.count() == 4              # náhled nic nezměnil
 
     response = client.post(f"/nastaveni/prenos/{item.pk}/", {"akce": "nacist"}, follow=True)
@@ -307,7 +307,7 @@ def test_balicek_jen_genetika_a_clanky(org):
     client.post("/nastaveni/prenos/", {"balicek": upload})
     item = SettingsTransfer.objects.get(direction=SettingsTransfer.Direction.IN)
     html = client.get(f"/nastaveni/prenos/{item.pk}/").content.decode()
-    assert "jen genetiku a články" in html
+    assert "Jen genetika a články, zbytek nastavení zůstane." in html
     html = client.get("/nastaveni/prenos/").content.decode()
     assert "Jen genetika a články" in html
 

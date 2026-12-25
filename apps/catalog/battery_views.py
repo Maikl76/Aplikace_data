@@ -8,7 +8,7 @@ a ta se v stránce vymění. Žádný JavaScript navíc.
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.text import slugify
@@ -28,7 +28,6 @@ def _batteries(user):
 
 def _catalog_protocols(user):
     """Testy, které jde dát do baterie: sdílené z katalogu a vlastní pracoviště, ne cizí."""
-    from django.db.models import Q
 
     scope = Q(organization__isnull=True)
     if user.organization_id:
@@ -216,23 +215,26 @@ def sport_delete_plan(sport) -> dict:
                        "jak jsou)")
     if articles := Article.objects.filter(sports=sport).count():
         removed.append(f"sport z populace studie u článků: {articles} (články zůstanou)")
-    accesses = list(Access.objects.filter(sports=sport).select_related("user")
-                    .prefetch_related("sports"))
+    accesses = list(Access.objects.filter(Q(sports=sport) | Q(teams__sport=sport)).distinct()
+                    .select_related("user").prefetch_related("sports", "teams"))
     if accesses:
-        removed.append("sport z rozsahu dat účtů: "
+        removed.append("sport z výběru klientů u účtů: "
                        + ", ".join(_user_name(a.user) for a in accesses))
-        alone = [a for a in accesses if not a.all_sports and len(a.sports.all()) == 1]
+        alone = [a for a in accesses if not a.all_sports
+                 and not any(s.pk != sport.pk for s in a.sports.all())
+                 and not any(t.sport_id != sport.pk for t in a.teams.all())]
         if alone:
             warnings.append({
                 "text": (f"{', '.join(_user_name(a.user) for a in alone)} "
                          + ("má" if len(alone) == 1 else "mají")
-                         + " v rozsahu dat jen tento sport – po smazání neuvidí žádného "
-                           "klienta. Přístup upravte v Kolegové."),
+                         + " vybrané jen klienty tohoto sportu – po smazání neuvidí žádného "
+                           "klienta. Změníte to v Kolegové."),
                 "url": reverse("colleagues"), "link": "Kolegové"})
     if sessions := TestSession.objects.filter(battery__sport=sport).count():
         removed.append(f"odkaz na baterii u testovacích dnů jiných klientů, které podle ní "
                        f"vznikly: {sessions} (dny i hodnoty zůstanou)")
     return {"blockers": blockers, "removed": removed, "warnings": warnings, "teams": teams,
+            "accesses": accesses,
             "counts": {"baterie": len(batteries), "tymy": len(teams), "normy": norms,
                        "mdc_swc": thresholds,
                        "pravidla": rules, "interni_reference": reference, "clanky": articles,
@@ -259,7 +261,12 @@ def sport_delete(request, pk):
             for team in plan["teams"]:
                 team.delete()     # tým je na sportu chráněný (PROTECT), jde první
             sport.delete()        # baterie, normy a pravidla sportu se smažou s ním
+            nobody = access.left_without_clients(plan["accesses"])
         messages.success(request, f"Sport „{name}“ smazán.")
+        for user in nobody:
+            messages.warning(request, f"{_user_name(user)} teď nevidí žádného klienta, vybraný "
+                                      "byl jen tenhle sport. Klienty určí správce v Nastavení → "
+                                      "Kolegové.")
         return redirect("sport_list")
     return render(request, "catalog/sport_delete.html", {"sport": sport, "plan": plan})
 

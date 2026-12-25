@@ -1,5 +1,5 @@
 """
-Nastavení → Přenos nastavení: balíček se vším, co se v aplikaci nastavuje
+Nastavení → Další nastavení → Přenos nastavení: balíček se vším, co se v aplikaci nastavuje
 (nebo jen s genetikou a články), ke stažení a k nahrání z jiné instance –
 s náhledem, co se změní, než se něco zapíše. Jen správce.
 """
@@ -24,6 +24,7 @@ from .models import SettingsTransfer
 
 MAX_SIZE = 25 * 1024 * 1024   # balíček je JSON bez souborů; větší je omyl
 STALE_DAYS = 7                 # nenačtený náhled se po týdnu zahodí
+NAMES_SHOWN = 12               # kolik změněných položek části se v náhledu vypíše
 
 
 def _forget_stale(organization):
@@ -105,8 +106,8 @@ def _upload(request, org, uploaded):
     try:
         data = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        messages.error(request, f"„{uploaded.name}“ není balíček nastavení – čekám soubor JSON "
-                                "stažený tlačítkem Stáhnout balíček v jiné instanci.")
+        messages.error(request, f"„{uploaded.name}“ není balíček nastavení. Nahrajte soubor, "
+                                "který jste stáhli tlačítkem Stáhnout balíček v jiné instalaci.")
         return redirect("transfer_settings")
     if not isinstance(data, dict) or data.get("format") != transfer.FORMAT_VERSION:
         messages.error(request, f"„{uploaded.name}“ není balíček nastavení této aplikace "
@@ -118,9 +119,11 @@ def _upload(request, org, uploaded):
                             user=request.user, original_name=uploaded.name[:255],
                             source=info["instance"][:200], source_created=info["vytvoreno"][:40])
     item.file.save(f"{timezone.now():%Y%m%d-%H%M%S}.json", ContentFile(raw), save=False)
+    changes: dict = {}
     try:
         item.counts = {"polozky": info["polozky"], "obsah": info["obsah"],
-                       "nahled": transfer.preview_catalog(data, default_org=org)}
+                       "nahled": transfer.preview_catalog(data, default_org=org, changes=changes),
+                       "co": changes}
     except transfer.ImportError_ as exc:
         item.counts = {"polozky": info["polozky"], "obsah": info["obsah"]}
         item.error = str(exc)
@@ -145,14 +148,27 @@ def transfer_preview(request, pk):
         return redirect("transfer_preview", pk=pk)
 
     counts = item.counts.get("vysledek") or item.counts.get("nahled") or {}
-    rows = sorted(((label, entry) for label, entry in counts.items()
-                   if any(entry.values())), key=lambda r: r[0])
+    changes = item.counts.get("co") or {}
+    changed = [{"label": label, "entry": entry, "what": _what(changes.get(label) or [])}
+               for label, entry in sorted(counts.items())
+               if entry.get("nove") or entry.get("zmenene") or entry.get("smazane")]
     return render(request, "catalog/transfer_preview.html", {
-        "item": item, "rows": rows, "totals": transfer.totals(counts),
-        "polozky": item.counts.get("polozky") or {},
+        "item": item, "changed": changed, "totals": transfer.totals(counts),
         "jen_genetika": item.counts.get("obsah") == transfer.GENETICS_ONLY,
         "nasucho": item.applied_at is None,
     })
+
+
+def _what(changes: list) -> list[dict]:
+    """Co přesně se v části změní: [{nadpis, položky, kolik dalších}] – nové, změněné, smazané."""
+    out = []
+    for kind, title in (("zmenene", "Změní se"), ("nove", "Přibude"), ("smazane", "Smaže se")):
+        names = [name + (f" ({', '.join(fields)})" if fields and len(fields) < 5 else "")
+                 for found, name, fields in changes if found == kind]
+        if names:
+            out.append({"title": title, "names": names[:NAMES_SHOWN],
+                        "rest": len(names) - NAMES_SHOWN if len(names) > NAMES_SHOWN else 0})
+    return out
 
 
 def _apply(request, org, item):

@@ -136,7 +136,7 @@ def _editing(card, section: Section, *, may_edit: bool, working) -> dict:
         return {"upravit": section.text}
     if not may_edit:
         return {"upravit": "Vy ne – upravuje správce, garant oblasti nebo metodik, kterého "
-                           "správce pro oblast určil (Kolegové → Přístup)."}
+                           "správce pro oblast určil (Nastavení → Kolegové)."}
     if section.druh == "interakce":
         return {"upravit": section.text, "odkaz": reverse("genetics_interactions"),
                 "odkaz_text": "Kombinacích genů"}

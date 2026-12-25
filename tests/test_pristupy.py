@@ -18,9 +18,8 @@ from django.test import Client
 from django.urls import reverse
 
 from apps.catalog.models import MetricDef, Norm, Protocol, TestBattery, TestFamily
-from apps.core import access, colleagues
+from apps.core import access, attention, colleagues
 from apps.core.models import Access, AuditLog, Organization, Role, User
-from apps.core.workplace import workplace_steps
 from apps.ingest import services as ingest
 from apps.ingest.models import ImportBatch, StagedMeasurement
 from apps.measurements.models import TestSession
@@ -80,8 +79,9 @@ def test_sablony_roli_a_spravce_ma_vse(lab):
     researcher = _user(lab["org"], Role.RESEARCHER, "vyzkum")
     assert not any(access.can(researcher, key) for key in access.FLAGS)
     assert access.scope(laborant) is None            # bez nastavení: všechny sporty
-    text = access.summary(laborant)
-    assert text.startswith("všechny sporty · jména · ") and "měření" in text and "vydávání" not in text
+    assert access.line(laborant) == "Laborant · všichni klienti se jmény"
+    assert access.line(admin) == "Správce · může všechno"
+    assert access.line(researcher) == "Výzkumník · všichni klienti bez jmen"
 
 
 def test_rozsah_po_sportech_filtruje_vsude(lab):
@@ -104,14 +104,29 @@ def test_rozsah_po_sportech_filtruje_vsude(lab):
     assert "FTVS-0002" not in client.get(reverse("subject_search") + "?q=Hana").content.decode()
     assert "FTVS-0001" in client.get(reverse("subject_search") + "?q=Flora").content.decode()
     assert "Hokej" not in client.get(reverse("today")).content.decode()
-    # jen tým: ještě užší
-    tym = Team.objects.create(organization=org, name="Ženy A", sport=lab["florbal"])
+    # sport a tým jiného sportu se sčítají: celý florbal a z hokeje jen Muži
+    tym = Team.objects.create(organization=org, name="Muži", sport=lab["hokej"])
+    jiny = Team.objects.create(organization=org, name="Dorost", sport=lab["hokej"])
     profile.teams.set([tym])
     access.forget(laborant)
-    assert not Subject.objects.for_user(laborant).exists()
-    flora.team = tym
-    flora.save()
     assert set(Subject.objects.for_user(laborant)) == {flora}
+    Subject.objects.filter(pk=hana.pk).update(team=jiny)
+    assert set(Subject.objects.for_user(laborant)) == {flora}
+    Subject.objects.filter(pk=hana.pk).update(team=tym)
+    hana.refresh_from_db()
+    assert set(Subject.objects.for_user(laborant)) == {flora, hana}
+    assert access.sees_subject(laborant, hana)
+    assert set(TestSession.objects.for_user(laborant)) == {*flora.sessions.all(),
+                                                           *hana.sessions.all()}
+    assert set(Team.objects.for_user(laborant)) == {tym}              # Dorost do výběru nepatří
+    assert access.scope_text(laborant) == "Florbal, tým Muži"
+    # sport týmu zná kvůli výběrům a nastavení (nový klient do týmu, normy sportu)
+    assert set(Sport.objects.for_user(laborant)) == {lab["florbal"], lab["hokej"]}
+    assert access.sport_allowed(laborant, lab["hokej"].pk)
+    # jen tým, bez sportů
+    profile.sports.clear()
+    access.forget(laborant)
+    assert set(Subject.objects.for_user(laborant)) == {hana}
     # správce vidí vše, nový účet kolegy nic, dokud mu správce nepřidělí sporty
     assert Subject.objects.for_user(lab["admin"]).count() == 2
     novy = colleagues.create_colleague(org, role=Role.LAB, first_name="Nový", last_name="Kolega")
@@ -120,7 +135,7 @@ def test_rozsah_po_sportech_filtruje_vsude(lab):
 
 
 def test_smazany_tym_neotevre_ostatni_klienty(lab):
-    """Účet omezený jen na tým po smazání týmu nevidí nikoho – ne všechny klienty sportu."""
+    """Účet, který vidí jen tým, po jeho smazání nevidí nikoho – ne všechny klienty sportu."""
     org, flora, hana = lab["org"], lab["FTVS-0001"], lab["FTVS-0002"]
     zeny, muzi = [Team.objects.create(organization=org, name=n, sport=lab["florbal"])
                   for n in ("Ženy A", "Muži")]
@@ -129,43 +144,61 @@ def test_smazany_tym_neotevre_ostatni_klienty(lab):
     def vidi(user):
         return set(Subject.objects.for_user(User.objects.get(pk=user.pk)))
 
-    jen_tym = _user(org, Role.LAB, "jen.tym", all_sports=True, configured=True)
+    jen_tym = _user(org, Role.LAB, "jen.tym", all_sports=False, configured=True)
     jen_tym.access.teams.set([zeny])
-    sport_a_tym = _user(org, Role.LAB, "sport.tym", all_sports=False, configured=True)
-    sport_a_tym.access.sports.set([lab["florbal"]])
-    sport_a_tym.access.teams.set([zeny])
-    dva_tymy = _user(org, Role.LAB, "dva.tymy", configured=True)
+    dva_tymy = _user(org, Role.LAB, "dva.tymy", all_sports=False, configured=True)
     dva_tymy.access.teams.set([zeny, muzi])
     vsichni = _user(org, Role.LAB, "vsichni", configured=True)
-    assert vidi(jen_tym) == vidi(sport_a_tym) == vidi(dva_tymy) == {flora}
+    assert vidi(jen_tym) == vidi(dva_tymy) == {flora}
 
     page = _client(lab["admin"]).post(reverse("workplace_org"), {
-        "nazev": org.name, f"t{zeny.pk}_delete": "on",
-        f"t{muzi.pk}_name": "Muži", f"t{muzi.pk}_sport": lab["florbal"].pk,
-    }, follow=True).content.decode()
+        "nazev": org.name, "smazat_tym": zeny.pk}, follow=True).content.decode()
     assert not Team.objects.filter(pk=zeny.pk).exists()
-    assert "jen.tym vidí klienty jen podle týmu, který jste smazali" in page
-    assert "sport.tym vidí" in page and "dva.tymy vidí" not in page
-    for user in (jen_tym, sport_a_tym):
-        assert vidi(user) == set()
-        assert user in access.unconfigured(org)          # správce to má ve Stavu pracoviště
-    assert vidi(dva_tymy) == set() and access.scope_text(User.objects.get(pk=dva_tymy.pk)) \
-        == "všechny sporty · jen Muži"                   # druhý tým zůstává, omezení platí
-    assert vidi(vsichni) == {flora, hana}
+    assert "jen.tym nevidí žádného klienta" in page and "dva.tymy nevidí" not in page
+    assert vidi(jen_tym) == vidi(dva_tymy) == set() and vidi(vsichni) == {flora, hana}
+    # správce to má na Přehledu, dokud neurčí, koho účet uvidí
+    assert access.unconfigured(org) == [jen_tym]
+    waiting = [i for i in attention.items(lab["admin"]) if i.key == "pristup"]
+    assert [i.title for i in waiting] == ["jen.tym: určete, které klienty uvidí"]
+    assert waiting[0].text == "Teď nevidí nikoho."
+    assert waiting[0].url == reverse("colleague", args=[jen_tym.pk])
 
 
 def test_smazany_sport_s_tymy_neotevre_ostatni_klienty(lab):
-    """Totéž, když týmy mizí se sportem – i když jich účet měl z toho sportu víc."""
+    """Totéž, když týmy mizí jinudy (administrace) – i když jich účet měl z toho sportu víc."""
     org = lab["org"]
     tenis = Sport.objects.create(organization=org, code="tenis", name="Tenis")
     tymy = [Team.objects.create(organization=org, name=n, sport=tenis) for n in ("U14", "U16")]
-    user = _user(org, Role.LAB, "tenis", all_sports=True, configured=True)
+    user = _user(org, Role.LAB, "tenis", all_sports=False, configured=True)
     user.access.teams.set(tymy)
-    assert not Subject.objects.for_user(User.objects.get(pk=user.pk)).exists()
-    Team.objects.filter(sport=tenis).delete()            # hromadně, jako v administraci
+    Team.objects.filter(sport=tenis).delete()
     tenis.delete()
     assert not Subject.objects.for_user(User.objects.get(pk=user.pk)).exists()
-    assert not Access.objects.get(user=user).configured
+
+
+def test_migrace_rozsahu_zachova_koho_kdo_vidi(lab):
+    """Tým dřív zužoval sporty, teď se k nim přičítá: po převodu vidí každý tytéž klienty."""
+    from django.apps import apps
+
+    org, flora, hana = lab["org"], lab["FTVS-0001"], lab["FTVS-0002"]
+    florbal, hokej = lab["florbal"], lab["hokej"]
+    zeny = Team.objects.create(organization=org, name="Ženy", sport=florbal)
+    muzi = Team.objects.create(organization=org, name="Muži", sport=hokej)
+    Subject.objects.filter(pk=flora.pk).update(team=zeny)
+    Subject.objects.filter(pk=hana.pk).update(team=muzi)
+    cases = {                          # dřívější nastavení → koho účet viděl
+        "vse": (True, [], [], {flora, hana}), "vse.tym": (True, [], [zeny], {flora}),
+        "sport": (False, [florbal], [], {flora}), "sport.tym": (False, [florbal, hokej], [muzi], {hana}),
+        "mimo": (False, [florbal], [muzi], set()), "nic": (False, [], [], set())}
+    users = {}
+    for name, (everyone, sports, teams, _) in cases.items():
+        users[name] = _user(org, Role.LAB, name, all_sports=everyone)
+        users[name].access.sports.set(sports)
+        users[name].access.teams.set(teams)
+    migration = importlib.import_module("apps.core.migrations.0017_rozsah_sporty_a_tymy")
+    migration.forwards(apps, None)
+    for name, (*_, seen) in cases.items():
+        assert set(Subject.objects.for_user(User.objects.get(pk=users[name].pk))) == seen, name
 
 
 def test_vydava_metodik_sportu_laborant_jen_koncept(lab):
@@ -246,9 +279,10 @@ def test_import_mimo_rozsah_se_neulozi(lab):
     laborant.access.sports.set([lab["florbal"]])
     access.forget(laborant)
     batch = _batch(org, laborant, status=ImportBatch.Status.PARSED, days_old=0)
-    assert "nových klientů" in ingest.scope_problem(batch, laborant)
+    assert "noví klienti, které smí založit jen účet, který vidí všechny (1)" in \
+        ingest.scope_problem(batch, laborant)
     StagedMeasurement.objects.filter(batch=batch).update(subject=lab["FTVS-0002"])
-    assert "mimo váš rozsah" in ingest.scope_problem(batch, laborant)
+    assert "klienti, které váš účet nevidí (1)" in ingest.scope_problem(batch, laborant)
     StagedMeasurement.objects.filter(batch=batch).update(subject=lab["FTVS-0001"])
     assert ingest.scope_problem(batch, laborant) == ""
     assert ingest.scope_problem(batch, lab["admin"]) == ""
@@ -258,27 +292,27 @@ def test_import_mimo_rozsah_se_neulozi(lab):
     assert cizi in ImportBatch.objects.for_user(lab["admin"])
 
 
-def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
+def test_stranka_kolegy_nastavi_pristup(lab):
     org, admin = lab["org"], lab["admin"]
     laborant = _user(org, Role.LAB, "laborant")
     client = _client(admin)
-    steps = {s["title"]: s for s in workplace_steps(admin)}
-    assert not steps["Přístupy kolegů"]["done"] and steps["Přístupy kolegů"]["count"] == 1
+    # starší účet se šablonou role: běží dál, ale správce má určit, koho uvidí
+    assert [i.title for i in attention.items(admin) if i.key == "pristup"] == [
+        "laborant: určete, které klienty uvidí"]
     page = client.get(reverse("colleagues")).content.decode()
-    row = re.search(r'data-ucet="laborant">(.*?)</tr>', page, re.S).group(1)
-    assert "přístup nepotvrzen" in row and "všechny sporty" in row
-    # tabulka po oblastech: klienti a měření, zprávy, genetika, objednávky, nastavení
-    cells = re.findall(r"<td>(.*?)</td>", row, re.S)
-    assert "<td>měření, klienti, vyšetření</td>" in row and "<td>příprava zpráv</td>" in row
-    assert '<span class="text-muted">jen čte texty genů</span>' in cells
-    assert "<td>objednávky</td>" in row and '<span class="text-muted">jen čte</span>' in cells
+    row = re.search(r'data-ucet="laborant">(.*?)</li>', page, re.S).group(1)
+    assert "určete, koho uvidí" in row and "Laborant · všichni klienti se jmény" in row
 
-    url = reverse("colleague_access", args=[laborant.pk])
+    url = reverse("colleague", args=[laborant.pk])
     assert _client(laborant).get(url).status_code == 403
-    assert "Rozsah dat: sporty a zaměření, týmy a jména" in client.get(url).content.decode()
-    client.post(url, {"role": Role.LAB, "rozsah": "sporty", "sporty": [lab["hokej"].pk],
-                      "metodiky": "vse", "names": "on", "measure": "on", "reports_draft": "on",
-                      "akce": "ulozit"})
+    assert "3. Které klienty uvidí?" in client.get(url).content.decode()
+
+    def uloz(role, **data):
+        return client.post(url, {"first_name": "Lída", "last_name": "Laborantová", "role": role,
+                                 "pro_roli": role, "klienti": "vybrane",
+                                 "sporty": [lab["hokej"].pk], "produkty": "vse", **data})
+
+    uloz(Role.LAB, names="on", measure="on", reports_draft="on")
     laborant.refresh_from_db()
     a = Access.objects.get(user=laborant)
     assert a.configured and not a.all_sports and list(a.sports.all()) == [lab["hokej"]]
@@ -286,24 +320,24 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
     assert set(Subject.objects.for_user(laborant)) == {lab["FTVS-0002"]}
     log = AuditLog.objects.filter(action=AuditLog.Action.UPDATE, detail__nastaveni="pristup").get()
     assert log.detail["sporty"] == ["Hokej"] and log.detail["exams"] is False
-    steps = {s["title"]: s for s in workplace_steps(admin)}
-    assert steps["Přístupy kolegů"]["done"]
-    # změna role přepíše oprávnění šablonou, rozsah zůstane; „podle role“ to udělá kdykoli
-    client.post(url, {"role": Role.METHODOLOGIST, "rozsah": "sporty", "sporty": [lab["hokej"].pk],
-                      "metodiky": "rodiny", "rodiny": ["force_plate"], "reports_release": "on",
-                      "settings_sports": "on", "akce": "ulozit"})
+    assert log.detail["udaje"] == "změněné jméno" and "Laborantová" not in str(log.detail)
+    assert not [i for i in attention.items(admin) if i.key == "pristup"]
+
+    # změna role i s oprávněními, která pro ni stránka ukázala
+    uloz(Role.METHODOLOGIST, produkty="vybrane", produkt=["force_plate"], reports_release="on",
+         settings_tests="on", settings_sports="on")
     laborant = User.objects.get(pk=laborant.pk)   # čerstvý objekt bez zapamatovaného přístupu
     a.refresh_from_db()
     assert laborant.role == Role.METHODOLOGIST and not laborant.is_staff
     assert a.reports_release and a.settings_sports and not a.names and a.families == ["force_plate"]
     assert access.families(laborant) == {"force_plate"}
-    client.post(url, {"role": Role.METHODOLOGIST, "akce": "podle_role"})
-    a.refresh_from_db()
-    assert a.settings_tests and a.exports and list(a.sports.all()) == [lab["hokej"]]
+    assert access.line(laborant) == "Metodik · hokej, bez jmen · odpovídá za Force plate"
     # vlastní roli správce nemění
-    client.post(reverse("colleague_access", args=[admin.pk]), {"role": Role.LAB, "akce": "ulozit"})
+    client.post(reverse("colleague", args=[admin.pk]), {
+        "first_name": "Eva", "last_name": "Správcová", "role": Role.LAB, "pro_roli": Role.LAB,
+        "klienti": "nikdo"})
     admin.refresh_from_db()
-    assert admin.role == Role.ADMIN
+    assert admin.role == Role.ADMIN and admin.last_name == "Správcová" and admin.is_staff
 
 
 def test_migrace_zachova_dnesni_chovani(db):
@@ -416,7 +450,7 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
 
     # Přehled říká rozsah
     home = client.get(reverse("dashboard")).content.decode()
-    assert "Váš rozsah: <strong>Florbal</strong>" in home and "pod kódy" in home
+    assert "Vidíte jen klienty z výběru: <strong>Florbal</strong>, bez jmen." in home
 
 
 def test_ukazkovy_ucet_metodika(lab):

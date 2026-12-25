@@ -73,7 +73,7 @@ def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) 
     naposledy měřených.
     """
     # Identita kvůli věku z přesného data narození – jedním dotazem, ne po řádcích.
-    qs = subjects.select_related("identity").annotate(
+    qs = subjects.select_related("identity").prefetch_related("products").annotate(
         pocet_mereni=Count("sessions", distinct=True), posledni_mereni=Max("sessions__date"))
     if recent:
         qs = qs.order_by(F("posledni_mereni").desc(nulls_last=True), "code")
@@ -101,19 +101,19 @@ def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
 
 def picker_options(subjects, user) -> list[dict]:
     """
-    Klienti pro našeptávač (static/js/vyber_sportovce.js): „Příjmení Jméno (kód)“, kde sportuje,
+    Klienti pro našeptávač (static/js/vyber_sportovce.js): „Příjmení Jméno (kód)“, na co chodí,
     a slova k hledání bez diakritiky. Jména jen ta, která účet smí vidět – ostatní jen pod kódem.
     """
     def words(text):
         return plain(text).replace("-", " ").split()
 
-    subjects = list(subjects.select_related("sport", "team"))
+    subjects = list(subjects.select_related("sport", "team").prefetch_related("products"))
     parts = name_parts_for(subjects, user)
     options = []
     for subject in subjects:
         first, last = parts.get(subject.pk, ("", ""))
         name = " ".join(x for x in (last, first) if x)
-        where = [subject.sport.name if subject.sport_id else "bez sportu"]
+        where = [subject.comes_for]
         if subject.category:
             where.append(subject.category)
         if subject.team_id:

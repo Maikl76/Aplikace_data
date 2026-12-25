@@ -18,7 +18,7 @@ from datetime import date
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 
 from apps.core import access, colleagues
-from apps.core.models import Role
+from apps.core.models import Role, User
 from apps.genetics.models import GenePanel, GeneticSample
 from apps.measurements.models import Measurement, ProtocolRun, TestSession
 from apps.reports import services as report_services
@@ -183,12 +183,18 @@ def test_novy_kolega_nesmi_nic_dokud_spravce_nepotvrdi(lab):  # noqa: F811
     assert client.get(reverse("booking_list")).status_code == 403
     assert "data-ceka-na-pristup" in client.get(reverse("dashboard")).content.decode()
     admin = _client(lab["admin"])
-    page = admin.get(reverse("colleague_access", args=[novy.pk])).content.decode()
-    assert "nový účet – zatím nic nevidí" in page
+    page = admin.get(reverse("colleague", args=[novy.pk])).content.decode()
+    assert "Vyberte, které klienty uvidí" in page                       # bez odpovědi se neuloží
     assert re.search(r'name="measure" class="mt-1" checked', page)      # šablona role nabídnutá
-    admin.post(reverse("colleague_access", args=[novy.pk]), {
-        "rozsah": "sporty", "sporty": [lab["florbal"].pk], "metodiky": "vse",
-        **dict.fromkeys(("names", "measure", "subjects_edit", "reports_draft"), "on")})
+    data = {"first_name": "Nový", "last_name": "Kolega", "role": Role.LAB, "pro_roli": Role.LAB,
+            **dict.fromkeys(("names", "measure", "subjects_edit", "reports_draft"), "on")}
+    page = admin.post(reverse("colleague", args=[novy.pk]), data).content.decode()
+    assert "Vyberte, které klienty uvidí." in page
+    access.forget(novy)
+    assert access.waiting(User.objects.get(pk=novy.pk))
+    admin.post(reverse("colleague", args=[novy.pk]), {
+        **data, "klienti": "vybrane", "sporty": [lab["florbal"].pk]})
+    novy = User.objects.get(pk=novy.pk)
     access.forget(novy)
     assert not access.waiting(novy) and access.can(novy, "measure")
     assert not access.can(novy, "bookings")
@@ -203,8 +209,8 @@ def test_novy_kolega_nesmi_nic_dokud_spravce_nepotvrdi(lab):  # noqa: F811
     vyzkumnik = _user(lab["org"], Role.RESEARCHER, "stary_vyzkumnik")
     assert not access.waiting(vyzkumnik) and access.profile(vyzkumnik).all_sports
     page = admin.get(reverse("colleagues")).content.decode()
-    row = re.search(r'data-ucet="stary_vyzkumnik">(.*?)</tr>', page, re.S).group(1)
-    assert "přístup nepotvrzen" in row and "nový účet" not in row and "všechny sporty" in row
+    row = re.search(r'data-ucet="stary_vyzkumnik">(.*?)</li>', page, re.S).group(1)
+    assert "určete, koho uvidí" in row and "všichni klienti bez jmen" in row
 
 
 def test_genetika_na_karte_sportovce_jen_s_pristupem(lab):  # noqa: F811

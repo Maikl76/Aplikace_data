@@ -1,9 +1,10 @@
 """
-Nastavení, dávka 1: stránka Nastavení místo administrace (stav pracoviště
-a kategorie), MDC u ukazatelů se zdrojem, sloupce exportů VALD (profily
-importu) a pracoviště a týmy – všechno v aplikaci, administrace jen pro
-pokročilé.
+Nastavení: tři místa jen pro správce (Kolegové, Pracoviště, Další nastavení),
+MDC u ukazatelů se zdrojem, sloupce exportů VALD (profily importu)
+a pracoviště a týmy – všechno v aplikaci, administrace jen pro pokročilé.
 """
+
+import re
 
 import pytest
 from cryptography.fernet import Fernet
@@ -32,9 +33,9 @@ def org(db, settings):
     return Organization.objects.create(name="FTVS", short_name="ftvs")
 
 
-def _user(org, role, username):
+def _user(org, role, username, **extra):
     user = User.objects.create(username=username, organization=org, role=role,
-                               is_staff=role == Role.ADMIN)
+                               **{"is_staff": role == Role.ADMIN, **extra})
     client = Client()
     client.force_login(user)
     return user, client
@@ -56,31 +57,48 @@ def _battery(org):
 
 # --- stránka Nastavení -----------------------------------------------------------------------
 
-def test_nastaveni_ma_stav_pracoviste_a_kategorie(org):
+def test_nastaveni_ma_tri_mista_a_jen_pro_spravce(org):
+    """Kolegové, Pracoviště, Další nastavení; ostatní role položku v menu ani stránky nemají."""
     _, client = _user(org, Role.ADMIN, "spravce")
-    page = client.get(reverse("workplace"))
-    assert page.status_code == 200 and page.request["PATH_INFO"] == "/nastaveni/"
-    text = page.content.decode()
-    assert "Stav pracoviště" in text and "Kam co patří" in text
-    titles = [s["title"] for s in page.context["sections"]]
-    assert titles[:3] == ["Pracoviště a kolegové", "Metodika testování", "Přístroje a import"]
-    assert "Genetika" in titles and "Klíče a model" in titles
-    for name in ("workplace_org", "products", "article_list", "method_settings",
-                 "import_profiles", "colleagues"):
-        assert reverse(name) in text, name
-    assert 'href="/admin/"' in text  # pro pokročilé, jen správce
-    # starý odkaz vede sem
+    # odkaz na Nastavení i starší adresa vedou na první z nich
     assert client.get("/stav/").url == "/nastaveni/"
-    # navigace: jedna položka Nastavení, žádný odkaz do administrace v menu
-    assert ">Nastavení<" in text and "Katalog a nastavení" not in text
+    assert client.get("/nastaveni/").url == reverse("colleagues")
+    for name in ("colleagues", "workplace_org", "settings_more"):
+        text = client.get(reverse(name)).content.decode()
+        tabs = text.split('aria-label="Nastavení"', 1)[1].split("</nav>", 1)[0]
+        assert re.findall(r'data-zalozka="(\w+)"', tabs) == ["kolegove", "pracoviste", "dalsi"]
+        assert tabs.count('aria-current="page"') == 1, name
+        menu = text.split("<nav", 1)[1].split("</nav>", 1)[0]
+        assert ">Nastavení<" in menu and "Kolegové" not in menu and "Připomínky" not in menu
+    # v Dalším nastavení je jen to, co nemá místo jinde: žádné dlaždice s položkami menu
+    for name in ("operations", "transfer_settings", "remarks", "assistant_questions"):
+        assert f'href="{reverse(name)}"' in text, name
+    more = text.split('class="dalsi-mrizka"', 1)[1].split("</main>", 1)[0]
+    for name in ("products", "article_list", "import_profiles", "genetics_home", "booking_list"):
+        assert f'href="{reverse(name)}"' not in more, name
+    assert 'href="/admin/"' in more                         # pro pokročilé, jen správce
 
-    _, lab = _user(org, Role.LAB, "laborant")
-    text = lab.get(reverse("workplace")).content.decode()
-    assert "nastavuje správce" in text and reverse("workplace_org") not in text
-    assert reverse("products") in text and 'href="/admin/"' not in text
-    _, researcher = _user(org, Role.RESEARCHER, "vyzkumnik")
-    page = researcher.get(reverse("workplace"))
-    assert page.status_code == 200 and not page.context["may_act"]
+    pages = ("colleagues", "colleague_new", "workplace_org", "settings_more", "operations",
+             "backup_copy", "transfer_settings", "remarks", "assistant_questions")
+    for role in (Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER):
+        _, other = _user(org, role, role)
+        for name in pages:
+            assert other.get(reverse(name)).status_code == 403, (role, name)
+        assert other.get("/nastaveni/").url == reverse("products")
+        menu = other.get("/", follow=True).content.decode().split("<nav", 1)[1].split("</nav>", 1)[0]
+        assert ">Nastavení<" not in menu and "/kolegove/" not in menu, role
+
+
+def test_spravce_bez_pracoviste_dostane_vysvetleni(org):
+    """Správce serveru se dvěma pracovišti a účtem bez pracoviště: stránky řeknou, co chybí."""
+    Organization.objects.create(name="Druhá laboratoř", short_name="druha")
+    _, client = _user(None, Role.ADMIN, "root", is_superuser=True)
+    for name in ("workplace_org", "settings_more", "operations", "backup_copy"):
+        response = client.get(reverse(name), follow=True)
+        assert response.status_code == 200, name
+        assert "Účet nemá pracoviště" in response.content.decode(), name
+    html = client.get(reverse("dashboard")).content.decode()
+    assert "Váš účet nemá pracoviště" in html
 
 
 # --- MDC u ukazatelů ---------------------------------------------------------------------------
@@ -99,13 +117,16 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     assert page.context["rows"][0]["key"] and "hlavní výsledek" in text and "CMJ" in text
     assert [r["metric"].name for r in page.context["others"]] == ["Jiný ukazatel"]
     assert "1 hlavních výsledků, 1 bez MDC" in text
-    # stav pracoviště vede přímo k otázce, na kterou výsledek ještě nemá odpověď
+    # Přehled vede správce přímo k otázce, na kterou výsledek ještě nemá odpověď
+    def step():
+        page = client.get(reverse("dashboard"))
+        return {i.key: i for i in page.context["ceka_na_spravce"]}["produkty"]
+
     TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
     MetricDef.objects.filter(pk=key.pk).update(athlete_text="Jak vysoko vyskočíte.",
                                                own_data=True)
-    step = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}["Produkty"]
-    assert "Je změna skutečná?" in step["text"]
-    assert step["url"].startswith(reverse("result_setup", args=[key.pk]) + "?otazka=zmena")
+    assert "Je změna skutečná?" in step().text
+    assert step().url.startswith(reverse("result_setup", args=[key.pk]) + "?otazka=zmena")
 
     # hodnota bez zdroje se neuloží, s čárkou ano; ostatní řádky se uloží
     text = client.post(url, {f"mdc_{key.pk}": "1,5", f"zdroj_{key.pk}": "",
@@ -123,8 +144,7 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
                       f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"})
     key.refresh_from_db()
     assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
-    step = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}["Produkty"]
-    assert "Kdy má zpráva upozornit" in step["text"]
+    assert "Kdy má zpráva upozornit" in step().text
     assert "0 bez MDC" in client.get(url).content.decode()
 
     # nesmysl se nahlásí; platná hodnota se tady nepřepíše (mění se u ukazatele s odůvodněním)
@@ -213,8 +233,9 @@ def test_pracoviste_a_tymy(org):
     url = reverse("workplace_org")
     assert lab.get(url).status_code == 403
     page = client.get(url)
-    assert page.status_code == 200 and "ftvs" in page.content.decode()
+    assert page.status_code == 200 and "Týmy" in page.content.decode()
 
+    # jedno tlačítko uloží název i nový tým
     client.post(url, {"nazev": "FTVS UK – laboratoř", "nt_name": "U19", "nt_sport": str(sport.pk)})
     org.refresh_from_db()
     team = Team.objects.get(organization=org)
@@ -224,8 +245,18 @@ def test_pracoviste_a_tymy(org):
                              f"t{team.pk}_sport": str(sport.pk), "nt_name": "bez sportu"},
                        follow=True).content.decode()
     team.refresh_from_db()
-    assert team.name == "U19 muži" and "Nový tým: napište název a vyberte sport" in text
+    assert team.name == "U19 muži" and "Nový tým „bez sportu“ se neuložil: vyberte sport" in text
     assert Team.objects.count() == 1
+    # dva týmy téhož jména v jednom sportu nejdou a stránka to řekne (dřív chyba serveru)
+    text = client.post(url, {"nazev": org.name, "nt_name": "u19 MUŽI", "nt_sport": str(sport.pk)},
+                       follow=True).content.decode()
+    assert "Florbal už tým „u19 MUŽI“ má" in text and Team.objects.count() == 1
+    druhy = Team.objects.create(organization=org, name="U17", sport=sport)
+    text = client.post(url, {"nazev": org.name, f"t{druhy.pk}_name": "U19 muži",
+                             f"t{druhy.pk}_sport": str(sport.pk)}, follow=True).content.decode()
+    druhy.refresh_from_db()
+    assert "Tým U17 zůstal, jak byl" in text and druhy.name == "U17"
+    druhy.delete()
 
     # tým se vybírá na kartě klienta; tým jiného sportu neprojde
     hokej = Sport.objects.create(organization=org, name="Hokej", code="hokej")
@@ -237,8 +268,14 @@ def test_pracoviste_a_tymy(org):
     assert "patří ke sportu Florbal" in text
     subject.refresh_from_db()
     assert subject.team == team and subject.sport == sport
-    assert client.get(reverse("workplace_org")).context["teams"][0].sportovcu == 1
+    page = client.get(url)
+    assert page.context["teams"][0].klientu == 1
+    # sport týmu s klienty se nemění – klientům by zůstal původní a platily by jiné normy
+    assert f'name="t{team.pk}_sport"' not in page.content.decode()
+    client.post(url, {"nazev": org.name, f"t{team.pk}_name": "U19", f"t{team.pk}_sport": hokej.pk})
+    team.refresh_from_db()
+    assert (team.name, team.sport) == ("U19", sport)
 
-    client.post(url, {"nazev": org.name, f"t{team.pk}_delete": "on"})
+    client.post(url, {"nazev": org.name, "smazat_tym": team.pk})
     subject.refresh_from_db()
     assert not Team.objects.exists() and subject.team is None  # klient zůstal, jen bez týmu

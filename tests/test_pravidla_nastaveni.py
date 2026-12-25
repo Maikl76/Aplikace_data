@@ -124,8 +124,7 @@ def test_prehled_pravidel_s_kroky(org):
     # Další nastavení vede sem, ne do administrace
     more = client.get(reverse("method_settings")).content.decode()
     assert f'href="{url}"' in more and f'href="{reverse("questionnaires_settings")}"' in more
-    assert "/admin/rules/" not in client.get(reverse("workplace")).content.decode()
-    assert "/admin/catalog/questionnaire/" not in client.get(reverse("workplace")).content.decode()
+    assert "/admin/" not in more
 
     # špatně zapsané pravidlo, aktivní bez zdroje a změna bez MDC se v přehledu označí
     Rule.objects.create(organization=org, code="spatne", name="Špatné", status="platna",

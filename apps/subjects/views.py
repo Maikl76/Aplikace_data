@@ -1,4 +1,5 @@
 from datetime import date
+from functools import partial
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -8,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.analytics import baseline, charts, compare, overview, queries, reference
+from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.external.models import ExternalExam
@@ -15,8 +17,8 @@ from apps.genetics import services as genetics
 from apps.measurements.models import TestSession
 from apps.reports import body_svg
 
-from . import accounts, goals, retest, search
-from .models import AccountInvitation, Goal, Sport, Subject, Team
+from . import accounts, goals, retest, search, services
+from .models import AccountInvitation, Goal, Sport, Subject
 
 
 @login_required
@@ -27,8 +29,11 @@ def subject_list(request):
     show_inactive = bool(request.GET.get("neaktivni"))
     if not show_inactive:
         qs = qs.filter(is_active=True)
-    if sport := request.GET.get("sport"):
+    sport, product = request.GET.get("sport", ""), request.GET.get("produkt", "")
+    if sport.isdigit():
         qs = qs.filter(sport_id=sport)
+    if product.isdigit():
+        qs = qs.filter(products=product)
     q = request.GET.get("q", "").strip()
     subjects = (search.search(request.user, q, limit=None, base=qs) if q
                 else search.annotate(qs.order_by("code"), request.user, limit=300))
@@ -41,9 +46,13 @@ def subject_list(request):
         subjects = sorted((s for s in subjects if s.plan and s.plan.is_due),
                           key=lambda s: s.plan.due)
 
-    context = {"subjects": subjects, "q": q,
-               "sports": Sport.objects.for_user(request.user).order_by("name"),
-               "sport_id": sport, "inactive": inactive, "show_inactive": show_inactive,
+    choices = services.choices_for(request.user)
+    context = {"subjects": subjects, "q": q, "sports": choices["sports"], "sport_id": sport,
+               # jen produkty, na které už někdo přišel
+               "products": choices["products"].filter(
+                   pk__in=Subject.products.through.objects.filter(
+                       subject__in=Subject.objects.for_user(request.user)).values("testkind")),
+               "product_id": product, "inactive": inactive, "show_inactive": show_inactive,
                "show_due": show_due, "due_count": due_count}
     if request.headers.get("HX-Request"):
         return render(request, "subjects/_subject_rows.html", context)
@@ -94,9 +103,7 @@ def subject_detail(request, pk):
 
     accounts_info = accounts.accounts_of(subject) if _may_edit(request.user) else None
     sharings_list = [_with_coach_label(sh) for sh in subject.sharings.select_related("coach")]
-    from apps.core import access as core_access
-
-    may_see_exams = core_access.can(request.user, "exams")
+    may_see_exams = access.can(request.user, "exams")
     exams = list(subject.external_exams.order_by("-date", "-pk")) if may_see_exams else []
     plan = retest.plan_for(subject)
     steps = subject_steps(subject, sessions=sessions, accounts=accounts_info,
@@ -219,15 +226,11 @@ def subject_today(request, pk):
 # --- ruční založení a úprava -------------------------------------------------------
 
 def _may_add_sport(user) -> bool:
-    from apps.core import access
-
     return access.may_add_sport(user)
 
 
 def _may_edit(user) -> bool:
     """Klienta zakládá a upravuje účet s oprávněním (přístup účtu: klienti)."""
-    from apps.core import access
-
     return access.can(user, "subjects_edit")
 
 
@@ -311,7 +314,6 @@ def subject_new(request):
 
     from apps.booking import services as booking
 
-    from . import services
     from .forms import SubjectForm
 
     if not _may_edit(request.user):
@@ -321,16 +323,16 @@ def subject_new(request):
         # Založení znamená zadat jméno a kontrola duplicit by prozradila, kdo už v databázi je.
         messages.error(request, "Nového klienta zakládá účet s oprávněním Jména klientů "
                                 "(zadává se jméno a hlídají se duplicity podle jména). Přístup "
-                                "nastavuje správce v Kolegové → Přístup.")
+                                "nastavuje správce v Nastavení → Kolegové.")
         return redirect("subject_list")
     organization = request.user.organization or booking.organization()
     if organization is None:
         messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
                                 "u uživatele vyberte organizaci.")
         return redirect("subject_list")
-    sports = Sport.objects.for_user(request.user).order_by("name")
-    teams = Team.objects.for_user(request.user).select_related("sport").order_by("name")
-    form = SubjectForm(request.POST or None, sports=sports, teams=teams)
+    form = SubjectForm(request.POST or None, **services.choices_for(request.user),
+                       initial=services.preset_for(request.user),
+                       visible=partial(access.would_see, request.user))
     if request.method == "POST":
         if not settings.IDENTITY_ENCRYPTION_KEY:
             messages.error(request, "Chybí šifrovací klíč – jméno nejde uložit. Spusťte "
@@ -353,13 +355,13 @@ def subject_new(request):
         return _form_page(request, form, duplicates=duplicates)
     if sport := request.GET.get("sport"):
         form.initial["sport"] = sport
+    if product := request.GET.get("produkt"):
+        form.initial["products"] = [product]
     return _form_page(request, form)
 
 
 def _to_session(request) -> bool:
     """Nový klient se zakládá cestou k testovacímu dni (odkaz ve formuláři dne, průvodce)."""
-    from apps.core import access
-
     return request.GET.get("zpet") == "mereni" and access.can(request.user, "measure")
 
 
@@ -368,7 +370,6 @@ def subject_edit(request, pk):
     from django.conf import settings
     from django.contrib import messages
 
-    from . import services
     from .forms import SubjectForm
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
@@ -380,10 +381,10 @@ def subject_edit(request, pk):
     if identity and not settings.IDENTITY_ENCRYPTION_KEY:
         messages.error(request, "Chybí šifrovací klíč – jméno nejde přečíst ani uložit.")
         return redirect("subject_detail", pk=pk)
-    sports = Sport.objects.for_user(request.user).order_by("name")
-    teams = Team.objects.for_user(request.user).select_related("sport").order_by("name")
+    choices = services.choices_for(request.user, subject)
     if request.method == "POST":
-        form = SubjectForm(request.POST, sports=sports, teams=teams, identity=identity)
+        form = SubjectForm(request.POST, **choices, identity=identity,
+                           visible=partial(access.would_see, request.user))
         if form.is_valid() and form.cleaned_data.get("new_sport") and not _may_add_sport(request.user):
             form.add_error("new_sport", "Nový sport zakládá správce nebo účet se všemi sporty – "
                                         "vyberte sport ze seznamu.")
@@ -405,8 +406,8 @@ def subject_edit(request, pk):
         return _form_page(request, form, subject, duplicates)
     if identity:
         record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code, identita=True)
-    form = SubjectForm(initial=services.initial(subject, identity=identity), sports=sports,
-                       teams=teams, identity=identity)
+    form = SubjectForm(initial=services.initial(subject, identity=identity), **choices,
+                       identity=identity)
     return _form_page(request, form, subject)
 
 

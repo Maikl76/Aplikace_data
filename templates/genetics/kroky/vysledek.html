@@ -3,7 +3,7 @@
 <section class="card p-5" data-krok-stranka="vysledek">
 {% if editing %}
   <h2 class="card-title">Co je na výsledku z laboratoře?</h2>
-  {% if key_missing %}<p class="text-sm mt-2" style="color: var(--warn)">Chybí šifrovací klíč genetiky, výsledek nejde uložit. Doplní ho správce (Nastavení → Provoz a zálohy).</p>
+  {% if key_missing %}<p class="text-sm mt-2" style="color: var(--warn)">Chybí šifrovací klíč genetiky, výsledek nejde uložit. Doplní ho správce (Nastavení → Další nastavení).</p>
   {% elif not entries %}
     <p class="text-sm text-2 mt-2" data-chybi-zapis>Nejdřív je potřeba jednou potvrdit, jak laboratoř výsledky píše. Pak se tu bude jen klikat.</p>
     <div class="vys-akce">{% if may_confirm_lab %}<a class="btn btn-primary" href="{% url 'genetics_lab' %}">Potvrdit zápis laboratoře</a>{% else %}<span class="text-sm text-muted">Zápis potvrzuje správce nebo garant – řekněte jim o to.</span>{% endif %}</div>

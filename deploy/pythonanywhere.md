@@ -147,15 +147,16 @@ Otevřete `https://JMENO.eu.pythonanywhere.com`, přihlašte se jako
 
 ## Účty pro kolegy
 
-Každý kolega má vlastní účet s rolí, žádné sdílené heslo. V menu
-**Kolegové** (vidí jen správce) vyplňte jméno, příjmení a roli a klikněte
-*Založit a vytvořit odkaz*. Aplikace ukáže jednorázový odkaz: pošlete ho
+Každý kolega má vlastní účet s rolí, žádné sdílené heslo. V **Nastavení →
+Kolegové** (vidí jen správce) klikněte na *Nový kolega* a odpovězte na tři
+otázky: kdo to je, co bude dělat, které klienty uvidí. Po *Založit účet*
+aplikace ukáže jednorázový odkaz: pošlete ho
 kolegovi zprávou nebo e‑mailem (tlačítko *Kopírovat*). Odkaz platí 7 dní,
 kolega si jím nastaví heslo a je přihlášený; pak odkaz přestane fungovat.
 Poštovní server k tomu není potřeba.
 
-Zapomenuté heslo: u účtu klikněte *Odkaz na heslo* a pošlete nový odkaz.
-Odchod z týmu: *Vypnout* – účet se nepřihlásí, data zůstanou.
+Zapomenuté heslo: otevřete kolegu, dole *Odkaz na heslo*, a pošlete nový
+odkaz. Odchod z týmu: tamtéž *Vypnout účet* – nepřihlásí se, data zůstanou.
 
 Role: *správce* (vše, účty, katalog), *diagnostik* (měření, zprávy, revize
 genových karet), *výzkumník* (jen čtení, bez jmen), *trenér* (vlastní
@@ -165,14 +166,14 @@ portál). Klienti účet nezakládejte tady – vzniká z pozvánky na jeho kart
 
 Každý má dole v menu tlačítko **Připomínka** a u každého postupu odkaz
 *Připomínka*: napíše, co mu nesedí, a připomínka se uloží i s tím, na které
-stránce a u kterého kroku vznikla. Správce je má v menu **Připomínky**
-(s počtem nových), vyřídí je s odpovědí a vyřízené zůstanou k nahlédnutí.
-Tohle je hlavní kanál pro zkušební provoz: podle připomínek se aplikace mění.
+stránce a u kterého kroku vznikla. Správce je má v *Nastavení → Další
+nastavení → Připomínky kolegů* (počet nových je u Nastavení v menu) a vyřídí
+je s odpovědí; tu uvidí i autor. Tohle je hlavní kanál pro zkušební provoz:
+podle připomínek se aplikace mění.
 
-**Stav pracoviště** v menu ukazuje nastavení všech částí na jednom místě
-(kolegové, sporty a baterie, testy a klíčové ukazatele, MDC, přístroje,
-normy a pravidla, objednávky, genetika, klíče a model); **Přehled** vede
-dnem: kdo přijde, hodnoty, kontrola, zprávy, předání.
+**Přehled** vede dnem: kdo přijde, hodnoty, kontrola, zprávy, předání.
+Správci nahoře ukáže, co **čeká právě na něj** – třeba stará záloha, kolega,
+který nikoho nevidí, nebo nová připomínka.
 
 ---
 
@@ -233,7 +234,7 @@ Jednou denně zazálohuje databázi a nahrané soubory do `~/Zalohy-FTVS/denni`
 (poslední 3; `BACKUP_KEEP_DAILY` v `.env`), smaže staré nedokončené importy, rozešle připomínky měření
 a v pondělí pošle správci e‑mail se stavem (jen s nastaveným poštovním
 serverem). Bez úlohy to jako pojistka udělá první otevření Přehledu v daný
-den. Stav je v aplikaci v *Nastavení → Provoz a zálohy*. Volné účty mají
+den. Stav je v aplikaci v *Nastavení → Další nastavení → Zálohy a provoz*. Volné účty mají
 jednu plánovanou úlohu – tahle nahrazuje dřívější `pripomenout_mereni`.
 
 Pozor na **šipku nahoru** v konzoli: vrátí poslední příkaz i s přepínačem

@@ -3,7 +3,7 @@
   <div class="px-4 pt-4 pb-2 flex items-center justify-between"><h2 class="card-title">Genetika</h2>{% if genetika.may_view %}<a href="{% url 'genetics_subject' subject.pk %}" class="btn btn-sm">Otevřít</a>{% endif %}</div>
   <div class="px-4 pb-4 text-sm space-y-2">
     {% if not genetika.may_view %}
-    <p class="text-sm text-muted" data-genetika-skryta>Genetické údaje – souhlas, vzorky i genotypy – vidí jen účet s přístupem ke genetice. Přístup nastavuje správce v Kolegové → Přístup.</p>
+    <p class="text-sm text-muted" data-genetika-skryta>Genetické údaje – souhlas, vzorky i genotypy – vidí jen účet s přístupem ke genetice. Přístup nastavuje správce v Nastavení → Kolegové.</p>
     {% else %}
     <div>
       <span class="text-muted">Souhlas:</span>

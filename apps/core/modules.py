@@ -1,5 +1,5 @@
 """
-Co aplikace ukazuje (Nastavení → Pracoviště a týmy → Co aplikace ukazuje; docs/moduly.md).
+Co aplikace ukazuje (Nastavení → Pracoviště; docs/moduly.md).
 
 Části Metodiky testování, které jde vypnout, aby aplikace byla jednodušší. Vypnutá část
 zmizí z menu (Další nastavení metodiky), z postupů, z Kdo za co odpovídá, z rad

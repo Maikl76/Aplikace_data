@@ -30,7 +30,7 @@ from .models import GeneticSample, Genotype
 from .views import _denied
 
 DENIED = ("Genetická data klientů vidí jen účet s přístupem ke genetice (nastavuje správce "
-          "v Kolegové → Přístup).")
+          "v Nastavení → Kolegové).")
 MISSING = "-"                 # „není na výsledku“
 
 

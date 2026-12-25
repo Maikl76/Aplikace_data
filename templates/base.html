@@ -55,7 +55,7 @@
   </div>
   {% if vnejsi_bez_pristupu %}
   <div class="text-sm px-4 py-2 text-center" style="background: var(--warn-soft); color: var(--text)" data-bez-pristupu>
-    Tento účet zatím nemá nastavený přístup, proto odsud nejde nic upravit. Přihlaste se jednou z počítače v laboratoři; pokud to nepomůže, přístup vám potvrdí správce (Kolegové → Přístup).
+    Tento účet zatím nemá nastavený přístup, proto odsud nejde nic upravit. Přihlaste se jednou z počítače v laboratoři; pokud to nepomůže, přístup vám potvrdí správce (Nastavení → Kolegové).
   </div>
   {% endif %}
 {% endif %}
@@ -96,8 +96,7 @@
       {% elif vnejsi_vchod %}
       {# vnější vchod (z internetu): jen nastavení – Metodika testování, články, genové karty #}
       <div class="nav-skupina">
-        {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" css="nav-hlavni" %}
-        {% nav_link "products" "Metodika testování" "target" "metodika" %}
+        {% nav_link "products" "Metodika testování" "target" "metodika" css="nav-hlavni" %}
         {% nav_link "article_list" "Články" "book" %}
         {% nav_link "genetics_home" "Geny" "dna" %}
       </div>
@@ -105,7 +104,7 @@
         {% nav_link "about" "O aplikaci" "info" %}
       </div>
       {% else %}
-      {# skupiny oddělené čarou: přehledy · testování a zprávy · podklady · nastavení #}
+      {# skupiny oddělené čarou: přehledy · testování a zprávy · podklady · nastavení a objednávky #}
       <div class="nav-skupina">
         {% nav_link "dashboard" "Přehled" "home" css="nav-hlavni" %}
         {% nav_link "subject_list" "Klienti" "users" %}
@@ -124,15 +123,14 @@
         {% if pristup.measure %}{% nav_link "import_list" "Import" "upload" %}{% endif %}
       </div>
       <div class="nav-skupina">
-        {% nav_link "workplace" "Nastavení" "settings" "/nastaveni/" exclude="metodika" %}
+        {% if pristup.manage %}{% nav_link "colleagues" "Nastavení" "settings" "nastaveni" nove_pripominky exclude="/pripominky/nova/" %}{% endif %}
         {% if pristup.bookings %}{% nav_link "booking_list" "Objednávky" "inbox" "/objednavky/" nove_objednavky %}{% endif %}
-        {% if pristup.manage %}{% nav_link "colleagues" "Kolegové" "users" %}{% nav_link "remarks" "Připomínky" "inbox" "/pripominky/" nove_pripominky %}{% endif %}
         {% nav_link "about" "O aplikaci" "info" %}
       </div>
       {% endif %}
     </nav>
     <div class="sidebar-dole p-3 border-t space-y-1" style="border-color: var(--border)">
-      <a href="{% url 'remark_new' %}?stranka={{ request.get_full_path|urlencode }}" class="nav-link" title="Co vám na téhle stránce nesedí? Správce připomínky sbírá.">{% icon "edit" %}<span>Připomínka</span></a>
+      <a href="{% url 'remark_new' %}?stranka={{ request.get_full_path|urlencode }}" class="nav-link" title="Co vám na téhle stránce nesedí? Odpověď správce najdete tamtéž.">{% icon "edit" %}<span>Připomínka</span>{% if nove_odpovedi %}<span class="nav-pocet" title="nová odpověď správce">{{ nove_odpovedi }}</span>{% endif %}</a>
       <button type="button" class="nav-link w-full" onclick="prepnoutRezim()">
         <span class="rezim-tmavy contents">{% icon "moon" %}<span>Tmavý režim</span></span>
         <span class="rezim-svetly contents">{% icon "sun" %}<span>Světlý režim</span></span>
@@ -187,7 +185,7 @@
       </div>
     </header>
 
-    <main class="max-w-7xl mx-auto px-4 md:px-8 py-6">
+    <main class="max-w-7xl mx-auto px-4 md:px-8 py-6{% if not portal and not vnejsi_vchod %} asist-misto{% endif %}">
       {% if messages %}
         <div class="space-y-2 mb-5">
           {% for message in messages %}

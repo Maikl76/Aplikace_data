@@ -4,6 +4,8 @@ from django import forms
 from django.forms.models import ModelChoiceIterator
 from django.utils import timezone
 
+from apps.catalog.models import TestKind
+
 from .models import Consent, Sex, Sport, Subject, Team
 from .services import FORM_CONSENTS
 
@@ -31,20 +33,27 @@ class FocusChoiceField(forms.ModelChoiceField):
 
 
 class SubjectForm(forms.Form):
+    """Údaje klienta. ``visible`` = vidí ho pak účet, který ho ukládá? (access.would_see)"""
+
     first_name = forms.CharField(label="Jméno", max_length=100)
     last_name = forms.CharField(label="Příjmení", max_length=100)
     birth_date = forms.DateField(label="Datum narození",
                                  widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
     sex = forms.ChoiceField(label="Pohlaví", choices=Sex.choices, widget=forms.RadioSelect)
     sport = FocusChoiceField(label="Sport nebo zaměření", queryset=Sport.objects.none(),
-                             required=False, empty_label="— vyberte —",
+                             required=False, empty_label="— bez sportu —",
                              help_text="Jiné zaměření (např. kondice a zdraví) pro rekreanty bez "
                                        "sportu; podle zaměření se vybírá baterie testů.")
+    products = forms.ModelMultipleChoiceField(
+        label="Produkty", queryset=TestKind.objects.none(), required=False,
+        widget=forms.CheckboxSelectMultiple,
+        help_text="Na co klient přichází. Sport mít nemusí. V prvním testovacím dni budou "
+                  "vybrané předem.")
     new_sport = forms.CharField(label="nebo nový sport", max_length=100, required=False)
     team = forms.ModelChoiceField(label="Tým", queryset=Team.objects.none(), required=False,
                                   empty_label="— bez týmu —",
                                   help_text="Skupina klientů jednoho sportu; týmy zakládá "
-                                            "správce v Nastavení → Pracoviště a týmy.")
+                                            "správce v Nastavení → Pracoviště.")
     category = forms.CharField(label="Kategorie", max_length=60, required=False,
                                help_text="Např. dorost. Podle ní se vybírá baterie testů.")
     level = forms.ChoiceField(label="Úroveň", choices=Subject.Level.choices,
@@ -66,14 +75,19 @@ class SubjectForm(forms.Form):
     IDENTITY_FIELDS = ("first_name", "last_name", "birth_date", "email", "phone",
                        "confirm_duplicate")
 
-    def __init__(self, *args, sports=None, teams=None, identity=True, **kwargs):
+    def __init__(self, *args, sports=None, teams=None, products=None, identity=True,
+                 visible=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.identity = identity
+        self.identity, self.visible = identity, visible
         if not identity:
             for name in self.IDENTITY_FIELDS:
                 self.fields.pop(name)
         self.fields["sport"].queryset = sports if sports is not None else Sport.objects.none()
         self.fields["team"].queryset = teams if teams is not None else Team.objects.none()
+        if products is None:
+            self.fields.pop("products")
+        else:
+            self.fields["products"].queryset = products
         for field in self.fields.values():
             if not isinstance(field.widget, (forms.RadioSelect, forms.CheckboxSelectMultiple,
                                              forms.CheckboxInput)):
@@ -86,6 +100,21 @@ class SubjectForm(forms.Form):
         if team and sport and team.sport_id != sport.pk:
             raise forms.ValidationError(f"Tým {team.name} patří ke sportu {team.sport.name}.")
         return team
+
+    def clean(self):
+        data = super().clean()
+        team = data.get("team")
+        if team is not None and data.get("sport") is None and not data.get("new_sport"):
+            data["sport"] = team.sport               # tým patří ke sportu, nemusí se psát dvakrát
+        if chosen := list(data.get("products") or ()):          # modul se měří se svým produktem
+            data["products"] = [*chosen, *{k.parent for k in chosen if k.parent_id} - {*chosen}]
+        # účet, který vidí jen některé klienty, by si jinak klienta uložením sám ztratil
+        if (self.visible is not None and not self.errors and not data.get("new_sport")
+                and not self.visible(sport=data.get("sport"), team=team,
+                                     products=data.get("products") or ())):
+            self.add_error(None, "Takového klienta byste pak neviděli. Vyberte mu sport, produkt "
+                                 "nebo tým, který máte ve svém přístupu.")
+        return data
 
     def clean_birth_date(self):
         value = self.cleaned_data["birth_date"]

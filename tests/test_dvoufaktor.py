@@ -173,8 +173,8 @@ def test_zvenku_heslo_nestaci(people, settings):
         response = client.post("/ucet/overeni/", {"kod": _code(user)})
         assert response.status_code == 302
         assert client.session["_auth_user_id"] == str(user.pk)
-        assert client.get("/nastaveni/").status_code == 200
-        assert client.get("/klienti/").status_code == 403       # a dál jen nastavení
+        assert client.get("/sporty/produkty/").status_code == 200
+        assert client.get("/klienti/").status_code == 403       # a dál jen metodika a články
 
 
 def test_kod_jde_pouzit_jen_jednou(people, settings):
@@ -265,7 +265,7 @@ def test_ve_zkusebnim_provozu_jde_kod_nastavit_i_zvenku(people, settings):
         assert "Než budete pokračovat" in client.get("/ucet/dvoufaktor/").content.decode()
         client.post("/ucet/dvoufaktor/", {"akce": "zacit", "heslo": HESLO})
         assert client.post("/ucet/dvoufaktor/", {"akce": "potvrdit", "kod": _code(user)}).status_code == 302
-        assert client.get("/nastaveni/").status_code == 200
+        assert client.get("/clanky/").status_code == 200
         # příště už heslo samo nestačí
         again = Client()
         assert _login(again)["Location"] == "/ucet/overeni/"
@@ -299,23 +299,25 @@ def test_spravce_zrusi_kod_kolegovi(people, client, settings):
     settings.OUTER_URL = "https://ftvs.example.cz"
     _enroll(people["metodik"])
     client.force_login(people["spravce"])
-    page = client.get("/kolegove/").content.decode()
-    assert "Zrušit kód" in page and 'data-kod="ano"' in page
+    url = f"/kolegove/{people['metodik'].pk}/"
+    page = client.get(url).content.decode()
+    assert "Zrušit kód z telefonu" in page and "Kód z telefonu je nastavený" in page
     client.post("/kolegove/", {"akce": "kod", "ucet": people["metodik"].pk})
     assert not TwoFactor.objects.filter(user=people["metodik"]).exists()
     assert AuditLog.objects.filter(detail__akce="kód z telefonu zrušen správcem").count() == 1
-    assert "Zrušit kód" not in client.get("/kolegove/").content.decode()
+    page = client.get(url).content.decode()
+    assert "Zrušit kód" not in page and "Kód z telefonu zatím není nastavený" in page
 
 
-def test_provoz_ukaze_vchody_a_kolik_uctu_ma_kod(people, client, settings):
+def test_dalsi_nastaveni_ukaze_vchod_a_kolik_uctu_ma_kod(people, client, settings):
     client.force_login(people["spravce"])
-    page = client.get("/nastaveni/provoz/").content.decode()
-    assert "data-vchody" in page and "nemá vnější vchod" in page
+    # instalace jen v laboratoři: o přihlášení z internetu se nemluví
+    assert "data-vchody" not in client.get("/nastaveni/dalsi/").content.decode()
     settings.OUTER_URL = "https://ftvs.example.cz"
     _enroll(people["metodik"])
-    page = client.get("/nastaveni/provoz/").content.decode()
-    assert "https://ftvs.example.cz" in page and "<strong>1 z 2</strong>" in page
-    assert "v laboratoři stačí heslo" in page
+    page = client.get("/nastaveni/dalsi/").content.decode()
+    assert "data-vchody" in page and "https://ftvs.example.cz" in page
+    assert "<strong>1 z 2</strong>" in page and "Kód se chce i v laboratoři." not in page
 
 
 def test_prikaz_na_serveru_vypise_a_zrusi_kod(people):

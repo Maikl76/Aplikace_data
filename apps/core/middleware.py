@@ -22,9 +22,9 @@ READ_ONLY = (Role.RESEARCHER,)
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 # Odhlášení musí jít vždy; administrace si oprávnění hlídá sama.
 # Dotaz asistentce nic na datech pracoviště nemění – smí ho položit i výzkumník;
-# stejně tak na ni smí mluvit (hlas nic neukládá).
+# stejně tak na ni smí mluvit (hlas nic neukládá) a napsat správci připomínku.
 WRITE_ALLOWED_PREFIXES = ("/ucet/", "/admin/", "/asistentka/dotaz/", "/asistentka/hodnoceni/",
-                          "/asistentka/hlas/")
+                          "/asistentka/hlas/", "/pripominky/nova/")
 # Portálové role se pohybují jen ve svém portálu; obrazovky laboratoře
 # jsou pro ně neviditelné (jinak by scoping ukázal celé pracoviště).
 PORTAL_HOME = {Role.ATHLETE: "portal_home", Role.COACH: "coach_home"}
@@ -50,9 +50,8 @@ SECTION_RULES = [
     (r"^/import/pristroje/", None, "settings_tests"),
     (r"^/import/", None, "measure"),
     (r"^/kolegove/", None, "manage"),
-    (r"^/nastaveni/pracoviste/", None, "manage"),
-    (r"^/nastaveni/prenos/", None, "manage"),
-    (r"^/nastaveni/provoz/", None, "manage"),
+    (r"^/nastaveni/(pracoviste|dalsi|prenos|provoz)/", None, "manage"),
+    (r"^/pripominky/$", None, "manage"),
     # nastavení genetiky pro celé pracoviště: oblasti a garanti, panel laboratoře,
     # karty z Wordu, měření ve zprávě – jen správce (genové karty hlídají pohledy po oblastech)
     (r"^/genetika/nastaveni/", None, "manage"),
@@ -112,8 +111,8 @@ def section_rule(path: str, method: str) -> str | None:
 
 class ModuleMiddleware:
     """
-    Stránka části, kterou pracoviště vypnulo (Nastavení → Pracoviště a týmy → Co aplikace
-    ukazuje), se neotevře – místo ní věta, kde se zapíná (apps/core/modules.py).
+    Stránka části, kterou pracoviště vypnulo (Nastavení → Pracoviště), se neotevře – místo
+    ní věta, kde se zapíná (apps/core/modules.py).
     """
 
     def __init__(self, get_response):
@@ -188,7 +187,7 @@ class EntranceMiddleware:
                              else "Přihlaste se znovu a zadejte kód z telefonu.")
             return redirect("login")
         if outer and path == "/":
-            return redirect("workplace")
+            return redirect("products")
         return self.get_response(request)
 
     def process_exception(self, request, exception):

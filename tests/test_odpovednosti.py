@@ -20,9 +20,8 @@ from apps.catalog.models import (
     TestFamily,
     TestKind,
 )
-from apps.core import access
+from apps.core import access, attention
 from apps.core.models import Organization, Role, User
-from apps.core.workplace import workplace_steps
 from apps.subjects.models import Sport
 from tests.test_vchody import _client as _outer_client
 from tests.test_vchody import outer
@@ -219,28 +218,29 @@ def test_bez_metodiku_vse_nastavuje_spravce(db):
     # produkt čeká na odpovědi, ale nikdo se neohlašuje jako chybějící
     step = responsibility.product_step(admin)
     assert step["owner"] == "správce" and step["text"] == "Force plate: cmj hlavní: Je to hodně, nebo málo?"
-    steps = {s["title"]: s for s in workplace_steps(admin)}
-    assert steps["Kdo za co odpovídá"]["done"]
-    assert "nastavuje správce" in steps["Kdo za co odpovídá"]["text"]
+    # správce na Přehledu: rovnou další krok u produktu, ne „chybí odpovědný metodik“
+    waiting = {i.key: i for i in attention.items(admin)}
+    assert "odpovida" not in waiting and waiting["produkty"].text == step["text"]
+    assert waiting["produkty"].url == step["url"]
 
 
-def test_stav_pracoviste_a_asistentka(lab):
-    steps = {s["title"]: s for s in workplace_steps(lab["admin"])}
-    who = steps["Kdo za co odpovídá"]
-    assert not who["done"] and who["count"] == 3 and who["url"] == reverse("responsibilities")
-    assert "Terénní test" in who["text"]
+def test_prehled_spravce_a_asistentka(lab):
+    """Za co neodpovídá žádný metodik, čeká na správce; co má metodik, se správci neukazuje."""
+    names = [r.title for r in responsibility.overview(lab["admin"])["nobody"]]
+    assert responsibility.without_owner(lab["admin"]) == names and len(names) == 3
+    item = {i.key: i for i in attention.items(lab["admin"])}["odpovida"]
+    assert "Terénní test" in item.text and item.url == reverse("responsibilities")
+    assert "Force plate" not in item.text                   # za ten odpovídá Eva
     # metodika = tři kroky: produkty, články, sporty (nepovinné)
-    assert [t for t in steps if t in ("Produkty", "Články", "Sporty")] == [
-        "Produkty", "Články", "Sporty"]
+    steps = {s["title"]: s for s in responsibility.method_steps(lab["admin"])}
+    assert list(steps) == ["Produkty", "Články", "Sporty"]
     products = steps["Produkty"]
     assert not products["done"] and products["owner"] == "správce" and not products["optional"]
-    assert steps["Sporty"]["optional"]
+    assert "Force plate" not in products["text"] and steps["Sporty"]["optional"]
     admin = {g["key"]: g for g in todo.overview(lab["admin"])["groups"]}
-    assert "metodika" not in admin                          # správce ji má ve stavu pracoviště
-    item = next(i for i in admin["pracoviste"]["required"] if i["title"] == "Produkty")
+    assert "Chybí odpovědný metodik" in [i["title"] for i in admin["spravce"]["required"]]
+    item = next(i for i in admin["metodika"]["required"] if i["title"] == "Produkty")
     assert item["owner"] == "správce" and not item["blocked"] and item["url"]
-    assert [s["n"] for s in workplace_steps(lab["admin"])] == list(
-        range(1, len(workplace_steps(lab["admin"])) + 1))
     # asistentka radí metodikovi jen jeho produkty; Jan sporty nenastavuje, krok nemá
     groups = {g["key"]: g for g in todo.overview(lab["jan"])["groups"]}
     assert [i["title"] for i in groups["metodika"]["required"]] == ["Produkty"]

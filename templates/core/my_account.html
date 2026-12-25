@@ -39,7 +39,7 @@
       <a class="link" href="{% url 'two_factor_setup' %}">{% if kod_nastaven %}Spravovat{% else %}Nastavit{% endif %}</a></p>
     {% if vnejsi_adresa and not vnejsi_vchod %}<p class="text-xs text-muted">K nastavení aplikace se z internetu přihlásíte na <a class="link" href="{{ vnejsi_adresa }}">{{ vnejsi_adresa }}</a> – heslem a kódem z telefonu.</p>{% endif %}
     {% endif %}
-    <p class="text-xs text-muted pt-2 border-t" style="border-color: var(--border)">Zapomenuté heslo? Požádejte správce o nový jednorázový odkaz (Kolegové → Odkaz). Jméno, roli a přístup mění správce.</p>
+    <p class="text-xs text-muted pt-2 border-t" style="border-color: var(--border)">Zapomenuté heslo? Požádejte správce o nový jednorázový odkaz (Nastavení → Kolegové → Odkaz na heslo). Jméno, roli a přístup mění správce.</p>
   </section>
 </div>
 {% endblock %}

@@ -11,16 +11,16 @@
 
 {% if not groups %}
   <div class="card p-6 text-sm">
-    Zatím tu nejsou aktivní klienti se sportem nebo zaměřením, které váš účet vidí. Skupinu tvoří sport,
-    jeho kategorie nebo tým – nastavíte je u klienta (úprava údajů).
+    Zatím tu nejsou aktivní klienti se sportem ani produktem, které váš účet vidí. Skupinu tvoří sport,
+    jeho kategorie, tým nebo produkt – nastavíte je u klienta (úprava údajů).
   </div>
 {% else %}
 {# U koho a co se měří: skupina + Co budete měřit (apps/measurements/views.py: _team_choice) #}
 <form method="get" class="card p-4 mb-5 space-y-3" id="tymovy-vyber">
-  <div class="flex flex-wrap gap-3 items-end">
-    <label class="block"><span class="text-sm text-2">Skupina</span>
-      <select name="skupina" class="input mt-1 w-auto" onchange="this.form.submit()" data-skupina>
-        {% for g in groups %}<optgroup label="{{ g.sport.name }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.value == group %} selected{% endif %}>{{ o.label }} ({{ o.count }})</option>{% endfor %}</optgroup>{% endfor %}
+  <div class="flex flex-wrap gap-3 items-end"><input type="hidden" name="pro_skupinu" value="{{ group }}">
+    <label class="block" style="max-width: 100%"><span class="text-sm text-2">Skupina</span>
+      <select name="skupina" class="input mt-1 w-auto" style="max-width: 100%" onchange="this.form.submit()" data-skupina>
+        {% for g in groups %}<optgroup label="{{ g.title }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.value == group %} selected{% endif %}>{{ o.label }} ({{ o.count }})</option>{% endfor %}</optgroup>{% endfor %}
       </select></label>
     <label class="block"><span class="text-sm text-2">Den</span>
       <input type="date" name="datum" value="{{ day|date:'Y-m-d' }}" class="input mt-1 w-auto" onchange="this.form.submit()"></label>

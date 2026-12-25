@@ -15,8 +15,8 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
     from apps.reports.narrative import plural
 
     missing = []
-    if not subject.sport_id:
-        missing.append("sport")
+    if not subject.sport_id and not subject.products.all():
+        missing.append("sport nebo produkt")
     if subject.birth_date is None and not subject.birth_year:
         missing.append("datum narození")
     if not Consent.has(subject, Consent.Scope.TESTING):
@@ -37,7 +37,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
     return [
         step(1, "Údaje a souhlasy", not missing,
              ("Chybí: " + ", ".join(missing) + "." if missing
-              else "Sport, datum narození i souhlas s testováním jsou vyplněné."),
+              else "Datum narození, na co přichází i souhlas s testováním jsou vyplněné."),
              url=reverse("subject_edit", args=[subject.pk]),
              button="Upravit údaje" if may_edit else ""),
         step(2, "Účet v portálu", has_account,
@@ -53,7 +53,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
                  "Bez plánu opakování – interval se nastavuje u baterie sportu.")
               if measured else
               f"Naplánováno na {planned[0].date:%d.%m.%Y}, hodnoty zatím chybí." if planned else
-              "Zatím žádné měření – nový testovací den se předvyplní podle baterie sportu."),
+              "Zatím žádné měření. Testy se v novém dni předvyplní podle produktu nebo sportu."),
              url=(reverse("session_detail", args=[planned[0].pk]) if planned
                   else reverse("session_create") + f"?klient={subject.pk}"),
              button="Zadat hodnoty" if planned else "Nové měření", count=len(planned) or None),

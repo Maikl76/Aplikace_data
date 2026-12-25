@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Další nastavení – Nastavení – FTVS{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" with tab="dalsi" %}
+<h1 class="text-2xl font-semibold">Další nastavení</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Sem stačí přijít, když je k tomu důvod. Co potřebuje vaši pozornost, řekne <a class="link" href="{% url 'dashboard' %}">Přehled</a>.</p>
+<div class="dalsi-mrizka">
+  <section class="card px-5 py-4">
+    <h2 class="card-title">Provoz</h2>
+    <ul class="pr-seznam mt-1">
+      <li data-dalsi="zalohy"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'operations' %}">Zálohy a provoz</a><p class="text-sm text-2">{{ operations.text }}</p></div>{% if operations.problems %}<span class="badge badge-warn">něco nesedí</span>{% else %}<span class="badge badge-good">v pořádku</span>{% endif %}</li>
+      <li data-dalsi="prenos"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'transfer_settings' %}">Přenos nastavení</a><p class="text-sm text-2">Testy, normy, články a genetika do jiné instalace. Klienti a měření ne.</p></div></li>
+      {% if user.is_staff %}<li data-dalsi="administrace"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="/admin/">Administrace</a><p class="text-sm text-2">Pro pokročilé: záznam o tom, kdo co otevřel a změnil, a technické tabulky.</p></div></li>{% endif %}
+    </ul>
+  </section>
+  <section class="card px-5 py-4">
+    <h2 class="card-title">Od kolegů</h2>
+    <ul class="pr-seznam mt-1">
+      <li data-dalsi="pripominky"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'remarks' %}">Připomínky kolegů</a><p class="text-sm text-2">Co jim v aplikaci nesedí. Odpovíte a oni odpověď uvidí.</p></div>{% if remarks %}<span class="badge badge-warn">nové: {{ remarks }}</span>{% endif %}</li>
+      <li data-dalsi="dotazy"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'assistant_questions' %}">Dotazy asistentce</a><p class="text-sm text-2">Na co se ptají a kde asistentka nevěděla. Bez jmen.</p></div>{% if questions %}<span class="text-xs text-muted">{{ questions }}</span>{% endif %}</li>
+    </ul>
+  </section>
+  <section class="card px-5 py-4" id="klice">
+    <h2 class="card-title">Klíče a jazykový model</h2>
+    <ul class="pr-seznam mt-1">
+      <li><div class="min-w-0 pr-radek-text"><span class="font-medium">Šifrovací klíče</span><p class="text-sm text-2">{% if keys.names and keys.genetics %}Jména klientů i genetické výsledky se ukládají zašifrovaně.{% elif not keys.names %}Chybí klíč ke jménům, jména se proto neukládají.{% else %}Chybí klíč ke genetice, genetické výsledky se proto neukládají.{% endif %}</p></div>{% if keys.names and keys.genetics %}<span class="badge badge-good">nastavené</span>{% else %}<span class="badge badge-bad">chybí</span>{% endif %}</li>
+      <li><div class="min-w-0 pr-radek-text"><span class="font-medium">Jazykový model</span><p class="text-sm text-2">{% if model.blocked %}{{ model.blocked }}{% elif model.enabled and model.remote %}Píše texty zpráv. Běží mimo laboratoř ({{ model.host }}), jen pro zkušební provoz se smyšlenými daty.{% elif model.enabled %}Píše texty zpráv a běží jen tady{% if model.model %}: {{ model.model }}{% endif %}.{% else %}Texty zpráv se skládají z výsledků.{% endif %}</p></div>{% if model.blocked %}<span class="badge badge-bad">zablokovaný</span>{% elif model.enabled %}<span class="badge badge-good">zapnutý</span>{% else %}<span class="badge">vypnutý</span>{% endif %}</li>
+    </ul>
+    <details class="mt-2"><summary class="link text-sm cursor-pointer">Jak je nastavit</summary>
+      <div class="text-sm text-2 space-y-2 mt-2">
+        <p><strong>Klíče</strong> doplní <code>spustit.bat</code> sám při příštím spuštění. Jsou v souboru <code>.env</code> ve složce aplikace a bez nich jsou uložená jména nečitelná, proto je s sebou bere i každá záloha.</p>
+        <p><strong>Jazykový model</strong> se zapíná v tomtéž souboru <code>.env</code> řádky <code>LLM_ENABLED=True</code> a <code>LLM_MODEL=</code> s názvem modelu. V LM Studiu musí být model načtený a server spuštěný. Po změně aplikaci spusťte znovu.</p>
+        <p>Který model co píše, vyberete v <a class="link" href="{% url 'ai_settings' %}">Zprávy → Další nastavení → AI</a>.</p>
+      </div></details>
+  </section>
+  {% if outside %}
+  <section class="card px-5 py-4" id="z-internetu" data-vchody>
+    <h2 class="card-title">Přihlášení z internetu</h2>
+    <p class="text-sm text-2 mt-1">{% if outside.url %}Metodiku, články a geny jde upravovat i zvenku na <a class="link" href="{{ outside.url }}">{{ outside.url }}</a>.{% else %}Zvenku jde upravovat metodika, články a geny. Adresa není v nastavení serveru (OUTER_URL).{% endif %} Je k tomu potřeba kód z telefonu, nastavený ho má <strong>{{ outside.with_code }} z {{ outside.accounts }}</strong> účtů.{% if outside.inside %} Kód se chce i v laboratoři.{% endif %}</p>
+    <p class="text-xs text-muted mt-1">Kód si každý nastaví v laboratoři v Můj účet (klíč vlevo dole). Když přijde o telefon, zrušíte mu ho na jeho stránce v <a class="link" href="{% url 'colleagues' %}">Kolegové</a>.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,103 +1,68 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Přenos nastavení – FTVS{% endblock %}
+{% block title %}Přenos nastavení – Nastavení – FTVS{% endblock %}
 {% block content %}
+{% include "core/_tabs.html" with tab="dalsi" %}
+<a href="{% url 'settings_more' %}" class="text-sm link">← Další nastavení</a>
+<h1 class="text-2xl font-semibold mt-1">Přenos nastavení</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Co nastavíte v jedné instalaci, přenesete do druhé jedním souborem. Třeba ze zkušebního webu do počítače v laboratoři. Klienti a měření se nepřenáší.</p>
 <div class="max-w-4xl">
-  <a href="{% url 'workplace' %}" class="text-sm link">← Nastavení</a>
-  <h1 class="text-2xl font-semibold leading-tight">Přenos nastavení</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Co se v jedné instanci nastaví, jde přenést do druhé jedním souborem: tady ho
-    <strong>stáhnete</strong>, v druhé instanci (zkušební provoz na webu, laboratorní počítač, server) ho
-    <strong>nahrajete</strong> a před zápisem uvidíte, co se změní. Funguje oběma směry.
-    Tato instance: <strong>{{ instance }}</strong>.</p>
-
   {% if pending %}
-    <div class="card px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--accent)">
-      <span class="flex-1">{{ pending|length }} nahran{% if pending|length == 1 %}ý balíček čeká{% else %}é balíčky čekají{% endif %} na načtení.</span>
-      {% for p in pending %}<a href="{% url 'transfer_preview' p.pk %}" class="btn btn-sm">{{ p.original_name|default:"balíček" }}</a>{% endfor %}
-    </div>
+    <section class="card px-4 py-3 mb-4 flex flex-wrap items-center gap-3 border-l-4" style="border-left-color: var(--accent)">
+      <span class="flex-1">Nahraný balíček čeká, až ho potvrdíte.</span>
+      {% for p in pending %}<a href="{% url 'transfer_preview' p.pk %}" class="btn btn-sm{% if forloop.first %} btn-primary{% endif %}">{{ p.original_name|default:"balíček" }}</a>{% endfor %}
+    </section>
   {% endif %}
 
   <div class="grid sm:grid-cols-2 gap-3 mb-4">
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Stáhnout balíček</h2>
-      <p class="text-sm text-2">Soubor JSON se vším, co se tu nastavuje. Uložte ho a v druhé instanci nahrajte vpravo.</p>
-      <ul class="text-xs text-muted mt-2 grid grid-cols-2 gap-x-3">
-        {% for label, n in inventory.items %}<li>{{ label|s_poctem:n }}</li>{% endfor %}
-      </ul>
-      <form method="post" class="mt-3 flex flex-wrap gap-2">
-        {% csrf_token %}
+    <section class="card p-5" id="stahnout">
+      <h2 class="card-title">1. Stáhnout odsud</h2>
+      <p class="text-sm text-2 mt-1">Soubor se vším, co se v instalaci {{ instance }} nastavuje.</p>
+      <form method="post" class="vys-akce" style="margin-top: .75rem">{% csrf_token %}
         <input type="hidden" name="akce" value="stahnout">
         <button type="submit" class="btn btn-primary">{% icon "download" %}Stáhnout balíček</button>
-        <button type="submit" name="obsah" value="genetika" class="btn">{% icon "download" %}Jen genetika a články</button>
+        <button type="submit" name="obsah" value="genetika" class="link">Jen genetika a články</button>
       </form>
-      <p class="text-xs text-muted mt-2"><strong>Jen genetika a články:</strong> genetika, knihovna článků a dotazník ke genetice – bez testů, norem a voleb pracoviště. Hodí se, když se genetika připravuje jinde (třeba ve zkušebním provozu) než zbytek nastavení.</p>
     </section>
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Nahrát balíček</h2>
-      <p class="text-sm text-2">Balíček stažený v jiné instanci. Nejdřív se ukáže náhled: co je nové, co se změní a co je stejné. Nic se nezapíše, dokud náhled nepotvrdíte.</p>
-      <form method="post" enctype="multipart/form-data" class="mt-3 flex flex-wrap gap-2 items-center">
-        {% csrf_token %}
-        <input type="file" name="balicek" accept=".json,application/json" required class="input w-auto text-sm">
-        <button type="submit" class="btn">{% icon "upload" %}Nahrát a ukázat změny</button>
+    <section class="card p-5" id="nahrat">
+      <h2 class="card-title">2. Nahrát jinde</h2>
+      <p class="text-sm text-2 mt-1">Nejdřív uvidíte, co přesně se změní. Uloží se to, až to potvrdíte.</p>
+      <form method="post" enctype="multipart/form-data" style="margin-top: .75rem">{% csrf_token %}
+        <label class="btn" style="cursor: pointer">{% icon "upload" %}Vybrat balíček<input type="file" name="balicek" accept=".json,application/json" required class="sr-only" onchange="if (this.files.length) this.form.submit()"></label>
+        <noscript><button type="submit" class="btn">Nahrát a ukázat změny</button></noscript>
       </form>
     </section>
   </div>
 
-  {% if kopie_dostupna %}
-    <section class="card p-4 mb-4 text-sm border-l-4" style="border-left-color: var(--accent)">
-      <h2 class="card-title mb-1">Kopie celé aplikace pro lokální verzi</h2>
-      <p class="text-2">Jen ve zkušebním provozu se smyšlenými daty. Stáhne <strong>všechno</strong>, co je tady:
-        nastavení, genetiku, články, účty, připomínky, smyšlené klienty i nahrané soubory – včetně toho, co se tu
-        smazalo nebo přejmenovalo. V lokální verzi ji načte <code>nacist-z-pythonanywhere.bat</code>: nejdřív
-        lokální stav zazálohuje, pak ho kopií nahradí (lokální jazykové modely zůstanou).</p>
-      <p class="text-xs text-muted mt-1">Soubor obsahuje šifrovací klíče ke smyšleným jménům a genotypům; po načtení se sám smaže.
-        Přihlašuje se pak stejně jako tady.</p>
-      <p class="text-xs mt-1"><strong>Kopie nahradí celou lokální databázi</strong> (původní stav se předtím zazálohuje). Na počítač se skutečnými
-        měřeními ji proto nenačítejte – tam přeneste nastavení, genetiku a články tlačítkem <em>Stáhnout balíček</em> (klienti a měření zůstanou).</p>
-      <form method="post" class="mt-3">
-        {% csrf_token %}
-        <button type="submit" name="akce" value="kopie" class="btn">{% icon "download" %}Stáhnout kopii celé aplikace</button>
-      </form>
+  <details class="mb-3" id="co-se-prenasi"><summary class="link text-sm cursor-pointer">Co se přenáší a co ne</summary>
+    <section class="card p-5 mt-2 text-sm space-y-2">
+      <p><strong>Přenáší se:</strong> {% for label, n in inventory.items %}{{ label|s_poctem:n }}{% if not forloop.last %}, {% endif %}{% endfor %} a co aplikace dělá a ukazuje.</p>
+      <p><strong>Nepřenáší se:</strong> klienti, měření, zprávy, objednávky a termíny, účty kolegů a kdo za co odpovídá, PDF článků, šifrovací klíče a jazykové modely.</p>
+      <p>Balíček přidává a mění. Co jste ve zdroji smazali, tady zůstane, <strong>kromě genetiky</strong>: ta se připravuje na jednom místě a smazané interakce, zakázané věty a vlastní oblasti bez genů zmizí i tady. Náhled je ukáže předem.</p>
+      <p>Když totéž upravíte na obou místech, platí to, co se načetlo později.</p>
     </section>
+  </details>
+
+  {% if kopie_dostupna %}
+  <details class="mb-3" id="kopie-aplikace"><summary class="link text-sm cursor-pointer">Kopie celé aplikace do počítače (jen zkušební provoz)</summary>
+    <section class="card p-5 mt-2 text-sm space-y-2">
+      <p>Stáhne úplně všechno, co je tady: nastavení, účty, připomínky, smyšlené klienty i nahrané soubory. Na počítači ji načte <code>nacist-z-pythonanywhere.bat</code>.</p>
+      <p style="color: var(--warn)"><strong>Nahradí celou databázi v počítači.</strong> Tam, kde jsou skutečná měření, ji proto nenačítejte a použijte Stáhnout balíček. Původní stav se před načtením zazálohuje.</p>
+      <form method="post">{% csrf_token %}<button type="submit" name="akce" value="kopie" class="btn btn-sm">{% icon "download" %}Stáhnout kopii celé aplikace</button></form>
+    </section>
+  </details>
   {% endif %}
 
-  <section class="card p-4 mb-4 text-sm">
-    <h2 class="card-title mb-1">Co se přenáší a co ne</h2>
-    <p class="text-2"><strong>Přenáší se:</strong> sporty a týmy, testy a ukazatele s MDC, baterie testů s intervalem opakování,
-      normy, pravidla, články (bez PDF), dotazníky, přístroje a profily importu, nabídka objednávek, pokyny pro model,
-      genetika (oblasti s ukazateli, varianty, panely, karty se zdroji napojenými na články, revize, interakce; kdo kartu schválil
-      a kdo rozhodl, přijde jako jméno) volby pracoviště (zprávy připravovat samy, interní reference) a pravidla interních referencí – obecná i sportů (spočítaná pásma ne).</p>
-    <p class="text-2 mt-1"><strong>Nepřenáší se:</strong> klienti, měření, zprávy, objednávky a termíny, účty kolegů a jejich přístupy
-      (garanty oblastí přiřaďte znovu), PDF článků a nepotvrzené návrhy AI, klíče a nastavení v souboru <code>.env</code>, jazykové modely.</p>
-    <p class="text-2 mt-1">Načtení přidává a mění; co jste v druhé instanci smazali, tady zůstane – <strong>kromě genetiky</strong>.
-      Ta se připravuje na jednom místě a do ostatních instancí se zrcadlí: interakce, obecné nepřípustné výroky a vlastní oblasti
-      bez karet, které v balíčku nejsou (smazané nebo přejmenované), se smažou. Náhled je ukáže ve sloupci Smazané.</p>
-    <p class="text-2 mt-1">Záznamy se párují podle kódů; stejné položky se nepřepisují. Když se totéž upraví na obou stranách,
-      platí to, co se načetlo později. Alternativa přes GitHub pro počítače s gitem: <code>ulozit-katalog.bat</code> a <code>nacist-katalog.bat</code>.</p>
-  </section>
-
-  <section class="card min-w-0">
-    <div class="px-4 pt-4 pb-2"><h2 class="card-title">Historie přenosů</h2></div>
-    <table class="table">
-      <thead><tr><th>Kdy</th><th>Co</th><th>Odkud / soubor</th><th>Výsledek</th><th class="max-md:hidden">Kdo</th></tr></thead>
-      <tbody>
-        {% for h in history %}
-          <tr>
-            <td class="whitespace-nowrap tabular-nums">{{ h.created_at|date:"d.m.Y H:i" }}</td>
-            <td>{% if h.direction == "ven" %}<span class="badge">staženo</span>{% elif h.applied_at %}<span class="badge badge-good">načteno</span>{% elif h.error %}<span class="badge badge-bad">chyba</span>{% else %}<a href="{% url 'transfer_preview' h.pk %}" class="badge badge-accent">náhled čeká</a>{% endif %}</td>
-            <td class="text-sm break-all">{% if h.direction == "dovnitr" and h.source %}{{ h.source }}{% if h.source_created %} <span class="text-muted">({{ h.source_created|slice:":10" }})</span>{% endif %} · {% endif %}{{ h.original_name }}</td>
-            <td class="text-sm">
-              {% if h.counts.vysledek %}{% with t=h.counts.vysledek %}{% for label, e in t.items %}{% if e.nove or e.zmenene or e.smazane %}{{ label }}: {% if e.nove %}+{{ e.nove }}{% endif %}{% if e.zmenene %}{% if e.nove %} / {% endif %}~{{ e.zmenene }}{% endif %}{% if e.smazane %}{% if e.nove or e.zmenene %} / {% endif %}−{{ e.smazane }}{% endif %}{% if not forloop.last %}; {% endif %}{% endif %}{% endfor %}{% endwith %}
-              {% elif h.error %}<span class="text-muted">{{ h.error|truncatechars:90 }}</span>
-              {% elif h.direction == "ven" %}<span class="text-muted">{% for label, n in h.counts.polozky.items %}{{ label|s_poctem:n }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
-            </td>
-            <td class="text-sm max-md:hidden">{{ h.user.get_full_name|default:h.user.username|default:"—" }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="5" class="px-4 py-4 text-sm text-muted">Zatím žádný přenos.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
+  {% if history %}
+  <details class="mb-3" id="historie"{% if pending %} open{% endif %}><summary class="link text-sm cursor-pointer">Dosavadní přenosy</summary>
+    <section class="card px-5 py-1 mt-2"><ul class="pr-seznam">
+      {% for h in history %}
+      <li><div class="min-w-0 pr-radek-text"><span class="text-sm font-medium break-all">{{ h.original_name|default:"balíček" }}</span>
+        <p class="text-xs text-muted">{{ h.created_at|date:"j. n. Y H:i" }}, {{ h.user.get_full_name|default:h.user.username|default:"—" }}{% if h.direction == "dovnitr" and h.source %} · z instalace {{ h.source }}{% endif %}{% if h.error %} · {{ h.error|truncatechars:120 }}{% endif %}</p></div>
+        {% if h.direction == "ven" %}<span class="badge">stažený</span>{% elif h.applied_at %}<a href="{% url 'transfer_preview' h.pk %}" class="badge badge-good">načtený</a>{% elif h.error %}<a href="{% url 'transfer_preview' h.pk %}" class="badge badge-bad">nejde načíst</a>{% else %}<a href="{% url 'transfer_preview' h.pk %}" class="badge badge-warn">čeká na potvrzení</a>{% endif %}</li>
+      {% endfor %}
+    </ul></section>
+  </details>
+  {% endif %}
 </div>
 {% endblock %}

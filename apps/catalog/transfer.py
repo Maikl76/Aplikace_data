@@ -6,7 +6,7 @@ Všechno, co se v aplikaci nastavuje – katalog testů a ukazatelů s MDC,
 normy, pravidla, články, genetika, dotazníky, baterie, sporty a týmy,
 nabídka objednávek, nastavení pracoviště – žije v databázi, a databáze se
 mezi instancemi nepřenáší. Tady se převádí na jeden soubor (balíček)
-a zpět: v aplikaci Nastavení → Přenos nastavení (stáhnout / nahrát
+a zpět: v aplikaci Nastavení → Další nastavení → Přenos nastavení (stáhnout / nahrát
 s náhledem), nebo příkazy export_katalog / import_katalog přes git.
 
 Klienti, měření, zprávy, objednávky, účty ani klíče do balíčku nepatří.
@@ -25,6 +25,7 @@ knihovnu článků a dotazník ke genetice – bez zkušebních úprav zbytku ka
 import socket
 
 from django.conf import settings
+from django.core.exceptions import FieldDoesNotExist
 from django.db import transaction
 from django.utils import timezone
 
@@ -371,10 +372,13 @@ def empty_counts() -> dict:
 
 
 class _Importer:
-    def __init__(self, default_org: Organization | None):
+    def __init__(self, default_org: Organization | None, changes: dict | None = None):
         self.default_org = default_org
         self.counts: dict[str, dict[str, int]] = {}
         self.last = ""          # jak dopadl poslední upsert: nove / zmenene / beze_zmeny
+        self.last_object = None
+        # co přesně se změnilo, pro náhled: {část: [[nove/zmenene/smazane, název, [pole]]]}
+        self.changes = changes if changes is not None else {}
 
     def org(self, short_name):
         if short_name is None:
@@ -404,15 +408,21 @@ class _Importer:
     def upsert(self, label, model, lookup, values):
         """Založí, nebo upraví záznam; stejný záznam nechá být (a nepřepíše mu čas změny)."""
         existing = model.objects.filter(**lookup).first()
-        if existing is not None and all(_same(getattr(existing, k), v)
-                                        for k, v in values.items()):
-            self.last = "beze_zmeny"
+        different = ([] if existing is None else
+                     [k for k, v in values.items() if not _same(getattr(existing, k), v)])
+        if existing is not None and not different:
+            self.last, self.last_object = "beze_zmeny", existing
             self.count(label, self.last)
             return existing
         obj, created = model.objects.update_or_create(**lookup, defaults=values)
-        self.last = "nove" if created else "zmenene"
+        self.last, self.last_object = "nove" if created else "zmenene", obj
         self.count(label, self.last)
+        self.note(label, self.last, obj, [_field_label(model, k) for k in different])
         return obj
+
+    def note(self, label, kind, obj, fields=()):
+        """Název změněné položky do náhledu."""
+        self.changes.setdefault(label, []).append([kind, str(obj)[:120], list(fields)])
 
     def changed_relations(self, label):
         """Záznam sám je stejný, ale změnily se jeho vazby nebo části – v náhledu je to změna."""
@@ -421,9 +431,11 @@ class _Importer:
             entry["beze_zmeny"] -= 1
             entry["zmenene"] += 1
             self.last = "zmenene"
+            self.note(label, self.last, self.last_object)
 
-    def deleted(self, label):
+    def deleted(self, label, obj=""):
         self.count(label, "smazane")
+        self.note(label, "smazane", obj)
 
     def metric(self, code, org):
         metric = (MetricDef.objects.filter(code=code, organization=org).first()
@@ -431,6 +443,14 @@ class _Importer:
         if metric is None:
             raise ImportError_(f"Metrika „{code}“ v souboru chybí.")
         return metric
+
+
+def _field_label(model, name: str) -> str:
+    """Pole tak, jak se jmenuje v aplikaci („minimální detekovatelná změna“)."""
+    try:
+        return str(model._meta.get_field(name).verbose_name)
+    except FieldDoesNotExist:
+        return name
 
 
 def _set_related(manager, objects) -> bool:
@@ -694,11 +714,13 @@ def _import_justifications(data: dict, imp) -> None:
 
 
 @transaction.atomic
-def import_catalog(data: dict, *, default_org: Organization | None = None) -> dict:
+def import_catalog(data: dict, *, default_org: Organization | None = None,
+                   changes: dict | None = None) -> dict:
+    """Načte balíček; ``changes`` = kam zapsat, co přesně se změnilo (náhled)."""
     if data.get("format") != FORMAT_VERSION:
         raise ImportError_(f"Neznámý formát souboru ({data.get('format')!r}).")
 
-    imp = _Importer(default_org)
+    imp = _Importer(default_org, changes)
 
     # Nastavení pracoviště: jen volby, ne název ani stav údržby. Pracoviště
     # se nezakládá – neznámá zkratka se převede na zadané (výchozí).
@@ -921,10 +943,11 @@ def import_catalog(data: dict, *, default_org: Organization | None = None) -> di
     return imp.counts
 
 
-def preview_catalog(data: dict, *, default_org: Organization | None = None) -> dict:
+def preview_catalog(data: dict, *, default_org: Organization | None = None,
+                    changes: dict | None = None) -> dict:
     """Co by import udělal: proběhne celý a vrátí se zpět, databáze zůstane, jak byla."""
     with transaction.atomic():
-        counts = import_catalog(data, default_org=default_org)
+        counts = import_catalog(data, default_org=default_org, changes=changes)
         transaction.set_rollback(True)
     return counts
 

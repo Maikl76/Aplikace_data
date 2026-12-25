@@ -95,13 +95,25 @@ def test_smazani_sportu_s_bateriemi_tymy_normami_a_pravidly(lab):
     for line in ("baterie testů: Hokej – dorost", "týmy: Junioři",
                  "normy jen pro tento sport: 1", "pravidla jen pro tento sport: 1",
                  "sport z populace studie u článků: 1",
-                 "sport z rozsahu dat účtů: Eva Malá, druhy",
+                 "sport z výběru klientů u účtů: Eva Malá, druhy",
                  "odkaz na baterii u testovacích dnů jiných klientů, které podle ní vznikly: 1"):
         assert line in page, line
-    assert "Eva Malá má v rozsahu dat jen tento sport" in page     # neviděla by nikoho
+    assert "Eva Malá má vybrané jen klienty tohoto sportu" in page     # neviděla by nikoho
 
-    response = client.post(f"/sporty/{hokej.pk}/smazat/")
-    assert response.status_code == 302
+    # tým smazaného sportu ve výběru klientů: jen on = nevidí nikoho, ne všechny
+    jen_tym = User.objects.create(username="jen.tym", organization=org, role=Role.LAB)
+    access.grant(jen_tym, all_sports=False, configured=True).teams.set(
+        Team.objects.filter(name="Junioři"))
+    access.grant(metodik, configured=True)
+    access.grant(druhy, configured=True)
+    response = client.post(f"/sporty/{hokej.pk}/smazat/", follow=True)
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Eva Malá teď nevidí žádného klienta" in page and "jen.tym teď nevidí" in page
+    assert "druhy teď nevidí" not in page
+    waiting = access.unconfigured(org)                                # čeká na správce
+    assert jen_tym in waiting and metodik in waiting and druhy not in waiting
+    assert not Subject.objects.for_user(User.objects.get(pk=jen_tym.pk)).exists()
     assert not Sport.objects.filter(pk=hokej.pk).exists()
     assert not TestBattery.objects.filter(pk=battery.pk).exists()
     assert not Team.objects.filter(name="Junioři").exists()

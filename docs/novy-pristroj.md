@@ -64,7 +64,7 @@ testu jdou načíst jedním klikem.
 
 ## Kdo přístroje nastavuje
 
-**Správce**, nebo **metodik s nastavením testů** (Kolegové → Přístup → *Testy, ukazatele, MDC,
+**Správce**, nebo **metodik s nastavením testů** (Nastavení → Kolegové → *Testy, ukazatele, MDC,
 popisy, přístroje*), metodik jen u testů svých produktů – uložení přístroje test mění. Metodik to
 smí i bez oprávnění k měření, stránku Import k tomu nepotřebuje.
 

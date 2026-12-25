@@ -105,10 +105,11 @@ def test_sebe_superuzivatele_ani_bez_prav_smazat_nejde(lab):  # noqa: F811
                                is_superuser=True)
     _smazat(admin, root)
     assert not User.objects.get(pk=root.pk).is_deleted
-    # tlačítko Smazat u vlastního účtu ani u superuživatele není
-    page = _client(admin).get(reverse("colleagues")).content.decode()
-    assert page.count('value="smazat"') == 0
+    # tlačítko Smazat u vlastního účtu ani u superuživatele není, u ostatních ano
     laborant = _user(lab["org"], Role.LAB, "laborant")
+    for person, offered in ((admin, False), (root, False), (laborant, True)):
+        page = _client(admin).get(reverse("colleague", args=[person.pk])).content.decode()
+        assert ('value="smazat"' in page) is offered, person
     obet = _user(lab["org"], Role.LAB, "obet")
     assert _smazat(laborant, obet).status_code == 403
     assert not User.objects.get(pk=obet.pk).is_deleted

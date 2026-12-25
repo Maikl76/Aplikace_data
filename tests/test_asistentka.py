@@ -23,7 +23,7 @@ from django.utils import timezone
 
 from apps.assistant import answer, knowledge, targets, todo, tours
 from apps.assistant.models import AssistantQuestion
-from apps.core import access
+from apps.core import access, attention
 from apps.core.middleware import section_rule
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
@@ -79,7 +79,8 @@ def test_kazdy_krok_ma_vetu_proc(org):
     for user in (admin, metodik):
         for section in todo.sections_for(user):
             for step in section.steps(user):
-                assert todo.why(section.key, step["title"]), (section.key, step["title"])
+                assert step.get("why") or todo.why(section.key, step["title"]), (
+                    section.key, step["title"])
                 seen += 1
     assert seen > 15
 
@@ -88,13 +89,14 @@ def test_co_ted_podle_role(org):
     admin, _ = _user(org, Role.ADMIN, "spravce")
     data = todo.overview(admin)
     groups = {g["key"]: g for g in data["groups"]}
-    assert "pracoviste" in groups and not {"metodika", "testy", "sporty"} & set(groups)
-    items = groups["pracoviste"]["required"]
-    assert items and all(i["why"] and i["url"] for i in items)
-    # metodika je u správce jeden krok Produkty; genetiku má ve vlastní části – ne dvakrát
-    shown = {i["title"] for i in items + groups["pracoviste"]["optional"]}
-    assert {"Kolegové", "Produkty"} <= shown and "Genetika" not in shown
-    assert set(groups) <= {"dnes", "pracoviste", "genetika"} and "genetika" in groups
+    # správce: totéž, co mu ukáže Přehled, a metodika, dokud ji nikdo jiný nemá na starosti
+    items = groups["spravce"]["required"]
+    assert items and all(i["why"] and i["url"] and not i["blocked"] for i in items)
+    assert [i["title"] for i in items] == [
+        i.title for i in attention.items(admin) if i.key != "produkty"]
+    assert "Zatím jste tu jen vy" in {i["title"] for i in items}
+    assert [i["title"] for i in groups["metodika"]["required"]] == ["Produkty"]
+    assert set(groups) <= {"dnes", "spravce", "metodika", "genetika"} and "genetika" in groups
     assert data["pending"] == sum(len(g["required"]) for g in data["groups"])
     assert not data["read_only"]
 
@@ -104,8 +106,8 @@ def test_co_ted_podle_role(org):
 
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
     met = {g["key"]: g for g in todo.overview(metodik)["groups"]}
-    # metodik: jeden další krok u svých produktů a články; stav pracoviště je pro správce
-    assert "metodika" in met and "pracoviste" not in met
+    # metodik: jeden další krok u svých produktů a články; co čeká na správce, nevidí
+    assert "metodika" in met and "spravce" not in met
     assert [i["title"] for i in met["metodika"]["required"]] == ["Produkty"]
     assert met["metodika"]["required"][0]["url"].startswith("/sporty/produkty/")
 
@@ -162,12 +164,12 @@ def test_asistentka_jen_pro_laborator(org):
 
 def test_stranka_ma_tlacitko_a_kroky_pro_asistentku(org):
     _, client = _user(org, Role.ADMIN, "spravce")
-    page = client.get(reverse("workplace")).content.decode()
+    page = client.get(reverse("booking_offers")).content.decode()
     assert 'data-asist-otevrit' in page and "js/asistentka.js" in page
     assert "Program, ne člověk" in page
     # kroky stránky čte asistentka přímo ze stránky – nikam se neposílají
     assert 'data-asist-postup="' in page and "data-asist-krok" in page
-    assert 'data-hotovo="0"' in page and 'data-nazev="Kolegové"' in page
+    assert 'data-hotovo="0"' in page and 'data-nazev="Nabídka a ceny"' in page
 
 
 def test_panel_vyzkumnika_nic_nenastavuje(org):
@@ -313,7 +315,7 @@ def test_formular_dne_umi_sportovce_ktery_v_aplikaci_neni(org, den):  # noqa: F8
     assert link not in bez_jmen.get(reverse("session_create")).content.decode()
     Subject.objects.update(is_active=False)
     page = other.get(reverse("session_create")).content.decode()
-    assert "zatím není žádný klient" in page and "Kolegové → Přístup" in page and link not in page
+    assert "zatím není žádný klient" in page and "Nastavení → Kolegové" in page and link not in page
     assert "Založit prvního klienta" in client.get(reverse("session_create")).content.decode()
 
 
@@ -683,9 +685,9 @@ def test_odpoved_modelu_projde_kontrolou(org):
 
     html = answer.render("<b>x</b> [[cil:kolegove]] platí [1].\nDruhý řádek.", allowed)
     assert "&lt;b&gt;x&lt;/b&gt;" in html and "<br>" in html
-    assert f'href="{reverse("colleagues")}"' in html and 'data-asist-ukaz="#novy-ucet"' in html
+    assert f'href="{reverse("colleagues")}"' in html and 'data-asist-ukaz="#novy-kolega"' in html
     assert '<sup class="asist-zdroj">[1]</sup>' in html
-    assert answer.plain("Otevřete [[cil:kolegove]].") == "Otevřete „Kolegové a přístupy“."
+    assert answer.plain("Otevřete [[cil:kolegove]].") == "Otevřete „Kolegové“."
 
 
 def test_cile_jen_kam_ucet_smi(org):
@@ -717,8 +719,8 @@ def test_dotaz_bez_modelu_ukaze_pasaze(org):
     assert q.answer == "" and q.model == ""
     assert q.sources and q.sources[0]["dokument"] == "O aplikaci"
     assert "Jazykový model tu teď neběží" in text and "Co k tomu říká nápověda" in text
-    assert "Nový účet kolegy" in text                                    # text pasáže
-    assert f'href="{reverse("colleagues")}"' in text and 'data-asist-ukaz="#novy-ucet"' in text
+    assert "Založit účet" in text                                        # text pasáže
+    assert f'href="{reverse("colleagues")}"' in text and 'data-asist-ukaz="#novy-kolega"' in text
     assert "hx-trigger" not in text                                      # není na co čekat
     assert "Pomohlo?" in text
     # panel dotaz po znovuotevření ukáže (pamatuje si ho relace prohlížeče)
@@ -759,7 +761,7 @@ def test_vyzkumnik_se_smi_ptat_i_kdyz_jinak_jen_cte(org):
     q = AssistantQuestion.objects.get()
     assert client.post(reverse("assistant_rate", args=[q.token]), {"pomohlo": "1"}).status_code == 200
     # jinam výzkumník dál nezapíše
-    assert client.post(reverse("remark_new"), {"text": "x"}).status_code == 403
+    assert client.post(reverse("subject_new"), {"first_name": "x"}).status_code == 403
 
 
 # --- dotaz: s modelem ------------------------------------------------------------------
@@ -770,8 +772,13 @@ def test_dotaz_s_modelem(org, model):  # noqa: F811
     identity = SubjectIdentity(subject=subject)
     identity.set_names("Bohumila", "Tajnostkářová")
     identity.save()
-    model.reply = ("Účet kolegovi založíte na stránce [[cil:kolegove]] tlačítkem Nový účet "
-                   "kolegy [1]. Podrobnosti jsou na https://zly.example/navod a v "
+    # kolega bez určeného přístupu a s heslem z instalace: správce ho vidí jménem, model ne
+    User.objects.create(username="stara.laborantka", organization=org, role=Role.LAB,
+                        first_name="Kunhuta", last_name="Zapomenutá")
+    org.maintenance_log = {"hesla_z_instalace": {"stara.laborantka": ["", True]}}
+    org.save()
+    model.reply = ("Účet kolegovi založíte na stránce [[cil:kolegove]] tlačítkem Nový "
+                   "kolega [1]. Podrobnosti jsou na https://zly.example/navod a v "
                    "[[cil:vymysleno]] [9].")
     page = _ask(client)
     text = page.content.decode()
@@ -789,12 +796,13 @@ def test_dotaz_s_modelem(org, model):  # noqa: F811
     body = model.requests[-1]["body"]
     assert "max_tokens" not in body
     prompt = "\n".join(m["content"] for m in body["messages"])
-    assert OTAZKA in prompt and "Nový účet kolegy" in prompt
+    assert OTAZKA in prompt and "Založit účet" in prompt
     assert "role Správce" in prompt and "/nastaveni/" in prompt
-    assert "Nastavení pracoviště: Kolegové" in prompt                 # název nehotového kroku
-    assert "- kolegove – Kolegové a přístupy" in prompt
+    assert "Metodika testování: Produkty" in prompt                   # název nehotového kroku
+    assert "- kolegove – Kolegové" in prompt
+    assert "Čeká na správce: Kolega bez určeného přístupu" in prompt
     for secret in ("spravce", "Xaverie", "Nepovědělová", "FTVS-0042", "Bohumila",
-                   "Tajnostkářová", "FTVS\n"):
+                   "Tajnostkářová", "FTVS\n", "Kunhuta", "Zapomenutá", "stara.laborantka"):
         assert secret not in prompt, secret
     assert "Jsi program, ne člověk" in body["messages"][0]["content"]
 
@@ -819,7 +827,7 @@ def test_kdyz_model_selze_zustanou_pasaze(org, model):  # noqa: F811
     assert q.status == AssistantQuestion.Status.FAILED and q.answer == ""
     assert q.note.startswith("Model odpověď nedal")
     assert "Model odpověď nedal" in text and "Co k tomu říká nápověda" in text
-    assert "Nový účet kolegy" in text and "hx-trigger" not in text
+    assert "Založit účet" in text and "hx-trigger" not in text
 
 
 def test_odpoved_jen_z_obecnych_reci_bez_cilu(org, model):  # noqa: F811
@@ -1017,7 +1025,7 @@ def test_hodnoceni_a_prehled_dotazu(org):
     assert section_rule(url, "GET") == "manage"                       # hlídá to i middleware
     page = client.get(url)
     text = page.content.decode()
-    assert page.status_code == 200 and "bez jména účtu" in text
+    assert page.status_code == 200 and "Ukládají se bez jména" in text
     assert OTAZKA in text and "počasí" in text and "Cizí dotaz" not in text
     assert "všechny (2)" in text and "bez odpovědi (1)" in text and "nepomohlo (1)" in text
     assert "laborant" not in text.replace("Laborant", "")             # žádné jméno účtu

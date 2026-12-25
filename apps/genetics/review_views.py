@@ -56,7 +56,7 @@ def overview(request):
     user = request.user
     if not services.may_manage_cards(user):
         return _denied(request, "Revizi genových karet dělá správce, garant oblasti nebo metodik "
-                                "určený pro oblast (Kolegové → Přístup).")
+                                "určený pro oblast (Nastavení → Kolegové).")
     cards = list(_catalog(GeneCard, user).filter(status__in=GeneCard.EDITABLE,
                                                  variant__domain__in=services.card_domains(user))
                  .select_related("variant", "variant__domain")

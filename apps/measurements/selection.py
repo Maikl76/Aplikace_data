@@ -80,12 +80,12 @@ def product_protocols(kinds, organization) -> list:
     return out
 
 
-def last_products(subject, *, before=None) -> list:
-    """Produkty posledního testovacího dne klienta (předvyplní se „jako minule“)."""
+def last_products(subject, *, before=None, last=None) -> list:
+    """Produkty k předvyplnění: jako minule, u nového klienta ty, na které přišel (karta)."""
     if subject is None:
         return []
-    last = planning.last_session(subject, before=before)
-    return list(last.products.all()) if last is not None else []
+    last = last or planning.last_session(subject, before=before)
+    return list((last or subject).products.all())
 
 
 def session_order(session) -> dict:
@@ -96,17 +96,21 @@ def session_order(session) -> dict:
 
 # --- Týmové testování: skupina klientů --------------------------------------------------
 #
-# Skupina je sport nebo zaměření (všichni aktivní klienti), jeho kategorie, nebo tým –
-# v rozsahu účtu. Hodnota ve formuláři: „sport-<id>“, „kat-<id>-<kategorie>“, „tym-<id>“.
+# Skupina je sport nebo zaměření (všichni aktivní klienti), jeho kategorie, tým, nebo klienti
+# produktu (i bez sportu) – v rozsahu účtu. Hodnota ve formuláři: „sport-<id>“,
+# „kat-<id>-<kategorie>“, „tym-<id>“, „produkt-<id>“.
 
 def groups(user) -> list[dict]:
-    """Skupiny k výběru po sportech: celý sport, jeho kategorie a týmy (s počtem klientů)."""
+    """
+    Skupiny k výběru (s počtem klientů): po sportech celý sport, jeho kategorie a týmy, nakonec
+    klienti jednotlivých produktů.
+    """
     from collections import Counter
 
     from apps.subjects.models import Subject
 
-    subjects = list(Subject.objects.for_user(user).filter(is_active=True)
-                    .exclude(sport=None).select_related("sport", "team"))
+    everyone = Subject.objects.for_user(user).filter(is_active=True)
+    subjects = list(everyone.exclude(sport=None).select_related("sport", "team"))
     by_sport = Counter(s.sport_id for s in subjects)
     by_category = Counter((s.sport_id, s.category) for s in subjects if s.category)
     by_team = Counter(s.team_id for s in subjects if s.team_id)
@@ -125,7 +129,13 @@ def groups(user) -> list[dict]:
                      "count": by_team[team.pk]}
                     for team in sorted(teams.values(), key=lambda t: t.name.lower())
                     if team.sport_id == sport.pk]
-        out.append({"sport": sport, "options": options})
+        out.append({"sport": sport, "title": sport.name, "options": options})
+    through = Subject.products.through.objects.filter(subject__in=everyone)
+    by_product = Counter(through.values_list("testkind_id", flat=True))
+    if options := [{"value": f"produkt-{kind.pk}", "label": f"{kind.name} – klienti produktu",
+                    "count": by_product[kind.pk], "kind": kind}
+                   for kind in _active_kinds() if by_product[kind.pk]]:
+        out.append({"sport": None, "title": "Produkty", "options": options})
     return out
 
 
@@ -137,8 +147,16 @@ def group_value(battery) -> str:
             else f"sport-{battery.sport_id}")
 
 
+def group_product(user, value: str):
+    """Produkt skupiny „klienti produktu“ (předvybere se k měření); jinak None."""
+    return next((option["kind"] for group in groups(user) for option in group["options"]
+                 if option["value"] == value and "kind" in option), None)
+
+
 def group_subjects(user, value: str) -> tuple[list, str, object]:
-    """(klienti skupiny podle kódu, popisek, sport skupiny); neznámá skupina = nikdo."""
+    """
+    (klienti skupiny podle kódu, popisek, sport skupiny – u produktu None); neznámá = nikdo.
+    """
     from apps.subjects.models import Subject
 
     kind, _, rest = (value or "").partition("-")
@@ -152,6 +170,8 @@ def group_subjects(user, value: str) -> tuple[list, str, object]:
             elif kind == "kat":
                 found = subjects.filter(sport=group["sport"],
                                         category__iexact=rest.partition("-")[2])
+            elif kind == "produkt":
+                found = subjects.filter(products=int(rest))
             else:
                 found = subjects.filter(team_id=int(rest))
             return list(found.order_by("code")), option["label"], group["sport"]

@@ -3,17 +3,19 @@ Denní údržba pracoviště.
 
 Jednou denně: záloha (jen SQLite – laboratorní počítač, PythonAnywhere;
 PostgreSQL na serveru v laboratoři zálohuje hlídač serveru a tady se jen
-hlídá, že záloha je čerstvá; linuxový server zálohuje deploy/backup.sh),
-úklid starých nedokončených importů,
-připomínky dalšího měření a v nastavený den v týdnu e-mail správci se
-stavem pracoviště (zálohy, místo na disku, co čeká, chyby, model).
+hlídá, že záloha je čerstvá; linuxový server zálohuje deploy/backup.sh)
+a její kopie na druhé místo (apps/core/backup_copy.py), úklid starých
+nedokončených importů, připomínky dalšího měření a v nastavený den v týdnu
+e-mail správci se stavem pracoviště (zálohy, místo na disku, co čeká, chyby,
+model).
 
 Spouští ji příkaz ``udrzba`` – na laboratorním počítači ho otevírá
 spustit.bat ve vlastním okně a běží dokola, na serveru je to plánovaná
 úloha s ``--jednou``. Když příkaz neběží, údržbu jako pojistku spustí
 první otevření Přehledu v daný den (MAINTENANCE_IN_WEB). Co a kdy
-proběhlo, je u pracoviště (maintenance_at, maintenance_log) a vidí to
-Nastavení → Provoz a zálohy i krok ve Stavu pracoviště.
+proběhlo, je u pracoviště (maintenance_at, maintenance_log) a ukazuje to
+Nastavení → Další nastavení → Zálohy a provoz. Co nesedí (``status``,
+klíč problems), řekne správci Přehled (apps/core/attention.py).
 
 E-mail správci nikdy nenese jména ani výsledky klientů – jen počty.
 """
@@ -31,7 +33,7 @@ from django.utils import timezone
 
 from apps.reports.narrative import plural
 
-from . import backup
+from . import backup, backup_copy, colleagues
 from .models import Role, User
 
 logger = logging.getLogger(__name__)
@@ -66,8 +68,12 @@ def weekly_due(organization, today=None) -> bool:
             and (last is None or (today - last).days >= 6))
 
 
-def daily(organization, *, booking_url: str = "", force: bool = False, today=None) -> Outcome | None:
-    """Denní údržba pracoviště; None, když dnes už proběhla (a není ``force``)."""
+def daily(organization, *, booking_url: str = "", force: bool = False, today=None,
+          in_web: bool = False) -> Outcome | None:
+    """
+    Denní údržba pracoviště; None, když dnes už proběhla (a není ``force``). ``in_web`` = spustilo
+    ji otevření Přehledu, kopie na druhý disk proto běží na pozadí.
+    """
     from apps.ingest import services as ingest
     from apps.measurements import unusual
     from apps.subjects import retest
@@ -83,17 +89,24 @@ def daily(organization, *, booking_url: str = "", force: bool = False, today=Non
         # ukázka běží na účtu s kvótou: při nedostatku místa ustoupí nejstarší zálohy; na
         # počítači s opravdovými daty o nich rozhoduje člověk (stav to napíše)
         result = backup.backup_sqlite(root=daily_backup_dir(), keep=settings.BACKUP_KEEP_DAILY,
-                                      label="denni", free_space=settings.DEMO_MODE)
+                                      label="denni", free_space=settings.DEMO_MODE,
+                                      by_day=True)
         out.log["zaloha"] = {"ok": True, "cesta": str(result.path), "mb": round(result.size_mb, 1),
                              "soubory": result.files, "env": result.has_env}
         organization.backup_at = now
         organization.backup_note = result.text
     except backup.BackupError as exc:
-        applies = connection.vendor == "sqlite"
+        applies = _sqlite()
         out.log["zaloha"] = {"ok": not applies, "chyba": str(exc)}
         organization.backup_note = str(exc)
         if applies:
             logger.error("Denní záloha selhala: %s", exc)
+
+    # kopie zálohy na jiný disk, když ho správce vybral
+    if in_web:
+        backup_copy.run_later(organization)
+    elif (copied := backup_copy.run(organization)) is not None:
+        out.log["kopie"] = copied
 
     # 2. staré nedokončené importy
     try:
@@ -108,6 +121,10 @@ def daily(organization, *, booking_url: str = "", force: bool = False, today=Non
     except Exception:
         logger.exception("Kontrola neobvyklých čísel selhala")
         out.log["neobvykla_cisla"] = None
+
+    # účty, které mají pořád heslo z instalace (řekne to správci Přehled)
+    out.log["hesla_z_instalace"] = colleagues.install_passwords(
+        organization, (organization.maintenance_log or {}).get("hesla_z_instalace"))
 
     # 4. připomínky dalšího měření (jednou denně; bez pošty jen poznámka)
     out.reminders = retest.daily_check(organization, booking_url=booking_url)
@@ -141,7 +158,7 @@ def ensure_today(organization, *, booking_url: str = "") -> Outcome | None:
         reminders = retest.daily_check(organization, booking_url=booking_url)
         return Outcome(reminders=reminders) if reminders is not None else None
     try:
-        return daily(organization, booking_url=booking_url)
+        return daily(organization, booking_url=booking_url, in_web=True)
     except Exception:   # Přehled se musí otevřít, i když údržba spadne
         logger.exception("Denní údržba z Přehledu selhala")
         return None
@@ -163,7 +180,7 @@ def admins(organization) -> list[str]:
 
 
 def status(organization, *, today=None) -> dict:
-    """Čísla pro stránku Provoz a zálohy i pro týdenní e-mail; bez jmen."""
+    """Čísla pro stránku Zálohy a provoz i pro týdenní e-mail; bez jmen."""
     from apps.ingest import watch
     from apps.ingest.models import ImportBatch, WatchedFile
     from apps.measurements.models import TestSession
@@ -178,31 +195,43 @@ def status(organization, *, today=None) -> dict:
     since = today - timedelta(days=7)
     since_dt = timezone.now() - timedelta(days=7)
     org = organization
-    warnings = []
+    problems = []
+
+    def problem(key: str, title: str, text: str = "") -> None:
+        problems.append({"key": key, "title": title, "text": text})
 
     sqlite = _sqlite()
     backup_age = ((today - timezone.localtime(org.backup_at).date()).days
                   if org.backup_at else None)
     backup_ok = (not sqlite) or (backup_age is not None and backup_age <= BACKUP_MAX_AGE_DAYS)
-    if sqlite and backup_age is None:
-        warnings.append("Denní záloha ještě neproběhla.")
-    elif sqlite and not backup_ok:
-        warnings.append(f"Poslední záloha je stará {backup_age} dní.")
+    last = (org.maintenance_log or {}).get("zaloha", {})
+    # ruční záloha po té nepovedené denní chybu napravila
+    backup_failed = (last.get("ok") is False
+                     and not (org.backup_at and org.maintenance_at
+                              and org.backup_at > org.maintenance_at))
+    daily_text = "Zálohovat se má každý den samo."
+    if backup_failed:
+        problem("zaloha", "Poslední záloha se nepovedla", _sentence(last.get("chyba", "")))
+    elif sqlite and backup_age is None:
+        problem("zaloha", "Záloha ještě neproběhla", daily_text)
+    elif not backup_ok:
+        problem("zaloha", f"Poslední záloha je stará {days_text(backup_age)}", daily_text)
     server = None if sqlite else server_backups()
     if server is not None:                 # server v laboratoři: zálohuje hlídač serveru
         age = (today - timezone.localtime(server["at"]).date()).days if server["at"] else None
         backup_ok = age is not None and age <= BACKUP_MAX_AGE_DAYS
         server.update(age_days=age, age_text=age_text(age), ok=backup_ok)
-        if age is None:
-            warnings.append("Denní záloha databáze ještě neproběhla – dělá ji hlídač serveru, "
-                            "důvod je v souboru protokoly/hlidac.log ve složce serveru.")
-        elif not backup_ok:
-            warnings.append(f"Poslední záloha databáze je stará {age} dní – důvod je v souboru "
-                            "protokoly/hlidac.log ve složce serveru.")
-    backup_failed = (org.maintenance_log or {}).get("zaloha", {}).get("ok") is False
-    if backup_failed:
-        warnings.append("Poslední záloha selhala: "
-                        f"{(org.maintenance_log or {})['zaloha'].get('chyba', '')}")
+        if not backup_ok:
+            problem("zaloha", "Záloha databáze ještě neproběhla" if age is None else
+                    f"Poslední záloha databáze je stará {days_text(age)}",
+                    "Dělá ji hlídač serveru, důvod je v souboru protokoly/hlidac.log ve složce "
+                    "serveru.")
+    copy = backup_copy.state(org, today=today)
+    if copy["available"] and copy["old"]:
+        problem("kopie", "Kopie zálohy na jiném místě se ještě nepovedla"
+                if copy["age_days"] is None else
+                f"Kopie zálohy na jiném místě je stará {days_text(copy['age_days'])}",
+                copy["problem"] or "Připojte disk, na který se kopíruje.")
 
     try:
         usage = shutil.disk_usage(settings.BASE_DIR)
@@ -211,14 +240,16 @@ def status(organization, *, today=None) -> dict:
     except OSError:
         disk = {"free_gb": None, "total_gb": None, "pct_free": None}
     if disk["free_gb"] is not None and disk["free_gb"] < DISK_MIN_FREE_GB:
-        warnings.append(f"Na disku zbývá jen {disk['free_gb']:.1f} GB.")
+        problem("disk", f"Na disku zbývá jen {_cz(disk['free_gb'])} GB",
+                "Místo berou hlavně zálohy a nahrané soubory.")
 
     maintenance_age = ((today - timezone.localtime(org.maintenance_at).date()).days
                        if org.maintenance_at else None)
-    if maintenance_age is None:
-        warnings.append("Denní údržba ještě neběžela.")
-    elif maintenance_age > BACKUP_MAX_AGE_DAYS:
-        warnings.append(f"Denní údržba naposledy před {maintenance_age} dny.")
+    if maintenance_age is None or maintenance_age > BACKUP_MAX_AGE_DAYS:
+        problem("udrzba", "Denní údržba ještě neběžela" if maintenance_age is None else
+                f"Denní údržba neběžela {days_text(maintenance_age)}",
+                "Zálohuje, uklízí a posílá připomínky měření. Na počítači v laboratoři ji pouští "
+                "spustit.bat.")
 
     sessions = TestSession.objects.filter(organization=org, date__gt=since, date__lte=today)
     week = {
@@ -258,7 +289,8 @@ def status(organization, *, today=None) -> dict:
                   else "vypnutý – texty zpráv se skládají z výsledků")
     folder = {"configured": bool(settings.IMPORT_WATCH_DIR), "running": watch.is_running(org)}
     if folder["configured"] and not folder["running"]:
-        warnings.append("Sledovaná složka je nastavená, ale hlídač neběží.")
+        problem("slozka", "Sledovaná složka se nehlídá",
+                "Soubory z přístroje se z ní teď nenačítají. Hlídání zapne spustit.bat.")
 
     week_text = (f"{week['sessions']} {plural(week['sessions'], 'testovací den', 'testovací dny', 'testovacích dnů')} "
                  f"({week['measured']} s hodnotami), "
@@ -284,8 +316,16 @@ def status(organization, *, today=None) -> dict:
         "model": model_text, "mail": bool(settings.EMAIL_HOST), "folder": folder,
         "status_mail": {"weekday": WEEKDAYS[settings.STATUS_MAIL_WEEKDAY % 7],
                         "last": org.status_mailed_on, "recipients": admins(org)},
-        "warnings": warnings,
+        "copy": {**copy, "age_text": age_text(copy["age_days"])},
+        "problems": problems,
+        "warnings": [f"{p['title']}. {p['text']}".strip() for p in problems],
     }
+
+
+def _sentence(text: str) -> str:
+    """Hlášení programu jako věta s tečkou."""
+    text = (text or "").strip()
+    return text if not text or text[-1] in ".!?" else text + "."
 
 
 def _sqlite() -> bool:
@@ -309,6 +349,11 @@ def server_backups() -> dict | None:
     except OSError:
         files, at = [], None
     return {"dir": str(folder), "count": len(files), "at": at}
+
+
+def days_text(n: int) -> str:
+    """„1 den“, „3 dny“, „5 dní“"""
+    return f"{n} {plural(n, 'den', 'dny', 'dní')}"
 
 
 def age_text(days) -> str:
@@ -345,6 +390,8 @@ def status_message(organization, info: dict, *, base_url: str = "") -> tuple[str
                      f"denních záloh ve složce: {b['server']['count']}.")
     else:
         lines.append("Záloha: databáze běží na serveru, zálohuje ji deploy/backup.sh.")
+    if info["copy"]["dir"]:
+        lines.append(f"Kopie zálohy na jiném místě: naposledy {_when(info['copy']['at'])}.")
     if d["free_gb"] is not None:
         lines.append(f"Místo na disku: {_cz(d['free_gb'])} GB volných z {_cz(d['total_gb'], 0)} GB "
                      f"({_cz(d['pct_free'], 0)} %).")
@@ -360,7 +407,7 @@ def status_message(organization, info: dict, *, base_url: str = "") -> tuple[str
         lines += ["", "Upozornění:"] + [f"- {text}" for text in info["warnings"]]
     base = (base_url or settings.PUBLIC_BASE_URL or "").rstrip("/")
     lines += ["", "Podrobnosti: " + (base + reverse("operations") if base
-                                     else "Nastavení → Provoz a zálohy v aplikaci")]
+                                     else "Nastavení → Další nastavení → Zálohy a provoz")]
     lines.append("Tento e-mail neobsahuje jména ani výsledky klientů.")
     return f"Stav pracoviště {organization.name} – týden do {info['today']:%d.%m.%Y}", "\n".join(lines)
 

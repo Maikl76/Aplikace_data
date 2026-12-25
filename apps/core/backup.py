@@ -121,12 +121,30 @@ def _failure(what: str, exc, target: Path, size: int) -> BackupError:
     return BackupError(f"{what} se nepovedla: {exc}")
 
 
+def superseded(root, keep: int, *, by_day: bool = False) -> list[Path]:
+    """
+    Zálohy, které už nejsou potřeba: nad posledních ``keep``. ``by_day`` = posledních ``keep``
+    dní, z každého staršího dne jen ta poslední – několik záloh za sebou v jeden den tak
+    nevytlačí ty z minulých dnů.
+    """
+    keep, everything = max(keep, 1), listed(root)
+    if not by_day:
+        return everything[:-keep]
+    days: dict[str, list[Path]] = {}
+    for folder in everything:                      # ftvs-zaloha-2026-12-25-220037-denni
+        days.setdefault(folder.name[len(PREFIX):][:10], []).append(folder)
+    order = sorted(days)
+    out = [folder for day in order[:-keep] for folder in days[day]]
+    return out + [folder for day in order[-keep:-1] for folder in days[day][:-1]]
+
+
 def backup_sqlite(*, root=None, keep: int = 10, label: str = "", database=None,
-                  free_space: bool = False) -> BackupResult:
+                  free_space: bool = False, by_day: bool = False) -> BackupResult:
     """
     Udělá zálohu do nové podsložky ``root`` (ftvs-zaloha-DATUM[-popis]) a starší
-    zálohy nad ``keep`` smaže. Vrací, co a kam se uložilo. ``free_space`` = když se
-    záloha a následná úprava databáze na disk nevejdou, nejdřív smaže nejstarší zálohy.
+    zálohy nad ``keep`` smaže (``by_day`` = počítá dny, ne kusy). Vrací, co a kam se uložilo.
+    ``free_space`` = když se záloha a následná úprava databáze na disk nevejdou, nejdřív
+    smaže nejstarší zálohy.
     """
     source_path = database_file(database)
     root = Path(root) if root else default_root()
@@ -181,7 +199,7 @@ def backup_sqlite(*, root=None, keep: int = 10, label: str = "", database=None,
     except (shutil.Error, OSError) as exc:
         raise _failure("Kopie nahraných souborů", exc, target, need) from exc
 
-    old = listed(root)[:-max(keep, 1)]
+    old = superseded(root, keep, by_day=by_day)
     for folder in old:
         shutil.rmtree(folder)
     return BackupResult(target, size_mb, files, has_env, len(old), freed)

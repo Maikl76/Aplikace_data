@@ -2,11 +2,11 @@
 Přístup účtů laboratoře: kdo na co vidí a co smí.
 
 Jediné místo, kde se rozhoduje. Role (správce, laborant, metodik,
-výzkumník) je šablona výchozích hodnot; správce položky upraví u účtu
-v Kolegové → Přístup. Dvě nezávislé věci:
+výzkumník) je šablona výchozích hodnot; správce položky upraví u kolegy
+v Nastavení → Kolegové (apps/core/colleague_form.py). Dvě nezávislé věci:
 
-* rozsah dat – sporty (všechny, nebo vybrané; volitelně jen týmy),
-  jména klientů, genetika, externí vyšetření, objednávky;
+* koho a co vidí – všechny klienty, nebo klienty vybraných sportů, produktů
+  a týmů (výběry se sčítají), jejich jména, genetiku, lékařská vyšetření, objednávky;
 * oprávnění – měření, klienti, koncepty zpráv, vydávání zpráv,
   nastavení sportů, nastavení testů (po metodikách = rodinách testů),
   exporty, úpravy knihovny článků.
@@ -30,46 +30,36 @@ LAB_ROLES = (Role.ADMIN, Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER)
 # role zakládané jako účet kolegy s vlastním přístupem (správce má vše)
 SCOPED_ROLES = (Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER)
 
-# skupiny položek pro editor: (nadpis, [(klíč, popisek, vysvětlení)])
-GROUPS = [
-    ("Na co vidí", [
-        ("names", "Jména klientů",
-         "Jinak jen kódy. Jména jsou šifrovaná a bez tohoto oprávnění se nedešifrují."),
-        ("genetics", "Genetika klientů",
-         "Klienti genetiky v rozsahu: souhlas, výsledky, dotazníky a zprávy. Texty genů "
-         "(znalostní báze) čte každý v laboratoři i bez tohoto oprávnění."),
-        ("exams", "Externí vyšetření",
-         "Lékařská vyšetření a omezení zátěže na kartě klienta."),
-        ("bookings", "Objednávky",
-         "Žádosti klientů o testování včetně kontaktů a zdravotních údajů."),
-    ]),
-    ("Co smí", [
-        ("measure", "Zadávat a importovat měření",
-         "Testovací dny, hodnoty, režim u přístroje, import exportů z přístroje."),
-        ("subjects_edit", "Klienti",
-         "Zakládat a upravovat klienty, souhlasy, pozvánky do portálu, sdílení, plán a cíle."),
-        ("reports_draft", "Připravovat zprávy",
-         "Psát a upravovat zprávy k vydání, posuzovat plnění doporučení."),
-        ("reports_release", "Vydávat a předávat zprávy",
-         "Vydání, upozornění, předání lékaři, nová verze. Kdo vydává, smí zprávy i připravovat."),
-    ]),
-    ("Nastavení", [
-        ("settings_sports", "Zaměření a baterie, normy, pravidla, dotazníky, interní reference "
-                            "sportu, vzhled zpráv",
-         "Pro sporty a zaměření v rozsahu účtu; u testů v jejich bateriích i popisy pro klienta."),
-        ("settings_tests", "Testy, ukazatele, MDC, popisy, přístroje",
-         "Pro produkty, za které účet odpovídá."),
-        ("exports", "Exporty dat", "CSV týmového přehledu, výzkumný export."),
-        ("articles", "Úpravy knihovny článků", "Zařazovat a upravovat články; číst může každý."),
-    ]),
-]
-FLAGS = tuple(key for _, items in GROUPS for key, _, _ in items)
-LABELS = {key: label for _, items in GROUPS for key, label, _ in items}
-HELP = {key: text for _, items in GROUPS for key, _, text in items}
-SHORT = {"names": "jména", "genetics": "genetika", "exams": "vyšetření", "bookings": "objednávky",
-         "measure": "měření", "subjects_edit": "klienti", "reports_draft": "příprava zpráv",
-         "reports_release": "vydávání zpráv", "settings_sports": "nastavení sportů",
-         "settings_tests": "nastavení testů", "exports": "exporty", "articles": "články"}
+# Oprávnění účtu ve formuláři kolegy („Upřesnit, co smí“): nadpis a (klíč, co smí, upřesnění).
+# Jména klientů patří k otázce, které klienty uvidí.
+DETAILS = (
+    ("Klienti a měření", (
+        ("measure", "Zadávat měření a nahrávat soubory", "i režim u přístroje"),
+        ("subjects_edit", "Zakládat a upravovat klienty",
+         "i souhlasy, pozvánky do portálu, plán a cíle"),
+        ("exams", "Vidět lékařská vyšetření", "i omezení zátěže"),
+        ("bookings", "Vyřizovat objednávky", "i s kontakty a zdravotními údaji"),
+    )),
+    ("Zprávy a genetika", (
+        ("reports_draft", "Připravovat zprávy", ""),
+        ("reports_release", "Vydávat zprávy", "kdo vydává, ten i připravuje"),
+        ("genetics", "Vidět genetické výsledky", "texty genů čte každý"),
+    )),
+    ("Nastavení a data", (
+        ("settings_tests", "Nastavovat produkty a testy", "jen produkty, za které odpovídá"),
+        ("settings_sports", "Nastavovat sporty",
+         "normy, pravidla, dotazníky a interní reference sportů, které vidí"),
+        ("articles", "Upravovat knihovnu článků", "číst může každý"),
+        ("exports", "Stahovat data do tabulek", "týmový přehled a výzkumný export"),
+    )),
+)
+FLAGS = ("names", *(key for _, items in DETAILS for key, _, _ in items))
+LABELS = {"names": "Jména klientů",
+          **{key: label for _, items in DETAILS for key, label, _ in items}}
+# Výzkumník nic nemění (hlídá middleware) – nastavuje se mu jen to, co jde číst navíc.
+READER_FLAGS = ("names", "exams", "bookings", "genetics", "exports")
+ROLE_NAMES = {Role.ADMIN: "Správce", Role.LAB: "Laborant", Role.METHODOLOGIST: "Metodik",
+              Role.RESEARCHER: "Výzkumník", Role.COACH: "Trenér"}
 
 # Výchozí šablony podle role. Laborant měří a tvoří koncepty, nevydává;
 # metodik vydává pro své sporty a nastavuje, ale bez jmen; výzkumník jen čte.
@@ -103,7 +93,7 @@ REASONS = {
     "exports": "Exporty dat smí jen účet s tímto oprávněním.",
     "articles": "Knihovnu článků upravuje správce nebo metodik.",
 }
-HINT = " Přístup nastavuje správce v Kolegové → Přístup."
+HINT = " Přístup nastavuje správce v Nastavení → Kolegové."
 
 
 def reason(key: str) -> str:
@@ -135,7 +125,7 @@ def profile(user):
 
         if entrance.is_outer():
             # Vnější vchod přístupy nezakládá ani nemění: účet bez záznamu tu nesmí nic,
-            # dokud mu ho správce v laboratoři nenastaví (Kolegové → Přístup).
+            # dokud mu ho správce v laboratoři nenastaví (Nastavení → Kolegové).
             cached = Access.objects.filter(user=user).first()
             if cached is None:
                 return None
@@ -180,8 +170,8 @@ def initial_for(user) -> Access:
     """
     Přístup nového účtu kolegy: zatím žádná oprávnění a – mimo správce – žádný
     sport. Kolega nic nevidí ani neupraví (ani objednávky s kontakty a zdravotními
-    údaji), dokud mu správce přístup nepotvrdí v Kolegové → Přístup; editor mu
-    tam nabídne šablonu role. Správce má vždy vše.
+    údaji), dokud správce neodpoví, co bude dělat a které klienty uvidí (Nastavení →
+    Kolegové). Správce má vždy vše.
     """
     forget(user)
     access, _ = Access.objects.update_or_create(
@@ -201,8 +191,7 @@ def waiting(user) -> bool:
     access = profile(user)
     return bool(access is not None and not access.configured
                 and not any(getattr(access, key) for key in FLAGS)
-                and not access.all_sports and not access.sports.exists()
-                and not access.teams.exists())
+                and not access.all_sports and scope_of(access).empty)
 
 
 def grant(user, **values) -> Access | None:
@@ -227,24 +216,43 @@ def apply_preset(access: Access, role: str) -> None:
 
 @dataclass(frozen=True)
 class Scope:
-    sports: frozenset | None     # None = všechny sporty
-    teams: frozenset             # prázdné = všechny týmy sportů
+    """
+    Koho účet vidí: klienty vybraných sportů, k nim klienty vybraných produktů (ať mají sport
+    jakýkoli, nebo žádný) a klienty vybraných týmů. Výběry se sčítají – smazaný sport, produkt
+    nebo tým tak rozsah vždy jen zmenší, nikdy neotevře.
+    """
+    sports: frozenset                        # celé sporty
+    teams: frozenset                         # jednotlivé týmy (i jiných sportů)
+    team_sports: frozenset = frozenset()     # sporty těch týmů – výběry a nastavení sportu
+    products: frozenset = frozenset()        # klienti, kteří mají tyhle produkty na kartě
+
+    @property
+    def known_sports(self) -> frozenset:
+        return self.sports | self.team_sports
+
+    @property
+    def empty(self) -> bool:
+        return not (self.sports or self.teams or self.products)
+
+
+def scope_of(access: Access) -> Scope | None:
+    """Rozsah podle záznamu přístupu; None = všichni klienti."""
+    if access.all_sports:
+        return None
+    teams = dict(access.teams.values_list("pk", "sport_id"))
+    return Scope(frozenset(access.sports.values_list("pk", flat=True)), frozenset(teams),
+                 frozenset(teams.values()),
+                 frozenset(access.client_products.values_list("pk", flat=True)))
 
 
 def scope(user) -> Scope | None:
-    """Rozsah dat účtu; None = bez omezení (správce, nebo účet se všemi sporty)."""
+    """Rozsah dat účtu; None = bez omezení (správce, nebo účet se všemi klienty)."""
     if not is_lab(user) or user.is_superuser or user.role == Role.ADMIN:
         return None
     if hasattr(user, "_access_scope"):
         return user._access_scope
     access = profile(user)
-    result = None
-    if access is not None:
-        sports = None if access.all_sports else frozenset(
-            access.sports.values_list("pk", flat=True))
-        teams = frozenset(access.teams.values_list("pk", flat=True))
-        if sports is not None or teams:
-            result = Scope(sports, teams)
+    result = scope_of(access) if access is not None else None
     user._access_scope = result
     return result
 
@@ -320,9 +328,7 @@ def sport_allowed(user, sport_id) -> bool:
     sc = scope(user)
     if sc is None:
         return True
-    if sport_id is None:
-        return False
-    return sc.sports is None or sport_id in sc.sports
+    return sport_id is not None and sport_id in sc.known_sports
 
 
 def may_add_sport(user) -> bool:
@@ -331,23 +337,23 @@ def may_add_sport(user) -> bool:
 
 
 def scope_text(user) -> str:
-    """„Florbal, Hokej · jen Ženy A“ pro účet s omezeným rozsahem; jinak prázdné."""
+    """„Florbal, produkt Force plate, tým Ženy A“ pro účet s výběrem klientů; jinak prázdné."""
     sc = scope(user)
     if sc is None:
         return ""
+    from apps.catalog.models import TestKind
     from apps.subjects.models import Sport, Team
 
-    parts = []
-    if sc.sports is not None:
-        names = list(Sport.objects.filter(pk__in=sc.sports).order_by("name")
-                     .values_list("name", flat=True))
-        parts.append(", ".join(names) if names else "žádný sport")
-    else:
-        parts.append("všechny sporty")
-    if sc.teams:
-        parts.append("jen " + ", ".join(Team.objects.filter(pk__in=sc.teams).order_by("name")
-                                        .values_list("name", flat=True)))
-    return " · ".join(parts)
+    return scope_names(Sport.objects.filter(pk__in=sc.sports),
+                       Team.objects.filter(pk__in=sc.teams),
+                       TestKind.objects.filter(pk__in=sc.products)) or "žádný klient"
+
+
+def scope_names(sports, teams, products=()) -> str:
+    """Vybrané sporty, produkty a týmy: „Florbal, Hokej, produkt Force plate, tým Ženy A“."""
+    return ", ".join(sorted(s.name for s in sports)
+                     + [f"produkt {name}" for name in sorted(k.name for k in products)]
+                     + [f"tým {name}" for name in sorted(t.name for t in teams)])
 
 
 class Responsibility:
@@ -375,7 +381,8 @@ class Responsibility:
         preset_ = PRESETS[Role.METHODOLOGIST]
         users = (User.objects.filter(organization=organization, role=Role.METHODOLOGIST,
                                      is_active=True)
-                 .select_related("access").prefetch_related("access__sports")
+                 .select_related("access")
+                 .prefetch_related("access__sports", "access__teams")
                  .order_by("last_name", "first_name", "username"))
         for user in users:
             access = getattr(user, "access", None)
@@ -387,9 +394,12 @@ class Responsibility:
                     self.all_sports.append(name)
                     self._all_sport_ids.add(user.pk)
                 else:
-                    for sport in access.sports.all():
-                        self.by_sport.setdefault(sport.pk, []).append(name)
-                        self._sport_ids.setdefault(sport.pk, set()).add(user.pk)
+                    # i sport vybraného týmu: metodik týmu nastavuje hodnoty jeho sportu
+                    for sport_id in dict.fromkeys(
+                            [s.pk for s in access.sports.all()]
+                            + [t.sport_id for t in access.teams.all()]):
+                        self.by_sport.setdefault(sport_id, []).append(name)
+                        self._sport_ids.setdefault(sport_id, set()).add(user.pk)
             if tests_ok:
                 if access is None or access.all_families:
                     self.all_families.append(name)
@@ -426,6 +436,23 @@ class Responsibility:
         return user.pk in self._all_family_ids or user.pk in self._family_ids.get(family, ())
 
 
+def subject_q(sc: Scope, prefix: str = "") -> Q:
+    """Podmínka na klienty rozsahu: celý sport, vybraný tým, nebo vybraný produkt."""
+    return clients_q(sc.sports, sc.teams, sc.products, prefix)
+
+
+def clients_q(sports, teams, products, prefix: str = "") -> Q:
+    """Klienti sportů, týmů a produktů dohromady (``prefix`` = cesta ke klientovi)."""
+    q = Q(**{f"{prefix}sport_id__in": sports}) | Q(**{f"{prefix}team_id__in": teams})
+    if products:
+        from apps.subjects.models import Subject
+
+        # poddotaz, ne spojení tabulek: klient se dvěma produkty by byl v seznamu dvakrát
+        having = Subject.products.through.objects.filter(testkind__in=products)
+        q |= Q(**{f"{prefix}pk__in": having.values("subject_id")})
+    return q
+
+
 def scope_queryset(model, qs, user):
     """
     Omezí dotaz na rozsah účtu. Klient podle sportu a týmu, tabulky s
@@ -439,27 +466,16 @@ def scope_queryset(model, qs, user):
     name = model._meta.model_name
     fields = {f.name for f in model._meta.fields}
 
-    def subject_q(prefix: str = "") -> Q:
-        q = Q()
-        if sc.sports is not None:
-            q &= Q(**{f"{prefix}sport_id__in": sc.sports})
-        if sc.teams:
-            q &= Q(**{f"{prefix}team_id__in": sc.teams})
-        return q
-
     if name == "subject":
-        return qs.filter(subject_q())
+        return qs.filter(subject_q(sc))
     if "subject" in fields:
-        return qs.filter(subject_q("subject__"))
+        return qs.filter(subject_q(sc, "subject__"))
     if name == "sport":
-        return qs.filter(pk__in=sc.sports) if sc.sports is not None else qs
+        return qs.filter(pk__in=sc.known_sports)
     if name == "team":
-        q = Q(pk__in=sc.teams) if sc.teams else Q()
-        if sc.sports is not None:
-            q &= Q(sport_id__in=sc.sports)
-        return qs.filter(q)
+        return qs.filter(Q(pk__in=sc.teams) | Q(sport_id__in=sc.sports))
     if "sport" in fields:
-        return qs.filter(sport_id__in=sc.sports) if sc.sports is not None else qs
+        return qs.filter(sport_id__in=sc.known_sports)
     if name == "importbatch":
         return qs.filter(uploaded_by=user)
     return qs
@@ -468,67 +484,101 @@ def scope_queryset(model, qs, user):
 def sees_subject(user, subject) -> bool:
     """Je klient v rozsahu účtu? (Portálové role řeší apps.subjects.access.)"""
     sc = scope(user)
-    if sc is None:
+    if sc is None or subject.sport_id in sc.sports or subject.team_id in sc.teams:
         return True
-    if sc.sports is not None and subject.sport_id not in sc.sports:
-        return False
-    return not sc.teams or subject.team_id in sc.teams
+    return bool(sc.products) and subject.products.filter(pk__in=sc.products).exists()
 
 
-# Smazaný tým: prázdný výběr týmů znamená všechny klienty sportů účtu, takže kdo byl omezený
-# jen na smazaný tým, by po smazání viděl všechny. Místo toho nevidí nikoho, dokud mu správce
-# přístup znovu nenastaví. Signály, protože týmy maže nastavení, smazání sportu i administrace.
-
-def before_team_delete(sender, instance, **kwargs) -> None:
-    """Které účty mají tým ve výběru – po smazání už to vazba neřekne."""
-    instance.limited_accounts = list(Access.objects.filter(teams=instance)
-                                     .values_list("pk", flat=True))
+def would_see(user, *, sport=None, team=None, products=()) -> bool:
+    """Viděl by účet klienta s tímhle sportem, týmem a produkty? (než ho založí nebo upraví)"""
+    sc = scope(user)
+    return (sc is None or (sport is not None and sport.pk in sc.sports)
+            or (team is not None and team.pk in sc.teams)
+            or any(kind.pk in sc.products for kind in products))
 
 
-def after_team_delete(sender, instance, **kwargs) -> None:
-    """Účtům, kterým nezbyl žádný tým, zavře rozsah; ``cut_off_accounts`` = kterých se to týká."""
-    instance.cut_off_accounts = []
-    for access in (Access.objects.filter(pk__in=instance.limited_accounts, teams__isnull=True)
+def left_without_clients(limited) -> list:
+    """
+    Po smazání sportu, produktu nebo týmu: účty (z těch, které ho měly vybraný), kterým
+    z výběru nikdo nezbyl. Nevidí žádného klienta a správce o nich musí znovu rozhodnout.
+    """
+    out = []
+    for access in (Access.objects.filter(pk__in=[a.pk for a in limited], all_sports=False,
+                                         sports__isnull=True, teams__isnull=True,
+                                         client_products__isnull=True)
                    .select_related("user")):
-        access.all_sports = False
         access.configured = False
-        access.save(update_fields=["all_sports", "configured", "updated_at"])
-        access.sports.clear()
-        instance.cut_off_accounts.append(access.user)
+        access.save(update_fields=["configured", "updated_at"])
+        out.append(access.user)
+    return out
+
+
+def _scoped_accounts(organization):
+    """Účty, jejichž přístup se nastavuje (bez správců a portálu)."""
+    from .models import User
+
+    return (User.objects.filter(organization=organization, is_active=True,
+                                role__in=SCOPED_ROLES, is_superuser=False)
+            .select_related("access").prefetch_related(
+                "access__sports", "access__teams", "access__client_products")
+            .order_by("last_name", "first_name", "username"))
 
 
 # --- popis pro stránky --------------------------------------------------------
 
-def summary(user) -> str:
-    """Jedna řádka do seznamu kolegů: rozsah, jména a hlavní oprávnění."""
-    if manage(user):
-        return "vše (správce)"
-    access = profile(user)
-    if access is None:
-        return ""
-    parts = []
+def clients_line(access: Access) -> str:
+    """„všichni klienti se jmény“, „lední hokej, tým U16, bez jmen“, „žádný klient“."""
+    names = "se jmény" if access.names else "bez jmen"
     if access.all_sports:
-        parts.append("všechny sporty")
-    else:
-        names = list(access.sports.values_list("name", flat=True))
-        parts.append(", ".join(names) if names else "žádný sport")
-    teams = list(access.teams.values_list("name", flat=True))
-    if teams:
-        parts.append("jen " + ", ".join(teams))
-    parts.append("jména" if access.names else "bez jmen")
-    rights = [SHORT[key] for key in FLAGS if key != "names" and getattr(access, key)]
-    parts.append(", ".join(rights) if rights else "jen čtení")
-    return " · ".join(parts)
+        return f"všichni klienti {names}"
+    chosen = chosen_text(access.sports.all(), access.teams.all(), access.client_products.all())
+    return f"{chosen}, {names}" if chosen else "žádný klient"
+
+
+def chosen_text(sports, teams, products=()) -> str:
+    """Vybraní klienti uvnitř věty: „lední hokej, tenis, produkt Zátěžový test, tým U16“."""
+    from .cestina import maly_zacatek
+
+    return ", ".join(sorted(maly_zacatek(s.name) for s in sports)
+                     + [f"produkt {name}" for name in sorted(k.name for k in products)]
+                     + [f"tým {name}" for name in sorted(t.name for t in teams)])
+
+
+def products_line(access: Access, names: dict | None = None) -> str:
+    """„odpovídá za všechny produkty“ – jen u účtu, který testy nastavuje."""
+    if not access.settings_tests:
+        return ""
+    if access.all_families:
+        return "odpovídá za všechny produkty"
+    if names is None:
+        from apps.catalog.models import TestKind
+
+        names = dict(TestKind.choices())
+    mine = [names[code] for code in access.families or [] if code in names]
+    if not mine:
+        return "zatím neodpovídá za žádný produkt"
+    rest = len(mine) - 3
+    return "odpovídá za " + ", ".join(mine[:3]) + (f" a další ({rest})" if rest > 0 else "")
+
+
+def line(user, *, products: dict | None = None) -> str:
+    """Kdo to je a koho vidí, na jeden řádek: „Laborant · lední hokej, se jmény“."""
+    parts = [ROLE_NAMES.get(user.role, user.get_role_display())]
+    if user.role == Role.COACH:
+        return f"{parts[0]} · jen klienti, kteří to dovolí"
+    if manage(user):
+        parts.append("může všechno")
+    elif (access := profile(user)) is not None:
+        parts += [clients_line(access), products_line(access, products)]
+    if user.guaranteed_domains.all():
+        parts.append("garant genů")
+    return " · ".join(part for part in parts if part)
 
 
 def unconfigured(organization) -> list:
     """Aktivní účty kolegů, jejichž přístup správce ještě nepotvrdil."""
-    from .models import User
-
-    users = (User.objects.filter(organization=organization, is_active=True,
-                                 role__in=SCOPED_ROLES, is_superuser=False)
-             .select_related("access").order_by("last_name", "username"))
-    return [u for u in users if not getattr(getattr(u, "access", None), "configured", False)]
+    return [u for u in _scoped_accounts(organization)
+            if not getattr(getattr(u, "access", None), "configured", False)]
 
 
 def require(key: str):
@@ -543,100 +593,14 @@ def require(key: str):
     return decorator
 
 
-# --- panel přístupů (Kolegové → Přístup) ---------------------------------------------------
-# Editor řadí oprávnění podle oblastí práce, ne podle „vidí / smí“. Jména patří k rozsahu
-# dat; genetika má navíc oblasti (genové karty a garance), které se ukládají u oblastí.
-AREAS = [
-    ("sportovci", "Klienti a měření",
-     "Co účet dělá s klienty v rozsahu: měření, údaje a souhlasy, lékařská vyšetření.",
-     ["measure", "subjects_edit", "exams"]),
-    ("zpravy", "Zprávy", "Příprava zpráv a jejich vydání klientovi, trenérovi nebo lékaři.",
-     ["reports_draft", "reports_release"]),
-    ("genetika", "Genetika",
-     "Klienti genetiky: souhlas, výsledky a zprávy. Texty genů čte každý v laboratoři; "
-     "potvrzuje je garant, navrhnout je smí správce a metodik v oblastech, které mu tady určíte.",
-     ["genetics"]),
-    ("objednavky", "Objednávky klientů",
-     "Žádosti o testování z veřejného formuláře – kontakty a zdravotní údaje klientů.",
-     ["bookings"]),
-    ("nastaveni", "Metodika testování a data",
-     "Zaměření, baterie, normy a pravidla pro sporty a zaměření v rozsahu; produkty, testy "
-     "a MDC pro vybrané produkty; knihovna článků; exporty dat.",
-     ["settings_sports", "settings_tests", "articles", "exports"]),
-]
+# --- historie změn ----------------------------------------------------------------------------
 
-# Co patří jen roli Správce – v editoru se nezapíná, jen se ukáže.
-ADMIN_ONLY = [
-    "Kolegové a jejich přístupy", "Pracoviště a týmy", "Provoz a zálohy",
-    "Přenos nastavení a kopie aplikace", "Klíče a jazykový model",
-    "Interní reference: zapnutí, z koho se počítají (souhlasy), minimum pracoviště, obecná pravidla",
-    "Genetika: kdo za geny odpovídá, geny z Wordu, měření ve zprávě pro lékaře, zakázané věty",
-    "Vyřazení genové karty", "Připomínky kolegů",
-]
-
-# Sloupce tabulky Kolegové: oblast, nadpis a co v buňce stojí, když účet v oblasti nic nesmí.
-COLUMNS = [
-    ("sportovci", "Klienti a měření", "jen čte"),
-    ("zpravy", "Zprávy", "jen čte"),
-    ("genetika", "Genetika", "jen čte texty genů"),
-    ("objednavky", "Objednávky", "nevidí"),
-    ("nastaveni", "Nastavení a data", "jen čte"),
-]
-ROLE_SHORT = {Role.ADMIN: "správce", Role.LAB: "laborant", Role.METHODOLOGIST: "metodik",
-              Role.RESEARCHER: "výzkumník", Role.COACH: "trenér"}
-
-HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny produkty",
-                  "role": "Role", "sporty": "Sporty", "tymy": "Týmy", "garant": "Garant oblastí",
-                  "karty": "Geny – smí navrhovat texty", "akce": "Akce",
+HISTORY_LABELS = {**LABELS, "all_sports": "Všichni klienti", "all_families": "Všechny produkty",
+                  "role": "Role", "sporty": "Sporty", "tymy": "Týmy",
+                  "klienti_produktu": "Klienti produktů", "garant": "Garant genů",
+                  "karty": "Geny, u kterých smí navrhovat texty", "akce": "Akce",
+                  "smi": "Smí", "udaje": "Údaje",
                   "druhy_testu": "Produkty", "produkty": "Produkty", "zmena": "Změna"}
-
-
-def overview(user, *, domain_names: dict | None = None) -> dict:
-    """
-    Jeden řádek tabulky Kolegové: rozsah a oprávnění po oblastech, jako krátké štítky.
-    ``domain_names`` = {pk: název} pro garanci a karty (jinak se načtou).
-    """
-    from .models import Role
-
-    if user.role == Role.COACH:
-        return {"portal": "portál trenéra – vidí jen klienty, kteří mu sdílení potvrdí"}
-    if manage(user):
-        return {"admin": True,
-                "garant": list(user.guaranteed_domains.values_list("name", flat=True))}
-    prof = profile(user)
-    if prof is None:
-        return {}
-    waiting_now = waiting(user)
-    sports = list(prof.sports.values_list("name", flat=True))
-    teams = list(prof.teams.values_list("name", flat=True))
-    if waiting_now:
-        rozsah = "zatím nic – čeká na potvrzení"
-    elif prof.all_sports:
-        rozsah = "všechny sporty"
-    else:
-        rozsah = ", ".join(sports) if sports else "žádný sport"
-    if teams and not waiting_now:
-        rozsah += " · jen " + ", ".join(teams)
-
-    def on(*keys):
-        return [SHORT[k] for k in keys if getattr(prof, k)]
-
-    guarantor = list(user.guaranteed_domains.values_list("name", flat=True))
-    cards = (list(user.card_domains.values_list("name", flat=True))
-             if user.role == Role.METHODOLOGIST else [])
-    genetics = on("genetics")
-    if cards:
-        genetics.append("navrhuje: " + ", ".join(cards))
-    if guarantor:
-        genetics.append("garant: " + ", ".join(guarantor))
-    return {
-        "rozsah": rozsah, "jmena": bool(prof.names) and not waiting_now, "waiting": waiting_now,
-        "sportovci": on("measure", "subjects_edit", "exams"),
-        "zpravy": on("reports_draft", "reports_release"),
-        "genetika": genetics,
-        "objednavky": on("bookings"),
-        "nastaveni": on("settings_sports", "settings_tests", "articles", "exports"),
-    }
 
 
 def history(target, limit: int = 8) -> list[dict]:

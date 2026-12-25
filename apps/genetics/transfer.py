@@ -1,6 +1,6 @@
 """
 Přenos katalogu genetiky (oblasti, varianty, panely, karty, interakce)
-spolu s ostatním katalogem (Nastavení → Přenos nastavení, ulozit-katalog /
+spolu s ostatním katalogem (Nastavení → Další nastavení → Přenos nastavení, ulozit-katalog /
 nacist-katalog), nebo samostatně v balíčku „jen genetika a články“.
 
 Co se páruje podle čeho: oblast podle kódu, varianta podle rsID, karta podle
@@ -285,7 +285,7 @@ def import_genetics(data: dict, imp) -> None:
                  .filter(Q(source_card__isnull=True) | Q(source_card__variant__rsid__in=known)))
         for interaction in stale:
             interaction.delete()
-            imp.deleted("interakce variant")
+            imp.deleted("interakce variant", interaction)
 
     if "nepripustne_vyroky" in data:
         keep = set()
@@ -294,7 +294,7 @@ def import_genetics(data: dict, imp) -> None:
                                 {"card": None, "text": item["text"]}, _fields(item, "text")).pk)
         for statement in ForbiddenStatement.objects.filter(card__isnull=True).exclude(pk__in=keep):
             statement.delete()
-            imp.deleted("nepřípustné výroky")
+            imp.deleted("nepřípustné výroky", statement)
 
     if "oblasti" in data:
         # Vlastní oblast smazaná ve zdroji (smazat jde jen oblast bez karet). Výchozí oblasti
@@ -306,7 +306,7 @@ def import_genetics(data: dict, imp) -> None:
                  .filter(variants__isnull=True))
         for domain in stale:
             domain.delete()
-            imp.deleted("oblasti")
+            imp.deleted("oblasti", domain)
 
 
 def _panel_item(row: dict, current) -> dict:

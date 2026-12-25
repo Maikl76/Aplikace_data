@@ -85,6 +85,10 @@ SECTION_PATHS = {
                  "/nastaveni/sablony-zprav/"),
     # Zprávy i s podobou zpráv (Další nastavení); na vnějším vchodu patří podoba k Metodice
     "zpravy": ("/zpravy/", "/nastaveni/sablony-zprav/"),
+    # Nastavení (jen správce): Kolegové, Pracoviště, Další nastavení a co je pod ním
+    "nastaveni": ("/kolegove/", "/nastaveni/pracoviste/", "/nastaveni/dalsi/",
+                  "/nastaveni/provoz/", "/nastaveni/prenos/", "/pripominky/",
+                  "/asistentka/dotazy/"),
 }
 
 
@@ -156,8 +160,10 @@ def nav_link(context, url_name: str, label: str, icon_name: str, prefix: str = "
 
 # Stránky, na které nesmí každý účet laboratoře: název adresy → oprávnění (apps/core/access.py).
 NEEDS = {"import_list": "measure", "import_more": "measure", "session_create": "measure",
-         "booking_list": "bookings", "booking_offers": "bookings", "colleagues": "manage", "remarks": "manage",
-         "operations": "manage", "transfer_settings": "manage", "workplace_org": "manage"}
+         "booking_list": "bookings", "booking_offers": "bookings",
+         "colleagues": "manage", "colleague_new": "manage", "workplace_org": "manage",
+         "settings_more": "manage", "remarks": "manage", "operations": "manage",
+         "transfer_settings": "manage", "assistant_questions": "manage"}
 
 
 @register.simple_tag(takes_context=True)

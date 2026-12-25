@@ -103,9 +103,11 @@ def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
     page = admin.get(reverse("report_templates")).content.decode()
     assert "Zprávy" in page.split('class="nav-link active">')[1].split("</a>")[0]
     assert page.count('class="nav-link active"') == 1 and 'aria-label="Zprávy"' in page
-    # Nastavení pracoviště zůstává pod Nastavením
-    page = admin.get(reverse("workplace")).content.decode()
-    assert "Nastavení" in page.split('class="nav-link active">')[1].split("</a>")[0]
+    # Nastavení je zvlášť: kolegové, pracoviště, zálohy
+    for name in ("colleagues", "workplace_org", "settings_more", "operations", "remarks"):
+        page = admin.get(reverse(name)).content.decode()
+        active = page.split('class="nav-link active">')
+        assert len(active) == 2 and "Nastavení" in active[1].split("</a>")[0], name
 
 
 def test_formular_sportovce_nabidne_sporty_a_jina_zamereni(lab):  # noqa: F811

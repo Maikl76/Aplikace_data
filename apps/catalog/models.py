@@ -93,6 +93,13 @@ class TestKind(TimeStampedModel):
         return list(cls.objects.values_list("code", "name"))
 
     @classmethod
+    def measured(cls, *, also=()):
+        """Produkty, které mají co měřit – jen na ty může klient přijít (``also`` = i tyhle)."""
+        ready = cls.protocols.through.objects.filter(protocol__is_active=True)
+        return cls.objects.filter(models.Q(pk__in=ready.values("testkind"))
+                                  | models.Q(pk__in=[kind.pk for kind in also]))
+
+    @classmethod
     def labels(cls) -> dict[str, str]:
         return dict(cls.objects.values_list("code", "name"))
 
@@ -1389,7 +1396,7 @@ class Question(models.Model):
 class SettingsTransfer(OrgScopedModel):
     """
     Přenos nastavení: balíček stažený z této instance, nebo nahraný do ní
-    (Nastavení → Přenos nastavení). U nahraného zůstane, odkud byl, co by
+    (Nastavení → Další nastavení → Přenos nastavení). U nahraného zůstane, odkud byl, co by
     změnil (náhled) a co změnil (po načtení). Soubor se po načtení maže.
     """
 

@@ -64,7 +64,7 @@ s IT fakulty.
 Návrh pravidla od AI vznikne i zvenku, jen se nevyzkouší na testovacích dnech – návrh to
 o sobě řekne a před schválením ho jde vyzkoušet v laboratoři.
 
-Účet, kterému správce ještě nenastavil přístup (*Kolegové → Přístup*), zvenku nic
+Účet, kterému správce ještě nenastavil přístup (*Nastavení → Kolegové*), zvenku nic
 neupraví a stránka mu to napíše. Přístupy se nastavují jen v laboratoři.
 
 ## Kód z telefonu
@@ -166,7 +166,7 @@ posledních 14) a před každou aktualizací zvlášť; databázi SQLite zálohu
 aplikace. Záloha na vyžádání: `zalohovat-server.bat`. Složku `zalohy` kopírujte i mimo
 server – na síťový disk nebo jiný stroj.
 
-Jestli zálohy opravdu vznikají, je vidět v aplikaci: *Nastavení → Provoz a zálohy* ukazuje,
+Jestli zálohy opravdu vznikají, je vidět v aplikaci: *Nastavení → Další nastavení → Zálohy a provoz* ukazuje,
 kdy vznikla poslední denní záloha a kolik jich je, a když je poslední starší než dva dny,
 objeví se tam (a v týdenním e‑mailu správci) upozornění. Nepovedenou zálohu zkusí hlídač za
 hodinu znovu a důvod zapíše do `protokoly\hlidac.log`; server kvůli ní běžet nepřestane.

@@ -99,11 +99,17 @@ def in_order(protocols, preferred) -> list:
 
 
 def ensure_runs(session, protocols) -> int:
-    """Založí chybějící provedení protokolů. Existující nechá být. Vrací počet nových."""
+    """
+    Založí chybějící provedení protokolů. Existující nechá být. Vrací počet nových. Produkty dne
+    (nastavené předem) nebo testů si zapíše i karta klienta.
+    """
+    from apps.subjects import products
+
     have = set(session.protocol_runs.values_list("protocol_id", flat=True))
     new = [ProtocolRun(session=session, protocol=p) for p in protocols if p.pk not in have
            and p.code not in DERIVED_PROTOCOLS]
     ProtocolRun.objects.bulk_create(new)
+    products.remember([session.pk])
     return len(new)
 
 

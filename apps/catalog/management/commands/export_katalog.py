@@ -13,7 +13,7 @@ DEFAULT = Path(settings.BASE_DIR) / "katalog" / "katalog.json"
 class Command(BaseCommand):
     help = ("Uloží nastavení (sporty, testy, metriky, MDC, baterie, normy, pravidla, články, "
             "dotazníky, nabídku, genetiku) do souboru v repozitáři, aby se dalo přenést na "
-            "jiný počítač nebo na server. V aplikaci totéž: Nastavení → Přenos nastavení.")
+            "jiný počítač nebo na server. V aplikaci totéž: Nastavení → Další nastavení → Přenos nastavení.")
 
     def add_arguments(self, parser):
         parser.add_argument("--soubor", default=str(DEFAULT))

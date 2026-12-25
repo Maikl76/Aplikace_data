@@ -10,12 +10,13 @@
     <div class="mt-1 flex flex-wrap gap-1.5 text-sm">
       {% if display_name != subject.code %}<span class="badge">{{ subject.code }}</span>{% endif %}
       {% if not subject.is_active %}<span class="badge badge-warn" title="Nenabízí se ve výběrech; data zůstala">neaktivní</span>{% endif %}
-      <span class="badge">{{ subject.sport|default:"bez sportu" }}{% if subject.category %} · {{ subject.category }}{% endif %}</span>
+      {% if subject.sport or not subject.products.all %}<span class="badge">{{ subject.sport|default:"bez sportu" }}{% if subject.category %} · {{ subject.category }}{% endif %}</span>{% endif %}
       <span class="badge">{{ subject.get_level_display }}</span>
       {% if subject.age is not None %}<span class="badge" {% if not subject.birth_date %}title="Jen podle roku narození"{% endif %}>{{ subject.age }} let</span>{% endif %}
       <span class="badge">{{ subject.get_sex_display }}</span>
       {% if subject.dominant_side %}<span class="badge">dominantní {{ subject.get_dominant_side_display|lower }}</span>{% endif %}
       {% if subject.team %}<span class="badge">{{ subject.team }}</span>{% endif %}
+      {% for p in subject.products.all %}<span class="badge badge-accent" title="Produkt, na který klient přichází">{{ p.name }}</span>{% endfor %}
     </div>
   </div>
   <div class="flex flex-wrap gap-2">
@@ -35,7 +36,7 @@
     {% endif %}
     <a href="{% url 'subject_qr' subject.pk %}" class="btn" title="QR karta – naskenováním otevřete dnešní testování">{% icon "qr" %}</a>
     {% if user.sees_identity or user.is_superuser %}
-      <a href="{% url 'subject_edit' subject.pk %}" class="btn" title="Upravit údaje klienta (jméno, datum narození, sport, souhlasy)">{% icon "edit" %}</a>
+      <a href="{% url 'subject_edit' subject.pk %}" class="btn" title="Upravit údaje klienta (jméno, datum narození, sport, produkty, souhlasy)">{% icon "edit" %}</a>
     {% endif %}
   </div>
 </div>

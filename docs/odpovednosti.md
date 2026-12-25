@@ -3,15 +3,14 @@
 *Metodika testování → Další nastavení → Kdo za co odpovídá* (`/nastaveni/odpovednosti/`).
 
 Každý má vědět, za co odpovídá a co má udělat jako další. Proto má každý produkt a sport svého
-metodika a aplikace všude ukazuje **jeden další krok** – v seznamu produktů, ve *Stavu pracoviště*,
-u Asistentky (*Co teď*) i na téhle stránce. Všude je stejný, protože se počítá z téhož
+metodika a aplikace všude ukazuje **jeden další krok** – v seznamu produktů, u Asistentky
+(*Co teď*) i na téhle stránce. Všude je stejný, protože se počítá z téhož
 (`apps/catalog/answers.py`, `docs/metodika.md`).
 
 ## Kdo odpovídá
 
-- **Správce** smí všechno a na začátku určí odpovědné: v *Kolegové → Přístup* vybere metodikovi
-  produkty a sporty a zapne mu *nastavení testů* nebo *nastavení sportů*; u produktu to jde
-  i v *Dalších možnostech produktu*.
+- **Správce** smí všechno a na začátku určí odpovědné: v *Nastavení → Kolegové* vybere u metodika
+  produkty a sporty; u produktu to jde i v *Dalších možnostech produktu*.
 - **Metodik produktu** připraví, co klient dostane, které testy se měří a čtyři otázky u každého
   hlavního výsledku. O svých výsledcích **rozhoduje sám** – bez dalšího schválení; aplikace si
   u záznamu pamatuje, kdo, kdy a podle čeho rozhodl. Rozhoduje o obecné hodnotě i o hodnotě pro
@@ -46,12 +45,13 @@ o normách, MDC a pravidlech i další kroky.
 - Stránka jen čte. Na vnějším vchodu se počítá bez interní reference a odkazy, které vedou jen do
   laboratoře (Kolegové), se nenabízejí.
 
-## Stav pracoviště a Asistentka
+## Přehled správce a Asistentka
 
-- *Nastavení → Stav pracoviště* (správce) má kroky **Kdo za co odpovídá**, **Produkty**, **Články**
-  (přečtené, které čekají na rozhodnutí; nepovinné) a **Sporty** (nepovinné).
-- Asistentka (*Co teď*) radí metodikovi totéž, jen u jeho produktů a sportů (skupina *Metodika
-  testování*); správce to má ve skupině *Nastavení pracoviště*.
+- Za co neodpovídá žádný metodik, vidí správce na Přehledu v části *Čeká na správce*
+  ([nastaveni.md](nastaveni.md)). Na pracovišti bez metodiků tam má místo toho další krok u produktů.
+- Asistentka (*Co teď*, skupina *Metodika testování*) radí metodikovi jeden další krok u jeho
+  **produktů**, přečtené **články**, které čekají na rozhodnutí, a nepovinně jeho **sporty**;
+  správci totéž u toho, za co nikdo neodpovídá.
 - Stránky metodiky (Testy, Normy, MDC, Pravidla, Zaměření a baterie…) vlastní postup nemají – co je
   na řadě, říká produkt.
 
@@ -64,6 +64,6 @@ o normách, MDC a pravidlech i další kroky.
   navíc `owner` a `mine`).
 - `apps/catalog/responsibility_views.py`, šablony `templates/catalog/responsibilities.html`,
   `_responsibility_row.html`; kroky `templates/core/_steps.html` (`owner`, `mine`).
-- `apps/core/workplace.py` (`responsibility_step`, `method_steps`), `apps/assistant/todo.py`
-  (skupina `metodika`).
+- `without_owner` (názvy bez odpovědného pro Přehled), `method_steps` (kroky pro asistentku),
+  `apps/assistant/todo.py` (skupina `metodika`).
 - Testy: `tests/test_odpovednosti.py`.

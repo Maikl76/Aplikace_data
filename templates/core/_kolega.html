@@ -1,0 +1,11 @@
+{# Řádek seznamu kolegů: kdo to je a koho vidí; akce s účtem jsou na jeho stránce. #}
+<li data-ucet="{{ p.get_username }}">
+  <div class="min-w-0 pr-radek-text"><span class="font-medium">{{ p.get_full_name|default:p.get_username }}</span>{% if p.pk == user.pk %} <span class="text-xs text-muted">vy</span>{% endif %}
+    <p class="text-sm text-2">{{ p.line }}</p></div>
+  {% if not p.is_active %}<span class="badge">vypnutý</span>
+  {% elif p.unconfirmed %}<span class="badge badge-warn">určete, koho uvidí</span>
+  {% elif p.no_password %}<span class="badge badge-warn">čeká na heslo</span>
+  {% else %}<span class="text-xs text-muted">{% if p.last_login %}naposledy {{ p.last_login|date:"j. n. Y" }}{% else %}zatím bez přihlášení{% endif %}</span>{% endif %}
+  {% if p.is_active and p.no_password and p.pk != user.pk %}<form method="post" action="{% url 'colleagues' %}">{% csrf_token %}<input type="hidden" name="ucet" value="{{ p.pk }}"><button class="link text-sm" name="akce" value="odkaz">Odkaz na heslo</button></form>{% endif %}
+  <a class="btn btn-sm{% if p.unconfirmed and p.is_active %} btn-primary{% endif %}" href="{% url 'colleague' p.pk %}" aria-label="Upravit: {{ p.get_full_name|default:p.get_username }}">Upravit</a>
+</li>

@@ -352,7 +352,7 @@ def may_approve(user, card) -> bool:
 # --- kdo připravuje a upravuje genové karty ---------------------------------------------
 # Genové karty (i revize, interakce a návrhy AI k revizi) připravuje a upravuje jen
 # správce, garant oblasti (karty své oblasti) a metodik, kterého správce pro oblast
-# určil (Kolegové → Přístup). Číst karty může každý v laboratoři; schvaluje jen garant.
+# určil (Nastavení → Kolegové). Číst karty může každý v laboratoři; schvaluje jen garant.
 EDITORS_TEXT = "Genové karty upravuje správce, garant oblasti nebo metodik určený pro oblast."
 
 

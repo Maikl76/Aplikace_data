@@ -8,7 +8,7 @@
     <h1 class="text-2xl font-semibold leading-tight">{{ subject.jmeno }}</h1>
     <div class="mt-1 flex flex-wrap gap-1.5 text-sm">
       {% if subject.jmeno != subject.code %}<span class="badge">{{ subject.code }}</span>{% endif %}
-      <span class="badge">{{ subject.sport|default:"bez sportu" }}</span>
+      <span class="badge">{{ subject.comes_for }}</span>
       {% if subject.age is not None %}<span class="badge">{{ subject.age }} let</span>{% endif %}
       {% if sharing and sharing.decided_at %}<span class="badge badge-good" title="sdílení potvrzené klientem">sdílí od {{ sharing.decided_at|date:"d.m.Y" }}</span>{% endif %}
     </div>

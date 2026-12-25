@@ -9,7 +9,6 @@ Co aplikace ukazuje (Nastavení → Pracoviště a týmy; apps/core/modules.py) 
 - data zůstanou a po zapnutí je vše zpátky; přepínače se přenášejí s nastavením.
 """
 
-import json
 
 import pytest
 from django.urls import reverse
@@ -38,9 +37,9 @@ def _off(org, *keys):
 # --- sbalený postup --------------------------------------------------------------------------
 
 def test_postup_je_jeden_radek_a_karty_po_rozkliknuti(lab):  # noqa: F811
-    html = _client(lab["admin"]).get(reverse("workplace")).content.decode()
+    html = _client(lab["admin"]).get(reverse("dashboard")).content.decode()
     assert '<details class="card px-4 py-3 mb-5 postup" id="pruvodce"' in html
-    assert 'data-asist-postup="Stav pracoviště"' in html
+    assert 'data-asist-postup="Dnes"' in html
     assert " hotovo" in html and "· další krok:" in html
     assert "<details open" not in html.split('id="pruvodce"')[0][-200:]
     # karty jsou v rozbalovací části (asistentka je umí ukázat – sbalené rozbalí)
@@ -56,19 +55,24 @@ def test_spravce_vypne_casti(lab):  # noqa: F811
     assert 'id="moduly"' in html and html.count('name="hodnoceni"') == 1
     assert all(f'name="{m.key}" class="mt-1" checked' in html for m in modules.MODULES)
 
-    response = client.post(url, {"akce": "moduly", "mdc": "on", "sporty": "on"}, follow=True)
-    assert response.redirect_chain[-1][0].endswith("#moduly")
+    # jedno tlačítko uloží celou stránku; zaškrtnuté zůstane, ostatní se vypne
+    name = org.name
+    response = client.post(url, {"nazev": name, "prepinace": "1", "mdc": "on", "sporty": "on",
+                                 "auto_draft": "on"}, follow=True)
+    assert response.redirect_chain == [(url, 302)]
     org.refresh_from_db()
+    assert org.name == name and org.auto_draft
     assert (org.show_sport_chain, org.show_mdc, org.show_demands, org.show_sports) == (
         False, True, False, True)
-    assert any("Vypnuto: Hodnocení sportu, Nároky sportu" in str(m)
-               for m in response.context["messages"])
     log = AuditLog.objects.filter(action=AuditLog.Action.UPDATE).latest("pk")
-    assert "co aplikace ukazuje" in json.dumps(log.detail, ensure_ascii=False)
+    assert log.detail == {"nastaveni": "pracoviste", "Hodnocení_sportu": "vypnuto",
+                          "Nároky_sportu": "vypnuto"}
+    # formulář bez přepínačů (třeba starší otevřená stránka) nic nevypne
+    client.post(url, {"nazev": name})
     # metodik pracoviště nenastavuje
-    assert _client(lab["eva"]).post(url, {"akce": "moduly"}).status_code == 403
+    assert _client(lab["eva"]).post(url, {"prepinace": "1"}).status_code == 403
     org.refresh_from_db()
-    assert org.show_mdc
+    assert org.show_mdc and org.auto_draft
 
 
 def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811

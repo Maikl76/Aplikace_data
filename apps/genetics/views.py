@@ -48,7 +48,7 @@ def _may_research(user) -> bool:
 
 
 RESEARCH_DENIED = ("Výzkumný export genetiky stáhne správce, nebo účet s přístupem ke genetice "
-                   "i k exportům dat. Přístup nastavuje správce v Kolegové → Přístup.")
+                   "i k exportům dat. Přístup nastavuje správce v Nastavení → Kolegové.")
 
 
 def _denied(request, reason):
