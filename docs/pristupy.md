@@ -135,6 +135,9 @@ v jeho rozsahu (ostatní jdou vynechat); nové klienty z importu nezakládá (no
 by vypadl z jeho rozsahu) a vidí jen soubory, které nahrál sám (nesou jména).
 Hlídač sledované složky běží pod systémovým účtem bez omezení.
 
+Kdo byl omezený jen na tým, který správce smazal, nevidí nikoho, dokud mu správce přístup znovu
+nenastaví. Prázdný výběr týmů jinak znamená všechny klienty vybraných sportů.
+
 Bez oprávnění *Jména* se jména nedešifrují nikde: v seznamech, ve zprávách
 (zpráva pod kódem), v e‑mailech ani v exportech. Ani ve formuláři *Upravit
 klienta*: jméno, datum narození a kontakty se tam neukážou a uložení je

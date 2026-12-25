@@ -475,6 +475,28 @@ def sees_subject(user, subject) -> bool:
     return not sc.teams or subject.team_id in sc.teams
 
 
+# Smazaný tým: prázdný výběr týmů znamená všechny klienty sportů účtu, takže kdo byl omezený
+# jen na smazaný tým, by po smazání viděl všechny. Místo toho nevidí nikoho, dokud mu správce
+# přístup znovu nenastaví. Signály, protože týmy maže nastavení, smazání sportu i administrace.
+
+def before_team_delete(sender, instance, **kwargs) -> None:
+    """Které účty mají tým ve výběru – po smazání už to vazba neřekne."""
+    instance.limited_accounts = list(Access.objects.filter(teams=instance)
+                                     .values_list("pk", flat=True))
+
+
+def after_team_delete(sender, instance, **kwargs) -> None:
+    """Účtům, kterým nezbyl žádný tým, zavře rozsah; ``cut_off_accounts`` = kterých se to týká."""
+    instance.cut_off_accounts = []
+    for access in (Access.objects.filter(pk__in=instance.limited_accounts, teams__isnull=True)
+                   .select_related("user")):
+        access.all_sports = False
+        access.configured = False
+        access.save(update_fields=["all_sports", "configured", "updated_at"])
+        access.sports.clear()
+        instance.cut_off_accounts.append(access.user)
+
+
 # --- popis pro stránky --------------------------------------------------------
 
 def summary(user) -> str:

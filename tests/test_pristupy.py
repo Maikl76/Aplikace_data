@@ -119,6 +119,55 @@ def test_rozsah_po_sportech_filtruje_vsude(lab):
     assert not Subject.objects.for_user(novy).exists() and not novy.is_staff
 
 
+def test_smazany_tym_neotevre_ostatni_klienty(lab):
+    """Účet omezený jen na tým po smazání týmu nevidí nikoho – ne všechny klienty sportu."""
+    org, flora, hana = lab["org"], lab["FTVS-0001"], lab["FTVS-0002"]
+    zeny, muzi = [Team.objects.create(organization=org, name=n, sport=lab["florbal"])
+                  for n in ("Ženy A", "Muži")]
+    Subject.objects.filter(pk=flora.pk).update(team=zeny)
+
+    def vidi(user):
+        return set(Subject.objects.for_user(User.objects.get(pk=user.pk)))
+
+    jen_tym = _user(org, Role.LAB, "jen.tym", all_sports=True, configured=True)
+    jen_tym.access.teams.set([zeny])
+    sport_a_tym = _user(org, Role.LAB, "sport.tym", all_sports=False, configured=True)
+    sport_a_tym.access.sports.set([lab["florbal"]])
+    sport_a_tym.access.teams.set([zeny])
+    dva_tymy = _user(org, Role.LAB, "dva.tymy", configured=True)
+    dva_tymy.access.teams.set([zeny, muzi])
+    vsichni = _user(org, Role.LAB, "vsichni", configured=True)
+    assert vidi(jen_tym) == vidi(sport_a_tym) == vidi(dva_tymy) == {flora}
+
+    page = _client(lab["admin"]).post(reverse("workplace_org"), {
+        "nazev": org.name, f"t{zeny.pk}_delete": "on",
+        f"t{muzi.pk}_name": "Muži", f"t{muzi.pk}_sport": lab["florbal"].pk,
+    }, follow=True).content.decode()
+    assert not Team.objects.filter(pk=zeny.pk).exists()
+    assert "jen.tym vidí klienty jen podle týmu, který jste smazali" in page
+    assert "sport.tym vidí" in page and "dva.tymy vidí" not in page
+    for user in (jen_tym, sport_a_tym):
+        assert vidi(user) == set()
+        assert user in access.unconfigured(org)          # správce to má ve Stavu pracoviště
+    assert vidi(dva_tymy) == set() and access.scope_text(User.objects.get(pk=dva_tymy.pk)) \
+        == "všechny sporty · jen Muži"                   # druhý tým zůstává, omezení platí
+    assert vidi(vsichni) == {flora, hana}
+
+
+def test_smazany_sport_s_tymy_neotevre_ostatni_klienty(lab):
+    """Totéž, když týmy mizí se sportem – i když jich účet měl z toho sportu víc."""
+    org = lab["org"]
+    tenis = Sport.objects.create(organization=org, code="tenis", name="Tenis")
+    tymy = [Team.objects.create(organization=org, name=n, sport=tenis) for n in ("U14", "U16")]
+    user = _user(org, Role.LAB, "tenis", all_sports=True, configured=True)
+    user.access.teams.set(tymy)
+    assert not Subject.objects.for_user(User.objects.get(pk=user.pk)).exists()
+    Team.objects.filter(sport=tenis).delete()            # hromadně, jako v administraci
+    tenis.delete()
+    assert not Subject.objects.for_user(User.objects.get(pk=user.pk)).exists()
+    assert not Access.objects.get(user=user).configured
+
+
 def test_vydava_metodik_sportu_laborant_jen_koncept(lab):
     org, flora, hana = lab["org"], lab["FTVS-0001"], lab["FTVS-0002"]
     laborant = _user(org, Role.LAB, "laborant")

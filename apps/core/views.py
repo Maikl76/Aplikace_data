@@ -570,7 +570,7 @@ def organization_settings(request):
         return redirect(reverse("workplace_org") + "#moduly")
     if request.method == "POST":
         post = request.POST
-        problems = []
+        problems, cut_off = [], []
         with transaction.atomic():
             name = post.get("nazev", "").strip()[:200]
             if name and name != org.name:
@@ -584,6 +584,7 @@ def organization_settings(request):
             for team in teams:
                 if f"t{team.pk}_delete" in post:
                     team.delete()  # klienti zůstanou, jen bez týmu
+                    cut_off += team.cut_off_accounts
                     continue
                 team_name = post.get(f"t{team.pk}_name", team.name).strip()[:120]
                 sport = sport_by_pk.get(post.get(f"t{team.pk}_sport", ""))
@@ -600,6 +601,10 @@ def organization_settings(request):
                 else:
                     Team.objects.create(organization=org, name=new_name, sport=new_sport)
         record(request, AuditLog.Action.UPDATE, org, nastaveni="pracoviste")
+        for account in cut_off:
+            problems.append(f"{account.get_full_name() or account.get_username()} vidí klienty jen "
+                            "podle týmu, který jste smazali. Teď nevidí nikoho, dokud účtu "
+                            "v Kolegové → Přístup neurčíte, koho má vidět.")
         for problem in problems:
             messages.warning(request, problem)
         messages.success(request, "Pracoviště a týmy jsou uložené.")
