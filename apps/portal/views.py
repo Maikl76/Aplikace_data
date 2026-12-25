@@ -222,7 +222,8 @@ def consents(request, pk):
     subject = _subject(request, pk)
     if request.method == "POST":
         _consent_action(request, subject)
-        return redirect("portal_consents", pk=pk)
+        anchor = "#genetika" if request.POST.get("akce", "").startswith("genetika") else ""
+        return redirect(reverse("portal_consents", args=[pk]) + anchor)
     sharings = list(subject.sharings.select_related("coach").order_by("-created_at"))
     for s in sharings:
         s.trener = accounts.coach_label(s.coach)
@@ -234,12 +235,15 @@ def consents(request, pk):
     audit = (AuditLog.objects.filter(subject_code=subject.code)
              .exclude(user=request.user).select_related("user")
              .order_by("-timestamp")[:40])
+    from apps.genetics import clients as genetic_clients
     from apps.genetics import services as genetics
 
     return render(request, "portal/consents.html", {
         "subject": subject,
         "genetika": genetics.consent_state(subject),
         "genetika_dotaznik": questionnaires.latest(subject, "genetika"),
+        "genetika_cile": genetic_clients.goal_options(),
+        "genetika_cil": genetic_clients.goal_code(subject),
         "consents": subject.consents.order_by("-granted_on"),
         "sharings": sharings,
         "coaches": available,
@@ -252,6 +256,9 @@ def _consent_action(request, subject):
     action = request.POST.get("akce")
     if action in ("genetika_udelit", "genetika_odvolat"):
         _genetics_consent(request, subject, action)
+        return
+    if action == "genetika_cil":
+        _genetics_goal(request, subject)
         return
     if action == "sdilet":
         coach = accounts.coaches(subject.organization).filter(pk=request.POST.get("trener")).first()
@@ -286,7 +293,8 @@ def _consent_action(request, subject):
 
 @athlete_required
 def genetics_questionnaire(request, pk):
-    """Dotazník ke genetickému vyšetření vyplňuje sportovec sám – jen s platným souhlasem."""
+    """Celý dotazník genetiky je nepovinný; vyplňuje ho sportovec sám, jen s platným souhlasem."""
+    from apps.genetics import clients as genetic_clients
     from apps.genetics import seed
     from apps.genetics import services as genetics
 
@@ -299,25 +307,40 @@ def genetics_questionnaire(request, pk):
         messages.error(request, "Dotazník zatím není připravený.")
         return redirect("portal_consents", pk=pk)
     previous = questionnaires.latest(subject, seed.QUESTIONNAIRE_CODE)
-    missing, values = [], None
     if request.method == "POST":
         values = questionnaires.parse_answers(form, request.POST)
-        missing = questionnaires.missing_required(form, values)
-        if not missing:
-            response = questionnaires.save_standalone(
-                subject, form, values, source=QuestionnaireResponse.Source.SUBJECT)
-            record(request, AuditLog.Action.UPDATE, response, subject_code=subject.code,
-                   dotaznik=form.code)
-            messages.success(request, "Děkujeme, dotazník je uložený.")
-            return redirect("portal_consents", pk=pk)
-        messages.error(request, "Doplňte povinné otázky, nebo u nich zvolte „nevím“ / „netýká se“.")
+        response = questionnaires.save_standalone(
+            subject, form, values, source=QuestionnaireResponse.Source.SUBJECT)
+        genetic_clients.goal_from(response)
+        record(request, AuditLog.Action.UPDATE, response, subject_code=subject.code,
+               dotaznik=form.code)
+        messages.success(request, "Děkujeme, dotazník je uložený.")
+        return redirect("portal_consents", pk=pk)
     return render(request, "measurements/questionnaire_form.html", {
-        "questionnaire": form, "subject": subject, "previous": previous, "missing": missing,
-        "sections": questionnaires.sections(form, previous, values=values, missing=missing),
+        "questionnaire": form, "subject": subject, "previous": previous, "optional": True,
+        "sections": questionnaires.sections(form, previous),
         "back_url": reverse("portal_consents", args=[subject.pk]),
         "back_label": "Souhlasy a sdílení",
         "subjects_count": subjects_for(request.user).count(),
     })
+
+
+def _genetics_goal(request, subject):
+    """Hlavní cíl – jediná otázka, kterou genetická zpráva od klienta potřebuje."""
+    from apps.genetics import clients as genetic_clients
+    from apps.genetics import services as genetics
+
+    if not genetics.consent_state(subject).valid:
+        messages.warning(request, "Cíl jde zapsat až po udělení souhlasu s genetickými daty.")
+        return
+    try:
+        genetic_clients.set_goal(subject, request.POST.get("cil", ""), by=request.user)
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return
+    record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code, genetika="cil")
+    messages.success(request, "Děkujeme, váš cíl je zapsaný. Zpráva podle něj navrhne, co má "
+                              "smysl doměřit.")
 
 
 def _genetics_consent(request, subject, action):
@@ -328,7 +351,7 @@ def _genetics_consent(request, subject, action):
         if action == "genetika_udelit":
             genetics.grant_consent(subject, by=request.user, note="uděleno v účtu sportovce")
             messages.success(request, "Souhlas s genetickými daty je udělený. Kdykoli ho tady "
-                                      "můžete odvolat – uložené genotypy se pak smažou.")
+                                      "můžete odvolat, uložené výsledky se pak smažou.")
         else:
             genetics.revoke_consent(subject, by=request.user)
             messages.info(request, "Souhlas je odvolaný a uložené genotypy jsou smazané. "

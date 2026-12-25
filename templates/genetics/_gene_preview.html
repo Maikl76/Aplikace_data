@@ -1,0 +1,14 @@
+{# Ukázka zprávy u genu (apps/genetics/gene_views.py: preview). Klient je smyšlený. #}
+{% load ui %}
+<section class="card ukazka-zpravy" data-ukazka aria-label="Ukázka zprávy">
+  <p class="text-xs text-muted">Takhle to bude ve zprávě (smyšlený klient)</p>
+  <p class="ukazka-cislo">{{ preview.variant.topic }}</p>
+  <p class="text-xs text-muted">gen {{ preview.variant.gene }}, váš výsledek {{ preview.genotype }}</p>
+  {% for line in preview.lines %}
+    {% if line.answered %}
+      <div class="ukazka-veta je{% if line.current %} ted{% endif %}" data-veta="{{ line.key }}">{% if line.list and line.texts %}<ul class="ge-odrazky">{% for text in line.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% elif line.list %}Bez doporučení.{% else %}{{ line.texts.0 }}{% endif %}</div>
+    {% else %}
+      <p class="ukazka-veta neni{% if line.current %} ted{% endif %}" data-chybi="{{ line.key }}">Zatím neřekne, {{ line.missing }}{% if line.proposed %} – návrh čeká na garanta{% endif %}.</p>
+    {% endif %}
+  {% endfor %}
+</section>

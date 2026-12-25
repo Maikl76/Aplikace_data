@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Klienti – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="klienti" %}
+<h1 class="text-2xl font-semibold">Klienti</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Kdo má genetické vyšetření a co je u něj na řadě.</p>
+
+{% if key_missing %}<section class="card px-5 py-4 mb-4 ge-pozor"><p class="text-sm">Chybí šifrovací klíč genetiky, výsledky teď nejde uložit ani číst. Doplní ho správce (Nastavení → Provoz a zálohy).</p></section>{% endif %}
+{% if silent %}
+<section class="card px-5 py-4 mb-4 ge-pozor" data-geny-mlci>
+  <h2 class="card-title">Zpráva zatím nemá co říct</h2>
+  <p class="text-sm mt-1">U žádného genu ještě není potvrzené, co jeho výsledek znamená. Souhlasy a výsledky zapisovat můžete.</p>
+  <a class="btn btn-sm mt-3" href="{% url 'genetics_genes' %}">Připravit geny</a>
+</section>
+{% endif %}
+
+<section class="card px-5 py-1" id="klienti">
+  <ul class="pr-seznam">
+    {% for c in clients %}
+    <li data-klient="{{ c.subject.code }}">
+      <div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{{ c.url }}">{{ c.name }}</a>
+        <p class="text-xs text-muted">{% if c.name != c.subject.code %}{{ c.subject.code }}{% if c.subject.age or c.subject.sport %} · {% endif %}{% endif %}{% if c.subject.age %}{{ c.subject.age }} let{% endif %}{% if c.subject.sport %}{% if c.subject.age %}, {% endif %}{{ c.subject.sport.name }}{% endif %}</p></div>
+      <span class="badge {% if c.rank == 3 %}badge-good{% elif c.waiting %}badge-warn{% endif %}" data-stav>{{ c.status }}</span>
+      <a class="btn btn-sm{% if c == first %} btn-primary{% endif %}" href="{{ c.url }}" aria-label="{{ c.button }}: {{ c.name }}">{{ c.button }}</a>
+    </li>
+    {% empty %}
+    <li class="text-sm text-muted">Zatím nikdo. Přidejte prvního klienta, nebo počkejte, až souhlas potvrdí v portálu.</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<details class="mt-4" id="pridat" {% if not clients %}open{% endif %}>
+  <summary class="btn">{% icon "plus" %}Přidat klienta</summary>
+  <form method="post" class="card p-5 mt-3 max-w-xl" data-pridat>
+    {% csrf_token %}
+    {% if candidates %}
+    <label class="block"><span class="text-sm font-medium">Kdo má mít genetické vyšetření</span>
+      <select name="klient" class="input mt-1" required>
+        <option value="">vyberte ze sportovců</option>
+        {% for pk, label in candidates %}<option value="{{ pk }}">{{ label }}</option>{% endfor %}
+      </select></label>
+    <div class="vys-akce"><button class="btn btn-primary">Přidat a pokračovat</button></div>
+    {% else %}<p class="text-sm text-muted">Všichni sportovci, které vidíte, už v seznamu jsou.</p>{% endif %}
+    <p class="text-sm text-muted mt-3">Klient, který v aplikaci ještě není, se nejdřív založí ve <a class="link" href="{% url 'subject_list' %}">Sportovcích</a>.</p>
+  </form>
+</details>
+{% endblock %}

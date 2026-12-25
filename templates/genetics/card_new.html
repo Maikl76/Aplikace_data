@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Nová karta – FTVS{% endblock %}
+{% block title %}Nový gen – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="max-w-3xl">
-  <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>
-  <h1 class="text-2xl font-semibold leading-tight">Nová genová karta</h1>
-  <p class="text-sm text-2 mt-1 mb-4">Karta je stanovisko laboratoře k jedné variantě. Tady založíte variantu (gen, rsID, genotypy); obsah karty pak vede průvodce v osmi krocích – co gen dělá, texty pro genotypy, doporučení s důvody, kontext z dotazníku, co se říkat nesmí, zdroje a důkazy, kontrola a schválení. Karta vznikne jako návrh; do zprávy jde až schválená.</p>
+  <h1 class="text-2xl font-semibold leading-tight">Nový gen</h1>
+  <p class="text-sm text-2 mt-1 mb-4">Vyplňte, o který gen jde a jaké může mít výsledky. Pak vás aplikace provede čtyřmi otázkami: co gen dělá, co znamená výsledek, co se z něj poznat nedá a co doporučit.</p>
   <form method="post" class="space-y-3">{% csrf_token %}
     {% include "genetics/_variant_fields.html" %}
     <div class="flex flex-wrap items-center gap-2">
-      <button class="btn btn-primary">{% icon "plus" %}Založit kartu a pokračovat</button>
-      <a href="{% url 'genetics_home' %}" class="btn">Zpět</a>
-      {% if pristup.manage %}<a href="{% url 'genetics_setup_cards' %}" class="text-xs text-muted sm:ml-auto">Máte Word s podklady? Načíst z Wordu založí všechny karty najednou.</a>{% endif %}
+      <button class="btn btn-primary">{% icon "plus" %}Založit gen a pokračovat</button>
+      <a href="{% url 'genetics_genes' %}" class="btn">Zpět</a>
+      {% if pristup.manage %}<a href="{% url 'genetics_setup_cards' %}" class="text-xs text-muted sm:ml-auto">Máte Word s podklady? Načíst z Wordu založí všechny geny najednou.</a>{% endif %}
     </div>
   </form>
 </div>

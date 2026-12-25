@@ -376,7 +376,8 @@ class _Context:
                     fill="poznatky")
 
     def genetics(self, demand, rows) -> Cell:
-        """Genetické oblasti se společnými ukazateli, schválené karty a souvislosti."""
+        """Genetické oblasti se společnými ukazateli, geny, o kterých zpráva mluví, a souvislosti."""
+        from apps.genetics import answers as gene_answers
         from apps.genetics.models import Domain, GeneVariant
         from apps.rules import souvislosti
 
@@ -390,7 +391,7 @@ class _Context:
         cards = []
         for variant in GeneVariant.objects.filter(domain__in=domains, is_active=True):
             card = variant.current_card()
-            if card is not None:
+            if gene_answers.MEANS in gene_answers.valid(card):
                 cards.append((variant, card))
         links = [(r, ids) for r, ids in self.genetic_rules if ids & metric_ids]
         approved_links = [r for r, _ in links if r.status == ReviewStatus.ACTIVE
@@ -408,21 +409,22 @@ class _Context:
             if row["change"].state not in (OK,):
                 warnings.append(f"Genetická zpráva u oblasti neřekne, zda je změna "
                                 f"{row['metric'].name} skutečná – chybí MDC.")
-        genes = ", ".join(sorted({v.gene for v, _ in cards}))
+        genes = ", ".join(sorted({v.topic for v, _ in cards}))
         if approved_links:
             return Cell(OK, f"{names}: souvislost platí ({len(approved_links)})",
-                        detail=f"schválené karty: {genes}" if genes else "", url=url,
+                        detail=f"zpráva mluví o genech: {genes}" if genes else "", url=url,
                         warnings=warnings)
         if waiting:
             return Cell(PROPOSED, f"{names}: souvislost čeká na schválení", url=url,
-                        detail=f"schválené karty: {genes}" if genes else "", warnings=warnings)
+                        detail=f"zpráva mluví o genech: {genes}" if genes else "",
+                        warnings=warnings)
         if cards:
-            return Cell(PARTIAL, f"{names}: schválené karty {genes}",
+            return Cell(PARTIAL, f"{names}: zpráva mluví o genech {genes}",
                         detail="souvislost (pravidlo s genotypem) zatím není – zapíše ji "
                                "metodik a schválí garant oblasti",
-                        url=reverse("genetics_card", args=[cards[0][1].pk]), warnings=warnings)
-        return Cell(MISSING, f"{names}: žádná schválená genová karta",
-                    url=reverse("genetics_home"), warnings=warnings)
+                        url=reverse("genetics_gene", args=[cards[0][0].pk]), warnings=warnings)
+        return Cell(MISSING, f"{names}: garant zatím nepotvrdil texty žádného genu",
+                    url=reverse("genetics_genes"), warnings=warnings)
 
     def pending(self) -> dict:
         """Návrhy, které čekají na schválení – kolik a kde."""

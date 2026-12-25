@@ -9,7 +9,7 @@
    "full_name": "Cytochrome P450 1A2 (Cytochrom P450 1A2)",
    "rsid": "rs762551",
    "notation": "rs762551 (-163C>A; intron/promotorová regulační oblast)",
-   "subtitle": "Kofein a individuální odezva",
+   "subtitle": "Kofein",
    "genotypes": [
     "AA",
     "AC",
@@ -410,7 +410,7 @@
     {
      "genotype": "",
      "kind": "nutrition",
-     "text": "Zda Vám kofein skutečně pomáhá, by ukázal pokus: stejný test jednou bez kofeinu a jednou s obvyklou dávkou. Dávka se zapíše v podmínkách provedení testu, aby šla obě provedení porovnat.",
+     "text": "Zda vám kofein skutečně pomáhá, by ukázal pokus: stejný test jednou bez kofeinu a jednou s obvyklou dávkou. Dávka se zapíše v podmínkách provedení testu, aby šla obě provedení porovnat.",
      "basis": "measurement",
      "merge_key": "pokus-kofein",
      "order": 12,

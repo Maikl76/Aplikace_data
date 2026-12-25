@@ -25,8 +25,8 @@ jeden další krok u produktů, viz [odpovednosti.md](odpovednosti.md)):
 
 - větu **Proč** – k čemu krok je, pro člověka, který ho vidí poprvé;
 - tlačítko **… a ukázat** – otevře stránku a šipkou ukáže místo, kde se krok řeší;
-- **Čeká na vás** – garantovi genetické oblasti: karty a pravidla s genotypem,
-  které čekají na jeho schválení;
+- **Čeká na vás** – garantovi genů: návrhy kolegů, upravené odborné karty
+  a pravidla s genotypem, o kterých má rozhodnout;
 - **Na této stránce** – kroky právě otevřené stránky (testovací den, zpráva,
   karta sportovce…). Ty čte přímo ze stránky v prohlížeči; nikam se
   neposílají.
@@ -74,7 +74,8 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
 | Článek do zpráv | účet, který upravuje články | nahrát článek, co jsme v něm našli, vlastní informace, hotovo, co zpráva umí |
 | Testovací den až zpráva | účet, který zadává měření | vybrat sportovce, vybrat testy, založit den, otevřít test, zapsat a uložit hodnoty, vytvořit zprávu, souhrn, vydání |
 | Složitější pravidlo | účet, který nastavuje testy nebo sporty | nové pravidlo, název, podmínka, text nálezu, uložit, otevřít své pravidlo, vyzkoušet a zapnout |
-| Genová karta a schválení | správce, garant oblasti, určený metodik | nová karta, varianta, založit kartu, první krok karty, přehled kroků, revize, úkol revize, souhrn, schválení |
+| Připravit gen | správce, garant, určený metodik | otevřít gen, čtyři otázky, ukázka zprávy, přečíst text, použít a dál |
+| Genetika klienta | účet s přístupem ke genetice | klienti, tři kroky, co je na řadě, jedno hlavní tlačítko |
 | Import z přístroje | účet, který zadává měření | vybrat soubor, načíst, sportovci v souboru, uložit, kam se zapsalo, testovací dny |
 
 ### Aby průvodce neskončil ve slepé uličce
@@ -206,7 +207,7 @@ v laboratoři, platí tři pravidla:
 | „další“ · „zpět“ · „přeskočit“ · „ukončit“ | zmáčkne stejné tlačítko na kartě průvodce |
 | „zopakuj“ | přečte krok znovu |
 | popisek tlačítka na kartě, třeba „sportovec není v aplikaci“ | zmáčkne to tlačítko |
-| „Asistentko, proveď mě testovacím dnem“ (nastavením pracoviště, novým pravidlem, genovou kartou, importem) | spustí průvodce |
+| „Asistentko, proveď mě testovacím dnem“ (nastavením pracoviště, novým pravidlem, přípravou genu, genetikou klienta, importem) | spustí průvodce |
 | „Asistentko, co teď?“ | otevře záložku Co teď |
 | „Asistentko,“ a otázka vlastními slovy | otázka se ukáže v poli a **čeká na potvrzení**: „ano“ ji odešle, „zrušit“ zahodí. Sama se neodešle |
 | jen „Asistentko.“ | čeká: věta, kterou řeknete do 8 s, patří jí |

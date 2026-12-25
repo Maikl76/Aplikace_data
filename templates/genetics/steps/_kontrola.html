@@ -1,11 +1,11 @@
 <section class="card p-4 border-l-4" style="border-left-color: {% if checklist.ok %}var(--good){% else %}var(--warn){% endif %}">
-  <h2 class="card-title mb-1">Kontrola před schválením</h2>
+  <h2 class="card-title mb-1">Co kartě chybí</h2>
   {% if checklist.blocking %}
-    <p class="text-sm mb-1"><strong>Blokuje schválení:</strong></p>
+    <p class="text-sm mb-1"><strong>Bez toho kartu nejde potvrdit:</strong></p>
     <ul class="text-sm list-disc pl-5 space-y-0.5">{% for i in checklist.blocking %}<li>{{ i.text }}</li>{% endfor %}</ul>
-  {% else %}<p class="text-sm">Bez blokujících nedostatků.</p>{% endif %}
+  {% else %}<p class="text-sm">Nic podstatného nechybí.</p>{% endif %}
   {% if checklist.warnings %}
-    <p class="text-sm mt-2 mb-1 text-muted">K doplnění (neblokuje):</p>
+    <p class="text-sm mt-2 mb-1 text-muted">K doplnění, když budete chtít:</p>
     <ul class="text-sm list-disc pl-5 space-y-0.5 text-2">{% for i in checklist.warnings %}<li>{{ i.text }}</li>{% endfor %}</ul>
   {% endif %}
 </section>
@@ -23,7 +23,7 @@
         {% if r.source %}<div class="text-xs text-muted">zdroj: {{ r.source }}</div>{% endif %}
         {% if r.is_review_change or r.is_undo_record %}
           <p class="text-xs mt-2">{% if r.reverted %}<span class="badge badge-warn">vráceno</span> {% endif %}{% if r.is_undo_record %}<span class="badge badge-warn">vrácení rozhodnutí</span> {% endif %}<span class="text-muted">Odůvodnění:</span> {{ r.decision_note|default:"—" }}</p>
-          <p class="text-xs text-muted mt-1">Zápis z revize krok za krokem – text karty už odpovídá rozhodnutí, tady se nemění.{% if not r.is_undo_record and not r.reverted %} Rozmysleli jste si to? <a class="link" href="{% url 'genetics_review_summary' card.pk %}">Vrátit jde v souhrnu karty</a>.{% endif %}</p>
+          <p class="text-xs text-muted mt-1">Zápis z odborných poznámek nebo ze čtyř otázek – text karty už odpovídá rozhodnutí, tady se nemění.{% if not r.is_undo_record and not r.reverted %} Rozmysleli jste si to? <a class="link" href="{% url 'genetics_review_summary' card.pk %}">Vrátit jde v souhrnu karty</a>.{% endif %}</p>
         {% else %}
         <div class="grid sm:grid-cols-[auto_1fr] gap-2 mt-2 items-start">
           <select name="rev_decision_{{ r.pk }}" class="input w-auto text-sm py-1" aria-label="Rozhodnutí: {{ r.part }}">{% for value, label in decisions %}<option value="{{ value }}" {% if r.decision == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
@@ -36,7 +36,7 @@
 {% endif %}
 
 <section class="card p-4 text-sm">
-  <h2 class="card-title mb-1">Kdo schvaluje</h2>
-  <p>Garant oblasti „{{ variant.domain }}“: {% for g in guarantors %}{{ g.get_full_name|default:g.get_username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="badge badge-warn">nikdo není nastaven – nastaví správce v kroku 1 nastavení genetiky</span>{% endfor %}</p>
-  <p class="text-xs text-muted mt-1">Stav karty: {{ card.get_status_display|lower }}. {% if card.status == "draft" %}Po odeslání k revizi kartu schválí garant; do té doby jde dál upravovat.{% else %}Garant schválí, když kontrola nic neblokuje; kartu jde vrátit k úpravě.{% endif %}</p>
+  <h2 class="card-title mb-1">Kdo kartu potvrzuje</h2>
+  <p>Garant oblasti „{{ variant.domain }}“: {% for g in guarantors %}{{ g.get_full_name|default:g.get_username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="badge badge-warn">nikdo – určí ho správce v Další nastavení → Kdo za co odpovídá</span>{% endfor %}</p>
+  <p class="text-xs text-muted mt-1">Stav karty: {{ card.get_status_display|lower }}. {% if card.status == "draft" %}Garant ji potvrdí najednou; do té doby jde dál upravovat.{% else %}Garant ji potvrdí, když nic podstatného nechybí; vrátit ji k úpravě jde taky.{% endif %}</p>
 </section>

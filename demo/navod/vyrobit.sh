@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Snímky (a videa) průvodce genetikou ze smyšlených dat.
 #
-#   bash demo/navod/vyrobit.sh revize                 snímky kapitoly → static/navod/genetika/*.webp
-#   bash demo/navod/vyrobit.sh revize zprava --video  více kapitol, navíc videa s titulky
+#   bash demo/navod/vyrobit.sh geny                   snímky kapitoly → static/navod/genetika/*.webp
+#   bash demo/navod/vyrobit.sh geny klient --video    více kapitol, navíc videa s titulky
 #   bash demo/navod/vyrobit.sh vse --video            všechny kapitoly
 #
 # Videa: $NAVOD_VEN/genetika-<pořadí>-<kapitola>.mp4 (výchozí: dočasná složka).
@@ -26,7 +26,7 @@ for p in sorted(pathlib.Path("apps/genetics/navod").glob("*.json"),
        KAPITOLY+=("$arg") ;;
   esac
 done
-[ ${#KAPITOLY[@]} -gt 0 ] || { echo "Zadejte kapitolu (např. revize) nebo vse."; exit 1; }
+[ ${#KAPITOLY[@]} -gt 0 ] || { echo "Zadejte kapitolu (např. geny) nebo vse."; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/navod.XXXXXX")"
 PORT="${NAVOD_PORT:-8777}"
@@ -36,10 +36,7 @@ VEN="${NAVOD_VEN:-$WORK}"
 klic() { python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'; }
 udaj() { python -c "import json, sys; print(json.load(open(sys.argv[1], encoding='utf-8')).get('$2', '$3'))" \
   "apps/genetics/navod/$1.json"; }
-export DJANGO_SETTINGS_MODULE=config.settings.dev DEMO_MODE=1 LLM_BACKGROUND=0
-# AI je „zapnutá“ (panel návrhů v revizi), model ale nikam nevolá – návrh připraví priprava.py.
-# Kapitola s "ai": false (zpráva) běží s vypnutou AI: souhrn napíše šablona.
-export LLM_BASE_URL=http://127.0.0.1:9/v1
+export DJANGO_SETTINGS_MODULE=config.settings.dev DEMO_MODE=1 LLM_BACKGROUND=0 LLM_ENABLED=0
 export IDENTITY_ENCRYPTION_KEY="$(klic)" GENETICS_ENCRYPTION_KEY="$(klic)"
 export NAVOD_HESLO="$(python -c 'import secrets; print(secrets.token_urlsafe(18))')"
 export NAVOD_URL="http://127.0.0.1:$PORT"
@@ -62,20 +59,16 @@ spustit() {   # server nad kopií připravené databáze kapitoly
 }
 
 echo "Připravuji ukázková data ($WORK)…"
-export LLM_ENABLED=1
 (
   export DATABASE_URL="sqlite:///$WORK/zaklad.sqlite3"
   python manage.py migrate --noinput -v 0
   python manage.py bootstrap_demo --subjects 12 --sessions 2
   python manage.py nacist_navrhy_karet
-  python manage.py nacist_clanky
-  python manage.py ukazkova_genetika
 ) > "$WORK/priprava.log" 2>&1 || { echo "Příprava selhala – viz $WORK/priprava.log"; exit 1; }
 
 mkdir -p "$OUT" "$VEN"
 for K in "${KAPITOLY[@]}"; do
   echo "== $K"
-  if [ "$(udaj "$K" ai True)" = "False" ]; then export LLM_ENABLED=0; else export LLM_ENABLED=1; fi
   export NAVOD_KAPITOLA="$K" NAVOD_CILE="$WORK/$K-cile.json"
   cp "$WORK/zaklad.sqlite3" "$WORK/$K.sqlite3"
   DATABASE_URL="sqlite:///$WORK/$K.sqlite3" python manage.py shell < demo/navod/priprava.py

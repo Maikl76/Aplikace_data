@@ -185,7 +185,8 @@ TOUR_WORDS = {
     "pracoviste": ("pracovist", "nastaven"),
     "den": ("testovac", "dnem", "den", "zprav", "mereni"),
     "pravidlo": ("pravidl",),
-    "karta": ("genov", "kart", "genetik"),
+    "klient": ("klient", "vzor", "genetik"),
+    "gen": ("gen", "kart"),
     "import": ("import", "pristroj", "export"),
 }
 

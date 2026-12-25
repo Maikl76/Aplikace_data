@@ -80,6 +80,7 @@ LAB_ONLY_PATHS = (
     r"^/sporty/\d+/smazat/",             # smazání zaměření se týká jeho sportovců
     r"^/nastaveni/sablony-zprav/.+/nahled/",   # náhled šablony na zprávě sportovce
     r"^/sporty/testy/z-exportu/",        # export z přístroje nese hodnoty sportovců
+    r"^/genetika/klienti/",              # kdo má genetické vyšetření
     r"^/genetika/sportovec/",            # genetické výsledky sportovců
     r"^/genetika/vyzkum/",               # výzkumný export
 )
@@ -230,7 +231,7 @@ LAB_ONLY_TABLES = frozenset({
     "external_externalexam",
     "booking_bookingrequest", "booking_bookingrequest_offers", "booking_participant",
     "booking_slot", "booking_offer", "booking_offer_protocols",
-    "genetics_geneticsample", "genetics_genotype",
+    "genetics_geneticclient", "genetics_geneticsample", "genetics_genotype",
     # provoz: přihlášení laboratoře, balíčky nastavení, administrace, dotazy asistentce
     "django_session", "django_admin_log", "catalog_settingstransfer",
     "assistant_assistantquestion",

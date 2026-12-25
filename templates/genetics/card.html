@@ -2,32 +2,34 @@
 {% load ui %}
 {% block title %}{{ card }} – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" with tab="geny" %}
 <div class="card p-5 mb-5">
   <div class="flex flex-wrap items-start gap-4">
     <div class="min-w-0 flex-1">
-      <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>
+      <a href="{% url 'genetics_gene' variant.pk %}" class="text-sm link">← {{ variant.topic }}</a>
       <h1 class="text-2xl font-semibold leading-tight">{{ variant.gene }} <span class="text-muted font-normal">/ {{ variant.rsid }}</span> <span class="text-base font-normal text-muted">verze {{ card.version }}</span></h1>
+      <p class="text-sm text-muted">Celá odborná karta genu. Co z ní zpráva klientovi řekne, se potvrzuje ve <a class="link" href="{% url 'genetics_gene' variant.pk %}">čtyřech otázkách</a>.</p>
       <div class="mt-1 flex flex-wrap gap-1.5 text-sm">
         <span class="badge {% if card.status == 'approved' %}badge-good{% elif card.status == 'review' %}badge-warn{% endif %}">{{ card.get_status_display }}</span>
         <span class="badge">{{ variant.domain }}</span>
-        {% if variant.subtitle %}<span class="badge">{{ variant.subtitle }}</span>{% endif %}
+        {% if variant.subtitle and variant.subtitle != variant.domain.name %}<span class="badge">{{ variant.subtitle }}</span>{% endif %}
         {% if not variant.is_active %}<span class="badge badge-warn">varianta vypnuta</span>{% endif %}
-        {% if card.approver_label %}<span class="badge badge-good">schválil {{ card.approver_label }} · {{ card.approved_at|date:"d.m.Y" }}</span>{% endif %}
+        {% if card.approver_label %}<span class="badge badge-good">potvrzeno: {{ card.approver_label }} · {{ card.approved_at|date:"d.m.Y" }}</span>{% endif %}
       </div>
       {% if versions|length > 1 %}
         <p class="text-xs text-muted mt-2">Verze: {% for v in versions %}{% if v.pk == card.pk %}<strong>v{{ v.version }}</strong>{% else %}<a class="link" href="{% url 'genetics_card' v.pk %}">v{{ v.version }}</a>{% endif %} ({{ v.get_status_display|lower }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
       {% endif %}
     </div>
     <div class="flex flex-wrap gap-2">
-      {% if card.is_editable and may_edit %}<a href="{% url 'genetics_review_task' card.pk %}" class="btn {% if card.status == 'draft' %}btn-primary{% endif %}">{% icon "list" %}Revize krok za krokem</a><a href="{% url 'genetics_card_edit' card.pk %}" class="btn">{% icon "edit" %}Upravit</a>{% endif %}
+      {% if card.is_editable and may_edit %}<a href="{% url 'genetics_card_edit' card.pk %}" class="btn">{% icon "edit" %}Upravit</a><a href="{% url 'genetics_review_task' card.pk %}" class="btn">{% icon "list" %}Poznámky k ověření</a>{% endif %}
       {% if may_edit %}
         <form method="post" action="{% url 'genetics_card_action' card.pk %}" class="flex flex-wrap gap-2">{% csrf_token %}
-          {% if card.status == 'draft' %}<button name="akce" value="k_revizi" class="btn">{% icon "check" %}Poslat k revizi garantovi</button>{% endif %}
+          {% if card.status == 'draft' %}{% if may_approve %}<button name="akce" value="schvalit" class="btn" {% if not checklist.ok %}disabled title="Nejdřív odstraňte blokující nedostatky"{% endif %} onclick="return confirm('Potvrdit celou kartu najednou? Zpráva pak použije všechny její texty.')">{% icon "check" %}Potvrdit celou kartu</button>{% else %}<button name="akce" value="k_revizi" class="btn">{% icon "check" %}Předat garantovi</button>{% endif %}{% endif %}
           {% if card.status == 'review' %}
             <button name="akce" value="vratit" class="btn">Vrátit k úpravě</button>
-            {% if may_approve %}<button name="akce" value="schvalit" class="btn btn-primary" {% if not checklist.ok %}disabled title="Nejdřív odstraňte blokující nedostatky"{% endif %} onclick="return confirm('Schválit kartu? Schválené znění je neměnné; další změna je nová verze.')">{% icon "check" %}Schválit</button>{% else %}<span class="btn" style="opacity:.6" title="Schvaluje jen garant oblasti">Schvaluje garant oblasti</span>{% endif %}
+            {% if may_approve %}<button name="akce" value="schvalit" class="btn btn-primary" {% if not checklist.ok %}disabled title="Nejdřív odstraňte blokující nedostatky"{% endif %} onclick="return confirm('Potvrdit celou kartu najednou? Zpráva pak použije všechny její texty.')">{% icon "check" %}Potvrdit celou kartu</button>{% else %}<span class="btn" style="opacity:.6" title="Schvaluje jen garant oblasti">Schvaluje garant oblasti</span>{% endif %}
           {% endif %}
-          {% if card.status == 'approved' or card.status == 'original' or card.status == 'superseded' %}{% if not has_working %}<button name="akce" value="nova_verze" class="btn">{% icon "plus" %}Nová verze k revizi</button>{% endif %}{% endif %}
+          {% if card.status == 'approved' or card.status == 'original' or card.status == 'superseded' %}{% if not has_working %}<button name="akce" value="nova_verze" class="btn">{% icon "edit" %}Upravit odborné texty</button>{% endif %}{% endif %}
           {% if may_retire and card.status != 'retired' and card.status != 'original' %}<button name="akce" value="vyradit" class="btn" onclick="return confirm('Vyřadit tuto verzi karty?')">Vyřadit</button>{% endif %}
         </form>
       {% endif %}
@@ -37,13 +39,13 @@
 
 {% if checklist %}
   <section class="card p-4 mb-5 border-l-4 info-sekce" style="border-left-color: {% if checklist.ok %}var(--good){% else %}var(--warn){% endif %}">
-    {% include "genetics/_sekce_napoveda.html" with klic="kontrola" nadpis="Kontrola před schválením" h=napoveda.kontrola mezera="mb-1" %}
+    {% include "genetics/_sekce_napoveda.html" with klic="kontrola" nadpis="Co kartě chybí" h=napoveda.kontrola mezera="mb-1" %}
     {% if checklist.blocking %}
-      <p class="text-sm mb-1"><strong>Blokuje schválení:</strong></p>
+      <p class="text-sm mb-1"><strong>Bez toho kartu nejde potvrdit:</strong></p>
       <ul class="text-sm list-disc pl-5 space-y-0.5">{% for i in checklist.blocking %}<li>{{ i.text }}</li>{% endfor %}</ul>
-    {% else %}<p class="text-sm">Bez blokujících nedostatků.</p>{% endif %}
+    {% else %}<p class="text-sm">Nic podstatného nechybí.</p>{% endif %}
     {% if checklist.warnings %}
-      <p class="text-sm mt-2 mb-1 text-muted">K doplnění (neblokuje):</p>
+      <p class="text-sm mt-2 mb-1 text-muted">K doplnění, když budete chtít:</p>
       <ul class="text-sm list-disc pl-5 space-y-0.5 text-2">{% for i in checklist.warnings %}<li>{{ i.text }}</li>{% endfor %}</ul>
     {% endif %}
   </section>
@@ -71,12 +73,12 @@
             {% if g.text.client_text %}<p class="text-sm whitespace-pre-line">{{ g.text.client_text }}</p>{% else %}<p class="text-sm text-muted">Bez interpretace pro klienta.</p>{% endif %}
             {% if g.text.expert_text %}<p class="text-xs text-muted mt-2">Odborně</p><p class="text-sm whitespace-pre-line">{{ g.text.expert_text }}</p>{% endif %}
             {% for r in g.recommendations %}
-              <p class="text-sm mt-2"><span class="text-xs text-muted">{{ r.get_kind_display }}{% if r.basis %} · {{ r.get_basis_display|lower }}{% else %} · <span style="color: var(--warn)">bez důvodu</span>{% endif %}</span><br>{{ r.text }}</p>
+              <p class="text-sm mt-2"><span class="text-xs text-muted">{{ r.get_kind_display }}{% if r.basis %} · {{ r.get_basis_display|lower }}{% else %} · <span style="color: var(--warn)">bez důvodu</span>{% endif %}{% if not r.is_active %} · <strong>ve zprávě se nepoužívá</strong>{% endif %}</span><br>{{ r.text }}</p>
             {% endfor %}
           </div>
         {% endfor %}
       </div>
-      {% for r in general %}<p class="text-sm mt-3"><span class="text-xs text-muted">Pro všechny genotypy · {{ r.get_kind_display }}{% if r.basis %} · {{ r.get_basis_display|lower }}{% endif %}{% if r.protocol %} · test {{ r.protocol.name }}{% endif %}{% if r.goal_labels %} · pro cíl: {{ r.goal_labels|join:", " }}{% elif r.basis == "measurement" %} · bez ohledu na cíl{% endif %}</span><br>{{ r.text }}</p>{% endfor %}
+      {% for r in general %}<p class="text-sm mt-3"><span class="text-xs text-muted">{% if not r.is_active %}<strong>Ve zprávě se nepoužívá</strong> · {% endif %}Pro všechny genotypy · {{ r.get_kind_display }}{% if r.basis %} · {{ r.get_basis_display|lower }}{% endif %}{% if r.protocol %} · test {{ r.protocol.name }}{% endif %}{% if r.goal_labels %} · pro cíl: {{ r.goal_labels|join:", " }}{% elif r.basis == "measurement" %} · bez ohledu na cíl{% endif %}</span><br>{{ r.text }}</p>{% endfor %}
     </section>
 
     {% if scenarios %}

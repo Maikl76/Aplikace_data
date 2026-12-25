@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Zakázané věty – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" %}
+<h1 class="text-2xl font-semibold">Zakázané věty</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Co zpráva o genech nesmí říct nikdy. Aplikace je nepustí do odpovědí u genů, do slova z laboratoře ani do souhrnu pro lékaře.</p>
+<section class="card p-5 max-w-3xl">
+  <h2 class="card-title">Pro všechny geny</h2>
+  {% if is_admin %}
+  <form method="post" class="mt-2">{% csrf_token %}
+    <label class="block"><span class="text-sm text-2">Jedna věta na řádek</span>
+      <textarea name="vety" rows="10" class="input mt-1">{{ text }}</textarea></label>
+    <div class="vys-akce"><button class="btn btn-primary">Uložit</button></div></form>
+  {% else %}
+  <ul class="ge-odrazky text-sm mt-2">{% for s in shared %}<li>{{ s.text }}</li>{% empty %}<li>zatím žádné</li>{% endfor %}</ul>
+  <p class="text-sm text-muted mt-3">Mění je správce.</p>
+  {% endif %}
+</section>
+{% if genes %}
+<section class="card p-5 mt-4 max-w-3xl">
+  <h2 class="card-title">Jen u některých genů</h2>
+  <p class="text-sm text-2 mt-1">Upravují se v kartě genu (odborné podrobnosti).</p>
+  {% for g in genes %}<h3 class="text-sm font-medium mt-3"><a class="link" href="{% url 'genetics_card' g.card.pk %}">{{ g.variant.topic }}</a> <span class="text-xs text-muted">{{ g.variant.gene }}</span></h3>
+  <ul class="ge-odrazky text-sm mt-1">{% for text in g.texts %}<li>{{ text }}</li>{% endfor %}</ul>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

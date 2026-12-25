@@ -9,7 +9,7 @@
    "full_name": "Transcription factor 7 like 2",
    "rsid": "rs7903146",
    "notation": "rs7903146 (intron 3; C>T)",
-   "subtitle": "Metabolický kontext výživy",
+   "subtitle": "Metabolismus cukrů",
    "genotypes": [
     "CC",
     "CT",
@@ -19,7 +19,7 @@
    "strand_note": "",
    "frequency_source": "https://www.ncbi.nlm.nih.gov/snp/rs7903146#frequency_tab",
    "order": 10,
-   "is_active": true
+   "is_active": false
   }
  ],
  "karty": [

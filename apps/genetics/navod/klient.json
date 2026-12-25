@@ -1,0 +1,89 @@
+{
+  "slug": "klient",
+  "poradi": 3,
+  "nazev": "Klient: tři kroky ke zprávě",
+  "kratce": "Souhlas, výsledek z laboratoře a vydaná zpráva.",
+  "uvod": "Práce s klientem má tři kroky: souhlas, výsledek z laboratoře a zpráva. Stránka vždy ukáže jen ten, který je na řadě. Trenér genetiku nevidí nikdy.",
+  "role": {
+    "laborantka": "Laborant"
+  },
+  "kroky": [
+    {
+      "id": "seznam",
+      "nazev": "Kdo na co čeká",
+      "jako": "laborantka",
+      "url": "/genetika/klienti/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Nahoře je vždy klient, kterému do zprávy chybí nejmíň."
+      ],
+      "znacky": [
+        {"prvek": "#klienti [data-stav]", "popis": "Co klientovi chybí."},
+        {"prvek": "#klienti .btn-primary", "popis": "Kliknutím otevřete rovnou krok, který je na řadě."},
+        {"prvek": "#pridat summary", "popis": "Nový klient se vybere ze sportovců."}
+      ]
+    },
+    {
+      "id": "souhlas",
+      "nazev": "1. Souhlas",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{klient_novy}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Bez souhlasu aplikace nic neuloží. Genetika je jen pro dospělé. Když klient souhlas odvolá, výsledky se smažou."
+      ],
+      "znacky": [
+        {"prvek": "main .vys-kroky", "popis": "Tři kroky. Hotový je zelený a jde se k němu vrátit."},
+        {"prvek": "[data-souhlas]", "popis": "Klient souhlas podepsal na papíře. Může ho také potvrdit sám ve svém portálu."}
+      ]
+    },
+    {
+      "id": "vysledek",
+      "nazev": "2. Výsledek z laboratoře",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{klient_vysledek}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Nic se nepíše, jen se kliká. Nabídka je ve stejném tvaru, jaký používá laboratoř."
+      ],
+      "znacky": [
+        {"prvek": "main .ge-moznosti", "popis": "Klikněte na to, co je na papíře. Když gen na výsledku chybí, vyberte „není na výsledku“."},
+        {"prvek": "label:has(input[name=patri])", "popis": "Zkontrolujte jméno a číslo vzorku. Bez toho výsledek nejde uložit."},
+        {"prvek": "[data-ulozit]", "popis": "Uloží výsledek a otevře zprávu."}
+      ]
+    },
+    {
+      "id": "zprava",
+      "nazev": "3. Zpráva",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{klient_zprava}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Zpráva potřebuje jedinou odpověď: jaký má klient teď hlavní cíl. Podle ní navrhne, co má smysl doměřit."
+      ],
+      "znacky": [
+        {"prvek": "main form label.vyber:has(input:checked)", "popis": "Hlavní cíl klienta."},
+        {"prvek": "main form .vys-akce", "popis": "Vydat zprávu, nebo k ní nejdřív připsat slovo z laboratoře."},
+        {"prvek": "[data-ukazka]", "popis": "Celá zpráva, jak ji klient dostane."}
+      ],
+      "akce": [
+        {"klik": {"prvek": "[data-vydat]"}, "popis": "Zpráva je vydaná a klient ji vidí ve svém portálu."}
+      ]
+    },
+    {
+      "id": "vydano",
+      "nazev": "Vydaná zpráva",
+      "jako": "laborantka",
+      "url": "/genetika/sportovec/{klient_zprava}/?krok=zprava",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Vydaná zpráva se už nemění. Když se opraví výsledek, vydá se nová verze."
+      ],
+      "znacky": [
+        {"tlacitko": "Otevřít zprávu", "popis": "Zpráva k přečtení a tisku."},
+        {"tlacitko": "PDF, předání a e-mail", "popis": "Stažení, záznam o předání a upozornění klientovi."},
+        {"prvek": "[data-lekar]", "popis": "Podrobná zpráva s důkazy a zdroji, jen když si o ni klient řekne."}
+      ]
+    }
+  ]
+}

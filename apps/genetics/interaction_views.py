@@ -55,7 +55,7 @@ def interaction_step(user, status: dict | None = None) -> dict:
     s = status or interaction_status(user)
     rows, hyp, outside = s["interactions"], s["hypotheses"], s["outside_panel"]
     pending = hyp or outside
-    return step(5, "Interakce variant", not pending,
+    return step(5, "Kombinace genů", not pending,
                 (f"{len(hyp)} hypotéz čeká na posouzení správcem." if hyp else
                  f"{len(outside)} kombinací má variantu mimo panel – z výsledku je nejde "
                  "vyhodnotit." if outside else
@@ -217,7 +217,7 @@ def interaction_edit(request, pk=None):
 def interaction_delete(request, pk):
     user = request.user
     if not _is_admin(user):
-        return _denied(request, "Interakce variant maže správce.")
+        return _denied(request, "Kombinace genů maže správce.")
     interaction = get_object_or_404(_catalog(GeneInteraction, user), pk=pk)
     record(request, AuditLog.Action.DELETE, interaction, interakce=interaction.title[:80])
     label = interaction.title[:60]

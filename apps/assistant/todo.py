@@ -51,20 +51,25 @@ def _method(user):
 
 
 def _genetics(user):
-    from apps.genetics.setup_views import setup_steps
+    """Příprava genetiky pro toho, kdo ji dělá, a klienti pro toho, kdo je vidí."""
+    from apps.genetics.setup_views import clients_step, setup_steps
 
-    return setup_steps(user)
+    return (setup_steps(user) if _prepares_genes(user) else []) + clients_step(user)
 
 
 def _sets_up(user) -> bool:
     return any(access.can(user, key) for key in ("settings_sports", "settings_tests", "articles"))
 
 
-def _genetics_allowed(user) -> bool:
+def _prepares_genes(user) -> bool:
     from apps.genetics import services
 
     return (access.manage(user) or services.may_manage_cards(user)
             or user.guaranteed_domains.exists())
+
+
+def _genetics_allowed(user) -> bool:
+    return _prepares_genes(user) or access.can(user, "genetics")
 
 
 SECTIONS = (
@@ -110,8 +115,8 @@ WHY = {
                                           "přepisování a chyby při něm.",
     ("pracoviste", "Objednávky"): "Klienti si o testování řeknou formulářem a termíny máte "
                                   "na jednom místě.",
-    ("pracoviste", "Genetika"): "Do genetické zprávy smí jen schválené genové karty; bez "
-                                "nastavení ji nejde vydat.",
+    ("pracoviste", "Genetika"): "Genetická zpráva řekne jen to, co potvrdí garant; bez "
+                                "přípravy ji nejde vydat.",
     ("pracoviste", "Klíče a model"): "Šifrovací klíče chrání jména a genotypy; jazykový model "
                                      "píše souhrny zpráv (bez něj je píše šablona).",
     ("pracoviste", "Provoz a zálohy"): "Záloha je jediná cesta zpět, když se pokazí disk nebo "
@@ -121,16 +126,15 @@ WHY = {
     ("metodika", "Produkty"): _PRODUCTS,
     ("metodika", "Články"): _ARTICLES,
     ("metodika", "Sporty"): _SPORTS,
-    ("genetika", "Oblasti a garanti"): "Garant oblasti ručí za texty karet a schvaluje je; "
-                                       "bez garanta kartu nejde schválit.",
-    ("genetika", "Genové karty"): "Karta říká, co se o variantě smí sportovci napsat; bez "
-                                  "karty se genotyp ve zprávě nevykládá.",
-    ("genetika", "Panel a laboratoř"): "Panel určuje, které varianty laboratoř vyšetřuje "
-                                       "a jak zapisuje genotypy.",
-    ("genetika", "Revize a schválení karet"): "Do zprávy jde jen schválená karta – revize "
-                                              "hlídá, že text odpovídá zdrojům.",
-    ("genetika", "Interakce variant"): "Kombinace variant se zapisují zvlášť, aby je zpráva "
-                                       "nevykládala jako jistotu.",
+    ("genetika", "Kdo za geny odpovídá"): "Garant ručí za to, co zpráva o genu řekne; bez "
+                                          "něj nikdo texty nepotvrdí a zpráva mlčí.",
+    ("genetika", "Jak laboratoř píše výsledky"): "Stejný výsledek jde zapsat dvěma opačnými "
+                                                 "způsoby; bez potvrzení by klient mohl "
+                                                 "dostat opačný text.",
+    ("genetika", "Co zpráva o genech řekne"): "Do zprávy se gen dostane, až garant potvrdí, "
+                                              "co znamená jeho výsledek.",
+    ("genetika", "Klienti"): "U každého klienta je vždy jen jeden další krok: souhlas, "
+                             "výsledek z laboratoře, nebo zpráva.",
 }
 
 
@@ -154,9 +158,10 @@ def sections_for(user) -> list[Section]:
 
 
 def waiting_for(user) -> list[dict]:
-    """Co čeká na tohoto člověka jako garanta genetické oblasti (karty a pravidla s genotypem)."""
+    """Co čeká na tohoto člověka jako garanta: návrhy kolegů, upravené karty, pravidla s genotypem."""
     from django.db.models import Q
 
+    from apps.genetics import answers
     from apps.genetics.models import GeneCard
     from apps.rules import souvislosti
     from apps.rules.models import Rule
@@ -165,15 +170,24 @@ def waiting_for(user) -> list[dict]:
     if not domains:
         return []
     out = []
+    for gene in answers.genes(user):
+        if gene.variant.is_active and gene.proposals and gene.variant.domain_id in domains:
+            out.append({
+                "title": f"{gene.variant.topic}: návrh čeká na vás",
+                "text": "Kolega navrhl, co má zpráva o genu říct. Potvrďte to, upravte, nebo "
+                        "nechte původní.",
+                "why": WHY[("genetika", "Co zpráva o genech řekne")],
+                "url": gene.open_url, "selector": "", "button": "Rozhodnout"})
     for card in (GeneCard.objects.filter(status=GeneCard.Status.REVIEW,
                                          variant__domain_id__in=domains)
                  .select_related("variant").order_by("variant__gene")):
         out.append({
-            "title": f"Karta {card.variant.gene} v{card.version} čeká na vaše schválení",
-            "text": "Revize je hotová; jako garant oblasti kartu schvalujete ze souhrnu.",
-            "why": WHY[("genetika", "Revize a schválení karet")],
+            "title": f"{card.variant.topic}: upravená odborná karta čeká na vás",
+            "text": "Kolega upravil celou kartu genu; jako garant ji potvrdíte najednou ze "
+                    "souhrnu.",
+            "why": WHY[("genetika", "Co zpráva o genech řekne")],
             "url": reverse("genetics_review_summary", args=[card.pk]), "selector": "",
-            "button": "Souhrn ke schválení"})
+            "button": "Souhrn k potvrzení"})
     shared = Q(organization__isnull=True) | Q(organization=user.organization)
     for rule in (Rule.objects.filter(shared)
                  .exclude(status__in=[Rule.Status.REPLACED, Rule.Status.REJECTED])

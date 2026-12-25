@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Interakce variant – FTVS{% endblock %}
+{% block title %}Kombinace genů – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>
-    <h1 class="text-2xl font-semibold mt-1">Interakce variant</h1>
+    <h1 class="text-2xl font-semibold mt-1">Kombinace genů</h1>
     <p class="text-sm text-muted mt-1 max-w-2xl">Kombinace genotypů více variant (např. ACE × ACTN3). Z Wordu přicházejí jako hypotézy k odbornému posouzení; schválená kombinace se ukazuje na kartě. Vyhodnotit z výsledku jde jen kombinace, jejíž všechny varianty jsou v panelu laboratoře.</p>
   </div>
   {% if may_edit %}<a href="{% url 'genetics_interaction_new' %}" class="btn btn-primary">{% icon "plus" %}Nová kombinace</a>{% endif %}
@@ -13,7 +13,7 @@
 
 <div class="card p-4 mb-5 flex flex-wrap items-start gap-3">
   <span class="krok-cislo">{% if step.done %}{% icon "check" "w-4 h-4" %}{% else %}{{ step.n }}{% endif %}</span>
-  <div class="flex-1 min-w-0"><div class="font-medium">{{ step.title }} <span class="text-xs text-muted">· krok nastavení genetiky, volitelný</span></div><p class="text-sm text-2">{{ step.text }}</p></div>
+  <div class="flex-1 min-w-0"><div class="font-medium">{{ step.title }} <span class="text-xs text-muted">· nepovinné, do zprávy nejde</span></div><p class="text-sm text-2">{{ step.text }}</p></div>
 </div>
 
 <div class="card overflow-x-auto" id="interakce">

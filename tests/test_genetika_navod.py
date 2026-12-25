@@ -53,25 +53,27 @@ def client(db):
 
 
 def test_stranka_kapitoly_a_odkaz_z_navodu(client):
-    data = guide_content.chapter("revize")
-    html = client.get(reverse("genetics_guide_chapter", args=["revize"])).content.decode()
+    data = guide_content.chapter("geny")
+    html = client.get(reverse("genetics_guide_chapter", args=["geny"])).content.decode()
     for step in data["kroky"]:
         assert step["nazev"] in html and f'src="{step["obrazek"]}"' in html
     assert html.count('class="navod-cislo"') == sum(len(s["znacky"]) for s in data["kroky"])
-    assert "Garant oblasti" in html and "Metodik určený pro oblast" in html
+    assert '<span class="badge">Garant</span>' in html
     index = client.get(reverse("genetics_guide")).content.decode()
-    assert reverse("genetics_guide_chapter", args=["revize"]) in index
+    assert reverse("genetics_guide_chapter", args=["geny"]) in index
     assert f"({len(data['kroky'])} kroků)" in index
 
 
 def test_neznama_kapitola(client):
     assert client.get(reverse("genetics_guide_chapter", args=["neni"])).status_code == 404
-    assert guide_content.chapter("../revize") is None
+    assert guide_content.chapter("../geny") is None
 
 
 def test_vsechny_kapitoly_v_poradi_se_snimky(client):
     chapters = guide_content.chapters()
-    assert len(chapters) == len(CHAPTERS) >= 7
+    # tři krátké kapitoly: příprava, geny, klient
+    assert [c["slug"] for c in chapters] == ["priprava", "geny", "klient"]
+    assert len(CHAPTERS) == 3
     order = [c["poradi"] for c in chapters]
     assert order == sorted(set(order))                     # pořadí jednoznačné
     index = client.get(reverse("genetics_guide")).content.decode()

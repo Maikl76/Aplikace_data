@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ client.name }} – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="klienti" %}
+<a href="{% url 'genetics_clients' %}" class="text-sm link">← Klienti</a>
+<h1 class="text-2xl font-semibold mt-1">{{ client.name }}</h1>
+<p class="text-sm text-muted mt-1">{% if client.name != subject.code %}{{ subject.code }}{% endif %}{% if subject.age %}{% if client.name != subject.code %} · {% endif %}{{ subject.age }} let{% endif %}{% if subject.sport %}{% if subject.age or client.name != subject.code %}, {% endif %}{{ subject.sport.name }}{% endif %} · <a class="link" href="{% url 'subject_detail' subject.pk %}">karta sportovce</a></p>
+
+<ol class="vys-kroky" aria-label="Kroky genetického vyšetření">
+  {% for s in steps %}
+    <li class="{% if s.done %}hotovo{% endif %}{% if s.current %} ted{% endif %}">
+      {% if s.url %}<a href="{{ s.url }}" {% if s.current %}aria-current="step"{% endif %} data-krok="{{ s.key }}"><span class="vys-kroky-text">{{ s.n }}. {{ s.title }}</span>{% if s.done %}<span class="sr-only"> – hotovo</span>{% endif %}</a>
+      {% else %}<span class="vys-kroky-stoji" data-krok="{{ s.key }}"><span class="vys-kroky-text">{{ s.n }}. {{ s.title }}</span></span>{% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{% if krok == "souhlas" %}{% include "genetics/kroky/souhlas.html" %}{% elif krok == "vysledek" %}{% include "genetics/kroky/vysledek.html" %}{% else %}{% include "genetics/kroky/zprava.html" %}{% endif %}
+{% endblock %}

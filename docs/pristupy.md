@@ -37,9 +37,9 @@ na potvrzení a trenér mají jeden řádek s vysvětlením. Formulář nového
 
 **Přístup** u účtu je rozdělený stejně: role (šablona), rozsah dat a jména,
 pak oblasti – každé oprávnění s jednou větou, co znamená. V genetice navíc
-**oblasti, jejichž genové karty účet upravuje** (jen metodik) a **garant
-oblastí** (kdokoli kromě výzkumníka; totéž jako v Genetika → Oblasti
-a garanti). Rámeček *Co účet uvidí a smí* se při klikání hned přepočítá
+**oblasti genů, ke kterým smí účet navrhovat texty** (jen metodik) a **za
+které geny účet odpovídá** (garant; kdokoli kromě výzkumníka, totéž jako
+v Genetika → Další nastavení → Kdo za co odpovídá). Rámeček *Co účet uvidí a smí* se při klikání hned přepočítá
 („Atletika – 6 sportovců, jen kódy sportovců, zprávy: koncepty…“)
 a upozorní třeba na účet bez sportu. Sekce *Jen správce* vyjmenuje, co se
 nezapíná. Dole je **historie změn přístupu** (kdy, kdo, co) z auditu.
@@ -145,7 +145,7 @@ podle jména by prozradila, kdo už v databázi je.
 provedení) jde jen u sportovců v rozsahu účtu – mimo rozsah stránka
 „neexistuje“ a nic se nezapíše ani nesmaže.
 
-**Genetika:** souhlas s genetikou a vzorky na kartě sportovce vidí jen účet
+**Genetika:** klienty, souhlas s genetikou a výsledky vidí jen účet
 s přístupem ke genetice (ostatní ani nepoznají, jestli sportovec genetické
 vyšetření má). **Výzkumný export genetiky** a vlastní frekvence genotypů:
 správce, nebo účet s přístupem ke genetice **i** k exportům dat – a jen ze
@@ -153,22 +153,22 @@ sportovců v rozsahu účtu (README exportu rozsah uvede).
 
 ## Genové karty: kdo je upravuje
 
-Genové karty (znalostní báze) **čte každý v laboratoři**. Připravuje
-a upravuje je – průvodce kartou, revize krok za krokem včetně návrhů AI
-a vracení rozhodnutí, odeslání garantovi, vrácení k úpravě, nová verze
-a kombinace variant – jen:
+Texty genů (čtyři otázky i odbornou kartu) **čte každý v laboratoři**. Upravuje
+je jen:
 
-- **správce** (všechny oblasti),
-- **garant oblasti** – karty své oblasti; jako jediný je i schvaluje
-  (garantem může být kdokoli kromě výzkumníka, i laborant),
-- **metodik, kterého správce pro oblast určil** v *Kolegové → Přístup →
-  Genetika* – jen karty vybraných oblastí; schválit je nesmí.
+- **garant oblasti** – svoje geny; jeho odpověď platí hned a jako jediný
+  potvrzuje i celou odbornou kartu (garantem může být kdokoli kromě výzkumníka,
+  i laborant),
+- **správce** (všechny geny) a **metodik, kterého správce pro oblast určil**
+  v *Kolegové → Přístup → Genetika* – jejich odpověď je návrh, který garant
+  potvrdí, upraví, nebo nechá původní.
 
-Laborant a výzkumník karty jen čtou (na kartě u každé sekce stojí, kdo ji
-upravuje). Metodik, kterému správce ještě nepotvrdil přístup, karty
+Laborant a výzkumník texty jen čtou (na genu i na kartě stojí, kdo je
+upravuje). Zápis laboratoře (*Geny → Jak laboratoř píše výsledky*) potvrzuje
+správce nebo garant. Metodik, kterému správce ještě nepotvrdil přístup, karty
 neupravuje, ani když je pro oblast určený. Kombinaci variant zapíše jen
 ten, kdo upravuje karty aspoň jedné z jejích variant; posuzuje ji správce.
-Přehled *Revize a schválení* ukazuje jen karty oblastí, které účet upravuje.
+Přehled *Odborné poznámky* ukazuje jen karty oblastí, které účet upravuje.
 
 **Při aktualizaci** dostali stávající metodici všechny oblasti, aby
 rozdělaná práce běžela dál – správce je v Přístupu zúží. Laboranti úpravy
@@ -261,10 +261,10 @@ ostatní ukázkové účty.
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).
 - Menu a tlačítka berou `pristup` z context processoru.
 - Genové karty: `apps/genetics/services.py` – `card_domains(user)`
-  (oblasti, jejichž karty účet upravuje), `may_edit_card`,
+  (oblasti, jejichž karty účet upravuje), `may_edit_card`, `may_approve`,
   `may_manage_cards`; určení metodici jsou `Domain.card_editors`, garanti
-  `Domain.guarantors`. Hlídají to průvodce kartou, revize, akce na kartě
-  a interakce. Stránky `/genetika/nastaveni/` a `/nastaveni/provoz/` hlídá
+  `Domain.guarantors`. Hlídají to otázky u genu, průvodce kartou, poznámky, akce
+  na kartě a interakce. Stránky `/genetika/nastaveni/` a `/nastaveni/provoz/` hlídá
   middleware (jen správce).
 - Panel: `access.AREAS` (oblasti a jejich oprávnění), `access.COLUMNS`
   (sloupce tabulky Kolegové), `access.overview(user)` (řádek tabulky),

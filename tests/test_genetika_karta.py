@@ -11,7 +11,7 @@ from cryptography.fernet import Fernet
 from django.urls import reverse
 
 from apps.core.models import Organization, Role
-from apps.genetics import services
+from apps.genetics import answers, services
 from apps.genetics.card_steps import STEPS, card_steps
 from apps.genetics.models import (
     CardEvidence,
@@ -53,9 +53,9 @@ def test_novou_kartu_zalozi_urceny_metodik_a_pruvodce_vede_dal(org):
     assert r_client.get(url).status_code == 403
     assert l_client.get(url).status_code == 403          # laborant karty nezakládá
     page = client.get(url)
-    assert page.status_code == 200 and "Nová genová karta" in page.content.decode()
-    home = client.get(reverse("genetics_home")).content.decode()
-    assert url in home and "Nová karta" in home
+    assert page.status_code == 200 and "Nový gen" in page.content.decode()
+    more = client.get(reverse("genetics_more")).content.decode()
+    assert url in more and "Nový gen" in more
 
     vykon = Domain.objects.get(code="vykon")
     data = {"gene": "cyp1a2", "rsid": "rs762551", "full_name": "cytochrom P450 1A2",
@@ -65,7 +65,8 @@ def test_novou_kartu_zalozi_urceny_metodik_a_pruvodce_vede_dal(org):
     resp = client.post(url, data)
     variant = GeneVariant.objects.get(rsid="rs762551")
     card = variant.cards.get()
-    assert resp.status_code == 302 and resp.url == _step(card, "gen")
+    # dál vedou čtyři otázky; odborný průvodce kartou je v podrobnostech genu
+    assert resp.status_code == 302 and resp.url == answers.url(variant, answers.DOES)
     assert (variant.gene, variant.domain, variant.genotypes) == ("CYP1A2", vykon, ["AA", "AC", "CC"])
     assert variant.genotype_aliases == {"AA": "A/A", "CC": "C/C"}
     assert variant.organization is None and variant.subtitle == "Kofein"
@@ -73,8 +74,7 @@ def test_novou_kartu_zalozi_urceny_metodik_a_pruvodce_vede_dal(org):
     # varianta je rovnou v panelu laboratoře, s převodem zápisu
     item = GenePanel.objects.get().items.get(variant=variant)
     assert item.genotype_map == {"A/A": "AA", "C/C": "CC"}
-    # krok 2 nastavení je hotový, krok 1 průvodce kartou taky
-    assert client.get(reverse("genetics_home")).context["steps"][1]["done"]
+    # první krok průvodce kartou je hotový
     steps = card_steps(card)
     assert [s["n"] for s in steps] == list(range(1, 9)) and len(STEPS) == 8
     assert steps[0]["done"] and not steps[1]["done"] and not steps[7]["done"]
@@ -101,7 +101,7 @@ def test_prehled_karty_ukazuje_osm_kroku_a_co_chybi(org):
     titles = [s["title"] for s in page.context["steps"]]
     assert titles == ["Varianta", "Co gen dělá", "Texty pro genotypy", "Doporučení s důvody",
                       "Kontext z dotazníku", "Co zpráva říkat nesmí", "Zdroje a důkazy",
-                      "Kontrola a schválení"]
+                      "Kontrola a potvrzení"]
     text = page.content.decode()
     assert "Průvodce kartou" in text and "Další krok: Texty pro genotypy" in text
     assert _step(card, "genotypy") in text and _step(card, "kontrola") in text
@@ -341,9 +341,10 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
     url = _step(card, "kontrola")
     page = client.get(url)
     text = page.content.decode()
-    # nerozhodnutý revizní záznam schválení zastaví
+    # nerozhodnutý revizní záznam je poznámka – potvrzení nezastaví
     assert page.status_code == 200 and "Nerozhodnuté revizní záznamy (1)" in text
-    assert "Poslat k revizi garantovi" in text and "metodik" in text
+    assert services.checklist(card).ok
+    assert "Předat garantovi" in text and "metodik" in text and 'value="schvalit"' not in text
     step = card_steps(card)[7]
     assert not step["done"]
 
@@ -359,13 +360,14 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
     assert revision.decision == "accepted" and revision.decided_by == lab
     assert revision.decision_note == "Mírnější znění odpovídá důkazům."
     text = client.get(url).content.decode()
-    assert "Bez blokujících nedostatků" in text and "pošlete kartu k revizi" in card_steps(card)[7]["text"]
+    assert "Nic podstatného nechybí" in text
+    assert "kartu potvrdí garant" in card_steps(card)[7]["text"]
 
     resp = client.post(url, {"akce": "k_revizi"})
     card.refresh_from_db()
     assert card.status == GeneCard.Status.REVIEW
     assert resp.url == reverse("genetics_card", args=[card.pk])
-    assert "V revizi" in card_steps(card)[7]["text"]
+    assert "Čeká na garanta" in card_steps(card)[7]["text"]
 
     # metodička bez garance neschválí (403), garant ano; schválená karta je ke čtení
     assert client.post(url, {"akce": "schvalit"}).status_code == 403
@@ -375,7 +377,7 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
     card.refresh_from_db()
     assert card.status == GeneCard.Status.APPROVED and card.approved_by == metodik
     assert resp.url == reverse("genetics_card", args=[card.pk])
-    assert card_steps(card)[7]["done"] and "Schváleno" in card_steps(card)[7]["text"]
+    assert card_steps(card)[7]["done"] and "Potvrzeno" in card_steps(card)[7]["text"]
 
     # blokující nedostatek: schválení neprojde, zpráva zůstane na kroku
     card2 = _card(_variant(org, gene="ACE", rsid="rs1799752", genotypes=["II", "ID", "DD"],
@@ -383,7 +385,7 @@ def test_kontrola_posle_k_revizi_a_garant_schvali(org):
     services.submit_for_review(card2)
     url2 = _step(card2, "kontrola")
     text = m_client.get(url2).content.decode()
-    assert "Blokuje schválení" in text and "disabled" in text
+    assert "Bez toho kartu nejde potvrdit" in text and "disabled" in text
     resp = m_client.post(url2, {"akce": "schvalit"}, follow=True)
     card2.refresh_from_db()
     assert card2.status == GeneCard.Status.REVIEW and "nejde schválit" in resp.content.decode()

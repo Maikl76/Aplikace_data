@@ -1,0 +1,10 @@
+{# Genetika: tři místa – Klienti, Geny, Další nastavení (docs/genetika.md). Ostatní stránky genetiky patří pod Další nastavení. Klienty vidí jen účet s přístupem ke genetice a jen v laboratoři. #}
+<nav class="ml-lista ml-tri" aria-label="Genetika">
+  <div class="ml-mrizka">
+    {% if pristup.genetics and not vnejsi_vchod %}{% include "catalog/_tab.html" with kod="klienti" adresa="genetics_clients" nazev="Klienti" ikona="user" skupina="merime" %}{% endif %}
+    {% include "catalog/_tab.html" with kod="geny" adresa="genetics_genes" nazev="Geny" ikona="dna" skupina="vysvetlujeme" %}
+    {% if tab == "klienti" or tab == "geny" %}{% include "catalog/_tab.html" with kod="dalsi" adresa="genetics_more" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" %}
+    {% else %}{% include "catalog/_tab.html" with kod="dalsi" adresa="genetics_more" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" tab="dalsi" %}{% endif %}
+  </div>
+</nav>
+{% if tab != "klienti" and tab != "geny" and tab != "dalsi" %}<p class="mb-2"><a href="{% url 'genetics_more' %}" class="text-sm link" data-zpet-dalsi>← Další nastavení</a></p>{% endif %}

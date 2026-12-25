@@ -1,0 +1,51 @@
+{# 2. krok: výsledek z laboratoře – kliknutím na to, co je na papíře #}
+{% load ui %}
+<section class="card p-5" data-krok-stranka="vysledek">
+{% if editing %}
+  <h2 class="card-title">Co je na výsledku z laboratoře?</h2>
+  {% if key_missing %}<p class="text-sm mt-2" style="color: var(--warn)">Chybí šifrovací klíč genetiky, výsledek nejde uložit. Doplní ho správce (Nastavení → Provoz a zálohy).</p>
+  {% elif not entries %}
+    <p class="text-sm text-2 mt-2" data-chybi-zapis>Nejdřív je potřeba jednou potvrdit, jak laboratoř výsledky píše. Pak se tu bude jen klikat.</p>
+    <div class="vys-akce">{% if may_confirm_lab %}<a class="btn btn-primary" href="{% url 'genetics_lab' %}">Potvrdit zápis laboratoře</a>{% else %}<span class="text-sm text-muted">Zápis potvrzuje správce nebo garant – řekněte jim o to.</span>{% endif %}</div>
+  {% else %}
+    <p class="text-sm text-2 mt-1">U každého genu klikněte na to, co laboratoř napsala. Nabídka je ve stejném tvaru, jaký používá laboratoř.</p>
+    <form method="post" class="mt-2" data-jednou="Ukládám…" x-data="{ n: 0, spocitat() { this.n = this.$root.querySelectorAll('.ge-zapis input:checked').length } }" x-init="spocitat()" @change="spocitat()">
+      {% csrf_token %}
+      {% for e in entries %}
+      <fieldset class="ge-zapis" data-vysledek="{{ e.variant.gene }}">
+        <legend><strong>{{ e.variant.topic }}</strong> <span class="text-xs text-muted">{{ e.variant.gene }}</span>{% if e.new %} <span class="badge badge-warn">zatím neopsáno</span>{% endif %}</legend>
+        <div class="ge-moznosti">
+          {% for lab in e.options %}<label class="ge-moznost"><input type="radio" name="{{ e.name }}" value="{{ lab }}" required {% if lab == e.chosen %}checked{% endif %}><span>{{ lab }}</span></label>{% endfor %}
+          <label class="ge-moznost je-ticha"><input type="radio" name="{{ e.name }}" value="-" {% if e.chosen == "-" %}checked{% endif %}><span>není na výsledku</span></label>
+        </div>
+      </fieldset>
+      {% endfor %}
+      {% if unconfirmed %}<p class="text-sm text-muted mt-3" data-nepotvrzene>Zatím nejde opsat: {% for i in unconfirmed %}{{ i.variant.topic }}{% if not forloop.last %}, {% endif %}{% endfor %}. {% if may_confirm_lab %}<a class="link" href="{% url 'genetics_lab' %}">Potvrdit, jak je laboratoř píše</a>{% else %}Správce nebo garant musí potvrdit, jak je laboratoř píše.{% endif %}</p>{% endif %}
+      <label class="vyber mt-4"><input type="checkbox" name="patri" value="1" required {% if belongs %}checked{% endif %}><span><strong>Výsledek patří {{ slova.komu }}</strong> <span class="block text-sm text-2">jméno a číslo vzorku na výsledku souhlasí</span></span></label>
+      <details class="mt-3 text-sm"{% if form.errors %} open{% endif %}><summary class="link cursor-pointer">Číslo vzorku, data a poznámka (nepovinné)</summary>
+        <div class="grid sm:grid-cols-2 gap-3 mt-2">{% for f in form %}<label class="block"><span class="text-sm">{{ f.label }}</span>{{ f }}{% for e in f.errors %}<span class="text-xs" style="color: var(--bad)">{{ e }}</span>{% endfor %}</label>{% endfor %}</div></details>
+      <div class="vys-akce"><button name="akce" value="vysledek" class="btn btn-primary" data-ulozit>Uložit a dál</button>
+        <span class="text-sm text-muted">vybráno <span x-text="n">0</span> {{ entries|length|ze }}</span>
+        {% if sample %}<a class="link" href="{% url 'genetics_subject' subject.pk %}?krok=vysledek">Neopravovat</a>{% endif %}</div>
+      {% if sample %}<p class="text-xs text-muted mt-2">Oprava se uloží jako nový opis, původní přestane platit. Už vydaná zpráva se nezmění, vydá se její nová verze.</p>{% endif %}
+    </form>
+  {% endif %}
+{% else %}
+  <h2 class="card-title">{% if client.usable %}Výsledek je zapsaný{% else %}Patří tenhle výsledek {{ slova.komu }}?{% endif %}</h2>
+  <p class="text-sm text-muted mt-1">{% if sample.external_reference %}vzorek {{ sample.external_reference }} · {% endif %}{% if sample.reported_on %}výsledek z {{ sample.reported_on|date:"j. n. Y" }} · {% endif %}opsáno {{ sample.created_at|date:"j. n. Y" }}{% if client.usable %} a potvrzeno, že patří {{ slova.komu }}{% endif %}</p>
+  <ul class="vys-seznam">
+    {% for r in rows %}<li><span>{{ r.variant.topic }} <span class="text-xs text-muted">{{ r.variant.gene }}</span></span><span>{% if r.ok %}<strong>{{ r.raw }}</strong>{% if not r.same %} <span class="text-xs text-muted">v kartě {{ r.label }}</span>{% endif %}{% else %}<span class="badge">{% if r.raw %}{{ r.raw }} – {% endif %}{{ r.quality|lower }}</span>{% endif %}</span></li>{% endfor %}
+  </ul>
+  {% if missing_genes %}<p class="text-sm mt-3" style="color: var(--warn)" data-doplnit>Ještě není opsáno: {{ missing_genes|join:", " }}. <a class="link" href="?krok=vysledek&amp;oprava=1">Doplnit</a></p>{% endif %}
+  {% if unconfirmed and old_panel %}<p class="text-sm mt-3" style="color: var(--warn)" data-stary-panel>Výsledek je z panelu, který se už nepoužívá, a není u něj potvrzené, jak ho laboratoř psala. <a class="link" href="?krok=vysledek&amp;oprava=1">Opište ho znovu</a>.</p>
+  {% elif unconfirmed %}<p class="text-sm mt-3" style="color: var(--warn)" data-nepotvrzene>Zatím není potvrzené, jak laboratoř {% if entries %}píše: {% for i in unconfirmed %}{{ i.variant.topic }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}výsledky píše{% endif %}. {% if may_confirm_lab %}<a class="link" href="{% url 'genetics_lab' %}">Potvrdit zápis</a>{% else %}Potvrdí to správce nebo garant.{% endif %}</p>{% endif %}
+  {% if client.usable %}
+    <div class="vys-akce"><a class="btn btn-primary" href="{% url 'genetics_subject' subject.pk %}?krok=zprava">Pokračovat ke zprávě</a><a class="link" href="?krok=vysledek&amp;oprava=1" data-opravit>Opravit výsledek</a></div>
+  {% else %}
+    <form method="post" class="vys-akce">{% csrf_token %}<input type="hidden" name="vzorek" value="{{ sample.pk }}">
+      <button name="akce" value="potvrdit" class="btn btn-primary">Ano, jméno a číslo vzorku souhlasí</button>
+      <button name="akce" value="nepatri" class="link">Ne, výsledek nepoužít</button>
+      <a class="link" href="?krok=vysledek&amp;oprava=1">Opravit opis</a></form>
+  {% endif %}
+{% endif %}
+</section>

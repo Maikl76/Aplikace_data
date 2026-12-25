@@ -212,8 +212,8 @@ vydané genetické zprávy. Změna okna založí novou verzi pravidla.
 
 Pravidlo s genotypem dává nálezy, až je **platné** (zapíná metodik pravidel,
 jako každé pravidlo) **a** tuto verzi schválí **garant každé dotčené
-genetické oblasti** (Genetika → Oblasti a garanti). Garant schvaluje na
-stránce *Genetika → Pravidla s genotypem* (odkaz i z formuláře pravidla – „Stránka
+genetické oblasti** (Genetika → Další nastavení → Kdo za co odpovídá). Garant schvaluje
+v *Genetika → Další nastavení → Genetika a výsledky testů* (odkaz i z formuláře pravidla – „Stránka
 pro garanta“); oprávnění k pravidlům nepotřebuje. Vidí podmínku, okno, texty,
 zdroje a kontrolu nepřípustných výroků; schválení může vzít zpět. **Nová verze
 pravidla schválení nemá** – posoudí se znovu. Schválení je v historii (oblast,

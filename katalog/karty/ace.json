@@ -9,7 +9,7 @@
    "full_name": "Angiotensin-converting enzyme (Angiotenzin-konvertující enzym)",
    "rsid": "rs1799752",
    "notation": "rs1799752 (I/D; intron 16 Alu insertion/deletion)",
-   "subtitle": "Vytrvalost a výkonový kontext",
+   "subtitle": "Vytrvalost",
    "genotypes": [
     "II",
     "ID",
@@ -369,7 +369,7 @@
     {
      "genotype": "",
      "kind": "training",
-     "text": "Pro přesnější posouzení aerobní kapacity ve vztahu k Vašemu sportovnímu cíli by bylo vhodné doplnit spiroergometrické vyšetření.",
+     "text": "Pro přesnější posouzení aerobní kapacity ve vztahu k vašemu sportovnímu cíli by bylo vhodné doplnit spiroergometrické vyšetření.",
      "basis": "measurement",
      "merge_key": "vytrvalost-mereni",
      "order": 10,
@@ -381,7 +381,7 @@
     {
      "genotype": "",
      "kind": "training",
-     "text": "Pro přesnější posouzení výbušnosti a krátkodobé intenzivní zátěže ve vztahu k Vašemu sportovnímu cíli by bylo vhodné doplnit výskok na silové desce (CMJ) a Wingate test.",
+     "text": "Pro přesnější posouzení výbušnosti a krátkodobé intenzivní zátěže ve vztahu k vašemu sportovnímu cíli by bylo vhodné doplnit výskok na silové desce (CMJ) a Wingate test.",
      "basis": "measurement",
      "merge_key": "sila-mereni",
      "order": 11,

@@ -1,0 +1,6 @@
+{# Ukázka zprávy ve třetím kroku; content = None, dokud výsledek není. U vydané zprávy je to její snímek. #}
+<section class="card ukazka-zpravy gz" data-ukazka aria-label="Ukázka zprávy">
+  <p class="text-xs text-muted">{% if released and not again %}Tohle klient dostal{% else %}Takhle zprávu klient dostane{% endif %}</p>
+  {% if content %}<p class="ukazka-cislo">Co ukázal váš genetický test</p>{% include "genetics/_client_report.html" with s=content.strucne note=note only %}
+  {% elif long_report %}<p class="text-sm mt-2" data-drivejsi-zprava>Zpráva je ještě v dřívější, delší podobě. Přečtete ji tlačítkem Otevřít zprávu; nová verze už bude krátká.</p>{% endif %}
+</section>

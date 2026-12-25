@@ -75,7 +75,7 @@ class Command(BaseCommand):
         org = Organization.objects.order_by("pk").first()
         panel = panel_for(org) if org else None
         if panel is None or not panel.active_items().exists():
-            self.stdout.write("Není aktivní panel variant (Genetika → krok 3 Panel a laboratoř) – "
+            self.stdout.write("Není aktivní panel genů (vznikne s prvním genem, Genetika → Geny) – "
                               "vzorky se nezaložily.")
             return
         subjects = Subject.objects.filter(organization=org).order_by("code")

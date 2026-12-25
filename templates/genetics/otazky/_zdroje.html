@@ -1,0 +1,10 @@
+{# Odkud to víme: zdroje označených vět hned pod nimi. #}
+{% if sources %}
+<section class="ge-zdroje" data-zdroje>
+  <h3 class="text-sm font-medium">Odkud to víme</h3>
+  {% for s in sources %}
+    <div class="ge-zdroj"><strong>{{ s.label }}</strong> {{ s.citation }}{% if s.url %} <a class="link" href="{{ s.url }}" target="_blank" rel="noopener noreferrer">{{ s.link }}</a>{% endif %}
+      {% for text in s.shows %}<p class="text-xs text-2 mt-1">{{ text }}</p>{% endfor %}</div>
+  {% endfor %}
+</section>
+{% endif %}

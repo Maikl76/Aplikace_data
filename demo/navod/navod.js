@@ -23,7 +23,9 @@ const VEN = args.ven;
 const BARVA = '#e8590c';
 
 // Na snímku celé stránky by se přilepená hlavička a menu opakovaly; ve videu zůstanou.
+// Plovoucí tlačítko asistentky by překrývalo obsah.
 const CSS = (VIDEO ? '' : 'header, [class*="sticky"] { position: static !important; }') + `
+  #asistentka, [data-asist-otevrit] { display: none !important; }
   .navod-ramecek { position: absolute; border: 3px solid ${BARVA}; border-radius: 10px;
     box-shadow: 0 0 0 4px rgba(232, 89, 12, .18); pointer-events: none; z-index: 2147483000; }
   .navod-cislo { position: absolute; width: 28px; height: 28px; border-radius: 50%;

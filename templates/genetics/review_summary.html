@@ -2,9 +2,10 @@
 {% load ui %}
 {% block title %}Souhrn karty {{ variant.label }} – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <a href="{% url 'genetics_review' %}" class="text-sm link">← Revize a schválení</a>
+    <a href="{% url 'genetics_review' %}" class="text-sm link">← Odborné poznámky ke kartám</a>
     <h1 class="text-2xl font-semibold mt-1">{{ variant.label }} <span class="text-muted font-normal">v{{ card.version }}</span></h1>
     <p class="text-sm text-muted mt-1">{{ variant.domain }} · garant: {{ guarantors }}{% if preparers %} · rozhodovali: {{ preparers|join:", " }}{% endif %}</p>
   </div>
@@ -19,14 +20,14 @@
   {% if progress.blocking %}
     <section class="card p-4 mb-4 border-l-4" style="border-left-color: var(--warn)">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 class="card-title">Zbývá {{ progress.blocking }} blokujících úkolů</h2><p class="text-sm text-muted">Dokud nejsou vyřešené, kartu nejde poslat garantovi ani schválit.</p></div>
+        <div><h2 class="card-title">{% if progress.blocking == 1 %}Zbývá 1 blokující úkol{% elif progress.blocking < 5 %}Zbývají {{ progress.blocking }} blokující úkoly{% else %}Zbývá {{ progress.blocking }} blokujících úkolů{% endif %}</h2><p class="text-sm text-muted">Dokud nejsou vyřešené, kartu nejde poslat garantovi ani schválit.</p></div>
         <a href="{% url 'genetics_review_task' card.pk %}" class="btn btn-primary">{% icon "chevron-right" %}Pokračovat v úkolech</a>
       </div>
     </section>
   {% else %}
     <section class="card p-4 mb-4 border-l-4" style="border-left-color: var(--good)">
       <h2 class="card-title">Všechny blokující úkoly jsou vyřešené</h2>
-      <p class="text-sm text-muted">{% if progress.optional %}Zbývá {{ progress.optional }} úkolů k doplnění (řádky důkazů, odborné texty) – schválení neblokují. <a class="link" href="{% url 'genetics_review_task' card.pk %}">Projít je</a>.{% else %}Nic nezbývá.{% endif %}</p>
+      <p class="text-sm text-muted">{% if progress.optional %}{% if progress.optional == 1 %}Zbývá 1 poznámka{% elif progress.optional < 5 %}Zbývají {{ progress.optional }} poznámky{% else %}Zbývá {{ progress.optional }} poznámek{% endif %} k doplnění (záznamy z podkladů, důkazy, odborné texty) – potvrzení nebrání. <a class="link" href="{% url 'genetics_review_task' card.pk %}">Projít je</a>.{% else %}Nic nezbývá.{% endif %}</p>
     </section>
   {% endif %}
   {% if checklist.blocking and not progress.blocking %}
@@ -59,7 +60,7 @@
     </section>
 
     <section class="card p-4">
-      <h2 class="card-title mb-2">Rozhodnutí v revizi ({{ decided|length }})</h2>
+      <h2 class="card-title mb-2">Rozhodnutí ({{ decided|length }})</h2>
       {% if card.is_editable %}<p class="text-xs text-muted mb-2">Rozmysleli jste si některé rozhodnutí? „Vrátit“ vrátí text karty přesně na předchozí znění a úkol zpět do fronty – jde to, dokud karta není schválená a text se mezitím nezměnil.</p>{% endif %}
       {% for r in decided %}
         <div class="text-sm mb-2 flex items-start justify-between gap-2"{% if r.reverted or r.is_undo_record %} style="opacity: .75"{% endif %}>

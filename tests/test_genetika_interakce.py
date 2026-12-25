@@ -46,9 +46,7 @@ def test_interakce_variant_v_aplikaci(org):
     page = client.get(url)
     assert page.status_code == 200 and "Nová kombinace" in page.content.decode()
     assert page.context["step"]["done"] and page.context["step"]["optional"]
-    steps = client.get(reverse("genetics_home")).context["steps"]
-    assert steps[4]["title"] == "Interakce variant" and steps[4]["optional"]
-    assert url in client.get(reverse("genetics_home")).content.decode()
+    assert url in client.get(reverse("genetics_more")).content.decode()
     new = reverse("genetics_interaction_new")
     assert researcher.get(new).status_code == 403
     assert "Nová kombinace" not in researcher.get(url).content.decode()
@@ -96,9 +94,9 @@ def test_interakce_variant_v_aplikaci(org):
     PanelItem.objects.create(panel=panel, variant=ace)
     assert client.get(url).context["step"]["done"]
 
-    # mazat smí správce; volitelný krok nebrání „hotovo“ v Nastavení
+    # mazat smí správce; kombinace genů do přípravy nepatří
     assert lab.post(reverse("genetics_interaction_delete", args=[inter.pk])).status_code == 403
     client.post(reverse("genetics_interaction_delete", args=[inter.pk]))
     assert not GeneInteraction.objects.exists()
     steps = {s["title"]: s for s in client.get(reverse("workplace")).context["steps"]}
-    assert "z 4 kroků" in steps["Genetika"]["text"]
+    assert "z 3 kroků" in steps["Genetika"]["text"]

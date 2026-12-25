@@ -43,8 +43,8 @@ NOT_READY_MESSAGE = ("Tento typ účtu zatím není v provozu. Přihlaste se ú�
 # První shoda rozhoduje; správce projde vždy.
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
 SECTION_RULES = [
-    # genové karty (znalostní báze) vidí každý v laboratoři; data sportovců jen s genetikou
-    (r"^/genetika/sportovec/", None, "genetics"),
+    # genové karty (znalostní báze) vidí každý v laboratoři; klienty a jejich výsledky jen s genetikou
+    (r"^/genetika/(klienti|sportovec)/", None, "genetics"),
     (r"^/objednavky/", None, "bookings"),
     # průvodce přístrojem je nastavení testů (sloupce exportu → metriky), ne import dat
     (r"^/import/pristroje/", None, "settings_tests"),

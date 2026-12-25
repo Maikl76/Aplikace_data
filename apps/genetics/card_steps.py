@@ -18,7 +18,7 @@ TITLES = {
     "varianta": "Varianta", "gen": "Co gen dělá", "genotypy": "Texty pro genotypy",
     "doporuceni": "Doporučení s důvody", "kontext": "Kontext z dotazníku",
     "vyroky": "Co zpráva říkat nesmí", "zdroje": "Zdroje a důkazy",
-    "kontrola": "Kontrola a schválení",
+    "kontrola": "Kontrola a potvrzení",
 }
 # Připomínka ke každému kroku: co se v něm nesmí, aby to garant nemusel hledat v podkladech.
 HINTS = {
@@ -38,9 +38,9 @@ HINTS = {
               "modelu ani do komentáře diagnostika.",
     "zdroje": "Každé tvrzení v kartě má mít zdroj. Řádek důkazů říká, co zdroj dokládá, "
               "jaká má omezení a co z něj smí do zprávy.",
-    "kontrola": "Schvaluje jen garant oblasti a jen kartu bez blokujících nedostatků – "
-                "i revizní záznamy musí být rozhodnuté (ponechat / upravit / vyřadit) "
-                "s odůvodněním. Schválené znění je neměnné – další změna je nová verze.",
+    "kontrola": "Celou kartu potvrzuje jen garant oblasti a jen když jí nic podstatného "
+                "nechybí. Revizní záznamy jsou poznámky z podkladů, rozhodnout je můžete "
+                "kdykoli. Potvrzené znění je neměnné – další změna je nová verze.",
 }
 
 
@@ -72,14 +72,14 @@ def card_steps(card) -> list[dict]:
 
     variant_ok = bool(variant.gene and variant.rsid and variant.domain_id and len(genotypes) >= 2)
     if approved:
-        control = f"Schváleno {card.approved_at:%d.%m.%Y}." if card.approved_at else "Schváleno."
+        control = f"Potvrzeno {card.approved_at:%d.%m.%Y}." if card.approved_at else "Potvrzeno."
     elif checklist.blocking:
         control = (f"{len(checklist.blocking)} blokujících nedostatků: "
                    + checklist.blocking[0].text)
     elif card.status == GeneCard.Status.DRAFT:
-        control = "Nic neblokuje – pošlete kartu k revizi garantovi oblasti."
+        control = "Nic podstatného nechybí – kartu potvrdí garant oblasti."
     elif card.status == GeneCard.Status.REVIEW:
-        control = "V revizi: schvaluje garant oblasti."
+        control = "Čeká na garanta oblasti."
     else:
         control = card.get_status_display()
     return [

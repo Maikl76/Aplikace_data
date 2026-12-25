@@ -1,8 +1,7 @@
 """
-Průvodce genetikou: nastavení v pěti krocích (pátý je volitelný). Administrace Djanga
-zůstává jen „pro pokročilé“ – běžná práce (garanti, karty, panel laboratoře)
-se dělá tady, jedním tlačítkem a s vysvětlením, co se po člověku chce.
-Kartu samotnou vede průvodce kartou (apps/genetics/card_wizard.py).
+Nastavení genetiky v aplikaci: kdo za co odpovídá, geny z Wordu a stránka Jak to funguje.
+Geny a jejich texty vede gene_views.py, zápis laboratoře lab_views.py, novou kartu průvodce
+kartou (card_wizard.py). Administrace Djanga zůstává jen „pro pokročilé“.
 """
 
 import tempfile
@@ -10,7 +9,6 @@ from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -21,10 +19,10 @@ from . import seed, services
 from .cards_import import import_cards
 from .models import (
     Domain,
-    GeneCard,
     GenePanel,
     GeneVariant,
     PanelItem,
+    person_label,
 )
 from .views import _catalog, _denied, _is_admin
 
@@ -39,77 +37,107 @@ def _may_setup(user) -> bool:
 # --- kroky nastavení ---------------------------------------------------------------
 
 def setup_steps(user) -> list[dict]:
-    """Stav kroků nastavení pro stránku Genetika (pátý, interakce, je volitelný)."""
-    from .interaction_views import interaction_step
+    """Příprava genetiky ve třech krocích: kdo odpovídá, zápis laboratoře, texty genů."""
+    from . import answers, notation
 
-    domains = list(_catalog(Domain, user).filter(is_active=True).prefetch_related("guarantors"))
-    with_guarantor = sum(1 for d in domains if d.guarantors.exists())
-    variants = list(_catalog(GeneVariant, user).prefetch_related("cards"))
-    approved = sum(1 for v in variants
-                   if any(c.status == GeneCard.Status.APPROVED for c in v.cards.all()))
-    panel = _catalog(GenePanel, user).filter(is_active=True).order_by("pk").first()
-    cards_by_others = not services.may_manage_cards(user)
-    who = "upravuje správce, garant oblasti nebo určený metodik"
+    genes = [g for g in answers.genes(user) if g.variant.is_active]
+    without = [g for g in genes if not g.guarantors]
+    panel = notation.panel_of(user)
+    items = notation.items(panel)
+    left = [i for i in items if i.confirmed_at is None]
+    speaking = sum(1 for g in genes if g.in_report)
+    editor = services.may_manage_cards(user)
     return [
-        {"n": 1, "title": "Oblasti a garanti", "done": bool(domains) and with_guarantor == len(domains),
-         "text": f"{with_guarantor} z {len(domains)} oblastí má garanta – bez garanta nejde "
-                 "kartu oblasti schválit. Oblasti se tamtéž přidávají a upravují.",
-         "url": reverse("genetics_setup_guarantors"), "button": "Nastavit oblasti",
+        {"n": 1, "title": "Kdo za geny odpovídá", "done": bool(genes) and not without,
+         "text": ("Každý gen má garanta." if genes and not without else
+                  "Vyberte, kdo bude texty potvrzovat – stačí jedna osoba pro všechny geny."),
+         "url": reverse("genetics_setup_guarantors"), "button": "Určit garanta",
          "admin_only": True},
-        {"n": 2, "title": "Genové karty", "done": bool(variants),
-         "text": (f"{len(variants)} variant v katalogu; další kartu založí Nová karta."
-                  if variants
-                  else "Založte první kartu – průvodce vede krok za krokem. Word s podklady "
-                       "(nahrává správce) je zkratka, která založí všechny karty najednou."),
-         "url": reverse("genetics_card_new"), "button": "Nová karta",
-         "admin_only": cards_by_others, "who": who},
-        {"n": 3, "title": "Panel a laboratoř", "done": panel is not None and bool(panel.provider),
-         "text": (f"{panel.name}: {panel.items.count()} variant, laboratoř "
-                  f"{panel.provider or 'nevyplněna'}." if panel
-                  else "Která laboratoř genotypizuje a jak píše genotypy."),
-         "url": reverse("genetics_setup_panel"), "button": "Upravit panel",
-         "admin_only": True},
-        {"n": 4, "title": "Revize a schválení karet",
-         "done": bool(variants) and approved == len(variants),
-         "text": f"{approved} z {len(variants)} karet schváleno. Do zprávy jde jen schválená "
-                 "karta; revize vede úkol po úkolu, garant schvaluje ze souhrnu.",
-         "url": reverse("genetics_review"), "button": "Revize",
-         "admin_only": cards_by_others, "who": who},
-        interaction_step(user),
+        {"n": 2, "title": "Jak laboratoř píše výsledky", "done": bool(items) and not left,
+         "text": ("Zápis je potvrzený podle vzorového výsledku." if items and not left else
+                  "Potvrdí se jednou podle vzorového výsledku; bez toho nejde výsledek opsat."),
+         "url": reverse("genetics_lab"), "button": "Potvrdit zápis"},
+        {"n": 3, "title": "Co zpráva o genech řekne", "done": bool(genes) and speaking == len(genes),
+         "text": (f"Zpráva umí mluvit o {speaking} {_of(len(genes))} genů."
+                  if genes else "Zatím žádný gen."),
+         "url": reverse("genetics_genes"), "button": "Geny", "admin_only": not editor,
+         "who": "odpovídá garant, správce a určený metodik mohou text navrhnout"},
     ]
+
+
+def clients_step(user) -> list[dict]:
+    """Kolik klientů genetiky čeká na další krok – jen pro toho, kdo je vidí, a v laboratoři."""
+    from apps.core import entrance
+
+    from . import clients
+
+    if entrance.is_outer() or not services.may_view_genotypes(user):
+        return []
+    waiting = [c for c in clients.clients(user) if c.waiting]
+    if not waiting:
+        return [{"n": 4, "title": "Klienti", "done": True, "text": "Na nic se nečeká.",
+                 "url": reverse("genetics_clients"), "button": "Klienti"}]
+    count = len(waiting)
+    who = "klient čeká" if count == 1 else "klienti čekají" if count < 5 else "klientů čeká"
+    return [{"n": 4, "title": "Klienti", "done": False, "count": count,
+             "text": f"{count} {who} na další krok. Na řadě je: {waiting[0].status}.",
+             "url": waiting[0].url, "button": waiting[0].button}]
+
+
+def _of(count: int) -> str:
+    from apps.core.cestina import ze
+
+    return ze(count)
 
 
 # --- 1. garanti ---------------------------------------------------------------------
 
 @login_required
 def setup_guarantors(request):
-    """Oblasti a jejich garanti; oblast se přidává a upravuje na vlastní stránce (domain_views)."""
+    """
+    Kdo za geny odpovídá: jedním výběrem jedna osoba pro všechny, nebo po oblastech.
+    Oblast se přidává a upravuje na vlastní stránce (domain_views).
+    """
     if not _is_admin(request.user):
-        return _denied(request, "Oblasti a garanty nastavuje správce.")
-    from django.db.models import Count
-
+        return _denied(request, "Kdo za geny odpovídá, nastavuje správce.")
     from .domain_views import is_default
 
-    everything = list(_catalog(Domain, request.user).prefetch_related("guarantors")
-                      .annotate(karet=Count("variants", distinct=True),
-                                ukazatelu=Count("metrics", distinct=True))
+    everything = list(_catalog(Domain, request.user)
+                      .prefetch_related("guarantors", "variants", "metrics")
                       .order_by("order", "name"))
     for domain in everything:
         domain.vychozi = is_default(domain)
+        domain.geny = sorted((v for v in domain.variants.all() if v.is_active),
+                             key=lambda v: (v.order, v.gene))
     domains = [d for d in everything if d.is_active]
     people = list(User.objects.filter(organization=request.user.organization, is_active=True,
                                       role__in=(Role.ADMIN, Role.LAB, Role.METHODOLOGIST))
                   .order_by("last_name", "username"))
     if request.method == "POST":
-        for domain in domains:
-            chosen = request.POST.getlist(f"garant_{domain.pk}")
-            domain.guarantors.set([p for p in people if str(p.pk) in chosen])
+        if request.POST.get("akce") == "vsem":
+            person = next((p for p in people if str(p.pk) == request.POST.get("osoba")), None)
+            if person is None:
+                messages.error(request, "Vyberte, kdo bude za geny odpovídat.")
+                return redirect("genetics_setup_guarantors")
+            for domain in domains:
+                domain.guarantors.set([person])
+            text = f"Za všechny geny odpovídá {person_label(person)}."
+        else:
+            for domain in domains:
+                chosen = request.POST.getlist(f"garant_{domain.pk}")
+                domain.guarantors.set([p for p in people if str(p.pk) in chosen])
+            text = "Uloženo, kdo za co odpovídá."
         record(request, AuditLog.Action.UPDATE, request.user.organization, genetika="garanti")
-        messages.success(request, "Garanti oblastí jsou uložení.")
-        return redirect("genetics_home")
+        messages.success(request, text)
+        return redirect("genetics_genes")
     rows = [{"domain": d, "chosen": {u.pk for u in d.guarantors.all()}} for d in domains]
+    everyone = {pk for row in rows for pk in row["chosen"]}
     return render(request, "genetics/setup_guarantors.html", {
-        "rows": rows, "people": people, "inactive": [d for d in everything if not d.is_active]})
+        "rows": rows, "people": people, "inactive": [d for d in everything if not d.is_active],
+        # jedna osoba pro všechno = všude tatáž a nikdo jiný
+        "single": (next(iter(everyone)) if len(everyone) == 1
+                   and all(row["chosen"] for row in rows) else None),
+        "nobody": not everyone})
 
 
 # --- 2. karty z Wordu ---------------------------------------------------------------
@@ -140,35 +168,16 @@ def setup_cards(request):
                zalozeno=len(result.created), preskoceno=len(result.skipped))
         if result.created:
             messages.success(request, "Načteno: " + ", ".join(result.created)
-                             + ". Karty jsou návrhy k revizi – každou otevřete a upravte.")
+                             + ". Texty jsou návrhy – zpráva je použije, až je garant potvrdí.")
         if result.skipped:
             messages.info(request, "Už v katalogu (nepřepsáno): " + ", ".join(result.skipped))
         if not result.created and not result.skipped:
             messages.warning(request, "V souboru nebyla žádná karta (nadpis 1 ve tvaru „GEN / rsID“).")
-        return redirect("genetics_home")
+        return redirect("genetics_genes")
     return render(request, "genetics/setup_cards.html", {"variants": variants})
 
 
-# --- 3. panel a laboratoř -------------------------------------------------------------
-
-def _parse_map(text: str, variant) -> tuple[dict, list[str]]:
-    """„RR=CC, RX=CT“ → {"RR": "CC", "RX": "CT"}; neznámý genotyp je chyba."""
-    mapping, errors = {}, []
-    for part in [p for p in text.replace("\n", ",").replace(";", ",").split(",") if p.strip()]:
-        for sep in ("=", "→", "->", ":"):
-            if sep in part:
-                lab, canonical = (s.strip().upper() for s in part.split(sep, 1))
-                break
-        else:
-            errors.append(f"{variant.gene}: zápis „{part.strip()}“ nemá tvar zápis=genotyp.")
-            continue
-        if canonical not in [g.upper() for g in variant.genotypes]:
-            errors.append(f"{variant.gene}: genotyp „{canonical}“ varianta nemá "
-                          f"({', '.join(variant.genotypes)}).")
-            continue
-        mapping[lab] = canonical
-    return mapping, errors
-
+# --- panel laboratoře ----------------------------------------------------------------------
 
 def _panel_for(user):
     panel = _catalog(GenePanel, user).filter(is_active=True).order_by("pk").first()
@@ -181,39 +190,6 @@ def _panel_for(user):
             PanelItem.objects.create(panel=panel, variant=variant, order=order,
                                      genotype_map={a: g for g, a in variant.genotype_aliases.items()})
     return panel
-
-
-@login_required
-def setup_panel(request):
-    if not _may_setup(request.user):
-        return _denied(request, "Panel laboratoře nastavuje správce.")
-    panel = _panel_for(request.user)
-    items = list(panel.items.select_related("variant", "variant__domain").order_by("order", "pk"))
-    if request.method == "POST":
-        errors = []
-        with transaction.atomic():
-            panel.provider = request.POST.get("laborator", "").strip()[:200]
-            panel.save(update_fields=["provider", "updated_at"])
-            for item in items:
-                variant = item.variant
-                variant.is_active = f"aktivni_{variant.pk}" in request.POST
-                variant.save(update_fields=["is_active"])
-                mapping, item_errors = _parse_map(request.POST.get(f"zapis_{variant.pk}", ""), variant)
-                errors += item_errors
-                if not item_errors:
-                    item.genotype_map = mapping
-                    item.lab_label = request.POST.get(f"oznaceni_{variant.pk}", "").strip()[:120]
-                    item.save(update_fields=["genotype_map", "lab_label"])
-        record(request, AuditLog.Action.UPDATE, panel, genetika="panel")
-        if errors:
-            messages.warning(request, "Uloženo, ale některé zápisy neprošly: " + " ".join(errors))
-        else:
-            messages.success(request, "Panel a laboratoř jsou uložené.")
-        return redirect("genetics_home")
-    rows = [{"item": i, "variant": i.variant,
-             "zapis": ", ".join(f"{k}={v}" for k, v in (i.genotype_map or {}).items())}
-            for i in items]
-    return render(request, "genetics/setup_panel.html", {"panel": panel, "rows": rows})
 
 
 # --- jak to funguje ---------------------------------------------------------------------

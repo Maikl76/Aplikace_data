@@ -54,8 +54,8 @@
           </div>
           {% if area.code == "genetika" and domains %}
             <div class="mt-3 pt-3 border-t text-sm" style="border-color: var(--border)" x-show="role === 'metodik'" id="genove-karty">
-              <p class="font-medium">Genové karty – oblasti, které připravuje a upravuje</p>
-              <p class="text-xs text-muted mb-1">Jen pro metodika. Karty ostatních oblastí si jen přečte; schvaluje garant oblasti. Laborant ani výzkumník karty neupravují.</p>
+              <p class="font-medium">Geny – u kterých oblastí smí navrhovat texty</p>
+              <p class="text-xs text-muted mb-1">Jen pro metodika. Co navrhne, potvrdí garant jedním tlačítkem. Texty ostatních genů si jen přečte; laborant ani výzkumník je neupravují.</p>
               <div class="flex flex-wrap gap-x-4 gap-y-1">{% for d in domains %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="karty" value="{{ d.pk }}" {% if d.pk in chosen_cards %}checked {% endif %}x-model="karty"> {{ d.name }}</label>{% endfor %}</div>
             </div>
           {% endif %}
@@ -73,8 +73,8 @@
         </section>
         {% if area.code == "genetika" and domains %}
           <section class="card p-4" id="garant" x-show="role !== 'researcher'">
-            <h2 class="card-title mb-1">Garant oblastí genetiky</h2>
-            <p class="text-xs text-muted mb-2">Garant schvaluje genové karty své oblasti a smí je i upravovat – jen své oblasti. Bez garanta kartu oblasti nikdo neschválí. Stejné nastavení je v Genetika → Oblasti a garanti.</p>
+            <h2 class="card-title mb-1">Garant genů</h2>
+            <p class="text-xs text-muted mb-2">Garant potvrzuje, co smí zpráva o genech jeho oblasti říct; jeho odpověď platí hned. Bez garanta zpráva o genech mlčí. Stejné nastavení je v Genetika → Další nastavení → Kdo za co odpovídá.</p>
             <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">{% for d in domains %}<label class="inline-flex items-center gap-1"><input type="checkbox" name="garant" value="{{ d.pk }}" {% if d.pk in chosen_garant %}checked {% endif %}x-model="garant"> {{ d.name }}</label>{% endfor %}</div>
           </section>
         {% endif %}
@@ -144,7 +144,7 @@ function pristup(d) {
         ['Jména', this.f.names ? 'vidí jména' : 'jen kódy sportovců', this.f.names],
         ['Sportovci a měření', ...ano(this.seznam(['measure', 'subjects_edit', 'exams']), 'jen čte')],
         ['Zprávy', ...ano(this.seznam(['reports_draft', 'reports_release']), 'jen čte')],
-        ['Genetika', ...ano(gen, 'genetiku sportovců nevidí; genové karty jen čte')],
+        ['Genetika', ...ano(gen, 'genetiku sportovců nevidí; texty genů jen čte')],
         ['Objednávky', ...ano(this.seznam(['bookings']), 'nevidí')],
         ['Nastavení a data', ...ano(this.seznam(['settings_sports', 'settings_tests', 'articles', 'exports']), 'jen čte')],
       ];

@@ -79,7 +79,7 @@ def workplace_steps(user) -> list[dict]:
              url=reverse("booking_offers"), button="Nabídka a termíny", optional=True,
              admin_only=not access.can(user, "bookings")) | {"who": "vyřizuje účet s oprávněním Objednávky"},
         step(8, "Genetika", genetics_done == len(genetics),
-             f"{genetics_done} z {len(genetics)} kroků nastavení hotových.",
+             f"{genetics_done} z {len(genetics)} kroků přípravy hotových.",
              url=reverse("genetics_home"), button="Genetika", optional=True),
         step(9, "Klíče a model", keys_ok and not model["blocked"],
              (("Šifrovací klíče jsou nastavené. " if keys_ok else
@@ -228,8 +228,8 @@ def settings_sections(user) -> list[dict]:
                 url=reverse("booking_offers"), button="Nabídka a termíny",
                 admin_only=not may_book, who="vyřizuje účet s oprávněním Objednávky"),
         section("Genetika",
-                f"{sum(1 for g in genetics if g['done'])} z {len(genetics)} kroků nastavení; "
-                "karty vede průvodce.",
+                f"{sum(1 for g in genetics if g['done'])} z {len(genetics)} kroků přípravy: kdo "
+                "za geny odpovídá, jak laboratoř píše výsledky a co o genech řekne zpráva.",
                 url=reverse("genetics_home"), button="Genetika"),
         section("Připomínky", f"{remarks} nevyřízených připomínek kolegů.",
                 url=reverse("remarks"), button="Připomínky", admin_only=True),

@@ -285,7 +285,7 @@ def _guide() -> list[Passage]:
             url = reverse("genetics_guide_chapter", args=[data["slug"]])
         except (ValueError, KeyError, NoReverseMatch):
             continue
-        steps = "\n".join(f"{n}. {s.get('nazev', '')}: {s.get('text', '')}"
+        steps = "\n".join(f"{n}. {s.get('nazev', '')}: {' '.join(s.get('text', []))}"
                           for n, s in enumerate(data.get("kroky", []), start=1))
         text = "\n\n".join(x for x in (data.get("uvod", ""), steps) if x)
         name = data.get("nazev", data["slug"])

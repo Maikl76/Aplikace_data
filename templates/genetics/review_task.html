@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Revize {{ variant.label }} – úkol {{ index }} – FTVS{% endblock %}
+{% block title %}{{ variant.topic }}: poznámka {{ index }} – FTVS{% endblock %}
 {% block head %}{% if proposal and proposal.status == "pending" and not proposal.stalled %}<meta http-equiv="refresh" content="8">{% endif %}{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
-    <a href="{% url 'genetics_review' %}" class="text-sm link">← Revize a schválení</a>
+    <a href="{% url 'genetics_review' %}" class="text-sm link">← Odborné poznámky ke kartám</a>
     <h1 class="text-2xl font-semibold mt-1">{{ variant.label }} <span class="text-muted font-normal">v{{ card.version }}</span></h1>
   </div>
   <a href="{% url 'genetics_review_summary' card.pk %}" class="btn btn-sm">Souhrn karty</a>

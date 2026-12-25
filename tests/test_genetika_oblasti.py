@@ -29,8 +29,8 @@ def test_spravce_prida_a_upravi_oblast(org):
     vyska = MetricDef.objects.create(code="vyska_v", name="Výška výskoku",
                                      family=TestFamily.FORCE_PLATE, unit="cm")
     page = client.get(reverse("genetics_setup_guarantors")).content.decode()
-    assert "Krok 1 · Oblasti a garanti" in page and reverse("genetics_domain_new") in page
-    assert page.count("Upravit oblast") >= Domain.objects.filter(is_active=True).count()
+    assert "Kdo za geny odpovídá" in page and reverse("genetics_domain_new") in page
+    assert page.count("upravit oblast") >= Domain.objects.filter(is_active=True).count()
 
     # stejný režim měření ve zprávě jako ostatní oblasti
     Domain.objects.update(show_measurements=False)

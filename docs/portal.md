@@ -95,7 +95,8 @@ na ni odejde znovu.
   odtud jde zprávu vytisknout nebo uložit jako PDF – viz `docs/zpravy.md`,
 - dotazník RPE k dnešnímu měření (stejný formulář jako přes QR kód),
 - souhlasy, které laboratoř eviduje; souhlas s **genetickými daty** si dospělý
-  sportovec uděluje a odvolává sám (odvolání smaže uložené genotypy) –
+  sportovec uděluje a odvolává sám (odvolání smaže uložené genotypy); ke
+  genetické zprávě tam vybere svůj hlavní cíl, celý dotazník je nepovinný –
   viz `docs/genetika.md`,
 - **kdo se díval**: posledních 40 záznamů auditu k jeho datům,
 - **Nápověda** v menu portálu: jak číst výsledky a zprávu (šipky, pásmo chyby

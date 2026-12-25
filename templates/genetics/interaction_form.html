@@ -2,8 +2,9 @@
 {% load ui %}
 {% block title %}{% if interaction %}Kombinace variant{% else %}Nová kombinace variant{% endif %} – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="mb-5">
-  <a href="{% url 'genetics_interactions' %}" class="text-sm link">← Interakce variant</a>
+  <a href="{% url 'genetics_interactions' %}" class="text-sm link">← Kombinace genů</a>
   <h1 class="text-2xl font-semibold mt-1">{% if interaction %}Kombinace: {{ interaction.title|truncatechars:70 }}{% else %}Nová kombinace variant{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Čtyři části: název a oblasti, předpoklad a text, varianty kombinace, posouzení. Kombinace je hypotéza, dokud ji správce neschválí; text nesmí slibovat víc, než zdroje dokládají.{% if card %} Z karty {{ card.variant.label }}.{% endif %}</p>
 </div>

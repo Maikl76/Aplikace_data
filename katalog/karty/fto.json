@@ -9,17 +9,17 @@
    "full_name": "FTO alpha-ketoglutarate dependent dioxygenase",
    "rsid": "rs9939609",
    "notation": "rs9939609 (intron 1; T>A)",
-   "subtitle": "Hmotnost a stravovací kontext",
+   "subtitle": "Chuť k jídlu a hmotnost",
    "genotypes": [
     "TT",
     "AT",
     "AA"
    ],
    "genotype_aliases": {},
-   "strand_note": "",
+   "strand_note": "Písmena na kartě odpovídají kladnému vláknu DNA (databáze dbSNP); alela A je ta, kterou články spojují s vyšším BMI. Ověřte na vzorovém výsledku laboratoře.",
    "frequency_source": "https://www.ncbi.nlm.nih.gov/snp/rs9939609#frequency_tab",
    "order": 9,
-   "is_active": true
+   "is_active": false
   }
  ],
  "karty": [
@@ -76,7 +76,7 @@
     {
      "genotype": "",
      "kind": "nutrition",
-     "text": "Pro posouzení vývoje hmotnosti a složení těla ve vztahu k Vašemu cíli by bylo vhodné doplnit opakované měření složení těla (antropometrie).",
+     "text": "Pro posouzení vývoje hmotnosti a složení těla ve vztahu k vašemu cíli by bylo vhodné doplnit opakované měření složení těla (antropometrie).",
      "basis": "measurement",
      "merge_key": "slozeni-tela-mereni",
      "order": 1,

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Revize a schválení karet – FTVS{% endblock %}
+{% block title %}Odborné poznámky ke kartám – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="mb-5">
-  <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>
-  <h1 class="text-2xl font-semibold mt-1">Revize a schválení karet</h1>
+  <h1 class="text-2xl font-semibold mt-1">Odborné poznámky ke kartám</h1>
   <p class="text-sm text-muted mt-1 max-w-3xl">Každá karta má frontu úkolů – značky k ověření, revizní záznamy a chybějící texty. Úkoly se procházejí po jednom; každé rozhodnutí má odůvodnění a zapíše se do historie karty.</p>
 </div>
 
@@ -30,7 +30,7 @@
 {% endif %}
 
 <section class="card overflow-x-auto">
-  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Karty v revizi</h2><span class="text-xs text-muted">{{ rows|length }} rozpracovaných · {{ approved }} schválených</span></div>
+  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Rozpracované karty</h2><span class="text-xs text-muted">{{ rows|length }} rozpracovaných · {{ approved }} schválených</span></div>
   <table class="table text-sm">
     <thead><tr><th>Karta</th><th>Stav a úkoly</th><th class="max-lg:hidden">Hotovo</th>{% if ai_available %}<th class="max-md:hidden">Návrhy AI</th>{% endif %}<th></th></tr></thead>
     <tbody>
@@ -51,7 +51,7 @@
           </td>
         </tr>
       {% empty %}
-        <tr><td colspan="5" class="text-muted py-6">Žádná karta není rozpracovaná. Novou verzi karty založí <em>Nová verze</em> na stránce schválené karty.</td></tr>
+        <tr><td colspan="5" class="text-muted py-6">Žádná karta není rozpracovaná. Novou verzi karty založí <em>Upravit odborné texty</em> na stránce karty.</td></tr>
       {% endfor %}
     </tbody>
   </table>

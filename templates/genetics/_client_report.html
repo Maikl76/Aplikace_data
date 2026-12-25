@@ -1,0 +1,45 @@
+{# Krátká genetická zpráva pro klienta: stejný obsah v náhledu, na stránce zprávy, v portálu i v tisku. s = content.strucne (report.brief), vzhled .gz-… v app.css a v report_client.html. #}
+<p class="gz-uvod">U každého genu najdete, co váš výsledek znamená, co se z něj poznat nedá a co s tím. Geny jsou jen malá část celku: víc o vás řekne měření a vaše zkušenost.</p>
+{% for g in s.geny %}
+<section class="gz-gen" data-gen="{{ g.gen }}">
+  <h2 class="gz-tema">{{ g.tema }} <span>gen {{ g.gen }}, váš výsledek {{ g.vysledek }}</span></h2>
+  {% if g.dela %}<p class="gz-dela">{{ g.dela }}</p>{% endif %}
+  <p class="gz-znamena">{{ g.znamena }}</p>
+  {% for z in g.zkusenost %}<p>{{ z }}</p>{% endfor %}
+  {% if g.mez %}<p class="gz-mez">{{ g.mez }}</p>{% endif %}
+  {% for k in g.pokus %}<p class="gz-pokus">Váš pokus s kofeinem ({{ k.test }}, {{ k.davka|floatformat:"-1" }} mg/kg): {{ k.radky|join:"; " }}.</p>{% endfor %}
+  {% if g.doporuceni %}<div class="gz-rada"><p class="gz-stitek">Co s tím</p><ul>{% for r in g.doporuceni %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+</section>
+{% empty %}
+<p class="gz-prazdne">Zpráva zatím nic neříká: u žádného z testovaných genů ještě není potvrzené, co výsledek znamená.</p>
+{% endfor %}
+{% if s.pokus %}
+<section class="gz-cast">
+  <h2 class="gz-tema">Váš pokus s kofeinem</h2>
+  {% for k in s.pokus %}<p>{{ k.test }}, {{ k.davka|floatformat:"-1" }} mg/kg: {{ k.radky|join:"; " }}.</p>{% endfor %}
+</section>
+{% endif %}
+{% if s.k_cili %}
+<section class="gz-cast" data-k-cili>
+  <h2 class="gz-tema">{% if s.cil %}Pro váš cíl dává smysl doplnit <span>{{ s.cil }}</span>{% else %}Co dává smysl doplnit{% endif %}</h2>
+  <ul>{% for m in s.k_cili %}<li>{{ m.text }}{% if m.vysledek_z %} Výsledek z {{ m.vysledek_z }} už máte ve zprávě z testování.{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if s.pro_kazdeho %}
+<section class="gz-cast">
+  <h2 class="gz-tema">Platí pro každého</h2>
+  <ul>{% for r in s.pro_kazdeho %}<li>{{ r }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if note %}
+<section class="gz-cast">
+  <h2 class="gz-tema">Slovo z laboratoře</h2>
+  {{ note|linebreaks }}
+</section>
+{% endif %}
+{% if s.geny %}
+<section class="gz-cast">
+  <h2 class="gz-tema">Co z genů poznat nejde</h2>
+  <p>Vaši výkonnost, vhodný sport, účinek doplňků ani riziko zranění. Genetický test nenahrazuje měření ani vyšetření lékařem.{% if s.bez_textu %} K těmto genům zatím zpráva nic neříká, protože jejich text ještě není ověřený: {{ s.bez_textu|join:", " }}.{% endif %}{% if s.ceka %} Výsledek těchto genů laboratoř teprve zpracovává: {{ s.ceka|join:", " }}.{% endif %}{% if s.chybi %} Na výsledku z laboratoře chybí: {{ s.chybi|join:", " }}.{% endif %}</p>
+</section>
+{% endif %}

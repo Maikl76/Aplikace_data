@@ -168,7 +168,7 @@ def test_retez_pro_sport(lab):
     assert power["genetics"].state == chain.OK
     assert power["genetics"].text.startswith(lab["domain"].name)
     assert "souvislost platí (1)" in power["genetics"].text
-    assert "schválené karty: ACTN3" == power["genetics"].detail
+    assert "zpráva mluví o genech: ACTN3" == power["genetics"].detail
     assert shoulder["genetics"].state == chain.NONE
 
     summary = data["summary"]
@@ -190,7 +190,7 @@ def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):
     Norm.objects.filter(metric=lab["cmj"]).delete()
     data = chain.build(lab["tenis"], lab["admin"])
     cell = data["abilities"][0]["genetics"]
-    assert cell.state == chain.PARTIAL and "schválené karty ACTN3" in cell.text
+    assert cell.state == chain.PARTIAL and "zpráva mluví o genech ACTN3" in cell.text
     assert "souvislost (pravidlo s genotypem) zatím není" in cell.detail
     assert cell.warnings == ["Genetická zpráva u oblasti neřekne, kde sportovec stojí "
                              "v ukazateli Výška výskoku – chybí norma."]

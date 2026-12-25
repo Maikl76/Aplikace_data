@@ -169,6 +169,18 @@ def test_sestaveni_obsahu_ze_schvalenych_karet(laborator):
     assert content["genotypy"][0]["genotyp_txt"] == "CT (RX)" and content["genotypy"][0]["karta"] == "v1"
     assert content["cil"] == {"sport": "atletika", "cil": "síla, rychlost, výbušnost",
                               "kod": "sila_rychlost"}
+    # krátká zpráva pro klienta: gen po genu, stejná rada dvou genů jen jednou, bez zdrojů
+    brief = content["strucne"]
+    assert [(g["tema"], g["gen"], g["vysledek"]) for g in brief["geny"]] == [
+        ("ACTN3", "ACTN3", "CT (RX)"), ("ACE", "ACE", "II")]
+    assert brief["geny"][0]["znamena"] == "Byl zjištěn genotyp CT (RX)."
+    assert brief["geny"][0]["mez"] == "Z výsledku nelze určit sílu."
+    assert brief["geny"][0]["zkusenost"] == [
+        "Vaše zkušenost se silovým výkonem je uvedena vedle genotypu."]
+    assert brief["pro_kazdeho"] == ["Zařaďte plyometrii."] and brief["geny"][0]["doporuceni"] == []
+    assert brief["bez_textu"] == ["COL5A1"] and brief["chybi"] == []
+    assert brief["k_cili"][0]["text"] == "Aerobní kapacitu posoudí spiroergometrie."
+    assert brief["k_cili"][0]["vysledek_z"] and "zdroje" not in brief
     assert content["dotaznik"]["oddily"][0]["odpovedi"][0] == {"otazka": "Hlavní sport nebo disciplína",
                                                                "odpoved": "atletika"}
     (area,) = content["oblasti"]
@@ -199,7 +211,7 @@ def test_sestaveni_obsahu_ze_schvalenych_karet(laborator):
     # Co změřit: test a výsledek z posledního roku, bez výkladu.
     (measure,) = content["co_doplnit"]
     assert measure["test"] == "Spiroergometrie" and measure["k_dispozici"]["values"] == ["VO2max 52,3 ml/kg/min"]
-    assert (COL := content["neinterpretovano"][0])["gen"] == "COL5A1" and "není schválená" in COL["duvod"]
+    assert (COL := content["neinterpretovano"][0])["gen"] == "COL5A1" and "garant zatím nepotvrdil" in COL["duvod"]
     assert "Z výsledku nelze určit sílu." in content["omezeni"] and len(content["omezeni"]) == 5
     assert [z["cislo"] for z in content["zdroje"]] == [1, 2]
     # odkaz, který už je v citaci, se nepřipisuje podruhé
@@ -209,7 +221,7 @@ def test_sestaveni_obsahu_ze_schvalenych_karet(laborator):
     again = genetics_report.compose(L["sample"], L["response"], audience=Audience.ATHLETE)
     assert [z["odkaz"] for z in again["zdroje"] if "ClinVar" in z["citace"]] == [""]
     assert content["versions"]["karty"] == {"rs1799752": 1, "rs1815739": 1}
-    assert content["versions"]["karty_text"] == "rs1799752@v1,rs1815739@v1"
+    assert content["versions"]["karty_text"] == "rs1799752@v1, rs1815739@v1"
     assert content["nepripustne_vyroky"] == []
     # Pro lékaře odborné texty a důkazy.
     expert = genetics_report.compose(L["sample"], L["response"], audience=Audience.CLINICIAN)
@@ -228,6 +240,8 @@ def test_mereni_podle_cile_klienta_frekvence_a_verze_dotazniku(laborator):
     rec = Recommendation.objects.get(card=L["card_actn3"], basis="measurement")
     rec.goals = ["vytrvalost"]                       # klient má cíl síla, rychlost
     rec.save()
+    # změna karty mimo otázky odpověď zneplatní; tady ji garant potvrdil (karta platí celá)
+    GeneCard.objects.filter(pk=L["card_actn3"].pk).update(answers=None)
     content = genetics_report.compose(L["sample"], L["response"], audience=Audience.ATHLETE)
     assert content["co_doplnit"] == [] and content["mimo_cil"] == []
     assert content["oblasti"][0]["dalsi_krok"]["mereni"] == []
@@ -241,9 +255,17 @@ def test_mereni_podle_cile_klienta_frekvence_a_verze_dotazniku(laborator):
     rec.save()
     (item,) = genetics_report.compose(L["sample"], L["response"])["co_doplnit"]
     assert item["pro_cil"] == "síla, rychlost, výbušnost" and not item["cil_neuveden"]
-    # bez dotazníku cíl chybí: měření se nabídne s poznámkou, že vhodnost posoudí diagnostik
-    (item,) = genetics_report.compose(L["sample"], None)["co_doplnit"]
-    assert item["cil_neuveden"] and item["pro_cil"] == ""
+    # bez cíle: lékaři se měření nabídne s poznámkou, že vhodnost posoudí diagnostik, klientovi ne
+    bare = genetics_report.compose(L["sample"], None)
+    (item,) = bare["co_doplnit"]
+    assert item["cil_neuveden"] and item["pro_cil"] == "" and bare["strucne"]["k_cili"] == []
+    # cíl zapsaný u klienta (třetí krok, portál) má přednost před starším dotazníkem
+    from apps.genetics import clients
+
+    clients.set_goal(L["subject"], "vytrvalost")
+    content = genetics_report.compose(L["sample"], L["response"])
+    assert content["cil"]["kod"] == "vytrvalost" and content["co_doplnit"][0]["pro_cil"]
+    assert content["cil"]["cil"] == "Vytrvalost a aerobní kapacita"
 
     # frekvence: klientovi ne, odborníkovi se zdrojem
     GenotypeText.objects.filter(card=L["card_actn3"], genotype="CT").update(frequency="48 %")
@@ -262,7 +284,7 @@ def test_mereni_podle_cile_klienta_frekvence_a_verze_dotazniku(laborator):
         text="Obvyklá délka spánku – upraveno")
     assert genetics_report.compose(L["sample"], L["response"])["versions"]["dotaznik_otisk"] != first
     html = report_services.render_html(
-        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.CLINICIAN))
     assert "verze otázek" in html and "dotazník č." not in html
 
 
@@ -277,17 +299,23 @@ def test_koncept_vydani_a_snimek(laborator):
     assert response.url == f"/zpravy/{report.pk}/"
     assert report.report_number == f"FTG-{timezone.localdate().year}-0001"
     assert report.genetic_sample == sample and report.questionnaire_response == L["response"]
-    assert report.session is None and report.llm_model == "šablona"
-    assert report.rules_version == "rs1799752@v1,rs1815739@v1" and report.title.startswith("Zpráva z genetického")
-    assert "Výkon a trénink" in report.summary and report.disclaimer.startswith("Výsledek genetického")
+    # krátká zpráva pro klienta souhrn nemá – texty jsou od garantů
+    assert report.session is None and report.llm_model == "" and report.summary == ""
+    assert report.rules_version == "rs1799752@v1, rs1815739@v1"
+    assert report.title.startswith("Zpráva z genetického")
+    assert report.disclaimer.startswith("Výsledek genetického")
 
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "Genotypy (3)" in page and "K odbornému posouzení" in page and "z dotazníku" in page
+    assert "Takhle ji klient dostane" in page and "gen ACTN3, váš výsledek CT (RX)" in page
+    assert "Do zprávy nejde" in page and "Hlídejte regeneraci." in page      # rozpor vidí laboratoř
     assert "Byl zjištěn genotyp CT (RX)." in page and "Navrhnout doporučení" not in page
+    assert "Napsat souhrn znovu" not in page and "Texty zprávy jsou od garantů" in page
     assert '<option value="lekar">' in page and '<option value="trener">' not in page
     preview = client.get(f"/zpravy/{report.pk}/nahled/").content.decode()
-    assert "1. Cíl klienta a dostupné podklady" in preview and "VO2max 52,3 ml/kg/min" in preview
-    assert "6. Omezení interpretace a použité zdroje" in preview and "[1]" in preview
+    assert "Co ukázal váš genetický test" in preview and "Co z genů poznat nejde" in preview
+    assert "Hlídejte regeneraci." not in preview and "K odbornému posouzení" not in preview
+    for only_doctor in ("VO2max 52,3", "použité zdroje", "Journal, 1(1)", "@v1", "karta v1"):
+        assert only_doctor not in preview, only_doctor
 
     # Nepřípustný výrok v textu diagnostika: upozornění při uložení, vydání se odmítne.
     client.post(f"/zpravy/{report.pk}/", {"summary": report.summary,
@@ -380,8 +408,8 @@ def test_dvoji_kliknuti_nezalozi_druhy_koncept(laborator):
     """Tlačítko se po kliknutí zamkne a server druhý stejný požadavek do dvou minut odkáže na hotový koncept."""
     L = laborator
     client, sample, subject = L["client"], L["sample"], L["subject"]
-    page = client.get(f"/genetika/sportovec/{subject.pk}/").content.decode()
-    assert 'data-jednou="Sestavuji koncept…"' in page and "data-jednou-poznamka" in page
+    page = client.get(f"/genetika/sportovec/{subject.pk}/?krok=zprava").content.decode()
+    assert 'data-jednou="Vydávám zprávu…"' in page
     assert 'form[data-jednou]' in page                      # společný zámek v base.html
     data = {"vzorek": sample.pk, "pro": Audience.ATHLETE}
     first = client.post(f"/genetika/sportovec/{subject.pk}/zprava/", data)
@@ -410,3 +438,99 @@ def test_koncept_geneticke_zpravy_jde_smazat(laborator):
     client.post(f"/genetika/sportovec/{subject.pk}/zprava/", {"vzorek": sample.pk, "pro": Audience.ATHLETE})
     again = Report.objects.get(kind=Report.Kind.GENETICS)
     assert again.report_number == f"FTG-{timezone.localdate().year}-0002"
+
+
+def test_zprava_rekne_jen_to_co_garant_potvrdil(laborator):
+    """Text karty změněný mimo otázky (administrace, import) platí, až ho garant potvrdí znovu."""
+    L = laborator
+    card = L["card_actn3"]
+    text = GenotypeText.objects.filter(card=card, genotype="CT")
+    original = text.get().client_text
+
+    def both():
+        return [genetics_report.compose(L["sample"], L["response"], audience=audience)
+                for audience in (Audience.ATHLETE, Audience.CLINICIAN)]
+
+    text.update(client_text="Tohle nikdo nepotvrdil.", expert_text="Ani tohle nikdo nepotvrdil.")
+    client, doctor = both()
+    for content in (client, doctor):
+        assert "nikdo nepotvrdil" not in json.dumps(content, ensure_ascii=False)
+        assert {n["gen"]: n["kod"] for n in content["neinterpretovano"]}["ACTN3"] == "text"
+    assert client["strucne"]["bez_textu"] == ["ACTN3", "COL5A1"]
+
+    # význam platí, ostatní odpovědi ne: gen ve zprávě je, jen bez nepotvrzených částí
+    text.update(client_text=original)
+    GeneCard.objects.filter(pk=card.pk).update(biology_client="Jiný popis genu.",
+                                               limitations="Jiné omezení.")
+    Recommendation.objects.filter(card=card, merge_key="plyometrie").update(text="Jiná rada.")
+    client, doctor = both()
+    gene = client["strucne"]["geny"][0]
+    assert (gene["gen"], gene["dela"], gene["mez"], gene["doporuceni"]) == ("ACTN3", "", "", [])
+    assert gene["znamena"] == "Byl zjištěn genotyp CT (RX)."
+    for content in (client, doctor):
+        said = json.dumps(content, ensure_ascii=False)
+        assert not any(x in said for x in ("Jiný popis", "Jiné omezení", "Jiná rada"))
+
+
+def test_doporuceni_ktere_garant_vynechal_ve_zprave_neni(laborator):
+    from django.http import QueryDict
+
+    from apps.genetics import answers, gene_setup
+
+    L = laborator
+    offered = gene_setup.base(answers.live(L["actn3"]), answers.ADVICE)["doporuceni"]
+    post = QueryDict(mutable=True)
+    post.setlist("doporuceni", [str(n) for n, r in enumerate(offered)
+                                if "Regeneraci" not in r["text"]])
+    gene_setup.save(L["actn3"], L["guarantor"], answers.ADVICE, post)
+    for audience in (Audience.ATHLETE, Audience.CLINICIAN):
+        content = genetics_report.compose(L["sample"], L["response"], audience=audience)
+        said = json.dumps(content, ensure_ascii=False)
+        assert "Regeneraci není třeba hlídat" not in said and "Zařaďte plyometrii." in said
+        assert content["k_posouzeni"] == []                 # rozpor s druhým genem tím zmizel
+
+
+def test_podrobna_zprava_pro_lekare_ma_cisla_zdroju_a_nic_neovereneho(laborator):
+    """Odkaz [S1] karty se změní na číslo ze seznamu ve zprávě; neověřené věty se nevytisknou."""
+    L = laborator
+    card = L["card_ace"]
+    GenotypeText.objects.filter(card=card, genotype="II").update(
+        expert_text="Metaanalýza našla malý rozdíl [S1]. Mechanismus není jasný [S1, OVĚŘIT].")
+    CardSource.objects.filter(card=card).update(label="S1")
+    card.effect = "Souvisí s aktivitou enzymu [S1]. Podíl [DOPLNIT hodnotu]."
+    card.save()
+    from apps.genetics.models import CardEvidence
+
+    CardEvidence.objects.create(card=card, code="E01", trait="Status", source_labels="S1",
+                                basis_text="Malý efekt [S1]. Podíl šancí je 1,2 [OVĚŘIT OR].",
+                                usage="Jen kontext.")
+    CardEvidence.objects.create(card=card, code="E02", trait="Jen úkol", source_labels="",
+                                basis_text="[DOPLNIT zdroj]")
+    draft = genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.CLINICIAN)
+    html = report_services.render_html(draft)
+    assert "1. Cíl klienta a dostupné podklady" in html and "VO2max 52,3 ml/kg/min" in html
+    assert "6. Omezení interpretace a použité zdroje" in html and "K odbornému posouzení" in html
+    # zdroj ACE je v seznamu druhý (první patří genu ACTN3)
+    assert "Metaanalýza našla malý rozdíl [2]." in html and "Souvisí s aktivitou enzymu [2]." in html
+    assert "Malý efekt [2]." in html and "E01 Status" in html and "E02" not in html
+    for leak in ("OVĚŘIT", "DOPLNIT", "[S1", "Mechanismus není jasný", "Podíl šancí"):
+        assert leak not in html, leak
+    assert draft.llm_model == "šablona" and "Výkon a trénink" in draft.summary
+
+
+def test_drive_vydana_dlouha_zprava_zustane_jak_byla(laborator):
+    """Snímek z doby před krátkou zprávou nemá „strucne“ – kreslí se dál původní šablonou."""
+    L = laborator
+    report = genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE)
+    assert genetics_report.is_brief(report)
+    report_services.release(report, user=L["lab"])
+    content = dict(report.snapshot["genetika"])
+    content.pop("strucne")
+    report.snapshot = {"genetika": content}
+    report.save()
+    assert not genetics_report.is_brief(report)
+    assert report_services.template_for(report) == "genetics/report.html"
+    page = L["client"].get(f"/zpravy/{report.pk}/")
+    assert page.status_code == 200 and "Genotypy (3)" in page.content.decode()
+    page = L["client"].get(f"/genetika/sportovec/{L['subject'].pk}/").content.decode()
+    assert "v dřívější, delší podobě" in page and "Vydat novou verzi" in page

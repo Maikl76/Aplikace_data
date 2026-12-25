@@ -53,7 +53,10 @@ def test_kartu_upravuje_spravce_garant_sve_oblasti_a_urceny_metodik(org):  # noq
         assert client.get(edit).status_code == 200, name
         assert client.get(task, follow=True).status_code == 200, name   # bez úkolů → souhrn
         page = client.get(detail).content.decode()
-        assert edit in page and 'value="k_revizi"' in page, name
+        # garant kartu rovnou potvrdí, ostatní mu ji předají
+        button = "schvalit" if name == "garant" else "k_revizi"
+        assert edit in page and f'value="{button}"' in page, name
+        assert ('value="schvalit"' in page) == (name == "garant"), name
     for name, client in (("garant_kofein", cg_client), ("metodik_kofein", j_client),
                          ("metodik_bez_oblasti", b_client), ("laborant", l_client),
                          ("vyzkumnik", r_client)):
@@ -113,7 +116,7 @@ def test_spravu_pracoviste_ma_jen_spravce(org):  # noqa: F811
     metodicka, m_client = _editor(org)
     access.grant(metodicka, configured=True, **dict.fromkeys(access.FLAGS, True))  # vše, co jde
     urls = [reverse(name) for name in (
-        "operations", "genetics_setup_panel", "genetics_setup_cards", "genetics_setup_guarantors",
+        "operations", "genetics_setup_cards", "genetics_setup_guarantors",
         "genetics_measurement_mode", "colleagues", "transfer_settings", "workplace_org")]
     for client in (g_client, m_client):
         for url in urls:
@@ -148,10 +151,10 @@ def test_panel_pristupu_urci_oblasti_karet_a_garanci(org):  # noqa: F811
     page = a_client.get(url).content.decode()
     assert f'name="karty" value="{vykon.pk}" checked' in page           # i bez JavaScriptu
     assert f'name="garant" value="{kofein.pk}" checked' in page
-    assert "Genové karty – oblasti: Výkon a trénink" in page             # historie změn
+    assert "Geny – smí navrhovat texty: Výkon a trénink" in page         # historie změn
     page = a_client.get(reverse("colleagues")).content.decode()
     row = re.search(rf'data-ucet="{kolega.get_username()}">(.*?)</tr>', page, re.S).group(1)
-    assert "karty: Výkon a trénink" in row and "garant: Kofein" in row
+    assert "navrhuje: Výkon a trénink" in row and "garant: Kofein" in row
 
     # Laborant oblasti karet nedostane (jen garanci); výzkumník ani garanci.
     a_client.post(url, {"role": Role.LAB, "rozsah": "vse", "metodiky": "vse",

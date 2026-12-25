@@ -1,11 +1,12 @@
 """
 Průvodce kartou: nová karta a osm kroků místo jednoho dlouhého formuláře.
 
-Karta vzniká a reviduje se v aplikaci: „Nová karta“ založí variantu a první
-návrh, každý krok má jediný formulář, vedle polí je vidět původní znění
-z podkladů (nebo předchozí verze) a připomínka, co se v tom kroku nesmí.
-Stav kroků plyne z dat (apps/genetics/card_steps.py). Načtení z Wordu je
-jen zkratka, která stejné karty založí najednou.
+Odborné podrobnosti genu: „Nový gen“ založí variantu a prázdný návrh karty a pošle na
+čtyři otázky (gene_views.py), které pro zprávu klientovi stačí. Průvodce vede celou odbornou
+kartou (text pro lékaře, zdroje, důkazy, kontext): každý krok má jediný formulář, vedle polí je
+vidět původní znění z podkladů (nebo předchozí verze) a připomínka, co se v tom kroku nesmí.
+Stav kroků plyne z dat (apps/genetics/card_steps.py). Načtení z Wordu je jen zkratka, která
+stejné karty založí najednou.
 """
 
 import re
@@ -33,7 +34,7 @@ from apps.rules.setup_views import (
 )
 from apps.rules.steps import describe
 
-from . import review, seed, services
+from . import answers, notation, review, seed, services
 from .card_steps import HINTS, STEPS, TITLES, card_steps, next_slug
 from .models import (
     CardEvidence,
@@ -52,9 +53,9 @@ from .views import _catalog, _denied, _is_admin
 
 BLANK_ROWS = 2
 VARIANT_FIELDS = ("gene", "rsid", "full_name", "domain", "genotypes", "aliases", "notation",
-                  "subtitle", "strand_note", "frequency_source")
-READONLY = ("Tahle verze karty je jen ke čtení – upravit jde jen návrh nebo kartu v revizi "
-            "(tlačítko Nová verze).")
+                  "subtitle", "strand_note", "opposite_strand", "frequency_source")
+READONLY = ("Tahle verze karty je jen ke čtení. Texty pro klienta změníte ve čtyřech otázkách, "
+            "odborné texty tlačítkem Upravit odborné texty.")
 
 
 # --- varianta: společné pro novou kartu i krok 1 -------------------------------------
@@ -99,6 +100,7 @@ def _variant_form(variant=None) -> dict:
         "aliases": ", ".join(f"{g}={a}" for g, a in variant.genotype_aliases.items() if a),
         "notation": variant.notation, "subtitle": variant.subtitle,
         "strand_note": variant.strand_note, "frequency_source": variant.frequency_source,
+        "opposite_strand": "1" if variant.opposite_strand else "",
     }
 
 
@@ -129,6 +131,7 @@ def _variant_values(form: dict, domains, user, variant=None) -> tuple[dict, list
         "gene": gene, "rsid": rsid, "full_name": form["full_name"][:200], "domain": domain,
         "genotypes": genotypes, "genotype_aliases": aliases, "notation": form["notation"][:200],
         "subtitle": form["subtitle"][:200], "strand_note": form["strand_note"],
+        "opposite_strand": form["opposite_strand"] == "1",
         "frequency_source": form["frequency_source"][:500],
     }
     return values, errors
@@ -142,9 +145,9 @@ def _domains(user):
 
 @login_required
 def card_new(request):
-    """Nová varianta a její první návrh karty; dál vede průvodce kartou."""
+    """Nový gen a prázdný návrh jeho karty; dál vedou čtyři otázky (gene_views.py)."""
     if not services.may_manage_cards(request.user):
-        return _denied(request, "Novou kartu zakládá správce, garant oblasti nebo metodik "
+        return _denied(request, "Nový gen zakládá správce, garant oblasti nebo metodik "
                                 "určený pro oblast.")
     domains = _domains(request.user)
     form, errors = _variant_form(), []
@@ -161,9 +164,9 @@ def card_new(request):
                                                created_by=request.user)
                 _panel_for(request.user)
             record(request, AuditLog.Action.CREATE, card, karta=str(card), akce="nova_karta")
-            messages.success(request, f"Karta {variant.label} je založená jako návrh. Projděte "
-                                      "kroky průvodce – začněte tím, co gen dělá.")
-            return redirect("genetics_card_step", pk=card.pk, krok="gen")
+            messages.success(request, f"{variant.topic}: gen je založený. Odpovězte na čtyři "
+                                      "otázky, začněte tím, co gen dělá.")
+            return redirect(answers.url(variant, answers.DOES))
         for error in errors:
             messages.error(request, error)
     return render(request, "genetics/card_new.html", {"form": form, "domains": domains})
@@ -418,7 +421,7 @@ def _control_action(request, card, action):
     try:
         if action == "k_revizi":
             services.submit_for_review(card)
-            messages.success(request, f"Karta {card} čeká na garanta oblasti "
+            messages.success(request, f"{card.variant.topic}: karta čeká na garanta oblasti "
                                       f"„{card.variant.domain}“.")
             return redirect("genetics_card", pk=card.pk)
         if action == "vratit":
@@ -426,8 +429,8 @@ def _control_action(request, card, action):
             messages.info(request, f"Karta {card} je zase návrh k úpravě.")
         if action == "schvalit":
             services.approve(card, by=request.user)
-            messages.success(request, f"Karta {card} je schválená – od teď je to jediné znění, "
-                                      "které smí do zpráv.")
+            messages.success(request, f"{card.variant.topic}: celá karta je potvrzená, zpráva "
+                                      "od teď používá její texty.")
             return redirect("genetics_card", pk=card.pk)
     except PermissionError as exc:
         return _denied(request, str(exc))
@@ -446,9 +449,12 @@ def _save_varianta(card, request) -> list[str]:
     values, errors = _variant_values(form, _domains(request.user), request.user, variant)
     if errors:
         return errors
+    before = (variant.genotypes, variant.opposite_strand)
     for name, value in values.items():
         setattr(variant, name, value)
     variant.save()
+    if (variant.genotypes, variant.opposite_strand) != before:
+        notation.forget(variant)
     return []
 
 

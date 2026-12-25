@@ -1,5 +1,5 @@
 """
-Revize a schválení karet krok za krokem.
+Odborné poznámky ke kartám a souhrn karty k potvrzení garantem.
 
 Přehled karet s postupem → jeden úkol na obrazovce (co je špatně, kde se text
 ve zprávě objeví, zdroje karty, akce s odůvodněním) → souhrn karty: co se
@@ -106,7 +106,7 @@ def task_view(request, pk):
     if not services.may_edit_card(user, card):
         return _denied(request, services.EDITORS_TEXT)
     if not card.is_editable:
-        messages.info(request, "Karta není návrh ani v revizi – úkoly jdou jen číst v souhrnu.")
+        messages.info(request, "Karta není rozpracovaná – poznámky jdou jen číst v souhrnu.")
         return redirect("genetics_review_summary", pk=card.pk)
     tasks = review.tasks_for(card)
     if request.method == "POST":

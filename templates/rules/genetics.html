@@ -48,7 +48,7 @@
       <form method="post" onsubmit="return confirm('Vzít schválení zpět? Pravidlo přestane dávat nálezy s genotypem.')">{% csrf_token %}<input type="hidden" name="akce" value="zrusit">
         <button class="btn">Vzít schválení zpět</button></form>
     {% endif %}
-    {% if not genetics.mine and not genetics.own %}<p class="text-sm text-muted">Schvaluje garant dotčené oblasti (Genetika → Oblasti a garanti).</p>{% endif %}
+    {% if not genetics.mine and not genetics.own %}<p class="text-sm text-muted">Schvaluje garant dotčené oblasti (Genetika → Další nastavení → Kdo za co odpovídá).</p>{% endif %}
   </div>
 </section>
 {% endblock %}

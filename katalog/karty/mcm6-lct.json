@@ -9,7 +9,7 @@
    "full_name": "Lactase (Laktáza)",
    "rsid": "rs4988235",
    "notation": "rs4988235 (C/T; -13910C>T)",
-   "subtitle": "Trávení laktózy",
+   "subtitle": "Mléko a laktóza",
    "genotypes": [
     "CC",
     "CT",
@@ -312,7 +312,7 @@
    "texty": [
     {
      "genotype": "CC",
-     "client_text": "V populacích, pro které je marker dobře popsaný, je genotyp CC spojen s laktázovou nepersistencí. Sám neprokazuje, že Vám běžné množství laktózy způsobuje obtíže.",
+     "client_text": "V populacích, pro které je marker dobře popsaný, je genotyp CC spojen s laktázovou nepersistencí. Sám neprokazuje, že vám běžné množství laktózy způsobuje obtíže.",
      "expert_text": "",
      "frequency": "",
      "order": 0
@@ -326,7 +326,7 @@
     },
     {
      "genotype": "TT",
-     "client_text": "Genotyp TT je v příslušných populacích spojen s přetrváváním aktivity laktázy v dospělosti. Neurčuje Vaši individuálně tolerovanou dávku laktózy.",
+     "client_text": "Genotyp TT je v příslušných populacích spojen s přetrváváním aktivity laktázy v dospělosti. Neurčuje vaši individuálně tolerovanou dávku laktózy.",
      "expert_text": "",
      "frequency": "",
      "order": 2
@@ -570,7 +570,7 @@
     {
      "part": "Interpretace genotypu CC",
      "original": "S postupujícím věkem u Vás pravděpodobně poroste riziko horší tolerance laktózy. Prakticky to znamená vyšší pravděpodobnost zažívacích obtíží po čerstvém mléce nebo po výrobcích s vyšším obsahem laktózy. Ve sportovní výživě může být důležité sledovat toleranci mléčných koktejlů, whey koncentrátu nebo jiných suplementů s obsahem laktózy.",
-     "proposal": "V populacích, pro které je marker dobře popsaný, je genotyp CC spojen s laktázovou nepersistencí. Sám neprokazuje, že Vám běžné množství laktózy způsobuje obtíže.",
+     "proposal": "V populacích, pro které je marker dobře popsaný, je genotyp CC spojen s laktázovou nepersistencí. Sám neprokazuje, že vám běžné množství laktózy způsobuje obtíže.",
      "reason": "Převzato z předchozího pracovního balíčku. Návrhy rozlišují genetický výsledek a skutečné obtíže; čekají na schválení.",
      "source": "podklady v02",
      "decision": "open",
@@ -588,7 +588,7 @@
     {
      "part": "Interpretace genotypu TT",
      "original": "Máte velmi vysokou pravděpodobnost laktázové persistence, tedy dobré tolerance laktózy i v dospělosti. Obvykle byste měl/a bez větších obtíží tolerovat čerstvé mléko i většinu mléčných výrobků, pokud není přítomen jiný gastrointestinální problém nebo intolerance jiné složky potravy.",
-     "proposal": "Genotyp TT je v příslušných populacích spojen s přetrváváním aktivity laktázy v dospělosti. Neurčuje Vaši individuálně tolerovanou dávku laktózy.",
+     "proposal": "Genotyp TT je v příslušných populacích spojen s přetrváváním aktivity laktázy v dospělosti. Neurčuje vaši individuálně tolerovanou dávku laktózy.",
      "reason": "Převzato z předchozího pracovního balíčku. Návrhy rozlišují genetický výsledek a skutečné obtíže; čekají na schválení.",
      "source": "podklady v02",
      "decision": "open",

@@ -36,7 +36,7 @@ GROUPS = [
         ("names", "Jména sportovců",
          "Jinak jen kódy. Jména jsou šifrovaná a bez tohoto oprávnění se nedešifrují."),
         ("genetics", "Genetika sportovců",
-         "Vzorky, genotypy, dotazníky a genetické zprávy sportovců v rozsahu. Genové karty "
+         "Klienti genetiky v rozsahu: souhlas, výsledky, dotazníky a zprávy. Texty genů "
          "(znalostní báze) čte každý v laboratoři i bez tohoto oprávnění."),
         ("exams", "Externí vyšetření",
          "Lékařská vyšetření a omezení zátěže na kartě sportovce."),
@@ -527,8 +527,8 @@ AREAS = [
     ("zpravy", "Zprávy", "Koncepty zpráv a jejich vydání sportovci, trenérovi nebo lékaři.",
      ["reports_draft", "reports_release"]),
     ("genetika", "Genetika",
-     "Genetická data sportovců. Genové karty (znalostní báze) čte každý v laboratoři; "
-     "upravuje je správce, garant své oblasti a metodik v oblastech, které mu tady určíte.",
+     "Klienti genetiky: souhlas, výsledky a zprávy. Texty genů čte každý v laboratoři; "
+     "potvrzuje je garant, navrhnout je smí správce a metodik v oblastech, které mu tady určíte.",
      ["genetics"]),
     ("objednavky", "Objednávky klientů",
      "Žádosti o testování z veřejného formuláře – kontakty a zdravotní údaje klientů.",
@@ -544,7 +544,7 @@ ADMIN_ONLY = [
     "Kolegové a jejich přístupy", "Pracoviště a týmy", "Provoz a zálohy",
     "Přenos nastavení a kopie aplikace", "Klíče a jazykový model",
     "Interní reference: zapnutí, z koho se počítají (souhlasy), minimum pracoviště, obecná pravidla",
-    "Genetika: oblasti a garanti, panel laboratoře, karty z Wordu, měření ve zprávě",
+    "Genetika: kdo za geny odpovídá, geny z Wordu, měření ve zprávě pro lékaře, zakázané věty",
     "Vyřazení genové karty", "Připomínky kolegů",
 ]
 
@@ -552,7 +552,7 @@ ADMIN_ONLY = [
 COLUMNS = [
     ("sportovci", "Sportovci a měření", "jen čte"),
     ("zpravy", "Zprávy", "jen čte"),
-    ("genetika", "Genetika", "jen čte karty"),
+    ("genetika", "Genetika", "jen čte texty genů"),
     ("objednavky", "Objednávky", "nevidí"),
     ("nastaveni", "Nastavení a data", "jen čte"),
 ]
@@ -561,7 +561,7 @@ ROLE_SHORT = {Role.ADMIN: "správce", Role.LAB: "laborant", Role.METHODOLOGIST: 
 
 HISTORY_LABELS = {**LABELS, "all_sports": "Všechny sporty", "all_families": "Všechny produkty",
                   "role": "Role", "sporty": "Sporty", "tymy": "Týmy", "garant": "Garant oblastí",
-                  "karty": "Genové karty – oblasti", "akce": "Akce",
+                  "karty": "Geny – smí navrhovat texty", "akce": "Akce",
                   "druhy_testu": "Produkty", "produkty": "Produkty", "zmena": "Změna"}
 
 
@@ -600,7 +600,7 @@ def overview(user, *, domain_names: dict | None = None) -> dict:
              if user.role == Role.METHODOLOGIST else [])
     genetics = on("genetics")
     if cards:
-        genetics.append("karty: " + ", ".join(cards))
+        genetics.append("navrhuje: " + ", ".join(cards))
     if guarantor:
         genetics.append("garant: " + ", ".join(guarantor))
     return {

@@ -1,20 +1,18 @@
 """
-Průvodce genetikou: nastavení ve čtyřech krocích, postup u sportovce v pěti
-krocích a stránka „Jak to funguje“. Běžná práce nepotřebuje administraci.
-Průvodce kartou (nová karta, osm kroků) testuje test_genetika_karta.py.
+Genetika – místa a příprava: tři záložky (Klienti, Geny, Další nastavení), kdo za geny odpovídá,
+geny z Wordu a stránka „Jak to funguje“. Čtyři otázky u genu testuje test_genetika_geny.py, zápis
+laboratoře test_genetika_laborator.py, tři kroky klienta test_genetika_klienti.py a odborného
+průvodce kartou test_genetika_karta.py.
 """
-
-from datetime import date
 
 import pytest
 from cryptography.fernet import Fernet
 from django.urls import reverse
 
 from apps.core.models import Organization, Role
-from apps.genetics import services
-from apps.genetics.models import Domain, GenePanel, GeneVariant, PanelItem
+from apps.genetics.models import Domain, GenePanel, GeneVariant
 from apps.genetics.seed import seed_domains
-from tests.test_genetika import KARTY, _docx, _editor, _subject, _user, _variant
+from tests.test_genetika import KARTY, _docx, _editor, _user, _variant
 
 
 @pytest.fixture
@@ -25,43 +23,87 @@ def org(db, settings):
     return Organization.objects.create(name="FTVS", short_name="ftvs")
 
 
-# --- přehled: čtyři kroky ---------------------------------------------------------
+# --- tři místa a příprava -----------------------------------------------------------
 
-def test_prehled_vede_ctyrmi_kroky_a_ukazuje_dalsi(org):
-    admin, client = _user(org, Role.ADMIN, "spravce")
-    page = client.get(reverse("genetics_home"))
-    assert page.status_code == 200
-    assert [s["title"] for s in page.context["steps"]] == [
-        "Oblasti a garanti", "Genové karty", "Panel a laboratoř", "Revize a schválení karet",
-        "Interakce variant"]
-    assert page.context["next_step"]["n"] == 1
-    text = page.content.decode()
-    assert "Průvodce nastavením" in text and "Další krok: Oblasti a garanti" in text
-    assert "Jak to funguje" in text and "/admin/genetics/" not in text  # bez „Stav týmu“ ani odkaz
+def test_genetika_ma_tri_mista_podle_pristupu(org):
+    _, client = _user(org, Role.ADMIN, "spravce")
+    assert client.get(reverse("genetics_home")).url == reverse("genetics_clients")
+    page = client.get(reverse("genetics_clients")).content.decode()
+    assert [page.count(f'data-zalozka="{tab}"') for tab in ("klienti", "geny", "dalsi")] == [1, 1, 1]
 
-    for domain in Domain.objects.filter(is_active=True):
-        domain.guarantors.add(admin)
-    page = client.get(reverse("genetics_home"))
-    assert page.context["steps"][0]["done"] and page.context["next_step"]["n"] == 2
-
-    # výzkumník kroky vidí, ale bez tlačítek; laborant garanty nenastavuje ani karty neupravuje
+    # bez přístupu ke genetice se záložka Klienti neukáže a menu vede do Genů
     _, r_client = _user(org, Role.RESEARCHER, "vyzkumnik")
-    text = r_client.get(reverse("genetics_home")).content.decode()
-    assert "Nastavit oblasti" not in text and reverse("genetics_card_new") not in text
-    assert "Nová karta" not in text and "Načíst z Wordu" not in text
-    Domain.objects.get(code="vykon").guarantors.clear()
+    assert r_client.get(reverse("genetics_home")).url == reverse("genetics_genes")
+    page = r_client.get(reverse("genetics_genes")).content.decode()
+    assert 'data-zalozka="klienti"' not in page and 'data-zalozka="geny"' in page
+
+    # podstránky patří pod Další nastavení a vedou tam zpět
+    for name in ("genetics_testing", "genetics_forbidden", "genetics_interactions", "genetics_guide"):
+        page = client.get(reverse(name)).content.decode()
+        assert "data-zpet-dalsi" in page and 'data-zalozka="dalsi"' in page, name
+
+
+def test_priprava_ma_tri_kroky_a_vi_co_chybi(org):
+    from apps.genetics.setup_views import setup_steps
+
+    admin, client = _user(org, Role.ADMIN, "spravce")
+    variant = _variant(org)
+    assert [(s["title"], s["done"]) for s in setup_steps(admin)] == [
+        ("Kdo za geny odpovídá", False), ("Jak laboratoř píše výsledky", False),
+        ("Co zpráva o genech řekne", False)]
+    page = client.get(reverse("genetics_genes")).content.decode()
+    # bez garanta je jediné modré tlačítko na stránce Určit garanta
+    assert "Za geny zatím nikdo neodpovídá" in page and page.count("btn-primary") == 1 + _header(page)
+    client.post(reverse("genetics_setup_guarantors"), {"akce": "vsem", "osoba": admin.pk})
+    assert setup_steps(admin)[0]["done"]
+    page = client.get(reverse("genetics_genes")).content.decode()
+    assert "Za geny zatím nikdo neodpovídá" not in page
+    assert f"Začít: {variant.topic}" in page
+
+
+def _header(page: str) -> int:
+    """Modré tlačítko v horní liště (Individuální testování) k obsahu stránky nepatří."""
+    return page.split("<main")[0].count("btn-primary")
+
+
+def test_dalsi_nastaveni_nabizi_jen_co_ucet_smi(org):
+    _, client = _user(org, Role.ADMIN, "spravce")
+    page = client.get(reverse("genetics_more")).content.decode()
+    for key in ("odpovednost", "laborator", "dotaznik", "testy", "kombinace", "vety", "vyzkum",
+                "novy", "word", "prenos", "poznamky", "navod"):
+        assert f'data-dalsi="{key}"' in page, key
+    assert reverse("genetics_setup_guarantors") in page and "/admin/genetics/" not in page
+
     _, lab_client = _user(org, Role.LAB, "laborant")
-    text = lab_client.get(reverse("genetics_home")).content.decode()
-    assert "Nastavit oblasti" not in text and "nastavuje správce" in text
-    assert reverse("genetics_card_new") not in text and "Načíst z Wordu" not in text
-    assert "upravuje správce, garant oblasti nebo určený metodik" in text
-    assert reverse("genetics_setup_guarantors") not in text
-    # metodička určená pro oblasti kartu založí; Word a panel laboratoře jsou jen pro správce
+    page = lab_client.get(reverse("genetics_more")).content.decode()
+    for key in ("novy", "word", "prenos", "poznamky"):
+        assert f'data-dalsi="{key}"' not in page, key
+    # kdo za co odpovídá, vidí každý; mění to správce
+    assert reverse("genetics_setup_guarantors") not in page and reverse("responsibilities") in page
+
+    # metodička určená pro oblasti založí gen; Word je jen pro správce
     _, m_client = _editor(org)
-    text = m_client.get(reverse("genetics_home")).content.decode()
-    assert reverse("genetics_card_new") in text and reverse("genetics_review") in text
-    assert "Načíst z Wordu" not in text and reverse("genetics_setup_panel") not in text
-    assert reverse("genetics_setup_guarantors") not in text
+    page = m_client.get(reverse("genetics_more")).content.decode()
+    assert 'data-dalsi="novy"' in page and 'data-dalsi="poznamky"' in page
+    assert 'data-dalsi="word"' not in page
+
+
+def test_jeden_garant_pro_vsechny_geny(org):
+    admin, client = _user(org, Role.ADMIN, "spravce")
+    metodik, _ = _user(org, Role.LAB, "metodik")
+    url = reverse("genetics_setup_guarantors")
+    assert "vyberte kolegu" in client.get(url).content.decode()
+    assert client.post(url, {"akce": "vsem", "osoba": metodik.pk}).url == reverse("genetics_genes")
+    active = Domain.objects.filter(is_active=True)
+    assert active.count() == metodik.guaranteed_domains.count() > 1
+    # znovu otevřená stránka ví, že je to jeden člověk; vybraný je on
+    assert client.get(url).context["single"] == metodik.pk
+    # rozdělení po oblastech
+    vykon = active.get(code="vykon")
+    client.post(url, {f"garant_{d.pk}": [str(admin.pk if d == vykon else metodik.pk)] for d in active})
+    assert set(vykon.guarantors.all()) == {admin} and client.get(url).context["single"] is None
+    text = client.post(url, {"akce": "vsem", "osoba": "999"}, follow=True).content.decode()
+    assert "Vyberte, kdo bude za geny odpovídat" in text and set(vykon.guarantors.all()) == {admin}
 
 
 def test_garanty_nastavuje_spravce_formularem(org):
@@ -89,12 +131,12 @@ def test_karty_se_nahraji_z_wordu_v_aplikaci(org, tmp_path):
     path = _docx(tmp_path / "karty.docx", KARTY)
     with path.open("rb") as handle:
         text = client.post(url, {"soubor": handle}, follow=True).content.decode()
-    assert "Načteno" in text and "ACE / rs1799752" in text and "návrhy k revizi" in text
+    assert "Načteno" in text and "ACE / rs1799752" in text and "až je garant potvrdí" in text
     ace = GeneVariant.objects.get(rsid="rs1799752")
     assert ace.organization is None and ace.cards.count() == 2
-    # průvodce: krok 2 hotový, krok 3 čeká na laboratoř
-    steps = client.get(reverse("genetics_home")).context["steps"]
-    assert steps[1]["done"] and not steps[2]["done"]
+    # gen je v seznamu, zpráva o něm zatím mlčí
+    page = client.get(reverse("genetics_genes")).content.decode()
+    assert 'data-gen="ACE"' in page and "zatím nic" in page
     # podruhé se nic nepřepíše
     with path.open("rb") as handle:
         text = client.post(url, {"soubor": handle}, follow=True).content.decode()
@@ -124,71 +166,30 @@ def test_zkusebni_provoz_nahrava_karty_stejne_jako_laborator(org, tmp_path, sett
     assert "Načteno" in text and GeneVariant.objects.filter(rsid="rs1799752").exists()
 
 
-def test_karty_z_wordu_a_panel_laboratore_jen_spravce(org):
+def test_nastaveni_pracoviste_jen_spravce(org):
     clients = [_user(org, Role.RESEARCHER, "vyzkumnik")[1], _user(org, Role.LAB, "laborant")[1],
                _editor(org)[1]]
     garant, g_client = _user(org, Role.LAB, "garant")
     Domain.objects.get(code="vykon").guarantors.add(garant)
     for client in clients + [g_client]:
-        for name in ("genetics_setup_cards", "genetics_setup_panel", "genetics_measurement_mode",
+        for name in ("genetics_setup_cards", "genetics_measurement_mode",
                      "genetics_setup_guarantors"):
             assert client.get(reverse(name)).status_code == 403, name
             assert client.post(reverse(name), {}).status_code == 403, name
+        assert client.post(reverse("genetics_forbidden"), {"vety": "x"}).status_code == 403
     assert not GenePanel.objects.exists()
 
 
-# --- panel a laboratoř ---------------------------------------------------------------
+def test_zakazane_vety_na_jednom_miste(org):
+    from apps.genetics.models import ForbiddenStatement
 
-def test_panel_a_laborator_formularem(org):
     _, client = _user(org, Role.ADMIN, "spravce")
-    variant = _variant(org)
-    url = reverse("genetics_setup_panel")
-    assert client.get(url).status_code == 200
-    panel = GenePanel.objects.get()  # bez panelu vznikne „Panel laboratoře“
-    item = PanelItem.objects.get(panel=panel, variant=variant)
-    assert item.genotype_map == {"RR": "CC", "RX": "CT", "XX": "TT"}  # z jiných zápisů varianty
-
-    text = client.post(url, {
-        "laborator": "Genetická laboratoř XY", f"aktivni_{variant.pk}": "on",
-        f"zapis_{variant.pk}": "r/r = CC; rx -> ct, XX=TT", f"oznaceni_{variant.pk}": "ACTN3 R577X",
-    }, follow=True).content.decode()
-    assert "Panel a laboratoř jsou uložené" in text
-    panel.refresh_from_db()
-    item.refresh_from_db()
-    variant.refresh_from_db()
-    assert panel.provider == "Genetická laboratoř XY" and variant.is_active
-    assert item.genotype_map == {"R/R": "CC", "RX": "CT", "XX": "TT"}
-    assert item.lab_label == "ACTN3 R577X" and item.normalize("r/r") == "CC"
-    steps = client.get(reverse("genetics_home")).context["steps"]
-    assert steps[2]["done"]
-
-    # neznámý genotyp se nahlásí, mapování zůstane; nezaškrtnuté = varianta vypnutá
-    text = client.post(url, {"laborator": "XY", f"zapis_{variant.pk}": "RR=GG"},
-                       follow=True).content.decode()
-    assert "neprošly" in text and "GG" in text
-    item.refresh_from_db()
-    variant.refresh_from_db()
-    assert item.genotype_map == {"R/R": "CC", "RX": "CT", "XX": "TT"} and not variant.is_active
-
-
-# --- sportovec: pět kroků --------------------------------------------------------------
-
-def test_u_sportovce_vede_postup_peti_kroky(org):
-    lab, client = _user(org, Role.LAB, "laborant")
-    subject = _subject(org, "FTVS-0001", birth=date(1990, 5, 1))
-    url = reverse("genetics_subject", args=[subject.pk])
-    page = client.get(url)
-    assert page.status_code == 200
-    assert [s["title"] for s in page.context["steps"]] == [
-        "Souhlas", "Vzorek a výsledek", "Ověření", "Dotazník", "Zpráva"]
-    assert page.context["next_step"]["url"] == "#souhlas"
-    assert "Další krok: Souhlas" in page.content.decode()
-
-    services.grant_consent(subject, by=lab)
-    page = client.get(url)
-    assert page.context["steps"][0]["done"] and page.context["next_step"]["url"] == "#vzorek"
-    text = page.content.decode()
-    assert "Další krok: Vzorek a výsledek" in text and 'id="vzorek"' in text and 'id="zprava"' in text
+    ForbiddenStatement.objects.create(card=None, text="jste univerzální typ", note="nedoloženo")
+    client.post(reverse("genetics_forbidden"),
+                {"vety": "jste univerzální typ\nmáte rychlá vlákna\n\n"})
+    rows = list(ForbiddenStatement.objects.filter(card__isnull=True).order_by("pk"))
+    assert [r.text for r in rows] == ["jste univerzální typ", "máte rychlá vlákna"]
+    assert rows[0].note == "nedoloženo"           # poznámka se uložením neztratí
 
 
 # --- návod ----------------------------------------------------------------------------------
@@ -199,6 +200,6 @@ def test_navod_je_v_aplikaci_a_v_o_aplikaci(org):
     assert page.status_code == 200
     text = page.content.decode()
     assert "Jak genetika v aplikaci funguje" in text and "Kdo co dělá" in text
-    assert "Stav nastavení" in text and "Oblasti a garanti" in text
+    assert "Příprava, jednou na začátku" in text and "Kdo za geny odpovídá" in text
     about = client.get(reverse("about")).content.decode()
     assert reverse("genetics_guide") in about and 'id="genetika"' in about

@@ -33,6 +33,7 @@ from .models import (
     ScenarioText,
 )
 from .services import copy_children
+from .topics import OPPOSITE_STRAND
 
 CARD_HEADING = re.compile(r"^(?P<gene>[A-Za-z0-9][A-Za-z0-9/\-]*)\s*/\s*(?P<rsid>rs\d+)\s*$")
 GENOTYPE_LINE = re.compile(
@@ -532,6 +533,7 @@ def _variant(data: CardData, variant, organization, order) -> GeneVariant:
         "domain": seed.domain_for(data.area), "subtitle": data.subtitle[:200],
         "genotypes": list(data.genotypes), "genotype_aliases": dict(data.aliases),
         "strand_note": data.limitations if data.is_outline else "",
+        "opposite_strand": data.rsid in OPPOSITE_STRAND,
         "frequency_source": data.frequency_source[:500], "order": order,
     }
     if variant is None:

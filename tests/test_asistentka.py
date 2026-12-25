@@ -26,6 +26,7 @@ from apps.core import access
 from apps.core.middleware import section_rule
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
+from apps.genetics import clients
 from apps.genetics.models import GeneCard
 from apps.genetics.seed import seed_domains
 from apps.measurements.models import TestSession
@@ -128,7 +129,7 @@ def test_garantovi_ukaze_co_ceka_na_schvaleni(org):
     other = _variant(org, gene="COL5A1", rsid="rs12722", domain="pohybovy_aparat")
     _card(other, status=GeneCard.Status.REVIEW)
     waiting = todo.waiting_for(garant)
-    assert [w["url"] for w in waiting if "Karta" in w["title"]] == [
+    assert [w["url"] for w in waiting if "karta" in w["title"]] == [
         reverse("genetics_review_summary", args=[card.pk])]
     assert any("Genotyp a výkon" in w["title"] and w["selector"] == "#schvaleni"
                for w in waiting)
@@ -181,9 +182,11 @@ def test_panel_vyzkumnika_nic_nenastavuje(org):
 def test_pruvodci_podle_opravneni(org):
     admin, _ = _user(org, Role.ADMIN, "spravce")
     assert [t["key"] for t in tours.for_user(admin)] == [
-        "pracoviste", "produkt", "clanek", "den", "pravidlo", "karta", "import"]
+        "pracoviste", "produkt", "clanek", "den", "pravidlo", "gen", "klient", "import"]
     laborant, _ = _user(org, Role.LAB, "laborant")
     assert [t["key"] for t in tours.for_user(laborant)] == ["den", "import"]
+    access.grant(laborant, genetics=True)                        # smí vyšetřovat genetiku
+    assert [t["key"] for t in tours.for_user(laborant)] == ["den", "klient", "import"]
     metodik, _ = _user(org, Role.METHODOLOGIST, "metodik")
     assert [t["key"] for t in tours.for_user(metodik)] == ["produkt", "clanek", "pravidlo"]
     vyzkumnik, _ = _user(org, Role.RESEARCHER, "vyzkumnik")
@@ -459,7 +462,10 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
     rule = Rule.objects.create(organization=org, code="cmj_nizko", name="Nízký výskok",
                                severity=Severity.LOW, finding_template="Výskok je nízký.",
                                condition={"metric": "cmj_m", "op": "<", "value": 20})
-    card = _card(_variant(org), texts=False)                        # chybějící texty = úkoly revize
+    gene = _variant(org)                                            # gen čeká na odpovědi garanta
+    _card(gene)
+    gene.domain.guarantors.add(admin)
+    clients.add(admin, den["subject"])                              # první krok: souhlas
     article = Article.objects.create(title="Studie skoku", status="approved", ai_podklady={
         "spolehlivost": [{"velicina": "x", "statistika": "MDC", "hodnota": 2, "citace": "MDC 2."}]})
     urls = {
@@ -468,27 +474,26 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
         tours.RUN: reverse("run_entry", args=[run.pk]),
         tours.REPORT: reverse("report_detail", args=[report.pk]),
         tours.RULE: reverse("rule_edit", args=[rule.pk]),
-        tours.CARD: reverse("genetics_card_edit", args=[card.pk]),
-        tours.CARD_STEP: reverse("genetics_card_step", args=[card.pk, "gen"]),
-        tours.TASK: reverse("genetics_review_task", args=[card.pk]),
-        tours.SUMMARY: reverse("genetics_review_summary", args=[card.pk]),
+        tours.GENE: tours.example(admin, "gen"),
+        tours.CLIENT: tours.example(admin, "klient"),
         tours.PRODUCT: tours.example(admin, "produkt"),
         tours.RESULT: tours.example(admin, "vysledek"),
         tours.FINDINGS: reverse("article_findings", args=[article.pk]),
     }
     assert urls[tours.PRODUCT] == reverse("product_detail", args=["force_plate"])
     assert urls[tours.RESULT].startswith(reverse("result_setup", args=[den["cmj_m"].pk]) + "?otazka=popis")
+    assert urls[tours.GENE] == reverse("genetics_gene", args=[gene.pk]) + "?otazka=dela"
+    assert urls[tours.CLIENT].startswith(reverse("genetics_subject", args=[den["subject"].pk]))
     for path, url in urls.items():
         assert re.search(path, url.partition("?")[0]), (path, url)
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 55
+    assert len(steps) == 54
     assert _pages(client, steps, urls) == len(steps) - 2            # bez dvou kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),
-                       ("pravidlo", tours.RULE), ("karta", tours.CARD), ("revize", tours.TASK),
-                       ("krok-karty", tours.CARD_STEP), ("souhrn", tours.SUMMARY),
+                       ("pravidlo", tours.RULE), ("gen", tours.GENE), ("klient", tours.CLIENT),
                        ("sportovec", tours.SUBJECT), ("clanek", tours.FINDINGS)):
         assert tours.example(admin, kind) == urls[path], kind
     # i cíle „otevřít a ukázat“ z odpovědí a z „Co teď“

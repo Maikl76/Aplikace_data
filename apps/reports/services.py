@@ -746,7 +746,10 @@ def screen_html(html: str, *, back_url: str = "", back_label: str = "Zpět",
 
 def template_for(report) -> str:
     if report.is_genetic:
-        return "genetics/report.html"
+        # klient krátkou zprávu, lékař podrobnou; dřív vydané zprávy zůstanou, jak byly
+        from apps.genetics.report import is_brief
+
+        return "genetics/report_client.html" if is_brief(report) else "genetics/report.html"
     return "reports/report.html"          # zpráva z měření i souhrn za období = bloky
 
 

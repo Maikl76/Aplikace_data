@@ -209,7 +209,7 @@ def test_stav_pracoviste_vidi_i_laborant_a_vyzkumnik(org):
 def test_pripominka_vznikne_kde_ji_kolega_napadne_a_spravce_ji_vyridi(org):
     lab, lab_client = _user(org, Role.LAB, "laborant")
     admin, admin_client = _user(org, Role.ADMIN, "spravce")
-    html = lab_client.get(reverse("genetics_home")).content.decode()
+    html = lab_client.get(reverse("genetics_genes")).content.decode()
     assert reverse("remark_new") in html and "Připomínka" in html
 
     url = reverse("remark_new") + "?stranka=/genetika/&oddil=Pr%C5%AFvodce+nastaven%C3%ADm&krok=2+Karty"

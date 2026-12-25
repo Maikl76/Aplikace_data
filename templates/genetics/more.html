@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Další nastavení – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="dalsi" %}
+<h1 class="text-2xl font-semibold">Další nastavení</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Pro běžnou práci sem nemusíte. Klienty vyřídíte v Klientech, texty zprávy v Genech.</p>
+<div class="dalsi-mrizka">
+  {% for anchor, title, items in groups %}
+    <section class="card px-5 py-4" id="{{ anchor }}">
+      <h2 class="card-title">{{ title }}</h2>
+      <ul class="pr-seznam mt-1">
+        {% for i in items %}<li data-dalsi="{{ i.key }}"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{{ i.url }}">{{ i.title }}</a><p class="text-sm text-2">{{ i.text }}</p></div>{% if i.waiting %}<span class="badge badge-warn">{{ i.waiting }} čeká</span>{% endif %}</li>{% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</div>
+{% if user.is_staff and not vnejsi_vchod %}<p class="text-xs text-muted mt-4">Pro pokročilé: <a class="link" href="/admin/genetics/">administrace genetiky</a> (technické záznamy). Běžná práce ji nepotřebuje.</p>{% endif %}
+{% endblock %}

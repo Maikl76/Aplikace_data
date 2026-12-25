@@ -167,9 +167,9 @@ def test_stazeni_prikaz_a_frekvence(populace, tmp_path, settings):
     call_command("vyzkumny_export", cil=str(target))
     assert zipfile.ZipFile(target).namelist()[0] == "README.txt"
 
-    page = lab_client.get("/genetika/").content.decode()
-    assert "5 osob se souhlasem" in page and "Anonymizovaný export (ZIP)" in page
-    assert "Frekvence genotypů v populaci laboratoře" in page
+    page = lab_client.get("/genetika/vyzkum/").content.decode()
+    assert "<strong>5</strong> osob." in page and "Stáhnout (ZIP)" in page
+    assert "Jak časté jsou výsledky u našich klientů" in page
     freq = research.frequencies(P["org"])
     (row,) = freq
     assert row["variant"] == P["actn3"] and row["n"] == 5 and row["enough"]
@@ -178,9 +178,11 @@ def test_stazeni_prikaz_a_frekvence(populace, tmp_path, settings):
     assert "CT (RX) 60 % (3)" in page
     # Pod minimem jen poznámka, bez čísel.
     services.revoke_consent(P["subjects"][0], by=P["lab"])
-    page = lab_client.get("/genetika/").content.decode()
+    page = lab_client.get("/genetika/vyzkum/").content.decode()
     assert "zatím málo výsledků" in page and "Export se vydá od 5 osob" in page
+    assert "<strong>4</strong> osoby." in page
     # Bez klíče stránka nespadne a export odmítne.
     settings.GENETICS_ENCRYPTION_KEY = ""
-    assert lab_client.get("/genetika/").status_code == 200
-    assert lab_client.get("/genetika/vyzkum/export/").url == "/genetika/"
+    assert lab_client.get("/genetika/vyzkum/").status_code == 200
+    assert lab_client.get("/genetika/klienti/").status_code == 200
+    assert lab_client.get("/genetika/vyzkum/export/").url == "/genetika/vyzkum/"

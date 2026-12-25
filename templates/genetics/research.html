@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Výzkum – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" %}
+<h1 class="text-2xl font-semibold">Výzkum</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Jen klienti, kteří dali souhlas s výzkumem i s genetikou a mají potvrzený výsledek.</p>
+<section class="card p-5 max-w-3xl" id="export">
+  <h2 class="card-title">Anonymní export</h2>
+  <p class="text-sm text-2 mt-1">Bez jména a kódu, věk v pásmech, měření po měsících, z dotazníku jen volby a čísla. Každé stažení se zapíše.</p>
+  <p class="text-sm mt-2">Teď splňuje podmínky <strong>{{ people }}</strong> {% if people == 1 %}osoba{% elif people > 1 and people < 5 %}osoby{% else %}osob{% endif %}.</p>
+  {% if people >= minimum %}<div class="vys-akce"><a href="{% url 'genetics_research_export' %}" class="btn btn-primary">{% icon "download" %}Stáhnout (ZIP)</a></div>
+  {% else %}<p class="text-sm text-muted mt-2">Export se vydá od {{ minimum }} osob – s pár řádky by šel člověk poznat i bez jména.</p>{% endif %}
+</section>
+{% if frequencies %}
+<section class="card p-5 mt-4 max-w-3xl" id="cetnosti">
+  <h2 class="card-title">Jak časté jsou výsledky u našich klientů</h2>
+  <p class="text-sm text-2 mt-1">Ukáže se od {{ minimum }} výsledků u genu. Častý výsledek není lepší ani horší.</p>
+  <ul class="pr-seznam mt-1">
+    {% for f in frequencies %}<li><div class="min-w-0 pr-radek-text"><span class="font-medium">{{ f.variant.topic }}</span> <span class="text-xs text-muted">{{ f.variant.gene }}, n = {{ f.n }}</span></div>
+      {% if f.enough %}<span class="flex flex-wrap gap-2">{% for g in f.genotypes %}<span class="badge">{{ g.genotyp }} {{ g.procent }} % ({{ g.pocet }})</span>{% endfor %}</span>{% else %}<span class="text-sm text-muted">zatím málo výsledků</span>{% endif %}</li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

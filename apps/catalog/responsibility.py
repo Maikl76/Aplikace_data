@@ -200,11 +200,16 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
 # --- genetické oblasti a knihovna článků ------------------------------------------------
 
 def domain_rows(user) -> list[Row]:
-    """Genetické oblasti: garanti, kdo upravuje karty, co čeká na schválení."""
+    """Geny po oblastech: garanti, kdo smí texty navrhovat a o čem zpráva zatím mlčí."""
+    from apps.genetics import answers as gene_answers
     from apps.genetics.models import Domain, GeneCard
 
     is_admin = access.manage(user)
     rows = []
+    genes: dict = {}
+    for gene in gene_answers.genes(user):
+        if gene.variant.is_active:
+            genes.setdefault(gene.variant.domain_id, []).append(gene)
     domains = (Domain.objects.filter(is_active=True).filter(_shared(user))
                .prefetch_related("guarantors", "card_editors").order_by("order", "name"))
     for domain in domains:
@@ -216,13 +221,21 @@ def domain_rows(user) -> list[Row]:
         row = Row("oblast", domain.code, domain.name, people=guarantors,
                   mine=user.pk in ids if not is_admin else not guarantors,
                   url=reverse("genetics_setup_guarantors"), obj=domain)
-        row.cells = {"editors": editors, "review": review}
-        if not guarantors:
-            row.gaps.append(Gap("Oblast nemá garanta – karty v ní nejde schválit.",
+        inside = genes.get(domain.pk, [])
+        silent = [g for g in inside if not g.in_report]
+        waiting = review + sum(1 for g in inside if g.proposals)
+        row.cells = {"editors": editors, "review": waiting,
+                     "genes": [g.variant.topic for g in inside]}
+        if not guarantors and inside:
+            row.gaps.append(Gap("Za geny nikdo neodpovídá – zpráva o nich nic neřekne.",
                                 reverse("genetics_setup_guarantors") if is_admin else ""))
-        if review:
-            row.gaps.append(Gap(f"Karty čekající na schválení garantem: {review}.",
-                                reverse("genetics_home")))
+        if waiting:
+            row.gaps.append(Gap(f"Návrhy čekající na garanta: {waiting}.",
+                                reverse("genetics_genes")))
+        if silent and guarantors:
+            row.gaps.append(Gap("Zpráva zatím mlčí o: "
+                                + ", ".join(g.variant.topic for g in silent) + ".",
+                                silent[0].open_url))
         rows.append(_finish(row))
     return rows
 

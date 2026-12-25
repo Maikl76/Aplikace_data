@@ -1,0 +1,22 @@
+{# 1. krok: souhlas s genetickým vyšetřením #}
+{% load ui %}
+<section class="card p-5 max-w-2xl" data-krok-stranka="souhlas">
+  <h2 class="card-title">Souhlas s genetickým vyšetřením</h2>
+  {% if client.consent %}
+    <p class="text-sm mt-2"><span class="badge badge-good">platí od {{ client.consent.granted_on|date:"j. n. Y" }}</span> {% if by_client %}Souhlas dal klient sám v portálu.{% else %}Podepsaný souhlas převzala laboratoř.{% endif %}</p>
+    <div class="vys-akce"><a class="btn btn-primary" href="{% url 'genetics_subject' subject.pk %}{% if client.usable %}?krok=zprava{% else %}?krok=vysledek{% endif %}">Pokračovat</a></div>
+    <details class="mt-4 text-sm"><summary class="link cursor-pointer">Klient souhlas odvolává</summary>
+      <p class="text-muted mt-2">Zapsané výsledky a cíl se hned smažou. Vydané zprávy zůstanou jako dokument.</p>
+      <form method="post" class="mt-2">{% csrf_token %}<button name="akce" value="odvolat" class="btn btn-sm" onclick="return confirm('Odvolat souhlas? Zapsané genetické výsledky se smažou a nejde to vrátit.')">Odvolat souhlas a smazat výsledky</button></form></details>
+  {% elif state.blocked_reason %}
+    <p class="text-sm mt-2" data-nejde>{{ state.blocked_reason }}</p>
+    {% if state.age is None %}<div class="vys-akce"><a class="btn btn-primary" href="{% url 'subject_edit' subject.pk %}">Doplnit datum narození</a></div>{% endif %}
+  {% else %}
+    <p class="text-sm text-2 mt-1">{% if client.revoked %}Dřívější souhlas klient odvolal. {% endif %}Bez souhlasu aplikace nic neuloží. Když klient souhlas odvolá, výsledky se smažou.</p>
+    <form method="post" class="vys-akce">{% csrf_token %}
+      <button name="akce" value="souhlas" class="btn btn-primary" data-souhlas>Mám podepsaný souhlas</button>
+      <span class="text-sm text-muted">nebo ho klient potvrdí sám ve svém portálu</span>
+    </form>
+  {% endif %}
+  {% if removable %}<form method="post" class="mt-4 text-sm">{% csrf_token %}<button name="akce" value="odebrat" class="link ge-tlacitko-odkaz">Přidáno omylem, odebrat ze seznamu</button></form>{% endif %}
+</section>

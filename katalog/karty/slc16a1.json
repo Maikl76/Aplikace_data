@@ -9,17 +9,18 @@
    "full_name": "Solute carrier family 16 member 1 (přenašeč MCT1)",
    "rsid": "rs1049434",
    "notation": "rs1049434 (c.1470T>A; p.Glu490Asp; A1470T)",
-   "subtitle": "Intenzivní zátěž a laktátový metabolismus",
+   "subtitle": "Přenos laktátu",
    "genotypes": [
     "AA",
     "AT",
     "TT"
    ],
    "genotype_aliases": {},
-   "strand_note": "A/T varianta je strandově nejednoznačná: genotyp nelze orientovat jen z písmen alel. Před převodem zápisu laboratoře potvrdit metodu a vlákno.",
+   "strand_note": "Písmena na kartě jsou jako v článcích (A1470T), tedy podle genu. Gen leží na záporném vlákně DNA, proto je databáze dbSNP a laboratoř píšící kladné vlákno uvádějí opačně (A a T prohozené). Aplikace s tím při potvrzení zápisu počítá; ověřte to na vzorovém výsledku laboratoře.",
+   "opposite_strand": true,
    "frequency_source": "https://www.ncbi.nlm.nih.gov/snp/rs1049434#frequency_tab",
    "order": 7,
-   "is_active": true
+   "is_active": false
   }
  ],
  "karty": [
@@ -33,7 +34,7 @@
    "biology_expert": "SLC16A1 kóduje monokarboxylátový transportér MCT1 (laktát, pyruvát, ketolátky; kotransport s H⁺), exprimovaný v oxidativních vláknech, srdci a erytrocytech. Varianta rs1049434 (Glu490Asp, A1470T) je missense záměna; u nositelů byla popsána snížená transportní kapacita laktátu v erytrocytech [S2, OVĚŘIT].",
    "biology_client": "Gen SLC16A1 nese návod na přenašeč MCT1, který přenáší laktát a vodíkové ionty přes buněčnou membránu – z pracujícího svalu ven i do buněk, které laktát využívají jako palivo. Varianta rs1049434 mění jednu aminokyselinu tohoto přenašeče [S1, OVĚŘIT]. Jak zvládáte intenzivní zátěž, ukáže měření, ne genotyp.",
    "effect": "Některé studie popisují rozdíly v hladině laktátu po intenzivní zátěži mezi genotypy a rozdílné frekvence genotypů u sportovců různých disciplín [S3, S4, OVĚŘIT]; výsledky jsou malé, nejednotné a směr účinku je třeba ověřit.",
-   "limitations": "Z genotypu SLC16A1 nelze určit anaerobní kapacitu, toleranci laktátu ani vhodný sport. Studie jsou malé a nejednotné. Varianta A/T je strandově nejednoznačná – zápis laboratoře je třeba orientovat podle metody, ne podle písmen. Zvládání intenzivní zátěže ukáže Wingate test a laktátová křivka.",
+   "limitations": "Z genotypu SLC16A1 nelze určit anaerobní kapacitu, toleranci laktátu ani vhodný sport. Studie jsou malé a nejednotné. Zvládání intenzivní zátěže ukáže Wingate test a laktátová křivka.",
    "frequency_note": "Doplnit z dbSNP s názvem souboru a populace, nebo nechat prázdné.",
    "related_areas": [],
    "import_note": "K odbornému dopracování. V původním produktovém dokumentu tato genová karta nebyla; nejde o obsah ztracený při převodu.",
@@ -76,7 +77,7 @@
     {
      "genotype": "",
      "kind": "training",
-     "text": "Pro přesnější posouzení krátkodobé intenzivní zátěže ve vztahu k Vašemu sportovnímu cíli by bylo vhodné doplnit Wingate test (WT30).",
+     "text": "Pro přesnější posouzení krátkodobé intenzivní zátěže ve vztahu k vašemu sportovnímu cíli by bylo vhodné doplnit Wingate test (WT30).",
      "basis": "measurement",
      "merge_key": "anaerobni-mereni",
      "order": 1,

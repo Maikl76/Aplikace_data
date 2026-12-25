@@ -187,7 +187,8 @@ def test_pruvodce_hlasem_jen_ten_na_ktery_ucet_smi(org):  # noqa: F811
     for text, key in (("Asistentko, proveď mě nastavením pracoviště.", "pracoviste"),
                       ("Asistentko, proveď mě testovacím dnem.", "den"),
                       ("Asistentko, průvodce novým pravidlem.", "pravidlo"),
-                      ("Asistentko, proveď mě genovou kartou.", "karta"),
+                      ("Asistentko, proveď mě přípravou genu.", "gen"),
+                      ("Asistentko, proveď mě genetikou klienta.", "klient"),
                       ("Asistentko, spusť import.", "import")):
         result = voice.interpret(text, user=admin)
         assert (result["kind"], result["key"]) == ("tour", key), text

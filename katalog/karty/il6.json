@@ -9,14 +9,14 @@
    "full_name": "Interleukin 6 (Interleukin 6)",
    "rsid": "rs1800795",
    "notation": "rs1800795 (C/G; promotorová varianta; alternativní označení -174G>C)",
-   "subtitle": "Regenerace v kontextu zátěže",
+   "subtitle": "Regenerace",
    "genotypes": [
     "CC",
     "CG",
     "GG"
    ],
    "genotype_aliases": {},
-   "strand_note": "",
+   "strand_note": "Písmena na kartě odpovídají kladnému vláknu DNA (databáze dbSNP) i zápisu -174G>C v článcích. Ověřte na vzorovém výsledku laboratoře.",
    "frequency_source": "https://www.ncbi.nlm.nih.gov/snp/rs1800795#frequency_tab",
    "order": 5,
    "is_active": true

@@ -6,8 +6,9 @@ Zásady, které tu platí bez výjimky:
 * bez platného souhlasu „Genetická data“ se genotyp neuloží ani nezobrazí
   a odvolání souhlasu genotypy smaže (vydané zprávy zůstávají jako dokument);
 * genetika je jen pro dospělé – věk se ověřuje z data narození;
-* do zprávy smí jen schválená verze karty; schválit ji smí jen garant
-  oblasti a jen bez blokujících nedostatků.
+* do zprávy smí jen to, co potvrdil garant oblasti: buď odpovědi na čtyři otázky u genu
+  (answers.py, gene_setup.py), nebo celá karta najednou (approve) – jen bez blokujících
+  nedostatků.
 """
 
 import re
@@ -18,7 +19,7 @@ from django.utils import timezone
 
 from apps.subjects.models import Consent
 
-from . import crypto
+from . import crypto, wording
 from .models import (
     CardEvidence,
     CardRevision,
@@ -27,12 +28,14 @@ from .models import (
     Domain,
     ForbiddenStatement,
     GeneCard,
+    GeneticClient,
     GeneticSample,
     Genotype,
     GenotypeText,
     Recommendation,
     ScenarioText,
 )
+from .wording import MARKER
 
 ADULT_AGE = 18
 SCOPE = Consent.Scope.GENETICS
@@ -94,8 +97,9 @@ def revoke_consent(subject, *, by=None) -> int:
 
 
 def purge_genotypes(subject) -> int:
-    """Smaže genotypy sportovce; vzorky zůstanou jako záznam bez dat."""
+    """Smaže genotypy a cíl sportovce; vzorky zůstanou jako záznam bez dat."""
     deleted, _ = Genotype.objects.filter(sample__subject=subject).delete()
+    GeneticClient.objects.filter(subject=subject).update(goal="", goal_at=None)
     GeneticSample.objects.filter(subject=subject).exclude(
         status=GeneticSample.Status.WITHDRAWN).update(
         status=GeneticSample.Status.WITHDRAWN, invalid_reason="souhlas odvolán")
@@ -138,10 +142,14 @@ def normalize(item, raw: str) -> tuple[str | None, str]:
 
 
 @transaction.atomic
-def record_sample(subject, panel, *, by, data: dict, genotypes: dict) -> GeneticSample:
+def record_sample(subject, panel, *, by, data: dict, genotypes: dict,
+                  verified: bool = False, replaces=None) -> GeneticSample:
     """
-    Založí vzorek a genotypy (``genotypes`` = {variant_id: zápis laboratoře}).
-    Vyžaduje platný souhlas, dospělost a nastavený klíč.
+    Založí vzorek a genotypy (``genotypes`` = {variant_id: zápis laboratoře}; prázdný zápis =
+    na výsledku gen není, gen, který ve slovníku chybí, se teprve opíše).
+    Vyžaduje platný souhlas, dospělost a nastavený klíč. ``verified`` = ten, kdo opisoval,
+    potvrdil, že výsledek patří klientovi; ``replaces`` = opravovaný vzorek (přestane platit;
+    co oprava neobsahuje – vypnuté geny a geny bez potvrzeného zápisu –, se z něj převezme).
     """
     state = consent_state(subject)
     if state.blocked_reason:
@@ -155,13 +163,26 @@ def record_sample(subject, panel, *, by, data: dict, genotypes: dict) -> Genetic
         provider=data.get("provider") or panel.provider,
         sampled_on=data.get("sampled_on"), reported_on=data.get("reported_on"),
         external_reference=data.get("external_reference", ""), note=data.get("note", ""))
+    written = set()
+    given = {str(pk): raw for pk, raw in genotypes.items()}
     for item in panel.active_items():
-        raw = str(genotypes.get(item.variant_id) or genotypes.get(str(item.variant_id)) or "")
+        if str(item.variant_id) not in given:
+            continue
+        raw = str(given[str(item.variant_id)] or "")
         value, quality = normalize(item, raw)
-        genotype = Genotype(sample=sample, variant=item.variant, quality=quality)
-        genotype.set_values(raw, value)
-        genotype.save()
-    return sample
+        _save_genotype(sample, item.variant, quality, raw, value)
+        written.add(item.variant_id)
+    if replaces is not None:
+        for old in replaces.genotypes.select_related("variant").exclude(variant_id__in=written):
+            _save_genotype(sample, old.variant, old.quality, old.raw, old.value)
+        invalidate_sample(replaces, reason="nahrazeno opraveným opisem výsledku")
+    return verify_sample(sample, by=by) if verified else sample
+
+
+def _save_genotype(sample, variant, quality, raw, value) -> None:
+    genotype = Genotype(sample=sample, variant=variant, quality=quality)
+    genotype.set_values(raw, value)
+    genotype.save()
 
 
 def verify_sample(sample, *, by) -> GeneticSample:
@@ -235,10 +256,9 @@ def forbidden_in(card, text: str) -> list[str]:
     return [s.text for s in statements if _normalized(s.text) and _normalized(s.text) in haystack]
 
 
-# Značky v návrhu textu – [OVĚŘIT …], [S3, OVĚŘIT], [DOPLNIT …]: co garant ještě
-# neověřil nebo nedoplnil. Do zprávy nesmí – schválení s nimi neprojde,
-# v řádcích důkazů jen upozorní.
-MARKER = re.compile(r"\[[^\]]*\b(OVĚŘIT|DOPLNIT)\b[^\]]*\]")
+# Značky v návrhu textu – [OVĚŘIT …], [S3, OVĚŘIT], [DOPLNIT …] (wording.MARKER): co garant ještě
+# neověřil nebo nedoplnil. Do zprávy nesmí – schválení s nimi neprojde, v řádcích důkazů jen
+# upozorní.
 
 
 def marker_in(text: str) -> str:
@@ -271,8 +291,13 @@ def checklist(card) -> Checklist:
         elif marker := marker_in(text.client_text):
             out.issues.append(Issue(f"Interpretace genotypu {genotype} obsahuje značku k ověření "
                                     f"{marker}."))
-    for rec in card.recommendations.all():
-        if not rec.basis:
+    for number, rec in enumerate(card.recommendations.all(), start=1):
+        if not rec.is_active:
+            continue            # nechané v kartě, ale do zprávy nejde
+        if not wording.client(rec.text):
+            out.issues.append(Issue(f"Doporučení č. {number} nemá text – doplňte ho, nebo ho "
+                                    "vypněte či smažte."))
+        elif not rec.basis:
             out.issues.append(Issue(f"Doporučení „{rec.text[:50]}…“ nemá uvedený důvod."))
         elif hits := forbidden_in(card, rec.text):
             out.issues.append(Issue(f"Doporučení obsahuje nepřípustný výrok: „{hits[0]}“."))
@@ -299,24 +324,24 @@ def checklist(card) -> Checklist:
     if any(t.frequency.strip() for t in texts.values()):
         source = variant.frequency_source.strip()
         if not source:
-            out.issues.append(Issue("Frekvence genotypů jsou uvedené bez zdroje – populační "
-                                    "frekvence potřebuje konkrétní soubor a dohledatelný zdroj "
-                                    "(krok Varianta), jinak frekvence smažte."))
+            out.issues.append(Issue("Frekvence genotypů jsou uvedené bez zdroje – zpráva pro "
+                                    "lékaře je neukáže, dokud v kroku Varianta nedoplníte "
+                                    "konkrétní soubor a dohledatelný zdroj.", blocking=False))
         elif not re.search(r"https?://|doi", source, re.I):
             out.issues.append(Issue("Zdroj frekvencí nemá odkaz (URL nebo DOI) – ověřte, že je "
                                     "dohledatelný a že uvádí konkrétní soubor.", blocking=False))
     revisions = list(card.revisions.all())
     undecided = [r for r in revisions if r.decision == CardRevision.Decision.OPEN]
     if undecided:
-        out.issues.append(Issue(f"Nerozhodnuté revizní záznamy ({len(undecided)}) – u každého "
-                                "rozhodněte ponechat / upravit / vyřadit a připište "
-                                "odůvodnění."))
+        out.issues.append(Issue(f"Nerozhodnuté revizní záznamy ({len(undecided)}) – poznámky "
+                                "z podkladů; zprávu neovlivní, rozhodnout je můžete kdykoli.",
+                                blocking=False))
     unexplained = [r for r in revisions
                    if r.decision != CardRevision.Decision.OPEN and not r.decision_note.strip()]
     if unexplained:
         out.issues.append(Issue(f"Rozhodnuté revizní záznamy bez odůvodnění "
                                 f"({len(unexplained)}): " + ", ".join(r.part for r in unexplained[:3])
-                                + ("…" if len(unexplained) > 3 else "") + "."))
+                                + ("…" if len(unexplained) > 3 else "") + ".", blocking=False))
     return out
 
 
@@ -381,9 +406,11 @@ def return_to_draft(card) -> GeneCard:
 
 @transaction.atomic
 def approve(card, *, by) -> GeneCard:
-    """Schválení: jen garant, jen z revize, jen bez blokujících nedostatků."""
-    if card.status != GeneCard.Status.REVIEW:
-        raise ValueError("Schválit jde jen kartu v revizi.")
+    """Schválení celé karty: jen garant a jen bez blokujících nedostatků."""
+    from . import answers
+
+    if not card.is_editable:
+        raise ValueError("Schválit jde jen návrh karty.")
     if not may_approve(by, card):
         raise PermissionError("Kartu smí schválit jen garant oblasti "
                               f"„{card.variant.domain.name}“.")
@@ -400,6 +427,9 @@ def approve(card, *, by) -> GeneCard:
     card.approved_by = by
     card.approved_by_name = ""
     card.approved_at = timezone.now()
+    # schválením celé karty garant odpověděl na všechny čtyři otázky (a návrhy k nim vyřídil)
+    card.answers = {key: {"kdo": card.approver_label, "kdy": card.approved_at.isoformat(),
+                          "otisk": answers.fingerprint(card, key)} for key in answers.KEYS}
     card.save()
     return card
 
@@ -415,13 +445,24 @@ def new_version(card, *, by=None) -> GeneCard:
     """Kopie karty jako nový návrh (původní zůstává beze změny)."""
     if card.variant.cards.filter(status__in=GeneCard.EDITABLE).exists():
         raise ValueError("Varianta už má rozpracovanou verzi – dokončete ji.")
-    version = (card.variant.cards.order_by("-version").first().version or 0) + 1
+    return copy_card(card, by=by)
+
+
+def copy_card(card, *, by=None, version: int | None = None) -> GeneCard:
+    """Nová verze se stejným obsahem jako návrh; co garant potvrdil, zůstává potvrzené."""
+    from . import answers
+
+    version = version or (card.variant.cards.order_by("-version").first().version or 0) + 1
+    records = {key: {k: v for k, v in entry.items() if k != "navrh"}
+               for key, entry in answers.records(card).items()}
     copy = GeneCard.objects.create(
         organization=card.organization, variant=card.variant, version=version,
         status=GeneCard.Status.DRAFT, supersedes=card,
         review_priorities=card.review_priorities, biology_expert=card.biology_expert,
         biology_client=card.biology_client, effect=card.effect, limitations=card.limitations,
         frequency_note=card.frequency_note, related_areas=list(card.related_areas),
+        interactions_loaded=card.interactions_loaded,
+        answers={key: entry for key, entry in records.items() if entry} or None,
         created_by=by)
     copy_children(card, copy)
     return copy
@@ -435,7 +476,8 @@ def copy_children(source: GeneCard, target: GeneCard) -> None:
     for r in source.recommendations.all():
         Recommendation.objects.create(card=target, genotype=r.genotype, kind=r.kind,
                                       text=r.text, basis=r.basis, merge_key=r.merge_key,
-                                      order=r.order)
+                                      protocol=r.protocol, goals=list(r.goals or []),
+                                      is_active=r.is_active, order=r.order)
     for e in source.evidence.all():
         CardEvidence.objects.create(card=target, code=e.code, trait=e.trait,
                                     basis_text=e.basis_text, usage=e.usage,
@@ -449,7 +491,9 @@ def copy_children(source: GeneCard, target: GeneCard) -> None:
         ForbiddenStatement.objects.create(card=target, text=f.text, note=f.note)
     for sc in source.scenarios.all():
         new = ContextScenario.objects.create(card=target, kind=sc.kind, title=sc.title,
-                                             statement=sc.statement, condition=sc.condition,
-                                             is_active=sc.is_active, order=sc.order)
+                                             statement=sc.statement, question=sc.question,
+                                             answer_match=dict(sc.answer_match or {}),
+                                             condition=sc.condition, is_active=sc.is_active,
+                                             order=sc.order)
         for st in sc.texts.all():
             ScenarioText.objects.create(scenario=new, genotype=st.genotype, text=st.text)

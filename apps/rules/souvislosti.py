@@ -176,7 +176,7 @@ def approve(rule, user) -> list:
     mine = can_approve(rule, user)
     if not mine:
         raise ApprovalError("Schválit může jen garant dotčené genetické oblasti, která ještě "
-                            "schválení nemá (Genetika → Oblasti a garanti).")
+                            "schválení nemá (Genetika → Další nastavení → Kdo za co odpovídá).")
     if problems := forbidden_problems(rule):
         raise ApprovalError("Text pravidla obsahuje nepřípustný výrok: „"
                             + "“, „".join(problems) + "“. Upravte ho a pak schvalte.")

@@ -69,8 +69,8 @@ def test_schvalena_a_puvodni_verze_rekne_kde_se_upravuje(karta, org):  # noqa: F
     GeneCard.objects.filter(pk=v2.pk).update(status=GeneCard.Status.APPROVED)
     page = client.get(reverse("genetics_card", args=[v2.pk])).content.decode()
     zdroje = _bubble(page, "zdroje")
-    assert "schválená verze je neměnná" in zdroje and "Nová verze k revizi" in zdroje
-    assert "Ano, i u schválené karty" in _bubble(page, "interakce")   # kombinace nejsou ve verzi
+    assert "potvrzená verze se nemění" in zdroje and "Upravit odborné texty" in zdroje
+    assert "Ano, i u potvrzené karty" in _bubble(page, "interakce")   # kombinace nejsou ve verzi
     assert 'data-napoveda="kontrola"' not in page                    # kontrola jen u návrhu
 
 

@@ -1,4 +1,16 @@
 {# Obsah genetické zprávy na stránce zprávy v aplikaci (místo nálezů a citací z měření). #}
+{% if content.strucne %}
+<section class="card p-5 gz" id="obsah-zpravy">
+  <p class="text-xs text-muted">{% if report.snapshot %}Přesně takhle zprávu klient dostal ({{ report.released_at|date:"d.m.Y H:i" }}). Pozdější změna textů ji nemění.{% else %}Takhle ji klient dostane. Texty jsou od garantů (<a class="link" href="{% url 'genetics_genes' %}">Genetika → Geny</a>), upravit tu jde jen slovo z laboratoře níže.{% endif %}</p>
+  {% include "genetics/_client_report.html" with s=content.strucne note=report.custom_note only %}
+</section>
+{% if content.k_posouzeni %}
+<section class="card p-4 text-sm" style="background: var(--warn-soft)">
+  <strong>Do zprávy nejde</strong> – texty genů dávají k témuž tématu různá doporučení, aplikace z nich nevybírá:
+  {% for k in content.k_posouzeni %}<ul class="list-disc pl-5 mt-1">{% for m in k.moznosti %}<li>{{ m.varianta }} {{ m.genotyp }}: {{ m.text }}</li>{% endfor %}</ul>{% endfor %}
+</section>
+{% endif %}
+{% else %}
 {% with c=content %}
 {% if report.snapshot %}
   <p class="text-xs text-muted">Obsah je tak, jak byl při vydání ({{ report.released_at|date:"d.m.Y H:i" }}) – pozdější změna karet ho nemění.</p>
@@ -110,3 +122,4 @@
   </section>
 {% endif %}
 {% endwith %}
+{% endif %}

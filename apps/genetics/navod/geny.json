@@ -1,0 +1,88 @@
+{
+  "slug": "geny",
+  "poradi": 2,
+  "nazev": "Geny: čtyři otázky",
+  "kratce": "Co smí zpráva o genu říct. Text je připravený, garant ho potvrdí nebo upraví.",
+  "uvod": "U každého genu garant odpoví na čtyři otázky: co gen dělá, co znamená výsledek, co se z něj poznat nedá a co doporučit. Vedle je pořád vidět, co dostane klient.",
+  "role": {
+    "garant": "Garant"
+  },
+  "kroky": [
+    {
+      "id": "seznam",
+      "nazev": "Vyberte gen",
+      "jako": "garant",
+      "url": "/genetika/geny/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Geny jsou pojmenované podle toho, o čem jsou. Modré tlačítko má vždy jen ten, který je na řadě."
+      ],
+      "znacky": [
+        {"prvek": "#geny .btn-primary", "popis": "Tady se pokračuje. Otevře se rovnou otázka, která chybí."},
+        {"prvek": "#geny [data-stav]", "popis": "Co už zpráva o genu umí říct."},
+        {"prvek": "#vypnute-geny", "popis": "Geny, které zpráva nepoužívá, dokud je garant nezapne."}
+      ]
+    },
+    {
+      "id": "otazka",
+      "nazev": "Přečtěte větu a potvrďte ji",
+      "jako": "garant",
+      "url": "/genetika/geny/{gen_dalsi}/?otazka=vysledek",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Zvýrazněnou větu ještě nikdo neporovnal se zdrojem. Zdroj je hned pod textem i s odkazem na článek. Když s větou nesouhlasíte, vynechte ji, nebo text napište po svém."
+      ],
+      "znacky": [
+        {"prvek": "main form mark", "popis": "Věta, kterou je potřeba porovnat se zdrojem."},
+        {"prvek": "main form .ge-zdroje", "popis": "Zdroje, o které se text opírá."},
+        {"prvek": "[data-ukazka]", "popis": "Přesně takhle to uvidí klient. Ukázka se mění, jak píšete, a nic neukládá."},
+        {"prvek": "[data-pouzit]", "popis": "Odpověď platí hned a otevře se další otázka."}
+      ]
+    },
+    {
+      "id": "doporuceni",
+      "nazev": "Vyberte, co klientovi doporučit",
+      "jako": "garant",
+      "url": "/genetika/geny/{gen_doporuceni}/?otazka=dop",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Zaškrtnout můžete žádné, jedno i víc doporučení a připsat vlastní."
+      ],
+      "znacky": [
+        {"prvek": "[data-doporuceni]", "popis": "Zaškrtněte, co má ve zprávě být."},
+        {"prvek": "[data-doporuceni=vlastni]", "popis": "Vlastní doporučení."},
+        {"prvek": "[data-pouzit]", "popis": "Uloží výběr a gen je hotový."}
+      ]
+    },
+    {
+      "id": "navrh",
+      "nazev": "Rozhodněte o návrhu kolegy",
+      "jako": "garant",
+      "url": "/genetika/geny/{gen_navrh}/?otazka=mez",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Kolega, který garantem není, text jen navrhne. Do zprávy se dostane, až ho garant potvrdí."
+      ],
+      "znacky": [
+        {"prvek": "[data-navrh]", "popis": "Kdo změnu navrhl."},
+        {"prvek": "[data-pouzit]", "popis": "Návrh se použije. Předtím ho můžete ještě upravit."},
+        {"prvek": "[data-nechat]", "popis": "Nic se nezmění a návrh zmizí."}
+      ]
+    },
+    {
+      "id": "hotovo",
+      "nazev": "Hotový gen",
+      "jako": "garant",
+      "url": "/genetika/geny/{gen_hotovy}/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Ke každé odpovědi se jde vrátit. Změna platí pro nové zprávy, už vydané se nemění."
+      ],
+      "znacky": [
+        {"prvek": "main .vys-seznam", "popis": "Čtyři odpovědi. Kliknutím na Upravit otázku otevřete znovu."},
+        {"prvek": "[data-dalsi-gen]", "popis": "Další gen v pořadí."},
+        {"prvek": "#odborne summary", "popis": "Texty pro lékaře, zdroje a důkazy. Pro zprávu klientovi je vyplňovat nemusíte."}
+      ]
+    }
+  ]
+}

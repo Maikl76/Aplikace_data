@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <title>{{ report.report_number }} — {{ report.title }}</title>
+  {% include "reports/_style.html" %}
+  <style>
+    /* krátká zpráva: celá se sedmi geny má být nejvýš na tři strany */
+    @page { size: A4; margin: 15mm 16mm; }
+    body { font-size: 10pt; line-height: 1.42; }
+    .gz-uvod { margin: 0 0 3mm; color: #52514e; }
+    .gz-gen, .gz-cast { margin: 0 0 3mm; padding-top: 2.5mm; border-top: 1px solid #e1e0d9; }
+    .gz-tema { font-size: 12pt; margin: 0 0 1mm; }
+    .gz-tema span { font-weight: normal; font-size: 9pt; color: #52514e; margin-left: 1.5mm; }
+    .gz-gen p, .gz-cast p { margin: 0 0 1.2mm; }
+    .gz-dela, .gz-mez { color: #52514e; }
+    .gz-znamena { font-size: 10.5pt; padding-left: 3mm; border-left: 3px solid #2a78d6; break-inside: avoid; }
+    .gz-rada { break-inside: avoid; }
+    .gz-stitek { font-weight: 600; margin: 1.5mm 0 0.3mm !important; }
+    .gz-gen ul, .gz-cast ul { margin: 0; padding-left: 5mm; }
+    .gz-gen li, .gz-cast li { margin-bottom: 0.6mm; }
+    .gz-pokus { font-size: 9.5pt; }
+    .gz-prazdne { font-style: italic; color: #52514e; }
+    .gz-pata { margin-top: 3mm; font-size: 8.5pt; color: #52514e; }
+  </style>
+</head>
+<body>
+<div class="hlavicka">
+  <h1>Co ukázal váš genetický test</h1>
+  <div class="meta">
+    {% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if age %} · {{ age }} let{% endif %}{% if content.cil.sport %} · {{ content.cil.sport }}{% endif %}{% if content.vzorek.vysledek_txt %} · výsledek z {{ content.vzorek.vysledek_txt }}{% endif %}
+    <br>{{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% endif %}{% if report.supersedes %} — nahrazuje {{ report.supersedes.report_number }}{% endif %} · Fakulta tělesné výchovy a sportu UK
+  </div>
+</div>
+{% include "genetics/_client_report.html" with s=content.strucne note=report.custom_note only %}
+<p class="gz-pata">Vaše výsledky vidíte jen vy a laboratoř, trenér ne. Souhlas můžete kdykoli odvolat a laboratoř výsledky smaže. Podrobnou zprávu s odbornými texty a zdroji připraví laboratoř na vaši žádost pro lékaře.</p>
+<footer>Zpráva {{ report.report_number }} · vygenerováno {{ generated_at|date:"d.m.Y H:i" }}{% if report.released_at %} · vydáno {{ report.released_at|date:"d.m.Y H:i" }}{% endif %}</footer>
+</body>
+</html>

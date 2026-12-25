@@ -1,5 +1,5 @@
 """Startovní oblasti genetiky – zakládá je seed_catalog, dál se spravují v aplikaci
-(Genetika → Oblasti a garanti, apps/genetics/domain_views.py)."""
+(Genetika → Další nastavení → Kdo za co odpovídá, apps/genetics/domain_views.py)."""
 
 from .models import Domain
 
@@ -37,7 +37,7 @@ def seed_domains() -> int:
             defaults={"name": name, "description": description, "order": order,
                       "uses_fatigue": code in DOMAIN_FATIGUE})
         created += is_new
-        # Výchozí ukazatele jen jednou: pak je volí správce (Oblasti a garanti) a smí
+        # Výchozí ukazatele jen jednou: pak je volí správce (u oblasti) a smí
         # odškrtnout i všechny. Dokud katalog ukazatele nemá, zkusí se to při dalším startu.
         if code in DOMAIN_METRICS and not domain.metrics_seeded:
             defaults = MetricDef.objects.filter(organization__isnull=True,

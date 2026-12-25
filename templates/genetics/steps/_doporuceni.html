@@ -6,6 +6,7 @@
       {% with i=forloop.counter0 %}
       <div class="p-3 rounded-lg" style="background: var(--surface-2)" x-data="{ basis: '{{ r.basis }}' }">
         <input type="hidden" name="rec_id_{{ i }}" value="{{ r.pk }}">
+        {% if not r.is_active %}<p class="text-xs mb-2"><span class="badge">zpráva ho nepoužívá</span> <span class="text-muted">Zapíná se u genu v otázce Co doporučit?</span></p>{% endif %}
         <div class="grid sm:grid-cols-4 gap-2 mb-2 text-sm">
           <select name="rec_genotype_{{ i }}" class="input text-sm py-1.5"><option value="">všechny genotypy</option>{% for g in genotypes %}<option value="{{ g.code }}" {% if r.genotype == g.code %}selected{% endif %}>{{ g.label }}</option>{% endfor %}</select>
           <select name="rec_kind_{{ i }}" class="input text-sm py-1.5">{% for value, label in kinds %}<option value="{{ value }}" {% if r.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>

@@ -9,7 +9,7 @@
    "full_name": "PPARG coactivator 1 alpha (Koaktivátor 1 alfa receptoru gama)",
    "rsid": "rs8192678",
    "notation": "rs8192678 (A/G; Gly482Ser)",
-   "subtitle": "Vytrvalost a adaptační kontext",
+   "subtitle": "Reakce na trénink",
    "genotypes": [
     "AA",
     "AG",
@@ -320,7 +320,7 @@
    "biology_expert": "PPARGC1A kóduje transkripční koaktivátor PGC-1α, regulátor mitochondriální biogeneze, oxidace mastných kyselin a angiogeneze. Varianta rs8192678 (Gly482Ser) je missense záměna; vliv na funkci proteinu je popisován nejednotně [S4, OVĚŘIT].",
    "biology_client": "Gen PPARGC1A nese návod na bílkovinu PGC-1α, která ve svalu spouští tvorbu mitochondrií a další změny po vytrvalostním tréninku. Varianta rs8192678 mění jednu aminokyselinu této bílkoviny (Gly482Ser) [S1, OVĚŘIT]. Jak na trénink zareagujete, ukáže jen měření v čase.",
    "effect": "Alela G (Gly) je v některých studiích častější u vytrvalostních sportovců [S5, OVĚŘIT]; alela A (Ser) byla v jedné studii spojena s menší přeměnou svalových vláken po tréninku [S1, OVĚŘIT]. Přehled trénovatelnosti hodnotí výsledky jako nejednotné [S4, OVĚŘIT].",
-   "limitations": "Z genotypu PPARGC1A nelze určit VO₂max, trénovatelnost ani rychlost adaptace na vytrvalostní trénink. Studie popisují malé rozdíly mezi skupinami a nejsou jednotné. Reakci na trénink ukáže jen opakované měření. Zápis varianty se uvádí jako A/G i C/T podle vlákna; převod zápisu laboratoře je třeba ověřit.",
+   "limitations": "Z genotypu PPARGC1A nelze určit VO₂max, trénovatelnost ani rychlost adaptace na vytrvalostní trénink. Studie popisují malé rozdíly mezi skupinami a nejsou jednotné. Reakci na trénink ukáže jen opakované měření.",
    "frequency_note": "Původní hodnoty 11,7 / 45,0 / 43,4 % se nepřebírají bez konkrétního souboru (dbSNP, gnomAD, populace).",
    "related_areas": [
     "Aerobní kapacita",

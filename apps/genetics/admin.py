@@ -1,9 +1,8 @@
 """
-Administrace genetiky: revize karet se dělá tady.
+Administrace genetiky (pro pokročilé; běžná práce je v Genetika → Geny).
 
-Původní znění, schválená a nahrazená verze karty jsou jen ke čtení –
-měnit jde jen návrh a karta v revizi. Stav se nemění v administraci, ale
-tlačítky na stránce karty v aplikaci (k revizi, schválit, nová verze).
+Původní znění, potvrzená a nahrazená verze karty jsou jen ke čtení – měnit jde
+jen rozpracovaná. Stav se nemění v administraci, ale v aplikaci.
 """
 
 from django.contrib import admin
@@ -52,7 +51,8 @@ class GenotypeTextInline(LockedInlineMixin, admin.StackedInline):
 
 class RecommendationInline(LockedInlineMixin, admin.StackedInline):
     model = Recommendation
-    fields = (("genotype", "kind", "basis"), "text", ("merge_key", "protocol", "order"))
+    fields = (("genotype", "kind", "basis"), "text", ("merge_key", "protocol", "order"),
+              "is_active")
     autocomplete_fields = ["protocol"]
 
 
@@ -168,8 +168,8 @@ class GeneVariantAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("organization", ("gene", "rsid"), "full_name", "notation",
                            ("domain", "subtitle"), ("order", "is_active"))}),
-        ("Genotypy", {"fields": ("genotypes", "genotype_aliases", "strand_note",
-                                 "frequency_source")}),
+        ("Genotypy", {"fields": ("genotypes", "genotype_aliases", "opposite_strand",
+                                 "strand_note", "frequency_source")}),
     )
 
     @admin.display(description="genotypy")

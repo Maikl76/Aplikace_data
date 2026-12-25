@@ -92,10 +92,14 @@ def test_mereni_mluvi_prvni(laborator):
     # Čísla z měření smí model použít; cizí ne.
     assert genetics_report.verify_summary("VO2max 52,3 je nad normou.", content) == []
     assert "číslo 60" in genetics_report.verify_summary("VO2max 60.", content)
+    # hodnoty měření vedle genu dostane lékař; klient je má ve zprávě z testování
     html = report_services.render_html(
-        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.CLINICIAN))
     assert "U každé oblasti: co víme" in html and "Test a kvalita" in html
     assert "referenční soubor: Norma 2020" in html and "Co z toho lze vyvodit" in html
+    brief = report_services.render_html(
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+    assert "52,3" not in brief and "Norma 2020" not in brief and "Platí pro každého" in brief
     # Vypnuté hodnoty měření (první verze podle podkladů): jen co je k dispozici, bez hodnot.
     vykon.show_measurements = False
     vykon.save()
@@ -109,7 +113,7 @@ def test_mereni_mluvi_prvni(laborator):
     assert genetics_report.facts(content)["oblasti"][0]["dostupna_mereni"] == [
         f"Spiroergometrie ({latest.date.strftime('%d.%m.%Y')})"]
     html = report_services.render_html(
-        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.CLINICIAN))
     assert "Fenotypová měření se v této zprávě nevyhodnocují" in html
     assert f"K dispozici z testování: Spiroergometrie ({latest.date.strftime('%d.%m.%Y')})" in html
     assert "52,3" not in html
@@ -174,8 +178,13 @@ def test_pokus_s_kofeinem(laborator):
     facts = genetics_report.facts(content)
     assert facts["pokus_s_kofeinem"][0].startswith("Wingate test (3 mg/kg")
     html = report_services.render_html(
-        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.CLINICIAN))
     assert "Pokus s kofeinem" in html and "+0,64 W/kg" in html and "nevysvětluje ani nepotvrzuje" in html
+    # klient ho dostane jednou větou, i když gen o kofeinu ve zprávě není
+    html = report_services.render_html(
+        genetics_report.build_draft(L["sample"], user=L["lab"], audience=Audience.ATHLETE))
+    assert "Váš pokus s kofeinem" in html
+    assert "Pmax/kg: s kofeinem 11,24 W/kg, bez kofeinu 10,60 W/kg (zlepšení)" in html
 
     # Podmínky provedení se zadávají u testu; prázdná dávka klíč odstraní.
     client = L["client"]
@@ -239,20 +248,21 @@ def test_jeden_prepinac_mereni_v_geneticke_zprave(laborator):
                                 role=Role.ADMIN)
     client = Client()
     client.force_login(admin)
-    page = client.get(reverse("genetics_home")).content.decode()
-    assert "Měření v genetické zprávě" in page and "hodnoty měření</span>" in page
+    page = client.get(reverse("genetics_testing"))
+    assert "Měření ve zprávě pro lékaře" in page.content.decode()
+    assert page.context["measurement_mode"]["mode"] == "hodnoty"
     resp = client.post(url, {"rezim": "dostupnost"})
-    assert resp.status_code == 302 and resp.url.endswith("#mereni-ve-zprave")
+    assert resp.status_code == 302 and resp.url == reverse("genetics_testing")
     assert not Domain.objects.filter(show_measurements=True).exists()
     assert AuditLog.objects.get(object_type="Domain").detail["rezim"] == "dostupnost"
-    page = client.get(reverse("genetics_home")).content.decode()
-    assert "jen dostupnost</span>" in page
+    page = client.get(reverse("genetics_testing")).content.decode()
+    assert 'value="dostupnost" checked' in page
     content = genetics_report.compose(L["sample"], L["response"], audience=Audience.ATHLETE)
     assert content["mereni_rezim"] == "dostupnost"
     # po oblastech (administrace) se ukáže, kde hodnoty jsou
     Domain.objects.filter(code="vykon").update(show_measurements=True)
-    page = client.get(reverse("genetics_home")).content.decode()
-    assert "po oblastech</span>" in page and "Hodnoty jen u oblastí: Výkon a trénink" in page
+    page = client.get(reverse("genetics_testing")).content.decode()
+    assert "hodnoty jen u Výkon a trénink" in page
     client.post(url, {"rezim": "hodnoty"})
     assert not Domain.objects.filter(show_measurements=False).exists()
     # laborant přepnout nesmí

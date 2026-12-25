@@ -1,11 +1,13 @@
 """
-Revize karty krok za krokem: jedna fronta úkolů, jeden úkol na obrazovce.
+Odborné poznámky ke kartě: jedna fronta úkolů, jeden úkol na obrazovce.
 
-Úkoly se skládají z dat karty, zvlášť se neukládají:
+Odborné poznámky ke kartě: běžná práce jde přes čtyři otázky u genu (gene_views.py), tady se
+prochází zbytek podkladů. Úkoly se skládají z dat karty, zvlášť se neukládají:
 - text se značkou k ověření ([OVĚŘIT …], [DOPLNIT …]) nebo s nepřípustným výrokem,
 - nerozhodnutý revizní záznam a rozhodnutý záznam bez odůvodnění,
 - chybějící text pro klienta (genotyp, vysvětlení biologické funkce).
 
+Blokují jen neověřené a chybějící texty pro klienta; revizní záznamy jsou poznámky.
 Úkol zmizí, když je vyřešený. Každé vyřešení textu se zapíše jako revizní
 záznam (původní znění, nové znění, důvod, kdo a kdy) – nic se při revizi
 neztratí bez záznamu. Úkoly připravuje metodik určený pro oblast (nebo garant či
@@ -35,6 +37,7 @@ from .models import (
     ReviewProposal,
     ScenarioText,
 )
+from .wording import sentences, strip_markers
 
 TEXT, REVISION, MISSING = "text", "revize", "chybi"
 
@@ -170,7 +173,8 @@ def tasks_for(card) -> list[Task]:
             problem = "rozhodnuto bez odůvodnění"
         else:
             continue
-        tasks.append(Task(key=f"revize:{revision.pk}", kind=REVISION, blocking=True,
+        # poznámka z podkladů: potvrzení karty nebrání (services.checklist)
+        tasks.append(Task(key=f"revize:{revision.pk}", kind=REVISION, blocking=False,
                           step=_step_for_part(revision.part), title=revision.part,
                           where="revizní záznam", problems=[problem], revision=revision,
                           current=_target_text(card, revision)))
@@ -219,43 +223,6 @@ def progress(card, tasks=None) -> dict:
 
 
 # --- úpravy textu ------------------------------------------------------------------
-
-SENTENCE = re.compile(r"(?<=[.!?…])\s+")
-# Po zkratce věta nekončí („např. konsenzus“, „Ma et al. 2013“).
-ABBREVIATIONS = {"např", "tj", "tzv", "resp", "č", "s", "obr", "min", "max", "cca", "aj", "mj",
-                 "př", "vs", "al", "tab", "str", "vyd", "roč", "sv"}
-
-
-def sentences(paragraph: str) -> list[str]:
-    """Věty odstavce; značky [OVĚŘIT …] zůstanou celé, i když obsahují tečku."""
-    markers = []
-
-    def hide(match):
-        markers.append(match.group(0))
-        return f"\x00{len(markers) - 1}\x00"
-
-    text = services.MARKER.sub(hide, paragraph or "")
-    out, start = [], 0
-    for match in SENTENCE.finditer(text):
-        word = re.search(r"(\w+)\.$", text[start:match.start()])
-        if word and word.group(1).lower() in ABBREVIATIONS:
-            continue
-        out.append(text[start:match.start()])
-        start = match.end()
-    out.append(text[start:])
-    return [re.sub(r"\x00(\d+)\x00", lambda m: markers[int(m.group(1))], s) for s in out]
-
-
-def strip_markers(text: str) -> str:
-    """„[S3, OVĚŘIT]“ → „[S3]“, „[OVĚŘIT …]“ pryč – štítky zdrojů zůstanou."""
-    def keep_labels(match):
-        labels = [p.strip() for p in match.group(0)[1:-1].split(",")
-                  if re.fullmatch(r"\s*S\d+\s*", p)]
-        return f"[{', '.join(labels)}]" if labels else ""
-
-    out = services.MARKER.sub(keep_labels, text or "")
-    return re.sub(r"[ \t]+([.,;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", out)).strip()
-
 
 def without_flagged(card, text: str, *, client: bool) -> str:
     """Text bez vět se značkou k ověření (a u textů pro klienta bez nepřípustných výroků)."""
@@ -375,7 +342,7 @@ def act(card, task: Task, action: str, *, user, text: str = "", note: str = "",
         source: str = "") -> str:
     """Provede akci úkolu a vrátí zprávu pro uživatele. Každé vyřešení má odůvodnění."""
     if not card.is_editable:
-        raise ActionError("Karta už není návrh ani v revizi – úkoly jdou jen číst.")
+        raise ActionError("Karta už není rozpracovaná – poznámky jdou jen číst.")
     note = (note or "").strip()[:5000]
     if task.kind == REVISION:
         return _act_revision(card, task, action, user=user, note=note)
@@ -522,7 +489,7 @@ def _save_text(obj, name: str, value: str) -> None:
 def undo_problem(card, revision) -> str:
     """Proč rozhodnutí nejde vrátit; prázdné = jde."""
     if not card.is_editable:
-        return "Karta už není návrh ani v revizi – změna jde jen v nové verzi."
+        return "Karta už není rozpracovaná – změna jde jen v nové verzi."
     if revision.is_undo_record or revision.reverted:
         return "Tohle rozhodnutí už je vrácené."
     if revision.decision == CardRevision.Decision.OPEN:
@@ -575,7 +542,7 @@ def undo(card, revision, *, user) -> tuple[str, str]:
         key = f"revize:{revision.pk}"
     CardRevision.objects.create(
         card=card, part=UNDO_PREFIX + revision.part, original=after, proposal=before,
-        reason="Vráceno v revizi krok za krokem.", decision=CardRevision.Decision.ACCEPTED,
+        reason="Vráceno v odborných poznámkách.", decision=CardRevision.Decision.ACCEPTED,
         decision_note=(f"Vráceno rozhodnutí „{label}“" + (f": {note}" if note else ".")
                        + (f" Zdroj {dropped} přidaný návrhem AI odebrán." if dropped else "")),
         decided_by=user, decided_at=timezone.now(), created_by=user)

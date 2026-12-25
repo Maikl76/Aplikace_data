@@ -63,15 +63,16 @@ def test_fronta_uloh_v_poradi_blokujici_prvni(karta):
     blocking = [t for t in tasks if t.blocking]
     assert [t.title for t in blocking] == [
         "Vysvětlení biologické funkce pro klienta", "Omezení interpretace",
-        "Text pro genotyp CC (RR)", "Text pro genotyp TT (XX)",
-        "Interpretace genotypu CT", "Frekvence genotypů"]
-    assert tasks[-1].title == "Řádek důkazů E01 – podklad a omezení" and not tasks[-1].blocking
+        "Text pro genotyp CC (RR)", "Text pro genotyp TT (XX)"]
+    # revizní záznamy a důkazy jsou poznámky – potvrzení karty nebrání
+    assert {t.title for t in tasks if not t.blocking} == {
+        "Interpretace genotypu CT", "Frekvence genotypů", "Řádek důkazů E01 – podklad a omezení"}
     assert keys.index("chybi:genotyp:TT") > keys.index(f"text:genotyp:{_text(card, 'CC').pk}:client_text")
     cc = review.find(tasks, f"text:genotyp:{_text(card, 'CC').pk}:client_text")
     assert cc.verifiable and cc.markers == ["[S1, OVĚŘIT velikost efektu]"]
     assert not review.find(tasks, "text:karta:biology_client").verifiable   # DOPLNIT
     progress = review.progress(card, tasks)
-    assert progress == {"blocking": 6, "optional": 1, "done": 0, "total": 7, "open": 7,
+    assert progress == {"blocking": 4, "optional": 3, "done": 0, "total": 7, "open": 7,
                         "percent": 0}
 
 
@@ -146,7 +147,7 @@ def test_obrazovky_revize_a_schvaleni_garantem(karta, org):
     assert researcher.get(reverse("genetics_review")).status_code == 403
 
     page = client.get(reverse("genetics_review")).content.decode()
-    assert "Revize a schválení karet" in page and "6 blokujících" in page
+    assert "Odborné poznámky ke kartám" in page and "4 blokujících" in page
     url = reverse("genetics_review_task", args=[card.pk])
     page = client.get(url)
     text = page.content.decode()
@@ -171,7 +172,7 @@ def test_obrazovky_revize_a_schvaleni_garantem(karta, org):
     # souhrn: blokující úkoly brání poslat garantovi
     summary = reverse("genetics_review_summary", args=[card.pk])
     text = client.get(summary).content.decode()
-    assert "Zbývá 5 blokujících úkolů" in text and "Jak to uvidí sportovec" in text
+    assert "Zbývají 3 blokující úkoly" in text and "Jak to uvidí sportovec" in text
     assert "Text pro genotyp CC (RR)" in text and "Ověřeno ve zdroji karty." in text
     client.post(summary, {"akce": "k_revizi"})
     card.refresh_from_db()
@@ -194,13 +195,15 @@ def test_obrazovky_revize_a_schvaleni_garantem(karta, org):
         last = client.post(url, data)
     assert last.url == summary                     # po posledním blokujícím úkolu souhrn
     text = client.get(summary).content.decode()
-    assert "Všechny blokující úkoly jsou vyřešené" in text and "Zbývá 1 úkolů k doplnění" in text
+    assert "Všechny blokující úkoly jsou vyřešené" in text and "Zbývají 3 poznámky k doplnění" in text
     client.post(summary, {"akce": "k_revizi"})
     card.refresh_from_db()
     assert card.status == "review"
 
     # garant: souhrn ke schválení; připravující schválit nesmí
-    assert "Souhrn ke schválení" in g_client.get(reverse("genetics_home")).content.decode()
+    from apps.assistant import todo
+
+    assert summary in [w["url"] for w in todo.waiting_for(garant)]
     assert client.post(summary, {"akce": "schvalit"}).status_code == 403
     text = g_client.get(summary).content.decode()
     assert "Schválit kartu" in text and "Vrátit k úpravě" in text
@@ -228,12 +231,11 @@ def test_prehled_a_odkazy_z_karty(karta, org):
     url = reverse("genetics_review_task", args=[card.pk])
     assert url in client.get(reverse("genetics_card", args=[card.pk])).content.decode()
     assert url in client.get(reverse("genetics_card_edit", args=[card.pk])).content.decode()
-    steps = client.get(reverse("genetics_home")).context["steps"]
-    assert steps[3]["url"] == reverse("genetics_review") and steps[3]["button"] == "Revize"
+    assert reverse("genetics_review") in client.get(reverse("genetics_more")).content.decode()
     Recommendation.objects.create(card=card, kind="training", basis="general",
                                   text="Dávka [DOPLNIT rozmezí].")
     page = client.get(reverse("genetics_review")).content.decode()
-    assert "7 blokujících" in page and "Pokračovat" in page
+    assert "5 blokujících" in page and "Pokračovat" in page
 
 
 def test_vyrazeni_vety_se_znackou_obsahujici_zkratku(karta):
@@ -250,6 +252,6 @@ def test_pokracovat_nabidne_kartu_s_blokujicimi_ukoly(karta, org):
     card = karta["card"]
     _, client = _editor(org)
     resume = client.get(reverse("genetics_review")).context["resume"]
-    assert resume["card"] == card and resume["progress"]["blocking"] == 6
+    assert resume["card"] == card and resume["progress"]["blocking"] == 4
     GeneCard.objects.filter(pk=card.pk).update(status=GeneCard.Status.REVIEW)
     assert client.get(reverse("genetics_review")).context["resume"] is None

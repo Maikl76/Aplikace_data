@@ -446,8 +446,8 @@ def test_formular_pravidla_s_genotypem_a_oknem(laborator):  # noqa: F811
     # garant (bez oprávnění k pravidlům) schvaluje na stránce v Genetice
     guarantor = Client()
     guarantor.force_login(L["guarantor"])
-    home = guarantor.get(reverse("genetics_home")).content.decode()
-    assert "Pravidla s genotypem" in home and "schvalujete vy" in home
+    more = guarantor.get(reverse("genetics_testing")).content.decode()
+    assert "Pravidla, která spojují gen s testem" in more and "Ke schválení" in more
     url = reverse("rule_genetics", args=[rule.pk])
     page = guarantor.get(url).content.decode()
     assert "Schválit za Výkon a trénink" in page and "prošly kontrolou" in page

@@ -2,73 +2,77 @@
 {% load ui %}
 {% block title %}Genetika – jak to funguje – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="max-w-3xl space-y-4">
   <div>
-    <a href="{% url 'genetics_home' %}" class="text-sm link">← Genetika</a>
     <h1 class="text-2xl font-semibold leading-tight">Jak genetika v aplikaci funguje</h1>
-    <p class="text-sm text-2 mt-1">Tři oddělené věci: <strong>obsah</strong> (co o genech smíme říkat), <strong>lidé</strong> (souhlas, vzorek, dotazník) a <strong>zpráva</strong>. Hlavní riziko genetiky ve sportu je říct víc, než víme – proto má každá věta ve zprávě dohledatelný původ a měření má vždy přednost před genem.</p>
+    <p class="text-sm text-2 mt-1">Dvě místa: v <a class="link" href="{% url 'genetics_genes' %}">Genech</a> garant potvrdí, co smí zpráva o genu říct, v Klientech laboratoř zapíše souhlas a výsledek a vydá zprávu. Zpráva nikdy neřekne nic, co garant nepotvrdil.</p>
   </div>
 
-  {% if kapitoly %}
-    <section class="card p-4">
-      <h2 class="card-title mb-1">Průvodce se snímky</h2>
-      <p class="text-sm text-2 mb-2">Krok za krokem na ukázkových (smyšlených) datech: co kde je, kdo co dělá a proč.</p>
-      <ul class="space-y-1.5">
-        {% for k in kapitoly %}<li class="text-sm"><a class="link font-medium" href="{% url 'genetics_guide_chapter' k.slug %}">{{ k.nazev }}</a> <span class="text-muted">– {{ k.kratce }} ({{ k.kroku }})</span>{% if k.video %} · <a class="link" href="{{ k.video }}" target="_blank" rel="noopener">video</a>{% endif %}</li>{% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-
-  <section class="card p-4">
-    <h2 class="card-title mb-2">1 · Obsah: genové karty</h2>
-    <p class="text-sm">Karta je oficiální stanovisko laboratoře k jedné variantě (např. ACTN3): co gen dělá, co znamená každý genotyp pro klienta, jaká doporučení z toho plynou a <em>proč</em>, co se říkat nesmí, odkud to víme.</p>
-    <p class="text-sm mt-2">Karta vzniká v aplikaci: <strong>Nová karta</strong> založí variantu a <strong>průvodce kartou</strong> vede osmi kroky (varianta → co gen dělá → texty pro genotypy → doporučení s důvody → kontext z dotazníku → co zpráva říkat nesmí → zdroje a důkazy → kontrola a schválení); u každého kroku je připomínka, co se v něm nesmí, a vedle polí původní znění z podkladů. Word s podklady je jen zkratka, která založí víc karet najednou (nahrává ho správce).</p>
-    <p class="text-sm mt-2">Karta má životní cyklus jako dokument: <span class="badge">původní znění</span> (z Wordu, jen ke čtení) → <span class="badge">návrh</span> → <span class="badge badge-warn">v revizi</span> → <span class="badge badge-good">schváleno</span>. Schválené znění už nikdo nepřepíše – další změna je nová verze. <strong>Do zprávy jde jen schválená karta</strong>; dokud není, je varianta ve zprávě „bez interpretace“.</p>
-    <p class="text-sm mt-2">Karty připravuje a upravuje <strong>správce, garant své oblasti a metodik, kterého správce pro oblast určil</strong> (Kolegové → Přístup); ostatní je jen čtou.</p>
-    <p class="text-sm mt-2">{% if may_manage_cards %}<a class="link" href="{% url 'genetics_review' %}">Revize a schválení</a>{% else %}Revize a schválení{% endif %} jde krok za krokem: určený metodik (nebo garant) prochází úkoly karty po jednom (značky k ověření, revizní záznamy, chybějící texty), každé rozhodnutí s odůvodněním; návrh AI ze zdrojů karty a PubMedu jen přijme, nebo upraví; rozmyšlené rozhodnutí vrátí jedním klikem (<em>Vrátit</em> hned po akci nebo v souhrnu karty). Garant pak kartu schválí ze souhrnu – co se změnilo a jak to uvidí sportovec.</p>
-    <p class="text-sm mt-2">Schvaluje <strong>garant oblasti</strong>, a jen když kartě nic nechybí – text pro každý genotyp, důvod u každého doporučení, žádný nepřípustný výrok. Kontrolní seznam je na stránce karty.</p>
+  <section class="card p-5" id="priprava">
+    <h2 class="card-title">Příprava, jednou na začátku</h2>
+    <ol class="ge-odrazky text-sm mt-2" style="list-style: decimal">
+      {% for s in steps %}<li><strong>{{ s.title }}</strong> <span class="badge {% if s.done %}badge-good{% else %}badge-warn{% endif %}">{% if s.done %}hotovo{% else %}čeká{% endif %}</span><br>{{ s.text }}</li>{% endfor %}
+    </ol>
   </section>
 
-  <section class="card p-4">
-    <h2 class="card-title mb-2">2 · Lidé: souhlas, vzorek, dotazník</h2>
-    <ul class="text-sm list-disc pl-5 space-y-1">
-      <li>Sportovec (jen dospělý) dá <strong>souhlas s genetickými daty</strong> – sám v portálu, nebo laboratoř zapíše podepsaný. Bez souhlasu nejde nic uložit; odvolání souhlasu genotypy smaže. Trenér genetiku nevidí nikdy.</li>
-      <li>Laboratoř na kartě sportovce → <em>Genetika</em> založí <strong>vzorek</strong> a opíše genotypy z výsledku. Diagnostik klikne <strong>Ověřit příslušnost</strong> – potvrzuji, že výsledek patří tomuto člověku.</li>
-      <li>Sportovec vyplní <strong>dotazník</strong> (cíl, trénink, zkušenost, kofein, laktóza…) – v portálu nebo s laborantem. „Nevím“ je plnohodnotná odpověď.</li>
+  <section class="card p-5" id="geny">
+    <h2 class="card-title">Geny: čtyři otázky</h2>
+    <p class="text-sm mt-1">U každého genu garant odpoví, <strong>co gen dělá, co znamená výsledek, co se z něj poznat nedá a co doporučit</strong>. Text je předem napsaný. Věty, které ještě nikdo neporovnal se zdrojem, jsou zvýrazněné a zdroj je hned pod nimi; garant je potvrdí, vynechá, nebo napíše po svém. Vedle je pořád vidět, co dostane klient.</p>
+    <ul class="ge-odrazky text-sm mt-2">
+      <li>Odpověď garanta platí hned. Kolega, který garantem není, odpověď navrhne a garant ji jedním tlačítkem potvrdí nebo nechá původní.</li>
+      <li>Do zprávy se gen dostane, až je potvrzené, co znamená výsledek. Otázku bez odpovědi zpráva vynechá.</li>
+      <li>Změna platí pro nové zprávy. Vydaná zpráva se nikdy nemění a aplikace si pamatuje, kdo a kdy co potvrdil.</li>
+      <li>Gen, který nechcete používat, vypnete v jeho odborných podrobnostech.</li>
     </ul>
   </section>
 
-  <section class="card p-4">
-    <h2 class="card-title mb-2">3 · Zpráva</h2>
-    <p class="text-sm">Na kartě sportovce → Genetika → <em>Sestavit koncept</em> (pro sportovce, nebo pro lékaře). Aplikace ji složí sama a nic nevymýšlí: cíl klienta → genotypy → oblasti, každá ve třech krocích: <strong>co víme</strong> (laboratorní nález, odpověď v dotazníku, měření) → <strong>co z toho lze vyvodit</strong> (text <strong>doslova ze schválené karty</strong>) → <strong>další krok</strong> → doporučení s důvody (rozpor karet = „k odbornému posouzení“) → co změřit podle cíle klienta → omezení a zdroje. Měření z testování ukáže zpráva podle přepínače na stránce Genetika: v první verzi jen to, co je k dispozici, jinak i hodnoty – nikdy jako potvrzení genu. Souhrn nahoře je jediné místo pro jazykový model – a i ten se kontroluje. Diagnostik zprávu zkontroluje a vydá; sportovec ji vidí v portálu.</p>
+  <section class="card p-5" id="klienti">
+    <h2 class="card-title">Klienti: tři kroky</h2>
+    <ol class="ge-odrazky text-sm mt-2" style="list-style: decimal">
+      <li><strong>Souhlas.</strong> Laboratoř zapíše podepsaný papír, nebo ho klient potvrdí sám v portálu. Genetika je jen pro dospělé. Když souhlas odvolá, výsledky se smažou.</li>
+      <li><strong>Výsledek z laboratoře.</strong> U každého genu se klikne na to, co je na papíře, a zaškrtne se, že výsledek patří klientovi. Oprava se uloží jako nový opis.</li>
+      <li><strong>Zpráva.</strong> Jediná otázka: jaký má klient teď hlavní cíl. Podle ní zpráva navrhne, co má smysl doměřit. Vedle je hned celá ukázka; jedním tlačítkem se zpráva vydá.</li>
+    </ol>
   </section>
 
-  <section class="card p-4">
-    <h2 class="card-title mb-2">Přenos do jiné instance</h2>
-    <p class="text-sm">Genetiku stačí připravit na jednom místě (třeba ve zkušebním provozu) a do laboratoře nebo na server ji přenést balíčkem: <em>Nastavení → Přenos nastavení → Jen genetika a články</em>, v cílové instanci <em>Nahrát balíček</em>. Přenesou se oblasti s ukazateli, karty se všemi verzemi, revizí a zdroji napojenými na články, interakce i knihovna článků; kdo kartu schválil a kdo rozhodl, přijde jako jméno. Účty se nepřenáší – <strong>garanty oblastí přiřaďte znovu</strong>. Genetika se zrcadlí: co se ve zdroji smazalo nebo přejmenovalo, náhled ukáže jako smazané.</p>
+  <section class="card p-5" id="zprava">
+    <h2 class="card-title">Kdo dostane co</h2>
+    <ul class="ge-odrazky text-sm mt-2">
+      <li><strong>Klient</strong> krátkou zprávu, nejvýš tři strany: u každého genu co výsledek znamená, co se z něj poznat nedá a co s tím. Bez zdrojů a odborných výrazů navíc.</li>
+      <li><strong>Lékař</strong> podrobnou zprávu s odbornými texty, důkazy a očíslovanými zdroji. Připravuje se jen na přání klienta a s jeho souhlasem s předáním.</li>
+      <li><strong>Trenér</strong> genetiku nevidí nikdy.</li>
+    </ul>
+    <p class="text-sm mt-2">Genetické skóre aplikace nepočítá, sport podle genů nedoporučuje a měření genotyp nepotvrzuje ani nevyvrací.</p>
   </section>
 
-  <section class="card p-4">
-    <h2 class="card-title mb-2">Kdo co dělá</h2>
-    <table class="table text-sm">
+  <section class="card p-5" id="kdo">
+    <h2 class="card-title">Kdo co dělá</h2>
+    <table class="table text-sm mt-1">
       <thead><tr><th>Kdo</th><th>Co</th><th>Kde</th></tr></thead>
       <tbody>
-        <tr><td>Správce</td><td>nastaví oblasti a garanty, panel a laboratoř, nahraje karty z Wordu; určí, kdo karty upravuje</td><td>Genetika → kroky 1 a 3; Kolegové → Přístup</td></tr>
-        <tr><td>Metodik určený pro oblast</td><td>založí, upraví a zreviduje karty své oblasti a pošle je garantovi</td><td>Genetika → Nová karta, karta → Upravit (průvodce kartou, 8 kroků), Revize a schválení</td></tr>
-        <tr><td>Garant oblasti</td><td>schválí karty své oblasti, smí je i upravovat</td><td>Genetika → Revize a schválení → souhrn karty / Schválit</td></tr>
-        <tr><td>Laborant / diagnostik</td><td>souhlas, vzorek, ověření, dotazník, zpráva; genové karty jen čte</td><td>karta sportovce → Genetika</td></tr>
-        <tr><td>Sportovec</td><td>souhlas, dotazník, čte vydanou zprávu</td><td>portál → Souhlasy a sdílení</td></tr>
-        <tr><td>Účet s genetikou a exporty</td><td>anonymizovaný export, frekvence</td><td>Genetika → Výzkum</td></tr>
+        <tr><td>Správce</td><td>určí garanta, kdo smí texty navrhovat a kdo vidí klienty</td><td>Další nastavení → Kdo za co odpovídá; Kolegové → Přístup</td></tr>
+        <tr><td>Garant</td><td>potvrdí texty genů a zápis laboratoře</td><td>Geny</td></tr>
+        <tr><td>Určený metodik</td><td>texty navrhne</td><td>Geny</td></tr>
+        <tr><td>Laborant s přístupem ke genetice</td><td>souhlas, výsledek, zpráva</td><td>Klienti</td></tr>
+        <tr><td>Klient</td><td>souhlas, hlavní cíl, případně celý dotazník; čte zprávu</td><td>portál → Souhlasy a sdílení</td></tr>
       </tbody>
     </table>
   </section>
 
-  <section class="card p-4">
-    <h2 class="card-title mb-2">Stav nastavení</h2>
-    <ol class="text-sm space-y-1">
-      {% for s in steps %}<li class="flex items-center gap-2">{% if s.done %}<span class="badge badge-good">hotovo</span>{% else %}<span class="badge badge-warn">čeká</span>{% endif %}<span>{{ s.n }}. {{ s.title }} – {{ s.text }}</span></li>{% endfor %}
-    </ol>
-    <a href="{% url 'genetics_home' %}" class="btn btn-sm mt-3">Zpět na kroky</a>
+  <section class="card p-5" id="odborne">
+    <h2 class="card-title">Odborné podrobnosti</h2>
+    <p class="text-sm mt-1">Každý gen má celou odbornou kartu: text pro lékaře, zdroje, důkazy, zakázané věty a historii změn. Pro zprávu klientovi ji vyplňovat nemusíte. Otevřete ji z genu odkazem <em>Odborné podrobnosti</em>; upravuje se jako nová verze, kterou garant potvrdí najednou.</p>
+    <p class="text-sm mt-2">Geny stačí připravit na jednom počítači a do ostatních je přenést balíčkem <em>Jen genetika a články</em> (Nastavení → Přenos nastavení). Klienti ani jejich výsledky se nepřenášejí.</p>
   </section>
+
+  {% if kapitoly %}
+  <section class="card p-5" id="kapitoly">
+    <h2 class="card-title">Totéž se snímky</h2>
+    <ul class="pr-seznam mt-1">
+      {% for k in kapitoly %}<li><div class="min-w-0 pr-radek-text"><a class="link font-medium" href="{% url 'genetics_guide_chapter' k.slug %}">{{ k.nazev }}</a><p class="text-sm text-2">{{ k.kratce }} ({{ k.kroku }})</p></div>{% if k.video %}<a class="link text-sm" href="{{ k.video }}" target="_blank" rel="noopener">video</a>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

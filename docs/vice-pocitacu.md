@@ -138,8 +138,8 @@ a články tam přeneste
 **balíčkem** podle *Přenosu nastavení mezi instancemi* výše – na
 PythonAnywhere *Stáhnout balíček*, na počítači (po `spustit.bat`, který
 stáhne novou verzi) *Nahrát balíček*. Sportovci a měření zůstanou. Účty se
-balíčkem nepřenáší: garanty oblastí tam přiřaďte jednou ručně (*Genetika →
-Oblasti a garanti*), kdo kartu schválil a kdo rozhodl, přijde jako jméno.
+balíčkem nepřenáší: garanta genů tam určete jednou ručně (*Genetika → Další
+nastavení → Kdo za co odpovídá*), kdo text potvrdil a kdo rozhodl, přijde jako jméno.
 Stažený `ftvs-kopie-….zip` na takovém počítači smažte – obsahuje šifrovací
 klíče webu.
 Co jste mezitím změnili jen v lokální verzi, kopie přepíše – nastavení proto

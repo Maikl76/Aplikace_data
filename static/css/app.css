@@ -1097,3 +1097,53 @@ details > summary.btn::-webkit-details-marker { display: none; }
 }
 .dalsi-mrizka { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1000px) { .dalsi-mrizka { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Genetika: čtyři otázky u genu (docs/genetika.md) */
+.ge-pozor { border-left: 4px solid var(--warn); }
+.ge-zneni { padding: .7rem 0; border-top: 1px solid var(--border); }
+.ge-zneni:first-of-type { border-top: 0; padding-top: .25rem; }
+.ge-vysledek { font-size: .82rem; color: var(--text-2); margin-bottom: .2rem; }
+.ge-vysledek strong { color: var(--text); font-size: .95rem; }
+.ge-text { font-size: .95rem; line-height: 1.55; }
+.ge-zneni mark, .card p mark { background: var(--warn-soft); color: inherit; border-radius: 4px; padding: .05rem .2rem;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ge-zneni mark sup { font-size: .68rem; color: var(--text-2); margin-left: .15rem; }
+.ge-zneni mark.ge-pryc, .ge-chybi { text-decoration: line-through; opacity: .6; }
+.ge-volby { display: flex; flex-wrap: wrap; gap: .15rem 1.25rem; margin-top: .4rem; font-size: .88rem; color: var(--accent-strong); }
+.ge-volby label { display: inline-flex; align-items: center; gap: .4rem; cursor: pointer; min-height: 2rem; }
+.ge-volby input { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.ge-zdroje { margin-top: .75rem; padding: .7rem .9rem; border-radius: 10px; background: var(--surface-2); }
+.ge-zdroj { font-size: .85rem; line-height: 1.5; margin-top: .45rem; overflow-wrap: anywhere; }
+.ge-odrazky { margin: 0; padding-left: 1.1rem; list-style: disc; }
+.ge-odrazky li + li { margin-top: .3rem; }
+/* volba mezi několika krátkými možnostmi (zápis laboratoře, výsledek klienta) */
+.ge-zapis { border: 0; border-top: 1px solid var(--border); padding: .85rem 0 .7rem; margin: 0; min-width: 0; }
+.ge-zapis legend { float: left; width: 100%; padding: 0; margin-bottom: .45rem; }
+.ge-zapis legend + * { clear: both; }
+.ge-moznosti { display: flex; flex-wrap: wrap; gap: .45rem; }
+.ge-moznost { position: relative; cursor: pointer; }
+.ge-moznost input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.ge-moznost span { display: flex; align-items: center; justify-content: center; min-width: 3.6rem; min-height: 2.4rem;
+  padding: .3rem .85rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: .92rem; }
+.ge-moznost input:hover + span { border-color: var(--accent); }
+.ge-moznost input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.ge-moznost input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ge-moznost input:disabled { cursor: default; }
+.ge-moznost input:disabled + span { opacity: .75; }
+.ge-moznost.je-ticha span { border-style: dashed; color: var(--text-2); }
+.ge-vlastni { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: .6rem; }
+.ge-vlastni .input { display: inline-block; width: 6rem; margin-left: .3rem; }
+/* genetická zpráva pro klienta na obrazovce (ukázka ve třetím kroku a stránka zprávy) */
+.gz .gz-uvod { margin: .6rem 0 0; font-size: .92rem; color: var(--text-2); }
+.gz .gz-gen, .gz .gz-cast { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); font-size: .93rem; line-height: 1.5; }
+.gz .gz-tema { font-size: 1.1rem; font-weight: 650; line-height: 1.3; }
+.gz .gz-tema span { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
+.gz .gz-gen p, .gz .gz-cast p { margin-top: .4rem; }
+.gz .gz-dela, .gz .gz-mez { color: var(--text-2); }
+.gz .gz-znamena { padding: .5rem .7rem; border-radius: 8px; background: var(--accent-soft); }
+.gz .gz-stitek { font-weight: 600; }
+.gz ul { margin: .25rem 0 0; padding-left: 1.1rem; list-style: disc; }
+.gz li + li { margin-top: .25rem; }
+.gz .gz-prazdne { margin-top: .75rem; padding: .5rem .7rem; border: 1px dashed var(--border-strong); border-radius: 8px; color: var(--text-2); font-size: .93rem; }
+@media (min-width: 900px) { aside > .gz { max-height: calc(100vh - 7rem); overflow-y: auto; } }
+.ge-tlacitko-odkaz { background: none; border: 0; padding: .35rem 0; cursor: pointer; }

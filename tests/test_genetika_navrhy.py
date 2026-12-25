@@ -74,12 +74,12 @@ def test_navrh_cyp1a2_se_nacte_a_pruvodce_ho_vede(org):
     assert list(v2.sources.values_list("label", flat=True)) == [f"S{i}" for i in range(1, 9)]
     assert v2.revisions.filter(decision="open").count() == 6
 
-    # průvodce: kroky 1–7 hotové, schválení blokují jen značky k ověření a nerozhodnuté revize
+    # průvodce: kroky 1–7 hotové, potvrzení celé karty zastaví jen značky k ověření
     assert [s["done"] for s in card_steps(v2)] == [True] * 7 + [False]
     check = services.checklist(v2)
-    assert len(check.blocking) == 5
-    assert all("značku k ověření" in i.text for i in check.blocking[:4])
-    assert check.blocking[4].text.startswith("Nerozhodnuté revizní záznamy (6)")
+    assert len(check.blocking) == 4
+    assert all("značku k ověření" in i.text for i in check.blocking)
+    assert any(w.text.startswith("Nerozhodnuté revizní záznamy (6)") for w in check.warnings)
     assert any("E03 má značku" in w.text for w in check.warnings)
 
     # podruhé se nic nepřepíše
@@ -93,7 +93,7 @@ def test_navrh_cyp1a2_se_nacte_a_pruvodce_ho_vede(org):
     assert "Váš genetický profil odpovídá rychlejšímu metabolismu kofeinu" in text  # v1
     assert "Byl zjištěn genotyp AA varianty CYP1A2" in text  # návrh
     text = client.get(reverse("genetics_card_step", args=[v2.pk, "kontrola"])).content.decode()
-    assert "Důkaz E03 – Guest 2018" in text and "Blokuje schválení" in text
+    assert "Důkaz E03 – Guest 2018" in text and "Bez toho kartu nejde potvrdit" in text
 
 
 def test_navrh_z_vlastniho_souboru_nese_test_a_otazku(org, tmp_path):
@@ -158,8 +158,8 @@ def test_vsechny_navrhy_v_repozitari_se_nactou_a_jsou_po_sedmy_krok_hotove(org):
         steps = card_steps(card)
         assert [s["done"] for s in steps[:7]] == [True] * 7, (variant.label, [s["text"] for s in steps])
         check = services.checklist(card)
-        assert all("značku k ověření" in i.text or i.text.startswith("Nerozhodnuté revizní")
-                   for i in check.blocking), (variant.label, check.blocking)
+        assert all("značku k ověření" in i.text for i in check.blocking), (
+            variant.label, check.blocking)
         assert card.revisions.filter(decision="open").exists() and card.change_summary
         assert card.limitations and card.forbidden_statements.count() >= 5
         assert all(r.basis for r in card.recommendations.all()) and card.sources.exists()
@@ -175,10 +175,9 @@ def test_vsechny_navrhy_v_repozitari_se_nactou_a_jsou_po_sedmy_krok_hotove(org):
     lct = GeneVariant.objects.get(rsid="rs4988235").cards.get(version=2)
     assert sorted(lct.scenarios.values_list("question__code", flat=True)) == [
         "mleko_obtize", "mleko_obtize", "whey_obtize", "whey_obtize"]
-    # ACTN3: revidované texty v0.2 a důkazy zůstávají, blokují jen nerozhodnuté revize
+    # ACTN3: revidované texty v0.2 a důkazy zůstávají, nic nebrání potvrzení
     actn3 = GeneVariant.objects.get(rsid="rs1815739").cards.get(version=2)
-    assert [i.text[:28] for i in services.checklist(actn3).blocking] == [
-        "Nerozhodnuté revizní záznamy"] and actn3.evidence.count() == 5
+    assert services.checklist(actn3).ok and actn3.evidence.count() == 5
     assert actn3.genotype_texts.get(genotype="TT").client_text.startswith("Byl zjištěn genotyp TT (XX)")
 
 
@@ -367,3 +366,54 @@ def test_formular_kombinace_z_podkladu_nic_neztrati(org):
     client.post(url, form)
     inter.refresh_from_db()
     assert inter.areas == ["Výkon a trénink"]
+
+
+def test_geny_v_repozitari_maji_tema_pro_klienta_a_jdou_potvrdit(org):
+    """Deset genů z repozitáře: srozumitelné téma, tři vypnuté a texty, které garant jen potvrdí."""
+    from apps.genetics import answers, gene_setup, sources, wording
+    from tests.test_genetika import _user
+
+    call_command("seed_catalog", verbosity=0)
+    _load()
+    garant, _ = _user(org, "methodologist", "garant")
+    garant.guaranteed_domains.set(type(GeneVariant.objects.first().domain).objects.all())
+    genes = answers.genes(garant)
+    assert {g.variant.topic for g in genes if g.variant.is_active} == {
+        "Kofein", "Síla a výbušnost", "Vytrvalost", "Reakce na trénink", "Šlachy a vazy",
+        "Regenerace", "Mléko a laktóza"}
+    assert {g.variant.topic for g in genes if not g.variant.is_active} == {
+        "Chuť k jídlu a hmotnost", "Metabolismus cukrů", "Přenos laktátu"}
+    # podle čeho jsou písmena, rozhoduje jen u genů A/T a C/G; SLC16A1 píšou články podle genu
+    from apps.genetics import notation
+
+    assert {g.variant.gene: g.variant.opposite_strand for g in genes
+            if notation.is_ambiguous(g.variant)} == {"IL6": False, "FTO": False, "SLC16A1": True}
+    assert all(g.variant.strand_note for g in genes if notation.is_ambiguous(g.variant))
+    for gene in genes:
+        card = gene.card
+        for key in answers.KEYS:
+            start = gene_setup.base(card, key)
+            post = _confirm(start)
+            gene_setup.save(gene.variant, garant, key, post)
+        variant = GeneVariant.objects.get(pk=gene.variant.pk)
+        card = answers.live(variant)
+        assert answers.valid(card) == set(answers.KEYS), variant
+        texts = [wording.client(t) for key in answers.KEYS for t in answers.raw_texts(card, key)]
+        assert all(texts), variant
+        for text in texts:
+            assert not any(mark in text for mark in ("[", "OVĚŘIT", "DOPLNIT", "  ", " .")), text
+            assert not text.startswith("Byl zjištěn genotyp " + variant.genotypes[0] + " varianty") \
+                or "spojený" in text, text
+        # každá citace vede na článek nebo do databáze (až na neúplný útržek z podkladů)
+        for source in card.sources.select_related("article"):
+            assert sources.link(source, variant)[0] or source.citation.startswith("elders in"), source
+
+
+def _confirm(start: dict):
+    from django.http import QueryDict
+
+    post = QueryDict(mutable=True)
+    if "doporuceni" in start:
+        post.setlist("doporuceni", [str(n) for n, r in enumerate(start["doporuceni"])
+                                    if r["pouzit"]])
+    return post

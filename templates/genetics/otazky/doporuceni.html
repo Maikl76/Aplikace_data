@@ -1,0 +1,20 @@
+{# Co doporučit: jedno i víc, plus vlastní. #}
+{% for i in items %}
+<div class="vyber" x-data="{ uprav: {{ i.edit|yesno:'true,false' }}, ano: {{ i.checked|yesno:'true,false' }} }" data-doporuceni="{{ i.name }}">
+  <input type="checkbox" name="doporuceni" value="{{ i.name }}" id="dop-{{ i.name }}" x-model="ano" {% if i.checked %}checked{% endif %}{% if i.missing %} :disabled="!uprav"{% endif %}>
+  <div class="min-w-0 flex-1">
+    <label for="dop-{{ i.name }}" x-show="!uprav" class="ge-text cursor-pointer">{{ i.text }}{% if i.check and not i.missing %} <span class="text-xs" style="color: var(--warn)">(bez uvedeného zdroje)</span>{% endif %}</label>
+    <label class="block" x-show="uprav" x-cloak><span class="sr-only">Znění doporučení {{ forloop.counter }}</span>
+      <textarea name="text_{{ i.name }}" rows="3" maxlength="2000" class="input">{{ i.text }}</textarea></label>
+    {% if i.missing %}<p class="text-xs mt-1" style="color: var(--warn)">Chybí údaj: {{ i.missing }}. Použít ho půjde, až ho doplníte.</p>{% endif %}
+    {% if i.note %}<p class="text-xs text-muted mt-1">{{ i.note }}</p>{% endif %}
+    <div class="ge-volby"><label><input type="checkbox" name="uprav_{{ i.name }}" value="1" x-model="uprav"{% if i.missing %} @change="if (uprav) ano = true; else ano = false"{% endif %} {% if i.edit %}checked{% endif %}> {% if i.missing %}doplnit{% else %}napsat po svém{% endif %}</label></div>
+  </div>
+</div>
+{% endfor %}
+<div class="vyber" x-data="{ ano: {{ own_checked|yesno:'true,false' }} }" data-doporuceni="vlastni">
+  <input type="checkbox" name="doporuceni" value="vlastni" id="dop-vlastni" x-model="ano" {% if own_checked %}checked{% endif %}>
+  <div class="min-w-0 flex-1"><label for="dop-vlastni" class="cursor-pointer"><strong>Napíšu vlastní doporučení</strong></label>
+    <label class="block mt-2" x-show="ano" x-cloak><span class="sr-only">Vlastní doporučení</span>
+      <textarea name="vlastni" rows="2" maxlength="500" class="input" placeholder="např. Kofein zkuste nejdřív v lehkém tréninku.">{{ own }}</textarea></label></div>
+</div>

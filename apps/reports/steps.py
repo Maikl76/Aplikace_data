@@ -7,6 +7,8 @@ from .models import Audience, Report
 
 def report_steps(report, *, has_consent: bool, number_problems=(), text_problems=(),
                  recommendations: int = 0, summary_state: str = "") -> list[dict]:
+    from apps.genetics.report import is_brief
+
     released = report.status in (Report.Status.RELEASED, Report.Status.SUPERSEDED,
                                  Report.Status.WITHDRAWN)
     withdrawn = report.is_withdrawn
@@ -15,7 +17,12 @@ def report_steps(report, *, has_consent: bool, number_problems=(), text_problems
     deliveries = list(report.deliveries.all())
     clinician = report.audience == Audience.CLINICIAN
 
-    if writing:
+    # krátká genetická zpráva pro klienta: texty garantů, žádný souhrn k psaní
+    brief = report.is_genetic and is_brief(report)
+
+    if brief:
+        summary_text = "Texty zprávy jsou od garantů genů; souhrn se nepíše."
+    elif writing:
         summary_text = "Model píše souhrn; stránku můžete zavřít, doplní se sám."
     elif report.llm_model and report.llm_model != "šablona":
         summary_text = (f"Napsal model {report.llm_model}"
@@ -45,12 +52,13 @@ def report_steps(report, *, has_consent: bool, number_problems=(), text_problems
                                     f", souhrn za období {report.period_text}."
                                     if report.is_period else ", z genetického vzorku."),
              url="#koncept"),
-        step(2, "Souhrn", bool(report.summary) and not writing, summary_text,
-             url="#souhrn", button="Zkontrolovat" if editable and not writing else ""),
+        step(2, "Obsah" if brief else "Souhrn", brief or (bool(report.summary) and not writing),
+             summary_text, url="#obsah-zpravy" if brief else "#souhrn",
+             button="Zkontrolovat" if editable and not writing else ""),
         step(3, "Doporučení", not report.note_pending_review and not writing,
              ("Návrh od modelu čeká na vaši kontrolu – projděte, opravte a uložte."
               if report.note_pending_review else
-              f"{recommendations} z pravidel"
+              ("Od garantů genů" if report.is_genetic else f"{recommendations} z pravidel")
               + (", komentář diagnostika doplněn." if report.custom_note
                  else "; vlastní doporučení napište do komentáře.")),
              url="#doporuceni", button="Projít" if editable and not writing else ""),

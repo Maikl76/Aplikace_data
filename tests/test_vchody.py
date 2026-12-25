@@ -326,7 +326,9 @@ SETTINGS_PAGES = ["/nastaveni/", "/sporty/", "/sporty/testy/", "/sporty/produkty
                   "/nastaveni/pravidla/", "/nastaveni/naroky/", "/nastaveni/hodnoceni/",
                   "/nastaveni/popisy/", "/nastaveni/odpovednosti/",
                   "/nastaveni/sablony-zprav/", "/nastaveni/import/", "/clanky/",
-                  "/clanky/poznatky/", "/clanky/novy/", "/genetika/", "/genetika/revize/",
+                  "/clanky/poznatky/", "/clanky/novy/", "/genetika/geny/", "/genetika/revize/",
+                  "/genetika/dalsi/", "/genetika/dalsi/testy/", "/genetika/dalsi/zakazane-vety/",
+                  "/genetika/laborator/", "/genetika/karta/nova/",
                   "/genetika/interakce/", "/genetika/navod/", "/o-aplikaci/", "/ucet/",
                   "/nastaveni/pravidla/nove/", "/nastaveni/normy/nova/", "/sporty/testy/novy/"]
 
@@ -363,7 +365,7 @@ def test_vnejsi_vchod_ma_vlastni_menu_a_pruh(lab, settings):
         html = client.get("/nastaveni/").content.decode()
         assert "data-vnejsi-vchod" in html and "Vnější vchod" in html
         menu = html.split("<nav", 1)[1].split("</nav>", 1)[0]
-        for label in ("Nastavení", "Metodika testování", "Genové karty", "Články", "O aplikaci"):
+        for label in ("Nastavení", "Metodika testování", "Geny", "Články", "O aplikaci"):
             assert label in menu, label
         for label in ("Sportovci", "Týmové testování", "Zprávy", "Kolegové", "Import", "Objednávky"):
             assert label not in menu, label

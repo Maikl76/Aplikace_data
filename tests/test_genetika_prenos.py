@@ -24,7 +24,7 @@ from apps.catalog import transfer
 from apps.catalog.models import MetricDef, Questionnaire, SettingsTransfer, TestFamily
 from apps.core.models import Organization, Role, User
 from apps.evidence.models import Article
-from apps.genetics import services
+from apps.genetics import answers, notation, services
 from apps.genetics.models import (
     CardEvidence,
     CardRevision,
@@ -40,6 +40,8 @@ from apps.genetics.models import (
 )
 from apps.genetics.seed import DOMAIN_METRICS, seed_domains, seed_genetics
 from tests.test_genetika import _card, _user, _variant
+from tests.test_genetika_geny import _post as _answer
+from tests.test_genetika_geny import lab  # noqa: F401  (gen s návrhem karty)
 
 GENETICS_LABELS = {"oblasti", "genové varianty", "panely variant", "varianty v panelu",
                    "genové karty", "interakce variant", "nepřípustné výroky", "články",
@@ -158,7 +160,7 @@ def test_genetika_projde_cela_i_s_clanky_ukazateli_a_jmeny(org):
 
     _, client = _user(org, Role.ADMIN, "spravce")
     html = client.get(reverse("genetics_card", args=[v1.pk])).content.decode()
-    assert "schválil Karel Vzorový" in html and "Jana Příkladová" in html
+    assert "potvrzeno: Karel Vzorový" in html and "Jana Příkladová" in html
     html = client.get(reverse("genetics_review_summary", args=[v1.pk])).content.decode()
     assert "Karel Vzorový" in html
 
@@ -335,3 +337,85 @@ def test_vychozi_ukazatele_oblasti_se_doplni_jen_jednou(org):
     migration.mark_seeded(django_apps, None)
     hmotnost.refresh_from_db()
     assert hmotnost.metrics_seeded
+
+
+# --- čtyři otázky, vypnuté geny a zápis laboratoře ----------------------------------------
+
+def test_odpovedi_garanta_i_navrhy_se_prenesou(lab):  # noqa: F811
+    """Přenese se, na co garant odpověděl, kdo to byl, vynechaná doporučení i návrh kolegy."""
+    _answer(lab, answers.DOES)
+    _answer(lab, answers.MEANS, uprav_CT="1", text_CT="Nesete obě kopie.")
+    _answer(lab, answers.ADVICE, doporuceni=["0"])
+    _answer(lab, answers.LIMITS, lab["e_client"], uprav_odpoved="1", text_odpoved="Návrh kolegy.")
+    package = _package()
+    _druha_instance()
+    transfer.import_catalog(package)
+
+    card = GeneCard.objects.get(status=GeneCard.Status.APPROVED)
+    assert answers.valid(card) == {answers.DOES, answers.MEANS, answers.ADVICE}
+    assert card.answers[answers.MEANS]["kdo"] == card.approver_label != ""
+    assert [r.is_active for r in card.recommendations.order_by("order")] == [True, False]
+    proposal = answers.proposal(card, answers.LIMITS)
+    assert proposal["obsah"] == {"text": "Návrh kolegy."} and proposal["kdo"]
+    # opakované načtení nic nemění
+    again = transfer.import_catalog(package)
+    assert not any(row["nove"] or row["zmenene"] or row["smazane"]
+                   for label, row in again.items() if label in GENETICS_LABELS)
+
+
+def test_balicek_z_doby_pred_ctyrmi_otazkami(org):
+    """Starší balíček: schválená karta platí celá, návrh nemá odpovědi, téma je pro klienta."""
+    gene = _variant(org, subtitle="Síla a výbušnost")
+    services.approve(_card(gene, status=GeneCard.Status.REVIEW, limitations="Sílu určit nejde."),
+                     by=_guarantor(org, gene))
+    fto = _variant(org, gene="FTO", rsid="rs9939609", genotypes=["TT", "AT", "AA"],
+                   genotype_aliases={}, domain="hmotnost", is_active=False,
+                   subtitle="Chuť k jídlu a hmotnost")
+    _card(fto)
+    package = _package()
+    for card in package["genetika"]["karty"]:
+        card.pop("answers")
+        for row in card["doporuceni"]:
+            row.pop("is_active")
+    for variant in package["genetika"]["varianty"]:
+        variant.update(is_active=True, subtitle={
+            "ACTN3": "Naše vlastní téma", "FTO": "Hmotnost a stravovací kontext"}[variant["gene"]])
+    transfer.import_catalog(package)
+
+    gene.refresh_from_db()
+    fto.refresh_from_db()
+    assert answers.valid(answers.live(gene)) == set(answers.KEYS)
+    assert answers.valid(answers.live(fto)) == set()
+    assert not fto.is_active                    # vypnutý gen starší balíček nezapne
+    # dřívější odborný podtitul se přeloží, vlastní název zůstane
+    assert (gene.topic, fto.topic) == ("Naše vlastní téma", "Chuť k jídlu a hmotnost")
+
+
+def test_potvrzeny_zapis_laboratore_balicek_neprepise(org):
+    """Laboratoř tady může psát jinak než tam, odkud balíček je."""
+    gene = _variant(org)
+    panel = GenePanel.objects.create(organization=org, code="p", name="Panel")
+    item = PanelItem.objects.create(panel=panel, variant=gene, genotype_map={"RR": "CC"})
+    package = _package()                       # tam zápis ještě nikdo nepotvrdil
+    admin, _ = _user(org, Role.ADMIN, "spravce")
+    form = next(f for f in notation.forms(gene) if f.key == "opacne")
+    notation.confirm(item, form, by=admin)
+    item.refresh_from_db()
+    here = (item.genotype_map, item.confirmed_at, item.confirmed_by)
+    assert here[0] and here[2] == admin
+    transfer.import_catalog(package)
+    item.refresh_from_db()
+    assert (item.genotype_map, item.confirmed_at, item.confirmed_by) == here
+    # potvrzený zápis se přenese i s datem a jménem, účet ne
+    package = _package()
+    _druha_instance()
+    transfer.import_catalog(package)
+    item = PanelItem.objects.get()
+    assert item.confirmed_at == here[1] and item.confirmed_by is None
+    assert item.confirmed_by_name and notation.unconfirmed(item.panel) == []
+
+
+def _guarantor(org, variant):
+    user, _ = _user(org, Role.METHODOLOGIST, "garant")
+    variant.domain.guarantors.add(user)
+    return user

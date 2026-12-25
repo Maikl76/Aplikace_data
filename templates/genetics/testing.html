@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Genetika a výsledky testů – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" %}
+<h1 class="text-2xl font-semibold">Genetika a výsledky testů</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Klient má výkonnost ve zprávě z testování, genetická zpráva mu jen řekne, co má pro jeho cíl smysl doměřit. Tady se nastavuje, co uvidí lékař, a která pravidla spojují gen s výsledkem testu.</p>
+
+<section class="card p-5 max-w-3xl" id="mereni-ve-zprave">
+  <h2 class="card-title">Měření ve zprávě pro lékaře</h2>
+  <p class="text-sm text-2 mt-1">{% if measurement_mode.mode == "smisene" %}Teď je to po oblastech: hodnoty jen u {{ measurement_mode.with_values|join:", " }}. Volba níže nastaví všechny stejně.{% else %}Platí pro nové zprávy, vydané se nemění.{% endif %}</p>
+  <form method="post" action="{% url 'genetics_measurement_mode' %}">{% csrf_token %}
+    <label class="vyber"><input type="radio" name="rezim" value="hodnoty" {% if measurement_mode.mode == "hodnoty" %}checked{% endif %} {% if not is_admin %}disabled{% endif %}><span><strong>Hodnoty měření vedle genu</strong> <span class="block text-sm text-2">Test, datum, kvalita a srovnání s referenčním souborem.</span></span></label>
+    <label class="vyber"><input type="radio" name="rezim" value="dostupnost" {% if measurement_mode.mode == "dostupnost" %}checked{% endif %} {% if not is_admin %}disabled{% endif %}><span><strong>Jen že výsledek existuje</strong> <span class="block text-sm text-2">Název testu a datum, bez hodnot.</span></span></label>
+    {% if is_admin %}<div class="vys-akce"><button class="btn btn-primary">Uložit</button></div>{% else %}<p class="text-sm text-muted mt-3">Nastavuje správce.</p>{% endif %}
+  </form>
+</section>
+
+<section class="card p-5 mt-4 max-w-3xl" id="pravidla-s-genotypem">
+  <h2 class="card-title">Pravidla, která spojují gen s testem</h2>
+  <p class="text-sm text-2 mt-1">Zpráva z testování pak u výsledku zmíní i gen. Začne platit, až ho schválí garant každé dotčené oblasti; uvidí ho jen sportovec nebo lékař se souhlasem.</p>
+  <ul class="pr-seznam mt-1">
+    {% for r in genetic_rules %}
+      <li><div class="min-w-0 pr-radek-text">{% if r.may_open %}<a class="link font-medium" href="{% url 'rule_genetics' r.pk %}">{{ r.name }}</a>{% else %}<span class="font-medium">{{ r.name }}</span>{% endif %}
+        <p class="text-xs text-muted">{{ r.status_label }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% endif %}{% if r.pending and not r.mine %} · čeká: {{ r.pending|join:", " }}{% endif %}</p></div>
+        {% if r.mine %}<a class="btn btn-sm btn-primary" href="{% url 'rule_genetics' r.pk %}#schvaleni">Ke schválení</a>{% elif not r.pending %}<span class="badge badge-good">schváleno garanty</span>{% endif %}</li>
+    {% empty %}<li class="text-sm text-muted">Zatím žádné. Pravidlo se zakládá v <a class="link" href="{% url 'rules_settings' %}">Metodice testování</a>.</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

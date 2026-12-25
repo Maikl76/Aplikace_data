@@ -58,7 +58,7 @@
   <ul class="text-sm mt-2 space-y-1">
     {% for d in genetics.domains %}
       <li>{% if d.approval %}{% icon "check" "w-4 h-4 inline" %}{% else %}<span class="text-muted">○</span>{% endif %} <strong>{{ d.domain.name }}</strong> –
-        {% if d.approval %}schválil(a) {{ d.approval.jmeno }} {{ d.approval.kdy|slice:":10" }}{% else %}čeká; garant: {{ d.guarantors|join:", "|default:"nikdo není nastaven (Genetika → Oblasti a garanti)" }}{% endif %}</li>
+        {% if d.approval %}schválil(a) {{ d.approval.jmeno }} {{ d.approval.kdy|slice:":10" }}{% else %}čeká; garant: {{ d.guarantors|join:", "|default:"nikdo není nastaven (Genetika → Další nastavení → Kdo za co odpovídá)" }}{% endif %}</li>
     {% empty %}
       <li style="color: var(--bad)">Varianta z podmínky v genetickém panelu není – pravidlo se nepoužije.</li>
     {% endfor %}

@@ -129,7 +129,7 @@ identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 | `apps/rules` | pravidla jako data + nálezy |
 | `apps/reports` | generování a předávání zpráv |
 | `apps/external` | šev pro AKESO (jen omezení zátěže, žádné nálezy) |
-| `apps/genetics` | genové karty s revizí a schválením garantem, panel variant, souhlas 18+, šifrované genotypy – `docs/genetika.md` |
+| `apps/genetics` | klienti ve třech krocích, geny ve čtyřech otázkách potvrzených garantem, souhlas 18+, šifrované genotypy – `docs/genetika.md` |
 | `apps/assistant` | asistentka: co teď, ukázat kde, průvodci, dotazy k aplikaci z nápovědy a hlas – `docs/asistentka.md` |
 
 Technologie: Django 5 + PostgreSQL (lokálně SQLite) + HTMX + Plotly,
@@ -398,7 +398,7 @@ příkaz). Jinak funguje všechno stejně jako v laboratoři, aby si kolegové
 mohli vyzkoušet celý postup včetně nahrávání souborů. Co jim nesedí, napíšou
 tlačítkem *Připomínka* (dole v menu i u každého postupu); správce připomínky
 vyřizuje v menu *Připomínky*. Postupy vedou kroky: *Přehled* dnem, *Stav
-pracoviště* nastavením, *Genetika* kartami i sportovcem (viz
+pracoviště* nastavením, *Genetika* geny i klientem (viz
 [docs/pruvodci.md](docs/pruvodci.md)); kroky napříč aplikací, průvodce přes
 stránky a odpovědi z nápovědy nabízí *Asistentka* vpravo dole
 ([docs/asistentka.md](docs/asistentka.md)):

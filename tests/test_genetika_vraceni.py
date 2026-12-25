@@ -116,7 +116,7 @@ def test_vratit_jde_jen_dokud_se_text_nezmenil_a_karta_neni_schvalena(karta, org
     GeneCard.objects.filter(pk=card.pk).update(limitations=rec.proposal,
                                                status=GeneCard.Status.APPROVED)
     card.refresh_from_db()
-    assert "není návrh ani v revizi" in review.undo_problem(card, rec)
+    assert "není rozpracovaná" in review.undo_problem(card, rec)
     assert f'name="zaznam" value="{rec.pk}"' not in client.get(summary_url).content.decode()
 
     # Kdo revizi nedělá, nevrací (trenéra aplikace pošle do jeho části, výzkumníkovi odmítne).

@@ -156,10 +156,14 @@ def test_sekce_podle_pristupu(lab):
     org, flora = lab["org"], lab["FTVS-0001"]
     laborant = _user(org, Role.LAB, "laborant")
     client = _client(laborant)
-    # genetika: karty ano, data sportovce jen s přístupem
-    assert client.get("/genetika/").status_code == 200
+    # genetika: texty genů ano, klienti jen s přístupem
+    assert client.get("/genetika/").url == reverse("genetics_genes")
+    assert client.get(reverse("genetics_genes")).status_code == 200
+    assert client.get(reverse("genetics_clients")).status_code == 403
     assert client.get(reverse("genetics_subject", args=[flora.pk])).status_code == 403
     access.grant(laborant, genetics=True)
+    assert client.get("/genetika/").url == reverse("genetics_clients")
+    assert client.get(reverse("genetics_clients")).status_code == 200
     assert client.get(reverse("genetics_subject", args=[flora.pk])).status_code == 200
     # nastavení: číst ano, měnit ne
     assert client.get(reverse("norms_settings")).status_code == 200
@@ -217,7 +221,7 @@ def test_editor_pristupu_a_krok_ve_stavu_pracoviste(lab):
     # tabulka po oblastech: sportovci a měření, zprávy, genetika, objednávky, nastavení
     cells = re.findall(r"<td>(.*?)</td>", row, re.S)
     assert "<td>měření, sportovci, vyšetření</td>" in row and "<td>koncepty</td>" in row
-    assert '<span class="text-muted">jen čte karty</span>' in cells
+    assert '<span class="text-muted">jen čte texty genů</span>' in cells
     assert "<td>objednávky</td>" in row and '<span class="text-muted">jen čte</span>' in cells
 
     url = reverse("colleague_access", args=[laborant.pk])

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Geny – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="geny" %}
+<h1 class="text-2xl font-semibold">Geny</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Co smí zpráva o každém genu říct. U každého se odpovídá na čtyři otázky; text je připravený, stačí ho potvrdit nebo upravit.</p>
+
+{% if nobody %}
+<section class="card px-5 py-4 mb-4 ge-pozor" data-chybi-garant>
+  <h2 class="card-title">Za geny zatím nikdo neodpovídá</h2>
+  <p class="text-sm mt-1">Zpráva řekne jen to, co potvrdí garant. {% if is_admin %}Vyberte, kdo jím bude – stačí jedna osoba pro všechny geny.{% else %}Garanta určí správce.{% endif %}</p>
+  {% if is_admin %}<a class="btn btn-primary mt-3" href="{% url 'genetics_setup_guarantors' %}">Určit garanta</a>{% endif %}
+</section>
+{% endif %}
+
+<section class="card px-5 py-1 mb-4" id="zapis-laboratore">
+  <ul class="pr-seznam">
+    <li>
+      <div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'genetics_lab' %}">Jak laboratoř píše výsledky</a>
+        <p class="text-xs text-muted">potvrzuje se jednou podle vzorového výsledku; bez toho nejde výsledek opsat</p></div>
+      <span class="badge {% if lab_ready %}badge-good{% else %}badge-warn{% endif %}" data-stav-zapisu>{% if lab_ready %}potvrzeno{% elif unconfirmed|length < genes|length and unconfirmed %}zbývá {{ unconfirmed|length }}{% else %}zatím nepotvrzeno{% endif %}</span>
+      <a class="btn btn-sm" href="{% url 'genetics_lab' %}">{% if lab_ready or not may_confirm_lab %}Zobrazit{% else %}Potvrdit{% endif %}</a>
+    </li>
+  </ul>
+</section>
+
+<section class="card px-5 py-1" id="geny">
+  <ul class="pr-seznam">
+    {% for g in genes %}
+    <li id="gen-{{ g.variant.pk }}" data-gen="{{ g.variant.gene }}">
+      <div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{{ g.open_url }}">{{ g.variant.topic }}</a>
+        <p class="text-xs text-muted">{{ g.variant.gene }}{% if g.guarantors %} · odpovídá {{ g.guarantors|join:", " }}{% elif not nobody %} · <span style="color: var(--warn)">nikdo neodpovídá</span>{% endif %}</p></div>
+      <span class="badge {% if g.waiting %}badge-warn{% elif g.ready %}badge-good{% elif g.done %}badge-warn{% endif %}" data-stav>{% if g.waiting %}{% if g.mine %}návrh čeká na vás{% else %}návrh čeká na garanta{% endif %}{% elif g.ready %}hotovo{% elif g.done %}zpráva umí {{ g.done }} {{ g.total|ze }} vět{% else %}zatím nic{% endif %}</span>
+      <a class="btn btn-sm{% if g == first %} btn-primary{% endif %}" href="{{ g.open_url }}" aria-label="{% if not g.may_edit or not g.next %}Otevřít{% elif g.done %}Pokračovat{% else %}Začít{% endif %}: {{ g.variant.topic }}">{% if not g.may_edit or not g.next %}Otevřít{% elif g.done %}Pokračovat{% else %}Začít{% endif %}</a>
+    </li>
+    {% empty %}
+    <li class="text-sm text-muted">Zatím žádný gen. {% if may_new %}První založíte v <a class="link" href="{% url 'genetics_more' %}#rozsireni">Další nastavení</a>.{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if off %}
+<h2 class="card-title mt-6">Nepoužívá se</h2>
+<p class="text-sm text-muted mt-1 max-w-2xl">Ve zprávě tyto geny nejsou, dokud je garant nezapne. Texty i zapsané výsledky zůstávají.</p>
+<section class="card px-5 py-1 mt-2" id="vypnute-geny">
+  <ul class="pr-seznam">
+    {% for g in off %}
+    <li data-vypnuty="{{ g.variant.gene }}">
+      <div class="min-w-0 pr-radek-text"><a class="link" href="{% url 'genetics_gene' g.variant.pk %}">{{ g.variant.topic }}</a> <span class="text-xs text-muted">{{ g.variant.gene }}</span></div>
+      {% if g.mine or is_admin %}<form method="post" action="{% url 'genetics_gene_switch' g.variant.pk %}">{% csrf_token %}<button name="akce" value="zapnout" class="btn btn-sm">Zapnout</button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

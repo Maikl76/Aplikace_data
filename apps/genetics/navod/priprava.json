@@ -1,0 +1,45 @@
+{
+  "slug": "priprava",
+  "poradi": 1,
+  "nazev": "Příprava, jednou na začátku",
+  "kratce": "Kdo za geny odpovídá a jak laboratoř píše výsledky.",
+  "uvod": "Než vydáte první zprávu, stačí tři věci: určit, kdo za geny odpovídá, potvrdit, jak laboratoř píše výsledky, a připravit aspoň jeden gen. Dělá se to jednou.",
+  "role": {
+    "spravce": "Správce",
+    "garant": "Garant"
+  },
+  "kroky": [
+    {
+      "id": "garant",
+      "nazev": "Určete, kdo za geny odpovídá",
+      "jako": "spravce",
+      "url": "/genetika/nastaveni/garanti/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Garant potvrzuje, co smí zpráva o genu říct. Stačí jedna osoba pro všechny geny. Další nastavení → Kdo za co odpovídá."
+      ],
+      "znacky": [
+        {"prvek": "#jeden-garant select", "popis": "Vyberte kolegu."},
+        {"tlacitko": "Bude odpovídat za všechny", "popis": "Hotovo. Odpovědi garanta platí hned, ostatní mohou text jen navrhnout."},
+        {"prvek": "#po-oblastech summary", "popis": "Jen když má mít každá oblast jiného garanta."}
+      ]
+    },
+    {
+      "id": "laborator",
+      "nazev": "Potvrďte, jak laboratoř píše výsledky",
+      "jako": "garant",
+      "url": "/genetika/laborator/",
+      "vyrez": [{"prvek": "h1"}],
+      "text": [
+        "Vezměte si jeden výsledek z laboratoře a u každého genu vyberte, jak je na něm napsaný. U výsledků klientů se pak už jen kliká na to, co je na papíře.",
+        "U genů s písmeny C/G a A/T vypadá výsledek stejně, i když ho laboratoř čte z opačné strany DNA. Aplikace to sama nepozná a klient by dostal opačný text, proto se laboratoře jednou zeptejte."
+      ],
+      "znacky": [
+        {"prvek": "[data-otazka-laboratore]", "popis": "Věta, kterou stačí laboratoři poslat e-mailem."},
+        {"prvek": "[data-zapis] .ge-moznosti", "popis": "Klikněte na to, co je na výsledku. „Zatím nevím“ můžete doplnit později."},
+        {"prvek": "label:has(input[name=porovnano])", "popis": "Potvrzení, že jste zápis porovnali se skutečným výsledkem."},
+        {"tlacitko": "Potvrdit zápis", "popis": "Uloží se i to, kdo a kdy zápis potvrdil."}
+      ]
+    }
+  ]
+}

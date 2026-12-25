@@ -15,6 +15,10 @@ v balíčku nejsou (ve zdrojové instanci smazané nebo přejmenované), se
 smažou – náhled je ukáže jako „smazané“. Interakce varianty, o které balíček
 nic neví, zůstane.
 
+S kartou se přenese i to, na které ze čtyř otázek garant odpověděl (``GeneCard.answers``),
+a u položky panelu potvrzený zápis laboratoře. Zápis potvrzený tady nepřepíše balíček, ve kterém
+potvrzený není – jinak by po načtení nešly opisovat výsledky.
+
 Účty se nepřenáší: garanty oblastí přiřadí správce znovu. Kdo kartu schválil
 a kdo rozhodl revizní záznam, přijde jako jméno; s účtem se spáruje, jen
 když tu je účet se stejným přihlašovacím i celým jménem. Soubor v repozitáři
@@ -27,6 +31,7 @@ import json
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
+from django.utils.dateparse import parse_datetime
 
 from apps.catalog.transfer import _article_key, _set_related
 
@@ -47,12 +52,14 @@ from .models import (
     ScenarioText,
     person_label,
 )
+from .topics import OPPOSITE_STRAND, WITHOUT_BACKGROUND, renamed
 
 SKIP = {"id", "created_at", "updated_at", "organization"}
 # Klíč úkolu revize obsahuje čísla řádků – platí jen v instanci, kde vznikl, nepřenáší se.
 # Starší balíček nová pole revizního záznamu nemá – při porovnání platí výchozí hodnoty.
 REVISION_LOCAL = ("decided_by_name", "task_key")
 REVISION_DEFAULTS = {"text_before": None, "reverted": False}
+RECOMMENDATION_DEFAULTS = {"is_active": True}
 CHILDREN = ("texty", "doporuceni", "dukazy", "zdroje", "nepripustne", "scenare", "revize")
 ARTICLE_KEYS = ("doi", "pmid", "title", "year")
 
@@ -192,6 +199,7 @@ def import_genetics(data: dict, imp) -> None:
     """``imp`` je _Importer z katalogu (org(), upsert(), changed_relations(), deleted())."""
     people = _People()
     covered = _covered_orgs(data, imp)
+    older = not any("answers" in card for card in data.get("karty", []))
 
     domains = set()
     for item in data.get("oblasti", []):
@@ -210,8 +218,14 @@ def import_genetics(data: dict, imp) -> None:
         domain = Domain.objects.filter(code=item["oblast"]).order_by("organization_id").first()
         if domain is None:
             raise ValueError(f"Oblast „{item['oblast']}“ pro variantu {item['rsid']} v souboru chybí.")
+        values = {**_fields(item, "rsid", "oblast"), "domain": domain}
+        values.setdefault("opposite_strand", item["rsid"] in OPPOSITE_STRAND)
+        if older:                    # balíček z doby před čtyřmi otázkami: jen odborné podtituly
+            values["subtitle"] = renamed(item["rsid"], values.get("subtitle", ""))
+            if item["rsid"] in WITHOUT_BACKGROUND:
+                values.pop("is_active", None)
         imp.upsert("genové varianty", GeneVariant, {"organization": org, "rsid": item["rsid"]},
-                   {**_fields(item, "rsid", "oblast"), "domain": domain})
+                   values)
 
     for item in data.get("panely", []):
         org = imp.org(item["organizace"])
@@ -219,15 +233,18 @@ def import_genetics(data: dict, imp) -> None:
                            {"organization": org, "code": item["code"], "version": item["version"]},
                            _fields(item, "code", "version", "polozky"))
         for row in item.get("polozky", []):
-            imp.upsert("varianty v panelu", PanelItem,
-                       {"panel": panel, "variant": _variant(row["varianta"])},
-                       _fields(row, "varianta"))
+            variant = _variant(row["varianta"])
+            imp.upsert("varianty v panelu", PanelItem, {"panel": panel, "variant": variant},
+                       _panel_item(row, PanelItem.objects.filter(panel=panel,
+                                                                 variant=variant).first()))
 
     cards = {}
     for item in data.get("karty", []):
         org = imp.org(item["organizace"])
         variant = _variant(item["varianta"])
-        values = {**_fields(item, "varianta", "version", "nahrazuje", "schvalil",
+        # karta bez záznamu odpovědí: schválená platí celá, návrh nemá odpovězeno nic
+        values = {"answers": None,
+                  **_fields(item, "varianta", "version", "nahrazuje", "schvalil",
                             "approved_by_name", *CHILDREN),
                   "organization": org}
         if "schvalil" in item:     # starší balíčky jméno nemají – pak se schvalovatel nemění
@@ -290,6 +307,20 @@ def import_genetics(data: dict, imp) -> None:
         for domain in stale:
             domain.delete()
             imp.deleted("oblasti")
+
+
+def _panel_item(row: dict, current) -> dict:
+    """Položka panelu ze souboru; zápis laboratoře potvrzený tady nepřepíše nepotvrzený."""
+    values = _fields(row, "varianta")
+    if not row.get("confirmed_at"):
+        if current is not None and current.confirmed_at:
+            for name in ("genotype_map", "confirmed_at", "confirmed_by_name"):
+                values.pop(name, None)
+        return values
+    confirmed = parse_datetime(str(row["confirmed_at"]))
+    if current is None or current.confirmed_at != confirmed:
+        values["confirmed_by"] = None          # účet se nepřenáší, zůstane jméno
+    return {**values, "confirmed_at": confirmed}
 
 
 def _covered_orgs(data: dict, imp) -> Q:
@@ -370,7 +401,8 @@ def _wanted_children(item: dict, people) -> dict:
 
     return _norm({
         "texty": item.get("texty", []),
-        "doporuceni": [{**row, "protokol": _code(_protocol(row.get("protokol")))}
+        "doporuceni": [{**RECOMMENDATION_DEFAULTS, **row,
+                        "protokol": _code(_protocol(row.get("protokol")))}
                        for row in item.get("doporuceni", [])],
         "dukazy": [linked(row) for row in item.get("dukazy", [])],
         "zdroje": [linked(row) for row in item.get("zdroje", [])],

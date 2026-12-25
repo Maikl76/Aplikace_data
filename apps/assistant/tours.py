@@ -30,7 +30,6 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 
 from apps.core import access
@@ -41,10 +40,8 @@ SESSION = r"^/mereni/\d+/$"
 RUN = r"^/mereni/provedeni/\d+/$"
 REPORT = r"^/zpravy/\d+/$"
 RULE = r"^/nastaveni/pravidla/\d+/$"
-CARD = r"^/genetika/karta/\d+/upravit/$"
-CARD_STEP = r"^/genetika/karta/\d+/upravit/[a-z0-9-]+/$"
-TASK = r"^/genetika/revize/karta/\d+/$"
-SUMMARY = r"^/genetika/revize/karta/\d+/souhrn/$"
+GENE = r"^/genetika/geny/\d+/$"
+CLIENT = r"^/genetika/sportovec/\d+/$"
 BATCH = r"^/import/\d+/$"
 SUBJECT = r"^/sportovci/\d+/$"
 PRODUCT = r"^/sporty/produkty/[-\w]+/$"
@@ -53,8 +50,7 @@ FINDINGS = r"^/clanky/\d+/nalezy/$"
 
 # druh záznamu, pod kterým si prohlížeč řekne o příklad (adresu posledního záznamu)
 KINDS = {SESSION: "den", RUN: "provedeni", REPORT: "zprava", RULE: "pravidlo",
-         CARD: "karta", CARD_STEP: "krok-karty", TASK: "revize", SUMMARY: "souhrn",
-         BATCH: "davka", SUBJECT: "sportovec", PRODUCT: "produkt", RESULT: "vysledek",
+         GENE: "gen", CLIENT: "klient", BATCH: "davka", SUBJECT: "sportovec", PRODUCT: "produkt", RESULT: "vysledek",
          FINDINGS: "clanek"}
 
 
@@ -290,31 +286,39 @@ TOURS = (
              Step("Vyzkoušejte a zapněte", "Tady pravidlo zapnete, až si budete jistí prahem. "
                   "Vyzkoušet na datech předem ukáže, kde sedí a proč jinde ne.", RULE, "#stav"),
          )),
-    Tour("karta", "Genová karta a schválení", _cards,
-         "Od založení karty varianty přes kroky karty po revizi a schválení garantem.",
+    Tour("gen", "Připravit gen", _cards,
+         "Čtyři otázky, ze kterých se skládá genetická zpráva. Text je předem napsaný.",
          (
-             Step("Nová karta", "Klikněte na Nová karta.", "genetics_home",
-                  'main a[href$="/karta/nova/"]', CLICK),
-             Step("Varianta", "Vyplňte gen, rsID, genotypy a oblast. Oblast určuje garanta, "
-                  "který kartu schvaluje.", "genetics_card_new", "main form input[name=gene]",
-                  FILL),
-             Step("Založte kartu", "Klikněte na Založit kartu a pokračovat.",
-                  "genetics_card_new", "main form button.btn-primary", CLICK),
-             Step("První krok karty", "Tohle je první z osmi kroků karty – jeden formulář. "
-                  "Vyplníte ho a tlačítko dole vede na další krok.", CARD_STEP, "main form"),
-             Step("Přehled kroků", "Klikněte sem – uvidíte všech osm kroků karty najednou.",
-                  CARD_STEP, 'main a[href$="/upravit/"]', CLICK),
-             Step("Kroky karty", "Co gen dělá, texty pro genotypy, doporučení, kontext, co "
-                  "zpráva říkat nesmí, zdroje. Každý krok říká, co chybí.", CARD, "#pruvodce"),
-             Step("Revize", "Klikněte na Revize krok za krokem – kartu projdete úkol po úkolu.",
-                  CARD, 'main a[href*="/genetika/revize/karta/"]', CLICK),
-             Step("Úkol revize", "Jeden úkol na obrazovce: ponechat, upravit, nebo vyřadit – "
-                  "vždy s odůvodněním.", TASK, "main section.card"),
-             Step("Souhrn karty", "Klikněte na Souhrn karty.", TASK,
-                  'main a[href$="/souhrn/"]', CLICK),
-             Step("Schválení", "Ze souhrnu se karta posílá garantovi oblasti a garant ji "
-                  "schvaluje. Do zprávy smí jen schválená karta.", SUMMARY,
-                  "main button[name=akce]"),
+             Step("Otevřete gen", "Klikněte na tlačítko u genu. Otevře se přesně tam, kde se "
+                  "má pokračovat.", "genetics_genes",
+                  "#geny a.btn-primary || #geny a.btn", CLICK),
+             Step("Čtyři otázky", "Co gen dělá, co znamená výsledek, co se z něj poznat nedá "
+                  "a co doporučit. Hotová otázka je zelená a na každou jde kliknout.", GENE,
+                  "main .vys-kroky"),
+             Step("Ukázka zprávy", "Takhle to uvidí klient. Ukázka se mění hned, jak píšete, "
+                  "a nic neukládá.", GENE, "#ukazka"),
+             Step("Přečtěte text", "Zvýrazněnou větu ještě nikdo neporovnal se zdrojem; ten je "
+                  "hned pod ní i s odkazem. Můžete ji vynechat nebo text napsat po svém.", GENE,
+                  "main form || main .vys-seznam"),
+             Step("Použít a dál", "Odpověď garanta platí hned a otevře se další otázka. Kdo "
+                  "garantem není, odpověď tímhle tlačítkem navrhne.", GENE,
+                  "main .vys-akce .btn-primary || main .vys-seznam a", CLICK),
+         )),
+    Tour("klient", "Genetika klienta", lambda u: access.can(u, "genetics"),
+         "Od souhlasu přes výsledek z laboratoře k vydané zprávě.",
+         (
+             Step("Klienti", "Tady je, kdo má genetické vyšetření a co je u něj na řadě. "
+                  "Klikněte na tlačítko u klienta; když je seznam prázdný, přidejte ho dole.",
+                  "genetics_clients", "#klienti a.btn-primary || #klienti a.btn || #pridat",
+                  CLICK),
+             Step("Tři kroky", "Souhlas, výsledek z laboratoře a zpráva. Hotový krok je zelený "
+                  "a jde se k němu vrátit.", CLIENT, "main .vys-kroky"),
+             Step("Co je na řadě", "Stránka ukazuje vždy jen jeden krok: zapsat souhlas, "
+                  "naklikat výsledek z papíru, nebo vybrat hlavní cíl a vydat zprávu.", CLIENT,
+                  "main [data-krok-stranka]"),
+             Step("Jedno hlavní tlačítko", "Tímhle krok dokončíte a otevře se další. Po vydání "
+                  "vidí klient zprávu ve svém portálu.", CLIENT,
+                  "main .vys-akce .btn-primary", CLICK),
          )),
     Tour("import", "Import z přístroje", lambda u: access.can(u, "measure"),
          "Export z přístroje (VALD, DEXA…) do testovacích dnů bez ručního přepisování.",
@@ -411,23 +415,24 @@ def _rule(user):
     return Rule.objects.filter(organization=user.organization).order_by("-pk").first()
 
 
-def _card(user, statuses):
-    """Poslední karta v daném stavu, kterou účet smí upravovat (správce, garant, metodik)."""
-    from apps.genetics import services
-    from apps.genetics.models import GeneCard
+def _gene_page(user) -> str:
+    """Gen, který je na řadě (první nehotový, který účet upravuje), rovnou na otázce."""
+    from apps.genetics import answers
 
-    shared = Q(organization__isnull=True) | Q(organization=user.organization)
-    for card in (GeneCard.objects.filter(shared, status__in=statuses)
-                 .select_related("variant", "variant__domain").order_by("-pk")[:20]):
-        if services.may_edit_card(user, card):
-            return card
-    return None
+    genes = [g for g in answers.genes(user) if g.variant.is_active and g.may_edit and g.card]
+    gene = next((g for g in genes if g.next), None) or next(iter(genes), None)
+    return answers.url(gene.variant, gene.next or answers.DOES) if gene is not None else ""
 
 
-def _draft(user):
-    from apps.genetics.models import GeneCard
+def _client_page(user) -> str:
+    """Klient genetiky, který je na řadě; v prázdném seznamu žádný."""
+    from apps.core import entrance
+    from apps.genetics import clients, services
 
-    return _card(user, GeneCard.EDITABLE)
+    if entrance.is_outer() or not services.may_view_genotypes(user):
+        return ""
+    client = next(iter(clients.clients(user)), None)
+    return client.url if client is not None else ""
 
 
 def _batch(user):
@@ -485,10 +490,8 @@ EXAMPLES = {
     "provedeni": lambda u: _url("run_entry", _run(u)),
     "zprava": lambda u: _url("report_detail", _report(u)),
     "pravidlo": lambda u: _url("rule_edit", _rule(u)),
-    "karta": lambda u: _url("genetics_card_edit", _draft(u)),
-    "krok-karty": lambda u: _url("genetics_card_step", _draft(u), "gen"),
-    "revize": lambda u: _url("genetics_review_task", _draft(u)),
-    "souhrn": lambda u: _url("genetics_review_summary", _draft(u)),
+    "gen": _gene_page,
+    "klient": _client_page,
     "davka": lambda u: _url("import_detail", _batch(u)),
     "sportovec": lambda u: _url("subject_detail", _subject(u)),
     "produkt": _product_page,

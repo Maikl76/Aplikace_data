@@ -80,6 +80,7 @@
     {% elif report.is_editable %}
     <form method="post" id="upravy" class="space-y-4" data-jednou="Ukládám…">
       {% csrf_token %}
+      {% if content.strucne %}<input type="hidden" name="summary" value="{{ report.summary }}">{% else %}
       <section class="card p-4" id="souhrn">
         <div class="flex flex-wrap items-baseline gap-2 mb-2">
           <h2 class="card-title">Souhrn</h2>
@@ -134,6 +135,7 @@
           </details>
         {% endif %}
       </section>
+      {% endif %}
       {% if conclusion_form %}
       <section class="card p-4" id="zaver-sport">
         <div class="flex flex-wrap items-baseline gap-2 mb-1">
@@ -189,7 +191,7 @@
       </section>
       {% endif %}
     </form>
-    {% else %}
+    {% elif not content.strucne %}
     <section class="card p-4" id="souhrn">
       <h2 class="card-title mb-2">Souhrn</h2>
       <div class="text-sm whitespace-pre-line">{{ report.summary }}</div>
@@ -311,8 +313,8 @@
     {% if report.is_editable and not report.is_writing %}
       <section class="card p-4" id="doporuceni" {% if report.note_pending_review %}style="border-color: var(--warn)"{% endif %}>
         <label class="block">
-          <span class="card-title">Komentář a doporučení diagnostika</span>
-          <span class="block text-xs text-muted">ve zprávě v části Doporučení</span>
+          <span class="card-title">{% if content.strucne %}Slovo z laboratoře (nepovinné){% else %}Komentář a doporučení diagnostika{% endif %}</span>
+          <span class="block text-xs text-muted">{% if content.strucne %}ve zprávě na konci, jen když něco napíšete{% else %}ve zprávě v části Doporučení{% endif %}</span>
         </label>
         {% if report.note_pending_review %}
           <div class="mt-2 px-3 py-2 rounded-lg text-sm" style="background: var(--warn-soft); color: var(--warn)">
@@ -321,7 +323,7 @@
             Dokud to neuděláte, zprávu nelze vydat.
           </div>
         {% endif %}
-        <textarea name="custom_note" form="upravy" rows="10"
+        <textarea name="custom_note" form="upravy" rows="{% if content.strucne %}4{% else %}10{% endif %}"
                   class="input mt-2 text-sm leading-relaxed"
                   >{{ report.custom_note }}</textarea>
         {% if may_show_name %}
@@ -347,7 +349,7 @@
           {% endif %}
         </div>
         {% if report.is_genetic %}
-          <p class="text-xs text-muted mt-2">Komentář jde do části Doporučení. Nesmí obsahovat nepřípustné výroky (karty je vyjmenovávají); zpráva se jinak nevydá.</p>
+          <p class="text-xs text-muted mt-2">{% if not content.strucne %}Komentář jde do části Doporučení. {% endif %}Nesmí obsahovat výroky, které zpráva o genech říkat nesmí; jinak se nevydá.</p>
         {% elif llm_enabled %}
           <p class="text-xs text-muted mt-2">
             Návrh se připojí na konec komentáře. Vychází z výsledků, nálezů a pravidel;
@@ -355,7 +357,7 @@
           </p>
         {% endif %}
       </section>
-    {% elif report.custom_note %}
+    {% elif report.custom_note and not content.strucne %}
       <section class="card p-4">
         <h2 class="card-title mb-2">Komentář diagnostika</h2>
         <div class="text-sm whitespace-pre-line">{{ report.custom_note }}</div>
@@ -673,7 +675,7 @@
       {% endif %}
       {% if report.summary_edited %}<div>Souhrn upraven diagnostikem.</div>{% endif %}
       {% if report.note_ai_model %}<div>Návrh doporučení: {{ report.note_ai_model }}{% if report.note_pending_review %} (čeká na kontrolu){% else %} (zkontrolováno){% endif %}</div>{% endif %}
-      <div>{% if report.is_genetic %}Verze karet{% else %}Sada pravidel{% endif %}: {{ report.rules_version|default:"—" }}</div>
+      <div style="overflow-wrap: anywhere">{% if report.is_genetic %}Verze karet{% else %}Sada pravidel{% endif %}: {{ report.rules_version|default:"—" }}</div>
       <div>Otisk vstupů: {{ report.input_fingerprint|slice:":16"|default:"—" }}</div>
       {% if report.released_by %}<div>Vydal: {{ report.released_by }}</div>{% endif %}
       {% if report.is_withdrawn %}<div>Stáhl z oběhu: {{ report.withdrawn_by|default:"—" }}{% if report.withdrawn_at %} ({{ report.withdrawn_at|date:"d.m.Y H:i" }}){% endif %}</div>{% endif %}

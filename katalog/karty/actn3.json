@@ -305,21 +305,21 @@
    "texty": [
     {
      "genotype": "CC",
-     "client_text": "Byl zjištěn genotyp CC (RR) varianty ACTN3 rs1815739. Tento genotyp je ve studiích častější u některých skupin sportovců v silově-rychlostních disciplínách. Z tohoto výsledku však nelze určit Vaši aktuální sílu, výbušnost ani vhodný sport. [S3, S4]",
+     "client_text": "Byl zjištěn genotyp CC (RR) varianty ACTN3 rs1815739. Tento genotyp je ve studiích častější u některých skupin sportovců v silově-rychlostních disciplínách. Z tohoto výsledku však nelze určit vaši aktuální sílu, výbušnost ani vhodný sport. [S3, S4]",
      "expert_text": "",
      "frequency": "",
      "order": 0
     },
     {
      "genotype": "CT",
-     "client_text": "Byl zjištěn genotyp CT (RX) varianty ACTN3 rs1815739. Nesete jednu kopii varianty R a jednu kopii X. Tento výsledek sám o sobě neprokazuje vyvážený poměr silových a vytrvalostních schopností. Jejich posouzení vychází z Vaší zkušenosti a objektivního měření.",
+     "client_text": "Byl zjištěn genotyp CT (RX) varianty ACTN3 rs1815739. Nesete jednu kopii varianty R a jednu kopii X. Tento výsledek sám o sobě neprokazuje vyvážený poměr silových a vytrvalostních schopností. Jejich posouzení vychází z vaší zkušenosti a objektivního měření.",
      "expert_text": "",
      "frequency": "",
      "order": 1
     },
     {
      "genotype": "TT",
-     "client_text": "Byl zjištěn genotyp TT (XX) varianty ACTN3 rs1815739, spojený s absencí bílkoviny α-aktininu-3. Samotný výsledek neznamená onemocnění a neurčuje Vaši individuální výkonnost. Nelze z něj uzavřít, že máte nízkou výbušnost nebo vysokou vytrvalost. [S1, S2, S4]",
+     "client_text": "Byl zjištěn genotyp TT (XX) varianty ACTN3 rs1815739, spojený s absencí bílkoviny α-aktininu-3. Samotný výsledek neznamená onemocnění a neurčuje vaši individuální výkonnost. Nelze z něj uzavřít, že máte nízkou výbušnost nebo vysokou vytrvalost. [S1, S2, S4]",
      "expert_text": "",
      "frequency": "",
      "order": 2
@@ -339,7 +339,7 @@
     {
      "genotype": "",
      "kind": "training",
-     "text": "Pro přesnější posouzení výbušnosti a krátkodobé intenzivní zátěže ve vztahu k Vašemu sportovnímu cíli by bylo vhodné doplnit výskok na silové desce (CMJ) a Wingate test.",
+     "text": "Pro přesnější posouzení výbušnosti a krátkodobé intenzivní zátěže ve vztahu k vašemu sportovnímu cíli by bylo vhodné doplnit výskok na silové desce (CMJ) a Wingate test.",
      "basis": "measurement",
      "merge_key": "sila-mereni",
      "order": 10,
@@ -537,7 +537,7 @@
     {
      "part": "Interpretace genotypu CC",
      "original": "Vaše svalová vlákna jsou přirozeně uzpůsobena pro rychlostní a silové výkony. Máte vyšší podíl rychlých svalových vláken typu II, což Vám umožňuje efektivně generovat maximální sílu a výbušnost při krátkodobé intenzivní zátěži.",
-     "proposal": "Byl zjištěn genotyp CC (RR) varianty ACTN3 rs1815739. Tento genotyp je ve studiích častější u některých skupin sportovců v silově-rychlostních disciplínách. Z tohoto výsledku však nelze určit Vaši aktuální sílu, výbušnost ani vhodný sport. [S3, S4]",
+     "proposal": "Byl zjištěn genotyp CC (RR) varianty ACTN3 rs1815739. Tento genotyp je ve studiích častější u některých skupin sportovců v silově-rychlostních disciplínách. Z tohoto výsledku však nelze určit vaši aktuální sílu, výbušnost ani vhodný sport. [S3, S4]",
      "reason": "Převzato z genové karty ACTN3 v0.2 ze 3. 11. 2026. Má přednost před rozpornou původní formulací. Zůstává návrhem k odbornému schválení.",
      "source": "podklady v02",
      "decision": "open",
@@ -546,7 +546,7 @@
     {
      "part": "Interpretace genotypu CT",
      "original": "Vaše svalová vlákna představují vyvážený profil mezi rychlostí a vytrvalostí. Máte potenciál pro kombinované sportovní výkony, přičemž správně vedený trénink může významně ovlivnit, zda se více rozvine rychlostní nebo vytrvalostní složka.",
-     "proposal": "Byl zjištěn genotyp CT (RX) varianty ACTN3 rs1815739. Nesete jednu kopii varianty R a jednu kopii X. Tento výsledek sám o sobě neprokazuje vyvážený poměr silových a vytrvalostních schopností. Jejich posouzení vychází z Vaší zkušenosti a objektivního měření.",
+     "proposal": "Byl zjištěn genotyp CT (RX) varianty ACTN3 rs1815739. Nesete jednu kopii varianty R a jednu kopii X. Tento výsledek sám o sobě neprokazuje vyvážený poměr silových a vytrvalostních schopností. Jejich posouzení vychází z vaší zkušenosti a objektivního měření.",
      "reason": "Převzato z genové karty ACTN3 v0.2 ze 3. 11. 2026. Má přednost před rozpornou původní formulací. Zůstává návrhem k odbornému schválení.",
      "source": "podklady v02",
      "decision": "open",
@@ -555,7 +555,7 @@
     {
      "part": "Interpretace genotypu TT",
      "original": "Vaše svalová vlákna jsou více orientována na vytrvalostní výkon. Přirozeně máte nižší schopnost generovat maximální explozivní sílu, ale naopak lepší předpoklady pro oxidativní metabolismus a odolnost vůči únavě.",
-     "proposal": "Byl zjištěn genotyp TT (XX) varianty ACTN3 rs1815739, spojený s absencí bílkoviny α-aktininu-3. Samotný výsledek neznamená onemocnění a neurčuje Vaši individuální výkonnost. Nelze z něj uzavřít, že máte nízkou výbušnost nebo vysokou vytrvalost. [S1, S2, S4]",
+     "proposal": "Byl zjištěn genotyp TT (XX) varianty ACTN3 rs1815739, spojený s absencí bílkoviny α-aktininu-3. Samotný výsledek neznamená onemocnění a neurčuje vaši individuální výkonnost. Nelze z něj uzavřít, že máte nízkou výbušnost nebo vysokou vytrvalost. [S1, S2, S4]",
      "reason": "Převzato z genové karty ACTN3 v0.2 ze 3. 11. 2026. Má přednost před rozpornou původní formulací. Zůstává návrhem k odbornému schválení.",
      "source": "podklady v02",
      "decision": "open",

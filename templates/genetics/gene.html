@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ variant.topic }} – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="geny" %}
+<a href="{% url 'genetics_genes' %}" class="text-sm link">← Geny</a>
+<h1 class="text-2xl font-semibold mt-1">{{ variant.topic }}</h1>
+<p class="text-sm text-muted mt-1">gen {{ variant.gene }}{% if not variant.is_active %} · <strong>vypnutý</strong>, zpráva o něm mlčí{% endif %} · {% if listed %}odpovídáte za něj vy, vaše odpověď platí hned{% elif gene.guarantors %}odpovídá {{ gene.guarantors|join:", " }}{% if gene.mine %}; jako hlavní správce můžete rozhodnout i vy{% elif gene.may_edit %}; váš návrh potvrdí jedním tlačítkem{% endif %}{% else %}<span style="color: var(--warn)">nikdo za něj neodpovídá</span>{% if is_admin %} – <a class="link" href="{% url 'genetics_setup_guarantors' %}">určit garanta</a>{% endif %}{% endif %}</p>
+
+<ol class="vys-kroky" aria-label="Otázky u genu">
+  {% for q in questions %}
+    <li class="{% if q.answered %}hotovo{% endif %}{% if q.current %} ted{% endif %}">
+      <a href="{{ q.url }}" {% if q.current %}aria-current="step"{% endif %} data-otazka="{{ q.q.key }}"><span class="vys-kroky-text">{{ q.n }}. {{ q.q.title }}</span>{% if q.answered %}<span class="sr-only"> – zodpovězeno</span>{% endif %}</a>
+    </li>
+  {% endfor %}
+</ol>
+
+<div class="vys-mrizka">
+  {% if current %}
+    <section class="card p-5" data-otazka-stranka="{{ current.q.key }}">
+      <p class="text-xs text-muted">Otázka {{ current.n }} {{ questions|length|ze }}</p>
+      <h2 class="card-title">{{ current.q.title }}</h2>
+      {% if not card %}
+        <p class="text-sm text-2 mt-2">Gen zatím nemá kartu s texty.</p>
+      {% elif gene.may_edit %}
+        <p class="text-sm text-2 mt-1">{{ hint }}{% if any_check %} <mark>Označené věty</mark> ještě nikdo neporovnal se zdrojem{% if sources %}, ten je hned pod nimi{% endif %}.{% elif blank %} Napište ho jednoduše, tak jak byste to klientovi řekli.{% elif current.q.key != "dop" %} Text už je napsaný, stačí ho potvrdit nebo přepsat.{% endif %}</p>
+        {% if strand %}<p class="text-sm text-2 mt-2" data-vlakno><strong>Pozor na písmena:</strong> {% if variant.opposite_strand %}jsou jako v článcích, podle genu. Databáze dbSNP je píše opačně.{% else %}jsou podle kladného vlákna DNA, stejně jako v databázi dbSNP. Článek může psát opačné.{% endif %}</p>{% endif %}
+        {% if proposal %}<p class="text-sm mt-2 ge-navrh" data-navrh><span class="badge badge-warn">návrh</span> Znění níže navrhuje {{ proposal.kdo }}.{% if gene.mine %} Potvrďte ho, upravte, nebo nechte původní.{% else %} Čeká na garanta.{% endif %}</p>{% endif %}
+        <form method="post" class="mt-3">
+          {% csrf_token %}
+          {% if current.q.key == "dop" %}{% include "genetics/otazky/doporuceni.html" %}
+          {% elif current.q.key == "vysledek" %}{% for i in items %}{% include "genetics/otazky/_text.html" with popisek="Text pro výsledek" radky=4 %}{% endfor %}{% include "genetics/otazky/_zdroje.html" %}
+          {% else %}{% for i in items %}{% include "genetics/otazky/_text.html" with popisek="Text pro klienta" radky=6 %}{% endfor %}{% include "genetics/otazky/_zdroje.html" %}{% endif %}
+          <div class="vys-akce">
+            <button name="akce" value="pouzit" class="btn btn-primary" data-pouzit>{% if not gene.mine %}Navrhnout garantovi{% elif any_check %}Souhlasí, použít a dál{% else %}Použít a dál{% endif %}</button>
+            {% if proposal and gene.mine %}<button name="akce" value="nechat" class="link" formnovalidate data-nechat>Nechat původní</button>{% endif %}
+            <a href="{{ skip_url }}" class="link" data-preskocit>{% if current.answered %}Nechat, jak je{% else %}Přeskočit{% endif %}</a>
+          </div>
+          <div hx-post="{{ request.get_full_path }}" hx-trigger="load, input from:closest form delay:500ms, change from:closest form delay:100ms"
+               hx-include="closest form" hx-vals='{"nahled": "1"}' hx-target="#ukazka" hx-swap="innerHTML" hx-sync="this:replace" hidden></div>
+        </form>
+      {% else %}
+        <p class="text-sm text-2 mt-2" data-jen-cteni>Odpovědi potvrzuje {% if gene.guarantors %}{{ gene.guarantors|join:", " }}{% else %}garant oblasti{% endif %}. Co by zpráva řekla teď, je v ukázce.</p>
+      {% endif %}
+    </section>
+  {% else %}
+    <section class="card p-5" data-prehled-genu>
+      <h2 class="card-title">{% if gene.ready %}Hotovo, zpráva o tomhle genu řekne všechno{% elif gene.done %}Zpráva o genu umí {{ gene.done }} {{ gene.total|ze }} vět{% else %}Zpráva o genu zatím nic neřekne{% endif %}</h2>
+      <p class="text-sm text-2 mt-1">{% if gene.ready %}Platí pro nové zprávy. Už vydané se nemění.{% elif gene.done and not gene.in_report %}Do zprávy se gen dostane, až bude jasné, co znamená výsledek.{% else %}Zbytek můžete doplnit kdykoli.{% endif %}</p>
+      <ul class="vys-seznam">
+        {% for q in questions %}
+          <li>
+            <span>{% if q.proposal %}<span class="badge badge-warn">návrh</span>{% elif q.answered %}<span class="badge badge-good">hotovo</span>{% else %}<span class="badge">chybí</span>{% endif %} {{ q.q.title }}</span>
+            {% if gene.may_edit and card %}<a class="link text-sm" href="{{ q.url }}">{% if q.proposal and gene.mine %}Rozhodnout{% elif q.answered %}Upravit{% else %}Odpovědět{% endif %}</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if not gene.may_edit %}<p class="text-sm text-muted mt-3" data-jen-cteni>Odpovědi potvrzuje {% if gene.guarantors %}{{ gene.guarantors|join:", " }}{% else %}garant oblasti{% endif %}.</p>{% endif %}
+      <div class="vys-akce">
+        {% if gene.next and gene.may_edit and card %}<a class="btn btn-primary" href="{% url 'genetics_gene' variant.pk %}?otazka={{ gene.next }}" data-pokracovat>{% if gene.done %}Pokračovat{% else %}Začít{% endif %}</a>
+        {% elif next_gene %}<a class="btn btn-primary" href="{{ next_gene.open_url }}" data-dalsi-gen>Další gen: {{ next_gene.variant.topic }}</a>{% endif %}
+        <a class="link" href="{% url 'genetics_genes' %}">Zpět na geny</a>
+      </div>
+      <details class="mt-4 text-sm" id="odborne">
+        <summary class="link cursor-pointer">Odborné podrobnosti</summary>
+        <p class="text-muted mt-2">Text pro lékaře, zdroje{% if sources_count %} ({{ sources_count }}){% endif %}, důkazy{% if evidence_count %} ({{ evidence_count }}){% endif %}, věty, které zpráva nesmí říct, a historie změn. Pro zprávu klientovi je vyplňovat nemusíte.</p>
+        <p class="mt-2 flex flex-wrap gap-3">{% if card %}<a class="link" href="{% url 'genetics_card' card.pk %}">Otevřít celou kartu genu</a>{% endif %}{% if gene.review %}<a class="link" href="{% url 'genetics_card' gene.review.pk %}">Upravená karta čeká na garanta</a>{% endif %}</p>
+        {% if may_switch %}<form method="post" action="{% url 'genetics_gene_switch' variant.pk %}" class="mt-3">{% csrf_token %}{% if variant.is_active %}<button name="akce" value="vypnout" class="link" data-vypnout>Gen ve zprávách nepoužívat</button>{% else %}<button name="akce" value="zapnout" class="btn btn-sm" data-zapnout>Zapnout gen</button>{% endif %}</form>{% endif %}
+      </details>
+    </section>
+  {% endif %}
+  <aside id="ukazka">{% include "genetics/_gene_preview.html" %}</aside>
+</div>
+{% endblock %}

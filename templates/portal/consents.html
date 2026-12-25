@@ -53,23 +53,26 @@
   </section>
 </div>
 
-<section class="card p-4 mt-4">
+<section class="card p-4 mt-4" id="genetika">
   <h2 class="card-title mb-1">Genetika</h2>
-  <p class="text-sm text-muted mb-3">Genetický test (panel variant) je dobrovolný a jen pro dospělé. Výsledek vidíte vy a laboratoř; trenér ho nevidí nikdy. Souhlas můžete kdykoli odvolat – uložené genotypy se smažou, už vydané zprávy zůstávají.</p>
-  <div class="flex flex-wrap items-center gap-3 text-sm">
-    {% if genetika.valid %}
-      <span class="badge badge-good">souhlas platí od {{ genetika.consent.granted_on|date:"d.m.Y" }}</span>
-      {% if genetika.samples %}<span class="text-muted">vzorky: {{ genetika.samples }}</span>{% else %}<span class="text-muted">zatím žádný vzorek</span>{% endif %}
-      <a href="{% url 'portal_genetics_questionnaire' subject.pk %}" class="btn btn-sm">{% icon "edit" %}{% if genetika_dotaznik %}Upravit dotazník{% else %}Vyplnit dotazník{% endif %}</a>
-      {% if genetika_dotaznik %}<span class="text-xs text-muted">dotazník vyplněn {{ genetika_dotaznik.created_at|date:"d.m.Y" }}</span>{% endif %}
-      <form method="post">{% csrf_token %}<button name="akce" value="genetika_odvolat" class="btn btn-sm" onclick="return confirm('Odvolat souhlas s genetickými daty? Uložené genotypy se smažou.')">Odvolat souhlas</button></form>
-    {% elif genetika.blocked_reason %}
-      <span class="text-muted">{{ genetika.blocked_reason }}</span>
-    {% else %}
-      <span class="badge">bez souhlasu</span>
-      <form method="post">{% csrf_token %}<button name="akce" value="genetika_udelit" class="btn btn-sm btn-primary">Udělit souhlas s genetickými daty</button></form>
-    {% endif %}
-  </div>
+  <p class="text-sm text-muted mb-3">Genetický test je dobrovolný a jen pro dospělé. Výsledek vidíte vy a laboratoř; trenér ho nevidí nikdy. Souhlas můžete kdykoli odvolat – uložené výsledky se smažou, už vydané zprávy zůstávají.</p>
+  {% if genetika.valid %}
+    <p class="text-sm"><span class="badge badge-good">souhlas platí od {{ genetika.consent.granted_on|date:"d.m.Y" }}</span> <span class="text-muted">{% if genetika.samples %}výsledek z laboratoře je zapsaný{% else %}výsledek z laboratoře zatím nepřišel{% endif %}</span></p>
+    <form method="post" class="mt-4 max-w-xl" data-cil>{% csrf_token %}
+      <h3 class="text-sm font-medium">Co je teď váš hlavní cíl?</h3>
+      <p class="text-sm text-muted">Jediná otázka, kterou zpráva potřebuje. Podle ní navrhne, co má smysl doměřit.</p>
+      {% for code, label in genetika_cile %}<label class="vyber"><input type="radio" name="cil" value="{{ code }}" required {% if code == genetika_cil %}checked{% endif %}><span><strong>{{ label }}</strong></span></label>{% endfor %}
+      <button name="akce" value="genetika_cil" class="btn{% if not genetika_cil %} btn-primary{% endif %} mt-3">{% if genetika_cil %}Změnit cíl{% else %}Uložit cíl{% endif %}</button>
+    </form>
+    <div class="flex flex-wrap items-center gap-3 text-sm mt-4">
+      <a href="{% url 'portal_genetics_questionnaire' subject.pk %}" class="link">{% if genetika_dotaznik %}Upravit celý dotazník (vyplněný {{ genetika_dotaznik.created_at|date:"d.m.Y" }}){% else %}Vyplnit celý dotazník (nepovinné){% endif %}</a>
+      <form method="post">{% csrf_token %}<button name="akce" value="genetika_odvolat" class="btn btn-sm" onclick="return confirm('Odvolat souhlas s genetickými daty? Uložené výsledky se smažou.')">Odvolat souhlas</button></form>
+    </div>
+  {% elif genetika.blocked_reason %}
+    <p class="text-sm text-muted">{{ genetika.blocked_reason }}</p>
+  {% else %}
+    <form method="post" class="flex flex-wrap items-center gap-3 text-sm">{% csrf_token %}<span class="badge">bez souhlasu</span><button name="akce" value="genetika_udelit" class="btn btn-sm btn-primary">Udělit souhlas s genetickými daty</button></form>
+  {% endif %}
 </section>
 
 <section class="card p-4 mt-4">

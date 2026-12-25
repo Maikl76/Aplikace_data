@@ -148,13 +148,13 @@
             <tr>
               <td class="font-medium whitespace-nowrap">Správce</td>
               <td><span class="badge badge-good">vidí</span></td>
-              <td>Vše jako diagnostik, navíc zakládá uživatele, mění katalog (ukazatele, MDC, pravidla, normy), schvaluje literaturu a smí mazat. Jako jediný spravuje pracoviště: kolegy a jejich přístupy, provoz a zálohy, přenos a kopii aplikace, klíče a jazykový model, panel laboratoře a nastavení genetiky.</td>
+              <td>Vše jako diagnostik, navíc zakládá uživatele, mění katalog (ukazatele, MDC, pravidla, normy), schvaluje literaturu a smí mazat. Jako jediný spravuje pracoviště: kolegy a jejich přístupy, provoz a zálohy, přenos a kopii aplikace, klíče a jazykový model, garanty genů.</td>
               <td>plný přístup</td>
             </tr>
             <tr>
               <td class="font-medium whitespace-nowrap">Laborant / diagnostik</td>
               <td><span class="badge badge-good">vidí</span></td>
-              <td>Pro přidělené sporty zakládá sportovce a testovací dny, zadává a importuje měření, píše koncepty zpráv. Vydávání, genetiku sportovců nebo exporty mu může správce zapnout. Genové karty jen čte (upravuje je, jen když je garantem oblasti).</td>
+              <td>Pro přidělené sporty zakládá sportovce a testovací dny, zadává a importuje měření, píše koncepty zpráv. Vydávání, genetiku sportovců nebo exporty mu může správce zapnout. Texty genů jen čte (potvrzuje je, jen když je garantem).</td>
               <td>katalog jen čte; měření a sportovce smí upravit, ne smazat</td>
             </tr>
             <tr>
@@ -259,7 +259,7 @@
             <tr><td class="font-medium whitespace-nowrap">Objednávky</td><td>nabídka a ceny, volné termíny, odkaz pro klienty, žádosti, po schválení</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Články</td><td>nahrát, co jsme v článku našli (použít, upravit, nepoužít, doplnit vlastní informaci), hotovo</td></tr>
             <tr><td class="font-medium whitespace-nowrap">AI zprávy</td><td>model běží, pokyny, vzorové zprávy, hodnocení textů, zkušební sada</td></tr>
-            <tr><td class="font-medium whitespace-nowrap">Genetika</td><td>oblasti a garanti, genové karty, panel a laboratoř, revize a schválení; karta v osmi krocích; u sportovce souhlas, vzorek, ověření, dotazník, zpráva</td></tr>
+            <tr><td class="font-medium whitespace-nowrap">Genetika</td><td>příprava: kdo za geny odpovídá, jak laboratoř píše výsledky, čtyři otázky u genu; klient: souhlas, výsledek z laboratoře, zpráva</td></tr>
             <tr><td class="font-medium whitespace-nowrap">Portál</td><td>sportovec: účet, souhlasy, sdílení s trenérem, dotazník, výsledky; trenér: žádost o sdílení, potvrzení, přehled týmu</td></tr>
           </tbody>
         </table>
@@ -628,16 +628,15 @@
     {# ================================================================== #}
     <section id="genetika" class="card p-5" data-kapitola>
       <h2>Genetika</h2>
-      <p>Genové karty (co o variantě smíme říkat), souhlas a vzorek sportovce a genetická zpráva. Hlavní riziko genetiky ve sportu je říct víc, než víme – proto jde do zprávy jen <strong>schválená karta</strong> (schvaluje garant oblasti) a každá věta má dohledatelný původ.</p>
+      <p>Dvě místa a jedna zpráva. V <strong>Genech</strong> garant potvrdí, co smí zpráva o každém genu říct; v <strong>Klientech</strong> laboratoř zapíše souhlas a výsledek a vydá zprávu. Zpráva nikdy neřekne nic, co garant nepotvrdil.</p>
       <ol>
-        <li><strong>Nastavení</strong> ve čtyřech krocích na stránce <a class="link" href="{% url 'genetics_home' %}">Genetika</a>: oblasti a garanti (oblasti se tam i přidávají a upravují) → genové karty → panel a laboratoř → revize a schválení. Každý krok má tlačítko a říká, co chybí. Oblasti a garanty, panel laboratoře a karty z Wordu nastavuje správce; genové karty a jejich revizi dělá správce, garant své oblasti a metodik, kterého správce pro oblast určil v <em>Kolegové → Přístup</em>. Ostatní karty jen čtou.</li>
-        <li><strong>Revize a schválení krok za krokem</strong> ({% if may_manage_cards %}<a class="link" href="{% url 'genetics_review' %}">Genetika → Revize a schválení</a>{% else %}Genetika → Revize a schválení{% endif %}): jeden úkol na obrazovce (značka k ověření, revizní záznam, chybějící text) s odůvodněním; návrh AI ze zdrojů karty a PubMedu se přijímá po jednom; určený metodik (nebo garant) pošle kartu garantovi, ten ji schválí ze souhrnu, nebo vrátí s připomínkou.</li>
-        <li><strong>Karta</strong> vzniká v aplikaci (<em>Nová karta</em>) a <strong>průvodce kartou</strong> ji vede osmi kroky: varianta → co gen dělá → texty pro genotypy → doporučení s důvody → kontext z dotazníku a měření (scénář s měřením má podmínku ze stavitele jako u pravidel) → co zpráva říkat nesmí → zdroje a důkazy (článek z knihovny předvyplní citaci) → kontrola a schválení (revizní záznamy: ponechat / upravit / vyřadit, vždy s odůvodněním; frekvence jen se zdrojem). U každého kroku je připomínka, co se v něm nesmí, a vedle polí původní znění. Word s podklady je jen zkratka.</li>
-        <li><strong>Interakce variant</strong> (Genetika → Interakce variant, volitelný pátý krok nastavení): kombinace genotypů více variant; z podkladů přicházejí jako hypotézy (18 kombinací z původních karet, i s důkazy a poznámkami), posuzuje je správce, varianta mimo panel se označí; na stránce karty jsou všechny kombinace varianty.</li>
-        <li><strong>U sportovce</strong> (karta sportovce → Genetika) vede postup pěti kroky: souhlas → vzorek a výsledek → ověření → dotazník → zpráva. Trenér genetiku nevidí nikdy.</li>
-        <li><strong>Zpráva</strong> se sestaví sama ze schválených karet, dotazníku a měření; u každé oblasti <em>co víme → co z toho lze vyvodit → další krok</em>, měření navrhuje podle cíle klienta. Jestli uvádí hodnoty měření, nebo jen co je k dispozici (první verze), řídí přepínač <em>Měření v genetické zprávě</em>. Model píše jen spojovací souhrn a i ten se kontroluje.</li>
+        <li><strong>Příprava, jednou na začátku.</strong> Správce určí, kdo za geny odpovídá (<a class="link" href="{% url 'genetics_more' %}">Genetika → Další nastavení</a> → Kdo za co odpovídá; stačí jedna osoba pro všechny). Podle vzorového výsledku se potvrdí, jak laboratoř výsledky píše: u některých genů jde stejný výsledek zapsat dvěma opačnými způsoby a aplikace to z písmen nepozná.</li>
+        <li><strong><a class="link" href="{% url 'genetics_genes' %}">Geny</a>: čtyři otázky.</strong> Co gen dělá, co znamená výsledek, co se z něj poznat nedá a co doporučit. Text je předem napsaný. Věty, které ještě nikdo neporovnal se zdrojem, jsou zvýrazněné a zdroj s odkazem je hned pod nimi: garant je potvrdí, vynechá, nebo napíše po svém. Vedle je pořád ukázka zprávy. Odpověď garanta platí hned; kolega, který garantem není, ji navrhne.</li>
+        <li><strong>Klienti: tři kroky.</strong> Souhlas (podepsaný papír, nebo ho klient dá sám v portálu) → výsledek z laboratoře (kliknutím na to, co je na papíře, a potvrzením, že patří klientovi) → zpráva. Jediná otázka na klienta je jeho hlavní cíl; podle ní zpráva navrhne, co má smysl doměřit. Celý dotazník je nepovinný.</li>
+        <li><strong>Zpráva.</strong> Klient dostane krátkou, nejvýš třístránkovou zprávu bez zdrojů. Lékař na přání klienta podrobnou s odbornými texty, důkazy a očíslovanými zdroji. Trenér genetiku nevidí nikdy.</li>
       </ol>
-      <p class="text-sm text-muted">Podrobněji: <a class="link" href="{% url 'genetics_guide' %}">Genetika → Jak to funguje</a>. Administrace Djanga je tu jen pro pokročilé (interakce, scénáře nad měřením, napojení na články v knihovně).</p>
+      <p>Tři geny (chuť k jídlu a hmotnost, metabolismus cukrů, přenos laktátu) jsou vypnuté, protože nemají původní podklady; garant je zapne v Genech jedním tlačítkem. Každý gen má i celou odbornou kartu se zdroji, důkazy, zakázanými větami a historií; otevře se odkazem <em>Odborné podrobnosti</em> a pro zprávu klientovi ji vyplňovat nemusíte.</p>
+      <p class="text-sm text-muted">Podrobněji: <a class="link" href="{% url 'genetics_guide' %}">Genetika → Jak to funguje</a>.</p>
     </section>
 
     {# ================================================================== #}
@@ -1051,16 +1050,22 @@
       <details data-slova="veřejný formulář odkaz na web objednat se objednávat sami online rezervace" data-cil="objednavky"><summary>Kde je odkaz na objednávkový formulář pro klienty?</summary>
         <p>Klienti se objednávají bez přihlášení na adrese <code>/objednavka/</code> vaší aplikace; odkaz je i dole na stránce Objednávky. Dejte ho na web, do e‑mailu nebo na plakát.</p></details>
       <h3 class="faq-skupina">Genetika</h3>
-      <details data-slova="nová genová karta varianta gen rsid" data-cil="genetika"><summary>Jak založím genovou kartu?</summary>
-        <p><em>Genetika</em> → <em>Nová karta</em>. Průvodce kartou vede osmi kroky od varianty přes texty pro genotypy a doporučení až po zdroje a schválení. Do zpráv jde jen karta, kterou schválil garant oblasti.</p></details>
-      <details data-slova="garant oblasti schválení karty revize kdo upravuje měnit změnit" data-cil="oblasti genetika"><summary>Kdo smí genové karty upravovat a schvalovat?</summary>
-        <p>Karty upravuje správce, garant své oblasti a metodik, kterého správce pro oblast určil v <em>Kolegové</em> → <em>Přístup</em>. Schvaluje garant oblasti (nebo správce) na stránce <em>Revize a schválení</em>. Ostatní karty jen čtou.</p></details>
-      <details data-slova="genetický souhlas vzorek genotyp výsledek laboratoře dotazník" data-cil="sportovci genetika_navod"><summary>Jak zapíšu souhlas, vzorek a výsledek genetiky u sportovce?</summary>
-        <p>Na kartě sportovce otevřete <em>Genetika</em>. Postup má pět kroků: souhlas s genetickými daty → vzorek a výsledek z laboratoře → ověření, že výsledek patří sportovci → dotazník → genetická zpráva. Potřebuje oprávnění Genetika; genetický test je jen pro dospělé.</p></details>
-      <details data-slova="zpráva z genetického vyšetření genetická zpráva vydat" data-cil="sportovci genetika_navod"><summary>Jak vytvořím genetickou zprávu?</summary>
-        <p>Na kartě sportovce v části <em>Genetika</em> je posledním krokem <em>Genetická zpráva</em>: sestaví se sama ze schválených genových karet, dotazníku a měření. Zkontrolujte ji a vydejte jako ostatní zprávy; do zprávy jde jen schválená karta a model píše jen spojovací souhrn.</p></details>
+      <details data-slova="geny texty karta genová čtyři otázky potvrdit co gen dělá co znamená výsledek zpráva mlčí o genu nic neříká" data-cil="geny genetika_navod"><summary>Jak připravím geny, aby o nich zpráva mluvila?</summary>
+        <p><em>Genetika</em> → <em>Geny</em> → tlačítko u genu. Odpovíte na čtyři otázky: co gen dělá, co znamená výsledek, co se z něj poznat nedá a co doporučit. Text je předem napsaný, stačí ho potvrdit nebo přepsat; zvýrazněné věty má garant porovnat se zdrojem, který je hned pod nimi. Do zprávy se gen dostane, jakmile je potvrzené, co znamená výsledek.</p></details>
+      <details data-slova="garant oblasti schválení schvaluje karty revize kdo upravuje měnit změnit potvrdit návrh genové karty upravovat" data-cil="oblasti geny"><summary>Kdo potvrzuje, co zpráva o genech řekne?</summary>
+        <p>Garant. Správce ho určí v <em>Genetika</em> → <em>Další nastavení</em> → <em>Kdo za co odpovídá</em>; stačí jedna osoba pro všechny geny. Odpověď garanta platí hned. Správce a metodik, kterého správce určil v <em>Kolegové</em> → <em>Přístup</em>, mohou text jen navrhnout a garant ho jedním tlačítkem potvrdí. Ostatní geny jen čtou.</p></details>
+      <details data-slova="genetický souhlas vzorek genotyp výsledek laboratoře opsat přidat klienta odběr" data-cil="genetika genetika_navod"><summary>Jak zapíšu souhlas a výsledek genetického testu?</summary>
+        <p><em>Genetika</em> → <em>Klienti</em>. Klienta, který v seznamu není, přidáte dole. Pak vede stránka třemi kroky: <em>Mám podepsaný souhlas</em> (nebo ho klient potvrdí sám v portálu) → u každého genu kliknete na to, co laboratoř napsala, a zaškrtnete, že výsledek patří klientovi → zpráva. Potřebuje oprávnění Genetika; genetický test je jen pro dospělé.</p></details>
+      <details data-slova="zápis laboratoře vlákno forward genotyp písmena převod potvrdit vzorový výsledek opačný" data-cil="genetika_zapis"><summary>Proč mám potvrdit, jak laboratoř výsledky píše?</summary>
+        <p>Stejný výsledek jde u některých genů zapsat dvěma opačnými způsoby se stejnými písmeny a klient by pak dostal opačný text. Zápis se proto potvrdí jednou podle vzorového výsledku v <em>Genetika</em> → <em>Geny</em> → <em>Jak laboratoř píše výsledky</em>; stránka poradí i větu, kterou se laboratoře zeptat. Dokud zápis potvrzený není, výsledek toho genu opsat nejde.</p></details>
+      <details data-slova="zpráva z genetického vyšetření genetická zpráva vydat hlavní cíl" data-cil="genetika genetika_navod"><summary>Jak vytvořím genetickou zprávu?</summary>
+        <p><em>Genetika</em> → <em>Klienti</em> → <em>Vydat zprávu</em>. Vyberete jen klientův hlavní cíl, vedle hned vidíte celou zprávu a jedním tlačítkem ji vydáte. Zpráva se skládá sama z textů, které potvrdil garant; připsat můžete slovo z laboratoře.</p></details>
+      <details data-slova="genetika lékař podrobná zpráva zdroje odborná verze" data-cil="genetika"><summary>Jak připravím genetickou zprávu pro lékaře?</summary>
+        <p>U klienta s vydanou zprávou je tlačítko <em>Připravit zprávu pro lékaře</em>. Má odborné texty, důkazy a očíslované zdroje. K vydání je potřeba souhlas klienta s předáním zprávy lékaři (karta sportovce, tužka).</p></details>
+      <details data-slova="nový gen přidat gen založit genovou kartu varianta rsid vypnout gen zapnout" data-cil="genetika_dalsi geny"><summary>Jak přidám nový gen nebo některý vypnu?</summary>
+        <p>Nový gen: <em>Genetika</em> → <em>Další nastavení</em> → <em>Nový gen</em>. Vyplníte gen, rsID a možné výsledky a aplikace vás provede čtyřmi otázkami. Vypnutí: otevřete gen → <em>Odborné podrobnosti</em> → <em>Gen ve zprávách nepoužívat</em>. Texty i zapsané výsledky zůstanou a gen jde kdykoli zapnout.</p></details>
       <details data-slova="trenér genetika soukromí genotypy kdo má přístup" data-cil="kolegove genetika_navod"><summary>Kdo vidí genetiku sportovce?</summary>
-        <p>Sportovec ve svém portálu a v laboratoři jen účty s oprávněním Genetika. Trenér genetiku nevidí nikdy – ani ve zprávě pro trenéra. Odvolá-li sportovec souhlas, uložené genotypy se smažou; už vydané zprávy zůstávají.</p></details>
+        <p>Sportovec ve svém portálu a v laboratoři jen účty s oprávněním Genetika. Trenér genetiku nevidí nikdy – ani ve zprávě pro trenéra. Odvolá-li sportovec souhlas, uložené výsledky se smažou; už vydané zprávy zůstávají.</p></details>
       <h3 class="faq-skupina">Provoz, přenos a technika</h3>
       <details data-slova="balíček přenos nastavení katalog z PythonAnywhere přenést pravidla normy co se přenese balíčkem" data-cil="prenos"><summary>Jak přenesu nastavení mezi webem a laboratoří?</summary>
         <p><em>Nastavení</em> → <em>Přenos nastavení</em> → <em>Stáhnout balíček</em>; v druhé instalaci tamtéž <em>Nahrát balíček</em>. Před zápisem uvidíte, co je nové a co se změní. Přenáší se sporty, testy, MDC, normy, pravidla, články, dotazníky, přístroje, nabídka objednávek a genetika – ne sportovci, měření, zprávy ani účty. Jen správce.</p></details>

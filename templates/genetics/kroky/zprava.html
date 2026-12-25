@@ -1,0 +1,41 @@
+{# 3. krok: hlavní cíl, ukázka a vydání zprávy #}
+{% load ui %}
+<div class="vys-mrizka" data-krok-stranka="zprava">
+  <section class="card p-5">
+  {% if released and not again %}
+    <h2 class="card-title">Zpráva je vydaná</h2>
+    <p class="text-sm text-2 mt-1">{{ released.released_at|date:"j. n. Y" }}, číslo {{ released.report_number }}. {{ slova.kdo|capfirst }} ji vidí ve svém portálu.</p>
+    {% if old_result %}<p class="text-sm mt-2" style="color: var(--warn)" data-novy-vysledek>Od vydání se změnil opsaný výsledek. Vydejte novou verzi.</p>{% endif %}
+    <div class="vys-akce">
+      <a class="btn{% if not old_result %} btn-primary{% endif %}" href="{% url 'report_preview' released.pk %}?okno=1" target="_blank">Otevřít zprávu</a>
+      <a class="btn{% if old_result %} btn-primary{% endif %}" href="?krok=zprava&amp;znovu=1" data-znovu>Vydat novou verzi</a>
+      <a class="link" href="{% url 'report_detail' released.pk %}">PDF, předání a e-mail</a>
+    </div>
+    <h3 class="card-title mt-6">Podrobná zpráva pro lékaře</h3>
+    <p class="text-sm text-2 mt-1">Odborné texty, důkazy a očíslované zdroje. Připravuje se, jen když si o ni {{ slova.kdo }} řekne.{% if not handover %} K vydání je potřeba souhlas s předáním zprávy lékaři (karta sportovce).{% endif %}</p>
+    {% if doctor %}<div class="vys-akce"><a class="btn" href="{% url 'report_detail' doctor.pk %}">Otevřít {{ doctor.report_number }}</a></div>
+    {% else %}<form method="post" action="{% url 'genetics_report_create' subject.pk %}" class="vys-akce">{% csrf_token %}<input type="hidden" name="vzorek" value="{{ client.usable.pk }}"><input type="hidden" name="pro" value="lekar"><button class="btn" data-lekar>Připravit zprávu pro lékaře</button></form>{% endif %}
+  {% else %}
+    <form method="post" data-jednou="Připravuji zprávu…">
+      {% csrf_token %}
+      {% if released %}<input type="hidden" name="znovu" value="{{ released.pk }}">{% endif %}
+      <h2 class="card-title">Co je teď {{ slova.jeji }} hlavní cíl?</h2>
+      <p class="text-sm text-2 mt-1">Jediná otázka, kterou zpráva potřebuje. Podle ní navrhne, co má smysl doměřit.</p>
+      {% for code, label in goals %}<label class="vyber"><input type="radio" name="cil" value="{{ code }}" required {% if code == goal %}checked{% endif %}><span><strong>{{ label }}</strong></span></label>{% endfor %}
+      {% if empty %}<p class="text-sm mt-3" style="color: var(--warn)" data-prazdna>Zprávu zatím nejde vydat: u žádného z opsaných genů ještě není potvrzené, co výsledek znamená. <a class="link" href="{% url 'genetics_genes' %}">Geny</a></p>{% endif %}
+      {% if content.strucne.ceka %}<p class="text-sm mt-3" style="color: var(--warn)" data-ceka>Do zprávy zatím nejde: {{ content.strucne.ceka|join:", " }}. Není opsaný výsledek, nebo potvrzené, jak ho laboratoř píše. <a class="link" href="{% url 'genetics_subject' subject.pk %}?krok=vysledek">Doplnit</a></p>{% endif %}
+      {% if content.k_posouzeni %}<p class="text-sm mt-3" style="color: var(--warn)">Některá doporučení si mezi geny odporují, do zprávy proto nejdou. Srovnají je garanti v <a class="link" href="{% url 'genetics_genes' %}">Genech</a>.</p>{% endif %}
+      <div class="vys-akce">
+        <button name="akce" value="vydat" class="btn btn-primary" data-jednou="Vydávám zprávu…" data-vydat {% if empty %}disabled{% endif %}>{% if may_release %}{% if released %}Vydat novou verzi{% else %}Vydat zprávu{% endif %}{% else %}Připravit k vydání{% endif %}</button>
+        <button name="akce" value="koncept" class="link" {% if empty %}disabled{% endif %}>Připsat slovo z laboratoře</button>
+      </div>
+      <p class="text-xs text-muted mt-2">{% if may_release %}Vydaná zpráva se už nemění, oprava se dělá novou verzí.{% else %}Vydá ji kolega, který smí zprávy vydávat.{% endif %}</p>
+      <div hx-post="{{ request.get_full_path }}" hx-trigger="change from:closest form delay:50ms" hx-include="closest form" hx-vals='{"nahled": "1"}' hx-target="#ukazka" hx-swap="innerHTML" hx-sync="this:replace" hidden></div>
+    </form>
+    <details class="mt-4 text-sm"><summary class="link cursor-pointer">Celý dotazník{% if response %} (vyplněný {{ response.created_at|date:"j. n. Y" }}){% endif %}</summary>
+      <p class="text-muted mt-2">Pro osobní konzultaci a výzkum; zpráva ho nepotřebuje. Klient ho může vyplnit i sám v portálu.</p>
+      <p class="mt-2"><a class="link" href="{% url 'genetics_questionnaire' subject.pk %}">{% if response %}Zobrazit a doplnit{% else %}Vyplnit{% endif %}</a></p></details>
+  {% endif %}
+  </section>
+  <aside id="ukazka">{% include "genetics/_client_preview.html" %}</aside>
+</div>

@@ -1,24 +1,27 @@
 """
-Genetická zpráva: deterministické sestavení ze schválených karet.
+Genetická zpráva: deterministické sestavení z toho, co potvrdil garant.
 
-Pořadí podle podkladů: cíl klienta a dostupné podklady → přehled genotypů →
-výsledky podle oblastí → praktická doporučení a jejich důvody → co doplnit
-nebo změřit → omezení interpretace a zdroje. U každé oblasti je zřejmé: co
-víme (laboratorní nález, odpověď klienta, měření) → co z toho lze vyvodit
-(text schválené karty) → jaký další krok dává smysl (odkaz na doporučení
-a měření).
+Dvě podoby z jednoho obsahu (``compose``):
 
-Měření z testování: u oblasti se zapnutými hodnotami (Domain.show_measurements)
-zpráva uvede hodnotu s testem, datem a kvalitou, normu jen s referenčním
-souborem; u vypnuté (první verze podle podkladů) jen to, které výsledky jsou
-k dispozici – bez hodnot a bez vyhodnocení. Měření v části 5 se nabízí podle
-cíle klienta (Recommendation.goals), ne jen proto, že varianta je v panelu.
+- klient dostane krátkou zprávu (``brief``): u každého genu téma, výsledek, co znamená, co se
+  z něj poznat nedá a co s tím; společná doporučení jednou a měření podle jeho cíle. Bez zdrojů,
+  verzí karet a tabulek;
+- lékař dostane podrobnou zprávu: cíl klienta a podklady → přehled genotypů → výsledky podle
+  oblastí → doporučení s důvody → co doplnit nebo změřit → omezení a očíslované zdroje.
 
-Co tu platí bez výjimky: text pro genotyp je doslova ze schválené verze
-karty; doporučení nese důvod; při rozporu se nic nevybírá – jde to
-k odbornému posouzení; žádné genetické skóre; naměřená výkonnost se uvádí
-vedle genotypu, nikdy jako jeho potvrzení. Jazykový model smí napsat jen
-spojovací souhrn a ten se kontroluje proti nepřípustným výrokům i číslům.
+Zpráva říká jen to, na co garant oblasti odpověděl (apps/genetics/answers.py): otázka bez platné
+odpovědi se prostě vynechá, gen bez významu výsledku se uvede jako neinterpretovaný. Neověřená
+věta (``[OVĚŘIT]``) se nedostane ani k lékaři.
+
+Měření z testování: u oblasti se zapnutými hodnotami (Domain.show_measurements) zpráva pro lékaře
+uvede hodnotu s testem, datem a kvalitou, normu jen s referenčním souborem; u vypnuté jen to,
+které výsledky jsou k dispozici. Měření k doplnění se nabízí podle cíle klienta
+(Recommendation.goals), ne jen proto, že varianta je v panelu.
+
+Co tu platí bez výjimky: doporučení nese důvod; při rozporu se nic nevybírá – jde to k odbornému
+posouzení; žádné genetické skóre; naměřená výkonnost se uvádí vedle genotypu, nikdy jako jeho
+potvrzení. Jazykový model smí napsat jen spojovací souhrn zprávy pro lékaře a ten se kontroluje
+proti nepřípustným výrokům i číslům.
 """
 
 import hashlib
@@ -39,7 +42,8 @@ from apps.reports.models import Audience, Report
 from apps.rules import engine
 from apps.rules.engine import RuleError
 
-from . import crypto
+from . import answers as gene_answers
+from . import clients, crypto, notation, wording
 from . import services as genetics
 from .models import ContextScenario, ForbiddenStatement, Genotype, Recommendation
 from .seed import QUESTIONNAIRE_CODE
@@ -62,6 +66,10 @@ LIMITATIONS = [
     "Naměřená výkonnost není potvrzením genetické příčiny; měření a genotyp se uvádějí vedle sebe.",
     "Populační asociace z literatury neříkají, jak se varianta projeví u konkrétního člověka.",
 ]
+EMPTY = ("Zpráva by byla prázdná: u žádného z testovaných genů garant zatím nepotvrdil, co "
+         "výsledek znamená (Genetika → Geny).")
+# Proč zpráva o genu mlčí: na výsledku není, laboratoř ho ještě nedočetla, garant nepotvrdil text.
+NO_RESULT, WAITS, NO_TEXT = "chybi", "ceka", "text"
 MEASUREMENT_MONTHS = 12
 KIND_ORDER = [k for k, _ in Recommendation.Kind.choices]
 MAX_WORDS = 160
@@ -308,7 +316,11 @@ def _compare_runs(run, control) -> list[dict]:
     return rows
 
 
-def _goal(answers: dict) -> dict:
+def _goal(answers: dict, subject, chosen: str | None = None) -> dict:
+    """
+    Cíl klienta: poslední odpověď na jedinou otázku, kterou zpráva potřebuje (u klienta
+    genetiky), jinak z dotazníku; sport a zaměření z dotazníku, jinak z karty sportovce.
+    """
     out = {}
     for code, label in (("hlavni_sport", "sport"), ("zamereni", "zamereni"), ("cil", "cil"),
                         ("cil_upresneni", "upresneni")):
@@ -318,6 +330,12 @@ def _goal(answers: dict) -> dict:
     answer = answers.get("cil")
     if answer is not None and answer.is_answered and answer.choices:
         out["kod"] = answer.choices[0]
+    code = clients.goal_code(subject) if chosen is None else chosen
+    if code and code != out.get("kod"):
+        out.pop("upresneni", None)            # upřesnění patřilo k jinému cíli
+        out["kod"], out["cil"] = code, dict(clients.goal_options()).get(code, code)
+    if "sport" not in out and subject.sport_id:
+        out["sport"] = subject.sport.name
     return out
 
 
@@ -355,6 +373,7 @@ def _context_for(card, genotype: str, answers: dict, measurement=None) -> list[d
                  .prefetch_related("texts"))
     for scenario in scenarios:
         text = next((t.text for t in scenario.texts.all() if t.genotype == genotype), "")
+        text = wording.client(wording.confirmed(text, drop=True))
         if not text:
             continue
         if scenario.kind == ContextScenario.Kind.QUESTIONNAIRE:
@@ -376,8 +395,8 @@ def _context_for(card, genotype: str, answers: dict, measurement=None) -> list[d
     return out
 
 
-def _recommendation(rec, variant, genotype_label) -> dict:
-    return {"druh": rec.get_kind_display(), "druh_kod": rec.kind, "text": rec.text,
+def _recommendation(rec, variant, genotype_label, text: str) -> dict:
+    return {"druh": rec.get_kind_display(), "druh_kod": rec.kind, "text": text,
             "duvod": rec.get_basis_display(), "duvod_kod": rec.basis,
             "klic": rec.merge_key, "varianta": variant.label, "genotyp": genotype_label,
             "test": rec.protocol.name if rec.protocol_id else "",
@@ -457,15 +476,58 @@ def _to_measure(rows: list[dict], subject, goal: dict) -> tuple[list[dict], list
     return out, outside
 
 
-def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
-    """Obsah zprávy – jediný zdroj pro náhled, PDF, snímek i fakta pro model."""
+class _Sources:
+    """Zdroje karet v jednom číslovaném seznamu: stejná citace jednou, s geny, které ji používají."""
+
+    def __init__(self):
+        self.rows: list[dict] = []
+        self._by_citation: dict[str, dict] = {}
+
+    def add(self, card) -> dict[str, int]:
+        """Přidá zdroje karty a vrátí, které číslo má její štítek („S3“ → 17)."""
+        numbers = {}
+        for src in card.sources.all():
+            citation = src.citation.strip()
+            row = self._by_citation.get(_norm(citation))
+            if row is None:
+                link = src.url if src.url and src.url not in citation else ""
+                row = {"cislo": len(self.rows) + 1, "citace": citation, "odkaz": link,
+                       "varianty": []}
+                self._by_citation[_norm(citation)] = row
+                self.rows.append(row)
+            if card.variant.label not in row["varianty"]:
+                row["varianty"].append(card.variant.label)
+            if src.label:
+                numbers[src.label] = row["cislo"]
+        return numbers
+
+
+def _evidence(card, numbers: dict) -> list[dict]:
+    """Řádky důkazů pro lékaře: jen ověřené věty, zdroje čísly ze seznamu ve zprávě."""
+    out = []
+    for row in card.evidence.all():
+        basis = wording.doctor(row.basis_text, numbers)
+        if not basis:
+            continue
+        found = [str(numbers[label]) for label in wording.LABEL.findall(row.source_labels)
+                 if label in numbers]
+        out.append({"kod": row.code, "znak": row.trait, "podklad": basis,
+                    "pouziti": wording.doctor(row.usage, numbers), "zdroje": ", ".join(found)})
+    return out
+
+
+def compose(sample, response=None, *, audience=Audience.ATHLETE, goal_code: str | None = None) -> dict:
+    """
+    Obsah zprávy – jediný zdroj pro náhled, PDF, snímek i fakta pro model. ``goal_code`` je
+    cíl, který ještě není uložený (náhled ve třetím kroku); None = cíl zapsaný u klienta.
+    """
     if not crypto.configured():
         raise GeneticsReportError(crypto.CHYBI)
     subject = sample.subject
     panel = sample.panel
     clinician = audience == Audience.CLINICIAN
     answers = response.answers_by_code() if response is not None else {}
-    goal = _goal(answers)
+    goal = _goal(answers, subject, goal_code)
     genotypes = {g.variant_id: g for g in sample.genotypes.all()}
     until = timezone.localdate()
     norms = NormIndex()
@@ -477,7 +539,8 @@ def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
                        "datum": latest.date.strftime("%d.%m.%Y")}
 
     by_domain: dict = {}
-    overview, not_interpreted, rec_rows, measure_rows, sources, forbidden_hits = [], [], [], [], [], []
+    overview, not_interpreted, rec_rows, measure_rows, forbidden_hits = [], [], [], [], []
+    sources = _Sources()
     versions: dict[str, int] = {}
     for item in panel.active_items():
         variant = item.variant
@@ -485,52 +548,67 @@ def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
         card = variant.current_card()
         value = genotype.value if genotype is not None else ""
         row = {"varianta": variant.label, "gen": variant.gene, "rsid": variant.rsid,
-               "oblast": variant.domain.name, "genotyp": value,
+               "tema": variant.topic, "oblast": variant.domain.name, "genotyp": value,
                "genotyp_txt": variant.genotype_label(value) if value else "—",
                "kvalita": genotype.get_quality_display() if genotype else "výsledek chybí",
                "karta": f"v{card.version}" if card else "—"}
         overview.append(row)
-        if genotype is None or genotype.quality != Genotype.Quality.OK or not value:
-            not_interpreted.append({**row, "duvod": "výsledek chybí nebo není jednoznačný "
-                                                    f"({row['kvalita'].lower()})"})
+        if genotype is None:
+            not_interpreted.append({**row, "kod": WAITS, "duvod": "výsledek ještě není opsaný"})
             continue
-        if card is None:
-            not_interpreted.append({**row, "duvod": "karta varianty zatím není schválená"})
+        if genotype.quality != Genotype.Quality.OK or not value:
+            not_interpreted.append({**row, "kod": NO_RESULT,
+                                    "duvod": "výsledek chybí nebo není jednoznačný "
+                                             f"({row['kvalita'].lower()})"})
+            continue
+        if notation.is_uncertain(item):
+            not_interpreted.append({**row, "kod": WAITS, "duvod":
+                                    "není potvrzené, podle kterého vlákna DNA laboratoř píše"})
+            continue
+        valid = gene_answers.valid(card)
+        if gene_answers.MEANS not in valid:
+            not_interpreted.append({**row, "kod": NO_TEXT,
+                                    "duvod": "garant zatím nepotvrdil, co výsledek znamená"})
             continue
         text = card.text_for(value)
-        if text is None or not text.client_text.strip():
-            not_interpreted.append({**row, "duvod": f"schválená karta nemá text pro genotyp "
-                                                    f"{row['genotyp_txt']}"})
+        if text is None or not wording.client(text.client_text):
+            not_interpreted.append({**row, "kod": NO_TEXT, "duvod": f"karta nemá text pro genotyp "
+                                                                    f"{row['genotyp_txt']}"})
             continue
         versions[variant.rsid] = card.version
-        shown = (text.expert_text.strip() or text.client_text) if clinician else text.client_text
-        biology = (card.biology_expert or card.biology_client) if clinician else card.biology_client
+        numbers = sources.add(card)
+
+        def read(client_text, expert_text="", numbers=numbers) -> str:
+            """Znění pro čtenáře: klientovi čisté, lékaři odborné (když je) s čísly zdrojů."""
+            if not clinician:
+                return wording.client(client_text)
+            return wording.doctor(expert_text, numbers) or wording.doctor(client_text, numbers)
+
+        shown = read(text.client_text, text.expert_text)
+        does = card.biology_client if gene_answers.DOES in valid else ""
         for hit in genetics.forbidden_in(card, shown):
             forbidden_hits.append(f"{variant.label}: „{hit}“")
-        recs = [r for r in card.recommendations.select_related("protocol")
-                if not r.genotype or r.genotype == value]
-        rec_dicts = [_recommendation(r, variant, row["genotyp_txt"]) for r in recs]
+        recs = [(r, read(r.text)) for r in card.recommendations.select_related("protocol")
+                if r.is_active and (not r.genotype or r.genotype == value)] \
+            if gene_answers.ADVICE in valid else []
+        rec_dicts = [_recommendation(r, variant, row["genotyp_txt"], rec_text)
+                     for r, rec_text in recs if rec_text]
         entry = {
-            **row, "text": shown, "biologie": biology,
-            "ucinek": card.effect if clinician else "",
-            "omezeni": card.limitations,
-            # populační frekvence jen odborníkovi a se zdrojem – klientovi nic neříká
-            "frekvence": text.frequency if clinician else "",
+            **row, "text": shown, "biologie": read(does, card.biology_expert),
+            "ucinek": wording.doctor(card.effect, numbers) if clinician else "",
+            "omezeni": read(card.limitations) if gene_answers.LIMITS in valid else "",
+            # populační frekvence jen odborníkovi a jen se zdrojem – klientovi nic neříká
+            "frekvence": text.frequency if clinician and variant.frequency_source.strip() else "",
             "frekvence_zdroj": variant.frequency_source if clinician and text.frequency else "",
             "kontext": _context_for(card, value, answers,
                                     measurement if variant.domain.show_measurements else None),
             "doporuceni": [r for r in rec_dicts if r["duvod_kod"] != Recommendation.Basis.MEASUREMENT],
-            "dukazy": [{"kod": e.code, "znak": e.trait, "podklad": e.basis_text,
-                        "pouziti": e.usage, "zdroje": e.source_labels}
-                       for e in card.evidence.all()] if clinician else [],
+            "dukazy": _evidence(card, numbers) if clinician else [],
         }
         by_domain.setdefault(variant.domain, []).append(entry)
         for r in rec_dicts:
             (measure_rows if r["duvod_kod"] == Recommendation.Basis.MEASUREMENT
              else rec_rows).append(r)
-        for src in card.sources.all():
-            sources.append({"citace": src.citation.strip(), "odkaz": src.url,
-                            "oznaceni": src.label, "varianta": variant.label})
 
     areas = []
     for domain, items in sorted(by_domain.items(), key=lambda d: (d[0].order, d[0].name)):
@@ -569,21 +647,10 @@ def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
     caffeine_domain = next((d for d in by_domain if d.code == "kofein"), None)
     caffeine = (_caffeine(subject, until)
                 if caffeine_domain is None or caffeine_domain.show_measurements else [])
-    numbered, seen = [], {}
-    for src in sources:
-        key = _norm(src["citace"])
-        if key in seen:
-            if src["varianta"] not in seen[key]["varianty"]:
-                seen[key]["varianty"].append(src["varianta"])
-            continue
-        link = src["odkaz"] if src["odkaz"] and src["odkaz"] not in src["citace"] else ""
-        seen[key] = {"cislo": len(numbered) + 1, "citace": src["citace"], "odkaz": link,
-                     "varianty": [src["varianta"]]}
-        numbered.append(seen[key])
     limitations = list(LIMITATIONS) + sorted({
         e["omezeni"].strip() for items in by_domain.values() for e in items if e["omezeni"].strip()})
-    versions_text = ",".join(f"{rsid}@v{version}" for rsid, version in sorted(versions.items()))
-    return {
+    versions_text = ", ".join(f"{rsid}@v{version}" for rsid, version in sorted(versions.items()))
+    content = {
         "ctenar": audience,
         "panel": {"nazev": panel.name, "verze": panel.version, "laborator": sample.provider
                   or panel.provider},
@@ -609,7 +676,7 @@ def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
         "mereni_rezim_text": MODE_NOTE[mode],
         "neinterpretovano": not_interpreted,
         "omezeni": limitations,
-        "zdroje": numbered,
+        "zdroje": sources.rows,
         "nepripustne_vyroky": forbidden_hits,
         "versions": {"karty": versions, "karty_text": versions_text,
                      "panel": f"{panel.code} v{panel.version}", "vzorek": sample.pk,
@@ -617,6 +684,48 @@ def compose(sample, response=None, *, audience=Audience.ATHLETE) -> dict:
                      "dotaznik_otisk": (questionnaire_fingerprint(response.questionnaire)
                                         if response is not None else ""),
                      "sestaveno": timezone.now().isoformat()},
+    }
+    if not clinician:
+        content["strucne"] = brief(content)
+    return content
+
+
+def brief(content: dict) -> dict:
+    """
+    Krátká zpráva pro klienta: gen po genu téma → výsledek → co znamená → co s tím. Doporučení,
+    které mají stejné dva a víc genů, je jednou na konci; měření jen podle jeho cíle.
+    """
+    entries = {e["varianta"]: (area["kod"], e)
+               for area in content["oblasti"] for e in area["polozky"]}
+    trials = [{"test": k["test"], "davka": k["davka"], "radky": [
+        f"{r['ukazatel']}: s kofeinem {r['s_kofeinem']}, bez kofeinu {r['bez']} "
+        f"({r['posouzeni']})" for r in k["rozdily"]]} for k in content["kofein"]]
+    genes = []
+    for row in content["genotypy"]:
+        if row["varianta"] not in entries:
+            continue
+        area, e = entries[row["varianta"]]
+        genes.append({
+            "tema": e["tema"], "gen": e["gen"], "vysledek": e["genotyp_txt"],
+            "dela": e["biologie"], "znamena": e["text"], "mez": e["omezeni"],
+            "zkusenost": [k["text"] for k in e["kontext"]],
+            "pokus": trials if area == "kofein" else [],
+            "doporuceni": [r["text"] for r in content["doporuceni"]
+                           if r["varianty"] == [e["varianta"]]]})
+        if area == "kofein":
+            trials = []                       # pokus s kofeinem jen jednou
+
+    def topics(code: str) -> list[str]:
+        return [n["tema"] for n in content["neinterpretovano"] if n["kod"] == code]
+
+    return {
+        "geny": genes,
+        "pro_kazdeho": [r["text"] for r in content["doporuceni"] if len(r["varianty"]) > 1],
+        "cil": content["cil"].get("cil", ""),
+        "k_cili": [{"text": m["text"], "vysledek_z": (m["k_dispozici"] or {}).get("date_txt", "")}
+                   for m in content["co_doplnit"] if not m["cil_neuveden"]],
+        "pokus": trials,                      # gen o kofeinu ve zprávě není, výsledek pokusu ano
+        "bez_textu": topics(NO_TEXT), "chybi": topics(NO_RESULT), "ceka": topics(WAITS),
     }
 
 
@@ -630,7 +739,7 @@ def template_summary(content: dict) -> str:
              f"{_plural(total, 'varianty', 'variant', 'variant')} v panelu "
              f"„{content['panel']['nazev']}“. U každé varianty uvádí, co o jejím genotypu říká "
              "schválená genová karta, a doporučení s uvedeným důvodem. Genotyp je dílčí "
-             "informace; měření a Vaše zkušenost mají přednost."]
+             "informace; měření a zkušenost klienta mají přednost."]
     for area in areas:
         parts = [f"{e['gen']} {e['genotyp_txt']}" for e in area["polozky"]]
         lines.append(f"• {area['nazev']}: {', '.join(parts)}.")
@@ -706,7 +815,8 @@ které není ve faktech. Nic neodvozuj z kombinace variant.
 že je „univerzální typ“, že má nebo nemá genetické riziko, ani nedoporučuj sport.
 3. Používej jen čísla, která jsou ve faktech, přesně jak tam jsou; nic nepočítej.
 4. Neuváděj zdroje ani studie.
-5. Vykej. Nepoužívej číslované seznamy; na výčet používej odrážky „•“.
+5. Zprávu čte lékař nebo fyzioterapeut: o klientovi piš ve třetí osobě. Nepoužívej \
+číslované seznamy; na výčet používej odrážky „•“.
 6. Nepiš úvodní ani závěrečné fráze o sobě; nepiš doložku – tu zpráva obsahuje zvlášť.
 7. Měření (pole mereni, unava, pokus_s_kofeinem) uváděj jen jako aktuální stav; nikdy ne \
 jako potvrzení, vysvětlení nebo důsledek genotypu. Pole dostupna_mereni jen říká, které \
@@ -791,6 +901,13 @@ def _content(report) -> dict:
     return compose(report.genetic_sample, report.questionnaire_response, audience=report.audience)
 
 
+def is_brief(report) -> bool:
+    """Krátká podoba pro klienta? (Zpráva vydaná před ní má ve snímku jen starší obsah.)"""
+    if report.audience != Audience.ATHLETE:
+        return False
+    return not report.snapshot or "strucne" in report.snapshot.get("genetika", {})
+
+
 def context(report) -> dict:
     """Podklad pro náhled, PDF i stránku zprávy; vydaná zpráva jde ze snímku."""
     from apps.reports.services import subject_name
@@ -844,6 +961,8 @@ def check_release(report) -> None:
     if content["nepripustne_vyroky"]:
         raise ReportError("Schválená karta obsahuje nepřípustný výrok: "
                           + "; ".join(content["nepripustne_vyroky"]))
+    if not content["oblasti"]:
+        raise ReportError(EMPTY)
 
 
 @transaction.atomic
@@ -883,9 +1002,12 @@ def build_draft(sample, *, user, audience, supersedes=None, model=None) -> Repor
     )
     report.input_fingerprint = report.compute_fingerprint({
         "vzorek": sample.pk, "dotaznik": response.pk if response else None,
-        "karty": content["versions"]["karty"], "ctenar": audience,
+        "karty": content["versions"]["karty"], "ctenar": audience, "cil": content["cil"].get("kod"),
         "genotypy": [(g["rsid"], g["genotyp"]) for g in content["genotypy"]],
     })
+    if audience == Audience.ATHLETE:
+        report.save()        # krátká zpráva pro klienta souhrn nepotřebuje – nic se nepíše
+        return report
     background = llm.is_enabled() and settings.LLM_BACKGROUND
     if background:
         text = template_summary(content)
@@ -931,10 +1053,17 @@ def context_for_testing(report) -> dict | None:
     return {
         "cislo": genetic.report_number,
         "vydano": genetic.released_at.strftime("%d.%m.%Y") if genetic.released_at else "",
-        "genotypy": [g for g in content.get("genotypy", []) if g.get("karta") not in ("—", None, "")],
+        "genotypy": _interpreted(content),
         "oblasti": [a["nazev"] for a in content.get("oblasti", [])],
         "veta": MEASUREMENT_NOTE,
     }
+
+
+def _interpreted(content: dict) -> list[dict]:
+    """Genotypy, ke kterým zpráva něco řekla (ostatní nemá smysl připomínat)."""
+    silent = {n["varianta"] for n in content.get("neinterpretovano", [])}
+    return [g for g in content.get("genotypy", []) if g.get("karta") not in ("—", None, "")
+            and g.get("varianta") not in silent]
 
 
 def machine_readable(report, context: dict) -> dict:

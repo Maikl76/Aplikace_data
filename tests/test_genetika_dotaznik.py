@@ -130,10 +130,12 @@ def test_vyplneni_v_laboratori_a_v_portalu(org):
     page = lab_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").content.decode()
     assert "Dotazník ke genetickému vyšetření" in page and "netýká se" in page
     assert 'name="q_vykonovy_profil"' in page and 'name="q_slozka"' in page
+    # celý dotazník je nepovinný: uloží se i jen zčásti vyplněný
+    assert "Celý dotazník je nepovinný" in page and "(nepovinné)" not in page
     data = {"q_hlavni_sport": "tenis", "q_zamereni": "rekreacni"}
     response = lab_client.post(f"/genetika/sportovec/{subject.pk}/dotaznik/", data)
-    assert response.status_code == 200 and "Chybí odpověď na povinné otázky" in response.content.decode()
-    assert QuestionnaireResponse.objects.count() == 0
+    assert response.status_code == 302 and QuestionnaireResponse.objects.count() == 1
+    assert questionnaires.latest(subject, "genetika").answers.filter(state="answered").count() == 2
     required = [q for q in questionnaires.questionnaire("genetika").questions.all() if q.required]
     data = {}
     for q in required:
@@ -152,8 +154,8 @@ def test_vyplneni_v_laboratori_a_v_portalu(org):
     assert response.status_code == 302
     saved = questionnaires.latest(subject, "genetika")
     assert saved.source == "sportovec" and saved.answers.filter(state="answered").count() == len(required)
-    page = lab_client.get(f"/genetika/sportovec/{subject.pk}/").content.decode()
-    assert "Vyplněno" in page and "Vyplnit znovu" in page and "tenis" not in page
+    page = lab_client.get(f"/genetika/sportovec/{subject.pk}/dotaznik/").content.decode()
+    assert "Naposledy vyplněno" in page and ">text</textarea>" in page
 
     # V portálu až po souhlasu; formulář je předvyplněný.
     athlete, athlete_client = _user(org, Role.ATHLETE, "jana@example.cz")
@@ -166,7 +168,7 @@ def test_vyplneni_v_laboratori_a_v_portalu(org):
     page = athlete_client.get(f"/muj/{subject.pk}/dotaznik/genetika/").content.decode()
     assert "Naposledy vyplněno" in page and 'value="3"' in page
     page = athlete_client.get(f"/muj/{subject.pk}/souhlasy/").content.decode()
-    assert "Upravit dotazník" in page and "dotazník vyplněn" in page
+    assert "Upravit celý dotazník (vyplněný" in page
     data["q_hlavni_sport"] = "běh"
     assert athlete_client.post(f"/muj/{subject.pk}/dotaznik/genetika/", data).status_code == 302
     latest = questionnaires.latest(subject, "genetika")
@@ -214,24 +216,24 @@ def test_scenare_se_napoji_na_otazky_a_shoda_odpovedi(org):
     assert not yesno.matches(Answer(question=scale_q, value=0.0, state="answered"))
 
 
-def test_po_chybe_zustanou_vyplnene_odpovedi(org):
-    """Zapomenutá povinná otázka nesmí smazat, co už je vyplněné (laboratoř i portál)."""
+def test_castecne_vyplneny_dotaznik_se_ulozi_a_predvyplni(org):
+    """Co je vyplněné, zůstane a příště se předvyplní (laboratoř i portál); chybějící nevadí."""
     _, lab_client = _user(org, Role.LAB, "laborant")
     subject = _adult(org)
     url = f"/genetika/sportovec/{subject.pk}/dotaznik/"
     data = {"q_hlavni_sport": "tenis", "q_zamereni": "rekreacni", "q_praxe_let": "12,5",
             "q_stres": "4", "q_kofein_davky__stav": "na", "q_slozka": ["silova"]}
-    response = lab_client.post(url, data)
-    page = response.content.decode()
-    assert response.status_code == 200 and QuestionnaireResponse.objects.count() == 0
+    assert lab_client.post(url, data).status_code == 302
+    page = lab_client.get(url).content.decode()
     assert ">tenis</textarea>" in page                                       # text
     assert 'name="q_zamereni" value="rekreacni" class="mt-1" checked' in page  # volba
     assert 'name="q_praxe_let" class="input w-32 text-sm py-1.5" value="12.5"' in page  # číslo
     assert 'name="q_stres" value="4" checked' in page                         # škála
     assert 'name="q_kofein_davky__stav" value="na" checked' in page           # stav
     assert 'name="q_slozka" value="silova" class="mt-1" checked' in page      # více možností
-    assert 'id="q-cil"' in page and 'href="#q-cil"' in page and "chybí odpověď" in page
-    assert "Co už je vyplněné, zůstalo" in page
+    assert "chybí odpověď" not in page
+    missing = questionnaires.latest(subject, "genetika").answers_by_code()["cil"]
+    assert missing.state == "missing"                       # nikdy se nepočítá jako „ne“
 
     # portál: totéž pro sportovce
     athlete, athlete_client = _user(org, Role.ATHLETE, "jana@example.cz")
@@ -239,9 +241,11 @@ def test_po_chybe_zustanou_vyplnene_odpovedi(org):
     identity.user = athlete
     identity.save()
     services.grant_consent(subject, by=athlete)
-    page = athlete_client.post(f"/muj/{subject.pk}/dotaznik/genetika/", data).content.decode()
+    page = athlete_client.get(f"/muj/{subject.pk}/dotaznik/genetika/").content.decode()
     assert ">tenis</textarea>" in page and 'name="q_stres" value="4" checked' in page
-    assert QuestionnaireResponse.objects.count() == 0
+    data["q_stres"] = "6"
+    assert athlete_client.post(f"/muj/{subject.pk}/dotaznik/genetika/", data).status_code == 302
+    assert questionnaires.latest(subject, "genetika").answers_by_code()["stres"].value == 6
 
 
 def test_nove_otazky_osnovy_se_doplni_na_sve_misto(org):

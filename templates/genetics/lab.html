@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Jak laboratoř píše výsledky – Genetika – FTVS{% endblock %}
+{% block content %}
+{% include "genetics/_tabs.html" with tab="geny" %}
+<a href="{% url 'genetics_genes' %}" class="text-sm link">← Geny</a>
+<h1 class="text-2xl font-semibold mt-1">Jak laboratoř píše výsledky</h1>
+<p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Vezměte si jeden výsledek z laboratoře a u každého genu vyberte, jak je na něm napsaný. Dělá se to jednou. Při opisování výsledků klienta se pak jen kliká na to, co je na papíře.</p>
+
+{% if not rows %}
+<section class="card p-5 text-sm text-muted">Zatím není žádný zapnutý gen.</section>
+{% else %}
+<form method="post">
+  {% csrf_token %}
+  <fieldset {% if not may %}disabled{% endif %}>
+  <section class="card p-5">
+    <label class="block max-w-md"><span class="text-sm font-medium">Která laboratoř test dělá</span>
+      <input name="laborator" value="{{ provider }}" maxlength="200" class="input mt-1" placeholder="název laboratoře"></label>
+    {% if any_ambiguous %}
+    <div class="ge-zdroje mt-4" data-otazka-laboratore>
+      <p class="text-sm">U genů s písmeny C/G a A/T vypadá výsledek stejně, i když ho laboratoř čte z opačné strany DNA. Aplikace to sama nepozná a klient by dostal opačný text. Zeptejte se proto laboratoře jednou větou:</p>
+      <p class="text-sm font-medium mt-2">„{{ question }}“</p>
+    </div>
+    {% endif %}
+    {% for r in rows %}
+    <fieldset class="ge-zapis" data-zapis="{{ r.variant.gene }}" x-data="{ z: '{{ r.chosen }}' }">
+      <legend><strong>{{ r.variant.topic }}</strong> <span class="text-xs text-muted">{{ r.variant.gene }} · {{ r.variant.rsid }}</span>{% if r.item.confirmed_at %} <span class="badge badge-good">potvrzeno{% if r.confirmed_by %} – {{ r.confirmed_by }}{% endif %} {{ r.item.confirmed_at|date:"j. n. Y" }}</span>{% endif %}</legend>
+      <div class="ge-moznosti">
+        {% for key, text in r.options %}
+          <label class="ge-moznost"><input type="radio" name="zapis_{{ r.item.pk }}" value="{{ key }}" x-model="z" {% if key == r.chosen %}checked{% endif %}><span>{{ text }}</span></label>
+        {% endfor %}
+        <label class="ge-moznost"><input type="radio" name="zapis_{{ r.item.pk }}" value="vlastni" x-model="z" {% if r.chosen == "vlastni" %}checked{% endif %}><span>jinak</span></label>
+        <label class="ge-moznost"><input type="radio" name="zapis_{{ r.item.pk }}" value="" x-model="z" {% if not r.chosen %}checked{% endif %}><span>zatím nevím</span></label>
+      </div>
+      <div class="ge-vlastni" x-show="z === 'vlastni'" x-cloak>
+        {% for g, label, lab in r.own %}<label class="text-sm">místo {{ label }} píše <input name="vlastni_{{ r.item.pk }}_{{ g }}" value="{{ lab }}" maxlength="16" class="input" autocomplete="off"></label>{% endfor %}
+      </div>
+      {% if r.variant.strand_note %}<details class="text-xs mt-1"><summary class="link cursor-pointer">poznámka pro odborníka</summary><p class="text-muted mt-1">{{ r.variant.strand_note }}</p></details>{% endif %}
+    </fieldset>
+    {% endfor %}
+  </section>
+
+  {% if changed %}
+  <section class="card p-5 mt-4 ge-pozor" id="drivejsi" data-drivejsi>
+    <h2 class="card-title">Zápis se mění u genů, které už mají opsané výsledky</h2>
+    <p class="text-sm text-2 mt-1">{% for r in changed %}{{ r.variant.topic }} ({{ r.results }}×){% if not forloop.last %}, {% endif %}{% endfor %}. Co s výsledky, které už jsou v aplikaci?</p>
+    <label class="vyber"><input type="radio" name="drive" value="precist"><span><strong>Zápis byl nastavený špatně.</strong> <span class="block text-sm text-2">Dřív opsané výsledky přečíst znovu podle nového zápisu.</span></span></label>
+    <label class="vyber"><input type="radio" name="drive" value="nechat"><span><strong>Laboratoř začala psát jinak.</strong> <span class="block text-sm text-2">Dřívější výsledky nechat, nový zápis platí od teď.</span></span></label>
+  </section>
+  {% endif %}
+
+  {% if may %}
+  <label class="vyber mt-4 max-w-2xl"><input type="checkbox" name="porovnano" value="1" required><span><strong>Porovnáno se vzorovým výsledkem z laboratoře</strong> <span class="block text-sm text-2">Zapíše se, kdo a kdy zápis potvrdil. Když laboratoř změní metodu, potvrdí se znovu.</span></span></label>
+  <div class="vys-akce"><button class="btn btn-primary">Potvrdit zápis</button><a class="link" href="{% url 'genetics_genes' %}">Zpět na geny</a></div>
+  {% endif %}
+  </fieldset>
+</form>
+{% if outer %}<p class="text-sm text-muted mt-3" data-jen-laborator>Potvrzuje se z počítače v laboratoři, kde je vzorový výsledek po ruce.</p>
+{% elif not may %}<p class="text-sm text-muted mt-3" data-jen-cteni>Zápis potvrzuje správce nebo garant.</p>{% endif %}
+{% endif %}
+{% endblock %}

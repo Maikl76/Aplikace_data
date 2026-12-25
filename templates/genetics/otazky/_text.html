@@ -1,0 +1,22 @@
+{# Jedno znění k potvrzení: i = položka z gene_views._item, popisek = název pole. Věty bez ověření jsou zvýrazněné. #}
+{% if i.flagged %}
+<div class="ge-zneni" x-data="{ uprav: {{ i.edit|yesno:'true,false' }}, bez: {{ i.drop|yesno:'true,false' }} }" data-zneni="{{ i.name }}">
+  {% if i.label %}<p class="ge-vysledek">výsledek <strong>{{ i.label }}</strong></p>{% endif %}
+  <div x-show="!uprav">
+    {% for odstavec in i.paragraphs %}<p class="ge-text">{% for s in odstavec %}{% if s.missing %}<del class="ge-chybi">{{ s.text }}</del> <span class="text-xs" style="color: var(--warn)">(chybí údaj: {{ s.missing }})</span> {% elif s.check %}<mark{% if i.check %} :class="bez && 'ge-pryc'"{% endif %}>{{ s.text }}{% if s.labels %}<sup>{{ s.labels|join:", " }}</sup>{% endif %}</mark> {% else %}{{ s.text }} {% endif %}{% endfor %}</p>{% endfor %}
+  </div>
+  <label class="block" x-show="uprav" x-cloak><span class="sr-only">{{ popisek }}{% if i.label %} {{ i.label }}{% endif %}</span>
+    <textarea name="text_{{ i.name }}" rows="{{ radky|default:4 }}" maxlength="2000" class="input">{{ i.text }}</textarea></label>
+  <div class="ge-volby">
+    {% if i.check %}<label x-show="!uprav"><input type="checkbox" name="bez_{{ i.name }}" value="1" x-model="bez" {% if i.drop %}checked{% endif %}> vynechat označené</label>{% endif %}
+    <label><input type="checkbox" name="uprav_{{ i.name }}" value="1" x-model="uprav" {% if i.edit %}checked{% endif %}> napsat po svém</label>
+  </div>
+</div>
+{% else %}
+<div class="ge-zneni" data-zneni="{{ i.name }}">
+  {% if i.label %}<p class="ge-vysledek">výsledek <strong>{{ i.label }}</strong></p>{% endif %}
+  <input type="hidden" name="uprav_{{ i.name }}" value="1">
+  <label class="block"><span class="{% if i.label %}sr-only{% else %}text-sm font-medium{% endif %}">{{ popisek }}{% if i.label %} {{ i.label }}{% endif %}</span>
+    <textarea name="text_{{ i.name }}" rows="{{ radky|default:4 }}" maxlength="2000" class="input mt-1">{{ i.text }}</textarea></label>
+</div>
+{% endif %}

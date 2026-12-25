@@ -28,6 +28,8 @@ AI_ADOPTED = "Podle návrhu AI"
 # Revize krok za krokem: záznam o změně textu karty a záznam o vrácení rozhodnutí.
 REVIEW_REASON = "Vyřešeno v revizi krok za krokem"
 UNDO_PREFIX = "Vráceno: "
+# Záznam o změně textu odpovědí na některou ze čtyř otázek u genu (gene_setup.py).
+ANSWER_REASON = "Odpověď na otázku"
 # Starší zápisy z revize krok za krokem mají v důvodu jen problémy úkolu (review.tasks_for).
 LEGACY_REVIEW_REASONS = ("značka k ověření [", "nepřípustný výrok „", "text chybí")
 # Zdroj z PubMedu, který do karty přidal přijatý (nebo upravený) návrh AI.
@@ -108,8 +110,9 @@ class GeneVariant(CatalogModel):
                                 help_text="Např. rs1815739 (c.1729C>T; p.Arg577Ter; R577X).")
     domain = models.ForeignKey(Domain, verbose_name="oblast", on_delete=models.PROTECT,
                                related_name="variants")
-    subtitle = models.CharField("podtitul", max_length=200, blank=True,
-                                help_text="Např. „Síla a výbušnost“.")
+    subtitle = models.CharField(
+        "téma pro klienta", max_length=200, blank=True,
+        help_text="Jak se gen jmenuje v seznamu genů a ve zprávě, např. „Síla a výbušnost“.")
     genotypes = models.JSONField(
         "genotypy", default=list,
         help_text='Kanonický zápis, např. ["CC", "CT", "TT"] nebo ["II", "ID", "DD"].')
@@ -119,6 +122,11 @@ class GeneVariant(CatalogModel):
     strand_note = models.TextField(
         "poznámka k zápisu", blank=True,
         help_text="Strandová nejednoznačnost, vztah k jinému rsID, konvence A/G vs. C/T…")
+    opposite_strand = models.BooleanField(
+        "písmena podle opačného vlákna", default=False,
+        help_text="Písmena genotypů na kartě jsou podle genu, který leží na opačném vlákně DNA "
+                  "– tedy opačně, než je uvádí databáze dbSNP. Rozhoduje u genů s písmeny A/T "
+                  "nebo C/G, kde se to z výsledku laboratoře nepozná.")
     frequency_source = models.CharField("zdroj frekvencí", max_length=500, blank=True)
     order = models.PositiveSmallIntegerField("pořadí", default=0)
     is_active = models.BooleanField(
@@ -140,6 +148,11 @@ class GeneVariant(CatalogModel):
     @property
     def label(self) -> str:
         return f"{self.gene} / {self.rsid}"
+
+    @property
+    def topic(self) -> str:
+        """Téma genu srozumitelně („Kofein“); bez něj gen sám."""
+        return self.subtitle.strip() or self.gene
 
     def alias(self, genotype: str) -> str:
         return str(self.genotype_aliases.get(genotype, "") or "")
@@ -214,6 +227,13 @@ class PanelItem(models.Model):
         help_text='Zápis laboratoře → kanonický genotyp, např. {"RR": "CC", "RX": "CT"}. '
                   "Prázdné = laboratoř píše kanonicky (nebo některý z jiných zápisů varianty).")
     note = models.CharField("poznámka", max_length=255, blank=True)
+    # Zápis laboratoře potvrzený podle vzorového výsledku (apps/genetics/notation.py). Bez něj
+    # nejde výsledek opsat: u genů s písmeny A/T a C/G se opačný zápis z písmen nepozná.
+    confirmed_at = models.DateTimeField("zápis potvrzen", null=True, blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="zápis potvrdil",
+                                     on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name="+")
+    confirmed_by_name = models.CharField("zápis potvrdil (jméno)", max_length=150, blank=True)
 
     class Meta:
         verbose_name = "varianta v panelu"
@@ -231,10 +251,11 @@ class PanelItem(models.Model):
         if not text:
             return None
         mapping = {str(k).strip().upper(): v for k, v in (self.genotype_map or {}).items()}
-        mapped = mapping.get(text.upper().replace("/", "").replace(" ", ""))
-        if mapped is None:
-            mapped = mapping.get(text.upper())
-        return self.variant.canonical(mapped if mapped is not None else text)
+        plain = text.upper().replace("/", "").replace(" ", "")
+        for candidate in (plain, text.upper(), plain[::-1] if len(plain) == 2 else ""):
+            if candidate in mapping:
+                return self.variant.canonical(mapping[candidate])
+        return self.variant.canonical(text)
 
 
 class GeneCard(CatalogModel):
@@ -272,6 +293,10 @@ class GeneCard(CatalogModel):
     import_note = models.TextField("poznámka z podkladů", blank=True,
                                    help_text="Co o kartě říkaly podklady při převodu; jen ke čtení.")
     change_summary = models.TextField("přehled změn proti předchozí verzi", blank=True)
+    # Kdo a kdy odpověděl na čtyři otázky u genu a co navrhli ostatní (apps/genetics/answers.py).
+    # None u schválené karty = schválená celá (starší postup), všechny čtyři odpovědi platí.
+    answers = models.JSONField("odpovědi na čtyři otázky", null=True, blank=True, default=None,
+                               editable=False)
     interactions_loaded = models.BooleanField(
         "interakce z podkladů načtené", default=False, editable=False,
         help_text="Kombinace z podkladů karty už jednou načtené – smazanou se při aktualizaci "
@@ -380,6 +405,9 @@ class Recommendation(models.Model):
         "pro cíl klienta", default=list, blank=True,
         help_text="U budoucího měření: kódy cílů z dotazníku (otázka „cil“), pro které má "
                   "měření smysl. Prázdné = zpráva měření nabídne bez ohledu na cíl.")
+    is_active = models.BooleanField(
+        "použít ve zprávě", default=True,
+        help_text="Vypnuté doporučení zůstane v kartě, ale do zprávy nejde.")
     order = models.PositiveSmallIntegerField("pořadí", default=0)
 
     class Meta:
@@ -659,8 +687,8 @@ class CardRevision(TimeStampedModel):
 
     @property
     def is_review_change(self) -> bool:
-        """Záznam o změně textu v revizi krok za krokem – ne sporné tvrzení k rozhodnutí."""
-        return bool(self.task_key) or self.reason.startswith((REVIEW_REASON,
+        """Záznam o změně textu (odpověď u genu, revize krok za krokem) – ne sporné tvrzení."""
+        return bool(self.task_key) or self.reason.startswith((REVIEW_REASON, ANSWER_REASON,
                                                                *LEGACY_REVIEW_REASONS))
 
     @property
@@ -728,6 +756,32 @@ class ReviewProposal(TimeStampedModel):
             return ""          # bez zdůvodnění ho napíše člověk – samotné označení nestačí
         who = f"{AI_ADOPTED} ({self.model})" if self.model else AI_ADOPTED
         return f"{who}: {self.justification.strip()}"
+
+
+class GeneticClient(TimeStampedModel):
+    """
+    Klient, který je v Genetice v seznamu, a jeho hlavní cíl – jediná otázka, kterou
+    zpráva potřebuje. Cíl zapíše laboratoř ve třetím kroku, nebo klient sám v portálu.
+    I to, že je někdo v seznamu, je údaj o genetickém vyšetření: záznam leží jen
+    v laboratoři (apps/core/entrance.py) a vidí ho jen účet s přístupem ke genetice.
+    """
+
+    subject = models.OneToOneField("subjects.Subject", verbose_name="klient",
+                                   on_delete=models.CASCADE, related_name="genetic_client")
+    goal = models.CharField("hlavní cíl", max_length=64, blank=True,
+                            help_text="Kód možnosti otázky „cil“ v dotazníku genetiky.")
+    goal_at = models.DateTimeField("cíl zapsán", null=True, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="přidal",
+                                   on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name="+")
+
+    class Meta:
+        verbose_name = "klient genetiky"
+        verbose_name_plural = "klienti genetiky"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.subject.code
 
 
 class GeneticSample(TimeStampedModel):

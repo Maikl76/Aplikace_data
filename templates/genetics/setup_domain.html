@@ -2,9 +2,10 @@
 {% load ui %}
 {% block title %}{% if domain %}{{ domain.name }}{% else %}Nová oblast{% endif %} – oblasti genetiky – FTVS{% endblock %}
 {% block content %}
+{% include "genetics/_tabs.html" %}
 <div class="max-w-3xl space-y-4">
   <div>
-    <a href="{% url 'genetics_setup_guarantors' %}" class="text-sm link">← Oblasti a garanti</a>
+    <a href="{% url 'genetics_setup_guarantors' %}" class="text-sm link">← Kdo za geny odpovídá</a>
     <h1 class="text-2xl font-semibold leading-tight">{% if domain %}{{ domain.name }}{% else %}Nová oblast{% endif %}
       {% if domain and not domain.is_active %}<span class="badge badge-warn align-middle">vypnutá</span>{% endif %}
       {% if default %}<span class="badge align-middle" title="Aplikace ji zakládá sama – jde jen vypnout">výchozí</span>{% endif %}</h1>
@@ -49,7 +50,7 @@
     <section class="card p-4">
       <h2 class="card-title mb-1">Karty v oblasti ({{ variants|length }})</h2>
       {% if variants %}
-        <p class="text-sm text-2 mb-2">Do jiné oblasti kartu přesunete v průvodci kartou – krok Varianta, pole Oblast. Schválenou kartu nejdřív otevřete jako novou verzi (Nová verze k revizi); schválí ji pak garant nové oblasti.</p>
+        <p class="text-sm text-2 mb-2">Do jiné oblasti kartu přesunete v průvodci kartou – krok Varianta, pole Oblast. Potvrzenou kartu nejdřív otevřete tlačítkem Upravit odborné texty; novou verzi pak potvrdí garant nové oblasti.</p>
         <ul class="text-sm space-y-1">
           {% for v in variants %}
             <li class="flex flex-wrap items-center gap-2">

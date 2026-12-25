@@ -31,7 +31,7 @@ def test_odkazy_vedou_na_existujici_stranky(client, org):
         if odkaz.startswith("#"):
             assert odkaz[1:] in kapitoly, f"chybí kapitola {odkaz}"
         elif odkaz.startswith("/") and not odkaz.startswith(("/admin", "/static")):
-            assert client.get(odkaz).status_code == 200, odkaz
+            assert client.get(odkaz, follow=True).status_code == 200, odkaz
 
 
 def test_bez_prihlaseni_presmeruje(client, db):

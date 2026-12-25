@@ -5,6 +5,14 @@ Kontrola modulu Genetika proti třem obsahovým podkladům:
 a *03 Kontrola úplnosti a revize v02*. Podklady samotné nejsou v repozitáři;
 obsah karet z nich nese `katalog/karty/*.json` (viz [genetika.md](genetika.md)).
 
+> **Od 12/2026 se genetika ovládá jednodušeji** (viz [genetika.md](genetika.md)):
+> garant potvrzuje čtyři otázky u genu, klient má tři kroky a dostane krátkou zprávu
+> bez zdrojů. Co tabulky níže říkají o zprávě (pořadí 1–6, *co víme → vyvodit → další
+> krok*, důkazy, frekvence, verze dotazníku), platí pro podrobnou zprávu **pro lékaře**.
+> *Oblasti a garanti*, *Interakce variant* a *Měření v genetické zprávě* jsou
+> v *Dalším nastavení*; *Revize krok za krokem* jsou *Odborné poznámky* a nerozhodnutý
+> revizní záznam už potvrzení nebrání (hlavní cíl nahradil povinný dotazník).
+
 Značení: **✔** bylo v aplikaci už dřív · **doplněno** = upraveno při této
 kontrole · **k rozhodnutí** = věcné rozhodnutí garanta nebo vedení projektu.
 
