@@ -1,5 +1,6 @@
 from datetime import date
 from functools import partial
+from math import isfinite
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -7,6 +8,8 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.utils.http import urlencode
 
 from apps.analytics import baseline, charts, compare, overview, queries, reference
 from apps.core import access
@@ -19,6 +22,8 @@ from apps.reports import body_svg
 
 from . import accounts, goals, retest, search, services
 from .models import AccountInvitation, Goal, Sport, Subject
+
+LIST_ROWS = 300       # řádků seznamu najednou, zbytek na kliknutí; hledá a počítá se ve všech
 
 
 @login_required
@@ -36,15 +41,17 @@ def subject_list(request):
         qs = qs.filter(products=product)
     q = request.GET.get("q", "").strip()
     subjects = (search.search(request.user, q, limit=None, base=qs) if q
-                else search.annotate(qs.order_by("code"), request.user, limit=300))
+                else search.annotate(qs.order_by("code"), request.user))
     plans = {p.subject.pk: p for p in retest.plans_for(subjects)}
     for s in subjects:
         s.plan = plans.get(s.pk)
-    due_count = sum(1 for p in plans.values() if p.is_due)
     show_due = bool(request.GET.get("na_rade"))
     if show_due:
         subjects = sorted((s for s in subjects if s.plan and s.plan.is_due),
                           key=lambda s: s.plan.due)
+    total = len(subjects)
+    if not request.GET.get("vse"):
+        subjects = subjects[:LIST_ROWS]
 
     choices = services.choices_for(request.user)
     context = {"subjects": subjects, "q": q, "sports": choices["sports"], "sport_id": sport,
@@ -53,10 +60,20 @@ def subject_list(request):
                    pk__in=Subject.products.through.objects.filter(
                        subject__in=Subject.objects.for_user(request.user)).values("testkind")),
                "product_id": product, "inactive": inactive, "show_inactive": show_inactive,
-               "show_due": show_due, "due_count": due_count}
+               "show_due": show_due, "total": total, "rest": total - len(subjects),
+               "filtered": bool(q or sport or product or show_due)}
     if request.headers.get("HX-Request"):
-        return render(request, "subjects/_subject_rows.html", context)
-    return render(request, "subjects/subject_list.html", context)
+        response = render(request, "subjects/_subject_rows.html", context)
+        # filtr zůstane v adrese: Zpět z karty klienta vrátí tentýž výběr
+        used = urlencode({k: v for k, v in request.GET.items() if v})
+        response["HX-Replace-Url"] = request.path + (f"?{used}" if used else "")
+    else:
+        # kolik klientů je na řadě, se počítá ze všech, na filtru nezávisí
+        response = render(request, "subjects/subject_list.html", {
+            **context, "due_count": len(retest.due_plans(request.user)),
+            "may_create": services.may_create(request.user)})
+    patch_vary_headers(response, ["HX-Request"])       # výsek není celá stránka
+    return response
 
 
 @login_required
@@ -218,10 +235,6 @@ def subject_today(request, pk):
 
 # --- ruční založení a úprava -------------------------------------------------------
 
-def _may_add_sport(user) -> bool:
-    return access.may_add_sport(user)
-
-
 def _may_edit(user) -> bool:
     """Klienta zakládá a upravuje účet s oprávněním (přístup účtu: klienti)."""
     return access.can(user, "subjects_edit")
@@ -229,8 +242,6 @@ def _may_edit(user) -> bool:
 
 def _form_page(request, form, subject=None, duplicates=None):
     from django.conf import settings
-
-    from .services import has_data
 
     categories = sorted(set(Subject.objects.for_user(request.user).exclude(category="")
                             .values_list("category", flat=True)))
@@ -240,7 +251,8 @@ def _form_page(request, form, subject=None, duplicates=None):
         "to_session": subject is None and _to_session(request),
         "display_name": subject.display_for(request.user) if subject else "",
         "may_manage": _may_manage(request.user),
-        "has_data": has_data(subject) if subject else False,
+        "blockers": services.blockers(subject) if subject else [],
+        "empty_days": subject.sessions.count() if subject else 0,
         "dokumenty": subject.consents.exclude(document="") if subject else [],
     })
 
@@ -323,17 +335,14 @@ def subject_new(request):
         messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
                                 "u uživatele vyberte organizaci.")
         return redirect("subject_list")
+    may_add_sport = access.may_add_sport(request.user)
     form = SubjectForm(request.POST or None, **services.choices_for(request.user),
-                       initial=services.preset_for(request.user),
+                       initial=services.preset_for(request.user), new_sport=may_add_sport,
                        visible=partial(access.would_see, request.user))
     if request.method == "POST":
         if not settings.IDENTITY_ENCRYPTION_KEY:
             messages.error(request, "Chybí šifrovací klíč – jméno nejde uložit. Spusťte "
                                     "aplikaci přes spustit.bat, klíč se doplní sám.")
-            return _form_page(request, form)
-        if form.is_valid() and form.cleaned_data.get("new_sport") and not _may_add_sport(request.user):
-            form.add_error("new_sport", "Nový sport zakládá správce nebo účet se všemi sporty – "
-                                        "vyberte sport ze seznamu.")
             return _form_page(request, form)
         duplicates = _check(request, form, organization)
         if duplicates is not None and "exact" not in duplicates:
@@ -374,15 +383,14 @@ def subject_edit(request, pk):
     if identity and not settings.IDENTITY_ENCRYPTION_KEY:
         messages.error(request, "Chybí šifrovací klíč – jméno nejde přečíst ani uložit.")
         return redirect("subject_detail", pk=pk)
-    choices = services.choices_for(request.user, subject)
+    # klient vedený jen pod kódem (import bez jmen) jméno mít nemusí; když se vyplní, platí celé
+    unnamed = identity and not services.has_name(subject)
+    options = {**services.choices_for(request.user, subject), "identity": identity,
+               "unnamed": unnamed, "new_sport": access.may_add_sport(request.user)}
     if request.method == "POST":
-        form = SubjectForm(request.POST, **choices, identity=identity,
+        form = SubjectForm(request.POST, **options,
                            visible=partial(access.would_see, request.user))
-        if form.is_valid() and form.cleaned_data.get("new_sport") and not _may_add_sport(request.user):
-            form.add_error("new_sport", "Nový sport zakládá správce nebo účet se všemi sporty – "
-                                        "vyberte sport ze seznamu.")
-            return _form_page(request, form, subject=subject)
-        if not identity:
+        if not identity or (unnamed and form.is_valid() and not form.cleaned_data["last_name"]):
             if form.is_valid():
                 services.update_profile(subject, form.cleaned_data)
                 record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code)
@@ -399,8 +407,7 @@ def subject_edit(request, pk):
         return _form_page(request, form, subject, duplicates)
     if identity:
         record(request, AuditLog.Action.VIEW, subject, subject_code=subject.code, identita=True)
-    form = SubjectForm(initial=services.initial(subject, identity=identity), **choices,
-                       identity=identity)
+    form = SubjectForm(initial=services.initial(subject, identity=identity), **options)
     return _form_page(request, form, subject)
 
 
@@ -560,11 +567,16 @@ def subject_retest(request, pk):
                 raise ValueError
             subject.retest_weeks, subject.next_test_date = weeks, None
         elif mode == "datum":
-            subject.next_test_date = date.fromisoformat(request.POST.get("datum", "").strip())
+            day = date.fromisoformat(request.POST.get("datum", "").strip())
+            if day < timezone.localdate():
+                messages.error(request, "Termín dalšího měření je v minulosti. Plán se nezměnil.")
+                return redirect(back)
+            subject.next_test_date = day
         else:
             subject.retest_weeks, subject.next_test_date = None, None
     except ValueError:
-        messages.error(request, "Interval zadejte v týdnech (1 až 104), termín jako datum.")
+        messages.error(request, "Interval zadejte v týdnech (1 až 104), termín jako datum. "
+                                "Plán se nezměnil.")
         return redirect(back)
     subject.save(update_fields=["retest_weeks", "next_test_date", "updated_at"])
     record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code, plan=mode)
@@ -585,11 +597,16 @@ def subject_goal(request, pk):
     try:
         metric = choices[int(request.POST.get("metrika", ""))]
         target = float(request.POST.get("cil", "").strip().replace(",", ".").replace(" ", ""))
+        if not isfinite(target):
+            raise ValueError
         raw = request.POST.get("do", "").strip()
         due = date.fromisoformat(raw) if raw else None
     except (KeyError, ValueError):
         messages.error(request, "Vyberte klíčový ukazatel a zadejte cílovou hodnotu jako číslo "
                                 "(dokdy jako datum).")
+        return redirect(back)
+    if due is not None and due < timezone.localdate():
+        messages.error(request, "Termín cíle je v minulosti. Vyberte den, dokdy se má splnit.")
         return redirect(back)
     if not metric.is_plausible(target):
         messages.error(request, f"Cíl {target:g} je mimo obvyklé rozmezí ukazatele {metric.name}.")
@@ -666,12 +683,15 @@ def subject_invitation(request, pk, inv_pk):
     except Exception:  # bez klíče
         email = ""
     if request.method == "POST" and request.POST.get("akce") == "email":
-        if accounts.send_invitation(invitation, url):
-            from django.contrib import messages
+        from django.contrib import messages
 
+        if accounts.send_invitation(invitation, url):
             messages.success(request, f"Pozvánka odeslána na {email}.")
             record(request, AuditLog.Action.UPDATE, invitation, subject_code=subject.code,
                    odeslano="e-mail")
+        else:
+            messages.error(request, "Pozvánku se nepodařilo odeslat, poštovní server "
+                                    "neodpovídá. Zkuste to později, nebo předejte odkaz či QR kód.")
         return redirect("subject_invitation", pk=pk, inv_pk=inv_pk)
     search.label([subject], request.user, subject=lambda s: s)
     return render(request, "subjects/invitation.html", {

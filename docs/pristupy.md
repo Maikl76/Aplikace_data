@@ -202,7 +202,8 @@ na metodika, nebo ho udělá garantem oblasti.
   Z dokumentace příjemce, kterému už byla předána, ji stažení neodstraní.
 - **Vydanou zprávu nesmaže nikdo**, ani správce v administraci Djanga – ta
   dovolí smazat jen rozepsanou. Výmaz osobních údajů řeší anonymizace
-  klienta; zprávy po ní zůstávají jen pod kódem.
+  klienta; zprávy po ní zůstávají jen pod kódem – jméno zmizí i z vydaných
+  a z jejich PDF, nic jiného se v nich nezmění.
 
 ## Metodik
 

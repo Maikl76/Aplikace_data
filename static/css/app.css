@@ -264,7 +264,7 @@ body {
 .search-results { background: var(--surface); border: 1px solid var(--border);
                   border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .12); }
 .search-results a { display: flex; gap: .6rem; align-items: center; padding: .5rem .75rem; }
-.search-results a:hover, .search-results a:focus { background: var(--surface-2); }
+.search-results a:hover, .search-results a:focus, .search-results a.vybrany { background: var(--surface-2); }
 
 /* --- tmavý režim pro starší obrazovky (utility třídy Tailwindu) ---------- */
 .dark .bg-white { background-color: var(--surface) !important; }
@@ -712,6 +712,14 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 /* co se ukládá samo a krok zpět */
 .zp-uprava-lista { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; padding: .4rem .9rem; font-size: .82rem;
                    background: var(--accent-soft); color: var(--accent-strong); border-bottom: 1px solid var(--border); }
+.zp-ulozene { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .5rem; width: 100%; }
+.zp-ulozene [hidden] { display: none; }
+.zp-ulozene select { width: auto; max-width: min(100%, 17rem); padding-top: .35rem; padding-bottom: .35rem; }
+.zp-ulozene .link { background: none; border: 0; padding: .2rem 0; cursor: pointer; }
+.zp-ulozene .link[disabled] { opacity: .45; cursor: default; }
+.zp-ulozene p { flex-basis: 100%; margin: 0; }
+.zp-ulozene p.je-spatne { color: var(--bad); }
+.zp-vlastni { flex-wrap: wrap; }
 .zp-ulozeno { margin-left: auto; color: var(--good); }
 .zp-ulozeno.je-spatne { color: var(--bad); }
 .zp-uprava-lista .link { background: none; border: 0; padding: .2rem 0; font-size: .82rem; cursor: pointer; }

@@ -22,7 +22,7 @@
       <div class="min-w-0">
         <div class="font-semibold text-lg leading-tight">{{ s.jmeno }}</div>
         {% if s.jmeno != s.code %}<div class="text-sm text-muted">{{ s.code }}</div>{% endif %}
-        <div class="text-sm text-2 mt-1">{{ s.sport|default:"" }}{% if s.category %} · {{ s.category }}{% endif %}</div>
+        <div class="text-sm text-2 mt-1">{{ s.comes_for }}{% if s.category %} · {{ s.category }}{% endif %}</div>
       </div>
     </div>
   {% empty %}

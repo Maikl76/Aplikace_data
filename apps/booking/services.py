@@ -218,6 +218,26 @@ def _session_note(request, participant) -> str:
     return ". ".join(parts)
 
 
+def forget_note(participant) -> None:
+    """
+    Výmaz osobních údajů: co si o sobě klient napsal do objednávky (cíl, zranění), zmizí
+    i z poznámky testovacího dne, kam se to při schválení opsalo. Číslo objednávky zůstane.
+    """
+    session = participant.session
+    if session is None or not session.note:
+        return
+    try:
+        injury = participant.injury
+    except Exception:  # bez klíče nebo jiný klíč
+        injury = ""
+    note = session.note
+    for private in filter(None, (injury, participant.request.goal_note)):
+        note = note.replace(private, "(vymazáno)")
+    if note != session.note:
+        session.note = note
+        session.save(update_fields=["note"])
+
+
 @transaction.atomic
 def approve(request: BookingRequest, user, *, note: str = "") -> list[Participant]:
     """Založí klienty, souhlasy a testovací dny. Vrací účastníky s vazbami."""

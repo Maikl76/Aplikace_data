@@ -231,6 +231,34 @@
     var pole = document.getElementById("hledani");
     if (pole) { e.preventDefault(); pole.focus(); }
   });
+  // Nalezené klienty jde vybrat z klávesnice: šipky nahoru a dolů, Enter otevře vybraného, jinak prvního.
+  (function () {
+    var pole = document.getElementById("hledani"), kam = document.getElementById("vysledky-hledani");
+    if (!pole || !kam) return;
+    var nacteno = null, ceka = false;                 // nacteno = k čemu patří zobrazené výsledky
+    function odkazy() { return Array.prototype.slice.call(kam.querySelectorAll("a[href]")); }
+    function vybrany() { return kam.querySelector("a.vybrany"); }
+    function otevri() { var a = vybrany() || odkazy()[0]; if (a) location.href = a.href; }
+    kam.addEventListener("htmx:afterSwap", function (e) {
+      nacteno = new URL(e.detail.pathInfo.finalRequestPath, location.href).searchParams.get("q") || "";
+      if (ceka && nacteno === pole.value) { ceka = false; otevri(); }
+    });
+    pole.addEventListener("input", function () { ceka = false; });
+    pole.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (nacteno === pole.value) otevri(); else ceka = true;          // výsledky se teprve hledají
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        var a = odkazy(), ted = a.indexOf(vybrany());
+        if (!a.length) return;
+        e.preventDefault();
+        if (ted >= 0) a[ted].classList.remove("vybrany");
+        ted = e.key === "ArrowDown" ? (ted + 1) % a.length : (ted <= 0 ? a.length : ted) - 1;
+        a[ted].classList.add("vybrany");
+        a[ted].scrollIntoView({ block: "nearest" });
+      }
+    });
+  })();
   // Formulář s delší prací (data-jednou="text"): po odeslání se tlačítka zamknou,
   // ukazují text a uplynulý čas a druhé odeslání se zahodí – nic nevznikne dvakrát.
   document.addEventListener("submit", function (e) {

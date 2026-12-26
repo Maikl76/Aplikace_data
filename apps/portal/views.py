@@ -14,7 +14,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.views import PasswordChangeView
-from django.db.models import Count, Max
+from django.db.models import Count
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -32,6 +32,7 @@ from apps.reports.models import Audience, Report
 from apps.subjects import accounts, goals
 from apps.subjects.access import subjects_for
 from apps.subjects.models import Sharing
+from apps.subjects.search import measured_days
 
 from .forms import RegistrationForm
 
@@ -62,7 +63,7 @@ def _subject(request, pk):
 
 def _subjects(request):
     rows = list(subjects_for(request.user).filter(is_active=True)
-                .annotate(pocet_mereni=Count("sessions", distinct=True)).order_by("code"))
+                .annotate(**measured_days()).order_by("code"))
     for s in rows:
         s.jmeno = s.display_for(request.user)
         s.cekajici = s.sharings.filter(status=Sharing.Status.REQUESTED).count()
@@ -416,8 +417,7 @@ def coach_home(request):
         return redirect("coach_home")
 
     rows = list(subjects_for(request.user).filter(is_active=True)
-                .annotate(pocet_mereni=Count("sessions", distinct=True),
-                          posledni=Max("sessions__date")).order_by("code"))
+                .annotate(**measured_days()).order_by("code"))
     from apps.subjects import retest
 
     plans = {p.subject.pk: p for p in retest.plans_for(rows)}

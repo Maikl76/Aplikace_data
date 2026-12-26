@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.catalog.models import BodyRegion
+from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.subjects.models import Subject
@@ -26,8 +27,8 @@ FIELDS = ("exam_type", "date", "provider", "external_reference", "load_restricti
 
 
 def _may_edit(user) -> bool:
-    """Vyšetření zapisuje ten, kdo vidí identitu klienta (laborant, správce)."""
-    return user.is_superuser or user.sees_identity
+    """Vyšetření zapisuje účet s přístupem k vyšetřením, který smí upravovat klienty."""
+    return access.can(user, "exams") and access.can(user, "subjects_edit")
 
 
 def _denied(request, reason):

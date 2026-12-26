@@ -18,5 +18,9 @@
     <td>{% if s.plan %}{% with b=s.plan.badge %}{% if b.1 %}<span class="badge {{ b.0 }}" title="{{ s.plan.text }}">{{ b.1 }}</span>{% else %}<span class="text-muted">—</span>{% endif %}{% endwith %}{% endif %}</td>
   </tr>
 {% empty %}
-  <tr><td colspan="7" class="text-muted py-6 text-center">{% if show_due %}Nikdo není na řadě.{% else %}Nikdo neodpovídá hledání.{% endif %}</td></tr>
+  <tr><td colspan="7" class="text-muted py-6 text-center">{% if show_due %}Nikdo není na řadě.{% elif filtered %}Nikdo neodpovídá hledání.{% else %}Zatím tu nikdo není. Klienti přibudou i sami, při importu z přístroje a při schválení objednávky.{% endif %}</td></tr>
 {% endfor %}
+{% if rest %}
+  <tr data-dalsi-klienti><td colspan="7" class="text-muted py-4 text-center">Zobrazeno {{ subjects|length }} z {{ total }} klientů.
+    <button type="button" class="link" hx-get="{% url 'subject_list' %}" hx-include="#filtr-klientu" hx-vals='{"vse": "1"}' hx-target="#vysledky">Zobrazit všechny</button></td></tr>
+{% endif %}

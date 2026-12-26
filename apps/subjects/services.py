@@ -74,14 +74,16 @@ def _learn_name(subject, first_name, last_name, birth_date):
 
 def _consents(subject, wanted: set[str]):
     today = timezone.localdate()
-    valid = {c.scope: c for c in subject.consents.all() if c.is_valid}
+    valid = [c for c in subject.consents.all() if c.is_valid]
     for scope in FORM_CONSENTS:
-        if scope in wanted and scope not in valid:
+        granted = [c for c in valid if c.scope == scope]
+        if scope in wanted and not granted:
             Consent.objects.create(subject=subject, scope=scope, granted_on=today,
                                    note="zadáno v aplikaci")
-        elif scope not in wanted and scope in valid:
-            valid[scope].revoked_on = today
-            valid[scope].save(update_fields=["revoked_on", "updated_at"])
+        elif scope not in wanted:
+            for consent in granted:         # může jich být víc (objednávka, administrace)
+                consent.revoked_on = today
+                consent.save(update_fields=["revoked_on", "updated_at"])
 
 
 def _apply_profile(subject, organization, data):
@@ -160,6 +162,12 @@ def may_create(user) -> bool:
     return access.can(user, "subjects_edit") and user.sees_identity
 
 
+def has_name(subject) -> bool:
+    """Má klient uložené jméno? Klient z importu bez jmen je vedený jen pod kódem."""
+    identity = SubjectIdentity.objects.filter(subject=subject).first()
+    return identity is not None and bool(identity.first_name_enc or identity.last_name_enc)
+
+
 @transaction.atomic
 def create_subject(organization, data) -> Subject:
     from apps.ingest.services import _next_subject_code
@@ -207,10 +215,20 @@ class SubjectError(Exception):
     """Akci s klientem nejde provést – uživatel se musí dozvědět proč."""
 
 
-def has_data(subject) -> bool:
-    """Má klient naměřená data nebo zprávy? Pak ho smazat nejde."""
-    return (subject.sessions.exists() or subject.reports.exists()
-            or subject.team_reports.exists())
+def blockers(subject) -> list[str]:
+    """Co klient má a smazáním by se ztratilo; prázdný seznam = založený omylem, smazat jde."""
+    from apps.measurements.removal import session_blockers
+
+    out = []
+    if any(session_blockers(session) for session in subject.sessions.all()):
+        out.append("naměřená data")
+    if subject.reports.exists() or subject.team_reports.exists():
+        out.append("zprávu")
+    if subject.genetic_samples.exists():
+        out.append("genetický výsledek")
+    if subject.questionnaire_responses.filter(session__isnull=True).exists():
+        out.append("vyplněný dotazník")
+    return out
 
 
 def set_active(subject, active: bool) -> None:
@@ -221,16 +239,20 @@ def set_active(subject, active: bool) -> None:
 @transaction.atomic
 def delete_subject(subject) -> None:
     """
-    Smazání – jen klient bez měření a zpráv (třeba založený omylem).
-    Longitudinální data se nesmí ztratit omylem; s daty jen deaktivace
-    nebo anonymizace.
+    Smazání – jen klient bez měření, zpráv a genetiky (třeba založený omylem), i s testovacími
+    dny, do kterých nikdo nic nezapsal. Longitudinální data se nesmí ztratit omylem; s daty jen
+    deaktivace nebo anonymizace.
     """
-    if has_data(subject):
-        raise SubjectError(f"Klienta {subject.code} nelze smazat – má naměřená data nebo "
-                           f"zprávy. Použijte deaktivaci, nebo anonymizaci (výmaz osobních "
-                           f"údajů podle GDPR).")
+    if has := blockers(subject):
+        raise SubjectError(f"Klienta {subject.code} nelze smazat – má {', '.join(has)}. "
+                           f"Použijte deaktivaci, nebo anonymizaci (výmaz osobních údajů "
+                           f"podle GDPR).")
+    from apps.measurements.removal import delete_session
+
     from . import accounts
 
+    for session in subject.sessions.all():
+        delete_session(session)
     users = accounts.account_users(subject)
     for consent in subject.consents.all():
         if consent.document:
@@ -245,18 +267,31 @@ def anonymize(subject) -> list[str]:
     Výmaz osobních údajů (GDPR): jméno, datum narození, kontakt, údaje
     z objednávek, identifikátory v přístrojích a podepsané dokumenty. Měření
     a zprávy zůstanou pod pseudonymním kódem – už je k člověku nic nepřiřadí.
+    Jméno zmizí i z vydaných zpráv, jejich PDF a z poznámek (erase.py).
     Vrací, co se smazalo (pro záznam a hlášku).
     """
     from apps.booking.models import BookingRequest, Participant
+    from apps.booking.services import forget_note
     from apps.ingest.models import StagedMeasurement
 
-    from . import accounts
+    from . import accounts, erase
     from .models import Sharing
 
     done = []
     users = accounts.account_users(subject)
+    participants = list(Participant.objects.filter(subject=subject)
+                        .select_related("request", "session"))
+    for participant in participants:
+        forget_note(participant)
+    # napřed texty: jakmile zmizí identita, není podle čeho jméno poznat
+    reports, notes = erase.forget_name(subject, erase.Names(subject.code, *_names(
+        subject, participants)))
     if SubjectIdentity.objects.filter(subject=subject).delete()[0]:
         done.append("jméno, datum narození a kontakt")
+    if reports:
+        done.append(f"jméno ve zprávách ({reports})")
+    if notes:
+        done.append(f"jméno v poznámkách ({notes})")
     if accounts.deactivate_orphans(users):
         done.append("účet klienta / zástupce (vypnut)")
     if subject.sharings.filter(status=Sharing.Status.ACTIVE).update(
@@ -264,7 +299,6 @@ def anonymize(subject) -> list[str]:
         done.append("sdílení s trenérem (odvoláno)")
     if subject.external_ids.all().delete()[0] or subject.source_key:
         done.append("identifikátory v přístrojích a otisky jména")
-    participants = list(Participant.objects.filter(subject=subject))
     if participants:
         Participant.objects.filter(subject=subject).update(
             first_name_enc="", last_name_enc="", birth_date_enc="", injury_enc="")
@@ -293,6 +327,19 @@ def anonymize(subject) -> list[str]:
     subject.is_active = False
     subject.save(update_fields=["source_key", "note", "is_active"])
     return done
+
+
+def _names(subject, participants) -> list[tuple[str, str]]:
+    """Jména, pod kterými klienta zná karta a objednávky: [(jméno, příjmení)]."""
+    out = []
+    identity = SubjectIdentity.objects.filter(subject=subject).first()
+    for source in (identity, *participants):
+        try:
+            if source is not None:
+                out.append((source.first_name, source.last_name))
+        except Exception:  # bez klíče nebo jiný klíč – jméno nejde přečíst
+            continue
+    return out
 
 
 def raw_files_with(subject) -> int:

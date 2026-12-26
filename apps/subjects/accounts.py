@@ -7,6 +7,7 @@ klient nebo zástupce ve svém účtu; laboratoř i trenér o něj mohou
 jen požádat.
 """
 
+import logging
 import secrets
 from datetime import timedelta
 
@@ -17,6 +18,8 @@ from django.utils import timezone
 from apps.core.models import Role, User
 
 from .models import AccountInvitation, Consent, Guardian, Sharing, SubjectIdentity
+
+logger = logging.getLogger(__name__)
 
 INVITATION_DAYS = 30
 
@@ -73,7 +76,7 @@ def register(invitation, *, email: str, password: str) -> User:
 
 
 def send_invitation(invitation, url: str, email: str = "") -> bool:
-    """E‑mail s odkazem na uložený kontakt klienta. Bez nastaveného serveru nic."""
+    """E‑mail s odkazem na uložený kontakt klienta. False = neodešel (server, adresa, výpadek)."""
     if not settings.EMAIL_HOST:
         return False
     if not email:
@@ -83,12 +86,16 @@ def send_invitation(invitation, url: str, email: str = "") -> bool:
         return False
     from django.core.mail import send_mail
 
-    send_mail(
-        "Přístup k výsledkům funkčního testování",
-        "Dobrý den,\n\nlaboratoř FTVS UK vám zřizuje přístup k výsledkům testování. "
-        f"Účet si založíte tímto odkazem (platí {INVITATION_DAYS} dní):\n\n{url}\n\n"
-        "Laboratoř funkční diagnostiky FTVS UK",
-        None, [email])
+    try:
+        send_mail(
+            "Přístup k výsledkům funkčního testování",
+            "Dobrý den,\n\nlaboratoř FTVS UK vám zřizuje přístup k výsledkům testování. "
+            f"Účet si založíte tímto odkazem (platí {INVITATION_DAYS} dní):\n\n{url}\n\n"
+            "Laboratoř funkční diagnostiky FTVS UK",
+            None, [email])
+    except Exception:  # poštovní server neodpovídá nebo adresu odmítl – odkaz se předá jinak
+        logger.exception("Pozvánka pro %s neodešla.", invitation.subject.code)
+        return False
     return True
 
 

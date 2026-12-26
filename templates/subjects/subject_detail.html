@@ -27,7 +27,7 @@
         <button type="submit" class="btn" title="Dnes založí testovací den se stejnými testy jako {{ repeat_session.date|date:'j. n. Y' }} ({{ repeat_session.protokoly|join:', ' }})">{% icon "plus" %}Zopakovat poslední den</button>
       </form>
     {% endif %}
-    {% if last_session %}
+    {% if last_session and pristup.reports_draft %}
       <form method="post" action="{% url 'report_create' last_session.pk %}">
         {% csrf_token %}
         <button type="submit" class="btn" onclick="this.querySelector('span').textContent='Připravuji zprávu…'"
@@ -35,7 +35,7 @@
       </form>
     {% endif %}
     <a href="{% url 'subject_qr' subject.pk %}" class="btn" title="QR karta – naskenováním otevřete dnešní testování">{% icon "qr" %}</a>
-    {% if user.sees_identity or user.is_superuser %}
+    {% if may_edit %}
       <a href="{% url 'subject_edit' subject.pk %}" class="btn" title="Upravit údaje klienta (jméno, datum narození, sport, produkty, souhlasy)">{% icon "edit" %}</a>
     {% endif %}
   </div>
@@ -94,8 +94,8 @@
                 {% if r.qualifiers.speed %}<span class="text-muted">· {{ r.qualifiers.speed|floatformat:0 }}°/s</span>{% endif %}
                 {% if r.qualifiers.segment %}<span class="text-muted">· {{ r.qualifiers.segment }}</span>{% endif %}
               </td>
-              <td class="text-right tabular-nums">{{ r.index_pct|floatformat:1 }} %</td>
-              <td>{% if r.exceeds_threshold %}<span class="badge badge-warn">{% icon "alert" "w-3.5 h-3.5" %}nad 10 %</span>{% else %}<span class="text-muted text-xs">v mezích</span>{% endif %}</td>
+              <td class="text-right tabular-nums whitespace-nowrap">{{ r.index_pct|floatformat:1 }} %</td>
+              <td class="whitespace-nowrap">{% if r.exceeds_threshold %}<span class="badge badge-warn">{% icon "alert" "w-3.5 h-3.5" %}nad 10 %</span>{% else %}<span class="text-muted text-xs">v mezích</span>{% endif %}</td>
             </tr>
           {% endfor %}
         </tbody>
@@ -104,8 +104,7 @@
   </div>
 {% elif not ma_strany and sessions %}
   <div class="card px-4 py-3 mb-8 text-sm text-2">
-    Tento klient nemá měření rozlišená na levou a pravou stranu — asymetrii
-    spočítat nelze. Data z původní aplikace stranu nenesla; nová měření už ano.
+    Stranové rozdíly se ukážou, až se něco změří zvlášť vlevo a vpravo.
   </div>
 {% endif %}
 
@@ -128,9 +127,9 @@
         <details class="mt-1">
           <summary class="cursor-pointer link text-xs">Plán opakování</summary>
           <form method="post" action="{% url 'subject_retest' subject.pk %}" class="mt-2 p-3 rounded-lg space-y-2 text-sm" style="background: var(--surface-2)">{% csrf_token %}
-            <label class="flex items-center gap-2"><input type="radio" name="rezim" value="baterie" {% if not subject.retest_weeks and not subject.next_test_date %}checked{% endif %}> podle balíčku pro sport{% if plan.source == "baterie" %} ({{ plan.weeks }} týdnů){% elif not subject.retest_weeks %} (balíček zatím interval nemá – nastavíte ho v Metodice testování){% endif %}</label>
-            <label class="flex flex-wrap items-center gap-2"><input type="radio" name="rezim" value="vlastni" {% if subject.retest_weeks and not subject.next_test_date %}checked{% endif %}> vlastní interval <input name="tydny" value="{{ subject.retest_weeks|default:'' }}" inputmode="numeric" class="input text-sm py-1" style="width: 5rem" placeholder="12"> týdnů</label>
-            <label class="flex flex-wrap items-center gap-2"><input type="radio" name="rezim" value="datum" {% if subject.next_test_date %}checked{% endif %}> konkrétní termín <input type="date" name="datum" value="{{ subject.next_test_date|date:'Y-m-d' }}" class="input text-sm py-1" style="width: 11rem"> <span class="text-xs text-muted">po měření přestane platit a dál se počítá interval</span></label>
+            <label class="flex items-center gap-2"><input type="radio" name="rezim" value="baterie" {% if not subject.retest_weeks and not subject.next_test_date %}checked{% endif %}> {% if subject.sport_id %}podle balíčku pro sport{% if plan.source == "baterie" %} ({{ plan.weeks }} týdnů){% elif not subject.retest_weeks %} (balíček zatím interval nemá – nastavíte ho v Metodice testování){% endif %}{% else %}bez pravidelného opakování{% endif %}</label>
+            <label class="flex flex-wrap items-center gap-2"><input type="radio" name="rezim" value="vlastni" {% if subject.retest_weeks and not subject.next_test_date %}checked{% endif %}> vlastní interval <input name="tydny" value="{{ subject.retest_weeks|default:'' }}" inputmode="numeric" oninput="this.form.rezim.value = 'vlastni'" class="input text-sm py-1" style="width: 5rem" placeholder="12"> týdnů</label>
+            <label class="flex flex-wrap items-center gap-2"><input type="radio" name="rezim" value="datum" {% if subject.next_test_date %}checked{% endif %}> konkrétní termín <input type="date" name="datum" value="{{ subject.next_test_date|date:'Y-m-d' }}" min="{% now 'Y-m-d' %}" oninput="this.form.rezim.value = 'datum'" class="input text-sm py-1" style="width: 11rem"> <span class="text-xs text-muted">po měření přestane platit a dál se počítá interval</span></label>
             <button class="btn btn-sm btn-primary">Uložit plán</button>
           </form>
         </details>
@@ -240,7 +239,7 @@
           <label class="text-xs">Klíčový ukazatel<select name="metrika" class="input text-sm py-1 mt-0.5" required>{% for m in goal_metrics %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</select></label>
           <div class="flex flex-wrap gap-2">
             <label class="text-xs">Cílová hodnota<input name="cil" required inputmode="decimal" class="input text-sm py-1 mt-0.5" style="width: 7rem" placeholder="40"></label>
-            <label class="text-xs">Dokdy<input type="date" name="do" class="input text-sm py-1 mt-0.5" style="width: 11rem"></label>
+            <label class="text-xs">Dokdy<input type="date" name="do" min="{% now 'Y-m-d' %}" class="input text-sm py-1 mt-0.5" style="width: 11rem"></label>
           </div>
           <label class="text-xs">Poznámka<input name="poznamka" maxlength="200" class="input text-sm py-1 mt-0.5" placeholder="např. domluveno s trenérem"></label>
           <div><button class="btn btn-sm btn-primary">Uložit cíl</button> <span class="text-xs text-muted">Výchozím bodem postupu je poslední naměřená hodnota.</span></div>

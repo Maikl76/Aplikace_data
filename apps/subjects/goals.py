@@ -169,7 +169,7 @@ class Progress:
         if self.status == "overdue":
             return base.replace("Zbývá", "Termín prošel, zbývá", 1)
         if self.reached_on:
-            return base + f" Splněno už {self.reached_on:%d.%m.%Y}, poslední měření je pod cílem."
+            return base + f" Splněno už {self.reached_on:%d.%m.%Y}, poslední měření cíl nesplňuje."
         return base
 
     def badge(self) -> tuple[str, str]:

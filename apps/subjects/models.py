@@ -414,6 +414,12 @@ class AccountInvitation(TimeStampedModel):
     def is_valid(self) -> bool:
         return self.used_at is None and self.expires_at > timezone.now()
 
+    @property
+    def for_whom(self) -> str:
+        """Do věty „Pozvánka pro …“: klienta, nebo zákonného zástupce klienta."""
+        return ("klienta" if self.kind == self.Kind.ATHLETE
+                else "zákonného zástupce klienta")
+
 
 class Sharing(TimeStampedModel):
     """

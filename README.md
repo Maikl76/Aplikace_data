@@ -235,9 +235,13 @@ Klienta s naměřenými daty databáze smazat nedovolí a je to záměr:
 v longitudinálních datech by chyběl navždy. Místo toho **Deaktivovat** —
 zmizí ze seznamů, data zůstanou.
 
-Pro **výmaz podle GDPR** smažte jeho záznam v *Identity klientů*. Měření
-pak zůstanou, ale už je nelze spojit s konkrétní osobou — což je u
-výzkumných dat obvykle to, co se po výmazu požaduje.
+Pro **výmaz podle GDPR** slouží *Anonymizovat* (karta klienta → tužka →
+*Další akce*, jen správce). Smaže identitu, kontakt, údaje z objednávek,
+identifikátory z přístrojů a podepsané souhlasy a jméno nahradí kódem i ve
+zprávách (také vydaných, i v jejich PDF), v poznámkách a v záznamu změn
+(`apps/subjects/erase.py`). Měření zůstanou, ale už je nelze spojit
+s konkrétní osobou — což je u výzkumných dat obvykle to, co se po výmazu
+požaduje. Původní soubory z přístrojů a starší zálohy výmaz nemění.
 
 ## Zadávání u přístroje
 

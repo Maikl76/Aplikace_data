@@ -33,7 +33,11 @@ class FocusChoiceField(forms.ModelChoiceField):
 
 
 class SubjectForm(forms.Form):
-    """Údaje klienta. ``visible`` = vidí ho pak účet, který ho ukládá? (access.would_see)"""
+    """
+    Údaje klienta. ``visible`` = vidí ho pak účet, který ho ukládá? (access.would_see).
+    ``unnamed`` = klient vedený jen pod kódem: jméno a narození nejsou povinné, ale vyplní se
+    všechno, nebo nic. ``new_sport`` = účet smí založit nový sport.
+    """
 
     first_name = forms.CharField(label="Jméno", max_length=100)
     last_name = forms.CharField(label="Příjmení", max_length=100)
@@ -76,12 +80,17 @@ class SubjectForm(forms.Form):
                        "confirm_duplicate")
 
     def __init__(self, *args, sports=None, teams=None, products=None, identity=True,
-                 visible=None, **kwargs):
+                 visible=None, unnamed=False, new_sport=True, **kwargs):
         super().__init__(*args, **kwargs)
-        self.identity, self.visible = identity, visible
+        self.identity, self.visible, self.unnamed = identity, visible, unnamed
         if not identity:
             for name in self.IDENTITY_FIELDS:
                 self.fields.pop(name)
+        elif unnamed:
+            for name in ("first_name", "last_name", "birth_date"):
+                self.fields[name].required = False
+        if not new_sport:
+            self.fields.pop("new_sport")
         self.fields["sport"].queryset = sports if sports is not None else Sport.objects.none()
         self.fields["team"].queryset = teams if teams is not None else Team.objects.none()
         if products is None:
@@ -103,6 +112,12 @@ class SubjectForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        named = [name for name in ("first_name", "last_name", "birth_date") if data.get(name)]
+        if self.unnamed and (named or data.get("email") or data.get("phone")):
+            for name in ("first_name", "last_name", "birth_date"):
+                if name not in named and name not in self.errors:
+                    self.add_error(name, "Doplňte, nebo nechte jméno, příjmení, datum narození "
+                                         "i kontakt prázdné.")
         team = data.get("team")
         if team is not None and data.get("sport") is None and not data.get("new_sport"):
             data["sport"] = team.sport               # tým patří ke sportu, nemusí se psát dvakrát
@@ -118,6 +133,8 @@ class SubjectForm(forms.Form):
 
     def clean_birth_date(self):
         value = self.cleaned_data["birth_date"]
+        if value is None:                       # klient vedený jen pod kódem
+            return None
         if value > timezone.localdate():
             raise forms.ValidationError("Datum narození je v budoucnosti.")
         if value < date(1900, 1, 1):

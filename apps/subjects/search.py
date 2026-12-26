@@ -10,7 +10,8 @@ hledají jen podle kódu.
 import unicodedata
 
 from django.conf import settings
-from django.db.models import Count, F, Max
+from django.db.models import Count, Exists, F, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 
 from .models import Subject
 
@@ -66,6 +67,21 @@ def name_parts_for(subjects, user) -> dict[int, tuple[str, str]]:
     return parts
 
 
+def measured_days() -> dict:
+    """
+    Anotace klienta: kolik dnů se u něj měřilo a kdy naposledy. Den jen naplánovaný (zatím bez
+    hodnot) se nepočítá – stejně jako na kartě klienta.
+    """
+    from apps.measurements.models import Measurement, TestSession
+
+    days = TestSession.objects.filter(
+        Exists(Measurement.objects.filter(trial__protocol_run__session=OuterRef("pk"))),
+        subject=OuterRef("pk"))
+    count = days.order_by().values("subject").annotate(n=Count("pk")).values("n")
+    return {"pocet_mereni": Coalesce(Subquery(count), 0),
+            "posledni_mereni": Subquery(days.order_by("-date").values("date")[:1])}
+
+
 def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) -> list:
     """
     Doplní ke klientům jméno k zobrazení, počet měření a poslední datum.
@@ -74,7 +90,7 @@ def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) 
     """
     # Identita kvůli věku z přesného data narození – jedním dotazem, ne po řádcích.
     qs = subjects.select_related("identity").prefetch_related("products").annotate(
-        pocet_mereni=Count("sessions", distinct=True), posledni_mereni=Max("sessions__date"))
+        **measured_days())
     if recent:
         qs = qs.order_by(F("posledni_mereni").desc(nulls_last=True), "code")
     rows = list(qs[:limit] if limit else qs)
@@ -86,7 +102,7 @@ def annotate(subjects, user, *, limit: int | None = None, recent: bool = False) 
 
 
 def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
-    """Klienti, jejichž kód nebo jméno obsahuje dotaz (bez ohledu na diakritiku)."""
+    """Klienti, jejichž kód nebo jméno obsahuje dotaz (bez ohledu na diakritiku); neaktivní na konci."""
     qs = (base if base is not None else Subject.objects.for_user(user)).select_related("sport")
     query = (query or "").strip()
     if not query:
@@ -95,7 +111,7 @@ def search(user, query: str, *, limit: int | None = 8, base=None) -> list:
     needle = _plain(query)
     by_code = set(qs.filter(code__icontains=query).values_list("pk", flat=True))
     by_name = {pk for pk, name in names_for(qs, user).items() if needle in _plain(name)}
-    found = qs.filter(pk__in=by_code | by_name).order_by("code")
+    found = qs.filter(pk__in=by_code | by_name).order_by("-is_active", "code")
     return annotate(found, user, limit=limit)
 
 

@@ -302,7 +302,7 @@ def _clean_days(session_ids, journal) -> int:
 
 def _forget_people(journal) -> int:
     """Zapamatovaná čísla a podoby jmen pryč; noví klienti pryč, pokud o nich nic dalšího není."""
-    from apps.subjects.services import SubjectError, delete_subject, has_data
+    from apps.subjects.services import SubjectError, blockers, delete_subject
 
     _delete(SubjectExternalId.objects.all(), journal.ids)
     for subject in _found(Subject.objects.select_related("identity"), journal.births):
@@ -312,7 +312,7 @@ def _forget_people(journal) -> int:
             identity.save(update_fields=["birth_date_enc", "updated_at"])
     removed = 0
     for subject in _found(Subject.objects.all(), journal.subjects):
-        used = (has_data(subject) or subject.sessions.exists() or subject.consents.exists()
+        used = (blockers(subject) or subject.sessions.exists() or subject.consents.exists()
                 or subject.goals.exists() or subject.external_exams.exists())
         if used:
             continue                      # někdo s klientem mezitím pracuje – zůstane

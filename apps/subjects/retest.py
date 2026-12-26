@@ -98,6 +98,8 @@ class Plan:
             if self.weeks and self.last_date is None:
                 return (f"Zatím bez měření; po prvním měření se termín dalšího spočítá "
                         f"({self.interval_text}).")
+            if not self.subject.sport_id:            # balíček pro sport se ho netýká
+                return "Bez plánu opakování: nastavte klientovi vlastní interval nebo termín."
             return ("Bez plánu opakování: nastavte interval u balíčku pro sport, nebo vlastní "
                     "u klienta.")
         base = f"Další měření do {self.due:%d.%m.%Y}"

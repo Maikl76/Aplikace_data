@@ -43,6 +43,44 @@ def test_deaktivace_a_seznam(lab):  # noqa: F811
     assert subject.is_active
 
 
+def _zmerit(session):
+    from apps.catalog.models import MetricDef, Protocol
+    from apps.measurements.models import Measurement, ProtocolRun, Trial
+
+    run = ProtocolRun.objects.create(session=session, protocol=Protocol.objects.create(
+        code="skok", name="Skok"))
+    trial = Trial.objects.create(protocol_run=run, number=1)
+    Measurement.objects.create(trial=trial, value=30, metric=MetricDef.objects.create(
+        code="vyska", name="Výška", unit="cm"))
+
+
+def test_klient_zalozeny_omylem_jde_smazat_i_s_prazdnym_dnem(lab, admin):  # noqa: F811
+    org, sport, lab_client = lab
+    subject = _new(lab_client, sport)
+    TestSession.objects.create(organization=org, subject=subject, date=date(2026, 3, 1))
+    page = admin.get(f"/klienti/{subject.pk}/upravit/").content.decode()
+    assert "s prázdnými testovacími dny (1)" in page and "Smazat nejde" not in page
+    admin.post(f"/klienti/{subject.pk}/akce/", {"akce": "smazat", "potvrzeni": subject.code})
+    assert not Subject.objects.exists() and not TestSession.objects.exists()
+
+
+def test_klienta_s_genetickym_vysledkem_nebo_dotaznikem_smazat_nejde(lab, admin):  # noqa: F811
+    from apps.catalog.models import Questionnaire
+    from apps.genetics.models import GenePanel, GeneticSample
+    from apps.measurements.models import QuestionnaireResponse
+
+    org, sport, lab_client = lab
+    subject = _new(lab_client, sport)
+    sample = GeneticSample.objects.create(subject=subject, panel=GenePanel.objects.create(
+        code="p", name="Panel"))
+    QuestionnaireResponse.objects.create(subject=subject, questionnaire=Questionnaire.objects.create(
+        code="d", name="Dotazník"))
+    page = admin.get(f"/klienti/{subject.pk}/upravit/").content.decode()
+    assert "klient má genetický výsledek, vyplněný dotazník a to se nesmí ztratit" in page
+    admin.post(f"/klienti/{subject.pk}/akce/", {"akce": "smazat", "potvrzeni": subject.code})
+    assert GeneticSample.objects.filter(pk=sample.pk).exists()
+
+
 def test_smazat_jen_bez_dat_a_jen_spravce(lab, admin, settings, tmp_path):  # noqa: F811
     org, sport, lab_client = lab
     settings.MEDIA_ROOT = tmp_path
@@ -73,9 +111,9 @@ def test_smazat_jen_bez_dat_a_jen_spravce(lab, admin, settings, tmp_path):  # no
 
     # Se měřením smazat nejde.
     other = _new(lab_client, sport, first_name="Petr", last_name="Dvořák")
-    TestSession.objects.create(organization=org, subject=other, date=date(2026, 3, 1))
+    _zmerit(TestSession.objects.create(organization=org, subject=other, date=date(2026, 3, 1)))
     page = admin.get(f"/klienti/{other.pk}/upravit/").content.decode()
-    assert "Smazat nejde" in page
+    assert "Smazat nejde – klient má naměřená data a to" in page
     response = admin.post(f"/klienti/{other.pk}/akce/", {"akce": "smazat",
                                                            "potvrzeni": other.code}, follow=True)
     assert "nelze smazat" in response.content.decode()

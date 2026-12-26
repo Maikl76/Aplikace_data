@@ -3,14 +3,14 @@
 {% block content %}
 <div class="mb-5">
   <a href="{% url 'subject_detail' subject.pk %}#ucet" class="text-sm link">← {{ subject.jmeno }}</a>
-  <h1 class="text-2xl font-semibold mt-1">Pozvánka k účtu – {{ invitation.get_kind_display }}</h1>
+  <h1 class="text-2xl font-semibold mt-1">Pozvánka k účtu pro {{ invitation.for_whom }}</h1>
   <p class="text-sm text-muted">Platí do {{ invitation.expires_at|date:"d.m.Y" }}, jde použít jednou.
     {% if invitation.used_at %}<strong>Už byla použita {{ invitation.used_at|date:"d.m.Y H:i" }}.</strong>{% endif %}</p>
 </div>
 <div class="grid md:grid-cols-2 gap-4 max-w-4xl">
   <div class="card p-5 flex flex-col items-center gap-3">
     <div class="w-56 h-56 [&>svg]:w-full [&>svg]:h-full">{{ qr|safe }}</div>
-    <p class="text-sm text-center text-muted">Klient naskenuje telefonem, nebo odkaz opíše.</p>
+    <p class="text-sm text-center text-muted">Stačí naskenovat telefonem, nebo odkaz opsat.</p>
   </div>
   <div class="card p-5 space-y-3">
     <label class="block"><span class="text-xs text-2">Odkaz</span>

@@ -10,7 +10,9 @@
     </div>
   </div>
   <p class="text-2 mb-3">Dnes zatím nemá založený testovací den.</p>
-  {% if choice.tests %}
+  {% if not pristup.measure %}
+    <p class="text-sm text-muted mb-5">Založí ho účet, který smí zadávat měření.</p>
+  {% elif choice.tests %}
     <p class="text-sm text-muted mb-2">Založí se s těmito testy. {{ choice.why }}</p>
     <div class="flex flex-wrap gap-1 mb-5">{% for p in choice.tests %}<span class="badge">{{ p.name }}</span>{% endfor %}</div>
   {% else %}
@@ -18,7 +20,7 @@
   {% endif %}
   <form method="post" class="flex flex-wrap gap-2">
     {% csrf_token %}
-    <button type="submit" class="btn btn-primary">{% icon "plus" %}Založit dnešní testování</button>
+    {% if pristup.measure %}<button type="submit" class="btn btn-primary">{% icon "plus" %}Založit dnešní testování</button>{% endif %}
     <a href="{% url 'subject_detail' subject.pk %}" class="btn">Karta klienta</a>
   </form>
 </div>
