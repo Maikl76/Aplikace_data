@@ -160,7 +160,6 @@ class Names:
 
         return re.sub(r"(?<=>)[^<>]+(?=<)", node, html)
 
-
     def _header(self, match) -> str:
         """„Adam Smyšlený (kód)“ → kód; „Zpráva klienta (kód)“ zůstane, není to jméno."""
         words = match.group(1).split()
@@ -235,12 +234,15 @@ def forget_name(subject, names: Names) -> tuple[int, int]:
     """
     Nahradí jméno kódem ve všem, co ke klientovi patří. Volá se, dokud je jméno ještě známé.
     Vrací (počet zpráv, počet poznámek a dalších záznamů), ve kterých jméno bylo.
+
+    Když jméno známé není (identitu už někdo smazal), zmizí aspoň z hlaviček zpráv, kam ho
+    napsala aplikace – tam se pozná podle kódu za ním.
     """
+    reports = sum(_report(report, names) for report in subject.reports.all())
     if not names:
-        return 0, 0
+        return reports, 0
     subject.baseline_label = names.clean(subject.baseline_label)
     subject.save(update_fields=["baseline_label"])
-    reports = sum(_report(report, names) for report in subject.reports.all())
     for team_report in subject.team_reports.all():
         if changes := _changes(team_report, TEAM_FIELDS, names, others=True):
             type(team_report).objects.filter(pk=team_report.pk).update(**changes)

@@ -380,6 +380,10 @@ register(BlockType(
     "polovina týmu.",
     _t("tym_rozlozeni"), kinds=(TEAM,), options=(_caption(),)))
 register(BlockType(
+    "tym_vzkaz", "Co má tým dělat", "Hodnocení",
+    "Vzkaz trenérovi, který napíšete na stránce zprávy. Bez něj se část neukáže.",
+    _t("tym_vzkaz"), kinds=(TEAM,), mandatory=WITH_REASON))
+register(BlockType(
     "tym_pozor", "Na koho se zaměřit", "Hodnocení",
     "Klienti se skutečným zhoršením (nad MDC) a kdo v období chyběl.",
     _t("tym_pozor"), kinds=(TEAM,)))
@@ -402,8 +406,8 @@ DEFAULTS = {
     # = dosavadní pevná podoba souhrnu za období
     PERIOD: ("obdobi_hlavicka", "souhrn", "obdobi_prehled", "obdobi_hodnoty", "obdobi_vyvoj",
              "obdobi_cile", "obdobi_doporuceni", "dolozka"),
-    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_tabulka", "tym_rozlozeni",
-           "tym_pozor", "tym_plan", "dolozka"),
+    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_vzkaz", "tym_tabulka",
+           "tym_rozlozeni", "tym_pozor", "tym_plan", "dolozka"),
 }
 
 
@@ -471,7 +475,8 @@ def _presets_team() -> list[tuple[str, str, list[dict]]]:
     return [
         ("vychozi", "Úplná týmová zpráva", _preset(*DEFAULTS[TEAM])),
         ("strucne", "Stručně – hlavní zprávy, tabulka, na koho se zaměřit", _preset(
-            "tym_hlavicka", "hlavni_zpravy", "souhrn", ("tym_tabulka", {"vysvetlivky": False}),
+            "tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_vzkaz",
+            ("tym_tabulka", {"vysvetlivky": False}),
             "tym_pozor", "dolozka")),
     ]
 
@@ -660,7 +665,13 @@ def composition_of(report) -> list[dict]:
     """Skladba zprávy; starší vydaná zpráva bez skladby = podrobná (tak vypadaly všechny)."""
     kind = report_kind(report)
     if report.composition:
-        return normalize(report.composition, kind)
+        out = normalize(report.composition, kind)
+        if kind == TEAM and not report.is_editable:
+            # týmová zpráva se kreslí ze skladby i po vydání: část, kterou při vydání neměla,
+            # do ní dodatečně nepřibude
+            had = {e.get("blok") for e in report.composition}
+            out = [e for e in out if e["blok"] in had]
+        return out
     return default_composition(kind, report.audience if report.is_editable else None)
 
 
@@ -700,12 +711,14 @@ def has_content(key: str, context: dict) -> bool:
         return bool(context.get("period_recommendations"))
     if key == "tym_plan":
         return bool((context.get("data") or {}).get("plan"))
+    if key == "tym_vzkaz":
+        return bool((getattr(context.get("report"), "custom_note", "") or "").strip())
     return True
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
 SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava",
-                   "naroky", "zony", "hlavni"}
+                   "naroky", "zony", "hlavni", "tym_vzkaz"}
 
 
 def _data_functions() -> dict:
@@ -866,8 +879,8 @@ NATURAL_ORDER = {
              "vysledky_karty", "obdobi_prehled",
              "obdobi_hodnoty", "obdobi_vyvoj", "obdobi_cile", "obdobi_doporuceni", "priste",
              "dolozka"),
-    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_tabulka", "tym_rozlozeni",
-           "tym_pozor", "tym_plan", "dolozka"),
+    TEAM: ("tym_hlavicka", "hlavni_zpravy", "souhrn", "tym_vzkaz", "tym_tabulka",
+           "tym_rozlozeni", "tym_pozor", "tym_plan", "dolozka"),
 }
 
 

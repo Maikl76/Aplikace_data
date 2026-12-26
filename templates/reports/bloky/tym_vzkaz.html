@@ -1,0 +1,3 @@
+{# Co má tým dělat – vzkaz trenérovi ze stránky zprávy (blok bez vzkazu se neukáže). #}
+<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Co má tým dělat</h2>
+<div data-rady data-slovo data-u="vzkaz" data-klic="vse">{{ report.custom_note|linebreaks }}</div>

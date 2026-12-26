@@ -203,6 +203,24 @@ def test_pdf_a_priloha_vydane_zpravy_se_vyrobi_bez_jmena(lab, adam):  # noqa: F8
     assert "myšlen" not in json.dumps(data, ensure_ascii=False) and data["sportovec"]["kod"] == subject.code
 
 
+def test_drive_smazana_identita_zmizi_i_z_vydane_zpravy(lab, adam):  # noqa: F811
+    """Koho anonymizovala starší verze (nebo smazaný záznam identity), stačí anonymizovat znovu."""
+    from apps.subjects.models import SubjectIdentity
+
+    subject, _, report = adam
+    released = reports.release(report, user=lab["user"])
+    SubjectIdentity.objects.filter(subject=subject).delete()
+    from apps.booking.models import Participant
+
+    Participant.objects.update(first_name_enc="", last_name_enc="", birth_date_enc="", injury_enc="")
+    assert "Adam Smyšlený (" in released.rendered_html
+    page = _spravce(lab).post(f"/klienti/{subject.pk}/akce/", {
+        "akce": "anonymizovat", "potvrzeni": subject.code}, follow=True).content.decode()
+    released.refresh_from_db()
+    assert "jméno ve zprávách (1)" in page
+    assert "Adam Smyšlený (" not in released.rendered_html + released.rendered_web
+
+
 def test_bez_weasyprint_stare_pdf_nezustane(lab, adam, monkeypatch):  # noqa: F811
     subject, _, report = adam
     released = reports.release(report, user=lab["user"])

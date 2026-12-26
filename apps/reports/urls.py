@@ -1,12 +1,13 @@
 from django.urls import path
 
-from . import edit_api, edit_views, team_views, views
+from . import edit_api, edit_views, saved_text_views, team_views, views
 
 urlpatterns = [
     # tři místa: K vydání, Vydané, Další nastavení
     path("", edit_views.waiting_list, name="report_list"),
     path("vydane/", edit_views.archive, name="report_archive"),
     path("dalsi/", edit_views.more, name="report_more"),
+    path("ulozene-texty/", saved_text_views.saved_text_list, name="saved_texts"),
     path("odlozit/<int:session_pk>/", edit_views.postpone, name="report_postpone"),
     path("vratit/<int:session_pk>/", edit_views.bring_back, name="report_bring_back"),
     path("odlozit-starsi/", edit_views.postpone_older, name="report_postpone_older"),

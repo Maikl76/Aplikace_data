@@ -16,11 +16,12 @@
     <fieldset{% if not may_draft %} disabled data-jen-cteni{% endif %}>
     <h2 class="card-title" id="co-je-hlavni"><label for="hlavni">1. Co je hlavní?</label></h2>
     <p class="text-sm text-2 mt-1">Text je připravený z výsledků týmu, bez jmen. Můžete ho přepsat.</p>
-    <textarea id="hlavni" name="summary" rows="8" class="input mt-2 text-sm leading-relaxed" data-hlavni-pole>{{ report.summary }}</textarea>
+    <textarea id="hlavni" name="summary" rows="8" class="input mt-2 text-sm leading-relaxed" data-hlavni-pole>{{ summary_text }}</textarea>
     <div data-upozorneni>{{ notices }}</div>
     <h2 class="card-title mt-6" id="co-ma-delat"><label for="vlastni">2. Co má tým dělat?</label></h2>
     <p class="text-sm text-2 mt-1">Vzkaz trenérovi, vlastními slovy.</p>
-    <textarea id="vlastni" name="custom_note" rows="4" class="input mt-2 text-sm leading-relaxed" data-vlastni-pole>{{ report.custom_note }}</textarea>
+    <textarea id="vlastni" name="custom_note" rows="4" class="input mt-2 text-sm leading-relaxed" data-vlastni-pole>{{ note_text }}</textarea>
+    {% include "reports/_ulozene.html" %}
     </fieldset>
     {% if not may_draft %}<p class="text-sm text-muted mt-6">Zprávu tu jen čtete.</p>{% else %}
     <div class="vys-akce">

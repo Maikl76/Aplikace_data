@@ -37,11 +37,13 @@ from . import (
     narrative,
     proposal,
     readers,
+    saved_texts,
     services,
 )
-from .models import AUDIENCE_FOR, Audience, Report
+from .models import AUDIENCE_FOR, Audience, Report, SavedText
 
-KNOWN = (edits.EditError, corrections.CorrectionError, adjust.AdjustError, services.ReportError)
+KNOWN = (edits.EditError, corrections.CorrectionError, adjust.AdjustError, services.ReportError,
+         saved_texts.SavedTextError)
 TYPING_AUDIT = timedelta(minutes=10)
 
 
@@ -72,15 +74,17 @@ def _answer(request, report):
     except KNOWN as exc:
         return JsonResponse({"chyba": str(exc)}, status=409)
     report.refresh_from_db()
-    return JsonResponse({**state(report, typing=extra.pop("psani", False)), **extra})
+    return JsonResponse({**state(report, typing=extra.pop("psani", False),
+                                 names=team_names(request, report)), **extra})
 
 
 # --- stav stránky po uložení ----------------------------------------------------------------------
 
-def state(report, *, typing: bool = False) -> dict:
+def state(report, *, typing: bool = False, names: dict | None = None) -> dict:
     """Co je ve formuláři a co k textu říct. Po psaní (``typing``) jen to, co se tím mění."""
     out = {"ulozeno": timezone.localtime().strftime("%H:%M"), "zpet": bool(report.edit_steps),
-           "summary": report.summary, "custom_note": report.custom_note,
+           "summary": markup.codes_to_names(report.summary, names),
+           "custom_note": markup.codes_to_names(report.custom_note, names),
            "pise": bool(getattr(report, "is_writing", False))}
     if typing:
         return {**out, "upozorneni": notices(report)}
@@ -100,6 +104,18 @@ def state(report, *, typing: bool = False) -> dict:
             "navrh": render_to_string("reports/_navrh_skladby.html",
                                       parts_proposal(report, context)),
             "navrh_bezi": proposal.is_running(report)}
+
+
+def team_names(request, report) -> dict:
+    """
+    Jména klientů týmové zprávy podle kódu, jak je vidí účet. Zpráva ukládá jen kódy
+    ([[FTVS-0001]]); jména doplní až stránka tomu, kdo je smí vidět. Jinde prázdné.
+    """
+    if not _team(report):
+        return {}
+    from . import team
+
+    return edits.names_by_code(team.context(report, viewer=request.user))
 
 
 def _team(report) -> bool:
@@ -187,7 +203,8 @@ def _form(request, report) -> dict:
                if "rada" in fields and not (_team(report) or report.is_genetic) else None)
     with edits.step(report, merge=merge):
         if typing:
-            save_texts(report, **{f: post.get(f, "") for f in typing})
+            save_texts(report, **{f: post.get(f, "") for f in typing},
+                       names=team_names(request, report))
         if context is not None:
             on = {o["klic"] for o in advice.offers(report, context) if o["on"]}
             advice.save(report, _ticked(post, "rada", on), context=context, user=request.user)
@@ -217,16 +234,18 @@ def _ticked(post, name: str, on: set) -> set:
     return (on - changed) | (ticked & changed) if changed else ticked
 
 
-def save_texts(report, summary=None, custom_note=None) -> None:
-    """To hlavní a vlastní doporučení; None = beze změny."""
+def save_texts(report, summary=None, custom_note=None, *, names: dict | None = None) -> None:
+    """To hlavní a vlastní doporučení; None = beze změny. ``names`` = jména v týmové zprávě."""
     summary = report.summary if summary is None else summary
     note = report.custom_note if custom_note is None else custom_note
     if not _team(report):
         services.save_edits(report, summary=summary, custom_note=note)
         return
-    report.summary = summary.replace("\r\n", "\n").strip()
-    report.summary_edited = report.summary != report.summary_generated.strip()
-    report.custom_note = note.replace("\r\n", "\n").strip()
+    summary, note = (markup.names_to_codes(text.replace("\r\n", "\n").strip(), names)
+                     for text in (summary, note))
+    report.summary, report.custom_note = summary, note
+    report.summary_edited = (markup.codes_to_names(summary, {})
+                             != markup.codes_to_names(report.summary_generated, {}).strip())
     report.save(update_fields=["summary", "summary_edited", "custom_note", "updated_at"])
 
 
@@ -234,10 +253,7 @@ def _unit(request, report) -> dict:
     """Na co se ve zprávě kliklo: druh, klíč, znění a pro koho."""
     post, text, original = request.POST, request.POST.get("text", ""), request.POST.get(
         "puvodni", "")
-    if _team(report):                 # do úpravy patří kódy, jména se ukazují podle čtenáře
-        from . import team
-
-        names = edits.names_by_code(team.context(report, viewer=request.user))
+    if names := team_names(request, report):       # do úpravy patří kódy, jména až podle čtenáře
         text, original = (markup.names_to_codes(t, names) for t in (text, original))
     return {"kind": post.get("druh", ""), "key": post.get("klic", ""), "text": text,
             "original": original, "reader": _reader(request, report),
@@ -294,12 +310,21 @@ def _part(request, report) -> dict:
     with edits.step(report):
         done = {}
         if "nadpis" in request.POST:
-            done = edits.rename(report, part, _title(request, entry), reader=reader, only=only)
+            title = markup.names_to_codes(_title(request, entry), team_names(request, report))
+            done = edits.rename(report, part, title, reader=reader, only=only)
         if "volby" in request.POST:
-            values = blocks.options_from_post(request.POST, entry["blok"], skip=("nadpis",))
+            values = _values(request, report, entry["blok"], skip=("nadpis",))
             done |= edits.set_options(report, part, values, reader=reader, only=only)
     _log(request, report, done)
     return {"ukaz": part}
+
+
+def _values(request, report, block: str, *, skip=()) -> dict:
+    """Nastavení části z okénka; v textech týmové zprávy se místo jmen uloží kódy."""
+    values, names = blocks.options_from_post(request.POST, block, skip=skip), team_names(
+        request, report)
+    return {k: markup.names_to_codes(v, names) if names and isinstance(v, str) else v
+            for k, v in values.items()}
 
 
 def _title(request, entry) -> str:
@@ -330,12 +355,33 @@ def _add(request, report) -> dict:
     block = request.POST.get("blok", "")
     if block == "text" and not request.POST.get("v-text", "").strip():
         raise edits.EditError("Napište text, který se má do zprávy přidat.")
+    note = {}
+    if block == "text" and request.POST.get("ulozit") == "1":        # napřed, ať jde text opravit
+        note = {"hlaska": _keep(request, report, SavedText.Kind.TEXT, request.POST["v-text"],
+                                request.POST.get("v-nadpis", ""))}
     with edits.step(report):
         part = edits.add(report, block, request.POST.get("za", ""),
                          reader=_reader(request, report),
-                         options=blocks.options_from_post(request.POST, block))
+                         options=_values(request, report, block))
     _log(request, report, {"pridana_cast": blocks.BLOCKS[block].label})
-    return {"ukaz": part}
+    return {"ukaz": part, **note}
+
+
+def _keep(request, report, kind: str, text: str, title: str = "") -> str:
+    """Uloží text pro další zprávy; vrací, co k tomu říct."""
+    saved, note = saved_texts.save(request.user, kind, text, title, report=report)
+    if saved is not None:
+        record(request, AuditLog.Action.CREATE, saved, nadpis=saved.label)
+    return note
+
+
+def _keep_text(request, report) -> dict:
+    """Odkaz „Uložit pro další zprávy“ u pole vlevo a v okénku vlastního textu."""
+    kind = request.POST.get("druh", "")
+    note = _keep(request, report, kind, request.POST.get("text", ""),
+                 request.POST.get("nadpis", ""))
+    return {"hlaska": note, "ulozene": render_to_string("reports/_ulozene_volby.html", {
+        "saved": saved_texts.offer(request.user, kind)}, request=request)}
 
 
 def _default_parts(request, report) -> dict:
@@ -445,7 +491,7 @@ ACTIONS = {"formular": _form, "prepsat": _rewrite, "skryt": _hide, "vratit": _re
            "casti-puvodni": _default_parts, "zaver-znovu": _default_conclusion, "zpet": _undo, "cislo": _number, "napsat": _write,
            "sestavit": _compose_text, "navrhnout": _suggest, "stav": _state_only,
            "casti-navrhnout": _suggest_parts, "casti-prijmout": _accept_parts,
-           "casti-zahodit": _discard_parts}
+           "casti-zahodit": _discard_parts, "ulozit-text": _keep_text}
 
 
 # --- okénka --------------------------------------------------------------------------------------------
@@ -471,11 +517,13 @@ def _window(request, report):
         if entry is None:
             return HttpResponse("Tahle část ve zprávě už není. Obnovte prosím stránku.",
                                 status=404)
-        block = blocks.BLOCKS[entry["blok"]]
+        block, names = blocks.BLOCKS[entry["blok"]], team_names(request, report)
         return render(request, "reports/_okenko_cast.html", {
             "entry": entry, "block": block, "movable": not block.fixed,
             "titled": request.GET.get("nadpis") != "0",
-            "options": _options(block, entry["volby"], shown),
+            "options": _options(block, {
+                k: markup.codes_to_names(v, names) if names and isinstance(v, str) else v
+                for k, v in entry["volby"].items()}, shown),
             "only_label": _only_label(report, reader, entry["blok"])})
     if what == "pridat":
         return render(request, "reports/_okenko_pridat.html", _additions(request, report, shown))
@@ -527,6 +575,7 @@ def _additions(request, report, shown) -> dict:
             elif why := blocks.EMPTY_NOTES.get(block.key):
                 empty.append((block, why))
     return {"za": request.GET.get("za", ""), "others": others, "empty": empty,
+            "saved": saved_texts.offer(request.user, SavedText.Kind.TEXT),
             "text": blocks.BLOCKS["text"], "graph": blocks.BLOCKS["vlastni_graf"]
             if kind in blocks.BLOCKS["vlastni_graf"].kinds else None,
             "graph_options": _options(blocks.BLOCKS["vlastni_graf"],
@@ -547,6 +596,8 @@ def page_context(request, report, context=None) -> dict:
         "notices": notices(report, None if report.is_genetic else context)
         if report.is_editable else "",
         "undo": bool(report.edit_steps), "llm_enabled": llm.is_enabled(),
+        **({"saved_kind": (kind := saved_texts.kind_for(report)),
+            "saved": saved_texts.offer(request.user, kind)} if may else {}),
         **(changes(report) if may and not report.is_genetic else {}),
         **(parts_proposal(report, context) if may and not (team or report.is_genetic) else {}),
     }

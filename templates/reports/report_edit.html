@@ -32,11 +32,13 @@
   {% if report.is_genetic %}
   <p class="text-sm text-2 mt-1">Nepovinné. Vlastní věta pro {% if brief %}klienta{% else %}lékaře{% endif %}; genotypy a texty ke genům do zprávy dá aplikace.</p>
   <textarea id="vlastni" name="custom_note" class="input mt-2 text-sm leading-relaxed" rows="4" data-vlastni-pole>{{ report.custom_note }}</textarea>
+  {% include "reports/_ulozene.html" %}
   {% else %}
   <div data-nabidka>{% include "reports/_nabidka.html" %}</div>
   {% if may_draft and llm_enabled %}<button type="button" class="btn btn-sm mt-3" data-akce="navrhnout" data-prubeh="AI navrhuje…" data-navrhnout>Navrhnout doporučení pomocí AI</button><p class="text-sm text-2 mt-2" data-navrh-hlaska role="status" hidden></p>{% endif %}
   <div class="vyber zp-vlastni"><label class="block w-full"><strong>Vlastní doporučení</strong> <span class="text-xs text-muted">každé na nový řádek</span>
-    <textarea name="custom_note" class="input mt-2 text-sm leading-relaxed" rows="3" data-vlastni-pole>{{ report.custom_note }}</textarea></label></div>
+    <textarea name="custom_note" class="input mt-2 text-sm leading-relaxed" rows="3" data-vlastni-pole>{{ report.custom_note }}</textarea></label>
+    {% include "reports/_ulozene.html" %}</div>
   {% if genetic_link %}<p class="text-xs text-muted mt-2">Souvislost s genetikou má klient a lékař ve vlastní části zprávy. Do textů nahoře ji nepište, čte je i trenér.</p>{% endif %}
 
   <h2 class="card-title mt-6" id="komu">3. Komu zpráva půjde?</h2>

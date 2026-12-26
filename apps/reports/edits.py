@@ -50,16 +50,19 @@ def dress(html: str, report, context: dict, *, editing: bool = False) -> markup.
     if report.is_genetic:
         return markup.Outcome(html)
     composition, own = blocks.composition_of(report), report.edits
-    extra = {}
+    names, extra = names_by_code(context), {}
     if editing:
         extra = {"hidden": _hidden_parts(report, context, composition),
                  "leftovers": _leftovers(own),
                  "labels": {e["id"]: part_name(e) + PRINT_ONLY.get(e["blok"], "")
                             for e in composition if not blocks.BLOCKS[e["blok"]].fixed}}
-    return markup.finish(
+    out = markup.finish(
         html, sentences=own.get(adjust.VETA), elements=own.get(adjust.PRVEK),
         titles={e["id"]: e["nadpis"] for e in composition if e.get("nadpis")},
-        multiple=MULTIPLE, editing=editing, names=names_by_code(context), **extra)
+        multiple=MULTIPLE, editing=editing, names=names, **extra)
+    if names:                 # texty týmové zprávy nesou kódy, jméno vidí jen ten, kdo smí
+        out.html = markup.codes_in_html(out.html, names)
+    return out
 
 
 def names_by_code(context: dict) -> dict:

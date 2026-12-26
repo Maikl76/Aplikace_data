@@ -23,7 +23,18 @@ from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.measurements.models import TestSession
 
-from . import advice, edit_api, edits, llm, narrative, notify, readers, services, waiting
+from . import (
+    advice,
+    edit_api,
+    edits,
+    llm,
+    narrative,
+    notify,
+    readers,
+    saved_texts,
+    services,
+    waiting,
+)
 from .models import Audience, Report
 
 ARCHIVE_ROWS = 200
@@ -183,6 +194,7 @@ def more(request):
     return render(request, "reports/more.html", {
         "can_manage_ai": can_manage_ai(request.user), "llm_enabled": llm.is_enabled(),
         "auto_draft": organization.auto_draft if organization else True,
+        "saved_texts": saved_texts.visible(request.user).count(),
         "is_admin": access.manage(request.user)})
 
 

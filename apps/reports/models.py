@@ -519,6 +519,51 @@ TEMPLATE_KIND_CHOICES = [
 ]
 
 
+class SavedText(TimeStampedModel):
+    """
+    Uložený text: co si někdo napsal do zprávy a chce to použít i v dalších (saved_texts.py).
+    Není u klienta – jeho jméno v něm být nesmí. Vložením se do zprávy opíše, pozdější změna
+    uloženého textu už napsané zprávy nemění.
+    """
+
+    class Kind(models.TextChoices):
+        TEXT = "text", "Vlastní text do zprávy"
+        ADVICE = "rada", "Doporučení"
+        GENETICS = "genetika", "Slovo z laboratoře v genetické zprávě"
+
+    MAX_TEXT = 2000
+
+    organization = models.ForeignKey("core.Organization", verbose_name="organizace",
+                                     on_delete=models.CASCADE, related_name="saved_texts")
+    kind = models.CharField("kam patří", max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    title = models.CharField("nadpis", max_length=200, blank=True)
+    text = models.TextField("text", max_length=MAX_TEXT)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="uložil",
+                               on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+
+    class Meta:
+        verbose_name = "uložený text"
+        verbose_name_plural = "uložené texty"
+        ordering = ["kind", "title", "text"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def label(self) -> str:
+        """Jak se text pozná v nabídce: nadpis, bez něj začátek prvního řádku."""
+        lines = [line.strip() for line in self.text.splitlines() if line.strip()]
+        more = len(lines) - 1 if self.kind == self.Kind.ADVICE else 0
+        short = self.shorten(self.title.strip() or (lines[0] if lines else ""))
+        return f"{short} (+ {more})" if more > 0 else short
+
+    @staticmethod
+    def shorten(text: str, limit: int = 70) -> str:
+        text = " ".join(text.split())
+        return text if len(text) <= limit else text[:limit - 1].rsplit(" ", 1)[0] + "…"
+
+
 class ReportTemplate(TimeStampedModel):
     """
     Šablona skladby zprávy pro produkt, pro sport nebo zaměření (bez obou = obecná)

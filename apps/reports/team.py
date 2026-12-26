@@ -293,6 +293,7 @@ def release(report, *, user) -> TeamReport:
         raise ReportError("S trenérem už nesdílí výsledky žádný klient zprávy.")
     report.subjects.set(subjects)
     report.snapshot = compute(subjects, report.battery, report.period_from, report.period_to)
+    report.composition = blocks.composition_of(report)     # se všemi částmi, jak je zpráva teď má
     report.status = TeamReport.Status.RELEASED
     report.released_at = timezone.now()
     report.released_by = user

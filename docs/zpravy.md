@@ -282,6 +282,28 @@ Pojistky:
 
 Zprávu upravuje, kdo smí zprávy připravovat (oprávnění *připravovat zprávy*).
 
+## Uložené texty
+
+Vlastní text, který se hodí i jinde, jde uložit a příště vložit. Všude stejně: odkaz *Uložit
+pro další zprávy* a výběr *Vložit uložený text*.
+
+| Kde | Co se uloží |
+|---|---|
+| *Vlastní doporučení* vlevo (i u souhrnu za období), *Co má tým dělat?* | doporučení; vloží se jen řádky, které v poli ještě nejsou |
+| *+ přidat sem text nebo graf → Vlastní text*, a klik na hotový vlastní text ve zprávě | text i s nadpisem části |
+| *Slovo z laboratoře* v genetické zprávě | zvlášť, do běžných zpráv se nenabízí (čte je i trenér) |
+
+Vložením se text do zprávy **opíše**: dá se hned upravit a pozdější změna uloženého textu už
+napsané zprávy nemění. Texty vidí celé pracoviště, v nabídce jsou napřed vlastní. Mění a maže
+je ten, kdo je uložil, a správce – v *Zprávy → Další nastavení → Uložené texty*, kde jde text
+i přidat. Jdou s *Přenosem nastavení* do jiné instalace (bez autora).
+
+Uložený text se použije u jiných lidí, proto v něm **nesmí být jméno ani kód klienta** (pozná
+se i skloňované) a na číslo z jeho výsledků aplikace upozorní. Účtu, který jména nevidí,
+o jménu nic neřekne – jinak by ho šlo uhodnout.
+
+Text, který má být v každé zprávě, patří do její podoby (*Jak zpráva vypadá*).
+
 ## Návrh částí od umělé inteligence a věty pod grafy
 
 *Víc možností → Navrhnout části zprávy pomocí AI* (jen se zapnutým jazykovým modelem
@@ -417,7 +439,8 @@ trenéři, se kterými ze skupiny někdo sdílí). Skupina = balíček pro sport
   pak trenér už neotevře (zmizí mu ze seznamu) – laboratoř může vydat novou.
 - **Bloky:** hlavička (skupina, trenér, období, počty, testy), 3 hlavní zprávy
   týmu (u kolika klientů je u ukazatele skutečné zlepšení / zhoršení nad
-  MDC, kolik v období chybělo), souhrn, **přehled týmu** (klienti × klíčové
+  MDC, kolik v období chybělo), souhrn, **co má tým dělat** (vzkaz trenérovi ze stránky
+  zprávy; bez vzkazu se neukáže), **přehled týmu** (klienti × klíčové
   ukazatele: poslední hodnota do konce období, změna proti minulému měření
   s posouzením proti MDC, podbarvení podle postavení v týmu), **rozložení
   týmu** (tečka = klient, medián, prostřední polovina – bez jmen), **na koho
@@ -546,6 +569,13 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   druh `blocks.TEAM` s bloky `tym_*`, graf `svg.team_strip_svg`, týmová
   tabulka `analytics.team.team_table(..., until=)`. Stránka a úpravy jsou společné se
   zprávou klienta (`_nahled_zpravy.html`, `edit_api.py`).
+- Uložené texty: model `SavedText` (migrace `0027_ulozene_texty`; druh `text`, `rada`,
+  `genetika`), pravidla `apps/reports/saved_texts.py` (`offer`, `save`, `change`, `may_edit`),
+  přehled `saved_text_views.py`, akce `ulozit-text` a `pridat` s `ulozit=1` v `edit_api.py`,
+  šablony `_ulozene.html` a `_ulozene_volby.html` (text nese volba výběru sama).
+- V textech týmové zprávy (`summary`, `custom_note`, úpravy, vlastní části) jsou jen kódy
+  `[[FTVS-0001]]`: při uložení `markup.names_to_codes`, na stránce `codes_to_names`, ve zprávě
+  `codes_in_html` podle toho, kdo ji čte.
 - Co to znamená pro váš sport: `apps/reports/sport_profile.py` (profil vůči
   nárokům sportu, závěr, fakta pro model), blok `naroky`; dřív celý ručně psaný závěr je
   v `Report.conclusion` a jde vrátit k výsledkům; zdroje jen

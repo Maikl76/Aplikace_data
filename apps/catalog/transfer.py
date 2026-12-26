@@ -229,6 +229,7 @@ def export_catalog() -> dict:
         "styly_zprav": _report_styles(),
         # Šablony skladby zpráv (sport nebo obecná × čtenář); kdo upravil = jen celé jméno.
         "sablony_zprav": _report_templates(),
+        "ulozene_texty": _saved_texts(),
         "dotazniky": _questionnaires(Questionnaire.objects.all()),
         # Normy i s návrhy a historií (stálý klíč uid). Kdo navrhl a rozhodl, je jen
         # celé jméno (přihlašovací jména v souboru nejsou).
@@ -352,6 +353,15 @@ def _report_styles() -> list[dict]:
              "instructions": st.instructions}
             for st in ReportStyle.objects.select_related("organization")
             .order_by("organization__short_name", "audience", "kind")]
+
+
+def _saved_texts() -> list[dict]:
+    """Texty uložené pro další zprávy; kdo je uložil, se nepřenáší (účty jsou jinde jiné)."""
+    from apps.reports.models import SavedText
+
+    return [{"organizace": _org(t), "druh": t.kind, "nadpis": t.title, "text": t.text}
+            for t in SavedText.objects.select_related("organization")
+            .order_by("organization__short_name", "kind", "title", "text")]
 
 
 class ImportError_(Exception):
@@ -864,6 +874,19 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
                    {"composition": report_blocks.normalize_template(item.get("composition"), kind),
                     "note": item.get("note", ""), "changed_by_name": item.get("changed_by_name", "")})
 
+    from apps.reports.models import SavedText
+
+    for item in data.get("ulozene_texty", []):
+        org = imp.org(item["organizace"])
+        if org is None or item.get("druh") not in SavedText.Kind.values or not item.get("text"):
+            continue
+        # tentýž text podruhé nepřibude, ani když ho tu někdo uložil sám
+        if not SavedText.objects.filter(organization=org, kind=item["druh"],
+                                        text=item["text"]).exists():
+            imp.upsert("uložené texty", SavedText,
+                       {"organization": org, "kind": item["druh"], "text": item["text"]},
+                       {"title": item.get("nadpis", "")})
+
     for item in data.get("dotazniky", []):
         questionnaire = imp.upsert(
             "dotazníky", Questionnaire,
@@ -981,6 +1004,7 @@ INVENTORY = [
     ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
     ("profily_importu", "profily importu"), ("nabidka", "nabídka objednávek"),
     ("styly_zprav", "pokyny pro model"), ("sablony_zprav", "podoby zpráv"),
+    ("ulozene_texty", "uložené texty"),
 ]
 
 # Tvary pro „1 sport, 3 sporty, 5 sportů“ u částí balíčku.
@@ -1009,6 +1033,7 @@ FORMS = {
     "nabídka objednávek": ("položka nabídky", "položky nabídky", "položek nabídky"),
     "pokyny pro model": ("pokyn pro model", "pokyny pro model", "pokynů pro model"),
     "podoby zpráv": ("vlastní podoba zprávy", "vlastní podoby zpráv", "vlastních podob zpráv"),
+    "uložené texty": ("uložený text", "uložené texty", "uložených textů"),
     "genové karty": ("genová karta", "genové karty", "genových karet"),
     "klienti": ("klient", "klienti", "klientů"),
     "sportovci": ("klient", "klienti", "klientů"),        # balíčky vytvořené do 12/2026
@@ -1026,7 +1051,7 @@ def inventory() -> dict:
     """Kolik čeho by balíček z této instance obsahoval (bez sestavování celého balíčku)."""
     from apps.booking.models import Offer
     from apps.genetics.models import GeneCard
-    from apps.reports.models import ReportStyle, ReportTemplate
+    from apps.reports.models import ReportStyle, ReportTemplate, SavedText
 
     models = [
         ("sporty", Sport), ("týmy", Team), ("produkty", TestKind), ("ukazatele", MetricDef),
@@ -1038,6 +1063,6 @@ def inventory() -> dict:
         ("dotazníky", Questionnaire), ("přístroje", DeviceFormat),
         ("profily importu", ImportProfile), ("nabídka objednávek", Offer),
         ("pokyny pro model", ReportStyle), ("podoby zpráv", ReportTemplate),
-        ("genové karty", GeneCard),
+        ("uložené texty", SavedText), ("genové karty", GeneCard),
     ]
     return {label: n for label, model in models if (n := model.objects.count())}

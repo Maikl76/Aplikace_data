@@ -260,3 +260,80 @@ def test_uprava_v_tymove_zprave_uklada_kody_a_ukazuje_jmena(org):  # noqa: F811
     team.release(report, user=d["lab"])
     assert "Dana Chybí přijde v dubnu." in team.render_html(report, viewer=d["coach"])
     assert "Dana Chybí přijde v dubnu." in team.render_web(report, viewer=d["coach"])
+
+
+def test_vzkaz_trenerovi_je_ve_zprave_i_v_portalu(org):  # noqa: F811
+    """Co má tým dělat? – napíše se vlevo nebo klikem a trenér to po vydání čte, se jmény."""
+    d = _setup(org)
+    _create(d)
+    report = TeamReport.objects.get()
+    # koncept z doby, kdy část ještě nebyla
+    report.composition = [e for e in report.composition if e["blok"] != "tym_vzkaz"]
+    report.save()
+    page = Stranka(d["client"], report)
+    assert "Co má tým dělat" not in page.zprava(upravy=False)            # bez vzkazu není
+    stav = page.uprav("formular", pole="custom_note",
+                      custom_note="Anna Rychlá ať přidá sílu.\nOstatní beze změny.")
+    assert stav["custom_note"].startswith("Anna Rychlá ať")              # vlevo jméno
+    assert report.custom_note.startswith("[[FTVS-0101]] ať")             # uložený jen kód
+    for tisk in (False, True):
+        html = page.zprava(tisk=tisk, upravy=False)
+        assert "Co má tým dělat" in html and "Anna Rychlá ať přidá sílu." in html, tisk
+        assert "[[" not in html.split("<body")[1].split("<script")[0]
+    vlevo = d["client"].get(reverse("team_report_detail", args=[report.pk])).content.decode()
+    assert "Anna Rychlá ať přidá sílu." in vlevo and "[[FTVS" not in vlevo
+
+    page.prepis("Ostatní beze změny.", "Dana Chybí přijde v dubnu.", druh="vzkaz")
+    assert report.custom_note == "[[FTVS-0104]] přijde v dubnu."
+    assert neklikaci_texty(page.zprava()) == []
+    page.uprav("zpet")
+    assert report.custom_note.startswith("[[FTVS-0101]] ať")
+
+    team.release(report, user=d["lab"])
+    adresa = reverse("coach_team_report", args=[report.pk])
+    portal = _client(d["coach"]).get(adresa).content.decode()
+    assert "Co má tým dělat" in portal and "Anna Rychlá ať přidá sílu." in portal
+
+
+def test_jmeno_v_prepsanem_souhrnu_a_vlastni_casti(org):  # noqa: F811
+    d = _setup(org)
+    _create(d)
+    report = TeamReport.objects.get()
+    page = Stranka(d["client"], report)
+    puvodni = report.summary_generated
+    page.prepis(page.jednotka("", druh="hlavni")["text"][:20], "Dana Chybí a Anna Rychlá se zlepšily.",
+                druh="hlavni")
+    assert report.summary == "[[FTVS-0104]] a [[FTVS-0101]] se zlepšily." and report.summary_edited
+    page.uprav("pridat", blok="text", za=page.cast("Souhrn"),
+               **{"v-nadpis": "Poznámka", "v-text": "Bára Pomalá má [[1, 2]] opakování."})
+    page.uprav("cast", klic=page.cast("Souhrn"), nadpis="Jak je na tom Anna Rychlá")
+    cast = next(e for e in report.composition if e["blok"] == "text")
+    assert cast["volby"]["text"] == "[[FTVS-0102]] má [[1, 2]] opakování."
+    assert "Rychlá" not in str(report.composition) and "Pomalá" not in str(report.composition)
+    okenko = d["client"].get(page.adresa, {"okno": "cast", "klic": cast["id"]}).content.decode()
+    assert "Bára Pomalá má [[1, 2]] opakování." in okenko
+    for tisk in (False, True):
+        html = page.zprava(upravy=False, tisk=tisk)
+        assert "Dana Chybí a Anna Rychlá se zlepšily." in html
+        assert "Jak je na tom Anna Rychlá" in html
+        assert "Bára Pomalá má [[1, 2]] opakování" in html               # není to kód klienta
+    # beze změny znění není upravené, i když jsou v něm kódy
+    report.summary_generated = "Zlepšila se FTVS-0101."
+    report.save()
+    page.uprav("formular", pole="summary", summary="Zlepšila se Anna Rychlá.")
+    assert not report.summary_edited and puvodni != report.summary
+
+
+def test_vydana_zprava_z_drivejska_se_vzkazem_nezmeni(org):  # noqa: F811
+    """Vydaná se nemění: vzkaz, který v ní při vydání nebyl vidět, dodatečně nepřibude."""
+    d = _setup(org)
+    _create(d)
+    report = TeamReport.objects.get()
+    report.custom_note = "Přidat sílu."
+    report.save()
+    team.release(report, user=d["lab"])
+    assert "Přidat sílu." in team.render_html(report, viewer=d["coach"])
+    TeamReport.objects.filter(pk=report.pk).update(
+        composition=[e for e in report.composition if e["blok"] != "tym_vzkaz"])
+    report = TeamReport.objects.get()
+    assert "Přidat sílu." not in team.render_html(report, viewer=d["coach"])

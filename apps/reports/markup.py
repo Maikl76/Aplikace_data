@@ -424,9 +424,19 @@ def names_to_codes(text: str, names: dict) -> str:
     return text
 
 
-def codes_to_names(text: str, names: dict) -> str:
-    return re.sub(r"\[\[([^\[\]]+)\]\]",
-                  lambda m: (names or {}).get(m[1]) or m[1], text)
+# Kód klienta v textu: [[FTVS-0001]]. Má písmeno i číslici – dat grafů ([[1, 2]], [[null]])
+# ani dvojitých závorek, které napsal člověk, se náhrada netýká.
+_CODE = re.compile(r"\[\[([^\W\d][\w-]*\d[\w-]*)\]\]")
+
+
+def codes_to_names(text: str, names: dict | None) -> str:
+    """Kódy → jména, jak je vidí čtenář; koho nevidí nebo ve zprávě už není, zůstane kódem."""
+    return _CODE.sub(lambda m: (names or {}).get(m[1]) or m[1], text)
+
+
+def codes_in_html(html: str, names: dict) -> str:
+    """Totéž ve vykreslené zprávě (jméno se vkládá jako text, ne jako HTML)."""
+    return _CODE.sub(lambda m: escape(names.get(m[1]) or m[1]), html)
 
 
 # --- hotová zpráva a zpráva k úpravám --------------------------------------------------------------

@@ -46,14 +46,15 @@ body.u-tisk { margin: 0 auto; padding: .8rem 1rem 1rem; max-width: 52rem; }
 .uo .uo-drobne { margin: .55rem 0 0; font-size: .78rem; color: var(--u-tichy); }
 .uo .uo-pozor { font-size: .84rem; color: var(--u-zluta); }
 .uo a { color: var(--u-modra-tmava); }
-.uo textarea, .uo input:not([type="checkbox"]):not([type="hidden"]), .uo select { font: inherit; color: inherit; background: var(--u-plocha);
+.uo textarea, .uo input:not([type="checkbox"]):not([type="hidden"]), .uo select { font: inherit; color: var(--u-text); background: var(--u-plocha);
   border: 1px solid var(--u-okraj); border-radius: 8px; padding: .45rem .6rem; }
 .uo textarea, .uo .uo-pole input { display: block; width: 100%; margin-top: .2rem; }
 .uo textarea { min-height: 4.2rem; resize: vertical; }
 .uo textarea:focus-visible, .uo input:focus-visible, .uo select:focus-visible, .uo button:focus-visible { outline: 2px solid var(--u-modra); outline-offset: 1px; }
 .uo input[type="checkbox"] { width: 1.05rem; height: 1.05rem; margin: 0; flex: none; accent-color: var(--u-modra); }
+.uo .uo-vlozit { display: block; width: 100%; font-size: .86rem; }
 .uo-pole { display: block; margin-top: .55rem; font-size: .82rem; color: var(--u-tichy); }
-.uo-pole input, .uo-pole textarea { font-size: .9rem; color: var(--u-text); }
+.uo .uo-pole input:not([type="checkbox"]):not([type="hidden"]), .uo .uo-pole textarea { font-size: .9rem; }
 .uo form > .uo-pole:first-child { margin-top: 0; }
 .uo-akce { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; margin-top: .65rem; }
 .uo-tl { display: inline-block; padding: .45rem .8rem; border: 1px solid var(--u-okraj); border-radius: 8px; background: var(--u-plocha); color: var(--u-text);

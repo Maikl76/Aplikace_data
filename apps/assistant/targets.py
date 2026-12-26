@@ -38,6 +38,7 @@ TARGETS = (
     Target("vydane", "Vydané zprávy – najít, vytisknout, opravit", "report_archive",
            selector="#vydane"),
     Target("zpravy_dalsi", "Zprávy – Další nastavení", "report_more"),
+    Target("ulozene", "Uložené texty do zpráv", "saved_texts"),
     Target("sablony", "Jak zpráva vypadá – části pro klienta, trenéra a lékaře",
            "report_templates"),
     Target("ai", "Umělá inteligence ve zprávách – model a pokyny", "ai_settings", "manage"),

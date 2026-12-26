@@ -22,7 +22,7 @@ from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role, User
 
-from . import blocks, edit_api, edits, services, team
+from . import blocks, edit_api, edits, markup, services, team
 from .models import TeamReport
 
 
@@ -78,8 +78,11 @@ def team_report_detail(request, pk):
     if request.method == "POST":
         return _detail_post(request, report)
     context = team.context(report, viewer=request.user)
+    names = edits.names_by_code(context)
     record(request, AuditLog.Action.VIEW, report, tymova_zprava=report.report_number)
     return render(request, "reports/team_detail.html", {
+        "summary_text": markup.codes_to_names(report.summary, names),
+        "note_text": markup.codes_to_names(report.custom_note, names),
         "report": report, "data": context["data"], "jmena": context["jmena"],
         "coach_name": context["coach_name"],
         "may_draft": access.can(request.user, "reports_draft"),
@@ -95,7 +98,8 @@ def _save_texts(request, report) -> None:
         raise services.ReportError("Vydanou zprávu nelze upravit.")
     with edits.step(report):
         edit_api.save_texts(report, summary=request.POST.get("summary"),
-                            custom_note=request.POST.get("custom_note"))
+                            custom_note=request.POST.get("custom_note"),
+                            names=edit_api.team_names(request, report))
     record(request, AuditLog.Action.UPDATE, report, tymova_zprava=report.report_number,
            upraveno="souhrn a komentář")
 

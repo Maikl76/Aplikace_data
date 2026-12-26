@@ -90,6 +90,8 @@ LADICI = [
     ("Jak opravím číslo v rozepsané zprávě?", [F + "V rozepsané zprávě nesedí číslo"]),
     ("Jak vrátím poslední změnu ve zprávě?", [F + "Jak zprávu uložím a jak vrátím změnu"]),
     ("Kde je tlačítko pro uložení zprávy?", [F + "Jak zprávu uložím a jak vrátím změnu"]),
+    ("Píšu do zpráv pořád stejný text, jde si ho uložit?", [F + "Jak si uložím vlastní text pro další zprávy", "Uložené texty"]),
+    ("Kde upravím uložené texty do zpráv?", [F + "Jak si uložím vlastní text pro další zprávy", "Uložené texty"]),
     ("Jak přidám do zprávy vlastní graf?", [F + "Jak změním, co zpráva obsahuje", "Úprava přímo ve zprávě"]),
     ("Co je živá verze zprávy?", [F + "Co je živá verze zprávy", "Živá verze v portálu"]),
     ("Jak zaznamenám předání zprávy lékaři?", [F + "Jak zapíšu, že je zpráva předaná", "Předání lékaři"]),

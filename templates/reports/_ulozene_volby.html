@@ -1,0 +1,3 @@
+{# Volby výběru „Vložit uložený text“: napřed vlastní, pak od kolegů. Text nese volba sama. #}
+<option value="">Vložit uložený text…</option>
+{% for whose, texts in saved %}<optgroup label="{{ whose }}">{% for t in texts %}<option value="{{ t.pk }}" data-nadpis="{{ t.title }}" data-text="{{ t.text }}">{{ t.shown }}</option>{% endfor %}</optgroup>{% endfor %}

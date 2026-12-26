@@ -1,0 +1,6 @@
+{# Pod polem pro vlastní text: vložit, co si někdo uložil dřív, a uložit tenhle text pro další zprávy. #}
+{% if saved_kind and may_draft %}<div class="zp-ulozene" data-ulozene="{{ saved_kind }}">
+  <select class="input text-sm" data-vlozit aria-label="Vložit uložený text"{% if not saved %} hidden{% endif %}>{% include "reports/_ulozene_volby.html" %}</select>
+  <button type="button" class="link text-sm" data-ulozit-text{% if not report.custom_note.strip %} hidden{% endif %}>Uložit pro další zprávy</button>
+  <p class="text-xs text-2" role="status" data-ulozit-stav hidden></p>
+</div>{% endif %}

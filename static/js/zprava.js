@@ -113,6 +113,7 @@
       pis("Uloženo v " + d.ulozeno);
       dej(hlavni, d.summary);
       dej(vlastni, d.custom_note);
+      jdeUlozit();
       html(form.querySelector("[data-upozorneni]"), d.upozorneni);
       html(form.querySelector("[data-zmeny]"), d.zmeny);
       html(form.querySelector("[data-navrh-casti]"), d.navrh);
@@ -340,10 +341,11 @@
       okenko = uNeho = null;
       if (!otevira) dozen();
     }
-    function chybaOkenka(text) {
-      var p = okenko.querySelector("[data-chyba]") || znacka(dokument(), "p", "uo-pozor");
+    function chybaOkenka(text, dobre) {
+      var p = okenko.querySelector("[data-chyba]") || znacka(dokument(), "p");
+      p.className = dobre ? "uo-drobne" : "uo-pozor";
       p.setAttribute("data-chyba", "");
-      p.setAttribute("role", "alert");
+      p.setAttribute("role", dobre ? "status" : "alert");
       p.textContent = text;
       (okenko.querySelector("form:not([hidden])") || okenko).appendChild(p);
       umisti();
@@ -390,6 +392,7 @@
         akce.appendChild(tlacitko(dok, "Nezobrazovat výsledek", "uo-odkaz", "skryj-vysledek"));
       } else if (druh !== "hlavni") akce.appendChild(tlacitko(dok, "Nezobrazovat", "uo-odkaz", "skryj"));
       if (u.dataset.upraveno !== undefined) akce.appendChild(tlacitko(dok, "Vrátit původní znění", "uo-odkaz", "puvodni"));
+      if (druh === "volba" && /\|text$/.test(u.dataset.klic)) akce.appendChild(tlacitko(dok, "Uložit pro další zprávy", "uo-odkaz", "ulozit-text"));
       f.appendChild(akce);
       if (komuText() && druh !== "volba" && druh !== "vzkaz") {
         var jen = znacka(dok, "label", "uo-jen"), box = znacka(dok, "input");
@@ -530,6 +533,13 @@
       if (ma("skryj-vysledek")) return proved({ akce: "skryt", druh: "ukazatel", klic: okenko.querySelector("[data-metrika]").dataset.metrika });
       if (ma("skryj-cast")) return proved({ akce: "cast-skryt", klic: u.dataset.klic, jen: el(okenko, "[name=jen]:checked") ? "1" : "" });
       if (ma("posun")) return proved({ akce: "posunout", klic: u.dataset.klic, smer: b.dataset.posun }, { cast: u.dataset.klic, otevri: true });
+      if (ma("ulozit-text")) {
+        var jeho = podleKlice("cast", u.dataset.klic.split("|")[0])(dokument());
+        b.disabled = true;
+        return uschovej("text", jeho ? textPrvku(jeho).replace(/^\d+\.\s+/, "") : "", el(okenko, "textarea").value).then(function (d) {
+          if (okenko) chybaOkenka(d.hlaska, true);
+        }, function (chyba) { if (okenko) chybaOkenka(chyba.message); }).then(function () { b.disabled = false; });
+      }
       if (ma("cislo-otevri")) return okenkoZeServeru(u, { okno: "cislo", klic: b.dataset.klic, beh: b.dataset.beh || "", pro: kdo });
       if (ma("druh-casti")) {
         vse(okenko, "[data-nova-cast]").forEach(function (c) { c.hidden = c.dataset.novaCast !== b.dataset.druhCasti; });
@@ -572,6 +582,16 @@
         var bylo = okenko.offsetHeight;
         vyska(e.target);
         if (okenko.offsetHeight !== bylo) umisti();
+      });
+      dok.addEventListener("change", function (e) {             // uložený text do nové části
+        var t = okenko && e.target.hasAttribute("data-vlozit") && vybranyText(e.target);
+        if (!t) return;
+        var f = e.target.form, nadpis = f.querySelector('[name="v-nadpis"]'), text = f.querySelector('[name="v-text"]');
+        if (t.nadpis && (!nadpis.value.trim() || nadpis.value === nadpis.defaultValue || nadpis.value === f.dataset.nadpis)) nadpis.value = f.dataset.nadpis = t.nadpis;
+        text.value = text.value.trim() && text.value !== f.dataset.text ? text.value.replace(/\s+$/, "") + "\n\n" + t.text : t.text;
+        f.dataset.text = t.text;
+        vyska(text);
+        umisti();
       });
       okno().addEventListener("resize", function () { if (okenko) umisti(); });
     }
@@ -616,6 +636,55 @@
         vse(form, 'input[name="rada"]').forEach(function (i) { if (meli.indexOf(i.value) < 0) i.closest(".vyber").classList.add("je-nove"); });
       });
     });
+
+    /* --- uložené texty: vložit dřívější, uložit tenhle pro další zprávy ------------------------- */
+    function vybranyText(vyber) {
+      var o = vyber.options[vyber.selectedIndex];
+      return o && o.value ? { nadpis: o.dataset.nadpis || "", text: o.dataset.text || "" } : null;
+    }
+    function uschovej(druh, nadpis, text) {
+      return posli({ akce: "ulozit-text", druh: druh, nadpis: nadpis, text: text, pro: kdo });
+    }
+    var ulozene = form.querySelector("[data-ulozene]");
+    function jdeUlozit() {                                   // prázdné pole nemá co uložit
+      if (ulozene) ulozene.querySelector("[data-ulozit-text]").hidden = !vlastni.value.trim();
+    }
+    if (ulozene && adresa) {
+      jdeUlozit();
+      var vyberTextu = ulozene.querySelector("[data-vlozit]"), stavTextu = ulozene.querySelector("[data-ulozit-stav]");
+      var rekniTam = function (text, spatne) {
+        stavTextu.textContent = text;
+        stavTextu.hidden = !text;
+        stavTextu.classList.toggle("je-spatne", !!spatne);
+      };
+      vyberTextu.addEventListener("change", function () {
+        var t = vybranyText(vyberTextu), seznam = !!form.querySelector("[data-nabidka]"), mam = radky(vlastni.value);
+        vyberTextu.selectedIndex = 0;
+        if (!t) return;
+        // doporučení jsou po řádcích, co už v poli je, se nepřidá podruhé
+        var nove = seznam ? t.text.split("\n").filter(function (r) { return r.trim() && mam.indexOf(radky(r)[0]) < 0; })
+          : stejne(vlastni.value, t.text) ? [] : [t.text];
+        if (!nove.length) return rekniTam("Tenhle text už v poli je.");
+        rekniTam("");
+        vlastni.value = vlastni.value.replace(/\s+$/, "") + (vlastni.value.trim() ? "\n" : "") + nove.join("\n");
+        vyska(vlastni);
+        jdeUlozit();
+        hnedRady();
+        var prvni = radky(nove[0])[0];
+        kRadam(function (dok) { return vse(dok, '[data-u="vlastni"], [data-u="vzkaz"]').filter(function (u) { return u.textContent.indexOf(prvni) >= 0; })[0] || null; });
+        zmeneno("custom_note", true);
+      });
+      ulozene.querySelector("[data-ulozit-text]").addEventListener("click", function () {
+        var b = this;
+        b.disabled = true;
+        uschovej(ulozene.dataset.ulozene, "", vlastni.value).then(function (d) {
+          vyberTextu.innerHTML = d.ulozene;
+          vyberTextu.hidden = false;
+          rekniTam(d.hlaska);
+        }, function (chyba) { rekniTam(chyba.message, true); }).then(function () { b.disabled = false; });
+      });
+      vlastni.addEventListener("input", function () { rekniTam(""); jdeUlozit(); });
+    }
 
     /* Text od AI se píše na pozadí; vloží se, jen když do pole mezitím nikdo nepsal. */
     var ceka = false, predAI = hlavni ? hlavni.value : "";

@@ -229,6 +229,8 @@ LAB_ONLY_TABLES = frozenset({
     "reports_report", "reports_reportdelivery", "reports_reportseries",
     "reports_recommendationreview", "reports_teamreport", "reports_teamreport_subjects",
     "reports_modeltrial",
+    # texty uložené pro další zprávy: píší se a vkládají u zprávy, zvenku k nim nic nevede
+    "reports_savedtext",
     # vyšetření, objednávky, genetické výsledky
     "external_externalexam",
     "booking_bookingrequest", "booking_bookingrequest_offers", "booking_participant",
