@@ -2,5 +2,5 @@
   <h2>Co příště</h2>
   {% if b.data.planned %}<p>Další testování je naplánované na {{ b.data.planned|date:"j. n. Y" }}.</p>
   {% elif b.data.due %}<p>Další testování je na řadě do {{ b.data.due|date:"j. n. Y" }}.</p>{% endif %}
-  {% if b.data.account %}<p>Vývoj výsledků v čase je na stránce Moje výsledky.</p>{% endif %}
+  {% if b.data.account %}<p>Všechny naměřené hodnoty a vývoj výsledků najdete ve svém účtu.</p>{% endif %}
 </section>

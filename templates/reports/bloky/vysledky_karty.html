@@ -4,11 +4,11 @@
   {% if c.kapitola %}<h3 class="kr-kapitola" data-kapitola-produktu>{{ c.kapitola }}</h3>{% endif %}
   <div class="kr-karty">
     {% for k in c.items %}
-      <div class="kr-karta">
-        <h3>{{ k.name }}{% if uprava %}{% include "reports/bloky/_uprava.html" with druh="ukazatel" klic=k.code text="skrýt" titulek="Nezobrazovat ukazatel v této zprávě – s důvodem" %}{% if k.fix %}<a class="uprava" target="_top" href="{{ k.fix }}&amp;ukazatel={{ k.code }}#u-{{ k.code }}" title="Opravit hodnotu u zdroje (zadání testu) – s důvodem opravy">opravit hodnotu</a>{% endif %}{% endif %}</h3>
-        <div class="kr-cisla">{% for v in k.values %}<span class="kr-cislo">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</span>{% endfor %}{% if k.spark_print %}<span class="kr-vyvoj">{{ k.spark_print }}</span>{% endif %}</div>
-        {% if k.sides %}<p class="kr-tichy">{{ k.sides }}</p>{% endif %}
-        {% if k.text %}<p>{{ k.text }}{% include "reports/bloky/_uprava.html" with druh="text" klic=k.code titulek="Vlastní znění jen v této zprávě" %}</p>{% endif %}
+      <div class="kr-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}">
+        <h3>{{ k.name }}</h3>
+        <div class="kr-cisla" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{% for v in k.values %}<span class="kr-cislo">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</span>{% endfor %}{% if k.spark_print %}<span class="kr-vyvoj">{{ k.spark_print }}</span>{% endif %}</div>
+        {% if k.sides %}<p class="kr-tichy" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{{ k.sides }}</p>{% endif %}
+        {% if k.text %}<p><span data-u="text" data-klic="{{ k.code }}"{% if k.text_adjusted %} data-upraveno{% endif %}>{{ k.text }}</span></p>{% endif %}
         {% for s in k.comparisons %}<p>{{ s }}</p>{% endfor %}
         {% for z in k.changes %}<p class="kr-zmena {{ z.kind }}">{{ z.text }}</p>{% endfor %}
       </div>

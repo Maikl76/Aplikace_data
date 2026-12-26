@@ -3,7 +3,7 @@ Bloky zprávy – zpráva jako stavebnice.
 
 Každá část zprávy je **blok**: má klíč, název, skupinu v knihovně, krátký
 popis, volby a šablonu. Zpráva má **skladbu** – seznam bloků v pořadí, se
-zapnutím, volbami a u povinných částí s důvodem skrytí::
+zapnutím, volbami a u skrytých povinných částí s poznámkou, kde ji někdo skryl::
 
     [{"id": "b1", "blok": "hlavicka", "zap": True, "volby": {...}, "duvod": ""}, ...]
 
@@ -16,8 +16,8 @@ Pojistky (platí pro šablony i pro úpravy u zprávy):
 
 - hlavička je vždy první a doložka vždy poslední; citované zdroje jsou vždy,
   když zpráva nějaké cituje (souhrn na ně odkazuje čísly);
-- nálezy a doporučení z pravidel jdou skrýt jen s důvodem, když nějaké jsou –
-  důvod zůstane ve skladbě zprávy, v auditu a v detailu zprávy; v krátké zprávě
+- nálezy a doporučení z pravidel jdou skrýt jen u jedné zprávy – kdo a kdy je skryl,
+  zůstane ve skladbě zprávy, v auditu a v detailu zprávy; v krátké zprávě
   povinné části zastoupí jeden blok (``covers``), který jejich obsah nese;
 - hodnoticí věty s čísly dál dávají jen pravidla a text, který prošel
   kontrolou čísel (bloky jen ukazují data, nic nehodnotí po svém).
@@ -33,11 +33,11 @@ TEAM = "tym"               # týmová zpráva pro trenéra (skupina za období)
 BOTH = (TESTING, PERIOD)
 ALL = (TESTING, PERIOD, TEAM)
 
-# skupiny knihovny bloků v pořadí, jak je ukazuje skladatel
+# skupiny knihovny bloků v pořadí, jak je ukazuje Jak zpráva vypadá
 GROUPS = ("Přehled", "Výsledky", "Vývoj", "Tělo", "Hodnocení", "Kontext", "Volné")
 
 ALWAYS = "vzdy"            # nejde vypnout ani odebrat
-WITH_REASON = "s_duvodem"  # vypnout jen s důvodem (když má obsah), odebrat ne
+WITH_REASON = "s_duvodem"  # vypnout jen u jedné zprávy (kdo a kdy, zapíše aplikace), odebrat ne
 
 
 @dataclass(frozen=True)
@@ -512,6 +512,7 @@ def normalize_template(items, kind: str = TESTING) -> list[dict]:
 
 
 DEFAULT_SOURCE = "výchozí podoba"
+MAX_TITLE = 120
 OLD_DEFAULT_SOURCE = "výchozí skladba"      # tak se jmenovala u zpráv z doby před krátkou podobou
 
 
@@ -598,8 +599,11 @@ def normalize(items, kind: str = TESTING) -> list[dict]:
                  "zap": True if block.is_always else bool(raw.get("zap", True)),
                  "volby": block.clean_options(raw.get("volby")),
                  "duvod": " ".join(str(raw.get("duvod") or "").split())[:300]}
+        # vlastní nadpis části (přejmenovaná kliknutím ve zprávě)
+        if title := " ".join(str(raw.get("nadpis") or "").split())[:MAX_TITLE]:
+            entry["nadpis"] = title
         out.append(entry)
-    # povinné bloky nesmí chybět (vypnout jde jen s důvodem, odebrat ne); v krátké zprávě
+    # povinné bloky nesmí chybět (u jedné zprávy je jde vypnout, odebrat ne); v krátké zprávě
     # je zastoupí zapnutý blok, který jejich obsah nese
     defaults = DEFAULTS.get(kind, DEFAULTS[TESTING])
     covered = covered_by(out)
@@ -639,6 +643,10 @@ def _default_position(items, key, defaults) -> int:
         if entry["blok"] in before:
             position = index + 1
     return position
+
+
+def free_id(items) -> str:
+    return _new_id({e["id"] for e in items})
 
 
 def _new_id(taken: set) -> str:
@@ -695,12 +703,6 @@ def has_content(key: str, context: dict) -> bool:
     return True
 
 
-def needs_reason(entry: dict, context: dict) -> bool:
-    """Vypnutí tohoto bloku chce důvod (povinná část, která má obsah)."""
-    block = BLOCKS[entry["blok"]]
-    return block.mandatory == WITH_REASON and has_content(block.key, context)
-
-
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
 SKIP_WHEN_EMPTY = {"genetika", "citace", "obdobi_cile", "tym_plan", "souvislosti", "postava",
                    "naroky", "zony", "hlavni"}
@@ -721,7 +723,7 @@ def _data_functions() -> dict:
             "priste": block_data.next_time}
 
 
-# proč nový blok v této zprávě nemá obsah – do skladatele
+# proč nový blok v této zprávě nemá obsah – do okénka Přidat
 EMPTY_NOTES = {
     "profil": "Klíčové ukazatele dne nemají normu (nebo skupinu v interní referenci).",
     "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy (u souhrnu za období jde jen "
@@ -798,7 +800,7 @@ def instances(report, context: dict) -> list[dict]:
 
 
 def hidden_with_reason(report) -> list[dict]:
-    """Povinné části, které metodik skryl, s důvodem – do detailu zprávy a do přílohy."""
+    """Povinné části, které někdo skryl – do detailu zprávy a do přílohy."""
     out = []
     for entry in composition_of(report):
         block = BLOCKS[entry["blok"]]
@@ -807,11 +809,11 @@ def hidden_with_reason(report) -> list[dict]:
     return out
 
 
-# --- úpravy skladby ze skladatele ---------------------------------------------------
+# --- úpravy skladby z formuláře -----------------------------------------------------
 
 def from_post(post, kind: str) -> list[dict]:
     """
-    Skladba z formuláře skladatele: řádky v pořadí, jak přišly (pořadí na
+    Skladba z formuláře Jak zpráva vypadá: řádky v pořadí, jak přišly (pořadí na
     stránce), u každého blok, zapnutí, volby a důvod skrytí.
     """
     items = []
@@ -834,16 +836,22 @@ def from_post(post, kind: str) -> list[dict]:
     return normalize(items, kind)
 
 
-def missing_reasons(composition: list[dict], context: dict) -> list[dict]:
-    """Vypnuté povinné části s obsahem, u kterých chybí důvod."""
-    return [e for e in composition
-            if not e["zap"] and needs_reason(e, context) and not e["duvod"]]
-
-
-def reasons_error(missing: list[dict]) -> str:
-    names = ", ".join(BLOCKS[e["blok"]].label for e in missing)
-    return (f"{names}: tuhle část jde skrýt jen s důvodem. Napište ho do pole u ní, zůstane "
-            "v historii zprávy.")
+def options_from_post(post, key: str, *, skip=()) -> dict:
+    """Nastavení části z okénka na stránce zprávy (pole „v-…“); co v okénku nebylo, chybí."""
+    block, out = BLOCKS.get(key), {}
+    for option in block.options if block else ():
+        name = f"v-{option.key}"
+        if option.key in skip:
+            continue
+        if option.kind == "metrics":
+            if f"{name}-je" in post:
+                out[option.key] = post.getlist(name)
+        elif option.kind == "bool":
+            if f"{name}-je" in post:
+                out[option.key] = post.get(name) == "1"
+        elif name in post:
+            out[option.key] = post.get(name)
+    return {k: block.clean_options({k: v})[k] for k, v in out.items()} if block else {}
 
 
 # Kam která část ve zprávě patří – podle toho se nově přidaná část zařadí (3 hlavní zprávy
@@ -896,7 +904,7 @@ def add(composition: list[dict], key: str, kind: str) -> list[dict]:
 
 
 def remove(composition: list[dict], entry_id: str, kind: str) -> list[dict]:
-    """Odebere volitelný blok; povinný jen vypnout (s důvodem), odebrat ne."""
+    """Odebere volitelný blok; povinný jde jen vypnout, odebrat ne."""
     out = [e for e in composition
            if not (e["id"] == entry_id and not BLOCKS[e["blok"]].mandatory)]
     return normalize(out, kind)
@@ -913,14 +921,13 @@ def mentions_hidden(report, context: dict) -> list[str]:
     if "nalezy" in hidden and any(
             getattr(f, "text", "") and f.text in text
             for f in [*context.get("findings", []), *context.get("suppressed", [])]):
-        out.append("Text zprávy dál zmiňuje skryté nálezy. Upravte ho na stránce zprávy.")
+        out.append("Text dál zmiňuje nálezy, které ve zprávě nejsou. Upravte ho.")
     if "doporuceni" in hidden and any(r and r in text for r in context.get("recommendations", [])):
-        out.append("Text zprávy dál zmiňuje skrytá doporučení. Upravte ho na stránce zprávy.")
+        out.append("Text dál zmiňuje doporučení, která ve zprávě nejsou. Upravte ho.")
     if "obdobi_doporuceni" in hidden and any(
             row["text"] and row["text"] in text
             for block in context.get("period_recommendations", []) for row in block["rows"]):
-        out.append("Text zprávy dál zmiňuje skrytá doporučení z období. Upravte ho na stránce "
-                   "zprávy.")
+        out.append("Text dál zmiňuje doporučení z období, která ve zprávě nejsou. Upravte ho.")
     return out
 
 

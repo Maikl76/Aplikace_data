@@ -65,7 +65,6 @@
     ({{ oprava.get_status_display|lower }}). Opravte hodnotu nebo označte pokus jako neplatný
     a napište důvod opravy – původní a nová hodnota se s důvodem zapíšou do auditu.
     {% if oprava.is_editable %}Zpráva se po uložení přepočte, její text pak zkontrolujte.{% else %}Vydaná zpráva se nezmění, opravu do ní dostanete novou verzí.{% endif %}
-    <a class="link ml-1" href="{% url 'report_compose' oprava.pk %}">Zpět na zprávu</a>
   </div>
 {% endif %}
 
@@ -110,9 +109,9 @@
   {# Velká tlačítka dole – u přístroje se ovládá palcem na tabletu. #}
   <div class="sticky bottom-0 py-4 mt-4 flex flex-wrap items-center gap-3 no-print"
        style="background: var(--page); border-top: 1px solid var(--border)">
-    <button type="submit" class="btn btn-primary px-6 py-3 text-base">
+    {% if not oprava %}<button type="submit" class="btn btn-primary px-6 py-3 text-base">
       {% icon "check" %}Uložit hodnoty
-    </button>
+    </button>{% endif %}
     {% if oprava %}
       {# oprava ze zprávy: důvod je povinný a je u tlačítek – mřížka bývá dlouhá #}
       <label class="flex-1 min-w-[16rem] text-sm">
@@ -120,9 +119,8 @@
         <input type="text" name="duvod_opravy" id="pole-duvod-opravy" maxlength="500" required
                class="input" placeholder="Důvod opravy (povinný) – např. překlep při opisu z přístroje">
       </label>
-      <button type="submit" name="zpet_na_zpravu" value="1" class="btn px-6 py-3 text-base">
-        Uložit opravu a zpět na zprávu {% icon "chevron-right" %}
-      </button>
+      <button type="submit" name="zpet_na_zpravu" value="1" class="btn btn-primary px-6 py-3 text-base">Uložit opravu a zpět do zprávy</button>
+      <a class="link" href="{% url 'report_detail' oprava.pk %}" data-zpet-do-zpravy>Zpět beze změny</a>
     {% else %}
     <button type="submit" name="dalsi" value="1" class="btn px-6 py-3 text-base">
       {% if next_run %}Uložit a další: {{ next_run.protocol.name }}{% else %}Uložit a zpět na den{% endif %}

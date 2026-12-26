@@ -257,7 +257,7 @@ def test_pruvodce_dnem_nekonci_ve_slepe_ulicce(org):
     assert [s["title"] for s in no_tests] == ["Vyberte test", "Přidejte test"]
     assert titles.index("Přidejte test") + 1 == titles.index("Otevřete test")
     assert all("[data-prvni]" in s["target"] for s in no_tests)       # jen dokud den testy nemá
-    assert len([s for s in steps if not s["side"]]) == 12
+    assert len([s for s in steps if not s["side"]]) == 13
 
     sport = Subject.objects.create(organization=org, code="FTVS-0001").sport
     assert sport is None
@@ -497,7 +497,7 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 60
+    assert len(steps) == 62
     assert _pages(client, steps, urls) == len(steps) - 3            # bez tří kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),

@@ -16,11 +16,11 @@
       <details class="zz-detail zz-tabulka"><summary>Schopnosti podle nároků {% if p.is_sport %}sportu{% else %}zaměření{% endif %}</summary>
         <div class="zz-schopnosti">
           {% for r in p.abilities %}
-            <div class="zz-schopnost {{ r.standing }}">
+            <div class="zz-schopnost {{ r.standing }}" data-kotva="{{ r.ability }}">
               <div class="zz-schopnost-hlava"><strong>{{ r.ability }}</strong> <span class="zz-chip {{ r.standing }}">{{ r.standing_label }}</span></div>
               <div class="zz-pokus">{{ r.importance_label }}{% if r.ability_text %} · {{ r.ability_text }}{% endif %}</div>
               {% for i in r.indicators %}
-                <div class="zz-schopnost-ukazatel">{{ i.name }}: <strong>{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</strong> – {{ i.words }}</div>
+                <div class="zz-schopnost-ukazatel" data-u="vypocet">{{ i.name }}: <strong>{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</strong> – {{ i.words }}</div>
               {% empty %}
                 <div class="zz-pokus">v tomto testování se neměřila</div>
               {% endfor %}

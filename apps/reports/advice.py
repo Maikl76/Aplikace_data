@@ -5,7 +5,7 @@ Diagnostik nezačíná od prázdného pole: aplikace nabídne, co už ví, a on 
 i víc, nebo napíše vlastní. Nabízí se
 
 - doporučení z **pravidel** laboratoře (předvybraná; odškrtnuté = úprava zprávy „skryto“,
-  stejně dohledatelná jako úprava ve skladateli),
+  stejně dohledatelná jako úprava kliknutím ve zprávě),
 - **priority** z nároků sportu se směrem tréninku ze schválených poznatků (předvybrané),
 - doporučení z **minulé zprávy** i s tím, jak se plnilo,
 - návrh **jazykového modelu** (jen když ho někdo vyžádal; do zprávy až po zaškrtnutí).
@@ -16,11 +16,11 @@ nedostane: trenér genetiku nevidí, a proto ji mají klient a lékař ve vlastn
 
 from __future__ import annotations
 
-from . import adjust
+from . import adjust, markup
 
 RULE, PRIORITY, PREVIOUS, MODEL = "pravidlo", "priorita", "minule", "model"
 LABELS = {RULE: "podle pravidla laboratoře", PRIORITY: "podle nároků sportu",
-          PREVIOUS: "z minulé zprávy", MODEL: "návrh jazykového modelu"}
+          PREVIOUS: "z minulé zprávy", MODEL: "návrh AI"}
 MAX_TEXT = 1000
 
 
@@ -92,16 +92,91 @@ def _genetic_texts(report) -> set:
 def chosen(report, context: dict) -> list[dict]:
     """Vybraná doporučení mimo pravidla: uložený výběr, nebo výchozí (priority se směrem)."""
     if report.advice is not None:
-        return [{"text": a["text"], "zdroj": a.get("zdroj", "")} for a in report.advice]
+        return [{"klic": a["klic"], "text": a["text"], "zdroj": a.get("zdroj", "")}
+                for a in report.advice]
     if not report.is_editable:
         return []                       # zpráva vydaná před touto nabídkou
-    return [{"text": o["text"], "zdroj": o["zdroj"]} for o in _priorities(context) if o["on"]]
+    return [{"klic": o["klic"], "text": o["text"], "zdroj": o["zdroj"]}
+            for o in _priorities(context) if o["on"]]
 
 
 def own_lines(note: str) -> list[str]:
     """Vlastní doporučení po řádcích (řádek = jedno doporučení), bez odrážek."""
-    return [line for raw in (note or "").splitlines()
-            if (line := raw.strip().lstrip("•-–* ").strip())]
+    return [line for raw in (note or "").splitlines() if (line := _clean(raw))]
+
+
+def _clean(line: str) -> str:
+    return line.strip().lstrip("•-–* ").strip()
+
+
+# --- úprava jednoho doporučení kliknutím ve zprávě (apps.reports.edits) ----------------------------
+
+OWN = "vlastni"
+
+
+def own_key(line: str) -> str:
+    return f"{OWN}:{markup.digest(line)}"
+
+
+def own_items(report) -> list[dict]:
+    """Vlastní doporučení s klíčem, tak jak je uvidí čtenář téhle zprávy."""
+    lines = [{"klic": own_key(line), "text": line} for line in own_lines(report.custom_note)]
+    return for_reader(lines, report.edits, kind=OWN)
+
+
+def for_reader(items: list[dict], edits: dict, *, kind: str = adjust.RADA) -> list[dict]:
+    """Doporučení mimo pravidla pro zprávu; s úpravami, které platí jen pro jejího čtenáře."""
+    own, out = adjust.table(edits, adjust.RADA), []
+    for item in items:
+        edit, text = own.get(item["klic"]), item["text"]
+        if edit and not adjust.same(edit.get("puvodni"), text):
+            edit = None                                  # společné znění se mezitím změnilo
+        if edit and edit["akce"] == adjust.SKRYT:
+            continue
+        out.append({"druh": kind, "key": item["klic"], "why": "", "original": text,
+                    "text": edit["text"] if edit else text, "adjusted": bool(edit)})
+    return out
+
+
+def text_of(report, key: str) -> str | None:
+    """Společné znění doporučení podle klíče; None = ve zprávě není."""
+    if key.startswith(f"{OWN}:"):
+        return next((line for line in own_lines(report.custom_note) if own_key(line) == key), None)
+    return next((a["text"] for a in _picked(report) if a["klic"] == key), None)
+
+
+def _picked(report) -> list[dict]:
+    from . import services
+
+    return chosen(report, services.report_context(report) if report.advice is None else {})
+
+
+def rewrite(report, key: str, text: str) -> str | None:
+    """
+    Přepíše doporučení pro všechny čtenáře; prázdný text ho ze zprávy odebere (v nabídce zůstane
+    nezaškrtnuté). Vrací předchozí znění, None = takové doporučení ve zprávě není.
+    """
+    text, before = " ".join((text or "").split())[:MAX_TEXT], text_of(report, key)
+    if before is None:
+        return None
+    if key.startswith(f"{OWN}:"):
+        lines = (report.custom_note or "").splitlines()
+        at = next(i for i, raw in enumerate(lines) if _clean(raw) and own_key(_clean(raw)) == key)
+        lines[at:at + 1] = [text] if text else []
+        report.custom_note = "\n".join(lines).strip()
+        report.save(update_fields=["custom_note", "updated_at"])
+        return before
+    picked = [{**a, "text": text if a["klic"] == key else a["text"]} for a in _picked(report)]
+    store(report, [a for a in picked if a["text"]])
+    return before
+
+
+def store(report, picked: list[dict]) -> None:
+    report.advice = picked
+    # ve zprávě se uvede, že doporučení navrhl model – jen když se nějaké vybralo
+    report.note_ai_model = ((report.advice_offer or {}).get("model", "")[:80]
+                            if any(a["zdroj"] == MODEL for a in picked) else "")
+    report.save(update_fields=["advice", "note_ai_model", "updated_at"])
 
 
 def from_model(text: str) -> list[str]:
@@ -133,11 +208,7 @@ def save(report, keys, *, context: dict, user) -> None:
             adjust.save(report, kind=adjust.DOPORUCENI, key=key, action=adjust.SKRYT,
                         original=item["text"], reason=adjust.NOT_CHOSEN, user=user,
                         label=f"doporučení z pravidla {key.split('|', 1)[0]}")
-    report.advice = picked
-    # ve zprávě se uvede, že doporučení navrhl model – jen když se nějaké vybralo
-    report.note_ai_model = ((report.advice_offer or {}).get("model", "")[:80]
-                            if any(a["zdroj"] == MODEL for a in picked) else "")
-    report.save(update_fields=["advice", "note_ai_model", "updated_at"])
+    store(report, picked)
 
 
 def is_empty(report, context: dict) -> bool:

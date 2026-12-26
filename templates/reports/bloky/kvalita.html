@@ -5,7 +5,7 @@
   <tbody>
     {% for t in b.data.tests %}
       {% for r in t.rows %}
-        <tr>
+        <tr data-kotva="{{ t.protocol.code }}|{{ r.name }}" data-cislo="{{ r.code }}" data-beh="{{ t.run }}">
           <td>{% if forloop.first %}{{ t.protocol.name }}<br><span class="pokusy">pokusů {{ t.trials }}{% if t.invalid %}, neplatných {{ t.invalid|length }}{% endif %}{% if t.conditions %} · {{ t.conditions }}{% endif %}</span>{% endif %}</td>
           <td>{{ r.name }}</td>
           <td class="cislo">{{ r.n }}</td>

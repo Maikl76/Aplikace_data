@@ -1,7 +1,8 @@
 """
 Týmová zpráva pro trenéra v laboratoři: založení z Týmového přehledu (skupina,
 trenér, období), stránka zprávy (souhrn, komentář, vydání, stažení, smazání
-konceptu), skladatel a náhledy (tisková podoba a živá verze).
+konceptu; upravuje se stejně jako zpráva klienta, edit_api.py) a náhledy (tisková
+podoba a živá verze).
 
 Zakládat a upravovat smí, kdo smí tvořit koncepty zpráv; vydat a stáhnout, kdo
 smí vydávat zprávy (middleware). Zprávy jsou v rozsahu sportů účtu.
@@ -15,14 +16,13 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.safestring import mark_safe
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role, User
 
-from . import blocks, services, team
+from . import blocks, edit_api, edits, services, team
 from .models import TeamReport
 
 
@@ -84,45 +84,32 @@ def team_report_detail(request, pk):
         "coach_name": context["coach_name"],
         "may_draft": access.can(request.user, "reports_draft"),
         "may_release": access.can(request.user, "reports_release"),
-        "composition_text": ", ".join(b["typ"].label for b in context["blocks"]
-                                      if b["blok"] not in ("tym_hlavicka", "dolozka")),
-        "unsupported": (team_unsupported(report, context["data"]) if report.is_editable
-                        else []),
+        "preview_url": reverse("team_report_preview", args=[report.pk]), "may_open": True,
+        **edit_api.page_context(request, report),
     })
 
 
-def team_unsupported(report, data) -> list[str]:
-    from . import narrative
-
-    return narrative.verify_numbers(report.summary, [], team.facts(data))
-
-
-def _save_texts(request, report) -> list[str]:
-    """Uloží oba texty ze stránky; vrací čísla, která v datech zprávy nejsou."""
+def _save_texts(request, report) -> None:
+    """Uloží oba texty ze stránky (stránka se ukládá sama, bez skriptu tímhle tlačítkem)."""
     if not report.is_editable:
         raise services.ReportError("Vydanou zprávu nelze upravit.")
-    summary = request.POST.get("summary", report.summary).replace("\r\n", "\n").strip()
-    report.summary_edited = summary != report.summary_generated.strip()
-    report.summary = summary
-    report.custom_note = (request.POST.get("custom_note", report.custom_note)
-                          .replace("\r\n", "\n").strip())
-    report.save(update_fields=["summary", "summary_edited", "custom_note", "updated_at"])
+    with edits.step(report):
+        edit_api.save_texts(report, summary=request.POST.get("summary"),
+                            custom_note=request.POST.get("custom_note"))
     record(request, AuditLog.Action.UPDATE, report, tymova_zprava=report.report_number,
            upraveno="souhrn a komentář")
-    return team_unsupported(report, team.current_data(report))
 
 
 def _detail_post(request, report):
     action = request.POST.get("akce", "")
     url = reverse("team_report_detail", args=[report.pk])
     try:
-        if action == "ulozit":
-            problems = _save_texts(request, report)
-            if problems:
-                messages.warning(request, "V textu jsou čísla, která v datech zprávy nejsou: "
-                                          f"{', '.join(problems)}. Zkontrolujte je.")
-            else:
-                messages.success(request, "Uloženo.")
+        if action in ("ulozit", "pozdeji"):
+            _save_texts(request, report)
+            if action == "pozdeji":
+                messages.success(request, "Zpráva je uložená a čeká v seznamu.")
+                return redirect("report_list")
+            messages.success(request, "Uloženo.")
         elif action == "smazat":
             number = report.report_number
             team.delete_draft(report)
@@ -173,35 +160,37 @@ def team_report_withdraw(request, pk):
 
 
 @login_required
-@xframe_options_sameorigin          # náhled ve skladateli (iframe na téže adrese)
+@xframe_options_sameorigin          # náhled vedle formuláře (iframe na téže adrese)
 def team_report_preview(request, pk):
-    """Tisková podoba (?zive=1 živá verze, jak ji uvidí trenér) – jména podle čtenáře."""
+    """
+    Tisková podoba (?zive=1 živá verze, jak ji uvidí trenér) – jména podle čtenáře. Na stránce
+    zprávy se do ní dá klikat (``upravy``).
+    """
+    from . import web
+    from .views import clickable_print, live_frame, may_click
+
     report = _get(request, pk)
-    record(request, AuditLog.Action.VIEW, report, tymova_zprava=report.report_number)
+    if not request.GET.get("obnova"):          # náhled se po každé úpravě obnovuje sám
+        record(request, AuditLog.Action.VIEW, report, tymova_zprava=report.report_number)
+    editing = may_click(request, report)
+    context = team.context(report, viewer=request.user)
     if request.GET.get("zive"):
-        return render(request, "reports/web_frame.html", {
-            "report": report,
-            "obsah": mark_safe(team.render_web(report, viewer=request.user))})  # noqa: S308
+        return live_frame(request, report, web.draw(report, context, editing=editing).html,
+                          editing=editing)
+    if editing:
+        return HttpResponse(clickable_print(team.draw(report, context, editing=True).html))
     html = team.render_html(report, viewer=request.user)
     if request.GET.get("okno"):
-        # samostatné okno (ne náhled ve skladateli): lišta Zpět a tisk / uložení jako PDF
+        # samostatné okno: lišta Zpět a tisk / uložení jako PDF
         html = services.screen_html(html, back_url=reverse("team_report_detail", args=[report.pk]),
                                     back_label="Zpět na stránku zprávy")
     return HttpResponse(html)
 
 
 @login_required
-def team_report_compose(request, pk):
-    """Skladba týmové zprávy – stejný skladatel jako u zprávy klienta."""
-    from .views import compose_page
-
-    report = _get(request, pk)
-    context = team.context(report, viewer=request.user)
-    return compose_page(request, report, context, urls={
-        "compose": reverse("team_report_compose", args=[report.pk]),
-        "detail": reverse("team_report_detail", args=[report.pk]),
-        "preview": reverse("team_report_preview", args=[report.pk]),
-    }, audit={"tymova_zprava": report.report_number})
+def team_report_moved(request, pk):
+    """Dřívější stránka Části zprávy: dnes se klikne přímo ve zprávě."""
+    return redirect("team_report_detail", pk=pk)
 
 
 def default_period(today=None) -> tuple:

@@ -9,7 +9,7 @@ from apps.core.models import Role, User
 from apps.reports import ai_models, llm, services
 from apps.reports.models import AiModel, ModelTrial, Report
 from tests.test_llm import mereni, model  # noqa: F401  (fixtury)
-from tests.zpravy import formular
+from tests.zpravy import Stranka
 
 VERNY = "Poměr IR/ER 0,85 je pod 1,00."
 
@@ -52,10 +52,10 @@ def test_zprava_vybranym_modelem(mereni, model):  # noqa: F811
     report = Report.objects.get()
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
     assert "Glimmer" in page.split('id="vic"')[1] and 'name="model"' in page
-    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="meta/muse-glimmer"))
+    Stranka(client, report).uprav("napsat", model="meta/muse-glimmer")
     assert model.requests[-1]["body"]["model"] == "meta/muse-glimmer"
     # Model, který se nenabízí, se nepoužije (výchozí místo něj).
-    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="cizi-model"))
+    Stranka(client, report).uprav("napsat", model="cizi-model")
     assert model.requests[-1]["body"]["model"] == "testovaci-model"
 
 
@@ -67,13 +67,17 @@ def test_napsat_znovu_necha_puvodni_text_v_historii(mereni, model):  # noqa: F81
     model.reply = "Poměr IR/ER je 0,85, tedy pod 1,00."
     client = Client()
     client.force_login(user)
-    client.post(f"/zpravy/{report.pk}/napsat-znovu/", formular(report, model="testovaci-model"))
-    report.refresh_from_db()
+    page = Stranka(client, report)
+    stav = page.uprav("napsat", model="testovaci-model")
+    assert "Text napsala AI." in stav["hlaska"]
     assert report.summary == "Poměr IR/ER je 0,85, tedy pod 1,00." and not report.summary_edited
     old = ModelTrial.objects.get(report=report)
     assert old.text == VERNY + " Upraveno." and "upraveno" in old.model
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert VERNY + " Upraveno." in page.split("data-historie")[1].split("</details>")[0]
+    assert VERNY + " Upraveno." in page.split("<details data-historie")[1].split("</details>")[0]
+    # a jde vrátit i jedním krokem zpět
+    Stranka(client, report).uprav("zpet")
+    assert report.summary == VERNY + " Upraveno." and report.summary_edited
 
 
 def test_nepovedene_prepsani_text_nezmeni(mereni, model):  # noqa: F811
@@ -104,14 +108,17 @@ def test_psani_na_pozadi(mereni, model, settings):  # noqa: F811
     client = Client()
     client.force_login(user)
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert "Jazykový model píše vlastní znění." in page and "data-pise" in page
-    assert client.get(f"/zpravy/{report.pk}/pise/").json() == {"pise": True}
+    assert 'role="status">AI píše nové znění.' in page
+    assert Stranka(client, report).uprav("stav")["pise"] is True
 
     services.write_summary(report.pk, None, rewrite=False)        # co udělá vlákno
     report.refresh_from_db()
     assert not report.is_writing and report.summary == VERNY
     assert report.llm_model == "testovaci-model"
-    assert client.get(f"/zpravy/{report.pk}/pise/").json()["text"] == VERNY
+    stav = Stranka(client, report).uprav("stav")
+    assert stav["summary"] == VERNY and not stav["pise"] and not stav["zpet"]
+    page = client.get(f"/zpravy/{report.pk}/").content.decode()
+    assert 'role="status" hidden></p>' in page
 
 
 def test_model_neprepise_co_mezitim_napsal_clovek(mereni, model, settings):  # noqa: F811

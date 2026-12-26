@@ -5,10 +5,10 @@
 {% if trends %}
   <div class="grafy">
     {% for t in trends|prvnich:b.volby.max_grafu %}
-      <figure>
-        <div class="graf-nazev">{{ t.title }}{% if t.label %} <span>· {{ t.label }}</span>{% endif %}{% if t.unit and t.unit != "-" %} <span>({{ t.unit }})</span>{% endif %}</div>
+      <figure data-prvek="graf|{{ t.klic }}" data-nazev="graf {{ t.title }}{% if t.label %} {{ t.label }}{% endif %}" data-kotva="{{ t.klic }}">
+        <div class="graf-nazev"><span class="u-text">{{ t.title }}{% if t.label %} — {{ t.label }}{% endif %}</span>{% if t.unit and t.unit != "-" %} <span>({{ t.unit }})</span>{% endif %}</div>
         {{ t.svg }}
-        <figcaption>{{ t.caption }}{% if t.norm %}. Šedé pásmo: norma ± SD<sup>{{ t.norm_ref }}</sup>{% endif %}</figcaption>
+        <figcaption><span class="u-text">{{ t.caption }}</span>{% if t.norm %}<span class="u-text">. Šedé pásmo: norma ± SD<sup>{{ t.norm_ref }}</sup></span>{% endif %}</figcaption>
       </figure>
     {% endfor %}
   </div>

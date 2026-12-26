@@ -6,10 +6,10 @@
     {% if t.zony %}
       <div class="zz-karty" data-karty-zon>
         {% for z in t.zony %}
-          <div class="zz-karta zz-zona zz-zona-{{ z.cislo }}">
+          <div class="zz-karta zz-zona zz-zona-{{ z.cislo }}" data-kotva="{{ t.kod }}|zona{{ z.cislo }}">
             <div class="zz-karta-nazev">{{ z.cislo }}. {{ z.nazev }}</div>
-            <div class="zz-hodnota">{{ z.tep|default:"—" }} <span>tepy/min</span></div>
-            <div class="zz-pokus">{{ t.zatizeni }} {{ z.zatizeni }} {{ t.jednotka }}{% if t.rychlost and z.tempo %} · tempo {{ z.tempo }} min/km{% endif %}</div>
+            <div class="zz-hodnota" data-u="cislo" data-klic="zony">{{ z.tep|default:"—" }} <span>tepy/min</span></div>
+            <div class="zz-pokus" data-u="cislo" data-klic="zony">{{ t.zatizeni }} {{ z.zatizeni }} {{ t.jednotka }}{% if t.rychlost and z.tempo %} · tempo {{ z.tempo }} min/km{% endif %}</div>
             {% if b.volby.k_cemu and z.text %}<p class="zz-pokus">{{ z.text }}</p>{% endif %}
           </div>
         {% endfor %}
@@ -22,20 +22,20 @@
       <details class="zz-detail"><summary>Prahy z testu</summary>
         <table>
           <thead><tr><th>Práh</th><th>{{ t.zatizeni|capfirst }}</th><th>Tep</th>{% if t.laktat %}<th>Laktát</th>{% endif %}{% if t.smo2 %}<th>SmO2</th>{% endif %}</tr></thead>
-          <tbody>{% for p in t.prahy %}<tr><td>{{ p.nazev }}</td><td>{{ p.zatizeni|default:"—" }}{% if t.rychlost and p.tempo %}<br><span class="pokusy">{{ p.tempo }} min/km</span>{% endif %}</td><td>{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ p.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{% if p.smo2 %}{{ p.smo2 }} %{% else %}—{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+          <tbody>{% for p in t.prahy %}<tr data-u="cislo" data-klic="zony"><td>{{ p.nazev }}</td><td>{{ p.zatizeni|default:"—" }}{% if t.rychlost and p.tempo %}<br><span class="pokusy">{{ p.tempo }} min/km</span>{% endif %}</td><td>{{ p.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ p.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{% if p.smo2 %}{{ p.smo2 }} %{% else %}—{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
         </table>
-        {% if t.laktat %}<p class="vysvetlivka">LT1 = {{ t.metody.lt1 }}, LT2 = {{ t.metody.lt2 }}.{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
+        {% if t.laktat %}<p class="vysvetlivka">Laktátové prahy: LT1 = {{ t.metody.lt1 }} ({{ t.zdroje_metod.lt1 }}), LT2 = {{ t.metody.lt2 }} ({{ t.zdroje_metod.lt2 }}).{% for n in t.poznamky %} {{ n }}{% endfor %}</p>{% endif %}
       </details>
     {% endif %}
     {% include "reports/bloky/_smo2.html" %}
     {% if b.volby.graf and t.graf %}
-      <figure class="mt-2 zz-graf-stupnu">{{ t.graf_web|default:t.graf|safe }}{% if t.graf_popis %}<figcaption>{{ t.graf_popis }}</figcaption>{% endif %}</figure>
+      <figure class="mt-2 zz-graf-stupnu" data-prvek="prubeh|{{ t.kod }}" data-nazev="graf průběhu testu">{{ t.graf_web|default:t.graf|safe }}{% if t.graf_popis %}<figcaption>{{ t.graf_popis }}</figcaption>{% endif %}</figure>
       {% if t.stupne %}
         {# tabulka ke grafu: každá hodnota z grafu je i čísly #}
         <details class="zz-detail" data-stupne-zpravy><summary>Hodnoty na stupních</summary>
           <table>
             <thead><tr><th>Stupeň</th><th>{{ t.zatizeni|capfirst }} ({{ t.jednotka }})</th><th>Tep</th>{% if t.laktat %}<th>Laktát (mmol/l)</th>{% endif %}{% if t.smo2 %}<th>SmO2 (%)</th>{% endif %}</tr></thead>
-            <tbody>{% for r in t.stupne %}<tr><td>{{ forloop.counter }}.</td><td>{{ r.zatizeni }}</td><td>{{ r.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ r.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{{ r.smo2|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+            <tbody>{% for r in t.stupne %}<tr data-u="cislo" data-klic="zony"><td>{{ forloop.counter }}.</td><td>{{ r.zatizeni }}</td><td>{{ r.tep|default:"—" }}</td>{% if t.laktat %}<td>{{ r.laktat|default:"—" }}</td>{% endif %}{% if t.smo2 %}<td>{{ r.smo2|default:"—" }}</td>{% endif %}</tr>{% endfor %}</tbody>
           </table>
         </details>
       {% endif %}

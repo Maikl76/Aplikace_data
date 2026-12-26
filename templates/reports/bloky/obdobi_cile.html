@@ -12,7 +12,7 @@
   </thead>
   <tbody>
   {% for g in goals %}
-    <tr>
+    <tr data-kotva="cil|{{ g.metric.code }}">
       <td>{{ g.metric.name }}{% if g.goal.due_date %}<br><span class="pokusy">do {{ g.goal.due_date|date:"d.m.Y" }}</span>{% endif %}</td>
       <td class="cislo">{{ g.target_txt }}</td>
       <td class="cislo">{{ g.current_txt }}<br><span class="pokusy">{{ g.current_date|date:"d.m.y" }}</span></td>

@@ -21,6 +21,7 @@ from apps.reports import block_data, blocks, facts, narrative, services
 from apps.reports.models import Audience
 from apps.rules.models import Rule, Severity
 from apps.subjects.models import Consent, Sex, Sport, Subject
+from tests.zpravy import Stranka, neklikaci_texty
 
 DAY1, DAY2 = date(2026, 1, 10), date(2026, 3, 1)
 
@@ -139,12 +140,15 @@ def test_vlastni_graf_vyvoj_dva_a_sloupce(lab):
     assert "1. Výskok</h2>" in html and "2. Síla a výskok</h2>" in html
     assert "3. Sloupce</h2>" in html and "Popisek metodika." in html
     assert "Každý bod je jeden testovací den" in html
-    # skladatel nabídne ukazatele, které má klient změřené
+    # okénko u grafu nabídne ukazatele, které má klient změřené
     client = Client()
     client.force_login(lab["user"])
-    page = client.get(reverse("report_compose", args=[report.pk])).content.decode()
+    part = next(e["id"] for e in report.composition if e["blok"] == "vlastni_graf")
+    okenko = client.get(reverse("report_edit", args=[report.pk]),
+                        {"okno": "cast", "klic": part, "pro": report.audience}).content.decode()
     grip = MetricDef.objects.get(code="grip_strength")
-    assert f'value="{cmj}" checked' in page and grip.name in page
+    assert f'value="{cmj}" checked' in okenko and grip.name in okenko
+    assert "Odstranit tuhle část" in okenko
 
 
 def test_pripravenost_dotazniky_v_case(lab, monkeypatch):
@@ -236,8 +240,9 @@ def test_qr_na_zivou_verzi_jen_s_adresou_a_portalem(lab, settings):
     assert _block(report, "qr")[0] is None                    # bez veřejné adresy
     client = Client()
     client.force_login(lab["user"])
-    page = client.get(reverse("report_compose", args=[report.pk])).content.decode()
-    assert "PUBLIC_BASE_URL" in page
+    okenko = client.get(reverse("report_edit", args=[report.pk]),
+                        {"okno": "pridat", "za": "b1"}).content.decode()
+    assert "Které části teď nemají co ukázat" in okenko and "PUBLIC_BASE_URL" in okenko
     settings.PUBLIC_BASE_URL = "https://ftvs.example"
     block, _ = _block(report, "qr")
     assert block["data"]["url"] == (
@@ -296,3 +301,24 @@ def test_profil_s_mene_nez_tremi_ukazateli_jako_pruhy_s_vlastni_vysvetlivkou(lab
     profil = html.split("Profil klienta</h2>")[1].split("</figure>")[0]
     assert "<polygon" not in profil and "Poloha tečky na pruhu" in profil
     assert "vpravo = lepší" in profil and "mezikruží" not in profil
+
+
+def test_na_kazdy_text_kazde_casti_se_da_kliknout(lab, settings):
+    """Žádná část zprávy nemá text, na který by se kliknout nedalo – ani ty méně obvyklé."""
+    settings.PUBLIC_BASE_URL = "https://ftvs.example"
+    Protocol.objects.filter(code="cmj").update(athlete_text="Třikrát vyskočíte z podřepu.")
+    volne = [("vlastni_graf", {"nadpis": "Výskok", "typ": "vyvoj", "popis": "Věta ke grafu."}),
+             ("text", {"nadpis": "Sezóna", "text": "Blíží se play-off."})]
+    keys = [b.key for b in blocks.available(blocks.TESTING) if not b.multiple]
+    report = _report(lab, *keys, *volne, audience=Audience.ATHLETE)
+    client = Client()
+    client.force_login(lab["user"])
+    for pro in ("sportovec",):
+        page = Stranka(client, report, pro)
+        for tisk in (False, True):
+            html = page.zprava(tisk=tisk)
+            assert neklikaci_texty(html) == [], (pro, tisk)
+            # každá část, kterou jde skrýt nebo posunout, má nadpis, na který se klikne
+            shown = [b["id"] for b in services.report_context(report)["blocks"]
+                     if not b["typ"].fixed]
+            assert {part for part, _ in page.casti(tisk=tisk)} >= set(shown), tisk

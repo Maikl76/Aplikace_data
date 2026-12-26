@@ -5,7 +5,7 @@
   <table class="vysledky">
     <thead><tr><th style="width:30%">Klient</th><th>Skutečné zhoršení proti minulému měření</th></tr></thead>
     <tbody>
-    {% for p in data.pozor %}<tr><td>{{ p|jmeno:jmena }}</td><td class="posouzeni worse">{{ p.zhorseni|join:"; " }}</td></tr>{% endfor %}
+    {% for p in data.pozor %}<tr data-kotva="{{ p.kod }}" data-cislo="klient" data-beh="{{ p.pk }}"><td>{{ p|jmeno:jmena }}</td><td class="posouzeni worse">{{ p.zhorseni|join:"; " }}</td></tr>{% endfor %}
     </tbody>
   </table>
 {% else %}

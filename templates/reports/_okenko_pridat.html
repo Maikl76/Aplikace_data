@@ -1,0 +1,14 @@
+{# Okénko mezi částmi: přidat vlastní text, graf nebo další část, která má co ukázat. #}
+<div data-okenko="pridat" data-za="{{ za }}">
+  <p class="uo-nadpis">Co sem přidat?</p>
+  <div class="uo-akce" data-vyber-druh><button type="button" class="uo-tl" data-druh-casti="text">Vlastní text</button>{% if graph %}<button type="button" class="uo-tl" data-druh-casti="vlastni_graf">Graf</button>{% endif %}{% if others or empty %}<button type="button" class="uo-tl" data-druh-casti="dalsi">Další část</button>{% endif %}<button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div>
+  <form data-nova-cast="text" hidden><input type="hidden" name="blok" value="text">
+    <label class="uo-pole">Nadpis<input name="v-nadpis" value="Poznámka" maxlength="200" autocomplete="off"></label>
+    <label class="uo-pole">Text<textarea name="v-text" rows="4" maxlength="2000"></textarea></label>
+    <div class="uo-akce"><button class="uo-tl uo-hlavni" data-uloz>Přidat</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div></form>
+  {% if graph %}<form data-nova-cast="vlastni_graf" hidden><input type="hidden" name="blok" value="vlastni_graf">
+    <label class="uo-pole">Nadpis<input name="v-nadpis" value="Vývoj" maxlength="200" autocomplete="off"></label>
+    {% include "reports/_volby_okenka.html" with options=graph_options %}
+    <div class="uo-akce"><button class="uo-tl uo-hlavni" data-uloz>Přidat</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div></form>{% endif %}
+  {% if others or empty %}<div data-nova-cast="dalsi" hidden>{% for b in others %}<form class="uo-nabidka"><input type="hidden" name="blok" value="{{ b.key }}"><button class="uo-tl" data-uloz>{{ b.label }}</button> <span>{{ b.text }}</span></form>{% endfor %}{% if empty %}<details class="uo-dalsi"><summary>Které části teď nemají co ukázat</summary>{% for b, why in empty %}<p class="uo-drobne"><strong>{{ b.label }}:</strong> {{ why }}</p>{% endfor %}</details>{% endif %}<div class="uo-akce"><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div></div>{% endif %}
+</div>

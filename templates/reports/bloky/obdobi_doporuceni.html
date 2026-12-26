@@ -20,5 +20,5 @@
 {% endif %}
 {% if report.custom_note %}
   <p style="margin-bottom:0"><strong>Komentář diagnostika</strong></p>
-  <div>{{ report.custom_note|linebreaks }}</div>
+  <div data-u="vzkaz" data-klic="vse">{{ report.custom_note|linebreaks }}</div>
 {% endif %}

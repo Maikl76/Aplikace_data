@@ -13,7 +13,7 @@
     </span>
   </div>
   {% if b.volby.vety %}{% for r in block.rows %}{% if r.sentences %}
-    <p class="vysledek-vety" data-vety="{{ r.metric.code }}"><strong>{{ r.metric.name }}{% if r.label %} ({{ r.label }}){% endif %}: {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}.</strong>{% if r.sentences.vyznam and b.volby.co_znamenaji %} {{ r.sentences.vyznam.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=r.sentences.vyznam.key upraveno=r.sentences.vyznam.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% endif %}{% for s in r.sentences.srovnani %} {{ s }}{% endfor %} {{ r.sentences.zmena }}</p>
+    <p class="vysledek-vety" data-vety="{{ r.metric.code }}" data-kotva="{{ block.protocol.code }}|{{ r.metric.code }}|{{ r.label }}"><strong data-u="cislo" data-klic="{{ r.metric.code }}" data-beh="{{ block.run.pk }}">{{ r.metric.name }}{% if r.label %} ({{ r.label }}){% endif %}: {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}.</strong>{% if r.sentences.vyznam and b.volby.co_znamenaji %} <span data-u="text" data-klic="{{ r.sentences.vyznam.key }}"{% if r.sentences.vyznam.adjusted %} data-upraveno{% endif %}>{{ r.sentences.vyznam.1 }}</span>{% endif %}{% for s in r.sentences.srovnani %} <span class="u-text">{{ s }}</span>{% endfor %} <span class="u-text">{{ r.sentences.zmena }}</span></p>
   {% endif %}{% endfor %}{% endif %}
   {% if block.ods %}
     <div class="ods">
@@ -23,9 +23,9 @@
           {% for r in g.rows %}
             <div class="ods-radek">
               <span>{{ r.metric.name }}</span>
-              <span class="cislo">{{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}{% if r.delta_txt %} <span class="pokusy">({{ r.delta_txt }})</span>{% endif %}</span>
+              <span class="cislo" data-u="cislo" data-klic="{{ r.metric.code }}" data-beh="{{ block.run.pk }}">{{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}{% if r.delta_txt %} <span class="pokusy">({{ r.delta_txt }})</span>{% endif %}</span>
             </div>
-            {% if r.verdict %}<div class="pokusy">{% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict }}</div>{% endif %}
+            {% if r.verdict %}<div class="pokusy" data-u="cislo" data-klic="{{ r.metric.code }}" data-beh="{{ block.run.pk }}">{% if r.verdict_kind == "better" %}↑ {% elif r.verdict_kind == "worse" %}↓ {% elif r.verdict_kind == "noise" %}≈ {% endif %}{{ r.verdict }}</div>{% endif %}
           {% endfor %}
         </div>
       {% endfor %}
@@ -46,16 +46,15 @@
     </thead>
     <tbody>
     {% for r in block.rows %}
-      <tr>
+      <tr data-kotva="{{ block.protocol.code }}|{{ r.metric.code }}|{{ r.label }}" data-cislo="{{ r.metric.code }}" data-beh="{{ block.run.pk }}">
         <td{% if not r.first_of_metric %} class="pokracovani"{% endif %}>
-          {% if r.first_of_metric %}<span {% if r.is_primary %}class="klicova"{% endif %}>{{ r.metric.name }}</span>{% if uprava %}{% include "reports/bloky/_uprava.html" with druh="ukazatel" klic=r.metric.code text="skrýt" titulek="Nezobrazovat ukazatel v této zprávě – s důvodem (data zůstávají)" %}{% endif %}{% if r.label %}<br>{% endif %}{% endif %}
+          {% if r.first_of_metric %}<span {% if r.is_primary %}class="klicova"{% endif %}>{{ r.metric.name }}</span>{% if r.label %}<br>{% endif %}{% endif %}
           {% if r.label %}<span class="upresneni">{{ r.label }}</span>{% endif %}
         </td>
         <td class="cislo">
           {{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}
           {% if r.trials_txt %}<br><span class="pokusy">{{ r.trials_txt }}{% if r.metric.trial_rule_note %} · {{ r.metric.trial_rule_note }}{% endif %}</span>{% endif %}
           {% if r.cv_warn %}<br><span class="rozptyl">rozptyl pokusů {{ r.cv_txt }} % ▲</span>{% endif %}
-          {% if uprava and block.oprava_url %}<br><a class="uprava" target="_top" href="{{ block.oprava_url }}&amp;ukazatel={{ r.metric.code }}#u-{{ r.metric.code }}" title="Opravit hodnotu u zdroje (zadání testu) – s důvodem opravy; koncept si nálezy přepočte">opravit hodnotu</a>{% endif %}
         </td>
         <td class="cislo">{{ r.previous_txt|default:"—" }}{% if r.previous_date %}<br><span class="pokusy">{{ r.previous_date|date:"d.m.y" }}</span>{% endif %}</td>
         <td class="cislo">{{ r.delta_txt|default:"—" }}</td>
@@ -93,7 +92,7 @@
       </tr></thead>
       <tbody>
       {% for r in block.repeats.rows %}
-        <tr>
+        <tr data-kotva="opakovani|{{ block.protocol.code }}|{{ r.metric.code }}|{{ r.label }}">
           <td{% if not r.first_of_metric %} class="pokracovani"{% endif %}>
             {% if r.first_of_metric %}{{ r.metric.name }}{% if r.label %}<br>{% endif %}{% endif %}
             {% if r.label %}<span class="upresneni">{{ r.label }}</span>{% endif %}
@@ -139,7 +138,7 @@
   {% include "reports/_norm_sources.html" %}
   {% if metric_texts and b.volby.co_znamenaji and not b.volby.vety %}
     <p class="vysvetlivka"><strong>Co ukazatele znamenají:</strong>
-      {% for t in metric_texts %}<em>{{ t.0 }}</em> – {{ t.1 }}{% include "reports/bloky/_uprava.html" with druh="text" klic=t.key upraveno=t.adjusted titulek="Vlastní znění popisu jen v této zprávě, nebo oprava pro všechny v Popisech pro klienta" %}{% if not forloop.last %} {% endif %}{% endfor %}
+      {% for t in metric_texts %}<em>{{ t.0 }}</em> – <span data-u="text" data-klic="{{ t.key }}"{% if t.adjusted %} data-upraveno{% endif %}>{{ t.1 }}</span>{% if not forloop.last %} {% endif %}{% endfor %}
     </p>
   {% endif %}
 {% endif %}

@@ -875,7 +875,7 @@ def _run_entry(request, pk, *, device: bool):
         else:
             messages.success(request, message)
         if correction is not None and "zpet_na_zpravu" in request.POST:
-            target = reverse("report_compose", args=[correction.pk])
+            target = reverse("report_detail", args=[correction.pk])
             if request.headers.get("HX-Request"):
                 response = HttpResponse(status=204)
                 response["HX-Redirect"] = target

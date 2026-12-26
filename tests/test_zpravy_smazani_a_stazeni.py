@@ -172,7 +172,7 @@ def test_vydanou_ani_psanou_zpravu_smazat_nejde(org):
     response = client.post(reverse("report_delete", args=[draft.pk]), follow=True)
     assert Report.objects.filter(pk=draft.pk).exists() and "píše" in _messages(response)
     page = client.get(reverse("report_detail", args=[draft.pk])).content.decode()
-    assert "Jazykový model píše vlastní znění." in page
+    assert "AI píše nové znění." in page
     assert not AuditLog.objects.filter(action=AuditLog.Action.DELETE).exists()
 
     # koncept, který je novou verzí: po smazání původní vydaná zpráva platí dál

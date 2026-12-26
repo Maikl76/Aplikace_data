@@ -1,0 +1,6 @@
+{# Co je dobré vědět k textu zprávy, než se vydá (pod otázkou Co je hlavní?). #}
+{% if summary_state %}<p class="text-sm mt-2" style="color: var(--warn)" data-stary-text>Od napsání textu se změnily {% if summary_state == "skladba" %}části zprávy{% else %}výsledky{% endif %}. Přečtěte ho, nebo ho nechte <button type="button" class="link ge-tlacitko-odkaz" data-akce="sestavit">sestavit znovu</button>.</p>{% endif %}
+{% if numbers %}<p class="text-sm mt-2" style="color: var(--warn)" data-cisla-navic>{% if numbers|length == 1 %}Číslo {{ numbers.0 }} ve výsledcích není, zkontrolujte ho.{% else %}Čísla {{ numbers|join:", " }} ve výsledcích nejsou, zkontrolujte je.{% endif %}</p>{% endif %}
+{% for m in mentions %}<p class="text-sm mt-2" style="color: var(--warn)" data-zminuje-skryte>{{ m }}</p>{% endfor %}
+{% if forbidden %}<p class="card px-4 py-3 mt-3 text-sm ge-pozor" data-nepripustne>V textu je nepřípustný výrok: „{{ forbidden|join:"“, „" }}“. Dokud tam je, zprávu nejde vydat.</p>{% endif %}
+{% for reader, name in own_texts %}<p class="text-sm mt-2 text-2" data-vlastni-zneni>Zpráva {{ name }} má tenhle text napsaný jinak. <button type="button" class="link ge-tlacitko-odkaz" data-vratit data-druh="hlavni" data-klic="text@{{ reader }}">Dát jí stejný</button></p>{% endfor %}

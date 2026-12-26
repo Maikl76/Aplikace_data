@@ -163,7 +163,7 @@ def test_komentar_diagnostika_je_v_doporucenich(lab):
     # krátká zpráva: každý řádek je jedno doporučení, bez odrážky navíc
     short = services.render_html(report)
     assert short.index("Co s tím") < short.index("Pokračovat v současném tréninku.")
-    assert "Příště přidat stisk.</li>" in short and "• Příště" not in short
+    assert "Příště přidat stisk.</span></li>" in short and "• Příště" not in short
     html = services.render_html(podrobna(report))
     assert html.index("5. Doporučení") < html.index("Pokračovat v současném tréninku.")
 

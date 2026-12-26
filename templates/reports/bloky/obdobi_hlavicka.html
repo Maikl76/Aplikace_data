@@ -2,12 +2,12 @@
 {% if b.volby.strucna %}
 <div class="hlavicka">
   <div class="meta">Fakulta tělesné výchovy a sportu UK · zpráva {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% if report.supersedes %} (nahrazuje {{ report.supersedes.report_number }}){% endif %}{% endif %}</div>
-  <h1>Výsledky za období{% if report.audience == "trener" %} pro trenéra{% elif report.audience == "lekar" %} pro lékaře{% endif %}</h1>
+  <h1 data-otisk="nazev">Výsledky za období{% if report.audience == "trener" %} pro trenéra{% elif report.audience == "lekar" %} pro lékaře{% endif %}</h1>
   <div class="meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %}{% if age %} · {{ age }} let{% endif %} · {{ period.from|date:"j. n. Y" }} až {{ period.to|date:"j. n. Y" }}, {{ period.sessions|length }} měření</div>
 </div>
 {% else %}
 <div class="hlavicka">
-  <h1>{{ report.title }}</h1>
+  <h1 data-otisk="nazev">{{ report.title }}</h1>
   <div class="meta">
     {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% endif %}
     {% if report.supersedes %} — nahrazuje {{ report.supersedes.report_number }}{% endif %}

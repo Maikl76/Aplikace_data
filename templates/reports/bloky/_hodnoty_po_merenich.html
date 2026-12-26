@@ -5,7 +5,7 @@
   </thead>
   <tbody>
   {% for r in matrix.rows %}
-    <tr>
+    <tr data-kotva="{{ r.metric.code }}|{{ r.label }}" data-cislo="{{ r.metric.code }}">
       <td>{{ r.metric.name }}{% if r.label %}<br><span class="upresneni">{{ r.label }}</span>{% endif %}{% if r.unit %} <span class="pokusy">[{{ r.unit }}]</span>{% endif %}</td>
       {% for c in r.cells %}<td class="cislo">{{ c|default:"—" }}</td>{% endfor %}
     </tr>

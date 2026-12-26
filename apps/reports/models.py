@@ -172,11 +172,13 @@ class Report(OrgScopedModel):
                   "liší od dnešních – opravená hodnota, přepočtené nálezy, úprava zprávy –, "
                   "souhrn je ze starších dat.")
     # Úpravy diagnostika jen pro tuto zprávu: skryté nebo přeformulované nálezy a doporučení
-    # z pravidel, vlastní znění popisů, skryté ukazatele – vždy s důvodem (apps.reports.adjust).
+    # z pravidel, vlastní znění vět a popisů, skryté ukazatele (apps.reports.adjust, edits).
     adjustments = models.JSONField(
         "úpravy ve zprávě", default=dict, blank=True,
-        help_text="Úpravy částí zprávy diagnostikem s důvodem, kdo a kdy; původní znění "
-                  "zůstává u úpravy. Nová verze zprávy je převezme, kde to jde.")
+        help_text="Úpravy zprávy diagnostikem: co, kdo a kdy; původní znění zůstává u úpravy. "
+                  "Nová verze zprávy je převezme, kde to jde.")
+    # Kroky zpět na stránce zprávy (apps.reports.edits): co která změna přepsala. Jen u konceptu.
+    edit_steps = models.JSONField("kroky zpět", default=list, blank=True)
     # Nálezy, doporučení a citace, jak byly při vydání. Detail zprávy je
     # ukazuje odsud – ne přepočítané podle dnešních pravidel a knihovny.
     snapshot = models.JSONField("nálezy a citace při vydání", null=True, blank=True)
@@ -235,6 +237,20 @@ class Report(OrgScopedModel):
 
     def __str__(self):
         return f"{self.report_number} ({self.subject.code})"
+
+    @property
+    def edits(self) -> dict:
+        """Úpravy platné pro čtenáře téhle zprávy (společné, a má-li vlastní, místo nich ty)."""
+        from . import adjust
+
+        return adjust.for_reader(self.adjustments, self.audience)
+
+    @property
+    def common_edits(self) -> dict:
+        """Úpravy společné všem čtenářům – podklad pro text, který čtou všichni."""
+        from . import adjust
+
+        return adjust.for_reader(self.adjustments)
 
     @property
     def is_editable(self) -> bool:
@@ -510,7 +526,7 @@ class ReportTemplate(TimeStampedModel):
     – u víc produktů první v pořadí, který šablonu má → sport → obecná → výchozí
     skladba); metodik pak skladbu u zprávy upraví. Změna šablony už vzniklé ani
     vydané zprávy nemění. Šablona nálezy ani doporučení z pravidel skrýt nesmí – to
-    jde jen u konkrétní zprávy s důvodem.
+    jde jen u konkrétní zprávy.
     """
 
     organization = models.ForeignKey("core.Organization", verbose_name="organizace",
@@ -601,6 +617,10 @@ class TeamReport(OrgScopedModel):
     llm_model = models.CharField("text sestavil", max_length=120, blank=True, default="šablona")
     generation_note = models.CharField("poznámka k textu", max_length=1000, blank=True)
     custom_note = models.TextField("komentář pro trenéra", blank=True)
+    # Úpravy textů kliknutím ve zprávě a kroky zpět – stejně jako u zprávy klienta. Jména klientů
+    # se v nich ukládají jako kódy a doplní se podle toho, kdo zprávu čte.
+    adjustments = models.JSONField("úpravy ve zprávě", default=dict, blank=True)
+    edit_steps = models.JSONField("kroky zpět", default=list, blank=True)
     disclaimer = models.TextField("doložka", default=DISCLAIMER)
     snapshot = models.JSONField("data při vydání", null=True, blank=True)
     released_at = models.DateTimeField("vydáno", null=True, blank=True)
@@ -614,7 +634,7 @@ class TeamReport(OrgScopedModel):
                                    on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name="+")
 
-    # společné rozhraní se zprávou klienta (bloky, šablony bloků, skladatel)
+    # společné rozhraní se zprávou klienta (bloky, šablony bloků, úpravy ve zprávě)
     is_team = True
     is_period = False
     is_genetic = False
@@ -635,6 +655,14 @@ class TeamReport(OrgScopedModel):
 
     def __str__(self):
         return f"{self.report_number} – {self.group_label}"
+
+    @property
+    def edits(self) -> dict:
+        from . import adjust
+
+        return adjust.for_reader(self.adjustments, self.audience)
+
+    common_edits = edits
 
     @property
     def is_editable(self) -> bool:

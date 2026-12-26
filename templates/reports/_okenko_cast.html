@@ -1,0 +1,9 @@
+{# Okénko u nadpisu části: přejmenovat, posunout, nezobrazovat, nastavit, co v ní je. #}
+<form data-okenko="cast" data-klic="{{ entry.id }}">
+  {% if titled %}<label class="uo-pole">Nadpis části<input name="nadpis" maxlength="120" data-nadpis-pole autocomplete="off"></label>
+  {% else %}<p class="uo-nadpis">{{ block.label }}</p>{% endif %}
+  {% if options %}<details class="uo-dalsi"><summary>Co v téhle části ukázat</summary><input type="hidden" name="volby" value="1">{% include "reports/_volby_okenka.html" %}</details>{% endif %}
+  <div class="uo-akce">{% if titled or options %}<button class="uo-tl uo-hlavni" data-uloz>Uložit</button>{% endif %}<button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div>
+  <div class="uo-akce">{% if movable %}<button type="button" class="uo-tl" data-posun="-1">↑ Posunout výš</button><button type="button" class="uo-tl" data-posun="1">↓ Níž</button>{% endif %}{% if not block.is_always %}<button type="button" class="uo-odkaz" data-skryj-cast>{% if block.multiple %}Odstranit tuhle část{% else %}Nezobrazovat celou část{% endif %}</button>{% endif %}</div>
+  {% if only_label %}<label class="uo-jen"><input type="checkbox" name="jen" value="1"> Změnit jen ve zprávě {{ only_label }}</label>{% endif %}
+</form>

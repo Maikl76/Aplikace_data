@@ -1,0 +1,19 @@
+{# Zpráva vedle otázek: tak, jak ji čtenář dostane; kliknutím se v ní dá změnit cokoliv (static/js/zprava.js). #}
+<aside class="zp-nahled" id="nahled-zpravy" data-nahled data-adresa="{{ preview_url }}"{% if may_click and may_open %} data-klikat="1"{% endif %}{% if card_url %} data-karta="{{ card_url }}"{% endif %}{% if report.is_genetic %} data-zive="0"{% endif %}>
+  <div class="card">
+    <div class="zp-nahled-lista">
+      <button type="button" class="btn btn-sm zp-rozbal" data-rozbal aria-expanded="false">Ukázat zprávu</button>
+      <span class="text-xs text-muted">Takhle zprávu dostane{% if report.is_team %} trenér{% elif report.is_genetic %} {% if brief %}klient{% else %}lékař{% endif %}{% endif %}</span>
+      {% for r in reader_options %}<button type="button" class="zp-ctenar{% if r.value == preview_reader %} je-ted{% endif %}" data-ctenar="{{ r.value }}" aria-pressed="{% if r.value == preview_reader %}true{% else %}false{% endif %}">{% if r.value == "sportovec" %}klient{% elif r.value == "trener" %}trenér{% else %}lékař{% endif %}</button>{% endfor %}
+      <a class="link text-xs ml-auto" data-tisk target="_blank" href="{{ preview_url }}?okno=1{% if preview_reader %}&amp;pro={{ preview_reader }}{% endif %}">Otevřít k tisku</a>
+    </div>
+    {% if edit_url %}<div class="zp-uprava-lista">
+      {% if may_click and may_open %}<span>Klikněte na cokoliv, co chcete změnit.</span>{% endif %}
+      <span class="zp-ulozeno" data-ulozeno role="status">Ukládá se samo</span>
+      <button type="button" class="link" data-zpet{% if not undo %} disabled{% endif %}>Zpět o krok</button>
+      <p class="zp-hlaska" data-hlaska role="status" hidden></p>
+    </div>{% endif %}
+    {% if may_open %}<iframe title="Náhled zprávy" data-ramec src="{{ preview_url }}?ramec=1{% if preview_reader %}&amp;pro={{ preview_reader }}{% endif %}{% if preview_reader != 'lekar' and not report.is_genetic %}&amp;zive=1{% endif %}{% if may_click %}&amp;upravy=1{% endif %}"></iframe>
+    {% else %}<p class="p-4 text-sm text-muted">Ve zprávě je jméno klienta. Náhled uvidí jen ten, kdo jména vidět smí.</p>{% endif %}
+  </div>
+</aside>

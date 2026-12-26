@@ -24,7 +24,7 @@
       <tbody>
         {% for r in p.abilities %}
           {% for i in r.indicators %}
-            <tr>
+            <tr data-kotva="{{ r.ability }}|{{ i.name }}">
               {% if forloop.first %}<td rowspan="{{ r.indicators|length }}" class="klicova">{{ r.ability }}<div class="upresneni">{{ r.standing_label }}</div></td>
               <td rowspan="{{ r.indicators|length }}">{{ r.importance_label }}</td>{% endif %}
               <td>{{ i.name }}</td>
@@ -32,7 +32,7 @@
               <td>{{ i.words }}{% if i.basis %}<div class="upresneni">{{ i.basis }}</div>{% endif %}</td>
             </tr>
           {% empty %}
-            <tr><td class="klicova">{{ r.ability }}<div class="upresneni">{{ r.standing_label }}</div></td><td>{{ r.importance_label }}</td>
+            <tr data-kotva="{{ r.ability }}"><td class="klicova">{{ r.ability }}<div class="upresneni">{{ r.standing_label }}</div></td><td>{{ r.importance_label }}</td>
               <td colspan="3" class="upresneni">v tomto testování se neměřila{% if r.not_measured %} ({{ r.not_measured|join:", " }}){% endif %}</td></tr>
           {% endfor %}
         {% endfor %}

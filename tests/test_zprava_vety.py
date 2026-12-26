@@ -150,10 +150,11 @@ def test_zprava_rekne_ctyri_vety(lab):  # noqa: F811
     report, html = _report(session, lab)
     # krátká zpráva: karta výsledku s týmiž větami; podrobná je má nad tabulkou testu
     card = " ".join(html.split("Co jsme naměřili</h2>")[1].split())
-    assert "29,5 <span>cm</span>" in card and f"<p>{VETA} </p>" in card
+    assert "29,5 <span>cm</span>" in card and f"<p><span>{VETA}</span></p>" in card
     assert "V běžném rozmezí pro ženy 18–30 let (28,2–34,2 cm)." in card
     assert "Proti minulému měření skutečné zhoršení o 3,5 cm" in card
-    text = " ".join(report_services.render_html(podrobna(report)).split())
+    text = " ".join(report_services.render_html(podrobna(report)).replace(
+        "<span>", "").replace("</span>", "").split())
     assert f"Výška výskoku: 29,5 cm.</strong> {VETA}" in text
     assert "V běžném rozmezí pro ženy 18–30 let (28,2–34,2 cm)." in text
     assert "Podle hodnot naší laboratoře v běžném rozmezí pro ženy 18–30 let (27,0–31,0 cm)." \

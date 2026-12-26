@@ -118,11 +118,14 @@ NO_TESTS = "den bez testů"
 _QUESTIONS = (
     Step("Co je hlavní?", "Text je připravený z výsledků. Přečtěte si ho a upravte, co nesedí. "
          "Vpravo hned uvidíte, jak zprávu dostane klient.", REPORT, "#hlavni", FILL),
-    Step("Co má dělat?", "Zaškrtněte nabídnutá doporučení, klidně víc, nebo napište vlastní.",
-         REPORT, "#co-ma-delat"),
+    Step("Co má dělat?", "Zaškrtněte nabídnutá doporučení, klidně víc, nebo napište vlastní. "
+         "Zpráva vpravo se k nim posune a nová věta zežloutne.", REPORT, "#co-ma-delat"),
+    Step("Upravte cokoliv přímo ve zprávě", "Klikněte ve zprávě na větu, číslo nebo nadpis. "
+         "Změníte je na místě, uloží se to samo a Zpět o krok to vrátí.", REPORT,
+         "#nahled-zpravy"),
     Step("Komu zpráva půjde?", "Zaškrtněte, kdo ji dostane. Každý má svou podobu, píšete ji "
          "ale jen jednou.", REPORT, "#komu"),
-    Step("Vydejte ji", "Tímhle tlačítkem se text uloží a zpráva se vydá všem zaškrtnutým. "
+    Step("Vydejte ji", "Tímhle tlačítkem se zpráva vydá všem zaškrtnutým. "
          "Vydaná zpráva se už nemění, oprava se dělá novou verzí.", REPORT, "main [data-vydat]"),
 )
 _DAY = (

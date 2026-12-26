@@ -32,7 +32,7 @@ from apps.rules.engine import RuleError, validate_condition
 from apps.rules.models import Rule, Severity
 from tests.test_genetika_zprava import laborator, org  # noqa: F401  (fixtury)
 from tests.test_llm import model  # noqa: F401  (fixtura: model na místním serveru)
-from tests.zpravy import formular, podrobna
+from tests.zpravy import Stranka, formular, neklikaci_texty, podrobna
 
 GENOTYP = {"genotype": "rs1815739", "in": ["CT"]}
 VO2_NAD_50 = {"metric": "vo2max", "op": ">", "value": 50}
@@ -286,6 +286,25 @@ def test_kapitola_souvislosti_a_kdo_ji_vidi(laborator):  # noqa: F811
     assert len(report_services.report_context(athlete)["connections"]) == 2
 
 
+def test_na_kazdy_text_souvislosti_se_da_kliknout(laborator):  # noqa: F811
+    L = laborator
+    day = _spiro_day(L)
+    _connections_setup(L)
+    _release_genetics(L)
+    report = report_services.build_draft(day, user=L["lab"], audience=Audience.ATHLETE)
+    for pro in Audience.values:
+        page = Stranka(L["client"], report, pro)
+        for tisk in (False, True):
+            assert neklikaci_texty(page.zprava(tisk=tisk)) == [], (pro, tisk)
+    # text souvislosti i její další krok jdou přepsat, část z genetických karet řekne proč ne
+    klient = Stranka(L["client"], report)
+    assert klient.jednotka(TEXT_GENETIKA)["druh"] == "nalez"
+    klient.prepis(TEXT_GENETIKA, "Genetiku probereme osobně.")
+    assert "Genetiku probereme osobně." in klient.zprava(upravy=False)
+    assert "Genetiku probereme osobně." not in klient.zprava(pro="trener", upravy=False)
+    assert readers.genetics_in_text(report) == []       # trenér tuhle větu nemá, vydat jde
+
+
 def test_souvislost_bez_genetiky_skryti_a_otisk_souhrnu(laborator):  # noqa: F811
     L = laborator
     day = _spiro_day(L)
@@ -336,21 +355,30 @@ def test_nepripustny_vyrok_zastavi_schvaleni_upravu_i_vydani(laborator):  # noqa
     athlete = report_services.build_draft(day, user=L["lab"], audience=Audience.ATHLETE)
     (linked,) = report_services.report_context(athlete)["connections"]
     item = adjust.resolve(athlete, adjust.NALEZ, linked["klic"])
-    assert item["genetika"] and "souvislost" in item["nazev"]
+    assert item["genetika"] and item["nazev"] == linked["text"]
     assert adjust.resolve(athlete, adjust.DOPORUCENI, linked["doporuceni_klic"])["genetika"]
     with pytest.raises(adjust.AdjustError, match="nepřípustný"):
         adjust.save(athlete, kind=adjust.NALEZ, key=linked["klic"], action=adjust.PREPSAT,
                     text="Jste univerzální typ.", original=linked["text"],
                     reason="Zkouška pojistky.", genetic=True)
-    # přes stránku úprav totéž
+    # klik přímo ve zprávě totéž – na větu souvislosti i na text vedle ní
     client = L["client"]
-    url = reverse("report_adjust", args=[athlete.pk])
-    page = client.post(url, {"druh": "nalez", "klic": linked["klic"], "co": "prepsat",
-                             "text": "Jste univerzální typ.", "duvod": "Zkouška pojistky."},
-                       follow=True).content.decode()
-    assert "nepřípustný výrok" in page
+    page = Stranka(client, athlete)
+    chyba = page.odmitne("prepsat", druh="nalez", klic=linked["klic"],
+                         text="Jste univerzální typ.")
+    assert "nepřípustný výrok" in chyba
+    vedle = page.jednotka("Souvislost 1", druh="veta")
+    chyba = page.odmitne("prepsat", druh="veta", klic=vedle["klic"], puvodni=vedle["puvodni"],
+                         text="Jste univerzální typ.")
+    assert "nepřípustný výrok" in chyba
     athlete.refresh_from_db()
     assert not athlete.adjustments
+    # jinde ve zprávě: uložit jde, vydat ne
+    page.uprav("pridat", blok="text", za=page.cast("To hlavní"),
+               **{"v-nadpis": "Poznámka", "v-text": "Podle genů jste univerzální typ."})
+    assert report_links.text_problems(athlete) == ["jste univerzální typ"]
+    page.uprav("zpet")
+    assert report_links.text_problems(athlete) == []
     # souhrn s nepřípustným výrokem: stránka upozorní, vydání neprojde
     athlete.summary = "Aerobní kapacita je vysoká a jste univerzální typ."
     athlete.save()

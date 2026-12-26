@@ -5,11 +5,11 @@
     {% if c.kapitola %}<h3 class="zz-kapitola-produktu" data-kapitola-produktu>{{ c.kapitola }}</h3>{% endif %}
     <div class="zz-karty">
       {% for k in c.items %}
-        <div class="zz-karta">
+        <div class="zz-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}">
           <div class="zz-karta-nazev">{{ k.name }}</div>
-          <div class="zz-cisla">{% for v in k.values %}<div class="zz-hodnota">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</div>{% endfor %}{% if k.spark %}<div class="zz-krivka" title="vývoj za poslední měření">{{ k.spark }}</div>{% endif %}</div>
-          {% if k.sides %}<div class="zz-pokus">{{ k.sides }}</div>{% endif %}
-          {% if k.text %}<p class="zz-veta" data-vyznam>{{ k.text }}</p>{% endif %}
+          <div class="zz-cisla" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{% for v in k.values %}<div class="zz-hodnota">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</div>{% endfor %}{% if k.spark %}<div class="zz-krivka" title="vývoj za poslední měření">{{ k.spark }}</div>{% endif %}</div>
+          {% if k.sides %}<div class="zz-pokus" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{{ k.sides }}</div>{% endif %}
+          {% if k.text %}<p class="zz-veta" data-vyznam><span data-u="text" data-klic="{{ k.code }}"{% if k.text_adjusted %} data-upraveno{% endif %}>{{ k.text }}</span></p>{% endif %}
           {% for s in k.comparisons %}<p class="zz-veta" data-srovnani{% if k.own and forloop.first %} data-vlastni-data{% endif %}>{{ s }}</p>{% endfor %}
           {% for z in k.changes %}<p class="zz-veta zz-zmena {{ z.kind }}" data-zmena>{{ z.text }}</p>{% endfor %}
         </div>

@@ -161,7 +161,8 @@ def _written_drafts(journal, sessions) -> list[str]:
                                                        status=Report.Status.DRAFT)
                    if (report.pk in journal.reports or report.session_id not in kept)
                    and (report.summary_edited or report.custom_note.strip() or report.adjustments
-                        or report.conclusion or report.advice is not None)})
+                        or report.conclusion or report.advice is not None
+                        or report.edit_steps)})        # cokoliv změněného na stránce zprávy
 
 
 def _kept_days(journal, sessions) -> set[int]:

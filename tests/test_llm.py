@@ -20,7 +20,7 @@ from apps.measurements.models import Measurement, ProtocolRun, TestSession, Tria
 from apps.reports import facts, llm, narrative, services
 from apps.rules.models import Rule, Severity
 from apps.subjects.models import Sex, Subject
-from tests.zpravy import formular, podrobna
+from tests.zpravy import Stranka, formular, podrobna
 
 
 class FakeModel:
@@ -334,13 +334,16 @@ def test_tlacitko_navrhu_neztrati_neulozene_upravy(mereni, model, client):
     report = services.build_draft(session, user=user)
     client.force_login(user)
 
-    model.reply = "• Posílit zevní rotátory ramene."
-    client.post(f"/zpravy/{report.pk}/navrh-doporuceni/",
-                formular(report, summary="Opravený text, IR/ER 0,85.", custom_note="Můj text."))
-    report.refresh_from_db()
-    assert report.summary == "Opravený text, IR/ER 0,85."
-    assert report.custom_note == "Můj text."
-    assert report.advice_offer["texty"] == ["Posílit zevní rotátory ramene."]
+    # co je napsané, je uložené; návrh jen přibude do seznamu k zaškrtnutí
+    page = Stranka(client, report)
+    page.uprav("formular", pole="summary", summary="Opravený text, IR/ER 0,85.")
+    page.uprav("formular", pole="custom_note", custom_note="Můj text.")
+    model.reply = "• Dvakrát týdně rotace s gumou."
+    stav = page.uprav("navrhnout")
+    assert stav["summary"] == "Opravený text, IR/ER 0,85." and stav["custom_note"] == "Můj text."
+    assert "Dvakrát týdně rotace s gumou." in stav["nabidka"]
+    assert report.advice_offer["texty"] == ["Dvakrát týdně rotace s gumou."]
+    assert "s gumou" not in page.zprava(upravy=False)      # do zprávy až zaškrtnutím
 
 
 def test_zprava_uvede_model_ktery_skutecne_odpovedel(model):
@@ -482,7 +485,7 @@ def test_vybrany_navrh_je_ve_zprave_i_s_puvodem(mereni, model, client):
     services.suggest_recommendations(report)
     client.force_login(user)
     page = client.get(f"/zpravy/{report.pk}/").content.decode()
-    assert page.count("návrh jazykového modelu") == 2
+    assert page.count(">návrh AI<") == 2
 
     data = formular(report)
     data["rada"].append("model:2")

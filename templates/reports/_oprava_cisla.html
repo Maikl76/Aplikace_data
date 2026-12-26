@@ -1,0 +1,26 @@
+{% load ui %}
+{# Okénko u čísla ve zprávě: pokusy k opravě, z čeho je číslo dopočítané, nebo kde se opravuje (apps/reports/corrections.py). #}
+<form data-okenko="cislo" data-metrika="{{ p.ukazatel }}">
+  <p class="uo-nadpis">{{ p.nadpis }}</p>
+  {% if p.vysvetleni %}<p class="uo-text">{{ p.vysvetleni }}</p>{% endif %}
+  {% if zprava %}<p class="uo-pozor" role="alert">{{ zprava }}</p>{% endif %}
+  {% if p.volby %}<div class="uo-akce">{% for v in p.volby %}<button type="button" class="uo-tl" data-cislo-otevri data-klic="{{ v.metrika }}" data-beh="{{ v.beh }}">{{ v.popis }}</button>{% endfor %}</div>{% endif %}
+  {% if p.rows and p.smi %}
+    <input type="hidden" name="beh" value="{{ p.run.pk }}"><input type="hidden" name="metrika" value="{{ p.ukazatel }}">
+    <input type="hidden" name="pokusy_stav" value="1"><input type="hidden" name="pokusu" value="{{ p.trials|length }}">
+    <div class="uo-tabulka"><table>
+      {% if p.trials|length > 1 or p.rows|length > 1 %}<tr><td></td>{% for t in p.trials %}<th>{{ t.number }}. pokus</th>{% endfor %}</tr>{% endif %}
+      {% for row in p.rows %}<tr><th>{{ row.label|default:"hodnota" }}{% if row.metric.unit and row.metric.unit != "-" %} <span>{{ row.metric.unit }}</span>{% endif %}</th>
+        {% for cell in row.cells %}<td><input name="{{ cell.name }}" value="{{ cell.text }}" inputmode="decimal" autocomplete="off" aria-label="{{ row.metric.name }} {{ row.label }}, {{ forloop.counter }}. pokus"{% if cell.invalid %} class="uo-neplatny"{% elif cell.quality == "range" or cell.quality == "suspect" %} class="uo-nesedi"{% endif %}></td>{% endfor %}</tr>
+        {% if row.warnings %}<tr><td colspan="{{ p.trials|length|add:1 }}" class="uo-pozor">{{ row.warnings|join:" " }}{% if row.waiting %} <button class="uo-odkaz" name="potvrdit" value="{{ row.decide }}" data-uloz>Je to správně</button>{% endif %}</td></tr>{% endif %}{% endfor %}
+      {% if p.trials|length > 1 %}<tr><th>neplatný</th>{% for t in p.trials %}<td><input type="checkbox" name="neplatny|{{ t.number }}" value="1"{% if not t.is_valid %} checked{% endif %} aria-label="{{ t.number }}. pokus je neplatný"><input type="hidden" name="duvod|{{ t.number }}" value="{{ t.invalid_reason }}"></td>{% endfor %}</tr>{% endif %}
+    </table></div>
+    {% if p.trials|length > 1 %}<p class="uo-drobne">Neplatný pokus se nepočítá v celém testu.</p>{% endif %}
+    <label class="uo-pole">Proč to opravujete?<input name="duvod_opravy" maxlength="500" placeholder="například překlep při opisu" autocomplete="off"></label>
+    <div class="uo-akce"><button class="uo-tl uo-hlavni" data-uloz>Uložit opravu</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button>{% if p.ukazatel %}<button type="button" class="uo-odkaz" data-skryj-vysledek>Nezobrazovat výsledek</button>{% endif %}</div>
+    <p class="uo-drobne">Číslo se opraví u měření, tedy i na kartě klienta a v grafech. <a href="{{ p.odkaz.url }}" target="_top">{{ p.odkaz.popis }}</a></p>
+  {% else %}
+    {% if p.rows %}<p class="uo-text">Naměřené hodnoty opravuje ten, kdo zadává měření.</p>{% endif %}
+    <div class="uo-akce">{% if p.odkaz and p.smi %}<a class="uo-tl uo-hlavni" href="{{ p.odkaz.url }}" target="_top">{{ p.odkaz.popis }}</a>{% endif %}<button type="button" class="uo-tl" data-zrus>Zpět beze změny</button>{% if p.ukazatel %}<button type="button" class="uo-odkaz" data-skryj-vysledek>Nezobrazovat výsledek</button>{% endif %}</div>
+  {% endif %}
+</form>

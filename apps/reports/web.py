@@ -15,6 +15,7 @@ from __future__ import annotations
 from django.template.loader import render_to_string
 
 from . import sentences, svg
+from .results import qualifier_label
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
 WEB_TEMPLATES = {"hlavicka", "hlavni", "co_s_tim", "vysledky_karty", "klicove_tabulka", "priste",
@@ -50,6 +51,7 @@ def instances(report, context) -> list[dict]:
 def result_cards(context, volby) -> list[dict]:
     """Karty klíčových ukazatelů po testech: hodnota, změna, šum/skutečná změna, co znamená."""
     texts = dict(context.get("metric_texts") or [])
+    reworded = {t.key for t in context.get("metric_texts") or [] if t.adjusted}
     tests = []
     for block in context.get("results") or []:
         rows = [r for r in block["rows"] if r["is_primary"]]
@@ -63,6 +65,7 @@ def result_cards(context, volby) -> list[dict]:
             unit = "" if metric.unit in ("", "-") else metric.unit
             items.append({
                 "name": metric.name + (f" ({r['label']})" if r.get("label") else ""),
+                "code": metric.code, "label": r.get("label") or "", "run": block["run"].pk,
                 "value_txt": r["value_txt"], "unit": unit,
                 "previous_txt": r["previous_txt"], "previous_date": r["previous_date"],
                 "delta_txt": r["delta_txt"], "verdict": r["verdict"],
@@ -74,7 +77,7 @@ def result_cards(context, volby) -> list[dict]:
                 # všechna zvolená srovnání větou (článek, hodnoty laboratoře, naši klienti)
                 "comparisons": sentences.comparisons(r),
                 "own": r.get("own") is not None,
-                "text": texts.get(metric.name, ""),
+                "text": texts.get(metric.name, ""), "text_adjusted": metric.code in reworded,
             })
         tests.append({"protocol": block["protocol"], "items": items,
                       "kapitola": block.get("kapitola", "")})
@@ -110,6 +113,7 @@ def trend_charts(report, context, volby) -> list:
                                       theme=theme, mdc=s.get("mdc"))
 
         specs.append(charts.both_themes(build))
+        specs[-1].klic = f"{s['metric'].code}|{qualifier_label(s['qualifiers'])}"
     return specs
 
 
@@ -128,10 +132,19 @@ def period_trend_charts(report, context, volby) -> list:
                                       season_from=season_from, theme=theme, mdc=row.get("mdc"))
 
         specs.append(charts.both_themes(build))
+        specs[-1].klic = f"{row['metric'].code}|{row['label']}"
     return specs
 
 
 def render(report, context) -> str:
     """HTML živé verze (bez obalu stránky) – vkládá se do stránky portálu."""
-    return render_to_string("reports/web.html", {**context,
+    return draw(report, context).html
+
+
+def draw(report, context, *, editing: bool = False):
+    """Živá verze s úpravami zprávy; ``editing`` = k úpravám na stránce zprávy."""
+    from . import edits
+
+    html = render_to_string("reports/web.html", {**context,
                                                  "web_blocks": instances(report, context)})
+    return edits.dress(html, report, context, editing=editing)

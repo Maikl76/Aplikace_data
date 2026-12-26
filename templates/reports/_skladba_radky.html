@@ -1,8 +1,8 @@
-{# Části zprávy v pořadí a přidání další – u konkrétní zprávy i na stránce Jak zpráva vypadá. #}
+{# Části zprávy v pořadí a přidání další (Jak zpráva vypadá); u jedné zprávy se kliká přímo v ní. #}
 {% load ui %}
 <ol class="space-y-2" id="skladba">
   {% for r in rows %}
-    <li class="card p-3{% if r.missing %} skladba-chyba{% endif %}" data-radek{% if r.typ.fixed %} data-pevny{% endif %} id="blok-{{ r.id }}">
+    <li class="card p-3" data-radek{% if r.typ.fixed %} data-pevny{% endif %} id="blok-{{ r.id }}">
       <input type="hidden" name="radek" value="{{ r.id }}">
       <input type="hidden" name="{{ r.id }}-blok" value="{{ r.blok }}">
       <div class="flex flex-wrap items-center gap-2">
@@ -15,12 +15,10 @@
           {{ r.typ.label }}
         </label>
         {% if r.typ.is_always %}<span class="badge" title="Tahle část je ve zprávě vždy">vždy</span>
-        {% elif r.locked %}<span class="badge" title="Skrýt ji jde jen u konkrétní zprávy s důvodem">vždy</span>
-        {% elif r.needs_reason %}<span class="badge badge-warn" title="Povinná část: skrýt jde jen s důvodem">skrýt jen s důvodem</span>{% endif %}
-        {% if not r.has_content %}<span class="badge" data-prazdna>tady nic nemá</span>{% endif %}
+        {% elif r.locked %}<span class="badge" title="Skrýt ji jde jen u konkrétní zprávy">vždy</span>{% endif %}
         {% if editable and not r.typ.mandatory %}<button class="link text-xs ml-auto" name="akce" value="odebrat:{{ r.id }}">Odebrat</button>{% endif %}
       </div>
-      <p class="text-xs text-muted mt-1">{% if r.note %}{{ r.note }}{% else %}{{ r.typ.text }}{% endif %}</p>
+      <p class="text-xs text-muted mt-1">{{ r.typ.text }}</p>
       {% if r.options %}
         <details class="mt-2">
           <summary class="text-sm cursor-pointer link">Nastavit</summary>
@@ -49,10 +47,6 @@
             {% endfor %}
           </div>
         </details>
-      {% endif %}
-      {% if r.needs_reason %}
-        <label class="block text-sm mt-2" data-duvod{% if r.zap %} hidden{% endif %}>Proč tuhle část skrýváte (povinné; zůstane v historii zprávy)
-          <input name="{{ r.id }}-duvod" value="{{ r.duvod }}" maxlength="300" class="input text-sm py-1"{% if not editable %} disabled{% endif %}></label>
       {% endif %}
     </li>
   {% endfor %}

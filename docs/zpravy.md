@@ -41,27 +41,29 @@ koncept vznikne po kliknutí.
    |---|---|
    | pravidla laboratoře | ano; odškrtnutí = úprava zprávy „skryto“ s důvodem *nevybráno na stránce zprávy* |
    | priority z [nároků sportu](naroky-sportu.md) | ano, když mají schválený směr tréninku |
-   | návrh jazykového modelu (na vyžádání) | ne |
+   | návrh AI (na vyžádání) | ne |
    | minulá zpráva, i s tím, jak se doporučení plnilo | ne |
 
 3. **Komu zpráva půjde?** Klient, trenér, lékař – jeden, nebo víc. Klient je zaškrtnutý
    vždy, trenér, když s ním klient výsledky sdílí, lékař jen se souhlasem klienta
    s předáním zprávy.
 
-Vedle je zpráva, jak ji vybraný čtenář dostane. Co se právě píše a zaškrtává, se do ní
-promítne hned (`static/js/zprava.js`), ukládá se až tlačítkem.
+Vedle je zpráva, jak ji vybraný čtenář dostane. Co se právě píše a zaškrtává, je v ní hned
+vidět: po zaškrtnutí doporučení se posune k němu a nová věta zežloutne. **Všechno se ukládá
+samo** (nahoře je vidět kdy) a **Zpět o krok** vrátí poslední změnu, i několikrát za sebou.
+Tlačítka AI jsou u otázky, které se týkají: *Napsat znovu pomocí AI* pod textem a *Navrhnout
+doporučení pomocí AI* pod nabídkou. Na tabletu na výšku zůstává zpráva vidět dole, na
+telefonu ji rozbalí tlačítko *Ukázat zprávu*.
 
-**Vydat a další** uloží celý formulář, vydá zprávu všem zaškrtnutým a otevře dalšího
-v pořadí. Text se tedy neztratí, ať se klikne na cokoli. Než se zpráva vydá, stránka se
-**zeptá**, když neříká, co má klient dělat, nebo je v textu číslo, které ve výsledcích
-není; *Vydat přesto* ji vydá i tak. Účet, který vydávat nesmí, má místo toho *Uložit
-a další* a vidí, kdo vydat smí; kdo vydávat smí, smí zprávy i připravovat. Účet bez práva
-zprávy připravovat stránku jen čte.
+**Vydat a další** vydá zprávu všem zaškrtnutým a otevře dalšího v pořadí, *Nechat na
+později* vrátí do seznamu. Než se zpráva vydá, stránka se **zeptá**, když neříká, co má
+klient dělat, nebo je v textu číslo, které ve výsledcích není; *Vydat přesto* ji vydá i tak.
+Účet, který vydávat nesmí, má místo toho *Hotovo, další zpráva* a vidí, kdo vydat smí; kdo
+vydávat smí, smí zprávy i připravovat. Účet bez práva zprávy připravovat stránku jen čte.
 
 Méně časté věci jsou pod **Víc možností**: jméno klienta ve zprávě, podrobná zpráva
-i pro klienta a trenéra, text a doporučení od modelu, *Sestavit text z výsledků*,
-*Upravit části zprávy*, závěr pro sport v podrobné zprávě, dřívější znění textu
-a odložení.
+i pro klienta a trenéra, výběr modelu, *Sestavit text z výsledků bez AI*, návrh částí
+zprávy od AI, *Co je ve zprávě upravené*, dřívější znění textu a odložení.
 
 ## Jedna práce, tři čtenáři
 
@@ -113,9 +115,8 @@ neztratí – jsou v části *Co s tím*, pokud je neříká už text.
 ## Části zprávy
 
 Zpráva se skládá z částí (v kódu *bloky*, jejich výběr a pořadí je *skladba*). Co
-v ní je, určuje **Jak zpráva vypadá** (viz níže); u jedné zprávy se to mění ve *Víc
-možností → Upravit části zprávy*, pro každého čtenáře zvlášť. Zpráva z testovacího dne
-může mít tyto části:
+v ní je, určuje **Jak zpráva vypadá** (viz níže); u jedné zprávy se to mění přímo v ní,
+kliknutím na nadpis části. Zpráva z testovacího dne může mít tyto části:
 
 | Část | Co ukazuje | Volby |
 |---|---|---|
@@ -127,7 +128,7 @@ může mít tyto části:
 | **Hodnoty v tabulce** (krátká zpráva pro trenéra) | klíčové ukazatele na jednom místě i se stranami | – |
 | **Co příště** (krátká zpráva) | kdy přijít na další testování a kde klient najde výsledky | – |
 | **Souhrn** (podrobná) | týž text jako To hlavní, jako první kapitola | – |
-| **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md); závěr si diagnostik u konceptu upraví | tabulka schopností; srovnat s klienty pracoviště tam, kde chybí cílové pásmo i norma |
+| **Co to znamená pro váš sport** (povinné, jen když sport má schválené nároky) | silné stránky, rezervy, priority na další období a co ověřit příště – podle [nároků sportu](naroky-sportu.md) | tabulka schopností; srovnat s klienty pracoviště tam, kde chybí cílové pásmo i norma |
 | **Výsledky testů** | tabulky všech testů: hodnota, minule, změna proti MDC, norma | jen klíčové ukazatele, co ukazatele znamenají, vysvětlivky |
 | **Vývoj v čase** | srovnání s výchozím měřením, začátkem sezóny, osobním maximem a za 12 měsíců; cíle; grafy | tabulka, cíle, grafy, nejvýš N grafů |
 | **Postava a stranové rozdíly** | postava (změny, strany, složení těla), graf a tabulka asymetrií | postava, graf, tabulka |
@@ -143,9 +144,10 @@ metodikami* se zařadí samy za Nálezy a ve zprávě se ukážou, jen když ně
 je. Stejně tak *Co klient absolvoval a co dostává* – hned za hlavičku a jen u dne
 s produkty. Měřilo-li se víc produktů, jsou výsledky po kapitolách za produkt.
 
-**Povinné části.** Nálezy a doporučení z pravidel, souvislosti, nároky sportu a zóny jde
-u jedné zprávy skrýt jen s důvodem. V krátké zprávě je zastupují *To hlavní* a *Co s tím*
-(`BlockType.covers`), jejich obsah se tedy neztratí.
+**Povinné části.** Nálezy a doporučení z pravidel, souvislosti, nároky sportu a zóny má
+každá podoba zprávy; skrýt je jde jen u jedné zprávy a že, kdo a kdy to udělal, zapíše
+aplikace. V krátké zprávě je zastupují *To hlavní* a *Co s tím* (`BlockType.covers`),
+jejich obsah se tedy neztratí.
 
 ### Další části, které jde přidat
 
@@ -163,8 +165,8 @@ u jedné zprávy skrýt jen s důvodem. V krátké zprávě je zastupují *To hl
 | **Vlastní text** (víckrát) | odstavec s vlastním nadpisem | nadpis, text |
 
 Část, která v dané zprávě nemá data (třeba testy bez popisu, vypnuté interní
-reference, zpráva pro lékaře u QR), se ve zprávě neukáže a stránka *Části zprávy*
-u ní napíše proč.
+reference, zpráva pro lékaře u QR), se ve zprávě neukáže; proč, je v okénku *Přidat → Další
+část → Které části teď nemají co ukázat*.
 
 ### Souhrn za období
 
@@ -179,7 +181,7 @@ s tím*, *Výsledky za období* (karty) a grafy vývoje; podrobný tyto části:
 | **Hodnoty po měřeních** | tabulka ukazatel × testovací den | – |
 | **Vývoj v období** | grafy klíčových ukazatelů s body jen z období | nejvýš N grafů, věta ke grafům |
 | **Cíle** | cíle klienta (bez cílů se blok neukáže) | – |
-| **Doporučení v období** (povinné) | doporučení z vydaných zpráv v období, jak se plnila, komentář diagnostika – skrýt jen s důvodem | – |
+| **Doporučení v období** (povinné) | doporučení z vydaných zpráv v období, jak se plnila, komentář diagnostika | – |
 | **3 hlavní zprávy** | skutečná zlepšení a zhoršení od prvního k poslednímu měření (nad MDC) a splněné cíle; bez změn „výsledky za období jsou stabilní“ | kolik zpráv |
 | **Vlastní graf** | vývoj v období nebo dva ukazatele proti sobě (sloupce a profil patří ke dni měření) | jako u zprávy z měření |
 | **Vlastní text**, **Doložka** (vždy poslední) | jako u zprávy z měření | |
@@ -225,91 +227,65 @@ dostal jiná fakta, stránka zprávy napíše „Od napsání textu se změnily 
 „části zprávy“) a nabídne ho **sestavit znovu**. Dosavadní text zůstane v historii.
 Upozornění zmizí i tehdy, když text člověk sám upraví a uloží. Vydat jde i s ním.
 
-## Části u konkrétní zprávy
+## Úprava přímo ve zprávě
 
-*Víc možností → Upravit části zprávy*: vlevo části (zapnout, vypnout, posunout šipkami,
-nastavit, přidat, odebrat), nahoře přepínač čtenáře, vpravo náhled, který se obnoví po
-uložení. U zprávy pro hlavního čtenáře jsou v náhledu odkazy *upravit*, *skrýt*
-a *opravit hodnotu*. **Vrátit původní** zahodí úpravy částí u té zprávy. Co je v textech
-upravené, je nahoře na stránce se seznamem a odkazem *změnit nebo vrátit*.
+Klikne se na to, co má být jinak, a **okénko se otevře na tom místě**. Každé má *Zpět beze
+změny*. Funguje to stejně ve zprávě pro klienta, trenéra i lékaře, v souhrnu za období
+a v týmové zprávě. Úprava platí na obrazovce, v tisku, v PDF i v portálu a **jen v téhle
+zprávě**.
 
-**Přidaná část se zařadí tam, kam ve zprávě patří** (`blocks.NATURAL_ORDER`): 3 hlavní
-zprávy hned za hlavičku, profil a nároky sportu za souhrn, kvalita měření za výsledky,
-akční plán za doporučení… – i když jsou ostatní přeházené. Vlastní graf a vlastní text
-přijdou před citované zdroje.
+| Klik na | Co okénko umí |
+|---|---|
+| **větu, nadpis, doporučení, nález, popis** | přepsat, nezobrazovat, vrátit původní znění |
+| **číslo** | opravit pokus (nebo ho označit jako neplatný) s důvodem; opraví se u měření, zpráva, grafy i karta klienta se přepočtou. U dopočítaného čísla řekne, z čeho je, a nabídne opravit to; u souhrnu za období se zeptá, které měření |
+| **nadpis části** | přejmenovat, posunout výš nebo níž, nezobrazovat, vybrat, co v ní ukázat |
+| **graf** | nezobrazovat; texty kolem něj se přepisují jako každá věta |
+| **+ přidat sem text nebo graf** | vlastní text, vlastní graf, nebo další část, která má co ukázat |
+| **název výsledku** | přejmenovat, nebo nezobrazovat celý výsledek (tabulky, karty, grafy i podklady pro model; naměřené hodnoty zůstávají) |
+
+Přepsat nejde jméno, sport a věk (opraví se na kartě klienta), závěrečná věta o posouzení
+lékařem, citované zdroje a texty o genech ze schválených karet. Okénko řekne, kde se to mění.
+
+**Pro koho.** Změna textu a části platí pro všechny čtenáře, kteří ji ve zprávě mají; jen pro
+jednoho ji udělá zaškrtnutí *Změnit jen ve zprávě pro…* (společná úprava později nahradí
+i ji). Pořadí částí a vlastní texty a grafy má každý čtenář svoje. Má-li některý čtenář jinak
+napsané *To hlavní*, stránka to u textu napíše a nabídne *Dát jí stejný*.
+
+**Kdy úprava platí.** Dokud se nezmění, co říká aplikace: když oprava hodnoty změní číslo
+v nálezu (nebo metodik změní popis v katalogu), zpráva ukáže nové znění a úprava je v seznamu
+označená, že se neprojeví. Stará čísla se do zprávy nedostanou. **Nová verze** zprávy úpravy
+převezme a uplatní tam, kde původní znění sedí.
+
+**Co zapíše aplikace.** Důvod se píše jen u opravy naměřeného čísla. Kdo, kdy a co změnil
+i s původním zněním je v auditu, ve *Víc možností → Co je ve zprávě upravené* (každou věc tam
+jde vrátit), u vydané zprávy ve *Víc o téhle zprávě* a ve strojově čitelné příloze
+(`upravy`). Ve zprávě je jen poznámka v patičce („Části zprávy upravil diagnostik“). Vydání
+stav úprav zmrazí; vydaná zpráva se nemění.
 
 Pojistky:
 
 - **Hlavička** je vždy první, **doložka** vždy poslední, **citované zdroje** vždy, když
-  zpráva cituje.
-- **Nálezy a doporučení z pravidel** jdou skrýt jen **s důvodem** (když nějaké jsou).
-  Důvod zůstane u zprávy, v auditu, na stránce vydané zprávy a ve strojově čitelné
-  příloze. Když skryté nálezy dál zmiňuje text, stránka upozorní, ať ho člověk upraví.
-- Hodnoticí věty s čísly dávají dál jen pravidla a text, který prošel kontrolou čísel –
-  části jen ukazují data.
-- **Vydaná zpráva** části nemění; oprava je nová verze, která je převezme.
+  zpráva cituje. Skrýt ani posunout je nejde.
+- **Chybné číslo se neopravuje formulací.** Oprava z okénka je táž jako v zadávání: bez
+  důvodu se neuloží, neobvyklá hodnota se nepočítá, dokud ji někdo nepotvrdí, a do auditu jde
+  *původně → nově*. Hodnota, kterou nikdo nezměnil, si nechá plnou přesnost. Smí to jen účet,
+  který zadává měření; ostatním okénko řekne, kdo.
+- **Číslo v přepsané větě**, které ve výsledcích není, stránka ohlásí hned a před vydáním se
+  na něj zeptá (neblokuje). U doporučení se čísla nehlídají, dávky ve výsledcích být nemají.
+- **Genetika u trenéra a nepřípustné výroky** se hlídají i v přepsaných větách, vlastních
+  textech, nadpisech a větách u grafů – taková zpráva se nevydá. Znění souvislosti s genetikou
+  s nepřípustným výrokem se ani neuloží.
+- Skrytý nález nevydá ani své doporučení (pokud stejné nevydá jiný nález) a jeho články se
+  necitují. O skrytém model nic nenapíše. Když skryté nálezy dál zmiňuje text, stránka upozorní.
+- Po opravě hodnoty si koncept nálezy přepočte sám. Vydané zprávy se nemění, opravu do nich
+  dostane nová verze.
 
-Části upravuje, kdo smí zprávy připravovat (oprávnění *připravovat zprávy*).
-
-## Úpravy zprávy a oprava hodnot
-
-Kromě textu a doporučení jde u rozepsané zprávy upravit i to, co ze správných dat
-vyrobila aplikace – vždy **jen v této zprávě**, pro všechny čtenáře stejně a dohledatelně.
-V náhledu na stránce *Části zprávy* jsou malé odkazy (do tisku, vydané zprávy ani
-portálu se nedostanou):
-
-| Odkaz | U čeho | Co udělá |
-|---|---|---|
-| **opravit hodnotu** | řádek tabulky výsledků | otevře zadávání testu u toho ukazatele (řádek je zvýrazněný); opravu uložíte s **důvodem opravy** a tlačítkem *Uložit opravu a zpět na zprávu* |
-| **upravit** | nález, doporučení z pravidla | **skrýt** v této zprávě, nebo **přeformulovat** jen v této zprávě – s důvodem |
-| **upravit** | „Co ukazatele znamenají“, „Jak testy probíhají“ | vlastní znění jen v této zprávě; pro všechny zprávy se popis mění v *Popisech pro klienta* (odkaz na stránce úpravy) |
-| **skrýt** | ukazatel v tabulce | ukazatel se v této zprávě nezobrazí (tabulky, grafy, postava, přehledy, fakta pro souhrn) – s důvodem; naměřené hodnoty zůstávají |
-
-**Chybné číslo se neopravuje formulací**, ale u zdroje. Oprava ze zprávy chce
-důvod (bez něj se neuloží) a do auditu jde *původně → nově* u každé změněné
-nebo smazané hodnoty a u změny platnosti pokusu, s důvodem a číslem zprávy.
-Důvod opravy jde vyplnit i při běžném zadávání, když už ke dni zpráva je.
-Hodnota, kterou nikdo nezměnil, se při uložení mřížky nepřepisuje – hodnota
-z přístroje si nechá plnou přesnost (mřížka ukazuje zaokrouhlenou).
-
-**Po opravě dat** si koncept nálezy přepočte sám (pravidla se vyhodnotí znovu
-po uložení hodnot i po importu z přístroje). Vydané zprávy se nemění – mají
-nálezy ve snímku; opravu do nich dostane nová verze.
-
-**Pravidla úprav:**
-
-- Důvod je povinný u nálezů, doporučení a skrytých ukazatelů; u popisů
-  nepovinný. Úpravu jde kdykoli **vrátit** (seznam *Co je v téhle zprávě upravené*
-  na stránce Části zprávy); v auditu zůstane. Doporučení odškrtnuté na stránce zprávy se
-  vrací zaškrtnutím.
-- Skrytý nález nevydá ani své doporučení (pokud stejné doporučení nevydá jiný
-  nález) a jeho články se necitují. Skryté a přeformulované části dostane
-  jazykový model tak, jak jsou ve zprávě – o skrytém nic nenapíše.
-- Nové znění platí, **dokud se nezmění původní**: když oprava hodnoty změní
-  číslo v nálezu (nebo metodik změní popis v katalogu), zpráva ukáže nové
-  znění z pravidla a úprava se v přehledu označí *neuplatněno* s důvodem –
-  stará čísla se do zprávy nedostanou.
-- Čísla v novém znění nálezu či doporučení aplikace zkontroluje proti
-  výsledkům a pravidlům a ohlásí ta, která v datech nejsou (neblokuje – za
-  text odpovídá diagnostik).
-- **Souvislost** jde skrýt nebo přeformulovat stejně jako nález (odkaz
-  *upravit* u „Co z toho plyne“ a u „Další krok“). U souvislosti s genetikou
-  nové znění s **nepřípustným výrokem** neuloží a zprávu s nepřípustným výrokem
-  v souhrnu, komentáři nebo znění souvislosti nevydá.
-- Ve zprávě je jen nenápadná poznámka v patičce („Části zprávy upravil diagnostik“).
-  Celý seznam – co, původně → nově, důvod, kdo a kdy, zda se uplatnilo – je u vydané
-  zprávy ve **Víc o téhle zprávě**, v auditu a ve strojově čitelné příloze (`upravy`).
-  Vydání stav úprav zmrazí.
-- **Nová verze** zprávy úpravy převezme; uplatní se tam, kde položka a její
-  původní znění sedí.
-
-Upravuje, kdo smí zprávy připravovat; odkaz *opravit hodnotu* vidí, kdo smí i zadávat
-měření.
+Zprávu upravuje, kdo smí zprávy připravovat (oprávnění *připravovat zprávy*).
 
 ## Návrh částí od umělé inteligence a věty pod grafy
 
-Na stránce *Části zprávy* je **Návrh od umělé inteligence** (jen se zapnutým jazykovým
-modelem a u rozepsané zprávy). Model projde fakta o klientovi – všechna, jako by ve
+*Víc možností → Navrhnout části zprávy pomocí AI* (jen se zapnutým jazykovým modelem
+a u rozepsané zprávy). Model projde fakta o klientovi – všechna, jako by ve
 zprávě byly všechny bloky – knihovnu bloků s volbami, změřené ukazatele
 a dosavadní části a navrhne:
 
@@ -322,8 +298,8 @@ a dosavadní části a navrhne:
 
 Návrh běží na pozadí jako psaní textu (stránku jde zavřít) a **zprávu nemění**.
 Stránka ukáže navržené části s důvody, co návrh **přidá**, co **jinak nastaví** a co
-**odebere**; **Přijmout návrh** nahradí části zprávy (dál se upravují jako jindy),
-**Zahodit** je nechá, jak byly. Žádost, přijetí i zahození jsou v auditu.
+**vynechá**; **Použít návrh** nahradí části zprávy (dál se upravují jako jindy a jde to
+vrátit krokem zpět), **Zahodit** je nechá, jak byly. Žádost, použití i zahození jsou v auditu.
 
 Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
 
@@ -331,7 +307,7 @@ Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
   zahodí, číslo mimo rozsah ořízne, neznámou hodnotu nahradí výchozí);
   vlastní texty metodika model nepíše a návrh je ponechá;
 - **povinné části zůstanou** – nálezy a doporučení z pravidel skrýt nesmí
-  (to smí jen metodik u zprávy, s důvodem); chybějící povinný blok doplní;
+  (to smí jen člověk); chybějící povinný blok doplní;
   volitelný blok, který v této zprávě nemá obsah, do návrhu nepustí;
 - ukazatele vlastního grafu **jen ze změřených ukazatelů** klienta;
 - **věty pod grafy jen s čísly z výsledků** (fakta zprávy a data bloku) –
@@ -339,9 +315,8 @@ Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
   opravit; pak se věta zahodí. Co aplikace v návrhu opravila, je vidět pod
   návrhem („Co aplikace v návrhu opravila“).
 
-Větu jde napsat i ručně – v nastavení bloku (pole **Věta pod grafem**,
-u vývoje a postavy **Věta ke grafům**). Text metodika se nezakazuje: když
-obsahuje číslo, které ve výsledcích není, stránka po uložení upozorní.
+Větu jde přepsat kliknutím a u vlastního grafu napsat i ručně. Když obsahuje číslo, které ve
+výsledcích není, stránka po uložení upozorní.
 Věta je v tiskové zprávě, v PDF i v živé verzi.
 
 ## Jak zpráva vypadá
@@ -375,7 +350,7 @@ u zprávy)“). V kódu se podobě říká šablona (`ReportTemplate`).
   lékaře (nálezy a doporučení napřed, kvalita měření, podrobné tabulky); u souhrnu za
   období stejně, u týmové zprávy úplná a stručná.
 - Podoba pro všechny zprávy **nálezy ani doporučení z pravidel skrýt nesmí** – to jde
-  jen u konkrétní zprávy s důvodem.
+  jen u konkrétní zprávy.
 - **Náhled** ukáže poslední testovací den sportu (u podoby produktu poslední den
   s produktem), u souhrnu za období posledních 12 měsíců do něj.
 - **Zrušit vlastní podobu:** nové zprávy pak vzniknou podle té méně konkrétní nebo
@@ -499,12 +474,28 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
 - **Migrace** `0024_jedna_prace_pro_ctenare` přidá pole výše a rozepsaným zprávám smaže
   otisk textu; na krátkou podobu je převede až `services.renew_old_draft` při prvním
   otevření. Na vydané zprávy nesahá.
-- **Skript stránky** `static/js/zprava.js`: náhled v rámečku (`report_preview?ramec=1` +
-  `pro=` + `zive=1`), promítání rozepsaného textu, roztahování polí.
+- **Stránka se ukládá jednou adresou** `apps/reports/edit_api.py` (`report_edit`,
+  `team_report_edit`): POST `akce` = jedna úprava, odpověď je stav stránky; GET `okno` =
+  okénko s daty ze serveru (číslo, část, přidání). Skript `static/js/zprava.js` (náhled
+  v rámečku `report_preview?ramec=1&pro=&zive=1&upravy=1`, okénka, posun a zvýraznění),
+  styl okének `static/css/zprava-uprava.css` – načítá ho jen náhled k úpravám.
+- **Úpravy textů** se vážou na vykreslenou zprávu (`apps/reports/markup.py`): modul v ní najde
+  souvislé texty a každému dá klíč *část | kotva | otisk původního znění*. Šablona značí jen
+  to, co má vlastní význam (`data-u` = druh, `data-klic`): To hlavní, doporučení, nález, popis,
+  naměřené číslo; dál `data-kotva` (čeho se text týká), `data-cislo` + `data-beh` (řádek
+  s výsledkem), `data-prvek` (graf) a komentáře `<!--cast id blok-->` kolem částí. Hotová zpráva
+  žádnou z těch značek nemá. Nová šablona bloku nic navíc nepotřebuje; že se v ní dá kliknout
+  na každý text, hlídají testy (`neklikaci_texty`).
+- **Co úprava udělá**: `apps/reports/edits.py` (přepsat, skrýt, vrátit, části, krok zpět),
+  uložené znění `apps/reports/adjust.py` (`Report.adjustments`, klíč s koncovkou `@trener` =
+  jen pro jednoho čtenáře, `for_reader`), oprava čísla `apps/reports/corrections.py`. Kroky zpět
+  jsou v `Report.edit_steps` (nejvýš 40, psaní do jednoho pole do 90 s je jeden krok), vydáním
+  se smažou. Migrace `0026_upravy_primo_ve_zprave`. V týmové zprávě se do úprav ukládají kódy
+  klientů, jména se doplní podle čtenáře.
 - Registr bloků `apps/reports/blocks.py` – `BlockType` (klíč, název, skupina,
   šablona, volby `Option`, povinnost `vzdy` / `s_duvodem`, pevná pozice),
   `normalize` (platná skladba), `instances` (bloky k vykreslení s čísly
-  kapitol), `from_post`, `add`, `remove`, `missing_reasons`,
+  kapitol), `from_post`, `options_from_post`, `add`, `remove`,
   `hidden_with_reason`, `mentions_hidden`; šablony `composition_for`,
   `normalize_template`, `presets` / `preset`.
 - Model `Report.composition` (skladba), `Report.composition_source`
@@ -520,8 +511,9 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
 - Šablony bloků `templates/reports/bloky/*.html`; `templates/reports/report.html`
   je jen obal, který bloky vykreslí v pořadí skladby. Filtry `klicove`
   a `prvnich` v `apps/reports/templatetags/bloky.py`.
-- Pohledy: `report_compose` (Části zprávy; `?pro=` čtenář), `apps/reports/template_views.py`
-  (Jak zpráva vypadá: přehled, úprava, náhled). Náhledy smí do rámu jen na stejné adrese.
+- Pohledy: `apps/reports/template_views.py` (Jak zpráva vypadá: přehled, úprava, náhled);
+  dřívější adresy `/skladba/` a `/upravit-cast/` vedou na stránku zprávy. Náhledy smí do rámu
+  jen na stejné adrese.
 - Data nových bloků `apps/reports/block_data.py` (z kontextu zprávy), grafy
   `apps/reports/svg.py` (`radar_svg`, `percentile_bars_svg`, `band_rows_svg`,
   `compare_bars_svg`, `scatter_svg`), fakta pro model `blocks.filter_facts`.
@@ -535,8 +527,7 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
 - Návrh skladby od modelu `apps/reports/proposal.py` (`start` / `run` na
   pozadí, `propose`, `validate`, `caption_problems`, `accept`, `discard`,
   `for_page`; pevné pokyny `RULES`), stav v `Report.composition_proposal`
-  (běží / hotovo / chyba / přijato / zahozeno), dotaz na průběh
-  `report_proposal_status`. Věty pod grafy jsou volby bloků
+  (běží / hotovo / chyba / přijato / zahozeno), na průběh se stránka ptá akcí `stav`. Věty pod grafy jsou volby bloků
   (`blocks.CAPTIONS`, šablona `reports/bloky/_popisek.html`). Otisk skladby
   pro souhrn `blocks.facts_signature`, pole `Report.summary_skladba`,
   `services.summary_outdated`. Migrace `0018_navrh_skladby`.
@@ -553,11 +544,11 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   `withdraw`, `delete_draft`, `names`, `coach_may_open`), pohledy
   `apps/reports/team_views.py` (laboratoř) a `portal.views.coach_team_report`,
   druh `blocks.TEAM` s bloky `tym_*`, graf `svg.team_strip_svg`, týmová
-  tabulka `analytics.team.team_table(..., until=)`. Stránka Části zprávy je
-  společná (`views.compose_page`).
+  tabulka `analytics.team.team_table(..., until=)`. Stránka a úpravy jsou společné se
+  zprávou klienta (`_nahled_zpravy.html`, `edit_api.py`).
 - Co to znamená pro váš sport: `apps/reports/sport_profile.py` (profil vůči
-  nárokům sportu, závěr, fakta pro model), blok `naroky`, úprava závěru
-  `Report.conclusion` přes `services.save_edits(conclusion=)`; zdroje jen
+  nárokům sportu, závěr, fakta pro model), blok `naroky`; dřív celý ručně psaný závěr je
+  v `Report.conclusion` a jde vrátit k výsledkům; zdroje jen
   lékaři `prompts.cites_sources`, `narrative.without_citations`. Viz
   [naroky-sportu.md](naroky-sportu.md).
 - Úpravy zprávy: `apps/reports/adjust.py` – `Report.adjustments`

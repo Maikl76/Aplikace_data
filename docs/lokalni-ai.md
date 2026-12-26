@@ -17,7 +17,7 @@ krátký český text *To hlavní*, kterým zpráva začíná.
 **Navrhuje doporučení.** Na vyžádání, do nabídky u otázky *Co má dělat?* –
 do zprávy jde jen to, co člověk zaškrtne.
 
-**Navrhuje části zprávy.** Na stránce *Části zprávy* umí navrhnout, které části
+**Navrhuje části zprávy.** Na stránce zprávy ve *Víc možností* umí navrhnout, které části
 dát do zprávy pro konkrétního klienta a čtenáře, v jakém pořadí a s jakým
 nastavením – u každé s důvodem – a jednu větu pod každý graf. Zprávu mění až
 člověk přijetím návrhu; části, volby i čísla ve větách pod grafy aplikace před

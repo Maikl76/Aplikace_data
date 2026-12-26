@@ -150,7 +150,7 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     subject = report.subject
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
-    hidden = adjust.hidden_metrics(report.adjustments)     # skryté v této zprávě
+    hidden = adjust.hidden_metrics(report.edits)     # skryté v této zprávě
     rows = [r for r in overview(subject, date_from, date_to) if r["metric"].code not in hidden]
     metrics = []
     for row in rows:
@@ -332,7 +332,7 @@ def context(report) -> dict:
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
     # ukazatele skryté v této zprávě (úpravy) – ani v přehledu, grafech, matici, cílech
-    hidden = adjust.hidden_metrics(report.adjustments)
+    hidden = adjust.hidden_metrics(report.edits)
     progress = [p for p in goals_module.goals_for(subject, until=date_to, today=date_to)
                 if p.metric.code not in hidden]
     rows = [r for r in overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
@@ -344,12 +344,12 @@ def context(report) -> dict:
                              goal=r["goal"].target if r["goal"] else None, season_from=season_from,
                              mdc=r.get("mdc")),
         "caption": svg.trend_caption(r["metric"], r["points"]), "norm": r["norm"],
-        "metric": r["metric"],
+        "metric": r["metric"], "klic": f"{r['metric'].code}|{r['label']}",
     } for r in rows if len(r["points"]) >= 2]
     from .results import norm_sources
 
     sources = norm_sources(trends=trends)
-    texts = adjust.metric_texts([r["metric"] for r in rows], report.audience, report.adjustments)
+    texts = adjust.metric_texts([r["metric"] for r in rows], report.audience, report.edits)
     context = {
         "report": report, "session": None, "subject": subject,
         "display_name": services.subject_name(report), "age": subject.age_on(date_to),

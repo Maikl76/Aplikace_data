@@ -1,10 +1,12 @@
 """
 Tréninkové zóny ve zprávě: blok s prahy, zónami a laktátovou křivkou (tisk, PDF i portál),
-fakta pro model, snímek při vydání a povinná část, kterou jde skrýt jen s důvodem.
+fakta pro model, snímek při vydání a povinná část, kterou jde skrýt jen u jedné zprávy.
 """
 
 import json
 from datetime import date
+
+from django.test import Client
 
 from apps.analytics import zone_data
 from apps.analytics import zones as z
@@ -14,6 +16,7 @@ from apps.reports import blocks, narrative, prompts, readers, services, web
 from apps.reports.models import Audience
 from apps.subjects.models import Consent
 from tests.test_zpravy_nove_bloky import DAY2, _two_days, lab  # noqa: F401  (fixtura)
+from tests.zpravy import Stranka, neklikaci_texty
 
 STAGES = [(100, 120, 1.2), (150, 135, 1.4), (200, 150, 1.9), (250, 165, 2.8), (300, 180, 4.6),
           (350, 192, 7.5)]
@@ -109,19 +112,15 @@ def test_den_bez_zon_nema_blok_ani_fakta(lab):  # noqa: F811
     assert "Tréninkové zóny" not in services.render_html(report)
     assert "treninkove_zony" not in narrative.report_facts(report)[1]
     assert prompts.ZONES_RULE not in prompts.system_prompt(session)
-    # povinný blok bez obsahu jde vypnout i bez důvodu
-    composition = [{**e, "zap": e["blok"] != "zony"} for e in blocks.composition_of(report)]
-    assert blocks.missing_reasons(composition, services.report_context(report)) == []
+    assert not blocks.has_content("zony", services.report_context(report))
 
 
-def test_skryti_jen_s_duvodem_a_otisk_souhrnu(lab):  # noqa: F811
+def test_skryta_cast_a_otisk_souhrnu(lab):  # noqa: F811
     report = _report(lab)
-    context = services.report_context(report)
     before = blocks.facts_signature(blocks.composition_of(report), blocks.report_kind(report))
     hidden = [{**e, "zap": e["blok"] != "zony"} for e in blocks.composition_of(report)]
-    assert [e["blok"] for e in blocks.missing_reasons(hidden, context)] == ["zony"]
-    report.composition = [{**e, "duvod": "zóny dodá trenér" if e["blok"] == "zony"
-                           else e["duvod"]} for e in hidden]
+    assert blocks.has_content("zony", services.report_context(report))
+    report.composition = hidden
     report.save()
     assert "Tréninkové zóny" not in services.render_html(report)
     assert "treninkove_zony" not in narrative.report_facts(report)[1]
@@ -325,3 +324,16 @@ def test_popisky_prahu_v_grafu_se_neprekryvaji():
     marks, rows = place(*[(300 + i * 6, f"LT{i} 200") for i in range(4)])
     assert rows == 2 and all("side" in m for m in marks)
     assert svg._place_marks([], 46, 662) == 0
+
+
+def test_na_kazdy_text_zon_se_da_kliknout(lab):  # noqa: F811
+    """Tabulky prahů, zón a stupňů: číslo vede do zadání testu, ostatní texty jdou přepsat."""
+    report = _report(lab, Audience.ATHLETE, smo2=SMO2)
+    client = Client()
+    client.force_login(lab["user"])
+    for pro in Audience.values:
+        page = Stranka(client, report, pro)
+        for tisk in (False, True):
+            assert neklikaci_texty(page.zprava(tisk=tisk)) == [], (pro, tisk)
+    okenko = client.get(page.adresa, {"okno": "cislo", "klic": "zony"}).content.decode()
+    assert "ze stupňů testu" in okenko and "Otevřít celé měření" in okenko

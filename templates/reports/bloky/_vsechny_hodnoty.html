@@ -6,7 +6,7 @@
     <thead><tr><th>Ukazatel</th><th>Hodnota</th><th>Minule</th><th>Změna</th><th>Posouzení</th></tr></thead>
     <tbody>
       {% for r in block.rows %}
-        <tr>
+        <tr data-kotva="{{ block.protocol.code }}|{{ r.metric.code }}|{{ r.label }}" data-cislo="{{ r.metric.code }}" data-beh="{{ block.run.pk }}">
           <td>{{ r.metric.name }}{% if r.label %} <span class="upresneni">{{ r.label }}</span>{% endif %}</td>
           <td class="cislo">{{ r.value_txt }}{% if r.metric.unit and r.metric.unit != "-" %} {{ r.metric.unit }}{% endif %}</td>
           <td class="cislo">{{ r.previous_txt|default:"—" }}</td>

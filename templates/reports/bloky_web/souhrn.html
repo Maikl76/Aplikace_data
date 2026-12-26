@@ -1,1 +1,1 @@
-<section class="zz-blok"><h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Souhrn</h2><div class="zz-text">{{ report.summary|linebreaks }}</div></section>
+<section class="zz-blok"><h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Souhrn</h2><div class="zz-text" data-text-hlavni data-u="hlavni" data-klic="text"{% if report.own_summary %} data-upraveno data-jen="{{ report.audience }}"{% endif %}>{{ report.summary|linebreaks }}</div></section>

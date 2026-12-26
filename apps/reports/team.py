@@ -296,6 +296,7 @@ def release(report, *, user) -> TeamReport:
     report.status = TeamReport.Status.RELEASED
     report.released_at = timezone.now()
     report.released_by = user
+    report.edit_steps = []
     report.save()
     _notify(report)
     return report
@@ -380,7 +381,14 @@ def context(report, *, viewer=None) -> dict:
 
 
 def render_html(report, *, viewer=None) -> str:
-    return render_to_string("reports/report.html", context(report, viewer=viewer))
+    return draw(report, context(report, viewer=viewer)).html
+
+
+def draw(report, ctx: dict, *, editing: bool = False):
+    """Tisková podoba s úpravami zprávy (jména podle toho, kdo ji čte)."""
+    from . import edits
+
+    return edits.dress(render_to_string("reports/report.html", ctx), report, ctx, editing=editing)
 
 
 def render_web(report, *, viewer=None) -> str:

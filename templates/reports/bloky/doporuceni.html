@@ -1,18 +1,14 @@
 {# Doporučení z pravidel, komentář diagnostika, plnění minulých doporučení (volba minula). #}
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení</h2>
-<div{% if not uprava %} data-rady-podrobne{% endif %}>
+<div data-rady-podrobne>
 {% if recommendations %}
-  <ul class="doporuceni">
-    {% if uprava %}
-      {% for r in recommendation_items %}<li>{{ r.text }}{% include "reports/bloky/_uprava.html" with druh="doporuceni" klic=r.key upraveno=r.adjusted titulek="Skrýt nebo přeformulovat doporučení jen v této zprávě – s důvodem" %}</li>{% endfor %}
-    {% else %}
-      {% for r in recommendations %}<li>{{ r }}</li>{% endfor %}
-    {% endif %}
+  <ul class="doporuceni" data-seznam-rad>
+    {% for r in recommendation_items %}<li><span data-u="{{ r.druh }}" data-klic="{{ r.key }}"{% if r.adjusted %} data-upraveno{% endif %}>{{ r.text }}</span></li>{% endfor %}
   </ul>
 {% endif %}
 {% if report.custom_note %}
   <p style="margin-bottom:0"><strong>Komentář diagnostika</strong></p>
-  <div>{{ report.custom_note|linebreaks }}</div>
+  <div data-u="vzkaz" data-klic="vse">{{ report.custom_note|linebreaks }}</div>
 {% endif %}
 {% if not recommendations and not report.custom_note %}
   <p class="prazdne">Z výsledků nevyplývá žádné doporučení podle pravidel laboratoře.</p>

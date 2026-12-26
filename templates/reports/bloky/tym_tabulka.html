@@ -10,7 +10,7 @@
     </thead>
     <tbody>
     {% for r in data.radky %}
-      <tr{% if not r.v_obdobi %} class="tlumene"{% endif %}>
+      <tr data-kotva="{{ r.kod }}" data-cislo="klient" data-beh="{{ r.pk }}"{% if not r.v_obdobi %} class="tlumene"{% endif %}>
         <td>{{ r|jmeno:jmena }}{% if not r.v_obdobi %}<br><span class="pokusy">v období neměřeno</span>{% endif %}</td>
         {% for cell in r.bunky %}
           <td class="cislo{% if b.volby.postaveni and cell.tier %} tym-{{ cell.tier }}{% endif %}">{% if cell %}{% if cell.v_obdobi %}{{ cell.hodnota }}{% if cell.zmena %}<br><span class="posouzeni {{ cell.druh }}">{% if cell.druh == "better" %}↑{% elif cell.druh == "worse" %}↓{% elif cell.druh == "noise" %}≈{% endif %} {{ cell.zmena }}</span>{% endif %}{% else %}<span class="pokusy">{{ cell.hodnota }} ({{ cell.datum }})</span>{% endif %}{% else %}—{% endif %}</td>

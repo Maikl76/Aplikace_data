@@ -4,7 +4,7 @@
   <thead><tr><th>Ukazatel</th><th>Hodnota</th><th>Minule</th><th>Změna</th><th>Posouzení změny</th></tr></thead>
   <tbody>
     {% for r in b.data.rows %}
-      <tr>
+      <tr data-kotva="{{ r.anchor }}" data-cislo="{{ r.metric.code }}" data-beh="{{ r.run_pk }}">
         <td>{{ r.name }}</td>
         <td class="cislo">{{ r.value_txt }}{% if r.unit %} {{ r.unit }}{% endif %}</td>
         <td class="cislo">{{ r.previous_txt|default:"—" }}{% if r.previous_date %}<br><span class="pokusy">{{ r.previous_date|date:"d.m.y" }}</span>{% endif %}</td>

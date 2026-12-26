@@ -25,7 +25,7 @@ from apps.reports.models import Audience, Report
 from apps.subjects.models import Consent, Sharing
 from tests.test_report_content import lab, mereni  # noqa: F401
 from tests.test_zpravy_skladba import _draft
-from tests.zpravy import formular, podrobna
+from tests.zpravy import Stranka, formular, podrobna
 
 VSICHNI = [Audience.ATHLETE.value, Audience.COACH.value, Audience.CLINICIAN.value]
 DOPORUCENI = "Zařadit plyometrický trénink."
@@ -247,7 +247,8 @@ def test_drive_vydana_zprava_nedostane_nic_navic(lab):  # noqa: F811
     report = _draft(lab)
     context = {"sport_profile": {"parts": {"priority": ["Maximální síla: těžké dřepy."]}}}
     assert advice.chosen(report, context) == [
-        {"text": "Maximální síla: těžké dřepy.", "zdroj": advice.PRIORITY}]
+        {"klic": "priorita:maximální síla", "text": "Maximální síla: těžké dřepy.",
+         "zdroj": advice.PRIORITY}]
     report.status = Report.Status.RELEASED
     assert report.advice is None and advice.chosen(report, context) == []
 
@@ -276,7 +277,7 @@ def test_stary_koncept_dostane_kratkou_podobu(lab, client):  # noqa: F811
         "Zhoršení proti minulému měření: výška výskoku −8 cm."]
     assert len(report.summary.split()) < 40
     # dřívější text se neztratil a podruhé se nic nemění
-    assert "Dlouhý souhrn." in page.content.decode().split("data-historie")[1]
+    assert "Dlouhý souhrn." in page.content.decode().split("<details data-historie")[1]
     again = client.get(reverse("report_detail", args=[report.pk]))
     assert "před aktualizací" not in _hlasky(again)
     assert "data-stary-text" not in again.content.decode()
@@ -370,10 +371,14 @@ def test_kdo_nesmi_vydavat_ulozi_a_pokracuje(lab):  # noqa: F811
     client = Client()
     client.force_login(lab["user"])
     page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "data-vydat" not in page and "Uložit" in page and "Eva Vydavatelka" in page
+    form = page.split('id="zprava"')[1].split("</form>")[0]
+    assert "data-vydat" not in form and "Hotovo" in form and "Eva Vydavatelka" in form
     assert client.post(reverse("report_release", args=[report.pk]),
                        formular(report)).status_code == 403
-    client.post(reverse("report_detail", args=[report.pk]), formular(report, summary="Uloženo."))
+    # Hotovo: zpráva je uložená a čeká v seznamu na toho, kdo vydává
+    response = client.post(reverse("report_detail", args=[report.pk]),
+                           formular(report, summary="Uloženo.", akce="pozdeji"))
+    assert response.url == reverse("report_list")
     report.refresh_from_db()
     assert report.summary == "Uloženo." and report.is_editable
 
@@ -417,9 +422,9 @@ def test_zmena_hodnot_po_napsani_textu(lab, client):  # noqa: F811
     services.data_changed(report.session)
     page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
     assert "Od napsání textu se změnily výsledky." in page
-    client.post(reverse("report_rewrite", args=[report.pk]), formular(report, sablona="1"))
-    report.refresh_from_db()
-    assert "33,0" in report.summary and services.summary_state(report) == ""
+    stav = Stranka(client, report).uprav("sestavit")
+    assert "33,0" in stav["summary"] and services.summary_state(report) == ""
+    assert "Od napsání textu" not in stav["upozorneni"]
     podrobna(report)
     assert services.summary_state(report) == ""
 
@@ -463,15 +468,19 @@ def test_zahozeni_rozepsane_opravy(lab, client):  # noqa: F811
     assert "data-odlozit" in page and "data-zahodit" not in page
 
 
-def test_nahled_podrobne_podoby_pred_ulozenim(lab, client):  # noqa: F811
-    """Zaškrtnutí „Podrobná zpráva“ ukáže náhled hned; uloží se až tlačítkem."""
+def test_podrobna_podoba_se_ulozi_zaskrtnutim_a_upravene_casti_ji_nezrusi(lab, client):  # noqa: F811
     report = _draft(lab)
-    url = reverse("report_preview", args=[report.pk]) + "?ramec=1&zive=1&pro="
+    page = Stranka(client, report)
+    assert page.uprav("formular", pole="podrobna", podrobna="1")["podrobna"]
     for who in ("sportovec", "trener"):
-        assert "Vývoj v čase" not in client.get(url + who).content.decode()
-        assert "Vývoj v čase" in client.get(url + who + "&podrobna=1").content.decode()
-    report.refresh_from_db()
-    assert not readers.is_detailed(report) and report.reader_compositions == {}
-    readers.set_detailed(report, True)
-    assert "Vývoj v čase" in client.get(url + "trener").content.decode()
-    assert "Vývoj v čase" not in client.get(url + "trener&podrobna=0").content.decode()
+        assert "Vývoj v čase" in page.zprava(pro=who)
+    # skrytá část podrobnou podobu nezmění; další uložení úpravu nepřepíše
+    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    assert page.uprav("formular", pole="podrobna", podrobna="1")["podrobna"]
+    assert "Vývoj v čase</h2>" not in page.zprava(upravy=False)
+    assert not page.uprav("formular", pole="podrobna", podrobna="0")["podrobna"]
+    assert "Výsledky testů" not in page.zprava()
+    # lékař má podrobnou vždy, i s úpravou
+    assert set(report.reader_compositions) == {"lekar"}
+    page.uprav("zpet")
+    assert readers.is_detailed(report) and "Vývoj v čase</h2>" not in page.zprava(upravy=False)

@@ -17,6 +17,7 @@ from apps.reports import blocks, team
 from apps.reports.models import ReportTemplate, TeamReport
 from apps.subjects.models import Sharing, Subject, SubjectIdentity
 from tests.test_obdobi_a_doporuceni import _measure, _user, _world, org  # noqa: F401
+from tests.zpravy import Stranka, neklikaci_texty
 
 JAN, MAR = date(2026, 1, 10), date(2026, 3, 10)
 
@@ -198,33 +199,15 @@ def test_skladatel_a_sablona_tymove_zpravy(org):  # noqa: F811
     report = TeamReport.objects.get()
     assert report.composition_source == "podoba Florbal – pro trenéra"
     assert "tym_rozlozeni" not in [e["blok"] for e in report.composition]
-    compose = reverse("team_report_compose", args=[report.pk])
-    page = d["client"].get(compose).content.decode()
-    assert "Části zprávy" in page and "Přehled týmu" in page and "Rozložení týmu" in page
-    # přidat rozložení z knihovny
-    d["client"].post(compose, _form(report, add="tym_rozlozeni"))
-    report.refresh_from_db()
-    assert "tym_rozlozeni" in [e["blok"] for e in report.composition]
+    # rozložení týmu se přidá přímo ve zprávě, za přehled týmu
+    page = Stranka(d["client"], report)
+    page.uprav("pridat", blok="tym_rozlozeni", za=page.cast("Přehled týmu"))
+    assert [n for _, n in page.casti()][2:4] == ["Přehled týmu", "Rozložení týmu"]
+    assert d["client"].get(reverse("team_report_compose", args=[report.pk])).url == reverse(
+        "team_report_detail", args=[report.pk])
     assert "Rozložení týmu</h2>" in team.render_html(report, viewer=d["lab"])
     live = d["client"].get(reverse("team_report_preview", args=[report.pk]) + "?zive=1")
     assert "data-ziva-zprava" in live.content.decode()
-
-
-def _form(report, *, add=""):
-    composition = blocks.composition_of(report)
-    data = {"akce": "pridat" if add else "ulozit", "novy": add,
-            "radek": [e["id"] for e in composition]}
-    for e in composition:
-        data[f"{e['id']}-blok"] = e["blok"]
-        if e["zap"]:
-            data[f"{e['id']}-zap"] = "1"
-        for key, value in e["volby"].items():
-            if isinstance(value, bool):
-                if value:
-                    data[f"{e['id']}-{key}"] = "1"
-            else:
-                data[f"{e['id']}-{key}"] = str(value)
-    return data
 
 
 def test_tymova_zprava_jen_v_rozsahu_sportu_uctu(org):  # noqa: F811
@@ -240,3 +223,40 @@ def test_tymova_zprava_jen_v_rozsahu_sportu_uctu(org):  # noqa: F811
     access.forget(scoped)
     assert scoped_client.get(reverse("team_report_detail", args=[report.pk])).status_code == 404
     assert scoped_client.get(reverse("team_report_preview", args=[report.pk])).status_code == 404
+
+
+def test_uprava_v_tymove_zprave_uklada_kody_a_ukazuje_jmena(org):  # noqa: F811
+    """Přepsaná věta se jménem: v databázi a v auditu kód, jméno jen tomu, kdo ho smí vidět."""
+    d = _setup(org)
+    _create(d)
+    report = TeamReport.objects.get()
+    page = Stranka(d["client"], report)
+    assert neklikaci_texty(page.zprava()) == [] == neklikaci_texty(page.zprava(tisk=True))
+    veta = page.jednotka("Dana Chybí", druh="veta")
+    page.uprav("prepsat", druh="veta", klic=veta["klic"], puvodni=veta["puvodni"],
+               text="Dana Chybí přijde v dubnu, Anna Rychlá v květnu.")
+    (item,) = report.adjustments["veta"].values()
+    assert item["text"] == "[[FTVS-0104]] přijde v dubnu, [[FTVS-0101]] v květnu."
+    assert "Dana" not in str(report.adjustments) and "Dana" not in str(report.edit_steps)
+    log = AuditLog.objects.filter(object_type="TeamReport", detail__akce="přepsáno").latest("pk")
+    assert "Dana" not in str(log.detail) and "FTVS-0104" in log.detail["nove"]
+    assert "Dana Chybí přijde v dubnu, Anna Rychlá v květnu." in page.zprava(upravy=False)
+    # kdo jména nevidí, má ve stejné zprávě kódy – a číslo z kódu se nehlásí jako cizí
+    methodologist = User.objects.create(username="metodik", organization=org,
+                                        role=Role.METHODOLOGIST)
+    html = team.render_html(report, viewer=methodologist)
+    assert "FTVS-0104 přijde v dubnu, FTVS-0101 v květnu." in html and "Dana" not in html
+    assert "ve výsledcích není" not in page.uprav("stav")["upozorneni"]
+    # úprava, seznam změn i krok zpět fungují stejně jako u zprávy klienta
+    assert "Co je ve zprávě upravené (1)" in page.uprav("stav")["zmeny"]
+    page.uprav("zpet")
+    assert report.adjustments == {} and "přijde v dubnu" not in page.zprava(upravy=False)
+    # jméno a čísla v tabulce vedou na kartu klienta
+    okenko = d["client"].get(page.adresa, {"okno": "cislo", "klic": "klient",
+                                           "beh": d["people"]["A"].pk}).content.decode()
+    assert reverse("subject_detail", args=[d["people"]["A"].pk]) in okenko
+    # upravená zpráva se vydá a trenér v ní vidí jména svých klientů
+    page.prepis("Dana Chybí", "Dana Chybí přijde v dubnu.", druh="veta")
+    team.release(report, user=d["lab"])
+    assert "Dana Chybí přijde v dubnu." in team.render_html(report, viewer=d["coach"])
+    assert "Dana Chybí přijde v dubnu." in team.render_web(report, viewer=d["coach"])

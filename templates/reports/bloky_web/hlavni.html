@@ -1,1 +1,1 @@
-{% load bloky %}<section class="zz-blok zz-to-hlavni" data-hlavni><h2>To hlavní</h2><div class="zz-text" data-text-hlavni="radky">{% for r in report.summary|radky %}<p>{{ r }}</p>{% endfor %}</div></section>
+{% load bloky %}<section class="zz-blok zz-to-hlavni" data-hlavni><h2>To hlavní</h2><div class="zz-text" data-text-hlavni="radky" data-u="hlavni" data-klic="text"{% if report.own_summary %} data-upraveno data-jen="{{ report.audience }}"{% endif %}>{% for r in report.summary|radky %}<p>{{ r }}</p>{% endfor %}</div></section>

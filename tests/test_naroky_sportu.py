@@ -20,7 +20,7 @@ from apps.reports.models import Audience
 from apps.subjects.models import Consent, Sport
 from tests.test_llm import model  # noqa: F401  (fixtura)
 from tests.test_zpravy_nove_bloky import _two_days, lab  # noqa: F401  (fixtura)
-from tests.zpravy import formular, podrobna
+from tests.zpravy import Stranka, formular, podrobna
 
 KEY, IMPORTANT, SUPPORTING = (SportDemand.Importance.KEY, SportDemand.Importance.IMPORTANT,
                               SportDemand.Importance.SUPPORTING)
@@ -337,72 +337,54 @@ def test_vypnuta_cast_neni_ve_zprave_ani_ve_faktech(lab):  # noqa: F811
 
 # --- úprava závěru diagnostikem -------------------------------------------------------
 
-def _post(client, report, **fields):
-    data = formular(report, zaver="1")
-    profile = services.report_context(report)["sport_profile"]
-    for key, _ in sport_profile.PARTS:
-        data[f"zaver_{key}"] = "\n".join(profile["parts"][key])
-    data.update(fields)
-    return client.post(reverse("report_detail", args=[report.pk]), data, follow=True)
+def _page(data):
+    client = Client()
+    client.force_login(data["user"])
+    return Stranka(client, _report(data))
 
 
 def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
+    """Věta závěru se přepíše kliknutím ve zprávě; dokud platí, tabulka i ostatní věty jsou živé."""
     _profile(lab)
-    report = _report(lab)
-    client = Client()
-    client.force_login(lab["user"])
-    page = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    card = page.split("Závěr pro sport v podrobné zprávě")[1].split("</details>")[0]
-    assert 'name="zaver_priority"' in card and "(upravený)" not in card
-    assert "Maximální síla (rozhodující)" in card
-
-    # uložení beze změny závěr neuloží – zůstává živý
-    _post(client, report)
-    report.refresh_from_db()
-    assert report.conclusion == {}
-
-    response = _post(client, report, zaver_priority="– Síla nohou: dvakrát týdně silový trénink\n\n"
-                                                    "Stisk nechat být",
-                     zaver_silne="")
-    report.refresh_from_db()
-    assert report.conclusion["priority"] == ["Síla nohou: dvakrát týdně silový trénink",
-                                             "Stisk nechat být"]
-    assert report.conclusion["silne"] == [] and report.conclusion["rezervy"]
-    page = response.content.decode()
-    card = page.split("Závěr pro sport v podrobné zprávě")[1].split("</details>")[0]
-    assert card.startswith(" (upravený)") and "Sestavit znovu z výsledků" in card
-    assert "Stisk nechat být" in card
-    html = services.render_html(report)
-    part = html.split("Co to znamená pro váš sport (Florbal)</h2>")[1].split("<h2>")[0]
-    assert "Stisk nechat být" in part and "Silné stránky" not in part
-    # upravený závěr se s daty nemění (nový nárok se do něj nepromítne), tabulka ano
+    page = _page(lab)
+    priorita = page.jednotka("Maximální síla")["text"]
+    veta = next(t for t in sport_profile.parts_text(services.report_context(page.report)[
+        "sport_profile"]["parts"]).split("\n") if t.startswith("Maximální síla") and ":" not in t)
+    assert priorita
+    page.prepis(veta, "Síla nohou: dvakrát týdně silový trénink.")
+    html = page.zprava(upravy=False)
+    part = html.split("Co to znamená pro váš sport (Florbal)")[1].split("<h2>")[0]
+    assert "Síla nohou: dvakrát týdně silový trénink." in part and "Silné stránky" in part
+    # nový nárok se do závěru promítne, přepsaná věta zůstane
     _demand(lab, "rychlost", KEY, ["sprint_10m"])
-    profile = services.report_context(report)["sport_profile"]
-    assert profile["edited"] and "Zrychlení a rychlost" not in sport_profile.parts_text(
-        profile["parts"])
-    assert "Zrychlení a rychlost" in sport_profile.parts_text(profile["computed"])
-
-    # „Sestavit znovu z výsledků“ úpravu zahodí
-    _post(client, report, zaver_znovu="1")
-    report.refresh_from_db()
-    assert report.conclusion == {}
-    profile = services.report_context(report)["sport_profile"]
-    assert not profile["edited"]
-    assert "Zrychlení a rychlost (rozhodující): tentokrát bez měření" in sport_profile.parts_text(
-        profile["parts"])
+    html = page.zprava(upravy=False)
+    assert "Zrychlení a rychlost (rozhodující): tentokrát bez měření" in html
+    assert "Síla nohou: dvakrát týdně silový trénink." in html
+    # vrátit jde ze seznamu úprav
+    klic = next(iter(page.report.adjustments["veta"]))
+    page.uprav("vratit", druh="veta", klic=klic)
+    assert veta in page.zprava(upravy=False)
 
 
 def test_nova_verze_prevezme_upraveny_zaver(lab):  # noqa: F811
+    """Závěr napsaný celý ručně (dřívější pole ve Víc možností) platí dál a jde vrátit k datům."""
     _profile(lab)
     report = _report(lab)
-    services.save_edits(report, summary=report.summary, custom_note="",
-                        conclusion={"silne": "", "rezervy": "Síla nohou je hlavní rezerva.",
-                                    "priority": "Síla nohou", "priste": ""})
+    report.conclusion = {"silne": [], "rezervy": ["Síla nohou je hlavní rezerva."],
+                         "priority": ["Síla nohou"], "priste": []}
+    report.save()
     services.release(report, user=lab["user"])
     newer = services.supersede(report, user=lab["user"])
     assert newer.conclusion == report.conclusion
     profile = services.report_context(newer)["sport_profile"]
     assert profile["edited"] and profile["parts"]["priority"] == ["Síla nohou"]
+    client = Client()
+    client.force_login(lab["user"])
+    page = Stranka(client, newer)
+    assert "Závěr pro sport je napsaný ručně." in page.uprav("stav")["zmeny"]
+    page.uprav("zaver-znovu")
+    assert newer.conclusion == {}
+    assert not services.report_context(newer)["sport_profile"]["edited"]
     # neupravený závěr se do nové verze nepřenáší – počítá se znovu
     other = services.build_draft(report.session, user=lab["user"], audience=Audience.COACH)
     services.release(other, user=lab["user"])
@@ -411,22 +393,17 @@ def test_nova_verze_prevezme_upraveny_zaver(lab):  # noqa: F811
 
 def test_cisla_v_upravenem_zaveru_se_hlasi(lab):  # noqa: F811
     _profile(lab)
-    report = _report(lab)
-    client = Client()
-    client.force_login(lab["user"])
-    page = _post(client, report, zaver_rezervy="Síla 1700 N je nízká; cílem je 2350 N.")
-    warning = " ".join(str(m) for m in page.context["messages"])
-    assert "čísla, která ve výsledcích nejsou: 2350." in warning and "1700" not in warning
+    page = _page(lab)
+    stav = page.prepis("1700 N", "Síla 1700 N je nízká; cílem je 2350 N.", druh="veta")
+    assert "Číslo 2350 ve výsledcích není" in stav["hlaska"] and "1700" not in stav["hlaska"]
+    assert "Číslo 2350 ve výsledcích není" in stav["upozorneni"]
 
 
 def test_smazany_zaver_zustane_prazdny(lab):  # noqa: F811
     _profile(lab)
     report = _report(lab)
-    client = Client()
-    client.force_login(lab["user"])
-    _post(client, report, zaver_silne="", zaver_rezervy="", zaver_priority="", zaver_priste="")
-    report.refresh_from_db()
-    assert report.conclusion == {"silne": [], "rezervy": [], "priority": [], "priste": []}
+    report.conclusion = {"silne": [], "rezervy": [], "priority": [], "priste": []}
+    report.save()
     html = services.render_html(report)
     part = html.split("Co to znamená pro váš sport (Florbal)</h2>")[1].split("<h2>")[0]
     assert "Kde je rezerva" not in part and "neukázala" not in part

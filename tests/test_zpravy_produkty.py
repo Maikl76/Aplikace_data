@@ -134,10 +134,10 @@ def test_den_bez_produktu_zpravu_nemeni(lab):
     html = services.render_html(report)
     assert "data-produkty-zpravy" not in html and "data-kapitola-produktu" not in html
     assert report.composition_source == "výchozí podoba"
-    # ve skladbě zprávy část je (vypnout ani odebrat nejde) a říká, proč ve zprávě chybí
-    page = _client(lab["admin"]).get(reverse("report_compose", args=[report.pk]))
-    page = page.content.decode()
-    assert "Co klient absolvoval a co dostává" in page and "Den nemá produkty" in page
+    # v nabídce částí stránka řekne, proč ve zprávě chybí
+    okenko = _client(lab["admin"]).get(reverse("report_edit", args=[report.pk]),
+                                       {"okno": "pridat", "za": "b1"}).content.decode()
+    assert "Co klient absolvoval a co dostává" in okenko and "Den nemá produkty" in okenko
 
 
 def test_vic_produktu_jedna_zprava_s_kapitolou_za_produkt(lab):

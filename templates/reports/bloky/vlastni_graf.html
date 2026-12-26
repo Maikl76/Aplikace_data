@@ -2,11 +2,11 @@
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}{{ b.data.title }}</h2>
 <div class="grafy{% if b.data.charts|length == 1 %} jeden{% endif %}">
   {% for c in b.data.charts %}
-    <figure>
+    <figure data-prvek="graf{{ forloop.counter }}" data-nazev="graf {{ c.title|default:b.data.title }}">
       {% if c.title %}<div class="graf-nazev">{{ c.title }}{% if c.unit and c.unit != "-" %} <span>({{ c.unit }})</span>{% endif %}</div>{% endif %}
       {{ c.svg }}
       {% if c.caption %}<figcaption>{{ c.caption }}</figcaption>{% endif %}
     </figure>
   {% endfor %}
 </div>
-{% include "reports/bloky/_popisek.html" with text=b.data.popis %}
+{% include "reports/bloky/_popisek.html" with text=b.data.popis volba="popis" %}

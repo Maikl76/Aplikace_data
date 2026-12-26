@@ -1,23 +1,25 @@
 """
 Úpravy zprávy diagnostikem – jen v této zprávě a vždy dohledatelně.
 
-Chybné **číslo** se tady neopravuje: opraví se u zdroje (zadání hodnot, odkaz
-„Opravit hodnotu“ přímo ze zprávy) a koncept si nálezy přepočte sám
-(``data_changed``). Tady se upravuje to, co ze správných dat vyrobila aplikace:
+Upravit jde všechno, co čtenář vidí (klikne se na to přímo ve zprávě, docs/zpravy.md). Tady
+jsou úpravy textů; chybné **číslo** se opravuje u zdroje (u měření) a koncept si nálezy
+přepočte sám (``data_changed``), části zprávy (pořadí, nadpis, skrytí) nese skladba.
 
-- **nález z pravidla** – skrýt, nebo přeformulovat (s důvodem),
-- **doporučení z pravidla** – skrýt, nebo přeformulovat (s důvodem),
-- **co ukazatel znamená** a **jak test probíhá** – vlastní znění jen v této zprávě
-  (pro všechny zprávy se popis mění v Popisech pro klienta),
-- **ukazatel** – nezobrazovat v této zprávě (s důvodem); data zůstávají pro analýzy.
+- **nález** a **doporučení z pravidla**, **co ukazatel znamená** a **jak test probíhá** –
+  skrýt, nebo přepsat (pro všechny zprávy se popis mění v Popisech pro klienta),
+- **ukazatel** – nezobrazovat v této zprávě; data zůstávají pro analýzy,
+- **věta** a **graf** – cokoliv dalšího ve vykreslené zprávě (apps.reports.markup),
+- **to hlavní** a **doporučení mimo pravidla** – vlastní znění pro jednoho čtenáře (společné
+  jsou ``Report.summary``, ``Report.advice`` a ``Report.custom_note``).
 
-Úpravy jsou v ``Report.adjustments`` jako ``{druh: {klíč: záznam}}``; záznam má
-akci (skrýt / přeformulovat), nové znění, původní znění, důvod, název položky,
-kdo a kdy. Klíč nálezu je kód pravidla s ukazatelem a upřesněním (strana, režim,
-rychlost, segment) – po přepočtu nálezů zůstává stejný, a proto úpravu převezme
-i nová verze zprávy. Nové znění platí jen, dokud se nezměnilo původní: po opravě
-hodnoty by jinak zpráva nesla stará čísla. Zpráva pak ukáže nové znění z pravidla
-a přehled úprav řekne, že se úprava neuplatnila a proč.
+Úpravy jsou v ``Report.adjustments`` jako ``{druh: {klíč: záznam}}``; záznam má akci (skrýt /
+přepsat), nové znění, původní znění, název položky, kdo a kdy, případně důvod. Platí pro
+všechny čtenáře, kteří ten text ve zprávě mají; úprava jen pro jednoho má klíč s koncovkou
+``@trener`` a má přednost (``for_reader``). Klíč nálezu je kód pravidla s ukazatelem a
+upřesněním (strana, režim, rychlost, segment) – po přepočtu nálezů zůstává stejný, a proto
+úpravu převezme i nová verze zprávy. Nové znění platí jen, dokud se nezměnilo původní: po
+opravě hodnoty by jinak zpráva nesla stará čísla. Zpráva pak ukáže nové znění od aplikace
+a přehled úprav řekne, že se úprava neuplatnila.
 """
 
 from __future__ import annotations
@@ -29,7 +31,10 @@ from copy import deepcopy
 from django.db import transaction
 from django.utils import timezone
 
+from .markup import ELEMENT, SENTENCE
+
 NALEZ, DOPORUCENI, TEXT, POPIS, UKAZATEL = "nalez", "doporuceni", "text", "popis", "ukazatel"
+VETA, PRVEK, HLAVNI, RADA = SENTENCE, ELEMENT, "hlavni", "rada"
 SKRYT, PREPSAT = "skryt", "prepsat"
 
 KINDS = {
@@ -37,15 +42,19 @@ KINDS = {
     DOPORUCENI: "Doporučení z pravidla",
     TEXT: "Co ukazatel znamená",
     POPIS: "Jak test probíhá",
-    UKAZATEL: "Ukazatel",
+    UKAZATEL: "Výsledek",
+    HLAVNI: "To hlavní",
+    RADA: "Doporučení",
+    VETA: "Text",
+    PRVEK: "Graf",
 }
-ACTIONS = {NALEZ: (SKRYT, PREPSAT), DOPORUCENI: (SKRYT, PREPSAT), TEXT: (PREPSAT,),
-           POPIS: (PREPSAT,), UKAZATEL: (SKRYT,)}
-ACTION_LABELS = {SKRYT: "skryto", PREPSAT: "přeformulováno"}
-# u nálezů, doporučení a skrytých ukazatelů je důvod povinný; u popisů nepovinný
-REASON_REQUIRED = (NALEZ, DOPORUCENI, UKAZATEL)
-MIN_REASON = 5
-ORDER = (NALEZ, DOPORUCENI, UKAZATEL, TEXT, POPIS)
+ACTIONS = {NALEZ: (SKRYT, PREPSAT), DOPORUCENI: (SKRYT, PREPSAT), TEXT: (SKRYT, PREPSAT),
+           POPIS: (SKRYT, PREPSAT), UKAZATEL: (SKRYT,), HLAVNI: (PREPSAT,),
+           RADA: (SKRYT, PREPSAT),
+           VETA: (SKRYT, PREPSAT), PRVEK: (SKRYT,)}
+ACTION_LABELS = {SKRYT: "nezobrazuje se", PREPSAT: "přepsáno"}
+ORDER = (HLAVNI, NALEZ, DOPORUCENI, RADA, UKAZATEL, TEXT, POPIS, VETA, PRVEK)
+MAX_TEXT = 4000
 
 
 class AdjustError(Exception):
@@ -83,15 +92,41 @@ def table(adjustments, kind) -> dict:
     return (adjustments or {}).get(kind) or {}
 
 
-def entry(report, kind, key) -> dict | None:
-    return table(report.adjustments, kind).get(key)
+def _readers() -> set:
+    from .models import Audience
+
+    return set(Audience.values)
+
+
+def split_key(key: str) -> tuple[str, str]:
+    """„klíč@trener“ → (klíč, čtenář); společná úprava má čtenáře prázdného."""
+    base, _, reader = key.rpartition("@")
+    return (base, reader) if base and reader in _readers() else (key, "")
+
+
+def for_reader(adjustments, audience: str = "") -> dict:
+    """
+    Úpravy, které platí pro čtenáře: společné, a má-li vlastní, místo nich ty jeho. Bez čtenáře
+    jen společné (podklad pro text, který čtou všichni).
+    """
+    out: dict = {}
+    for kind, items in (adjustments or {}).items():
+        common, own = {}, {}
+        for key, item in (items or {}).items():
+            base, reader = split_key(key)
+            if not reader:
+                common[key] = item
+            elif reader == audience:
+                own[base] = item
+        out[kind] = {**common, **own}
+    return out
 
 
 def has_any(report) -> bool:
     return any(table(report.adjustments, kind) for kind in KINDS)
 
 
-def _same(a, b) -> bool:
+def same(a, b) -> bool:
     """Stejné znění – bez ohledu na mezery a zalomení."""
     return " ".join((a or "").split()) == " ".join((b or "").split())
 
@@ -119,7 +154,7 @@ def apply_findings(findings, adjustments) -> list:
         if item and item["akce"] == SKRYT:
             continue
         if (item and item["akce"] == PREPSAT and not getattr(finding, "adjusted", False)
-                and _same(item.get("puvodni"), finding.text)):
+                and same(item.get("puvodni"), finding.text)):
             finding.original_text, finding.text = finding.text, item["text"]
             finding.adjusted = True
         out.append(finding)
@@ -136,7 +171,7 @@ def recommendation_items(findings, adjustments=None, *, with_hidden: bool = Fals
     from apps.rules.engine import formatter
 
     entries = table(adjustments, DOPORUCENI)
-    out, seen = [], set()
+    items: dict[str, dict] = {}
     for finding in findings:
         if finding.suppressed:
             continue
@@ -144,27 +179,31 @@ def recommendation_items(findings, adjustments=None, *, with_hidden: bool = Fals
         if not template:
             continue
         text = formatter.format_safe(template, finding.values)
-        if text in seen:
-            continue
-        seen.add(text)
         key = getattr(finding, "adjust_key", "") or finding_key(finding)
-        item = {"key": key, "text": text, "original": text, "adjusted": False,
-                "why": finding.text, "hidden": False}
-        found = entries.get(key)
+        if text in items:                  # totéž doporučení z víc pravidel: úprava platí pro něj,
+            items[text]["keys"].append(key)         # ať ji někdo uložil u kteréhokoli nálezu
+            continue
+        items[text] = {"druh": DOPORUCENI, "key": key, "keys": [key], "text": text,
+                       "original": text, "adjusted": False, "why": finding.text, "hidden": False}
+    out = []
+    for text, item in items.items():
+        found = next((entries[k] for k in item["keys"] if k in entries), None)
         if found and found["akce"] == SKRYT:
             if not with_hidden:
                 continue
             item["hidden"] = True
-        if found and found["akce"] == PREPSAT and _same(found.get("puvodni"), text):
+        if found and found["akce"] == PREPSAT and same(found.get("puvodni"), text):
             item.update(text=found["text"], adjusted=True)
         out.append(item)
     return out
 
 
 def apply_text(adjustments, kind, key, text: str) -> tuple[str, bool]:
-    """Popis (co ukazatel znamená, jak test probíhá) – vlastní znění, dokud platí."""
+    """Popis (co ukazatel znamená, jak test probíhá) – vlastní znění, dokud platí; skrytý prázdný."""
     item = table(adjustments, kind).get(key)
-    if item and item["akce"] == PREPSAT and _same(item.get("puvodni"), text):
+    if item and item["akce"] == SKRYT:
+        return "", True
+    if item and item["akce"] == PREPSAT and same(item.get("puvodni"), text):
         return item["text"], True
     return text, False
 
@@ -197,6 +236,8 @@ def metric_texts(metrics, audience, adjustments=None) -> list[Text]:
             continue
         seen.add(metric.pk)
         shown, adjusted = apply_text(adjustments, TEXT, metric.code, text)
+        if not shown:
+            continue
         out.append(Text(metric.name, shown, key=metric.code, adjusted=adjusted))
     return out
 
@@ -263,7 +304,7 @@ def findings_and_citations(report, findings=None) -> tuple[list, list]:
     raw = list(session.findings.select_related("rule")) if findings is None else findings
     # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
     raw = souvislosti.visible(raw, report.subject, report.audience)
-    shown = apply_findings(raw, report.adjustments)
+    shown = apply_findings(raw, report.edits)
     return shown, evidence.report_citations(session, shown, frozen=report.literature)
 
 
@@ -289,41 +330,43 @@ def who(user) -> str:
 
 
 def save(report, *, kind: str, key: str, action: str, text: str = "", original: str = "",
-         reason: str = "", label: str = "", user=None, genetic: bool = False) -> dict:
+         reason: str = "", label: str = "", user=None, genetic: bool = False,
+         only: str = "") -> dict:
     """
-    Uloží úpravu (nahradí dřívější úpravu téže položky). Vrací záznam úpravy.
-    ``genetic`` – položka patří k souvislosti s genetikou: nové znění projde stejnou
-    kontrolou nepřípustných výroků jako genetická zpráva.
+    Uloží úpravu (nahradí dřívější úpravu téže položky). Vrací záznam úpravy. ``only`` = jen pro
+    jednoho čtenáře. ``genetic`` – položka patří k souvislosti s genetikou: nové znění projde
+    stejnou kontrolou nepřípustných výroků jako genetická zpráva.
     """
     if not report.is_editable:
-        raise AdjustError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
-    if report.is_writing:
-        raise AdjustError("Model právě píše souhrn – zprávu upravte, až dopíše.")
+        raise AdjustError("Vydanou zprávu nejde upravit, opravu udělá nová verze.")
     if kind not in KINDS or action not in ACTIONS[kind] or not key:
         raise AdjustError("Tuhle část zprávy takto upravit nejde.")
-    reason = " ".join((reason or "").split())[:500]
-    if kind in REASON_REQUIRED and len(reason) < MIN_REASON:
-        raise AdjustError("Uveďte důvod (aspoň pár slov) – zůstane u zprávy v přehledu úprav "
-                          "a v auditu.")
-    text = (text or "").replace("\r\n", "\n").strip()[:4000]
+    if only and only not in _readers():
+        raise AdjustError("Takového čtenáře zpráva nemá.")
+    text = (text or "").replace("\r\n", "\n").strip()[:MAX_TEXT]
     if action == PREPSAT:
         if not text:
-            raise AdjustError("Nové znění je prázdné. Chcete-li část nezobrazit, zvolte Skrýt.")
-        if _same(text, original):
-            raise AdjustError("Nové znění je stejné jako původní – není co uložit.")
+            raise AdjustError("Nové znění je prázdné. Když to nechcete zobrazit, zvolte "
+                              "Nezobrazovat.")
+        if same(text, original) and not only:
+            raise AdjustError("Text je stejný jako původní.")
         if genetic:
             from apps.genetics.report import forbidden_hits
 
             if hits := forbidden_hits(text):
-                raise AdjustError("Souvislost s genetikou: nové znění obsahuje nepřípustný "
-                                  "výrok „" + "“, „".join(hits) + "“. Napište ho jinak.")
+                raise AdjustError("Souvislost s genetikou: text obsahuje nepřípustný výrok „"
+                                  + "“, „".join(hits) + "“. Napište ho jinak.")
     item = {"akce": action, "text": text if action == PREPSAT else "", "puvodni": original,
-            "duvod": reason, "nazev": label[:300], "kdo": who(user),
-            "kdy": timezone.localtime().isoformat(timespec="minutes")}
+            "duvod": " ".join((reason or "").split())[:500], "nazev": label[:300],
+            "kdo": who(user), "kdy": timezone.localtime().isoformat(timespec="minutes")}
+    if only:
+        item["jen"] = only
+    if genetic:                     # trenér tuhle větu nevidí, kontrola společného textu ji přeskočí
+        item["genetika"] = True
     with transaction.atomic():
         # dva diagnostici naráz: každý přidá svou úpravu k té druhé, nepřepíše ji
         data = deepcopy(_locked(report).adjustments or {})
-        data.setdefault(kind, {})[key] = item
+        data.setdefault(kind, {})[f"{key}@{only}" if only else key] = item
         report.adjustments = data
         report.save(update_fields=["adjustments", "updated_at"])
     return item
@@ -334,11 +377,9 @@ def _locked(report):
 
 
 def revert(report, *, kind: str, key: str) -> dict | None:
-    """Vrátí část do podoby z pravidla nebo katalogu. Vrací zrušený záznam (pro audit)."""
+    """Vrátí původní znění od aplikace. Vrací zrušený záznam (pro audit)."""
     if not report.is_editable:
-        raise AdjustError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
-    if report.is_writing:
-        raise AdjustError("Model právě píše souhrn – zprávu upravte, až dopíše.")
+        raise AdjustError("Vydanou zprávu nejde upravit, opravu udělá nová verze.")
     with transaction.atomic():
         data = deepcopy(_locked(report).adjustments or {})
         item = (data.get(kind) or {}).pop(key, None)
@@ -373,28 +414,35 @@ def by_hand(report) -> list[dict]:
             if not (u["druh"] == DOPORUCENI and u["duvod"] == NOT_CHOSEN)]
 
 
-def overview(report) -> list[dict]:
+def overview(report, *, used=None, audience: str | None = None) -> list[dict]:
     """
-    Všechny úpravy zprávy s tím, zda se uplatnily, a proč ne. U vydané zprávy
-    přehled ze snímku při vydání (pozdější přepočet ho nemění).
+    Všechny úpravy zprávy s tím, zda se uplatnily, a proč ne. U vydané zprávy přehled ze snímku
+    při vydání (pozdější přepočet ho nemění). ``used`` = úpravy, které se našly ve vykreslené
+    zprávě (apps.reports.edits); ``audience`` = jen ty, které platí pro jednoho čtenáře.
     """
+    from .models import AUDIENCE_FOR
+
     if report.snapshot and "upravy" in report.snapshot:
         return list(report.snapshot["upravy"])
     adjustments = report.adjustments or {}
     if not any(table(adjustments, kind) for kind in KINDS):
         return []
-    status = _status(report, adjustments)
-    out = []
+    status, out = _status(report, adjustments), []
     for kind in ORDER:
         for key, item in table(adjustments, kind).items():
+            base, only = split_key(key)
+            if audience is not None and only not in ("", audience):
+                continue
             applied, why = status.get((kind, key), (True, ""))
+            if used is not None and kind in (VETA, PRVEK) and (kind, base) not in used:
+                applied, why = False, "text se mezitím změnil (třeba po opravě hodnoty)"
             out.append({
                 "druh": kind, "druh_nazev": KINDS[kind], "klic": key,
                 "akce": item["akce"], "akce_nazev": ACTION_LABELS.get(item["akce"], item["akce"]),
-                "nazev": item.get("nazev") or key, "puvodni": item.get("puvodni", ""),
+                "nazev": item.get("nazev") or base, "puvodni": item.get("puvodni", ""),
                 "text": item.get("text", ""), "duvod": item.get("duvod", ""),
                 "kdo": item.get("kdo", ""), "kdy": item.get("kdy", ""),
-                "uplatneno": applied, "proc": why,
+                "jen": AUDIENCE_FOR.get(only, ""), "uplatneno": applied, "proc": why,
             })
     return out
 
@@ -407,28 +455,32 @@ def _status(report, adjustments) -> dict:
         raw = list(report.session.findings.select_related("rule"))
         current = {finding_key(f): f for f in raw}
         for key, item in findings_table.items():
-            finding = current.get(key)
+            finding = current.get(split_key(key)[0])
             if finding is None:
                 status[(NALEZ, key)] = (False, "pravidlo tento nález už nevydává (opravená data "
                                                "nebo jiná verze pravidel)")
-            elif item["akce"] == PREPSAT and not _same(item.get("puvodni"), finding.text):
+            elif item["akce"] == PREPSAT and not same(item.get("puvodni"), finding.text):
                 status[(NALEZ, key)] = (False, "znění nálezu z pravidla se změnilo (opravená "
                                                "hodnota) – ve zprávě je nové znění z pravidla")
         # doporučení: z nálezů, které ve zprávě jsou, bez úprav doporučení
         shown = apply_findings([f for f in raw], {NALEZ: {
             k: v for k, v in findings_table.items() if v["akce"] == SKRYT}})
-        recs = {i["key"]: i for i in recommendation_items(shown)}
+        recs = {k: i for i in recommendation_items(shown) for k in i["keys"]}
         for key, item in recs_table.items():
-            rec = recs.get(key)
+            rec = recs.get(split_key(key)[0])
             if rec is None:
                 status[(DOPORUCENI, key)] = (False, "doporučení už ve zprávě není (nález se "
                                                     "nevydal nebo je skrytý)")
-            elif item["akce"] == PREPSAT and not _same(item.get("puvodni"), rec["original"]):
+            elif item["akce"] == PREPSAT and not same(item.get("puvodni"), rec["original"]):
                 status[(DOPORUCENI, key)] = (False, "znění doporučení z pravidla se změnilo – "
                                                     "ve zprávě je nové znění z pravidla")
+    from .models import Audience
+
     for kind in (TEXT, POPIS):
         for key, item in table(adjustments, kind).items():
-            if not _same(item.get("puvodni"), catalog_text(kind, key, report.audience)):
+            base, only = split_key(key)
+            texts = {catalog_text(kind, base, a) for a in ([only] if only else Audience.values)}
+            if item["akce"] == PREPSAT and not any(same(item.get("puvodni"), t) for t in texts):
                 status[(kind, key)] = (False, "popis v Popisech pro klienta se mezitím změnil – "
                                               "ve zprávě je nový popis")
     return status
@@ -443,15 +495,16 @@ def machine_readable(report) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# Položka zprávy k úpravě (stránka Upravit část zprávy)
+# Položka zprávy k úpravě (kliknutí ve zprávě)
 # ---------------------------------------------------------------------------
 
-def resolve(report, kind: str, key: str) -> dict | None:
+def resolve(report, kind: str, key: str, audience: str = "") -> dict | None:
     """
-    Co se upravuje – podle dnešního vyhodnocení konceptu, ne podle formuláře:
-    název položky, původní znění z pravidla / katalogu a co jde udělat. Vrací
-    None, když položka ve zprávě není (úpravu pak jde jen vrátit).
+    Co se upravuje – podle dnešního vyhodnocení konceptu, ne podle toho, co poslal prohlížeč:
+    název položky a původní znění z pravidla nebo z katalogu. Vrací None, když položka ve
+    zprávě není (úpravu pak jde jen vrátit). ``audience`` = čtenář, jehož podoba se upravuje.
     """
+    audience = audience or report.audience
     from apps.catalog.models import MetricDef as Metric
     from apps.catalog.models import Protocol
 
@@ -464,35 +517,30 @@ def resolve(report, kind: str, key: str) -> dict | None:
             return None
         # jen nálezy, které tento čtenář vidí (souvislost s genetikou ne trenérovi)
         raw = souvislosti.visible(report.session.findings.select_related("rule"),
-                                  report.subject, report.audience)
+                                  report.subject, audience)
         if kind == NALEZ:
             for finding in raw:
                 if finding_key(finding) == key:
-                    what = "souvislost" if souvislosti.is_connection(finding) else ""
-                    return {"nazev": f"{finding.rule.name or finding.rule.code} "
-                                     f"(pravidlo {finding.rule.code}"
-                                     + (f", {what})" if what else ")"),
-                            "puvodni": finding.text, "finding": finding,
+                    return {"nazev": finding.text, "puvodni": finding.text, "finding": finding,
                             "genetika": souvislosti.is_genetic(finding)}
             return None
         hidden_findings = {k: v for k, v in table(report.adjustments, NALEZ).items()
                            if v["akce"] == SKRYT}
         shown = apply_findings(raw, {NALEZ: hidden_findings})
         for item in recommendation_items(shown):
-            if item["key"] == key:
-                code = key.split("|", 1)[0]
+            if key in item["keys"]:
                 # stejné doporučení může vydat i souvislost s genetikou – pak kontrola výroků
                 genetic = any(
                     souvislosti.is_genetic(f) for f in shown
                     if not f.suppressed and f.rule.recommendation_template
                     and formatter.format_safe(f.rule.recommendation_template, f.values)
                     == item["original"])
-                return {"nazev": f"doporučení z pravidla {code}", "puvodni": item["original"],
+                return {"nazev": item["original"], "puvodni": item["original"],
                         "genetika": genetic}
         return None
     if kind == TEXT:
         metric = Metric.objects.filter(code=key).first()
-        text = catalog_text(TEXT, key, report.audience)
+        text = catalog_text(TEXT, key, audience)
         if metric is None or not text:
             return None
         return {"nazev": metric.name, "puvodni": text, "metric": metric}
@@ -507,56 +555,3 @@ def resolve(report, kind: str, key: str) -> dict | None:
             return None
         return {"nazev": metric.name, "puvodni": "", "metric": metric}
     return None
-
-
-def allowed_numbers(report, kind: str, key: str) -> set:
-    """
-    Čísla, která smí nové znění obsahovat: z výsledků, z pravidel (i z původního
-    znění nálezu) a z faktů zprávy – bez dosavadní úpravy této položky, aby se
-    dříve vepsané číslo nepotvrdilo samo sebou.
-    """
-    from apps.rules import evidence
-
-    from . import facts as facts_module
-    from . import narrative
-
-    allowed = set(narrative.ALWAYS_ALLOWED)
-    if not report.session_id:
-        return allowed
-    from . import souvislosti
-
-    adjustments = deepcopy(report.adjustments or {})
-    (adjustments.get(kind) or {}).pop(key, None)
-    raw = souvislosti.visible(report.session.findings.select_related("rule"),
-                              report.subject, report.audience)
-    for finding in raw:                       # původní znění a hodnoty z pravidel
-        narrative._numbers_in(finding.values, allowed)
-        narrative._numbers_in(finding.text, allowed)
-    shown = apply_findings(raw, adjustments)
-    citations = evidence.report_citations(report.session, shown, frozen=report.literature)
-    facts = facts_module.build(report.session, shown, citations,
-                               composition=report.composition, adjustments=adjustments)
-    narrative._numbers_in(facts, allowed)
-    return allowed
-
-
-def correction_url(report, metric_code: str) -> str:
-    """
-    Odkaz „Opravit hodnotu“: zadávání testu dne, ve kterém se ukazatel měřil,
-    s důvodem opravy a návratem do zprávy. Prázdný, když ukazatel nejde ručně
-    opravit (vypočtený z jiných testů) nebo se ten den neměřil.
-    """
-    from django.urls import reverse
-
-    from apps.measurements.models import ProtocolRun
-
-    if not report.session_id or not metric_code:
-        return ""
-    run = (ProtocolRun.objects.filter(session_id=report.session_id,
-                                      trials__measurements__metric__code=metric_code)
-           .exclude(external_ref__startswith="odvozeno:")
-           .order_by("-is_primary", "started_at", "pk").first())
-    if run is None:
-        return ""
-    return (reverse("run_entry", args=[run.pk])
-            + f"?oprava={report.pk}&ukazatel={metric_code}#u-{metric_code}")

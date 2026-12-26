@@ -18,8 +18,7 @@ from apps.core.models import AuditLog, Role, User
 from apps.reports import blocks, llm, proposal, services, web
 from apps.reports.models import Audience, Report
 from tests.test_zpravy_nove_bloky import _report, lab  # noqa: F401
-from tests.test_zpravy_skladba import _form
-from tests.zpravy import formular, podrobna
+from tests.zpravy import Stranka, podrobna
 
 
 def _fake(monkeypatch, *replies):
@@ -153,88 +152,86 @@ def test_spatny_json_a_chyba_modelu(lab, monkeypatch):  # noqa: F811
 
 def test_skladatel_navrh_prijme_a_zahodi(lab, monkeypatch):  # noqa: F811
     report = podrobna(_report(lab))
-    client = _client(lab["user"])
-    url = reverse("report_compose", args=[report.pk])
+    page = Stranka(_client(lab["user"]), report, report.audience)
     _fake(monkeypatch, _navrh())
-    page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Návrh je hotový." in page and "Návrh od umělé inteligence" in page
-    assert "Silné a slabé stránky." in page and "přidá" in page
-    assert "Věta ke grafu: „Výskok roste od ledna.“" in page
-    # odebere bloky, které model nenavrhl – jen ty, které by ve zprávě opravdu byly
-    removed = page.split("Odebere:")[1].split("</ul>")[0]
-    assert "Souhrn" in removed and "model ho nenavrhl" in removed
-    assert "genetick" not in removed
+    navrh = page.uprav("casti-navrhnout")["navrh"]
+    assert "AI navrhuje tyhle části zprávy." in navrh and "Použít návrh" in navrh
+    assert "Silné a slabé stránky." in navrh and "přidá" in navrh
+    assert "Věta ke grafu: „Výskok roste od ledna.“" in navrh
+    # vynechá části, které model nenavrhl – jen ty, které by ve zprávě opravdu byly
+    removed = navrh.split("Vynechá:")[1].split("</p>")[0]
+    assert "Souhrn" in removed and "genetick" not in removed
     assert AuditLog.objects.filter(detail__navrh_skladby="test-model").exists()
 
-    page = client.post(url, {"akce": "navrh_prijmout"}, follow=True).content.decode()
-    assert "Návrh platí." in page and "přijato:" in page
-    report.refresh_from_db()
+    before = list(report.composition)
+    stav = page.uprav("casti-prijmout")
+    assert "Zpráva má části podle návrhu." in stav["hlaska"]
     assert report.composition_source == "návrh modelu test-model"
     assert [e["blok"] for e in report.composition] == [
         e["blok"] for e in report.composition_proposal["skladba"]]
     assert AuditLog.objects.filter(detail__prijat_navrh="test-model").exists()
-    # věty pod grafy jsou v tiskové zprávě i v živé verzi
+    # věty pod grafy jsou v tiskové zprávě i v živé verzi a jdou přepsat jako každý text
     html = services.render_html(report)
-    assert 'class="popisek-grafu">Výskok je silná stránka, síla slabší.' in html
+    assert 'class="popisek-grafu"><span>Výskok je silná stránka, síla slabší.' in html
     assert "Výskok roste od ledna." in html and "Výskok je teď 34,2 cm." in html
     assert "Výskok roste od ledna." in web.render(report, services.report_context(report))
+    assert page.jednotka("Výskok roste od ledna.")["druh"] == "volba"
+    # použitý návrh vrátí krok zpět
+    page.uprav("zpet")
+    assert report.composition == before
+    report.composition = blocks.normalize(report.composition_proposal["skladba"])
+    report.save()
 
-    # další návrh zahodit: skladba zůstane
+    # další návrh zahodit: části zůstanou
     accepted = list(report.composition)
     _fake(monkeypatch, _navrh(bloky=[{"blok": "hlavicka", "proc": "x"},
                                      {"blok": "kvalita", "proc": "Ukázat pokusy."}]))
-    page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Kvalita měření" in page and "Odebere:" in page
-    client.post(url, {"akce": "navrh_zahodit"})
-    report.refresh_from_db()
+    navrh = page.uprav("casti-navrhnout")["navrh"]
+    assert "Kvalita měření" in navrh and "Vynechá:" in navrh
+    page.uprav("casti-zahodit")
     assert report.composition == accepted
     assert report.composition_proposal["stav"] == proposal.DISCARDED
-    # zahozený návrh už přijmout nejde
-    page = client.post(url, {"akce": "navrh_prijmout"}, follow=True).content.decode()
-    assert "už neplatí" in page and report.composition == accepted
+    # zahozený návrh už použít nejde
+    assert "už neplatí" in page.odmitne("casti-prijmout") and report.composition == accepted
 
 
 def test_bez_modelu_u_vydane_zpravy_a_bez_opravneni(lab, monkeypatch):  # noqa: F811
     report = _report(lab)
-    client = _client(lab["user"])
-    url = reverse("report_compose", args=[report.pk])
-    assert "Návrh od umělé inteligence" not in client.get(url).content.decode()
-    page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Jazykový model není zapnutý" in page
+    page = Stranka(_client(lab["user"]), report)
+    detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "Navrhnout části zprávy" not in detail and "pomocí AI" not in detail
+    assert "Jazykový model není zapnutý" in page.odmitne("casti-navrhnout")
     _fake(monkeypatch, _navrh())
+    detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "Navrhnout části zprávy pomocí AI" in detail
     # bez oprávnění tvořit koncepty návrh nespustí
     reader = User.objects.create(username="vyzkumnik", organization=lab["org"],
                                  role=Role.RESEARCHER)
-    response = _client(reader).post(url, {"akce": "navrhnout"})
-    assert response.status_code in (403, 404)
+    response = _client(reader).post(page.adresa, {"akce": "casti-navrhnout"})
+    assert response.status_code == 403
     report.refresh_from_db()
     assert report.composition_proposal is None
     # vydaná zpráva se nemění
     Report.objects.filter(pk=report.pk).update(status=Report.Status.RELEASED)
-    page = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Vydaná zpráva se nemění" in page
+    assert "Zpráva už je vydaná" in page.odmitne("casti-navrhnout")
 
 
 def test_beh_na_pozadi_stav_a_nedokonceny_navrh(lab, monkeypatch, settings):  # noqa: F811
     report = _report(lab)
-    client = _client(lab["user"])
+    page = Stranka(_client(lab["user"]), report)
     _fake(monkeypatch, _navrh())
     settings.LLM_BACKGROUND = True
     proposal.start(report, user=lab["user"])   # vlákno se v testu nespustí (transakce)
     assert proposal.is_running(report)
-    status = reverse("report_proposal_status", args=[report.pk])
-    assert client.get(status).content.decode().endswith(" s")
-    page = client.get(reverse("report_compose", args=[report.pk])).content.decode()
-    assert "navrhuje části zprávy" in page
+    stav = page.uprav("stav")                   # stránka se doptává
+    assert stav["navrh_bezi"] and "AI navrhuje části zprávy." in stav["navrh"]
     # znovu spustit nejde, dokud běží
-    page = client.post(reverse("report_compose", args=[report.pk]), {"akce": "navrhnout"},
-                       follow=True).content.decode()
-    assert "už části navrhuje" in page
+    assert "už části navrhuje" in page.odmitne("casti-navrhnout")
     # vlákno doběhne
     proposal.run(report.pk)
-    report.refresh_from_db()
+    stav = page.uprav("stav")
     assert report.composition_proposal["stav"] == proposal.DONE
-    assert client.get(status)["HX-Refresh"] == "true"
+    assert not stav["navrh_bezi"] and "Použít návrh" in stav["navrh"]
     # běh, který se nedokončil (restart aplikace), se ukáže jako chyba a jde zopakovat
     data = {**report.composition_proposal, "stav": proposal.RUNNING,
             "zacatek": (timezone.now() - timedelta(hours=3)).isoformat()}
@@ -242,51 +239,33 @@ def test_beh_na_pozadi_stav_a_nedokonceny_navrh(lab, monkeypatch, settings):  # 
     report.refresh_from_db()
     assert not proposal.is_running(report)
     assert "nedokončil" in proposal.state(report)["chyba"]
+    assert "nedokončil" in page.uprav("stav")["navrh"]
 
 
 def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
     report = podrobna(_report(lab))
-    client = _client(lab["user"])
-    detail = reverse("report_detail", args=[report.pk])
-    url = reverse("report_compose", args=[report.pk])
+    page = Stranka(_client(lab["user"]), report, report.audience)
     assert report.summary_skladba and not services.summary_outdated(report)
 
     # pořadí ani zobrazení tabulek fakta nemění
-    def visual(composition):
-        vysledky = next(e for e in composition if e["blok"] == "vysledky")
-        vysledky["volby"]["jen_klicove"] = True
-        composition.remove(vysledky)
-        composition.insert(1, vysledky)
-        return composition
-
-    client.post(url, _form(report, visual))
-    report.refresh_from_db()
+    vysledky = page.cast("Výsledky testů")
+    page.uprav("cast", klic=vysledky, volby="1",
+               **{"v-jen_klicove-je": "1", "v-jen_klicove": "1"})
+    page.uprav("posunout", klic=vysledky, smer="-1")
     assert not services.summary_outdated(report)
-    assert "data-stary-text" not in client.get(detail).content.decode()
 
     # vypnutý vývoj = jiná fakta pro model
-    def hide(composition):
-        next(e for e in composition if e["blok"] == "vyvoj")["zap"] = False
-        return composition
-
-    page = client.post(url, _form(report, hide), follow=True).content.decode()
-    assert "Text zprávy vznikl, když měla jiné části." in page
-    report.refresh_from_db()
+    vyvoj = page.cast("Vývoj v čase")
+    stav = page.uprav("cast-skryt", klic=vyvoj)
     assert services.summary_outdated(report)
-    assert "Od napsání textu se změnily části zprávy." in client.get(detail).content.decode()
+    assert "Od napsání textu se změnily části zprávy." in stav["upozorneni"]
 
-    # metodik souhrn přepsal sám – upozornění zmizí
-    services.save_edits(report, summary=report.summary + " Doplněno.", custom_note="")
-    report.refresh_from_db()
-    assert not services.summary_outdated(report)
+    # metodik text přepsal – upozornění zmizí
+    stav = page.uprav("formular", pole="summary", summary=report.summary + " Doplněno.")
+    assert not services.summary_outdated(report) and "Od napsání" not in stav["upozorneni"]
 
-    # nebo ho napíše znovu model podle dnešní skladby
-    def show(composition):
-        next(e for e in composition if e["blok"] == "vyvoj")["zap"] = True
-        return composition
-
-    client.post(url, _form(report, show))
-    report.refresh_from_db()
+    # nebo ho napíše znovu model podle dnešních částí
+    page.uprav("vratit", druh="cast", klic=vyvoj)
     assert services.summary_outdated(report)
     _fake(monkeypatch, "Souhrn podle nové skladby.")
     services.rewrite_summary(report, model=None)
@@ -296,42 +275,26 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
 
 def test_bez_modelu_souhrn_znovu_sablonou(lab):  # noqa: F811
     report = podrobna(_report(lab))
-    client = _client(lab["user"])
-    detail = reverse("report_detail", args=[report.pk])
-    url = reverse("report_compose", args=[report.pk])
+    page = Stranka(_client(lab["user"]), report, report.audience)
     old_summary = report.summary
-
-    def hide(composition):
-        next(e for e in composition if e["blok"] == "vyvoj")["zap"] = False
-        return composition
-
-    client.post(url, _form(report, hide))
-    page = client.get(detail).content.decode()
-    assert "data-stary-text" in page and "sestavit znovu" in page
-    assert "Napsat text znovu" not in page          # model není zapnutý
-    page = client.post(reverse("report_rewrite", args=[report.pk]),
-                       formular(report, sablona="1", summary=old_summary),
-                       follow=True).content.decode()
-    assert "Text je znovu sestavený z výsledků." in page and "data-stary-text" not in page
-    report.refresh_from_db()
+    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "data-stary-text" in detail and "sestavit znovu" in detail
+    assert "Sestavit znovu z výsledků" in detail and "pomocí AI" not in detail   # bez modelu
+    stav = page.uprav("sestavit")
+    assert "Text je znovu sestavený z výsledků." in stav["hlaska"]
+    assert "data-stary-text" not in stav["upozorneni"]
     assert report.llm_model == "šablona" and not services.summary_outdated(report)
     assert report.model_trials.filter(text=old_summary).exists()       # předchozí text v historii
     assert AuditLog.objects.filter(detail__souhrn_sablonou=True).exists()
 
 
 def test_veta_pod_grafem_od_metodika_s_cislem_jen_upozorni(lab):  # noqa: F811
-    report = _report(lab, "hlavicka", "profil", "nalezy", "doporuceni")
-    client = _client(lab["user"])
-    url = reverse("report_compose", args=[report.pk])
-
-    def caption(composition):
-        next(e for e in composition if e["blok"] == "profil")["volby"]["popisek"] = (
-            "Výskok 99,9 cm je výjimečný.")
-        return composition
-
-    page = client.post(url, _form(report, caption), follow=True).content.decode()
-    assert "věta pod grafem obsahuje čísla" in page and "99,9" in page
-    report.refresh_from_db()
+    report = _report(lab, "hlavicka", ("profil", {"popisek": "Výskok je silná stránka."}),
+                     "nalezy", "doporuceni")
+    page = Stranka(_client(lab["user"]), report, report.audience)
+    stav = page.prepis("Výskok je silná stránka.", "Výskok 99,9 cm je výjimečný.")
+    assert "Číslo 99,9 ve výsledcích není" in stav["hlaska"]
     profil = next(e for e in report.composition if e["blok"] == "profil")
     assert profil["volby"]["popisek"] == "Výskok 99,9 cm je výjimečný."
 

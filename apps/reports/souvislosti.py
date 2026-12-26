@@ -113,16 +113,17 @@ def text_problems(report) -> list[str]:
     """
     if report.is_genetic or report.is_period or not report.session_id:
         return []
-    from . import adjust
+    from . import adjust, edits
 
     findings, _ = adjust.findings_and_citations(report)
     if not has_genetic(findings):
         return []
     active = [f for f in findings if not f.suppressed]
-    recs = adjust.recommendation_items(active, report.adjustments)
+    recs = adjust.recommendation_items(active, report.edits)
     linked = [f for f in findings if is_connection(f) and is_genetic(f)]
-    texts = [report.summary, report.custom_note, *(a["text"] for a in report.advice or [])]
-    # závěr pro sport jen ve znění diagnostika – sestavený z dat genetiku neobsahuje
+    texts = [report.summary, report.custom_note, *(a["text"] for a in report.advice or []),
+             *edits.written_texts(report)]
+    # závěr pro sport jen napsaný celý ručně – sestavený z dat genetiku neobsahuje
     from . import sport_profile
 
     if edited := sport_profile.edited_parts(report):

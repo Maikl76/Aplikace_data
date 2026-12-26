@@ -6,17 +6,17 @@
     <h3 class="zz-test">{{ t.protocol.name }}</h3>
     <div class="zz-karty">
       {% for i in t.items %}
-        <div class="zz-karta">
+        <div class="zz-karta" data-kotva="{{ t.protocol.code }}|{{ i.code }}|{{ i.label }}" data-cislo="{{ i.code }}">
           <div class="zz-karta-nazev">{{ i.name }}</div>
-          <div class="zz-hodnota">{{ i.value_txt }}{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</div>
+          <div class="zz-hodnota" data-u="cislo" data-klic="{{ i.code }}" data-beh="{{ i.run }}">{{ i.value_txt }}{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</div>
           {% if i.verdict %}
-            <div class="zz-chip {{ i.verdict_kind }}">{% if i.verdict_kind == "better" %}↑{% elif i.verdict_kind == "worse" %}↓{% elif i.verdict_kind == "shift" %}↕{% elif i.verdict_kind == "unknown" %}?{% elif i.verdict_kind == "noise" %}≈{% endif %} {{ i.delta_txt }}{% if i.unit %} {{ i.unit }}{% endif %} · {{ i.verdict }}</div>
-            <div class="zz-pokus">minule {{ i.previous_txt }}{% if i.unit %} {{ i.unit }}{% endif %}{% if i.previous_date %} ({{ i.previous_date|date:"j. n. Y" }}){% endif %}</div>
+            <div class="zz-chip {{ i.verdict_kind }}" data-u="cislo" data-klic="{{ i.code }}" data-beh="{{ i.run }}">{% if i.verdict_kind == "better" %}↑{% elif i.verdict_kind == "worse" %}↓{% elif i.verdict_kind == "shift" %}↕{% elif i.verdict_kind == "unknown" %}?{% elif i.verdict_kind == "noise" %}≈{% endif %} {{ i.delta_txt }}{% if i.unit %} {{ i.unit }}{% endif %} · {{ i.verdict }}</div>
+            <div class="zz-pokus" data-u="cislo" data-klic="{{ i.code }}" data-beh="{{ i.run }}">minule {{ i.previous_txt }}{% if i.unit %} {{ i.unit }}{% endif %}{% if i.previous_date %} ({{ i.previous_date|date:"j. n. Y" }}){% endif %}</div>
           {% else %}
             <div class="zz-pokus">první měření – změna bude vidět příště</div>
           {% endif %}
           {% if i.noise %}<div class="zz-sum">{{ i.noise }}</div>{% endif %}
-          {% if i.text %}<p class="zz-veta" data-vyznam>{{ i.text }}</p>{% endif %}
+          {% if i.text %}<p class="zz-veta" data-vyznam><span data-u="text" data-klic="{{ i.code }}"{% if i.text_adjusted %} data-upraveno{% endif %}>{{ i.text }}</span></p>{% endif %}
           {% for s in i.comparisons %}<p class="zz-veta" data-srovnani{% if i.own and forloop.first %} data-vlastni-data{% endif %}>{{ s }}</p>{% endfor %}
           {% if i.noise or i.verdict_kind == "unknown" %}
             <details class="zz-detail"><summary>Je změna skutečná?</summary>

@@ -8,6 +8,7 @@
   <script>(function () { var s = null; try { s = localStorage.getItem("rezim"); } catch (e) {} if (s === "dark" || (!s && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark"); })();</script>
   <link rel="stylesheet" href="{% static_v 'vendor/tailwind.css' %}">
   <link rel="stylesheet" href="{% static_v 'css/app.css' %}">
+  {% if upravy %}<link rel="stylesheet" href="{% static_v 'css/zprava-uprava.css' %}">{% endif %}
   <script src="{% static 'vendor/plotly-basic.min.js' %}" defer></script>
   <script src="{% static_v 'js/grafy.js' %}" defer></script>
 </head>

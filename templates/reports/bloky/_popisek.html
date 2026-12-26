@@ -1,2 +1,2 @@
 {# Věta pod grafem – návrh modelu po kontrole čísel, nebo text metodika (blocks.CAPTIONS). #}
-{% if text %}<p class="popisek-grafu">{{ text|linebreaksbr }}</p>{% endif %}
+{% if text %}<p class="popisek-grafu"><span data-u="volba" data-klic="{{ b.id }}|{{ volba|default:"popisek" }}">{{ text|linebreaksbr }}</span></p>{% endif %}

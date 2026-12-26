@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load ui bloky %}
 {% block title %}{{ report.report_number }} – týmová zpráva – FTVS{% endblock %}
+{% block head %}{% if report.is_editable %}<script src="{% static_v 'js/zprava.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 {% if report.is_editable %}{% include "reports/_tabs.html" with tab="vydani" %}<a href="{% url 'report_list' %}" class="text-sm link">← K vydání</a>
 {% else %}{% include "reports/_tabs.html" with tab="vydane" %}<a href="{% url 'report_archive' %}" class="text-sm link">← Vydané</a>{% endif %}
@@ -11,24 +12,24 @@
 <div class="vys-mrizka zp-mrizka">
 <div class="space-y-4">
   {% if report.is_editable %}
-  <form method="post" class="card p-5" id="zprava" data-jednou="Ukládám…">{% csrf_token %}
+  <form method="post" class="card p-5" id="zprava" data-zprava data-jednou="Ukládám…"{% if edit_url %} data-uprava="{{ edit_url }}"{% endif %}>{% csrf_token %}
     <fieldset{% if not may_draft %} disabled data-jen-cteni{% endif %}>
-    <h2 class="card-title"><label for="hlavni">1. Co je hlavní?</label></h2>
+    <h2 class="card-title" id="co-je-hlavni"><label for="hlavni">1. Co je hlavní?</label></h2>
     <p class="text-sm text-2 mt-1">Text je připravený z výsledků týmu, bez jmen. Můžete ho přepsat.</p>
-    <textarea id="hlavni" name="summary" rows="11" class="input mt-2 text-sm leading-relaxed">{{ report.summary }}</textarea>
-    {% if unsupported %}<p class="text-xs mt-1" style="color: var(--warn)">V textu jsou čísla, která v datech zprávy nejsou: {{ unsupported|join:", " }}.</p>{% endif %}
-    <h2 class="card-title mt-6"><label for="vlastni">2. Co má tým dělat?</label></h2>
+    <textarea id="hlavni" name="summary" rows="8" class="input mt-2 text-sm leading-relaxed" data-hlavni-pole>{{ report.summary }}</textarea>
+    <div data-upozorneni>{{ notices }}</div>
+    <h2 class="card-title mt-6" id="co-ma-delat"><label for="vlastni">2. Co má tým dělat?</label></h2>
     <p class="text-sm text-2 mt-1">Vzkaz trenérovi, vlastními slovy.</p>
-    <textarea id="vlastni" name="custom_note" rows="4" class="input mt-2 text-sm leading-relaxed">{{ report.custom_note }}</textarea>
+    <textarea id="vlastni" name="custom_note" rows="4" class="input mt-2 text-sm leading-relaxed" data-vlastni-pole>{{ report.custom_note }}</textarea>
     </fieldset>
     {% if not may_draft %}<p class="text-sm text-muted mt-6">Zprávu tu jen čtete.</p>{% else %}
     <div class="vys-akce">
-      {% if may_release %}<button class="btn btn-primary" formaction="{% url 'team_report_release' report.pk %}" data-vydat>Vydat trenérovi</button><button class="link" name="akce" value="ulozit">Jen uložit</button>
-      {% else %}<button class="btn btn-primary" name="akce" value="ulozit">Uložit</button>{% endif %}
+      {% if may_release %}<button class="btn btn-primary" formaction="{% url 'team_report_release' report.pk %}" data-vydat>Vydat trenérovi</button>{% endif %}
+      <button class="{% if may_release %}link{% else %}btn btn-primary{% endif %}" name="akce" value="pozdeji" data-pozdeji>{% if may_release %}Nechat na později{% else %}Hotovo{% endif %}</button>
     </div>
-    <p class="text-xs text-muted mt-2">{% if may_release %}Vydaná zpráva se už nemění.{% else %}Vydá ji kolega, který smí zprávy vydávat.{% endif %}</p>
-    <details class="mt-4 text-sm"><summary class="link cursor-pointer">Víc možností</summary>
-      <div class="mt-3 space-y-3"><p><a class="link" href="{% url 'team_report_compose' report.pk %}">Upravit části zprávy</a> <span class="text-muted">{{ composition_text }}</span></p>
+    <p class="text-xs text-muted mt-2">Ukládá se samo. {% if may_release %}Vydaná zpráva se už nemění.{% else %}Vydá ji kolega, který smí zprávy vydávat.{% endif %}</p>
+    <details class="mt-4 text-sm" id="vic"><summary class="link cursor-pointer">Víc možností</summary>
+      <div class="mt-3 space-y-3"><div data-zmeny>{% include "reports/_zmeny.html" %}</div>
         <p><button class="link ge-tlacitko-odkaz" name="akce" value="smazat" formnovalidate onclick="return confirm('Smazat rozepsanou týmovou zprávu?')">Smazat rozepsanou zprávu</button></p></div></details>
     {% endif %}
   </form>
@@ -43,8 +44,9 @@
     <ul class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-2">{% for r in data.radky %}<li>{{ r|jmeno:jmena }}{% if not r.v_obdobi %} <span class="text-muted">v období neměřen</span>{% endif %}</li>{% endfor %}</ul>
     <p class="text-xs text-muted mt-2">Jen klienti skupiny, kteří s trenérem výsledky sdílejí. Kdo sdílení ukončí, z rozepsané zprávy vypadne; vydanou pak trenér už neotevře. Zpráva ukládá jen kódy, jména vidí trenér u svých klientů.</p></details>
 </div>
-<aside class="zp-nahled"><div class="card">
-  <div class="zp-nahled-lista"><span class="text-xs text-muted">Takhle zprávu dostane trenér{% if report.is_editable %}, obnoví se po uložení{% endif %}</span><a class="link text-xs ml-auto" target="_blank" href="{% url 'team_report_preview' report.pk %}?okno=1">Otevřít k tisku</a></div>
-  <iframe title="Náhled zprávy" src="{% url 'team_report_preview' report.pk %}?zive=1&amp;ramec=1"></iframe></div></aside>
+{% if report.is_editable %}{% include "reports/_nahled_zpravy.html" %}
+{% else %}<aside class="zp-nahled"><div class="card">
+  <div class="zp-nahled-lista"><span class="text-xs text-muted">Takhle zprávu dostal trenér</span><a class="link text-xs ml-auto" target="_blank" href="{{ preview_url }}?okno=1">Otevřít k tisku</a></div>
+  <iframe title="Náhled zprávy" src="{{ preview_url }}?zive=1&amp;ramec=1"></iframe></div></aside>{% endif %}
 </div>
 {% endblock %}

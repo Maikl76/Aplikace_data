@@ -1,5 +1,5 @@
 {% comment %}
-  Souvislosti mezi metodikami (povinná část – skrýt jen s důvodem; bez souvislostí se neukáže).
+  Souvislosti mezi metodikami (povinná část – skrýt jde jen u jedné zprávy; bez souvislostí se neukáže).
   Pravidlo laboratoře spojilo výsledky z víc metodik: co se sešlo (hodnoty s testem a datem,
   u genotypu genetická zpráva a karta), co z toho plyne, další krok a zdroje. Souvislost
   s genetikou je tu jen pro čtenáře, který smí genetiku (klient, lékař se souhlasem).
@@ -7,11 +7,11 @@
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Souvislosti mezi metodikami</h2>
 <p class="vysvetlivka" style="margin-top:0">Výsledky z různých metodik, které podle pravidel laboratoře patří k sobě. U každé hodnoty je datum, kdy vznikla.</p>
 {% for c in connections %}
-  <div class="souvislost {{ c.zavaznost }}">
+  <div class="souvislost {{ c.zavaznost }}" data-kotva="{{ c.klic }}">
     <p class="souvislost-hlava">Souvislost {{ forloop.counter }}
-      <span class="zavaznost">({{ c.zavaznost_nazev|lower }}{% if c.zavaznost != "info" %} závažnost{% endif %}{% if uprava %}, pravidlo {{ c.pravidlo }} v{{ c.verze }}{% endif %})</span></p>
+      <span class="zavaznost">({{ c.zavaznost_nazev|lower }}{% if c.zavaznost != "info" %} závažnost{% endif %})</span></p>
     <p class="souvislost-stitek">Co se sešlo</p>
-    <table class="vysledky souvislost-casti">
+    <table class="vysledky souvislost-casti" data-u="vypocet">
       <thead><tr><th>Metodika</th><th>Test</th><th>Ukazatel</th><th>Hodnota</th><th>Datum</th></tr></thead>
       <tbody>
       {% for p in c.casti %}
@@ -20,9 +20,9 @@
       {% endfor %}
       </tbody>
     </table>
-    <p><strong>Co z toho plyne:</strong> {{ c.text }}{% include "reports/bloky/_uprava.html" with druh="nalez" klic=c.klic upraveno=c.upraveno titulek="Skrýt nebo přeformulovat souvislost jen v této zprávě – s důvodem" %}</p>
+    <p><strong>Co z toho plyne:</strong> <span data-u="nalez" data-klic="{{ c.klic }}"{% if c.upraveno %} data-upraveno{% endif %}>{{ c.text }}</span></p>
     {% if c.doporuceni %}
-      <p><strong>Další krok:</strong> {{ c.doporuceni }}{% if c.doporuceni_klic %}{% include "reports/bloky/_uprava.html" with druh="doporuceni" klic=c.doporuceni_klic upraveno=c.doporuceni_upraveno titulek="Skrýt nebo přeformulovat doporučení jen v této zprávě – s důvodem" %}{% endif %}</p>
+      <p><strong>Další krok:</strong> <span{% if c.doporuceni_klic %} data-u="doporuceni" data-klic="{{ c.doporuceni_klic }}"{% if c.doporuceni_upraveno %} data-upraveno{% endif %}{% endif %}>{{ c.doporuceni }}</span></p>
     {% elif c.potlaceno %}
       <p class="zavaznost">Další krok nevydán: {{ c.duvod_potlaceni }}</p>
     {% endif %}

@@ -30,9 +30,9 @@ fungují jako u ostatních zpráv; vydaná zpráva drží snímek HTML. Pravidla
 v souhrnu znovu nevyhodnocují – nálezy patří k testovacím dnům.
 
 Které části souhrn má a v jakém pořadí, určuje *Zprávy → Další nastavení → Jak zpráva
-vypadá* (druh *Souhrn za období*); u jednoho souhrnu se mění ve *Víc možností →
-Upravit části zprávy* (třeba přidat *3 hlavní zprávy* za období nebo vlastní graf,
-skrýt cíle). Podrobně v [zpravy.md](zpravy.md).
+vypadá* (druh *Souhrn za období*); u jednoho souhrnu se mění kliknutím přímo v něm
+(třeba přidat *3 hlavní zprávy* za období nebo vlastní graf, skrýt cíle, přepsat větu,
+opravit číslo). Podrobně v [zpravy.md](zpravy.md).
 
 ## Plnění doporučení z minulé zprávy
 

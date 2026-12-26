@@ -5,16 +5,16 @@
   <p class="vysvetlivka" style="margin-top:0; break-after:avoid">Na postavě jsou jen ukazatele s místem na těle (končetiny po stranách, ramena, záda, segmenty složení těla) – celkové ukazatele jsou v tabulkách a grafech výše. Pohled zezadu: levá strana je vlevo. Postava je jen ilustrace a podle čísel se nemění; posouzení nese barva i popisek.</p>
   <div class="grafy postava">
     {% for l in postava.layers %}
-      <figure class="postava-zprava">
+      <figure class="postava-zprava" data-prvek="postava|{{ l.code }}" data-nazev="postava {{ l.title|lower }}" data-kotva="{{ l.code }}">
         <div class="graf-nazev">{{ l.title }}</div>
         {{ l.svg }}
-        <figcaption>{% if l.summary %}<strong>{{ l.summary|capfirst }}.</strong> {% endif %}{{ l.intro }}{% if l.legenda %}<br>{% for item in l.legenda %}<span style="white-space:nowrap"><svg width="9" height="9" aria-hidden="true" style="vertical-align:-1px"><rect x="0.5" y="0.5" width="8" height="8" rx="2" class="pm pm-{{ item.kind }}" fill="{{ item.fill }}" stroke="{{ item.stroke }}"/></svg> {{ item.text }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}{% endif %}</figcaption>
+        <figcaption>{% if l.summary %}<strong>{{ l.summary|capfirst }}.</strong> {% endif %}{{ l.intro }}{% if l.legenda %}<div data-bez-uprav>{% for item in l.legenda %}<span style="white-space:nowrap"><svg width="9" height="9" aria-hidden="true" style="vertical-align:-1px"><rect x="0.5" y="0.5" width="8" height="8" rx="2" class="pm pm-{{ item.kind }}" fill="{{ item.fill }}" stroke="{{ item.stroke }}"/></svg> {{ item.text }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}</figcaption>
       </figure>
     {% endfor %}
   </div>
 {% endif %}
 {% if asymmetries %}
-  {% if b.volby.asymetrie_graf %}<figure>{{ asymmetry_svg }}
+  {% if b.volby.asymetrie_graf %}<figure data-prvek="asymetrie" data-nazev="graf stranových rozdílů">{{ asymmetry_svg }}
     <figcaption>
       Rozdíl mezi levou a pravou stranou v procentech vyšší z obou hodnot.
       Šedé pásmo = tolerance ±{{ asymmetry_threshold|floatformat:0 }} %;
@@ -27,7 +27,7 @@
       <th class="cislo" style="text-align:right">Pravá</th><th class="cislo" style="text-align:right">Rozdíl</th><th>Vyšší hodnota</th></tr></thead>
     <tbody>
     {% for a in asymmetries %}
-      <tr>
+      <tr data-kotva="strany|{{ a.metric.code }}|{{ a.label }}" data-cislo="{{ a.metric.code }}">
         <td>{{ a.metric.name }}{% if a.label %}<br><span class="upresneni">{{ a.label }}</span>{% endif %}</td>
         <td class="cislo">{{ a.left_txt }}</td>
         <td class="cislo">{{ a.right_txt }}</td>

@@ -6,12 +6,12 @@
   {% if long_term and b.volby.tabulka %}
     <div class="zz-karty">
       {% for r in long_term %}
-        <div class="zz-karta">
+        <div class="zz-karta" data-kotva="{{ r.metric.code }}|{{ r.label }}" data-cislo="{{ r.metric.code }}">
           <div class="zz-karta-nazev">{{ r.metric.name }}{% if r.label %} <span class="zz-pokus">{{ r.label }}</span>{% endif %}</div>
-          <div class="zz-hodnota">{{ r.value_txt }}{% if r.unit %} <span>{{ r.unit }}</span>{% endif %}</div>
-          {% with b2=r.compare.best %}{% if b2 %}<div class="zz-pokus">{% if b2.is_current %}<strong>{{ b2.state }}</strong>{% else %}{{ b2.label }} {{ b2.value_txt }}{% if r.unit %} {{ r.unit }}{% endif %} – {{ b2.state }}{% endif %}</div>{% endif %}{% endwith %}
-          {% with c=r.compare.season %}{% if c %}<div class="zz-pokus">od začátku sezóny {{ c.delta_txt }}{% if r.unit %} {{ r.unit }}{% endif %}</div>{% endif %}{% endwith %}
-          {% with p=r.compare.period %}{% if p %}<div class="zz-pokus">za 12 měsíců {{ p.delta_txt }}{% if r.unit %} {{ r.unit }}{% endif %} · {{ p.verdict }}</div>{% endif %}{% endwith %}
+          <div class="zz-hodnota" data-u="cislo" data-klic="{{ r.metric.code }}">{{ r.value_txt }}{% if r.unit %} <span>{{ r.unit }}</span>{% endif %}</div>
+          {% with b2=r.compare.best %}{% if b2 %}<div class="zz-pokus" data-u="cislo" data-klic="{{ r.metric.code }}">{% if b2.is_current %}<strong>{{ b2.state }}</strong>{% else %}{{ b2.label }} {{ b2.value_txt }}{% if r.unit %} {{ r.unit }}{% endif %} – {{ b2.state }}{% endif %}</div>{% endif %}{% endwith %}
+          {% with c=r.compare.season %}{% if c %}<div class="zz-pokus" data-u="cislo" data-klic="{{ r.metric.code }}">od začátku sezóny {{ c.delta_txt }}{% if r.unit %} {{ r.unit }}{% endif %}</div>{% endif %}{% endwith %}
+          {% with p=r.compare.period %}{% if p %}<div class="zz-pokus" data-u="cislo" data-klic="{{ r.metric.code }}">za 12 měsíců {{ p.delta_txt }}{% if r.unit %} {{ r.unit }}{% endif %} · {{ p.verdict }}</div>{% endif %}{% endwith %}
         </div>
       {% endfor %}
     </div>
@@ -20,8 +20,8 @@
     <h3 class="zz-test">Cíle</h3>
     <div class="zz-karty">
       {% for g in goals %}
-        <div class="zz-karta"><div class="zz-karta-nazev">{{ g.metric.name }}</div>
-          <div class="zz-hodnota">{{ g.current_txt }} <span>z {{ g.target_txt }}</span></div>
+        <div class="zz-karta" data-kotva="cil|{{ g.metric.code }}"><div class="zz-karta-nazev">{{ g.metric.name }}</div>
+          <div class="zz-hodnota" data-u="vypocet">{{ g.current_txt }} <span>z {{ g.target_txt }}</span></div>
           <div class="zz-pokus">{% if g.status == "reached" %}✓ {% endif %}{{ g.verdict }}</div></div>
       {% endfor %}
     </div>
@@ -29,8 +29,8 @@
   {% if b.web %}
     <div class="zz-grafy">
       {% for spec in b.web %}
-        <figure class="zz-graf">
-          <figcaption><strong>{{ spec.title }}</strong>{% if spec.subtitle %}<span>{{ spec.subtitle }}</span>{% endif %}</figcaption>
+        <figure class="zz-graf" data-prvek="graf|{{ spec.klic }}" data-nazev="graf {{ spec.title }}" data-kotva="{{ spec.klic }}">
+          <figcaption><strong class="u-text">{{ spec.title }}</strong>{% if spec.subtitle %}<span class="u-text">{{ spec.subtitle }}</span>{% endif %}</figcaption>
           <div class="js-graf" data-target="{{ spec.element_id }}">
             <div id="{{ spec.element_id }}"></div>
             <script type="application/json" id="{{ spec.element_id }}-data">{{ spec.figure|figure_json }}</script>

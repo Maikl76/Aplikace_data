@@ -1,7 +1,7 @@
 """
 Souhrn za období ze stavebnicových bloků: výchozí skladba = dosavadní podoba,
-šablony pro sport a čtenáře, skladatel u konceptu (doporučení v období skrýt jen
-s důvodem), hlavní zprávy a vlastní graf za období, fakta pro model podle
+šablony pro sport a čtenáře, úpravy částí u konceptu (i skrytá doporučení v období),
+hlavní zprávy a vlastní graf za období, fakta pro model podle
 skladby, živá verze v portálu a návrh skladby od modelu.
 """
 
@@ -18,8 +18,7 @@ from apps.reports.models import Audience, RecommendationReview, ReportTemplate
 from apps.subjects import goals
 from apps.subjects.models import Sharing
 from tests.test_obdobi_a_doporuceni import _measure, _released, _user, _world, org  # noqa: F401
-from tests.test_zpravy_skladba import _form
-from tests.zpravy import podrobna
+from tests.zpravy import Stranka, podrobna
 
 OD, DO = date(2026, 1, 1), date(2026, 6, 30)
 
@@ -68,9 +67,9 @@ def test_podrobna_podoba_je_dosavadni_souhrn(org):  # noqa: F811
     d["subject"].goals.all().delete()
     html = services.render_html(report)
     assert "Cíle</h2>" not in html and "5. Doporučení v období a jejich plnění" in html
-    # ze stránky zprávy vede odkaz na její části
+    # souhrn se upravuje stejně jako zpráva z testování: kliknutím
     page = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert reverse("report_compose", args=[report.pk]) in page and "3. Komu zpráva půjde?" in page
+    assert "Klikněte na cokoliv, co chcete změnit." in page and "3. Komu zpráva půjde?" in page
 
 
 def test_sablona_souhrnu_pro_sport_a_hlavni_zpravy_za_obdobi(org):  # noqa: F811
@@ -100,46 +99,27 @@ def test_sablona_souhrnu_pro_sport_a_hlavni_zpravy_za_obdobi(org):  # noqa: F811
 def test_skladatel_souhrnu_skryti_doporuceni_s_duvodem_a_fakta(org):  # noqa: F811
     d = _setup(org)
     report = _draft(d)
-    url = reverse("report_compose", args=[report.pk])
-    page = d["client"].get(url).content.decode()
-    assert "souhrn za období 1. 1. 2026 – 30. 6. 2026" in page
-    assert "Doporučení v období" in page and "Vývoj v období" in page
-    assert "Připravenost" not in page          # bloky dne měření souhrn nenabízí
-
-    def hide(*keys, reason=""):
-        def change(composition):
-            for e in composition:
-                if e["blok"] in keys:
-                    e["zap"], e["duvod"] = False, reason
-            return composition
-        return change
-
-    # doporučení v období skrýt bez důvodu nejde
-    page = d["client"].post(url, _form(report, hide("obdobi_doporuceni")), follow=True)
-    assert "jen s důvodem" in page.content.decode()
-    report.refresh_from_db()
-    assert all(e["zap"] for e in report.composition if e["blok"] == "obdobi_doporuceni")
-    # s důvodem ano; cíle a doporučení pak model nedostane
-    d["client"].post(url, _form(report, hide("obdobi_doporuceni", "obdobi_cile",
-                                             reason="Trenér doporučení řeší zvlášť.")))
-    report.refresh_from_db()
+    page = Stranka(d["client"], report, "trener")
+    okenko = d["client"].get(page.adresa, {"okno": "pridat", "za": page.cast("Souhrn"),
+                                           "pro": "trener"}).content.decode()
+    assert "3 hlavní zprávy" in okenko and "Připravenost" not in okenko   # části dne měření ne
+    # skryté cíle a doporučení model nedostane
+    page.uprav("cast-skryt", klic=page.cast("Doporučení v období a jejich plnění"))
+    page.uprav("cast-skryt", klic=page.cast("Cíle"))
     data = period.facts(report)
     assert "cile" not in data and "doporuceni_v_obdobi" not in data
     assert data["klicove_ukazatele"]
     html = services.render_html(report)
     assert "Doporučení v období" not in html and "Cíle</h2>" not in html
-    page = d["client"].get(url).content.decode()
-    assert "Trenér doporučení řeší zvlášť." in page        # důvod u vypnuté části
+    assert "Nezobrazí se: část Doporučení v období" in page.zprava()
     # text vznikl, když měla zpráva jiné části → sestavit znovu (bez modelu)
     detail = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
     assert "Od napsání textu se změnily části zprávy." in detail and "sestavit znovu" in detail
-    d["client"].post(reverse("report_rewrite", args=[report.pk]), {"sablona": "1"})
-    report.refresh_from_db()
+    page.uprav("sestavit")
     assert "Zařadit plyometrii" not in report.summary and "Cíl " not in report.summary
-    assert not services.summary_outdated(report)
-    log = (AuditLog.objects.filter(object_type="Report", detail__has_key="skryto")
-           .latest("pk"))
-    assert log.detail["skryto"] == ["Doporučení v období: Trenér doporučení řeší zvlášť."]
+    assert services.summary_state(report) == ""
+    log = AuditLog.objects.filter(object_type="Report", detail__cast="Doporučení v období")
+    assert log.latest("pk").detail["zobrazena"] is False
 
 
 def test_vlastni_graf_za_obdobi(org):  # noqa: F811
@@ -240,4 +220,4 @@ def test_navrh_skladby_od_modelu_u_souhrnu(org, monkeypatch):  # noqa: F811
     assert vyvoj["volby"]["popisek"] == "Výskok vzrostl z 30 na 32 cm."
     proposal.accept(report, user=d["lab"])
     html = services.render_html(report)
-    assert 'class="popisek-grafu">Výskok vzrostl z 30 na 32 cm.' in html
+    assert 'class="popisek-grafu"><span>Výskok vzrostl z 30 na 32 cm.' in html

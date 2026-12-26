@@ -67,6 +67,7 @@ class ChartSpec:
     subtitle: str = ""
     note: str = ""
     figure_dark: dict | None = None   # táž figura v barvách tmavého režimu
+    klic: str = ""                    # ukazatel a upřesnění – graf jde ve zprávě skrýt
 
 
 def both_themes(build):

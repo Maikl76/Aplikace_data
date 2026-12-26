@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from apps.core.audit import record
@@ -70,7 +73,7 @@ def _released(request, report):
     from apps.core import access
     from apps.subjects.search import label
 
-    from . import blocks, readers
+    from . import blocks, edits, readers
 
     record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
     family = [report, *readers.same_source(report).filter(
@@ -90,7 +93,10 @@ def _released(request, report):
         "channels": ReportDelivery.Channel.choices, "notice": notify.notice(report),
         "may_notify": access.can(request.user, "reports_release") and notify.can_notify(report),
         "adjustments": [] if report.is_genetic else adjust.overview(report),
-        "hidden_parts": [] if report.is_genetic else blocks.hidden_with_reason(report),
+        # že část skryl člověk na stránce zprávy, je zřejmé; důvod ukázat jen vlastní (starší zprávy)
+        "hidden_parts": [] if report.is_genetic else [
+            {**part, "duvod": "" if part["duvod"] == edits.REASON else part["duvod"]}
+            for part in blocks.hidden_with_reason(report)],
         "composition_text": ("" if report.is_genetic else blocks.summary_text(
             blocks.composition_of(report))),
         "live_version": bool(report.rendered_web) and not report.is_genetic
@@ -99,237 +105,10 @@ def _released(request, report):
         "history": report.model_trials.order_by("-created_at")[:6]})
 
 
-EDITED = "(upraveno u zprávy)"
-
-
-def _compose_rows(composition, context, *, report, missing=()):
-    """Řádky skladatele: blok, zapnutí, volby s hodnotami, jestli chce důvod a jestli má obsah."""
-    from . import block_data, blocks
-
-    missing_ids = {e["id"] for e in missing}
-    choices = None
-    rows = []
-    for entry in composition:
-        block = blocks.BLOCKS[entry["blok"]]
-        content = bool(blocks.block_content(entry, report, context))
-        if block.key == "vlastni_graf" and choices is None:
-            choices = block_data.metric_choices(report)
-        rows.append({**entry, "typ": block,
-                     "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
-                     "needs_reason": block.mandatory == blocks.WITH_REASON,
-                     "has_content": content,
-                     "note": "" if content else blocks.EMPTY_NOTES.get(block.key, ""),
-                     "metric_choices": choices if block.key == "vlastni_graf" else (),
-                     "missing": entry["id"] in missing_ids})
-    return rows
-
-
 @login_required
-def report_compose(request, pk):
-    """
-    Skladba zprávy: které bloky, v jakém pořadí a s jakými volbami. Vlevo bloky,
-    vpravo náhled. Hlavička a doložka jsou vždy; nálezy a doporučení z pravidel
-    jde skrýt jen s důvodem, který zůstane ve skladbě a v auditu.
-    """
-    from . import readers
-
-    draft = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if draft.is_genetic:
-        messages.info(request, "Genetická zpráva má pevnou podobu ze schválených karet.")
-        return redirect("report_detail", pk=pk)
-    # skladba pro dalšího čtenáře téhož konceptu (?pro=trener) – jinak pro hlavního
-    audience = request.GET.get("pro") if request.GET.get("pro") in Audience.values else ""
-    report = readers.variant(draft, audience) if audience else draft
-    other = f"?pro={audience}" if report is not draft else ""
-    urls = {
-        "compose": reverse("report_compose", args=[pk]) + other,
-        "detail": reverse("report_detail", args=[pk]),
-        "preview": reverse("report_preview", args=[pk]) + other,
-        "readers": [(a.value, a.label, f"?pro={a.value}", a.value == report.audience)
-                    for a in readers.ORDER] if draft.is_editable else [],
-    }
-    if report is draft and _may_adjust(request, draft):
-        # náhled vpravo v režimu úprav: u částí zprávy odkazy „upravit“ (jen tady)
-        urls["preview_edit"] = urls["preview"] + "?upravy=1"
-    return compose_page(request, report, services.report_context(report), urls=urls,
-                        audit={"subject_code": draft.subject.code}, draft=draft)
-
-
-def compose_page(request, report, context, *, urls: dict, audit: dict, draft=None):
-    """
-    Skladatel pro zprávu klienta i týmovou zprávu: řádky bloků vlevo, náhled
-    vpravo; uložit, přidat, odebrat, vrátit ze šablony, návrh od modelu. ``draft`` =
-    koncept, ke kterému podoba pro dalšího čtenáře (``report``) patří.
-    """
-    draft = draft or report
-    from . import blocks, proposal
-
-    kind = blocks.report_kind(report)
-    composition = blocks.composition_of(report)
-    missing = []
-    if request.method == "POST":
-        if not report.is_editable:
-            messages.error(request, "Vydaná zpráva se nemění, opravu udělá nová verze.")
-            return redirect(urls["compose"])
-        if draft.is_writing:
-            messages.error(request, "Model právě píše text. Části upravte, až dopíše.")
-            return redirect(urls["compose"])
-        action = request.POST.get("akce", "ulozit")
-        if action.startswith("navrh") and draft is report and not getattr(report, "is_team",
-                                                                          False):
-            return _proposal_action(request, report, action)
-        source = report.composition_source
-        if action == "vychozi":
-            sport = (report.battery.sport if getattr(report, "is_team", False) and report.battery
-                     else getattr(getattr(report, "subject", None), "sport", None))
-            session = getattr(report, "session", None)
-            products = []
-            if session is not None and kind == blocks.TESTING:
-                from apps.measurements import selection
-
-                products = selection.session_products(session)
-            new, source = blocks.composition_for(report.organization, kind, report.audience,
-                                                 sport, products=products)
-        else:
-            new = blocks.from_post(request.POST, kind)
-            if action == "pridat":
-                new = blocks.add(new, request.POST.get("novy", ""), kind)
-            elif action.startswith("odebrat:"):
-                new = blocks.remove(new, action.split(":", 1)[1], kind)
-        missing = blocks.missing_reasons(new, context)
-        if missing:
-            # neuložit, ale ukázat rozpracovanou skladbu s chybějícím důvodem
-            messages.error(request, blocks.reasons_error(missing))
-            composition = new
-        else:
-            if action != "vychozi" and new != composition and source and EDITED not in source:
-                source = f"{source} {EDITED}"
-            report.composition, report.composition_source = new, source
-            if draft is report:
-                report.save(update_fields=["composition", "composition_source", "updated_at"])
-            else:
-                draft.reader_compositions = {**(draft.reader_compositions or {}), report.audience: {
-                    "skladba": new, "podle": source}}
-                draft.save(update_fields=["reader_compositions", "updated_at"])
-            hidden = [f"{h['nazev']}: {h['duvod']}" for h in blocks.hidden_with_reason(report)]
-            record(request, AuditLog.Action.UPDATE, draft, **audit,
-                   skladba=blocks.summary_text(new), skryto=hidden)
-            messages.success(request, "Uloženo. Náhled vpravo ukazuje novou podobu."
-                             if action != "vychozi" else f"Vráceno: {source}.")
-            if not getattr(report, "is_team", False):
-                for warning in blocks.mentions_hidden(report, context):
-                    messages.warning(request, warning)
-                for label, numbers in proposal.caption_problems(new, report, context):
-                    messages.warning(request, f"{label}: věta pod grafem obsahuje čísla, která "
-                                              f"nejsou ve výsledcích ({', '.join(numbers)}) – "
-                                              f"zkontrolujte ji.")
-            return redirect(urls["compose"])
-    present = {e["blok"] for e in composition}
-    library = [(group, [b for b in items if b.multiple or b.key not in present])
-               for group, items in blocks.library(kind)]
-    team_report = getattr(report, "is_team", False)
-    return render(request, "reports/compose.html", {
-        "report_pk": draft.pk, "adjustments": [] if team_report else adjust.by_hand(draft),
-        "report": report, "subject": getattr(report, "subject", None),
-        "session": report.session, "urls": urls,
-        "rows": _compose_rows(composition, context, report=report, missing=missing),
-        "library": [(g, items) for g, items in library if items],
-        "editable": draft.is_editable and not draft.is_writing,
-        "may_open": True if team_report else services.may_open(report, request.user),
-        "proposal": None if team_report or draft is not report
-        else proposal.for_page(report, context),
-        "proposal_allowed": (not team_report and draft is report and report.is_editable
-                             and not report.is_writing
-                             and llm.is_enabled()
-                             and (report.session_id is not None or report.is_period)),
-        "summary_state": "" if team_report else services.summary_state(report),
-    })
-
-
-def _proposal_action(request, report, action):
-    """Návrh skladby od modelu: požádat, přijmout, zahodit (skladbu mění jen přijetí)."""
-    from . import blocks, proposal
-
-    url = reverse("report_compose", args=[report.pk])
-    try:
-        if action == "navrhnout":
-            proposal.start(report, user=request.user)
-        elif action == "navrh_prijmout":
-            new = proposal.accept(report, user=request.user)
-        elif action == "navrh_zahodit":
-            proposal.discard(report, user=request.user)
-        else:
-            return redirect(url)
-    except services.ReportError as exc:
-        messages.error(request, str(exc))
-        return redirect(url)
-    data = report.composition_proposal or {}
-    if action == "navrhnout":
-        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-               navrh_skladby=data.get("model", ""))
-        if data.get("stav") == proposal.FAILED:
-            messages.error(request, f"Návrh se nepovedl: {data.get('chyba', '')}")
-        elif data.get("stav") == proposal.DONE:
-            messages.success(request, "Návrh je hotový. Projděte důvody a přijměte ho, nebo "
-                                      "zahoďte.")
-        else:
-            messages.info(request, "Model navrhuje části zprávy. Stránku můžete zavřít, návrh "
-                                   "se tu objeví. Zpráva se nezmění, dokud ho nepřijmete.")
-    elif action == "navrh_prijmout":
-        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-               skladba=blocks.summary_text(new), prijat_navrh=data.get("model", ""))
-        messages.success(request, "Návrh platí. Části můžete dál upravovat.")
-    else:
-        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-               zahozen_navrh=data.get("model", ""))
-        messages.info(request, "Návrh je zahozený, zpráva zůstala, jak byla.")
-    return redirect(url)
-
-
-@login_required
-def report_proposal_status(request, pk):
-    """Stav návrhu skladby (HTMX dotaz každých pár sekund); hotovo = obnovit stránku."""
-    from . import proposal
-
-    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if not proposal.is_running(report):
-        response = HttpResponse("")
-        response["HX-Refresh"] = "true"
-        return response
-    return HttpResponse(proposal.elapsed(report))
-
-
-@login_required
-def report_suggest(request, pk):
-    """Návrh doporučení od modelu – přibude do nabídky k zaškrtnutí na stránce zprávy."""
-    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if request.method != "POST":
-        return redirect("report_detail", pk=pk)
-    try:
-        _save_first(request, report)
-        draft = services.suggest_recommendations(report)
-    except services.ReportError as exc:
-        messages.error(request, f"Návrh se nepodařil: {exc}")
-        return redirect("report_detail", pk=pk)
-
-    record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-           navrh_od=draft.model)
-    messages.info(request, f"Model {draft.model} navrhl doporučení. Zaškrtněte, která do zprávy "
-                           "patří.")
-    if draft.unverified_numbers:
-        messages.warning(
-            request,
-            f"Ověřte čísla, která nejsou ve výsledcích: {', '.join(draft.unverified_numbers)} "
-            f"(např. dávkování – model je navrhl sám).")
-    return redirect(reverse("report_detail", args=[pk]) + "#co-ma-delat")
-
-
-def _save_first(request, report) -> None:
-    """Tlačítko je ve formuláři stránky: nejdřív se uloží, co je napsané a zaškrtnuté."""
-    if "formular" in request.POST and report.is_editable:
-        from . import edit_views
-
-        edit_views.save_form(request, report)
+def report_moved(request, pk):
+    """Dřívější stránky Části zprávy a Upravit část: dnes se klikne přímo ve zprávě."""
+    return redirect("report_detail", pk=pk)
 
 
 def _name_blocked(request, report):
@@ -342,74 +121,74 @@ def _name_blocked(request, report):
 
 
 @login_required
-@xframe_options_sameorigin          # náhled ve skladateli (iframe na téže adrese)
+@xframe_options_sameorigin          # náhled vedle formuláře (iframe na téže adrese)
 def report_preview(request, pk):
-    """Náhled přesně toho, co čtenář dostane (``pro`` = čtenář rozepsané zprávy)."""
-    from . import readers
+    """
+    Náhled přesně toho, co čtenář dostane (``pro`` = čtenář rozepsané zprávy). Na stránce
+    zprávy se do něj dá klikat (``upravy``), nikdy v tisku, ve vydané zprávě ani v portálu.
+    """
+    from . import readers, web
 
-    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if (request.GET.get("podrobna") in ("0", "1") and report.is_editable
-            and not report.is_genetic):          # zaškrtnuté na stránce, ale zatím neuložené
-        readers.set_detailed(report, request.GET["podrobna"] == "1", save=False)
+    report = saved = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
     if request.GET.get("pro") in Audience.values:
-        report = readers.variant(report, request.GET["pro"])
-    if blocked := _name_blocked(request, report):
+        report = readers.variant(saved, request.GET["pro"])       # neuložená kopie
+    if blocked := _name_blocked(request, saved):
         return blocked
-    record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
-    if request.GET.get("upravy") and _may_adjust(request, report):
-        # režim úprav (náhled ve skladateli): u nálezů, doporučení, popisů a řádků výsledků
-        # odkazy „upravit / opravit hodnotu / skrýt“ – nikdy v tisku, vydané zprávě ani portálu
-        from django.template.loader import render_to_string
-
-        context = services.report_context(report)
-        context["uprava"] = _edit_links(request, report, context)
-        return HttpResponse(render_to_string(services.template_for(report), context))
+    _viewed(request, saved)
+    editing = may_click(request, report)
     if (request.GET.get("zive") and not report.is_genetic
             and (report.rendered_web or report.is_editable)):
         # živá verze, jak ji uvidí klient nebo trenér v portálu (vydaná = zmrazená;
         # zpráva vydaná dřív bez živé verze se z dnešních dat nepřepočítá – tisková podoba)
-        from django.utils.safestring import mark_safe
-
-        from . import web
-
-        obsah = report.rendered_web or web.render(report, services.report_context(report))
-        # jen zpráva sama, bez nabídky a tlačítek aplikace – ukazuje se v rámečku vedle formuláře
-        return render(request, "reports/web_frame.html", {
-            "report": report, "report_pk": pk, "obsah": mark_safe(obsah)})  # noqa: S308 – naše
+        shown = report.rendered_web or web.draw(report, services.report_context(report),
+                                                editing=editing).html
+        return live_frame(request, report, shown, editing=editing)
+    if editing:
+        return HttpResponse(clickable_print(
+            services.draw(report, services.report_context(report), editing=True).html))
     html = services.render_html(report)
     if request.GET.get("okno"):
-        # celá zpráva v samostatném okně (ne náhled ve skladateli): lišta Zpět a tisk –
-        # z prohlížeče jde zprávu vytisknout nebo uložit jako PDF i tam, kde se PDF nevyrábí
+        # celá zpráva v samostatném okně: lišta Zpět a tisk – z prohlížeče jde zprávu
+        # vytisknout nebo uložit jako PDF i tam, kde se PDF nevyrábí
         html = services.screen_html(html, back_url=reverse("report_detail", args=[pk]),
                                     back_label="Zpět na stránku zprávy")
     return HttpResponse(html)
 
 
-def _may_adjust(request, report) -> bool:
-    """Režim úprav jen u konceptu z testování nebo za období a jen s právem upravovat koncepty."""
+def may_click(request, report) -> bool:
+    """Úpravy kliknutím jen u rozepsané zprávy a jen s právem zprávy připravovat."""
     from apps.core import access
 
-    return (report.is_editable and not report.is_writing and not report.is_genetic
-            and access.can(request.user, "reports_draft"))
+    return bool(request.GET.get("upravy") and report.is_editable
+                and not getattr(report, "is_genetic", False)
+                and access.can(request.user, "reports_draft"))
 
 
-def _edit_links(request, report, context) -> dict:
-    """Odkazy režimu úprav: úprava části zprávy a oprava hodnoty u zdroje (zadání testu)."""
-    from apps.core import access
+def live_frame(request, report, html: str, *, editing: bool = False):
+    """Jen zpráva sama, bez nabídky a tlačítek aplikace – ukazuje se v rámečku na stránce."""
+    from django.utils.safestring import mark_safe
 
-    can_measure = report.session_id is not None and access.can(request.user, "measure")
-    for block in context.get("results") or []:
-        run = block["run"]
-        derived = (run.external_ref or "").startswith("odvozeno:")   # vypočtené z jiných testů
-        block["oprava_url"] = (f"{reverse('run_entry', args=[run.pk])}?oprava={report.pk}"
-                               if can_measure and not derived else "")
-    # karty klíčových výsledků (krátká zpráva) vznikly dřív než odkazy – doplnit
-    fixes = {b["run"].pk: b["oprava_url"] for b in context.get("results") or []}
-    for b in context.get("blocks") or []:
-        for chapter in (b["data"]["chapters"] if b["blok"] == "vysledky_karty" else ()):
-            for card in chapter["items"]:
-                card["fix"] = fixes.get(card["run"], "")
-    return {"url": reverse("report_adjust", args=[report.pk])}
+    return render(request, "reports/web_frame.html", {
+        "report": report, "obsah": mark_safe(html), "upravy": editing})  # noqa: S308 – naše
+
+
+def clickable_print(html: str) -> str:
+    """Tisková podoba k úpravám: přidá styl okének (na papír ani do PDF se nedostane)."""
+    from apps.core.templatetags.ui import static_v
+
+    style = f'<link rel="stylesheet" href="{static_v("css/zprava-uprava.css")}">'
+    return html.replace("</head>", style + "</head>", 1).replace(
+        "<body>", '<body class="u-tisk">', 1)
+
+
+def _viewed(request, report) -> None:
+    """Zápis o prohlédnutí. Náhled se po každé úpravě obnovuje sám – znovu se nezapisuje."""
+    if request.GET.get("obnova") and AuditLog.objects.filter(
+            user=request.user, action=AuditLog.Action.VIEW, object_type="Report",
+            object_id=str(report.pk),
+            timestamp__gte=timezone.now() - timedelta(hours=12)).exists():
+        return
+    record(request, AuditLog.Action.VIEW, report, subject_code=report.subject.code)
 
 
 @login_required
@@ -692,57 +471,6 @@ def ai_try(request, pk):
     if request.headers.get("HX-Request"):
         return render(request, "reports/_trial.html", {"t": trial})
     return redirect("/zpravy/ai/?tab=sada")
-
-
-@login_required
-def report_writing(request, pk):
-    """
-    Píše model ještě? Stránka se ptá každých pár sekund (static/js/zprava.js); když dopsal,
-    dostane text – sama ho vloží jen tehdy, když do něj mezitím nikdo nepsal.
-    """
-    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if report.is_writing:
-        return JsonResponse({"pise": True})
-    return JsonResponse({"pise": False, "text": report.summary, "poznamka": report.generation_note})
-
-
-@login_required
-def report_rewrite(request, pk):
-    """Napsat souhrn znovu (jiným) modelem – dosavadní text zůstane v historii zprávy."""
-    from .ai_models import is_offered, label_for
-
-    report = get_object_or_404(Report.objects.for_user(request.user), pk=pk)
-    if request.method != "POST":
-        return redirect("report_detail", pk=pk)
-    model = request.POST.get("model", "").strip()
-    template = bool(request.POST.get("sablona"))
-    try:
-        _save_first(request, report)
-        if template:
-            services.rebuild_summary(report)
-        else:
-            services.rewrite_summary(report, model=model if model and is_offered(model) else None)
-    except services.ReportError as exc:
-        messages.error(request, str(exc))
-        return redirect("report_detail", pk=pk)
-    if template:
-        record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-               souhrn_sablonou=True)
-        messages.success(request, "Text je znovu sestavený z výsledků. Předchozí znění zůstalo "
-                                  "v historii zprávy.")
-        return redirect("report_detail", pk=pk)
-    record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code,
-           prepsat_modelem=report.writing_model)
-    report.refresh_from_db()
-    if report.is_writing:
-        messages.info(request, f"Model {label_for(report.writing_model)} píše nový text. "
-                               "Dosavadní znění zůstane v historii zprávy.")
-    elif "nepovedlo" in report.generation_note:
-        messages.warning(request, report.generation_note)
-    else:
-        messages.success(request, "Text je napsaný znovu. Předchozí znění zůstalo v historii "
-                                  "zprávy.")
-    return redirect("report_detail", pk=pk)
 
 
 def _models_post(request):

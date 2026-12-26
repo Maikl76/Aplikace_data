@@ -434,7 +434,7 @@ def _session_report_facts(report):
     findings, citations = adjust.text_findings(report)
     return findings, facts_module.build(report.session, findings, citations,
                                         composition=report.composition,
-                                        adjustments=report.adjustments)
+                                        adjustments=report.common_edits)
 
 
 def report_facts(report):

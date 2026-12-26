@@ -88,8 +88,10 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     # (PostgreSQL; SQLite zapisuje vždy jen jeden).
     type(session.organization).objects.select_for_update().get(pk=session.organization_id)
     findings = engine.evaluate_session(session)
-    # nová verze převezme úpravy opravované zprávy (skryté a přeformulované nálezy…)
-    adjustments = adjust.carry_over(supersedes)
+    # nová verze převezme úpravy opravované zprávy; text čtou všichni, vychází tedy jen z těch
+    # společných
+    carried = adjust.carry_over(supersedes)
+    adjustments = adjust.for_reader(carried)
     # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
     shown = adjust.apply_findings(souvislosti.visible(findings, session.subject, audience),
                                   adjustments)
@@ -151,7 +153,7 @@ def build_draft(session, *, user, supersedes: Report | None = None,
     # skladba: nová verze převezme skladbu opravované zprávy, jinak podle šablony
     report.composition, report.composition_source = skladba, skladba_podle
     report.summary_skladba = blocks.facts_signature(skladba)
-    report.adjustments = adjustments
+    report.adjustments = carried
     # závěr pro sport, který diagnostik u opravované zprávy upravil, přejde do nové verze
     # (jako ostatní úpravy; „Sestavit znovu z dat“ ho vrátí k výpočtu)
     if supersedes is not None and supersedes.conclusion:
@@ -273,7 +275,7 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
         signature = blocks.facts_signature(report.composition)
         composition = narrative.compose_report(report.session, findings, citations, model=model,
                                                composition=report.composition,
-                                               adjustments=report.adjustments)
+                                               adjustments=report.common_edits)
     report.refresh_from_db()
     if not report.is_editable:
         return report
@@ -296,21 +298,29 @@ def write_summary(report_pk, model, *, rewrite: bool) -> Report:
                 model=report.llm_model + (" – upraveno diagnostikem"
                                           if report.summary_edited else ""),
                 text=report.summary)
-        report.summary = composition.text
-        report.summary_generated = composition.text
-        report.summary_edited = False
-        report.llm_model = composition.source
-        report.generation_note = composition.note
-        report.summary_skladba = signature
-        report.summary_facts = adjust.facts_fingerprint(composition.facts)
+        fields = dict(summary=composition.text, summary_generated=composition.text,
+                      summary_edited=False, llm_model=composition.source,
+                      generation_note=composition.note, summary_skladba=signature,
+                      summary_facts=adjust.facts_fingerprint(composition.facts))
+        _replace_text(report, fields, step=rewrite)
     report.writing = Report.Writing.NONE
-    report.save(update_fields=["summary", "summary_generated", "summary_edited", "llm_model",
-                               "generation_note", "writing", "summary_skladba",
-                               "summary_facts"])
+    report.save(update_fields=["generation_note", "writing"])
     return report
 
 
-def rebuild_summary(report) -> None:
+def _replace_text(report, fields: dict, *, step: bool) -> None:
+    """Nový text zprávy; přepsání (``step``) jde na stránce zprávy vrátit o krok zpět."""
+    from contextlib import nullcontext
+
+    from . import edits
+
+    with edits.step(report) if step else nullcontext():
+        for name, value in fields.items():
+            setattr(report, name, value)
+        report.save(update_fields=list(fields))
+
+
+def rebuild_summary(report, *, step: bool = True) -> None:
     """
     Souhrn znovu ze šablony podle dnešní skladby – bez jazykového modelu (třeba na
     serveru, kde model neběží). Dosavadní text zůstane v historii zprávy; čísla
@@ -334,7 +344,7 @@ def rebuild_summary(report) -> None:
         findings, citations = adjust.text_findings(report)
         facts = facts_module.build(report.session, findings, citations,
                                    composition=report.composition,
-                                   adjustments=report.adjustments)
+                                   adjustments=report.common_edits)
         text = narrative.compose(report.session, findings, citations, facts)
     if problems := narrative.verify_numbers(text, findings, facts):
         raise ReportError(f"Sestavený text obsahuje čísla bez opory v datech: "
@@ -343,14 +353,11 @@ def rebuild_summary(report) -> None:
         report=report, audience=report.audience,
         model=report.llm_model + (" – upraveno diagnostikem" if report.summary_edited else ""),
         text=report.summary)
-    report.summary = report.summary_generated = text
-    report.summary_edited = False
-    report.llm_model = "šablona"
-    report.generation_note = "Text sestaven znovu z dnešních výsledků a částí zprávy."
-    report.summary_skladba = blocks.facts_signature(report.composition, blocks.report_kind(report))
-    report.summary_facts = adjust.facts_fingerprint(facts)
-    report.save(update_fields=["summary", "summary_generated", "summary_edited", "llm_model",
-                               "generation_note", "summary_skladba", "summary_facts"])
+    _replace_text(report, dict(
+        summary=text, summary_generated=text, summary_edited=False, llm_model="šablona",
+        generation_note="Text sestaven znovu z dnešních výsledků a částí zprávy.",
+        summary_skladba=blocks.facts_signature(report.composition, blocks.report_kind(report)),
+        summary_facts=adjust.facts_fingerprint(facts)), step=step)
 
 
 SUMMARY_COMPOSITION, SUMMARY_DATA = "skladba", "data"
@@ -399,7 +406,7 @@ def renew_old_draft(report) -> bool:
                                "note_ai_model", "note_pending_review", "updated_at"])
     if not report.summary_edited:
         try:
-            rebuild_summary(report)
+            rebuild_summary(report, step=False)
             return True
         except ReportError as exc:              # text zůstane, stránka se otevře i tak
             logger.warning("Koncept %s zůstal s dřívějším textem: %s", report.report_number, exc)
@@ -516,7 +523,7 @@ def report_context(report) -> dict:
         # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
         findings = souvislosti.visible(findings, report.subject, report.audience)
         # úpravy zprávy: skryté nálezy pryč, přeformulované s novým zněním
-        findings = adjust.apply_findings(findings, report.adjustments)
+        findings = adjust.apply_findings(findings, report.edits)
         citations = []
         # zdroje [n] a jejich seznam má jen zpráva pro lékaře; klientovi a trenérovi se
         # neukazují (článek zůstává podkladem pro model a je dohledatelný v laboratoři)
@@ -528,9 +535,9 @@ def report_context(report) -> dict:
         # (i ta, která diagnostik nevybral – nabídka na stránce zprávy, apps.reports.advice)
         advice_rules = adjust.recommendation_items(
             [f for f in findings if not f.suppressed and not souvislosti.is_genetic(f)],
-            report.adjustments, with_hidden=True)
+            report.edits, with_hidden=True)
         recommendation_items = adjust.recommendation_items(
-            [f for f in findings if not f.suppressed], report.adjustments)
+            [f for f in findings if not f.suppressed], report.edits)
         recommendations = [item["text"] for item in recommendation_items]
         # souvislosti mezi metodikami mají vlastní kapitolu (i s potlačeným doporučením)
         findings, linked = souvislosti.split(findings)
@@ -591,7 +598,7 @@ def report_context(report) -> dict:
     context["previous_recommendations"] = followup.state(session)
     norms = NormIndex(own_data=session.organization)    # jednou pro celou zprávu
     # ukazatele skryté v této zprávě (úpravy) – data zůstávají, jen se neukazují
-    hidden = adjust.hidden_metrics(report.adjustments)
+    hidden = adjust.hidden_metrics(report.edits)
     context["hidden_metrics"] = hidden
     context["adjusted"] = bool(adjust.by_hand(report))     # „části zprávy upravil diagnostik“
     context["results"] = _product_chapters(
@@ -637,6 +644,7 @@ def report_context(report) -> dict:
                                  mdc=s.get("mdc")),
             "caption": svg.trend_caption(s["metric"], s["points"]),
             "norm": s["norm"], "metric": s["metric"],
+            "klic": f"{s['metric'].code}|{results.qualifier_label(s['qualifiers'])}",
         }
         for s in series[:results.MAX_TRENDS]
         if s["metric"].code not in hidden
@@ -680,13 +688,14 @@ def add_advice(report, context: dict) -> None:
     from . import advice
 
     shown = {e["blok"] for e in blocks.composition_of(report) if e["zap"]}
-    texts = [a["text"] for a in advice.chosen(report, context)
+    texts = [a for a in advice.chosen(report, context)
              if not (a["zdroj"] == advice.PRIORITY and "naroky" in shown)]
     known = set(context["recommendations"])
-    for text in dict.fromkeys(t for t in texts if t and t not in known):
-        context["recommendations"].append(text)
-        context.setdefault("recommendation_items", []).append(
-            {"key": "", "text": text, "original": text, "adjusted": False, "why": ""})
+    for item in advice.for_reader(texts, report.edits):
+        if item["text"] and item["text"] not in known:
+            known.add(item["text"])
+            context["recommendations"].append(item["text"])
+            context.setdefault("recommendation_items", []).append(item)
 
 
 def _products(session) -> list[dict]:
@@ -730,7 +739,7 @@ def _metric_texts(report, blocks) -> list[tuple[str, str]]:
     S vlastním zněním této zprávy (úpravy), jinak z Popisů pro klienta.
     """
     metrics = [row["metric"] for block in blocks for row in block["rows"] if row["is_primary"]]
-    return adjust.metric_texts(metrics, report.audience, report.adjustments)
+    return adjust.metric_texts(metrics, report.audience, report.edits)
 
 
 def _snapshot(context: dict) -> dict:
@@ -801,7 +810,15 @@ def render_html(report) -> str:
     """
     if report.rendered_html:
         return report.rendered_html
-    return render_to_string(template_for(report), report_context(report))
+    return draw(report, report_context(report)).html
+
+
+def draw(report, context: dict, *, editing: bool = False):
+    """Tisková podoba s úpravami zprávy; ``editing`` = k úpravám na stránce zprávy."""
+    from . import edits
+
+    return edits.dress(render_to_string(template_for(report), context), report, context,
+                       editing=editing)
 
 
 # Tisková podoba na obrazovce klienta: bez šířky pro telefon by ji mobil vykreslil jako
@@ -912,18 +929,23 @@ def release(report, *, user) -> Report:
     report.released_at = timezone.now()
     report.released_by = user
     context = report_context(report)
-    report.rendered_html = render_to_string(template_for(report), context)
+    printed = draw(report, context)
+    report.rendered_html, used = printed.html, set(printed.used)
     if not report.is_genetic:
         # živá verze pro portál (telefon, interaktivní grafy) – zmrazená stejně jako tisková
         from . import web
 
-        report.rendered_web = web.render(report, context)
+        live = web.draw(report, context)
+        report.rendered_web = live.html
+        used |= live.used
     if report.is_genetic:
         report.snapshot = {"genetika": context["content"]}
         report.rules_version = context["content"]["versions"]["karty_text"]
     else:
         # úpravy zprávy tak, jak se při vydání uplatnily (přehled na stránce zprávy, příloha)
-        report.snapshot = {**_snapshot(context), "upravy": adjust.overview(report)}
+        report.snapshot = {**_snapshot(context), "upravy": adjust.overview(
+            report, used=used, audience=report.audience)}
+    report.edit_steps = []
 
     if pdf := render_pdf(report):
         report.pdf.save(f"{report.report_number}.pdf", ContentFile(pdf), save=False)
@@ -1100,7 +1122,7 @@ def _machine_readable(report, context: dict | None = None) -> dict:
         "treninkove_zony": _zones_data(report, context),
         # úpravy diagnostika jen v této zprávě: co, původní a nové znění, důvod, kdo a kdy
         "upravy": adjust.machine_readable(report),
-        # skladba zprávy: bloky v pořadí a povinné části skryté s důvodem
+        # skladba zprávy: bloky v pořadí, u skrytých povinných částí i kde je někdo skryl
         "skladba": ([{"blok": e["blok"], "zapnuto": e["zap"], "volby": e["volby"],
                       **({"duvod_skryti": e["duvod"]} if not e["zap"] and e["duvod"] else {})}
                      for e in blocks.composition_of(report)]
@@ -1133,28 +1155,8 @@ def deliver(report, *, recipient, channel, user, note="") -> ReportDelivery:
     )
 
 
-def _edited_conclusion(report, raw: dict) -> dict:
-    """
-    Závěr pro sport z formuláře – co se má u zprávy uložit.
-
-    Ukládá se jen znění, které se liší od závěru sestaveného z dat. Dokud diagnostik nic
-    nezmění, zůstává závěr „živý“: opravená hodnota, nová norma nebo změna nároků sportu
-    se v konceptu projeví sama. Prázdný slovník = závěr sestavit znovu z dat.
-    """
-    from . import sport_profile
-
-    if not raw or report.is_genetic or not report.session_id:
-        return {}
-    cleaned = sport_profile.clean_parts(raw)
-    profile = sport_profile.build(report.session,
-                                  hidden=adjust.hidden_metrics(report.adjustments))
-    if profile is None or cleaned == sport_profile.clean_parts(profile["parts"]):
-        return {}
-    return cleaned
-
-
 def save_edits(report, *, summary: str, custom_note: str,
-               show_name: bool | None = None, conclusion: dict | None = None) -> list[str]:
+               show_name: bool | None = None) -> list[str]:
     """
     Úpravy textu diagnostikem. Vrací čísla, která v textu nemají oporu
     v datech – jako upozornění. Člověka neblokujeme: může opravit překlep
@@ -1162,9 +1164,6 @@ def save_edits(report, *, summary: str, custom_note: str,
 
     ``show_name`` (jméno klienta ve zprávě) se mění jen, když je dáno –
     pohled ho předává jen od uživatelů, kteří jméno smějí vidět.
-
-    ``conclusion`` je závěr pro sport (čtyři části, věta na řádek) – mění se jen, když je
-    dán; prázdný slovník vrátí závěr sestavený z dat.
     """
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
@@ -1192,9 +1191,6 @@ def save_edits(report, *, summary: str, custom_note: str,
     if show_name is not None:
         report.show_name = bool(show_name)
         fields.append("show_name")
-    if conclusion is not None:
-        report.conclusion = _edited_conclusion(report, conclusion)
-        fields.append("conclusion")
     report.save(update_fields=fields)
     return narrative.unsupported_numbers(report, summary)
 

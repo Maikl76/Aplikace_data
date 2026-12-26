@@ -29,7 +29,7 @@ def item(data: dict) -> dict:
     lactate = data["has_lactate"]
     drawing = chart(data)
     return {
-        "test": data["protocol"].name,
+        "test": data["protocol"].name, "kod": data["protocol"].code,
         "zatizeni": data["load_label"], "jednotka": data["unit"], "rychlost": data["speed"],
         "prahy": data["thresholds"], "laktat": lactate,
         "metody": data["lt_methods"] if lactate else {},

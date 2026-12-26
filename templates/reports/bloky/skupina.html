@@ -1,6 +1,6 @@
 {# Postavení ve skupině – interní reference: jen souhrn skupiny (P25–P75, medián, n), nikdy jednotlivci. #}
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Postavení ve skupině</h2>
-<figure>{{ b.data.svg }}
+<figure data-prvek="graf" data-nazev="graf postavení ve skupině">{{ b.data.svg }}
   <figcaption>Šedý pruh = prostřední polovina klientů skupiny (P25–P75), svislá čárka = medián, tečka = klient. Ukazuje jen souhrn skupiny laboratoře – žádné jednotlivé klienty; skupina menší než minimum pracoviště se nepočítá.</figcaption>
 </figure>
 {% include "reports/bloky/_popisek.html" with text=b.volby.popisek %}
@@ -8,7 +8,7 @@
   <thead><tr><th style="width:30%">Ukazatel</th><th class="cislo" style="text-align:right">Hodnota</th><th class="cislo" style="text-align:right">Skupina P25–P75</th><th class="cislo" style="text-align:right">Medián</th><th>Postavení</th><th>Skupina</th></tr></thead>
   <tbody>
     {% for i in b.data.items %}
-      <tr><td>{{ i.metric.name }}{% if i.label %}<br><span class="upresneni">{{ i.label }}</span>{% endif %}</td>
+      <tr data-kotva="{{ i.metric.code }}|{{ i.label }}" data-cislo="{{ i.metric.code }}"><td>{{ i.metric.name }}{% if i.label %}<br><span class="upresneni">{{ i.label }}</span>{% endif %}</td>
         <td class="cislo">{{ i.value_txt }}{% if i.unit %} {{ i.unit }}{% endif %}</td>
         <td class="cislo">{{ i.band.range_txt }}</td><td class="cislo">{{ i.band.median_txt }}</td>
         <td>{{ i.position }}</td><td class="pokusy">{{ i.band.group_text }} · n = {{ i.band.n }}</td></tr>

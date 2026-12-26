@@ -81,7 +81,7 @@ lepší norma.
 
 Část **podrobné** zprávy z testovacího dne (pro lékaře, nebo pro všechny, když se
 podrobná zapne). Ukáže se, jen když sport klienta má platné nároky; je povinná
-(skrýt jde s důvodem) a do uložených podob a rozepsaných zpráv se zařadí sama.
+(skrýt jde jen u konkrétní zprávy) a do uložených podob a rozepsaných zpráv se zařadí sama.
 
 V **krátké** zprávě pro klienta a trenéra ji zastupuje *To hlavní* (věta, co je silná
 stránka a kde je rezerva) a *Co s tím*: priority se schváleným směrem tréninku jsou na

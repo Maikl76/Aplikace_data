@@ -23,6 +23,7 @@ from apps.measurements.models import Measurement, ProtocolRun, TestSession, Tria
 from apps.reports import blocks, services
 from apps.reports.models import Audience, ReportTemplate
 from apps.subjects.models import Sex, Sport, Subject
+from tests.zpravy import Stranka
 
 
 @pytest.fixture
@@ -174,14 +175,10 @@ def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
     assert template.composition == blocks.default_composition()
     # koncept podle šablony, u zprávy upravený, pak vrácený ze šablony
     report = services.build_draft(_session(lab, "florbal"), user=admin, audience=Audience.ATHLETE)
-    compose = reverse("report_compose", args=[report.pk])
-    changed = [dict(e) for e in report.composition]
-    next(e for e in changed if e["blok"] == "postava")["zap"] = False
-    client.post(compose, _post(changed))
-    report.refresh_from_db()
+    page = Stranka(client, report)
+    page.uprav("cast-skryt", klic=page.cast("Výsledky testů"))
     assert report.composition_source == "podoba Florbal – pro klienta (upraveno u zprávy)"
-    client.post(compose, {"akce": "vychozi"})
-    report.refresh_from_db()
+    page.uprav("casti-puvodni")
     assert report.composition == template.composition
     assert report.composition_source == "podoba Florbal – pro klienta"
     # smazaná šablona: platí obecná, nebo výchozí skladba

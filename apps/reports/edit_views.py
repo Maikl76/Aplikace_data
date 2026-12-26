@@ -23,7 +23,7 @@ from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.measurements.models import TestSession
 
-from . import advice, llm, narrative, notify, readers, services, waiting
+from . import advice, edit_api, edits, llm, narrative, notify, readers, services, waiting
 from .models import Audience, Report
 
 ARCHIVE_ROWS = 200
@@ -193,39 +193,21 @@ def save_form(request, report) -> list[str]:
     post = request.POST
     if not report.is_genetic:
         context = services.report_context(report)      # nabídka, ze které se zaškrtávalo
-    problems = services.save_edits(
-        report, summary=post.get("summary", report.summary),
-        custom_note=post.get("custom_note", report.custom_note),
-        show_name=(post.get("show_name") == "1") if request.user.sees_identity
-        and "jmeno_je" in post else None,
-        conclusion=_conclusion(post))
-    if not report.is_genetic:
-        advice.save(report, post.getlist("rada"), context=context, user=request.user)
-        report.readers = readers.clean(post.getlist("komu"))
-        report.save(update_fields=["readers", "updated_at"])
-        readers.set_detailed(report, post.get("podrobna") == "1")
+    with edits.step(report):
+        problems = services.save_edits(
+            report, summary=post.get("summary", report.summary),
+            custom_note=post.get("custom_note", report.custom_note),
+            show_name=(post.get("show_name") == "1") if request.user.sees_identity
+            and "jmeno_je" in post else None)
+        if not report.is_genetic:
+            advice.save(report, post.getlist("rada"), context=context, user=request.user)
+            report.readers = readers.clean(post.getlist("komu"))
+            report.save(update_fields=["readers", "updated_at"])
+            readers.set_detailed(report, post.get("podrobna") == "1")
     record(request, AuditLog.Action.UPDATE, report, subject_code=report.subject.code)
-    return list(dict.fromkeys(problems + _conclusion_numbers(report)))
-
-
-def _conclusion_numbers(report) -> list[str]:
-    """Čísla v upraveném závěru pro sport, která nemají oporu ve výsledcích."""
-    from .sport_profile import parts_text
-
-    if not report.conclusion or report.is_genetic:
-        return []
-    return narrative.verify_numbers(parts_text(report.conclusion), *narrative.report_facts(report))
-
-
-def _conclusion(post) -> dict | None:
-    """Závěr pro sport (podrobná zpráva): None = nebyl ve formuláři, {} = znovu z dat."""
-    from .sport_profile import PARTS
-
-    if "zaver" not in post:
-        return None
-    if post.get("zaver_znovu"):
-        return {}
-    return {key: post.get(f"zaver_{key}", "") for key, _ in PARTS}
+    if not report.is_genetic:
+        problems += edits.unsupported(report, edits.edited_texts(report))
+    return list(dict.fromkeys(problems))
 
 
 def questions(report, numbers) -> list[str]:
@@ -261,17 +243,19 @@ def page(request, report, *, ask=(), status: int = 200):
         may_open=services.may_open(report, request.user),
         releasers=[] if may_release else _releasers(request.user),
         reader_options=[] if report.is_genetic else readers.options(report),
-        preview_reader=chosen[0] if chosen else report.audience,
+        preview_reader="" if report.is_genetic else chosen[0] if chosen else report.audience,
         offers=[] if report.is_genetic else advice.offers(report, context),
         missing=waiting.missing_in(report.session) if report.session_id else [],
         other_drafts=[] if report.is_genetic else readers.other_drafts(report),
-        detailed=readers.is_detailed(report), llm_enabled=llm.is_enabled(),
+        detailed=readers.is_detailed(report),
         may_show_name=request.user.sees_identity and report.jmeno != report.subject.code,
-        summary_state=services.summary_state(report), forbidden=services.forbidden_in(report),
         genetic_link=any(c.get("genetika") for c in context.get("connections") or []),
-        model_choices=_models(), conclusion_form=_conclusion_form(context),
-        history=report.model_trials.order_by("-created_at")[:6],
-        may_measure=access.can(request.user, "measure"))
+        model_choices=_models(), history=edit_api.history(report),
+        may_measure=access.can(request.user, "measure"),
+        preview_url=reverse("report_preview", args=[report.pk]),
+        card_url=reverse("subject_edit" if access.can(request.user, "subjects_edit")
+                         else "subject_detail", args=[report.subject_id]),
+        **edit_api.page_context(request, report, context))
     if report.is_genetic:
         context.update(genetic_url=reverse("genetics_subject", args=[report.subject_id]),
                        brief=_brief(report))
@@ -290,16 +274,6 @@ def _models() -> list:
     return ai_models.choices() if llm.is_enabled() else []
 
 
-def _conclusion_form(context) -> list:
-    """Závěr pro sport k úpravě – jen když ho podrobná zpráva (pro lékaře) bude mít."""
-    from .sport_profile import PARTS
-
-    profile = context.get("sport_profile")
-    if not profile:
-        return []
-    return [(key, label, "\n".join(profile["parts"].get(key) or [])) for key, label in PARTS]
-
-
 def _releasers(user) -> list[str]:
     """Kdo na pracovišti smí vydávat – ať ten, kdo nesmí, ví, za kým jít."""
     from apps.core.models import Role, User
@@ -311,7 +285,7 @@ def _releasers(user) -> list[str]:
 
 
 def edit(request, report):
-    """GET = stránka, POST = Uložit (vydání má vlastní adresu kvůli oprávnění)."""
+    """GET = stránka, POST = odejít od ní (vydání má vlastní adresu kvůli oprávnění)."""
     if request.method != "POST":
         if not access.can(request.user, "reports_draft"):     # jen čte (výzkumník)
             return page(request, report)
@@ -322,14 +296,17 @@ def edit(request, report):
                                    "novou krátkou podobu. Dřívější text najdete dole ve Víc "
                                    "možností.")
         return page(request, report)
-    numbers = save_form(request, report)
-    messages.success(request, "Uloženo.")
-    if numbers:
-        messages.warning(request, "V textu jsou čísla, která ve výsledcích nejsou: "
-                         + ", ".join(numbers) + ". Pokud jsou správně, můžete je nechat.")
+    # stránka se ukládá sama; formulář se uloží i tady (bez skriptu je tohle jediné uložení)
+    save_form(request, report)
     filters = filters_from(request.POST)
     if request.POST.get("dalsi") == "1":
         return _go_next(request, report, filters, waiting.key_of(report))
+    if request.POST.get("akce") == "pozdeji":
+        messages.success(request, "Zpráva je uložená a čeká v seznamu.")
+        if report.is_genetic:
+            return redirect("genetics_subject", pk=report.subject_id)
+        return redirect(reverse("report_list") + query(filters))
+    messages.success(request, "Uloženo.")
     return redirect(reverse("report_detail", args=[report.pk]) + query(filters))
 
 

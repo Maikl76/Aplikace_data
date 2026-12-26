@@ -2,5 +2,5 @@
 {% load bloky %}
 <div class="kr-hlavni" data-hlavni>
   <h2>To hlavní</h2>
-  <div data-text-hlavni="radky">{% for r in report.summary|radky %}<p>{{ r }}</p>{% endfor %}</div>
+  <div data-text-hlavni="radky" data-u="hlavni" data-klic="text"{% if report.own_summary %} data-upraveno data-jen="{{ report.audience }}"{% endif %}>{% for r in report.summary|radky %}<p>{{ r }}</p>{% endfor %}</div>
 </div>

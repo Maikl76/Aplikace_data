@@ -203,14 +203,16 @@ def what_to_do(report, context, volby) -> dict | None:
         why = i.get("why") or ""
         reasons.add(why)
         items.append({"text": i["text"], "why": "" if why and why in said else why,
-                      "key": i.get("key", ""), "adjusted": i.get("adjusted", False)})
-    items += [{"text": line, "why": "", "key": "", "adjusted": False}
-              for line in advice.own_lines(report.custom_note)]
+                      "druh": i.get("druh", "doporuceni"), "klic": i.get("key", ""),
+                      "adjusted": i.get("adjusted", False)})
+    items += [{"text": i["text"], "why": "", "druh": i["druh"], "klic": i["key"],
+               "adjusted": i["adjusted"]} for i in advice.own_items(report)]
     notes = [{"text": f.text, "key": getattr(f, "adjust_key", ""),
               "adjusted": getattr(f, "adjusted", False)}
              for f in context.get("findings") or []
              if f.text not in said and f.text not in reasons]
-    held = [{"text": f.text, "why": f.suppressed_reason} for f in context.get("suppressed") or []]
+    held = [{"text": f.text, "why": f.suppressed_reason, "key": getattr(f, "adjust_key", "")}
+            for f in context.get("suppressed") or []]
     if not (items or notes or held):
         return None
     return {"items": items, "notes": notes, "held": held}
@@ -219,6 +221,15 @@ def what_to_do(report, context, volby) -> dict | None:
 def short_rows(block) -> list[dict]:
     """Řádky testu do krátké zprávy: klíčové ukazatele; test, který žádný nemá, celý."""
     return [r for r in block["rows"] if r["is_primary"]] or list(block["rows"])
+
+
+class _Reworded(str):
+    """Popis ukazatele, který si pamatuje, že ho u zprávy někdo přepsal."""
+
+    def __new__(cls, text, adjusted=False):
+        obj = super().__new__(cls, text)
+        obj.adjusted = adjusted
+        return obj
 
 
 SIDES = {"L": "levá", "R": "pravá"}
@@ -273,14 +284,17 @@ def _card(context, rows, texts: dict) -> dict:
         "name": metric.name + (f", {label}" if label else ""), "unit": unit, "values": values,
         "sides": (" · ".join(f"{SIDES[r['qualifiers']['side']]} {r['value_txt']}" for r in sided)
                   + (f" {unit}" if unit else "")) if main is not None and sided else "",
-        "code": metric.code, "text": texts.get(metric.code, ""), "comparisons": sentences.comparisons(lead),
+        "code": metric.code, "label": label, "text": str(texts.get(metric.code, "")),
+        "text_adjusted": getattr(texts.get(metric.code), "adjusted", False),
+        "comparisons": sentences.comparisons(lead),
         "own": lead.get("own") is not None, "changes": changes,
         "spark": sparkline(course), "spark_print": svg.spark_svg(course)}
 
 
 def key_results(report, context, volby) -> dict | None:
     """Klíčové výsledky jako karty (po produktech, když jich den má víc); zbytek v tabulkách."""
-    texts = {getattr(t, "key", ""): t[1] for t in context.get("metric_texts") or []}
+    texts = {getattr(t, "key", ""): _Reworded(t[1], getattr(t, "adjusted", False))
+             for t in context.get("metric_texts") or []}
     limit, chapters, count, told = volby.get("nejvys", 12), [], 0, set()
     if context.get("period"):
         cards = _period_cards(context, texts)[:limit]
@@ -295,7 +309,8 @@ def key_results(report, context, volby) -> dict | None:
                 break
             code = rows[0]["metric"].code
             card = _card(context, rows, {} if code in told else texts)
-            card["run"] = block["run"].pk     # režim úprav: odkaz Opravit hodnotu
+            card["run"] = block["run"].pk     # opravit číslo jde kliknutím ve zprávě
+            card["anchor"] = f"{block['protocol'].code}|{code}|{card['label']}"
             told.add(code)                    # co ukazatel znamená, stačí říct jednou
             chapter = block.get("kapitola", "")
             if not chapters or chapters[-1]["kapitola"] != chapter:
@@ -331,14 +346,18 @@ def _period_cards(context, texts: dict) -> list[dict]:
                     "unit": _unit(row["metric"]).strip(),
                     "values": [{"side": "", "text": row["last_txt"]}],
                     "sides": f"naposledy {day(row['last_day'])}",
-                    "text": texts.get(row["metric"].code, ""), "comparisons": [], "own": False,
+                    "text": str(texts.get(row["metric"].code, "")),
+                    "text_adjusted": getattr(texts.get(row["metric"].code), "adjusted", False),
+                    "anchor": f"{row['metric'].code}|{row.get('label') or ''}",
+                    "comparisons": [], "own": False,
                     "changes": changes, "spark": "", "spark_print": "", "run": None})
     return out
 
 
 def key_table(report, context, volby) -> dict | None:
     """Klíčové ukazatele v jedné tabulce i se stranami – pro trenéra."""
-    rows = [{**r, "name": _name(r), "unit": _unit(r["metric"]).strip()}
+    rows = [{**r, "name": _name(r), "unit": _unit(r["metric"]).strip(), "run_pk": block["run"].pk,
+             "anchor": f"{block['protocol'].code}|{r['metric'].code}|{r.get('label') or ''}"}
             for block in context.get("results") or [] for r in short_rows(block)]
     return {"rows": rows} if rows else None
 
@@ -665,10 +684,10 @@ def quality(report, context, volby) -> dict | None:
     for block in blocks:
         rows = [r for r in block["rows"] if r["is_primary"] or r["cv_warn"]]
         tests.append({
-            "protocol": block["protocol"], "trials": block["trials"],
+            "protocol": block["protocol"], "trials": block["trials"], "run": block["run"].pk,
             "invalid": block["invalid"], "conditions": block["conditions"],
             "time": block["time"],
-            "rows": [{"name": _name(r), "n": r["n"], "cv_txt": r["cv_txt"], "warn": r["cv_warn"],
+            "rows": [{"name": _name(r), "code": r["metric"].code, "n": r["n"], "cv_txt": r["cv_txt"], "warn": r["cv_warn"],
                       "limit": r["metric"].trial_cv_limit} for r in rows],
         })
     unstable = sum(1 for t in tests for r in t["rows"] if r["warn"])
@@ -730,7 +749,7 @@ def test_descriptions(report, context, volby) -> dict | None:
         if protocol.pk in seen or not protocol.athlete_text:
             continue
         seen.add(protocol.pk)
-        text, adjusted = adjust.apply_text(getattr(report, "adjustments", None), adjust.POPIS,
+        text, adjusted = adjust.apply_text(report.edits, adjust.POPIS,
                                            protocol.code, protocol.athlete_text)
         items.append({"name": protocol.name, "text": text, "key": protocol.code,
                       "adjusted": adjusted})

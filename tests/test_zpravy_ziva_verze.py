@@ -150,7 +150,7 @@ def test_nahled_zive_verze_v_aplikaci(org, settings):
     assert "lista-obrazovka" not in client.get(reverse("report_preview", args=[report.pk])).content.decode()
     # lékař účet nemá – jeho náhled je tisková podoba, ne živá verze
     script = (settings.BASE_DIR / "static/js/zprava.js").read_text(encoding="utf-8")
-    assert 'kdoTed === "lekar" ? "" : "&zive=1"' in script
+    assert '(kdo === "lekar" || nahled.dataset.zive === "0" ? "" : "&zive=1")' in script
 
 
 def test_vydana_zprava_bez_zive_verze_se_v_aplikaci_neprepocita(org):

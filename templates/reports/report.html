@@ -7,7 +7,7 @@
 </head>
 <body>
 
-{% for b in blocks %}{% include b.sablona %}
+{% for b in blocks %}<!--cast {{ b.id }} {{ b.blok }}-->{% include b.sablona %}<!--/cast-->
 {% endfor %}
 
 </body>

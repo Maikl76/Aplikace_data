@@ -20,7 +20,7 @@ from django.db import transaction
 
 from apps.subjects.models import Consent, Sharing
 
-from . import blocks
+from . import adjust, blocks
 from .models import Audience, Report
 
 ORDER = (Audience.ATHLETE, Audience.COACH, Audience.CLINICIAN)
@@ -141,11 +141,20 @@ def variant(report, audience: str) -> Report:
                  title=title(report, audience), report_number=report.report_number,
                  created_at=report.created_at)
     out.composition, out.composition_source = composition(report, audience)
+    # To hlavní, které někdo přepsal jen pro tohoto čtenáře
+    if own := adjust.table(out.edits, adjust.HLAVNI).get("text"):
+        out.summary, out.own_summary = own["text"], True
     return out
 
 
+def own_texts(report) -> list[str]:
+    """Čtenáři, kteří mají To hlavní napsané jinak než ostatní."""
+    keys = adjust.table(report.adjustments, adjust.HLAVNI)
+    return [a.value for a in ORDER if a.value != report.audience and f"text@{a.value}" in keys]
+
+
 def is_detailed(report) -> bool:
-    return report.composition_source == DETAILED
+    return report.composition_source.startswith(DETAILED)      # i s upravenými částmi
 
 
 def set_detailed(report, on: bool, *, save: bool = True) -> bool:
@@ -216,9 +225,13 @@ def problems(report, wanted: list[str]) -> list[str]:
 
 
 def genetics_in_text(report) -> list[str]:
-    """Slova o genetice ve společném textu – trenér je číst nesmí."""
-    text = "\n".join([report.summary, report.custom_note,
-                      *(a["text"] for a in report.advice or [])])
+    """Slova o genetice v tom, co by četl trenér – ve společném textu i v úpravách zprávy."""
+    from . import edits
+
+    own = adjust.table(report.adjustments, adjust.HLAVNI).get(f"text@{Audience.COACH}")
+    text = "\n".join([own["text"] if own else report.summary, report.custom_note,
+                      *(a["text"] for a in report.advice or []),
+                      *edits.written_texts(report, Audience.COACH)])
     found = []
     for match in GENETICS.finditer(text):
         end = re.compile(r"\w*").match(text, match.end()).end()
@@ -235,6 +248,15 @@ def _become(report, audience: str) -> None:
     others.pop(audience, None)
     others[report.audience] = {"skladba": report.composition,
                                "podle": report.composition_source}
+    # má-li nový hlavní čtenář To hlavní po svém, je to teď text zprávy; ostatním zůstane jejich
+    texts = dict(adjust.table(report.adjustments, adjust.HLAVNI))
+    if own := texts.pop(f"text@{audience}", None):
+        common = {**own, "text": report.summary}
+        for other in Audience.values:
+            if other != audience:
+                texts.setdefault(f"text@{other}", {**common, "jen": other})
+        report.summary = own["text"]
+        report.adjustments = {**report.adjustments, adjust.HLAVNI: texts}
     report.audience, report.title = audience, title(report, audience)
     report.composition, report.composition_source = new, source
     report.reader_compositions = others

@@ -1,0 +1,3 @@
+{# Dřívější znění textu zprávy: co napsal model a co se přepsalo. #}
+{% if history %}<details data-historie><summary class="cursor-pointer link">Dřívější znění textu ({{ history|length }})</summary>
+  {% for t in history %}<p class="text-xs text-muted mt-2">{{ t.model }} · {{ t.created_at|date:"j. n. Y H:i" }}</p><p class="text-2 whitespace-pre-line">{{ t.text }}</p>{% endfor %}</details>{% endif %}

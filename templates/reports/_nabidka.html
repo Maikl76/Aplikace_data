@@ -1,0 +1,5 @@
+{# Nabídka doporučení k zaškrtnutí (Co má dělat?). Po každém uložení ji pošle server znovu. #}
+<p class="text-sm text-2 mt-1">{% if offers %}Zaškrtněte jedno i víc, nebo napište vlastní.{% else %}Z výsledků zatím žádné doporučení nevyplývá. Napište vlastní.{% endif %}</p>
+{% for o in offers %}
+<label class="vyber" data-rada><input type="checkbox" name="rada" value="{{ o.klic }}"{% if o.on %} checked{% endif %} data-text="{{ o.text }}"><span>{{ o.text }} <span class="block text-xs text-muted">{{ o.popis }}{% if o.proc %}: {{ o.proc }}{% endif %}</span></span></label>
+{% endfor %}

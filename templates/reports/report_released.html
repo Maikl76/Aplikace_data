@@ -58,7 +58,7 @@
     {% if adjustments or hidden_parts %}
     <h3 class="card-title mt-4">Co diagnostik upravil</h3>
     <ul class="mt-1 space-y-1" data-upravy>
-      {% for a in adjustments %}<li>{{ a.druh_nazev }} „{{ a.nazev }}“: {{ a.akce_nazev }}{% if a.text %} na „{{ a.text }}“{% endif %}. Důvod: {{ a.duvod|default:"neuveden" }} <span class="text-muted">({{ a.kdo }})</span>{% if not a.uplatneno %} <span class="text-muted">Neuplatnilo se: {{ a.proc }}</span>{% endif %}</li>{% endfor %}
+      {% for a in adjustments %}<li>{{ a.druh_nazev }} „{{ a.nazev }}“: {{ a.akce_nazev }}{% if a.text %} na „{{ a.text }}“{% endif %}{% if a.duvod %}. Důvod: {{ a.duvod }}{% endif %} <span class="text-muted">({{ a.kdo }})</span>{% if not a.uplatneno %} <span class="text-muted">Neuplatnilo se: {{ a.proc }}</span>{% endif %}</li>{% endfor %}
       {% for h in hidden_parts %}<li>Skrytá část {{ h.nazev }}{% if h.duvod %}. Důvod: {{ h.duvod }}{% endif %}</li>{% endfor %}
     </ul>{% endif %}
     {% if can_manage_ai and report.written_by_model and report.status != "withdrawn" %}

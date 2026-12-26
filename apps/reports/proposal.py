@@ -5,7 +5,7 @@ Model dostane fakta o klientovi (všechna – jako by ve zprávě byly všechny
 bloky), knihovnu bloků s volbami, změřené ukazatele a dosavadní skladbu ze
 šablony. Navrhne bloky v pořadí, jejich volby, u každého bloku jednou větou
 proč a u bloků s grafem jednu větu pod graf. Návrh skladbu nemění – změní ji,
-až když ho metodik ve skladateli přijme (a pak ji může dál upravovat jako
+až když ho někdo na stránce zprávy použije (a pak ji může dál upravovat jako
 každou skladbu).
 
 Kontroly v kódu – model nic nerozhoduje sám:
@@ -13,7 +13,7 @@ Kontroly v kódu – model nic nerozhoduje sám:
 - jen bloky z knihovny a jen jejich volby s povolenými hodnotami
   (``Option.clean``); vlastní texty metodika model nepíše a návrh je ponechá;
 - povinné části zůstanou zapnuté – skrýt nálezy nebo doporučení smí jen
-  metodik s důvodem; volitelný blok bez obsahu v této zprávě se do návrhu
+  člověk na stránce zprávy; volitelný blok bez obsahu v této zprávě se do návrhu
   nedostane;
 - ukazatele vlastního grafu jen ze změřených ukazatelů klienta;
 - věta pod grafem (a nadpis vlastního grafu) jen s čísly z faktů a z dat
@@ -126,18 +126,6 @@ def _stalled(data: dict) -> bool:
     # až tři dotazy (oprava JSON, oprava čísel) a rezerva
     limit = 3 * timeout_for(data.get("model")) + 120
     return (timezone.now() - started).total_seconds() > limit
-
-
-def elapsed(report) -> str:
-    from datetime import datetime
-
-    data = report.composition_proposal or {}
-    try:
-        seconds = int((timezone.now() - datetime.fromisoformat(data.get("zacatek") or ""))
-                      .total_seconds())
-    except ValueError:
-        return ""
-    return f"{seconds // 60} min {seconds % 60:02d} s"
 
 
 # --- spuštění na pozadí -------------------------------------------------------------
@@ -271,7 +259,7 @@ def _facts(report):
         [blocks.item(b.key) for b in blocks.available(blocks.report_kind(report))
          if not b.multiple], blocks.report_kind(report))
     return findings, facts_module.build(report.session, findings, citations,
-                                        composition=everything, adjustments=report.adjustments)
+                                        composition=everything, adjustments=report.common_edits)
 
 
 def _payload(report, context, facts) -> dict:
@@ -430,8 +418,8 @@ def validate(data: dict, report, context, findings, facts) -> dict:
         if block is None or key in {o["blok"] for o in omitted}:
             continue
         if block.mandatory:
-            notes.append(f"{block.label}: povinná část – zůstává (skrýt ji smí jen metodik "
-                         f"s důvodem).")
+            notes.append(f"{block.label}: povinná část – zůstává (skrýt ji smí jen člověk "
+                         f"na stránce zprávy).")
             continue
         if key not in present:
             omitted.append({"blok": key, "nazev": block.label,
@@ -575,11 +563,11 @@ def discard(report, *, user) -> None:
     report.save(update_fields=["composition_proposal"])
 
 
-# --- podoba pro skladatele ----------------------------------------------------------
+# --- podoba pro stránku zprávy ------------------------------------------------------
 
 def for_page(report, context=None) -> dict | None:
     """
-    Návrh pro skladatele: bloky v pořadí s důvodem, větou pod grafem a změnou proti
+    Návrh pro stránku zprávy: bloky v pořadí s důvodem, větou pod grafem a změnou proti
     skladbě. Odebrané bloky jen ty, které by ve zprávě opravdu byly (mají obsah).
     """
     data = state(report)

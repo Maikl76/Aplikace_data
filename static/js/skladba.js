@@ -1,13 +1,11 @@
-// Skladba zprávy: posun bloků šipkami (pořadí na stránce = pořadí ve zprávě),
-// důvod skrytí jen u vypnuté povinné části a upozornění na neuložené změny.
+// Jak zpráva vypadá: posun částí šipkami (pořadí na stránce = pořadí ve zprávě)
+// a upozornění na neuložené změny.
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.querySelector("[data-skladba]");
   if (!form) return;
 
   const sync = (row) => {
     const box = row.querySelector('input[type="checkbox"][name$="-zap"]');
-    const reason = row.querySelector("[data-duvod]");
-    if (box && reason) reason.hidden = box.checked;
     if (box) row.classList.toggle("skladba-vypnuto", !box.checked);
   };
 

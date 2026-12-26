@@ -10,7 +10,7 @@ pro produkt, pro sport nebo zaměření (či obecně) a pro čtenáře.
   obecná → výchozí skladba); metodik pak skladbu u zprávy upraví. Změna šablony už
   vzniklé ani vydané zprávy nemění.
 - Šablona nálezy ani doporučení z pravidel skrýt nesmí – skrýt je jde jen
-  u konkrétní zprávy s důvodem.
+  u konkrétní zprávy.
 """
 
 from django.contrib import messages
@@ -145,9 +145,8 @@ def _composer_rows(composition):
         block = blocks.BLOCKS[entry["blok"]]
         rows.append({**entry, "typ": block,
                      "options": [(o, entry["volby"].get(o.key, o.default)) for o in block.options],
-                     # v šabloně se povinné části neskrývají – jen u zprávy s důvodem
-                     "needs_reason": False, "locked": bool(block.mandatory),
-                     "has_content": True, "missing": False, "metric_choices": ()})
+                     # v podobě pro všechny zprávy se povinné části neskrývají, jen u jedné
+                     "locked": bool(block.mandatory), "metric_choices": ()})
     return rows
 
 

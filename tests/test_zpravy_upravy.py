@@ -1,13 +1,12 @@
 """
 Úpravy zprávy diagnostikem (rozhodnutí 12/2026):
 
-- chybné číslo se opravuje u zdroje – odkaz „opravit hodnotu“ ze zprávy, důvod
-  opravy, v auditu původně → nově; koncept si nálezy přepočte, souhrn se označí
-  „ze starších dat“,
-- nález a doporučení z pravidla jde jen v této zprávě skrýt nebo přeformulovat
-  (s důvodem); nové znění platí, dokud se nezmění původní; čísla se kontrolují,
+- chybné číslo se opravuje u zdroje, s důvodem a v auditu původně → nově; koncept si
+  nálezy přepočte, souhrn se označí „ze starších dat“,
+- nález a doporučení z pravidla jde jen v této zprávě skrýt nebo přeformulovat; nové
+  znění platí, dokud se nezmění původní; čísla se kontrolují,
 - popis ukazatele a testu: vlastní znění jen tady (pro všechny v Popisech),
-- ukazatel jde v této zprávě nezobrazit (s důvodem); data zůstávají,
+- ukazatel jde v této zprávě nezobrazit; data zůstávají,
 - ve zprávě jen poznámka v patičce; seznam úprav na stránce zprávy, v auditu
   a v příloze; vydání úpravy zmrazí, nová verze je převezme.
 """
@@ -16,7 +15,6 @@ import json
 from datetime import date
 
 import pytest
-from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
 
@@ -26,7 +24,7 @@ from apps.reports import adjust, narrative, period, services
 from apps.reports.models import Audience, Report
 from tests.test_report_content import lab, mereni  # noqa: F401
 from tests.test_zpravy_skladba import _draft
-from tests.zpravy import podrobna
+from tests.zpravy import Stranka, podrobna
 
 NALEZ_TEXT = "Výška výskoku 30,5 cm je pod 35,0 cm."
 DOPORUCENI_TEXT = "Zařadit plyometrický trénink."
@@ -112,14 +110,16 @@ def test_oprava_hodnoty_ze_zpravy_prepocita_nalezy_a_oznaci_souhrn(lab):  # noqa
     run = report.session.protocol_runs.get()
     client = _client(lab["user"])
     url = reverse("run_entry", args=[run.pk])
-    page = client.get(f"{url}?oprava={report.pk}&ukazatel=cmj_height")
-    assert f"Oprava hodnoty ve zprávě {report.report_number}" in page.content.decode()
+    page = client.get(f"{url}?oprava={report.pk}&ukazatel=cmj_height").content.decode()
+    assert f"Oprava hodnoty ve zprávě {report.report_number}" in page
+    # zpět do zprávy jde i beze změny, tlačítko je pořád vidět dole
+    detail = reverse("report_detail", args=[report.pk])
+    assert f'href="{detail}" data-zpet-do-zpravy>Zpět beze změny' in page
 
     response = client.post(url, {_field(lab, 1): "40,0", _field(lab, 2): "41,0",
                                  "oprava": report.pk, "duvod_opravy": "Překlep při opisu.",
                                  "zpet_na_zpravu": "1"})
-    assert response.status_code == 302
-    assert response["Location"] == reverse("report_compose", args=[report.pk])
+    assert response.status_code == 302 and response["Location"] == detail
     # koncept čte nálezy živě – po přepočtu nízký výskok není
     assert services.report_context(report)["findings"] == []
     assert services.summary_state(Report.objects.get(pk=report.pk)) == services.SUMMARY_DATA
@@ -245,77 +245,49 @@ def test_vydani_zmrazi_upravy_priloha_a_nova_verze_je_prevezme(lab):  # noqa: F8
 
 
 def test_rezim_uprav_jen_v_nahledu_konceptu(lab):  # noqa: F811
-    report = _draft(lab)
+    report = podrobna(_draft(lab))
     client = _client(lab["user"])
     preview = reverse("report_preview", args=[report.pk])
-    # krátká zpráva: upravit jde doporučení, popis i hodnota, skrýt ukazatel
-    short = client.get(preview + "?upravy=1").content.decode()
-    assert "druh=doporuceni" in short and "druh=ukazatel" in short and "opravit hodnotu" in short
-    podrobna(report)
-    edit = client.get(preview + "?upravy=1").content.decode()
-    assert 'class="uprava"' in edit and "druh=nalez" in edit and "opravit hodnotu" in edit
-    assert reverse("run_entry", args=[report.session.protocol_runs.get().pk]) in edit
-    assert 'class="uprava"' not in client.get(preview).content.decode()
-    assert 'class="uprava"' not in services.render_html(report)
-    # kód pravidla u nálezu vidí jen laboratoř při úpravách – čtenář zprávy závažnost slovy
-    import re
-
-    assert re.search(r"závažnost, pravidlo \w+ v\d+\)", edit)
+    for podoba in ("?upravy=1", "?upravy=1&zive=1"):
+        edit = client.get(preview + podoba).content.decode()
+        assert 'data-u="nalez"' in edit and 'data-u="cislo"' in edit and "u-pridat" in edit
+        assert "zprava-uprava.css" in edit
+    for podoba in ("", "?zive=1", "?okno=1"):
+        plain = client.get(preview + podoba).content.decode()
+        assert "data-u=" not in plain and "u-pridat" not in plain
+        assert "zprava-uprava.css" not in plain
+    # čtenář vidí závažnost nálezu slovy, kód pravidla mezi čísla do textu nepatří
     plain = services.render_html(report)
-    assert "závažnost)" in plain and not re.search(r", pravidlo \w+ v\d+\)", plain)
-    compose = client.get(reverse("report_compose", args=[report.pk])).content.decode()
-    assert "?upravy=1" in compose
+    assert "závažnost)" in plain and "pravidlo nizky_skok" not in plain
     services.release(report, user=lab["user"])
-    assert 'class="uprava"' not in client.get(preview + "?upravy=1").content.decode()
+    assert "data-u=" not in client.get(preview + "?upravy=1").content.decode()
 
 
 def test_stranka_upravy_chce_duvod_zapise_audit_a_jde_vratit(lab):  # noqa: F811
+    """Skrytý nález: důvod se nepíše, kdo, kdy a co zapíše aplikace; vrátit jde ze seznamu."""
     report = _draft(lab)
-    client = _client(lab["user"])
-    url = reverse("report_adjust", args=[report.pk])
+    page = Stranka(_client(lab["user"]), report, "lekar")        # krátká zpráva ho má v textu
+    stav = page.skryj(NALEZ_TEXT, druh="nalez")
     key = _key(report)
-    page = client.get(url, {"druh": "nalez", "klic": key}).content.decode()
-    assert NALEZ_TEXT in page and "Opravit hodnotu" in page
-
-    client.post(url, {"druh": "nalez", "klic": key, "akce": "ulozit", "co": "skryt",
-                      "duvod": ""})
-    assert Report.objects.get(pk=report.pk).adjustments == {}
-    response = client.post(url, {"druh": "nalez", "klic": key, "akce": "ulozit", "co": "skryt",
-                                 "duvod": "Nález známý z vyšetření."})
-    assert response.status_code == 302
-    report.refresh_from_db()
-    assert report.adjustments[adjust.NALEZ][key]["duvod"] == "Nález známý z vyšetření."
+    item = report.adjustments[adjust.NALEZ][key]
+    assert item["akce"] == adjust.SKRYT and item["kdo"] and item["kdy"]
     log = AuditLog.objects.filter(object_type="Report", detail__uprava="Nález z pravidla").get()
-    assert log.detail["akce"] == "skryto" and log.detail["puvodni"] == NALEZ_TEXT
-    # přehled úprav je u částí zprávy – skrytý nález v náhledu není, vrátit ho jde odtud
-    parts = reverse("report_compose", args=[report.pk])
-    page = client.get(parts).content.decode()
-    assert "Co je v téhle zprávě upravené (1)" in page and "Nález známý z vyšetření." in page
-    link = page.split('id="upravy-zpravy"')[1].split('href="')[1].split('"')[0]
-    assert "Vrátit původní znění" in client.get(link.replace("&amp;", "&")).content.decode()
+    assert log.detail["akce"] == "nezobrazuje se" and log.detail["puvodni"] == NALEZ_TEXT
+    assert log.user == lab["user"]
+    assert "Co je ve zprávě upravené (1)" in stav["zmeny"]
+    detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "Co je ve zprávě upravené (1)" in detail and f'data-klic="{key}"' in detail
 
-    response = client.post(url, {"druh": "nalez", "klic": key, "akce": "vratit"})
-    assert response["Location"] == parts
-    assert Report.objects.get(pk=report.pk).adjustments == {}
+    stav = page.uprav("vratit", druh="nalez", klic=key)
+    assert report.adjustments == {} and stav["zmeny"].count("<li>") == 0
     assert AuditLog.objects.filter(detail__uprava_vracena="Nález z pravidla").exists()
 
 
 def test_cislo_v_novem_zneni_se_ohlasi(lab):  # noqa: F811
-    report = _draft(lab)
-    client = _client(lab["user"])
-    url = reverse("report_adjust", args=[report.pk])
-    key = _key(report)
-    response = client.post(url, {"druh": "nalez", "klic": key, "akce": "ulozit",
-                                 "co": "prepsat", "text": "Výskok 27 cm je nízký.",
-                                 "duvod": "Kratší znění."})
-    texts = [str(m) for m in get_messages(response.wsgi_request)]
-    assert any("27" in t and "nejsou ve výsledcích" in t for t in texts)
-    response = _client(lab["user"]).post(url, {"druh": "nalez", "klic": key, "akce": "ulozit",
-                                               "co": "prepsat",
-                                               "text": "Výskok 30,5 cm je pod 35,0 cm.",
-                                               "duvod": "Kratší znění."})
-    assert not any("nejsou ve výsledcích" in str(m)
-                   for m in get_messages(response.wsgi_request))
+    page = Stranka(_client(lab["user"]), _draft(lab), "lekar")
+    stav = page.prepis(NALEZ_TEXT, "Výskok 27 cm je nízký.", druh="nalez")
+    assert "Číslo 27 ve výsledcích není" in stav["hlaska"]
+    assert "hlaska" not in page.prepis("Výskok 27 cm je nízký.", "Výskok 30,5 cm je pod 35,0 cm.")
 
 
 def test_souhrn_ze_starsich_dat_po_uprave(lab):  # noqa: F811
@@ -364,4 +336,3 @@ def test_nezmenena_hodnota_z_mrizky_se_neprepise_ani_nepocita_jako_oprava(lab): 
                                    trial__number=2).value == 31.04
     log = AuditLog.objects.filter(object_type="ProtocolRun", object_id=str(run.pk)).latest("pk")
     assert "zmeny" not in log.detail and log.detail["hodnot"] == 2
-

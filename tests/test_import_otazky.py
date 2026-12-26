@@ -23,6 +23,7 @@ from apps.reports.models import Audience, Report
 from apps.subjects.models import Sport, Subject, SubjectExternalId
 from apps.subjects.services import create_subject
 from tests.test_vald import cmj, forcedecks, humantrak
+from tests.zpravy import Stranka
 
 Q = Measurement.Quality
 
@@ -531,7 +532,13 @@ def test_zprava_pripravena_diky_souboru_po_vraceni_zmizi(lab):
     Report.objects.update(custom_note="Pozor na koleno.")
     page = lab["client"].post(reverse("import_undo", args=[batch.pk])).content.decode()
     assert f"Rozepsaná zpráva {report.report_number} se smaže i s textem" in page
+    # stejně tak, když v ní někdo jen skryl část
     Report.objects.update(custom_note="")
+    stranka = Stranka(lab["client"], report)
+    stranka.uprav("cast-skryt", klic=stranka.cast("Co jsme naměřili"))
+    page = lab["client"].post(reverse("import_undo", args=[batch.pk])).content.decode()
+    assert f"Rozepsaná zpráva {report.report_number} se smaže" in page
+    stranka.uprav("zpet")
     lab["client"].post(reverse("import_undo", args=[batch.pk]))
     session.refresh_from_db()
     assert not Report.objects.exists() and not session.draft_deleted
