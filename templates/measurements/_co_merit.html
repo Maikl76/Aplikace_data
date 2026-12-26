@@ -1,0 +1,36 @@
+{% load ui %}
+{% comment %}Co budete měřit? – společná nabídka Individuálního a Týmového testování: produkty, balíčky pro
+sport a jednotlivé testy, zaškrtnout jde cokoliv dohromady (apps/measurements/selection.py,
+static/js/co_merit.js). Vstup: offer = nabídka se zaškrtnutím, pole = jméno pole s testy.{% endcomment %}
+<fieldset data-co-merit id="testy-dne">
+  <legend class="card-title">Co budete měřit?</legend>
+  <p class="text-sm text-2 mt-1">Zaškrtněte cokoliv z nabídky, jde to i dohromady.{% if offer.why %} <span data-proc-predvybrano>{{ offer.why }}</span>{% endif %}</p>
+  <input type="hidden" name="vybrano" value="1"><input type="hidden" name="upraveno" value="{% if offer.edited %}1{% endif %}" data-upraveno>
+
+  <h3 class="cm-skupina" id="cm-produkty">Produkty</h3>
+  <div class="cm-cipy" role="group" aria-labelledby="cm-produkty" data-cm-produkty>
+    {% for p in offer.products %}
+      <label class="vyber-cip{% if p.checked %} je-vybrany{% endif %}"{% if p.output %} title="Klient dostane: {{ p.output }}"{% endif %}><input type="checkbox" name="produkty" value="{{ p.code }}"{% if p.checked %} checked{% endif %} data-vyber="produkt" data-nazev="{{ p.name }}" data-testy="{{ p.tests|join:' ' }}"{% if p.parent %} data-rodic="{{ p.parent }}"{% endif %}{% if p.note %} data-poznamka="{{ p.note }}"{% endif %}><span>{{ p.name }} <small data-pocet="{{ p.count }}">{{ p.count }} {% if p.count == 1 %}test{% elif p.count <= 4 %}testy{% else %}testů{% endif %}</small>{% if p.parent %} <small>modul k produktu {{ p.parent_name }}</small>{% endif %}</span></label>
+    {% empty %}<p class="text-sm text-muted">Zatím tu žádný není. Zakládají se v <a class="link" href="{% url 'products' %}">Metodice testování → Produkty</a>.</p>{% endfor %}
+  </div>
+
+  <h3 class="cm-skupina" id="cm-balicky">Balíčky pro sport</h3>
+  <div class="cm-cipy" role="group" aria-labelledby="cm-balicky" data-cm-balicky>
+    {% for b in offer.packages %}{% include "measurements/_balicek_cip.html" %}{% empty %}
+      <p class="text-sm text-muted">{% if offer.packages_off %}Pracoviště má balíčky vypnuté. Zapne je {% if pristup.manage %}<a class="link" href="{% url 'workplace_org' %}#moduly">Nastavení → Pracoviště</a>{% else %}správce v Nastavení → Pracoviště{% endif %}.{% elif not offer.other_packages %}Zatím tu žádný není. Skládají se v <a class="link" href="{% url 'sport_list' %}">Metodice testování → Další nastavení → Sporty a balíčky</a>.{% endif %}</p>
+    {% endfor %}
+  </div>
+  {% if offer.other_packages %}<details class="mt-2 text-sm"><summary class="link cursor-pointer">Balíčky jiných sportů ({{ offer.other_packages|length }})</summary>
+    <div class="cm-cipy mt-2">{% for b in offer.other_packages %}{% include "measurements/_balicek_cip.html" %}{% endfor %}</div></details>{% endif %}
+  {% if offer.sport_without and not offer.packages_off %}<p class="text-xs text-muted mt-2" data-bez-balicku>{{ offer.sport_without }} zatím balíček nemá{% if moduly.sporty %}, <a class="link" href="{% url 'sport_list' %}">sestavit ho</a> můžete v Metodice testování{% endif %}.</p>{% endif %}
+
+  <h3 class="cm-skupina" id="cm-testy">Jednotlivé testy <small>zaškrtnuté jsou i ty z produktů a balíčků</small></h3>
+  {% if offer.tests|length > 12 %}<input type="search" class="input cm-hledat" placeholder="Najít test…" aria-label="Najít test" data-najit-test autocomplete="off">{% endif %}
+  <div class="cm-cipy{% if offer.tests|length > 30 %} cm-mnoho{% endif %}" role="group" aria-labelledby="cm-testy" data-testy-jednotlive>
+    {% for t in offer.tests %}
+      <label class="vyber-cip{% if t.checked %} je-vybrany{% endif %}"{% if t.meta %} title="{{ t.meta }}"{% endif %}><input type="checkbox" name="{{ pole }}" value="{{ t.pk }}"{% if t.checked %} checked{% endif %} data-vyber="test" data-nazev="{{ t.label }}" data-popis="{{ t.meta }}"{% if t.alone %} data-zvlast="1"{% endif %}><span>{{ t.label }}</span></label>
+    {% empty %}<p class="text-sm text-muted">V katalogu pracoviště zatím nejsou žádné aktivní testy. Založte je v <a class="link" href="{% url 'products' %}">Metodice testování</a>.</p>{% endfor %}
+    <p class="text-sm text-muted" data-nenalezeno hidden>Takový test tu není.</p>
+  </div>
+  <div class="text-xs text-muted mt-2" data-poznamky>{% for note in offer.notes %}<p>{{ note }}</p>{% endfor %}</div>
+</fieldset>

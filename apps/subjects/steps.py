@@ -50,7 +50,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
              (f"Poslední měření {last.date:%d.%m.%Y}. "
               + (plan.text() if plan and plan.status != "none" else
                  f"{len(planned)} naplánovaných dnů bez hodnot." if planned else
-                 "Bez plánu opakování – interval se nastavuje u baterie sportu.")
+                 "Bez plánu opakování – interval se nastavuje u balíčku pro sport.")
               if measured else
               f"Naplánováno na {planned[0].date:%d.%m.%Y}, hodnoty zatím chybí." if planned else
               "Zatím žádné měření. Testy se v novém dni předvyplní podle produktu nebo sportu."),

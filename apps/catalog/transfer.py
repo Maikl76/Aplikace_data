@@ -3,7 +3,7 @@ Přenos nastavení mezi instancemi (počítače v laboratoři, zkušební
 provoz na webu, server).
 
 Všechno, co se v aplikaci nastavuje – katalog testů a ukazatelů s MDC,
-normy, pravidla, články, genetika, dotazníky, baterie, sporty a týmy,
+normy, pravidla, články, genetika, dotazníky, balíčky, sporty a týmy,
 nabídka objednávek, nastavení pracoviště – žije v databázi, a databáze se
 mezi instancemi nepřenáší. Tady se převádí na jeden soubor (balíček)
 a zpět: v aplikaci Nastavení → Další nastavení → Přenos nastavení (stáhnout / nahrát
@@ -803,7 +803,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
                         "with_sides": col.get("with_sides", True),
                         "side": col.get("side", ""), "segment": col.get("segment", "")})
 
-    # Baterie: chybějící testy se doplní a pořadí srovná podle souboru;
+    # Balíčky pro sport: chybějící testy se doplní a pořadí srovná podle souboru;
     # testy, které v souboru nejsou, zůstanou (import nic nemaže).
     for item in data.get("baterie", []):
         sport = imp.sport(item["sport"])
@@ -811,12 +811,12 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
                   "note": item.get("note", "")}
         if "retest_weeks" in item:     # starší soubory interval nemají – nepřepsat ho prázdným
             values["retest_weeks"] = item["retest_weeks"]
-        battery = imp.upsert("baterie testů", TestBattery,
+        battery = imp.upsert("balíčky pro sport", TestBattery,
                              {"sport": sport, "category": item["category"]}, values)
         for order, ref in enumerate(item["protokoly"], start=1):
             protocol = Protocol.objects.filter(code=ref["kod"], version=ref["verze"]).first()
             if protocol is None:
-                raise ImportError_(f"Protokol „{ref['kod']}“ z baterie v souboru chybí.")
+                raise ImportError_(f"Protokol „{ref['kod']}“ z balíčku v souboru chybí.")
             BatteryItem.objects.update_or_create(battery=battery, protocol=protocol,
                                                  defaults={"order": order})
 
@@ -975,7 +975,7 @@ def describe(data: dict) -> dict:
 INVENTORY = [
     ("sporty", "sporty"), ("tymy", "týmy"), ("druhy_testu", "produkty"),
     ("metriky", "ukazatele"), ("protokoly", "testy"),
-    ("baterie", "baterie testů"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
+    ("baterie", "balíčky pro sport"), ("normy", "normy"), ("mdc_skupiny", "MDC a SWC skupin"),
     ("interni_reference", "pravidla interních referencí"), ("pravidla", "pravidla"),
     ("clanky", "články"), ("naroky_sportu", "nároky sportu"), ("poznatky", "poznatky z článků"),
     ("dotazniky", "dotazníky"), ("pristroje", "přístroje"),
@@ -990,7 +990,9 @@ FORMS = {
     "produkty": ("produkt", "produkty", "produktů"),
     "ukazatele": ("ukazatel", "ukazatele", "ukazatelů"),
     "testy": ("test", "testy", "testů"),
-    "baterie testů": ("baterie testů", "baterie testů", "baterií testů"),
+    "balíčky pro sport": ("balíček pro sport", "balíčky pro sport", "balíčků pro sport"),
+    # historie přenosů z doby, kdy se balíčkům říkalo baterie
+    "baterie testů": ("balíček pro sport", "balíčky pro sport", "balíčků pro sport"),
     "normy": ("norma", "normy", "norem"),
     "MDC a SWC skupin": ("hodnota MDC/SWC", "hodnoty MDC/SWC", "hodnot MDC/SWC"),
     "pravidla interních referencí": ("sada pravidel interních referencí",
@@ -1029,7 +1031,7 @@ def inventory() -> dict:
     models = [
         ("sporty", Sport), ("týmy", Team), ("produkty", TestKind), ("ukazatele", MetricDef),
         ("testy", Protocol),
-        ("baterie testů", TestBattery), ("normy", Norm),
+        ("balíčky pro sport", TestBattery), ("normy", Norm),
         ("MDC a SWC skupin", ChangeThreshold), ("pravidla", Rule), ("články", Article),
         ("nároky sportu", SportDemand), ("poznatky z článků", Insight),
         ("zdůvodnění metodiky", Justification),

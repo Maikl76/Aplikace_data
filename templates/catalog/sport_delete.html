@@ -3,7 +3,7 @@
 {% block content %}
 {% include "catalog/_tabs.html" with tab="sporty" %}
 <div class="mb-5">
-  <div class="eyebrow">Metodika testování · zaměření a baterie</div>
+  <div class="eyebrow">Metodika testování · sporty a balíčky</div>
   <h1 class="text-2xl font-semibold">Smazat {% if sport.is_sport %}sport{% else %}zaměření{% endif %} {{ sport.name }}?</h1>
 </div>
 
@@ -15,7 +15,7 @@
         {% for b in plan.blockers %}<li>{{ b.text }}{% if b.url %} <a class="link whitespace-nowrap" href="{{ b.url }}">{{ b.link }}</a>{% endif %}</li>{% endfor %}
       </ul>
     </div>
-    <a class="btn" href="{% url 'sport_list' %}">Zpět na zaměření a baterie</a>
+    <a class="btn" href="{% url 'sport_list' %}">Zpět na sporty a balíčky</a>
   {% else %}
     <div class="text-sm">
       <p class="font-medium mb-1">Se sportem se smaže:</p>

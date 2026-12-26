@@ -1,7 +1,7 @@
 """
 Přehled na týden: co laboratoř čeká den po dni.
 
-Naplánované testovací dny po skupinách (baterie testů), objednávky na
+Naplánované testovací dny po skupinách (balíčky pro sport), objednávky na
 termíny v týdnu, kdo má v týdnu termín dalšího měření a které dny týdne
 ještě čekají na zprávu. Všechno se počítá z dat – nic se tu nezadává;
 plánuje se v Týmovém testování a v objednávkách.
@@ -43,16 +43,16 @@ def title(monday: date) -> str:
 
 @dataclass
 class Group:
-    """Testovací dny jedné skupiny (baterie) v jednom dni."""
+    """Testovací dny jedné skupiny (balíčku) v jednom dni."""
 
     day: date
-    battery: object = None          # TestBattery, nebo None u klienta bez baterie
+    battery: object = None          # TestBattery, nebo None u klienta bez balíčku
     sessions: list = field(default_factory=list)
     names: list = field(default_factory=list)
 
     @property
     def label(self) -> str:
-        return self.battery.label if self.battery else "bez baterie testů"
+        return self.battery.label if self.battery else "bez balíčku pro sport"
 
     @property
     def done(self) -> int:
@@ -80,7 +80,7 @@ class Group:
 
 
 def _batteries(subjects) -> dict:
-    """Baterie podle (sport, kategorie) jedním dotazem – stejný výběr jako u klienta."""
+    """Balíček podle (sport, kategorie) jedním dotazem – stejný výběr jako u klienta."""
     from apps.catalog.models import TestBattery
 
     sports = {s.sport_id for s in subjects if s.sport_id}

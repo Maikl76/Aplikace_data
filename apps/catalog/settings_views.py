@@ -52,7 +52,7 @@ def _shared(user):
 
 def _metric_rows(user, sport=None):
     """
-    Ukazatele testů v bateriích (klíčové první) a ostatní ukazatele katalogu.
+    Ukazatele testů v balíčcích (klíčové první) a ostatní ukazatele katalogu.
     ``sport`` = pro koho se pracuje: u každého ukazatele hodnota přímo pro sport
     (jinak obecná pro informaci); bez sportu obecné hodnoty.
     """
@@ -307,7 +307,7 @@ def _text(post, name: str) -> str:
 
 
 TEXTS_DENIED = ("Popisy pro klienta doplňuje správce nebo metodik – s nastavením testů u "
-                "produktů, za které odpovídá, s nastavením sportů u testů v bateriích svých sportů."
+                "produktů, za které odpovídá, s nastavením sportů u testů v balíčcích svých sportů."
                 + access.HINT)
 
 
@@ -344,9 +344,9 @@ def client_texts(request):
     Co ukazatel znamená (pro klienta, pro trenéra) a jak test probíhá; návrh modelem.
 
     Řádky se nezakládají tady – vznikají samy z katalogu: ukazatel nebo test přidaný
-    v Testy je tu hned (v první tabulce, je-li test v baterii). Popis doplní každý
+    v Testy je tu hned (v první tabulce, je-li test v balíčku). Popis doplní každý
     metodik, kterého se týká: s nastavením testů u produktů, za které odpovídá,
-    s nastavením sportů u testů v bateriích svých sportů (popis čtou jeho klienti
+    s nastavením sportů u testů v balíčcích svých sportů (popis čtou jeho klienti
     a trenéři). Správce vše. Text je jeden pro všechny sporty.
     """
     from apps.reports import llm
@@ -366,12 +366,12 @@ def client_texts(request):
         return bool((tests_ok and (mine is None or pk in mine)) or (sports_ok and in_battery))
 
     status, in_batteries, others = _metric_rows(user)
-    # metodik sportu: jen testy v bateriích sportů, které má v rozsahu
+    # metodik sportu: jen testy v balíčcích sportů, které má v rozsahu
     battery = battery_tests(user)
     battery_metrics = {pm.metric_id for pk, p in status["protocols"].items() if pk in battery
                        for pm in p.protocol_metrics.all()}
     protocols = sorted(status["protocols"].values(), key=lambda p: p.name)
-    for p in protocols:                      # testy v produktech a v bateriích
+    for p in protocols:                      # testy v produktech a v balíčcích
         p.text_p, p.draft = p.athlete_text, False
         p.editable = editable(p.pk, my_tests, p.pk in battery)
         p.base_p = _fingerprint(p.athlete_text)
@@ -482,10 +482,10 @@ def _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all) -> str:
 
     if not (tests_ok or sports_ok):
         return ("Popisy doplňuje správce nebo metodik – s nastavením testů u produktů, za které "
-                "odpovídá, s nastavením sportů u testů v bateriích svých sportů.")
+                "odpovídá, s nastavením sportů u testů v balíčcích svých sportů.")
     if edits_all:
         return ""
-    parts = " a ".join(text for ok, text in ((sports_ok, "z baterií svých sportů"),
+    parts = " a ".join(text for ok, text in ((sports_ok, "z balíčků svých sportů"),
                                              (tests_ok, "z produktů, za které odpovídáte"))
                        if ok)
     if not (n_metrics or n_tests):

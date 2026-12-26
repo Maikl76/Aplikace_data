@@ -59,7 +59,7 @@ def coach_steps(subjects, pending, tables) -> list[dict]:
               if pending else "Žádná žádost nečeká; klient může sdílení kdykoli odvolat."),
              count=len(pending) or None, optional=not pending),
         step(3, "Přehled týmu", bool(tables),
-             ("Klíčové ukazatele baterie, poslední hodnota a změna proti minule."
+             ("Klíčové ukazatele balíčku, poslední hodnota a změna proti minule."
               if tables else "Objeví se, až někdo sdílení potvrdí a má měření."),
              url="#prehled", button="Přehled" if tables else ""),
     ]

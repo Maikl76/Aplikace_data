@@ -1,5 +1,5 @@
 """
-Stav katalogu: testy, které pracoviště používá (v produktech nebo v bateriích sportů),
+Stav katalogu: testy, které pracoviště používá (v produktech nebo v balíčcích sportů),
 jejich klíčové ukazatele, MDC a popisy. Co u kterého produktu chybí, počítají čtyři otázky
 u výsledku (apps/catalog/answers.py).
 """
@@ -17,8 +17,8 @@ def _with_group_mdc() -> set:
 
 def tests_in_use(user) -> dict:
     """
-    Testy, které jdou do zpráv: v některém produktu, nebo v baterii sportu. Testuje se podle
-    produktů, takže test nemusí být v žádné baterii.
+    Testy, které jdou do zpráv: v některém produktu, nebo v balíčku pro sport. Testuje se podle
+    produktů, takže test nemusí být v žádném balíčku.
     """
     from .models import Protocol, TestBattery, TestKind
 
@@ -30,7 +30,7 @@ def tests_in_use(user) -> dict:
 
 
 def battery_tests(user) -> set:
-    """Testy (pk) v bateriích sportů, které má účet v rozsahu – ty popisuje i metodik sportu."""
+    """Testy (pk) v balíčcích sportů, které má účet v rozsahu – ty popisuje i metodik sportu."""
     from .models import TestBattery
 
     return set(TestBattery.objects.for_user(user).values_list("items__protocol_id", flat=True)) \

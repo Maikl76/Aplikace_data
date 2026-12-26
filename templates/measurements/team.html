@@ -8,7 +8,7 @@
   </div>
   {% if battery %}
   <form method="get" class="flex flex-wrap gap-2 items-center justify-end">
-    <select name="baterie" class="input w-auto" onchange="this.form.submit()" aria-label="Skupina a baterie testů">
+    <select name="baterie" class="input w-auto" onchange="this.form.submit()" aria-label="Skupina a balíček pro sport">
       {% for b in batteries %}<option value="{{ b.pk }}" {% if b == battery %}selected{% endif %}>{{ b.label }}</option>{% endfor %}
     </select>
     <select name="srovnani" class="input w-auto" onchange="this.form.submit()" aria-label="S čím srovnat změnu">
@@ -22,7 +22,7 @@
 
 {% if not battery %}
   <div class="card p-6 text-sm">
-    Přehled se skládá podle baterie testů sportu. Zatím žádnou nemáte – nastavte ji v
+    Přehled se skládá podle balíčku pro sport. Zatím žádný nemáte – sestavte ho v
     <a class="link" href="{% url 'sport_list' %}">Metodika testování</a>.
   </div>
 {% elif not rows %}
@@ -32,7 +32,7 @@
   </div>
 {% elif not columns %}
   <div class="card p-6 text-sm text-2">
-    Testy v baterii nemají hlavní výsledek. Vybere ho metodik v úpravě testu
+    Testy v balíčku nemají hlavní výsledek. Vybere ho metodik v úpravě testu
     (Metodika testování → Další nastavení → Testy).
   </div>
 {% else %}

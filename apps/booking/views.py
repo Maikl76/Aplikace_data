@@ -130,7 +130,7 @@ class OfferForm(forms.ModelForm):
     focus = FocusChoiceField(
         label="Zaměření", queryset=Sport.objects.none(), required=False,
         help_text="Nepovinné. Klient, který neuvede sport, dostane toto zaměření. Když nejsou "
-                  "zaškrtnuté žádné testy, měří se podle baterie zaměření (pro kategorii "
+                  "zaškrtnuté žádné testy, měří se podle balíčku pro to zaměření (pro kategorii "
                   "z objednávky) – testy pak udržujete jen v Metodice testování.")
 
     class Meta:

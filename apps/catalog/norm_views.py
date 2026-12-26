@@ -192,7 +192,7 @@ def norm_list(request):
             row["key"] = row["key"] or pm.is_primary
     active, proposals = defaultdict(list), Counter()
     for norm in _norms(user).filter(status__in=[Status.ACTIVE, Status.PROPOSED]):
-        row_for(norm.metric)                       # ukazatel mimo baterie, ale s normou
+        row_for(norm.metric)                       # ukazatel mimo balíčky, ale s normou
         if norm.status == Status.PROPOSED:
             proposals[norm.metric_id] += 1
         else:

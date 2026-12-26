@@ -52,12 +52,12 @@ def _post(request, sport):
         created = demands.propose_from_battery(sport, user=user)
         for demand in created:
             record(request, AuditLog.Action.CREATE, demand, sport=sport.name,
-                   schopnost=demand.ability.name, navrh="podle baterie")
+                   schopnost=demand.ability.name, navrh="podle balíčku")
         if created:
-            messages.success(request, f"Navrženo {len(created)} schopností podle testů v baterii "
+            messages.success(request, f"Navrženo {len(created)} schopností podle testů v balíčku "
                                       "– u každé nastavte důležitost a schvalte ji.")
         else:
-            messages.info(request, "Podle testů v baterii už není co navrhnout.")
+            messages.info(request, "Podle testů v balíčku už není co navrhnout.")
         return redirect(_url(sport, "naroky"))
     if action == "pridat":
         ability = demands.missing_abilities(sport).filter(
@@ -79,8 +79,8 @@ def _post(request, sport):
                                       "ukazatele a schvalte ji.")
         else:
             messages.warning(request, f"{ability.name} přidána, ale žádný její obvyklý ukazatel "
-                                      f"se v bateriích pro {sport.phrase} neměří – vyberte "
-                                      "ukazatel ručně, nebo doplňte test do baterie.")
+                                      f"se v balíčcích pro {sport.phrase} neměří – vyberte "
+                                      "ukazatel ručně, nebo doplňte test do balíčku.")
         return redirect(_url(sport, f"narok-{demand.pk}"))
 
     demand = SportDemand.objects.filter(sport=sport, pk=request.POST.get("narok") or 0).first()

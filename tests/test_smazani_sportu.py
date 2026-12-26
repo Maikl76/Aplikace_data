@@ -92,11 +92,11 @@ def test_smazani_sportu_s_bateriemi_tymy_normami_a_pravidly(lab):
 
     page = client.get(f"/sporty/{hokej.pk}/smazat/").content.decode()
     assert "Se sportem se smaže:" in page
-    for line in ("baterie testů: Hokej – dorost", "týmy: Junioři",
+    for line in ("balíčky pro sport: Hokej – dorost", "týmy: Junioři",
                  "normy jen pro tento sport: 1", "pravidla jen pro tento sport: 1",
                  "sport z populace studie u článků: 1",
                  "sport z výběru klientů u účtů: Eva Malá, druhy",
-                 "odkaz na baterii u testovacích dnů jiných klientů, které podle ní vznikly: 1"):
+                 "odkaz na balíček u testovacích dnů jiných klientů, které podle něj vznikly: 1"):
         assert line in page, line
     assert "Eva Malá má vybrané jen klienty tohoto sportu" in page     # neviděla by nikoho
 

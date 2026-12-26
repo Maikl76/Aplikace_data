@@ -90,7 +90,7 @@ def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
     # seznam sportů zůstává (sport klienta určuje normy), baterie ne
     html = client.get(reverse("sport_list")).content.decode()
     assert "Sporty klientů" in html and "data-bez-bateri" in html
-    assert "Založit baterii" not in html
+    assert "Založit balíček" not in html
     battery = lab["tenis"].batteries.first()
     assert client.post(reverse("battery_interval", args=[battery.pk])).status_code == 404
     # po zapnutí je vše zpátky

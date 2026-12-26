@@ -87,7 +87,7 @@ def test_prehled_a_navrh_podle_baterie(lab):
 
     page = admin.get(_url(tenis)).content.decode()
     assert "Nároky sportu – Tenis" in page and "zatím nemá žádné nároky" in page
-    assert "Navrhnout podle baterie" in page
+    assert "Navrhnout podle balíčku" in page
     names = {a.code for a in demands.from_battery(tenis)}
     assert {"max-sila", "vybusna-sila", "stisk"} <= names and "vytrvalost" not in names
 
@@ -163,7 +163,7 @@ def test_schopnost_bez_mereneho_ukazatele_nejde_schvalit(lab):
     page = admin.post(_url(), {"pro": tenis.pk, "akce": "pridat", "ability": ability.pk,
                                "importance": "2"}, follow=True).content.decode()
     demand = SportDemand.objects.get(sport=tenis, ability=ability)
-    assert not demand.indicators.exists() and "se v bateriích pro sport Tenis neměří" in page
+    assert not demand.indicators.exists() and "se v balíčcích pro sport Tenis neměří" in page
     page = admin.post(_url(), {"pro": tenis.pk, "narok": demand.pk, "akce": "schvalit",
                                "importance": "2"}, follow=True).content.decode()
     assert "přidejte aspoň jeden ukazatel" in page
@@ -174,7 +174,7 @@ def test_schopnost_bez_mereneho_ukazatele_nejde_schvalit(lab):
                                "importance": "2", "novy_ukazatel": vo2.pk},
                       follow=True).content.decode()
     demand.refresh_from_db()
-    assert demand.status == "plati" and "v bateriích sportu se neměří" in page
+    assert demand.status == "plati" and "v balíčcích pro sport se neměří" in page
 
 
 def test_naroky_meni_jen_metodik_sportu_a_spravce(lab):

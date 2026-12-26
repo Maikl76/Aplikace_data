@@ -1181,11 +1181,11 @@ class DeviceFormat(CatalogModel):
 
 class TestBattery(OrgScopedModel):
     """
-    Baterie testů: které protokoly se u sportu nebo jiného zaměření
-    (případně kategorie) měří a v jakém pořadí. Nový testovací den se podle
-    ní předvyplní.
+    Balíček pro sport (dřív baterie testů): které protokoly se u sportu nebo jiného zaměření
+    (případně kategorie) měří a v jakém pořadí. V novém testovacím dni je
+    předvybraný.
 
-    Odebrání testu z baterie nemaže žádná naměřená data – změní jen to,
+    Odebrání testu z balíčku nemaže žádná naměřená data – změní jen to,
     co se bude nabízet příště.
     """
 
@@ -1201,8 +1201,8 @@ class TestBattery(OrgScopedModel):
         help_text="Doporučený odstup dalšího měření; prázdné = bez plánu opakování.")
 
     class Meta:
-        verbose_name = "baterie testů"
-        verbose_name_plural = "baterie testů"
+        verbose_name = "balíček pro sport"
+        verbose_name_plural = "balíčky pro sport"
         ordering = ["sport__name", "category"]
 
     def __str__(self):
@@ -1219,7 +1219,7 @@ class TestBattery(OrgScopedModel):
 
     @classmethod
     def for_sport(cls, sport, category: str = ""):
-        """Baterie zaměření pro kategorii; když pro kategorii není, tak pro celé zaměření."""
+        """Balíček zaměření pro kategorii; když pro kategorii není, tak pro celé zaměření."""
         if sport is None:
             return None
         sport_id = getattr(sport, "pk", sport)
@@ -1232,22 +1232,22 @@ class TestBattery(OrgScopedModel):
 
     @classmethod
     def for_subject(cls, subject):
-        """Baterie pro zaměření (sport) a kategorii klienta."""
+        """Balíček pro zaměření (sport) a kategorii klienta."""
         if not subject.sport_id:
             return None
         return cls.for_sport(subject.sport_id, subject.category)
 
 
 class BatteryItem(models.Model):
-    battery = models.ForeignKey(TestBattery, verbose_name="baterie", on_delete=models.CASCADE,
+    battery = models.ForeignKey(TestBattery, verbose_name="balíček", on_delete=models.CASCADE,
                                 related_name="items")
     protocol = models.ForeignKey(Protocol, verbose_name="protokol", on_delete=models.PROTECT,
                                  related_name="battery_items")
     order = models.PositiveSmallIntegerField("pořadí", default=0)
 
     class Meta:
-        verbose_name = "test v baterii"
-        verbose_name_plural = "testy v baterii"
+        verbose_name = "test v balíčku"
+        verbose_name_plural = "testy v balíčku"
         ordering = ["order", "pk"]
         constraints = [
             models.UniqueConstraint(fields=["battery", "protocol"], name="uniq_battery_protocol"),

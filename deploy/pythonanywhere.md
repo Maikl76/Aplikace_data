@@ -258,7 +258,7 @@ bash deploy/pa-update.sh --nova-data
 ```
 
 **Smaže všechna data ukázky** – účty, zprávy, klienty, měření, články,
-objednávky – a vygeneruje nová (klienty, měření, baterie, ukázkové
+objednávky – a vygeneruje nová (klienty, měření, balíčky pro sport, ukázkové
 účty). Jen když chcete začít načisto. Skript se zeptá, chce opsat
 `SMAZAT` a před smazáním udělá zálohu. Přihlášení `admin` zůstane s heslem
 z `.env`. Jde to jen v ukázkovém režimu.

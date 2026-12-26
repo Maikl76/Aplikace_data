@@ -1,8 +1,8 @@
 """
 Průvodce „Nový test“: založení a úprava protokolu i s metrikami a zařazením
-do baterií – bez administrace a bez psaní ["L", "R"].
+do balíčků – bez administrace a bez psaní ["L", "R"].
 
-Ukládá se jen nastavení. Odebrání metriky z testu ani testu z baterie
+Ukládá se jen nastavení. Odebrání metriky z testu ani testu z balíčku
 nemaže naměřená data – změní jen to, co se bude zadávat příště.
 """
 
@@ -61,7 +61,7 @@ def can_edit(user) -> bool:
 
 
 def can_edit_sports(user) -> bool:
-    """Sporty, baterie, normy, pravidla a dotazníky nastavuje správce nebo metodik sportu."""
+    """Sporty, balíčky, normy, pravidla a dotazníky nastavuje správce nebo metodik sportu."""
     from apps.core import access
 
     return access.can(user, "settings_sports")

@@ -8,7 +8,7 @@
   <div class="od-bunka text-xs text-2"><span class="od-popisek">Stav</span>
     {% with c=r.cells %}
     {% if r.area == "produkt" %}{{ c.status }}
-    {% elif r.area == "sport" %}baterie {{ c.battery|yesno:"ano,ne" }} · nároky {{ c.demands }}{% if c.demands_proposed %} (+{{ c.demands_proposed }} návrh){% endif %}{% if c.metrics %} · postavení {{ c.position }} z {{ c.metrics }} · MDC {{ c.change }} z {{ c.metrics }}{% endif %} · pravidla {{ c.rules }}{% if c.abilities %} · poznatky {{ c.insights }} z {{ c.abilities }}{% endif %}
+    {% elif r.area == "sport" %}balíček {{ c.battery|yesno:"ano,ne" }} · nároky {{ c.demands }}{% if c.demands_proposed %} (+{{ c.demands_proposed }} návrh){% endif %}{% if c.metrics %} · postavení {{ c.position }} z {{ c.metrics }} · MDC {{ c.change }} z {{ c.metrics }}{% endif %} · pravidla {{ c.rules }}{% if c.abilities %} · poznatky {{ c.insights }} z {{ c.abilities }}{% endif %}
     {% elif r.area == "oblast" %}{% if c.editors %}karty upravují: {{ c.editors|join:", " }}{% else %}karty upravuje garant nebo správce{% endif %}{% if c.review %} · ke schválení {{ c.review }}{% endif %}
     {% else %}článků v knihovně: {{ c.total }}{% endif %}
     {% endwith %}

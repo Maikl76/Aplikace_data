@@ -45,7 +45,7 @@
   </div>
   <div class="od-tabulka">
     <div class="od-radek od-hlavicka" aria-hidden="true"><span>Sport</span><span>Odpovídá</span><span>Stav</span><span>Co je na řadě</span></div>
-    {% for r in data.sports %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný sport teď neodpovídáte.{% else %}Zatím žádný sport ani zaměření – založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.{% endif %}</p>{% endfor %}
+    {% for r in data.sports %}{% include "catalog/_responsibility_row.html" with who_label="Odpovídá" %}{% empty %}<p class="text-sm text-muted px-4 pb-4">{% if mine %}Za žádný sport teď neodpovídáte.{% else %}Zatím žádný sport ani zaměření – založíte je ve <a class="link" href="{% url 'sport_list' %}">Sportech a balíčcích</a>.{% endif %}</p>{% endfor %}
   </div>
 </section>
 {% endif %}

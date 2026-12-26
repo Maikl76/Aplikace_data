@@ -111,7 +111,7 @@ _ATHLETE = (
          'main a[href*="/mereni/novy/?klient="]', CLICK, side=NEW_ATHLETE),
 )
 
-# Odbočka: den založený bez testů (sport bez baterie). Průvodce na ni přejde sám, když krok
+# Odbočka: den založený bez testů (sport bez balíčku). Průvodce na ni přejde sám, když krok
 # „Otevřete test“ nemá na co ukázat; po přidání testu (formulář ztratí data-prvni) jde dál.
 NO_TESTS = "den bez testů"
 # stránka zprávy: tři otázky a vydání – stejné kroky po testovacím dni i ze seznamu K vydání
@@ -126,7 +126,7 @@ _QUESTIONS = (
          "Vydaná zpráva se už nemění, oprava se dělá novou verzí.", REPORT, "main [data-vydat]"),
 )
 _DAY = (
-    Step("Vyberte testy", "Zaškrtněte testy, které dnes děláte. Má-li sport baterii, jsou "
+    Step("Vyberte testy", "Zaškrtněte testy, které dnes děláte. Má-li sport balíček, jsou "
          "zaškrtnuté předem – stačí je zkontrolovat.", "session_create", "#testy-dne", FILL),
     Step("Založte testovací den", "Klikněte na Založit testovací den – otevře se den "
          "klienta.", "session_create", "main form button[type=submit]", CLICK),
@@ -201,7 +201,7 @@ TOURS = (
              Step("Články", "Tady nahrajete studii. Aplikace z ní vypíše, co jde ve zprávách "
                   "použít, a vy u každé věci řeknete, jestli ji použít.", "article_list",
                   "#pridat-clanek"),
-             Step("Další nastavení", "Testy, sporty a jejich baterie, dotazníky, vzhled zpráv "
+             Step("Další nastavení", "Testy, sporty a jejich balíčky, dotazníky, vzhled zpráv "
                   "a všechny hodnoty i s historií. Pro běžnou přípravu produktu sem nemusíte.",
                   "method_settings", "main .dalsi-mrizka"),
              Step("Zálohy", "Tady vidíte, jestli se zálohuje, a můžete vybrat i druhé místo, "

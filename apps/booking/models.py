@@ -40,13 +40,13 @@ class Offer(OrgScopedModel):
                                        related_name="offers",
                                        help_text="Které testy se po schválení založí.")
     # Vazba vede jen odsud: nabídka ukazuje na zaměření z Metodiky testování,
-    # zaměření ani baterie o objednávkách nic nevědí (related_name="+").
+    # zaměření ani balíčky o objednávkách nic nevědí (related_name="+").
     # Bez objednávek tak všechno ostatní funguje stejně.
     focus = models.ForeignKey(
         "subjects.Sport", verbose_name="zaměření", on_delete=models.SET_NULL,
         null=True, blank=True, related_name="+",
         help_text="Nepovinné. Klient, který neuvede sport, dostane toto zaměření; když u "
-                  "položky nejsou vybrané testy, měří se podle baterie zaměření.")
+                  "položky nejsou vybrané testy, měří se podle balíčku pro to zaměření.")
     order = models.PositiveSmallIntegerField("pořadí", default=0)
     is_active = models.BooleanField("nabízet", default=True)
 
@@ -59,7 +59,7 @@ class Offer(OrgScopedModel):
         return f"{self.name} ({self.price} Kč)"
 
     def battery(self, category: str = ""):
-        """Baterie zaměření, podle které se položka měří (jen bez ručně vybraných testů)."""
+        """Balíček zaměření, podle kterého se položka měří (jen bez ručně vybraných testů)."""
         if self.focus_id is None or list(self.protocols.all()):
             return None
         from apps.catalog.models import TestBattery
@@ -67,7 +67,7 @@ class Offer(OrgScopedModel):
         return TestBattery.for_sport(self.focus_id, category)
 
     def tests(self, category: str = "") -> list:
-        """Testy položky: vybrané ručně, jinak baterie zaměření (pro kategorii)."""
+        """Testy položky: vybrané ručně, jinak balíček zaměření (pro kategorii)."""
         chosen = list(self.protocols.all())
         if chosen:
             return chosen
@@ -241,7 +241,7 @@ class BookingRequest(OrgScopedModel):
         return None
 
     def battery(self):
-        """Baterie, podle které se měří objednaná položka bez ručně vybraných testů."""
+        """Balíček, podle kterého se měří objednaná položka bez ručně vybraných testů."""
         for offer in self.offers.all():
             if battery := offer.battery(self.category):
                 return battery

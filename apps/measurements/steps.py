@@ -1,4 +1,4 @@
-"""Kroky testovacího dne: testy (produkty, baterie), prostředí, hodnoty, RPE, kontrola, zpráva, doporučení z minula."""
+"""Kroky testovacího dne: testy (produkty, balíček), prostředí, hodnoty, RPE, kontrola, zpráva, doporučení z minula."""
 
 from django.urls import reverse
 
@@ -43,7 +43,7 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
 
     runs = [r for r in runs if r.protocol.code not in planning.DERIVED_PROTOCOLS]
     # den podle produktů: testy vybrané při zakládání (co se neměří, operátor odškrtl);
-    # jinak baterie dne nebo sportu klienta (jen se zapnutým Zaměřením a bateriemi)
+    # jinak balíček dne nebo sportu klienta (jen se zapnutými balíčky pro sport)
     kinds = list(session.products.all())
     battery = None
     if not kinds and modules.enabled("sporty", session.organization):
@@ -76,13 +76,13 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
     if suspicious:
         checks.append(suspicious_text(suspicious))
     return [
-        step(1, "Testy podle baterie" if battery is not None else "Testy",
+        step(1, "Testy podle balíčku" if battery is not None else "Testy",
              bool(runs) and not missing,
-             (f"{len(runs)} testů" + (f"; z baterie chybí {', '.join(p.name for p in missing)}."
+             (f"{len(runs)} testů" + (f"; z balíčku chybí {', '.join(p.name for p in missing)}."
                                      if missing else
                                      " – " + ", ".join(k.name for k in kinds) + "."
                                      if kinds else ".") if runs else
-              ("Z baterie chybí " + ", ".join(p.name for p in missing) + "." if missing else
+              ("Z balíčku chybí " + ", ".join(p.name for p in missing) + "." if missing else
                "Den zatím nemá testy – přidejte produkt nebo test.")),
              url="#nahrat", button="Přidat test"),
         step(2, "Prostředí a únava", conditions,

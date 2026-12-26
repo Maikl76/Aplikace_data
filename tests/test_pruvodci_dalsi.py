@@ -132,7 +132,7 @@ def test_metodika_ma_jeden_dalsi_krok(org):
 
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     assert steps(admin)["Sporty"]["optional"]
-    assert "Florbal: Bez baterie testů" in steps(admin)["Sporty"]["text"]
+    assert "Florbal: Bez balíčku pro sport" in steps(admin)["Sporty"]["text"]
     assert steps(admin)["Sporty"]["url"] == reverse("sport_list") + "#zamereni-florbal"
 
     protocol, metric = _protocol(org, mdc=None)

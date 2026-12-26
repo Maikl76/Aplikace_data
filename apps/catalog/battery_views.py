@@ -1,7 +1,7 @@
 """
-Zaměření (sporty i jiná) a baterie testů – správa přímo v aplikaci, bez administrace.
+Zaměření (sporty i jiná) a balíčky testů – správa přímo v aplikaci, bez administrace.
 
-Úpravy baterie jdou přes HTMX: server vrátí překreslenou kartu baterie
+Úpravy balíčku jdou přes HTMX: server vrátí překreslenou kartu balíčku
 a ta se v stránce vymění. Žádný JavaScript navíc.
 """
 
@@ -27,7 +27,7 @@ def _batteries(user):
 
 
 def _catalog_protocols(user):
-    """Testy, které jde dát do baterie: sdílené z katalogu a vlastní pracoviště, ne cizí."""
+    """Testy, které jde dát do balíčku: sdílené z katalogu a vlastní pracoviště, ne cizí."""
 
     scope = Q(organization__isnull=True)
     if user.organization_id:
@@ -66,7 +66,7 @@ def sport_list(request):
                 record(request, AuditLog.Action.CREATE, sport)
                 messages.success(request, (f"Sport „{name}“ založen" if sport.is_sport else
                                            f"Zaměření „{name}“ založeno")
-                                 + " i s prázdnou baterií testů.")
+                                 + " i s prázdným balíčkem testů.")
             else:
                 messages.info(request, f"{sport.kind_label} „{sport.name}“ už existuje.")
         return redirect("sport_list")
@@ -94,7 +94,7 @@ def sport_list(request):
 
 
     others = [sport for sport in sports if not sport.is_sport]
-    groups = [{"kod": "sporty", "nazev": "Sporty", "popis": "baterie podle sportu a kategorie",
+    groups = [{"kod": "sporty", "nazev": "Sporty", "popis": "balíčky podle sportu a kategorie",
                "polozky": [sport for sport in sports if sport.is_sport],
                "prazdne": "Zatím žádné sporty. Přidejte první nahoře."}]
     if others or sports:
@@ -104,7 +104,7 @@ def sport_list(request):
                      "senioři, armádní testování",
             "polozky": others,
             "prazdne": "Zatím žádné. Přidejte nahoře název a druh „Jiné zaměření“ – dostane "
-                       "vlastní baterii testů, normy i pravidla jako sport."})
+                       "vlastní balíček testů, normy i pravidla jako sport."})
     return render(request, "catalog/sports.html", {
         "sports": sports, "skupiny": groups,
         "kinds": Sport.Kind.choices, "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
@@ -188,7 +188,7 @@ def sport_delete_plan(sport) -> dict:
 
     batteries = list(sport.batteries.all())
     if batteries:
-        removed.append(f"baterie testů: {', '.join(b.label for b in batteries)} – testy "
+        removed.append(f"balíčky pro sport: {', '.join(b.label for b in batteries)} – testy "
                        "samotné v katalogu zůstanou")
     teams = list(sport.teams.all())
     if teams:
@@ -231,7 +231,7 @@ def sport_delete_plan(sport) -> dict:
                            "klienta. Změníte to v Kolegové."),
                 "url": reverse("colleagues"), "link": "Kolegové"})
     if sessions := TestSession.objects.filter(battery__sport=sport).count():
-        removed.append(f"odkaz na baterii u testovacích dnů jiných klientů, které podle ní "
+        removed.append(f"odkaz na balíček u testovacích dnů jiných klientů, které podle něj "
                        f"vznikly: {sessions} (dny i hodnoty zůstanou)")
     return {"blockers": blockers, "removed": removed, "warnings": warnings, "teams": teams,
             "accesses": accesses,
@@ -260,7 +260,7 @@ def sport_delete(request, pk):
                    **plan["counts"])
             for team in plan["teams"]:
                 team.delete()     # tým je na sportu chráněný (PROTECT), jde první
-            sport.delete()        # baterie, normy a pravidla sportu se smažou s ním
+            sport.delete()        # balíčky, normy a pravidla sportu se smažou s ním
             nobody = access.left_without_clients(plan["accesses"])
         messages.success(request, f"Sport „{name}“ smazán.")
         for user in nobody:
@@ -277,18 +277,18 @@ def battery_add(request, sport_pk):
     sport = get_object_or_404(Sport.objects.for_user(request.user), pk=sport_pk)
     category = request.POST.get("category", "").strip()
     if TestBattery.objects.filter(sport=sport, category__iexact=category).exists():
-        messages.info(request, "Taková baterie už existuje.")
+        messages.info(request, "Takový balíček už existuje.")
     else:
         TestBattery.objects.create(organization=sport.organization, sport=sport,
                                    category=category, name=request.POST.get("name", "").strip())
-        messages.success(request, "Baterie založena – přidejte do ní testy.")
+        messages.success(request, "Balíček založen – přidejte do ní testy.")
     return redirect("sport_list")
 
 
 @login_required
 @require_POST
 def battery_interval(request, pk):
-    """Doporučený odstup dalšího měření u baterie; z něj plyne, kdo je na řadě."""
+    """Doporučený odstup dalšího měření u balíčku; z něj plyne, kdo je na řadě."""
     battery = get_object_or_404(_batteries(request.user), pk=pk)
     raw = request.POST.get("tydny", "").strip()
     try:
@@ -303,7 +303,7 @@ def battery_interval(request, pk):
     record(request, AuditLog.Action.UPDATE, battery, opakovani_tydnu=weeks)
     if request.headers.get("HX-Request"):
         return _card(request, battery)
-    messages.success(request, f"Baterie {battery.label}: opakování "
+    messages.success(request, f"Balíček {battery.label}: opakování "
                               + (f"po {weeks} týdnech." if weeks else "bez plánu."))
     return redirect("sport_list")
 
@@ -315,11 +315,11 @@ def battery_delete(request, pk):
 
     battery = get_object_or_404(_batteries(request.user), pk=pk)
     label = battery.label
-    if entrance.is_outer():                # na baterii visí testovací dny – ty zvenku vidět nejsou
-        messages.error(request, f"Smazat baterii „{label}“ {entrance.LAB_ONLY_DELETE}")
+    if entrance.is_outer():                # na balíček visí testovací dny – ty zvenku vidět nejsou
+        messages.error(request, f"Smazat balíček „{label}“ {entrance.LAB_ONLY_DELETE}")
         return redirect("sport_list")
     battery.delete()
-    messages.info(request, f"Baterie „{label}“ smazána. Naměřená data zůstala beze změny.")
+    messages.info(request, f"Balíček „{label}“ smazán. Naměřená data zůstala beze změny.")
     return redirect("sport_list")
 
 

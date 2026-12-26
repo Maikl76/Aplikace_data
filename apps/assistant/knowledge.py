@@ -31,7 +31,7 @@ GUIDE = Path(settings.BASE_DIR) / "apps" / "genetics" / "navod"
 # vnitřní dokument (soulad s podklady) uživateli s aplikací neporadí
 SKIP_DOCS = {"genetika-soulad-s-podklady.md"}
 # dokumenty vypínatelných částí (Co aplikace ukazuje) – vypnuté asistentka nečte
-DOC_MODULES = {"baterie.md": "sporty", "hodnoceni-sportu.md": "hodnoceni",
+DOC_MODULES = {"balicky.md": "sporty", "hodnoceni-sportu.md": "hodnoceni",
                "mdc-a-swc.md": "mdc", "naroky-sportu.md": "naroky"}
 SKIP_HEADINGS = ("pro programátora", "jak přidat kroky do nové části")
 MAX_CHARS = 1600            # delší pasáž se rozdělí po odstavcích

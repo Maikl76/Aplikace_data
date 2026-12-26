@@ -1,17 +1,17 @@
-# Baterie testů a Týmové testování
+# Balíčky pro sport a testování
 
 ## Metodika testování
 
 Sekce má tři místa: **Produkty**, **Články** a **Další nastavení** (`docs/metodika.md`). Zaměření
-a baterie jsou v Dalším nastavení: baterie je upřesnění pro sport – testovat jde i jen podle
-produktu. Adresy stránek se nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy
+a balíčky pro sport (dřív „baterie testů“) jsou v Dalším nastavení: balíček je upřesnění pro
+sport – testovat jde i jen podle produktu nebo podle jednotlivých testů. Adresy stránek se nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy
 fungují.
 
 ## Produkty
 
 Testy patří do **produktů** (*Metodika testování → Produkty*, dřív „druhy
-testů“) – podrobně `docs/produkty.md`. Baterie sportu z hotových testů jen
-vybírá; kdo test nastavuje (ukazatele, MDC, popisy), určuje produkt, do
+testů“) – podrobně `docs/produkty.md`. Balíček pro sport z hotových testů
+jen vybírá; kdo test nastavuje (ukazatele, MDC, popisy), určuje produkt, do
 kterého test patří. Nové testy se neschvalují. Test, který ještě není
 hotový, nechte při zakládání vypnutý (*Aktivní*) – v testovacím dni se pak
 nenabízí.
@@ -21,10 +21,10 @@ nenabízí.
 Zaměření klienta je **sport** (florbal, tenis), nebo **jiné zaměření** bez
 sportu – pro rekreanty a skupiny, které nesportují závodně (kondice
 a zdraví, zdravá záda, senioři, armádní testování). Druh se volí při
-zakládání (*Zaměření a baterie* → název + druh → *Přidat*) a jde změnit
+zakládání (*Sporty a balíčky* → název + druh → *Přidat*) a jde změnit
 u zaměření (*Druh* → *Uložit*).
 
-Jiné zaměření funguje stejně jako sport: má baterii (i po kategoriích),
+Jiné zaměření funguje stejně jako sport: má balíček (i po kategoriích),
 normy, pravidla, týmy, metodika i rozsah účtu. Druh mění popisky – na
 kartě, ve zprávě a v genetické zprávě je u klienta „Sport: florbal“, nebo
 „Zaměření: Kondice a zdraví“; ve formuláři klienta jsou sporty a jiná
@@ -38,36 +38,33 @@ běžec) zaměření nepotřebuje: sport běh a úroveň *Rekreační*.
 
 Druh zaměření se přenáší s katalogem i s přenosem nastavení.
 
-## Baterie testů
+## Balíčky pro sport
 
 Pro každý sport nebo zaměření určíte, které testy se měří a v jakém pořadí.
-Baterie může být i pro **kategorii** (např. hokej – dorost); klient
-s touto kategorií dostane ji, ostatní baterii celého sportu nebo zaměření.
+Balíček může být i pro **kategorii** (např. hokej – dorost); klient
+s touto kategorií dostane ten, ostatní balíček celého sportu nebo zaměření.
 Kategorie se nastavuje u klienta (úprava údajů).
 
-- **Přidat test:** výběr pod baterií → Přidat. Krok *Baterie testů* v postupu
+- **Přidat test:** výběr pod balíčkem → Přidat. Krok *Balíčky pro sport* v postupu
   nastavení (*Přidat testy*) skočí rovnou na první sport nebo zaměření, kterému
   testy chybí; karta se zvýrazní.
 - **Pořadí:** šipky ↑ ↓.
 - **Odebrat:** ✕. Naměřená data zůstanou, změní se jen to, co se nabízí příště.
-- Nový sport nebo zaměření dostane rovnou prázdnou baterii.
+- Nový sport nebo zaměření dostane rovnou prázdný balíček.
 - **Smazat** (odkaz u sportu nebo zaměření; správce nebo účet se všemi sporty): nejdřív
-  stránka s tím, co se smaže s ním – baterie, týmy, normy a pravidla platná jen
+  stránka s tím, co se smaže s ním – balíčky, týmy, normy a pravidla platná jen
   pro tento sport, odkaz u článků a sport v rozsahu dat účtů (účet, který by
   pak neviděl nikoho, jmenuje). Sport s **klienty** (i neaktivními) smazat
   nejde – klienty převeďte do jiného sportu, nebo sport nechte; stejně tak,
   když pravidla sportu už vytvořila nálezy ve zprávách. Naměřená data se
   nemažou nikdy; smazání jde do auditu.
 
-Baterie se přenáší s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`).
+Balíčky se přenášejí s katalogem (`ulozit-katalog.bat` / `nacist-katalog.bat`).
 
 ## Individuální testování (nový testovací den jednoho klienta)
 
 V menu nad Týmovým testováním, tlačítkem vpravo nahoře, nebo *Nové měření*
 na kartě klienta (`apps/measurements/session_setup.py`).
-
-Co se bude měřit, se vybírá v *Co budete měřit?* – produkt, nebo sada testů
-(`docs/produkty.md`, část *Testování podle produktů*). Baterie je jedna ze sad.
 
 Po výběru klienta se ukáže:
 
@@ -78,30 +75,20 @@ Po výběru klienta se ukáže:
   bez sportu, a že ve zvolený den už testovací den má – pak se nový nezaloží,
   zaškrtnuté testy se jen doplní do existujícího.
 
-**Sada testů** předvyplní testy a jejich pořadí:
+V *Co budete měřit?* se zaškrtnou **produkty**, **balíčky pro sport** nebo **jednotlivé testy**,
+jde to i dohromady (`docs/produkty.md`, část *Testování podle produktů*). Vpravo je hned vidět,
+co se bude měřit, v jakém pořadí a odkud test je; křížkem se test odebere. Nabízejí se jen
+aktivní testy sdílené nebo vlastní tohoto pracoviště (ne cizí); odvozené ukazatele (DSI, EUR) se
+neměří, dopočítají se. Vypnutý test v balíčku stránka jmenuje. Podmínky měření (místo, fáze
+sezóny, teplota, únava) jsou sbalené, doplnit jdou i později.
 
-| volba | co zaškrtne |
-|---|---|
-| baterie sportu (ta, která klientovi patří podle kategorie, je první) | testy baterie v jejím pořadí |
-| jiná baterie téhož sportu | třeba obecná místo kategorie |
-| stejné testy jako minule | testy posledního testovacího dne před zvoleným datem |
-| bez předvyplnění | nic, testy vyberete sami |
-| baterie jiných sportů | host z jiného sportu |
-
-Testy sady jsou nahoře s pořadovým číslem; pod nimi ostatní testy katalogu
-pracoviště po rodinách (force plate, dynamometrie…), u každého přístroj,
-počet pokusů a RPE. Zaškrtnutí jde libovolně upravit. Nabízejí se jen aktivní
-testy sdílené nebo vlastní tohoto pracoviště (ne cizí); odvozené ukazatele
-(DSI, EUR) se neměří, dopočítají se. Vypnutý test v baterii formulář jmenuje.
-
-Testovací den si zapamatuje, **podle které baterie vznikl** – její pořadí
-pak platí při zadávání, v režimu u přístroje i v Týmovém testování. Den
-založený podle jiné baterie, než jaká klientovi patří, to má v záhlaví.
-Platné omezení zátěže je vidět i v testovacím dni.
+Testovací den si zapamatuje, **podle kterého balíčku a produktů vznikl** – jejich pořadí pak platí
+při zadávání, v režimu u přístroje i v Týmovém testování. Den založený podle jiného balíčku, než
+jaký klientovi patří, to má v záhlaví. Platné omezení zátěže je vidět i v testovacím dni.
 
 **Zopakovat poslední den** (karta klienta, nebo *Zopakovat dnes* v detailu
 minulého dne) založí dnešní testovací den se stejnými testy, jaké měl ten
-minulý – i s testy mimo baterii; přenese se místo a fáze sezóny, hodnoty
+minulý – i s testy mimo balíček; přenese se místo a fáze sezóny, hodnoty
 ne. Když dnešní den už existuje, jen se do něj doplní chybějící testy.
 Hodí se, když se klient vrací na kontrolu a má se měřit totéž.
 
@@ -118,8 +105,8 @@ odstranit jen správce v administraci.
 
 ## Týmové testování
 
-Vyberete skupinu (sport, kategorii, nebo tým), den a co se bude měřit – produkty,
-nebo sadu testů (baterii sportu skupiny, nebo testy ručně; `docs/produkty.md`).
+Vyberete skupinu (sport, kategorii, tým, nebo klienty produktu), den a co se bude měřit – ve
+stejné nabídce jako u jednotlivce (`docs/produkty.md`). Křížkem v záhlaví sloupce test odeberete.
 Vidíte všechny klienty skupiny proti vybraným testům:
 
 - **hotovo** – hodnotu má každý ukazatel testu (vypočtené ukazatele se
@@ -145,11 +132,11 @@ zůstaly prázdné. Hodnota jen ve volitelném ukazateli dělá test
 rozpracovaným (něco zadané je, povinné chybí).
 
 Zaškrtnete klienty a **Založit testování pro vybrané** – každému vznikne
-testovací den se všemi testy baterie. Hodnoty pak zadáte ručně, nebo
+testovací den se všemi testy z tabulky. Hodnoty pak zadáte ručně, nebo
 nahrajete soubor z přístroje: **hodnoty se doplní do založených testů**
 (nevznikne vedle nich druhý).
 
-Vypočtené ukazatele (DSI, EUR) se v baterii nezakládají, dopočítají se samy.
+Vypočtené ukazatele (DSI, EUR) se nezakládají, dopočítají se samy.
 
 Pod tabulkou jsou dvě akce **za celou skupinu**:
 
@@ -166,7 +153,7 @@ Pod tabulkou jsou dvě akce **za celou skupinu**:
 Tlačítko **Přehled na týden** v Týmovém testování (a proužek *Tento týden*
 na Přehledu) ukáže týden den po dni:
 
-- **testovací dny po skupinách** (baterie) s počty hotovo / rozpracováno /
+- **testovací dny po skupinách** (balíčcích) s počty hotovo / rozpracováno /
   čeká a jmény; odkaz vede do Týmového testování toho dne a skupiny,
 - **objednávky** na termíny v týdnu (schválené i čekající na schválení) –
   jen s přístupem k objednávkám,
@@ -180,7 +167,7 @@ nezadává – plánuje se v Týmovém testování a v Objednávkách.
 ## Týmový přehled
 
 Menu **Týmový přehled** ukáže všechny aktivní klienty skupiny (sport, případně
-kategorie podle baterie) a v sloupcích klíčové ukazatele testů baterie –
+kategorie podle balíčku) a v sloupcích klíčové ukazatele testů balíčku –
 tedy metriky, které mají v katalogu u protokolu zaškrtnuté „klíčová metrika“.
 
 V každé buňce je poslední hlavní měření klienta (opakování po zátěži se

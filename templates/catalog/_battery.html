@@ -6,9 +6,9 @@
       {% if battery.name %}<span class="text-xs text-muted"> · {{ battery.name }}</span>{% endif %}
     </div>
     <form method="post" action="{% url 'battery_delete' battery.pk %}"
-          onsubmit="return confirm('Smazat baterii? Naměřená data zůstanou.')">
+          onsubmit="return confirm('Smazat balíček? Naměřená data zůstanou.')">
       {% csrf_token %}
-      <button type="submit" class="text-xs text-muted hover:underline">smazat baterii</button>
+      <button type="submit" class="text-xs text-muted hover:underline">smazat balíček</button>
     </form>
   </div>
   <ol class="space-y-1">
@@ -25,12 +25,12 @@
                 hx-post="{% url 'battery_item_move' item.pk 'dolu' %}"
                 hx-target="#baterie-{{ battery.pk }}" hx-swap="outerHTML"
                 {% if forloop.last %}disabled style="opacity:.3"{% endif %}>↓</button>
-        <button class="px-1 hover:opacity-70" style="color: var(--bad)" title="Odebrat z baterie"
+        <button class="px-1 hover:opacity-70" style="color: var(--bad)" title="Odebrat z balíčku"
                 hx-post="{% url 'battery_item_remove' item.pk %}"
                 hx-target="#baterie-{{ battery.pk }}" hx-swap="outerHTML">✕</button>
       </li>
     {% empty %}
-      <li class="text-sm px-2 py-1.5" style="color: var(--warn)" data-bez-testu>Zatím žádné testy – vyberte první v „Přidat test…“ níže; tím vznikne baterie.</li>
+      <li class="text-sm px-2 py-1.5" style="color: var(--warn)" data-bez-testu>Zatím žádné testy – vyberte první v „Přidat test…“ níže; tím balíček vznikne.</li>
     {% endfor %}
   </ol>
   <form class="mt-2 flex gap-2" hx-post="{% url 'battery_item_add' battery.pk %}"
@@ -42,7 +42,7 @@
     <button type="submit" class="btn btn-sm">{% icon "plus" %}Přidat</button>
   </form>
   <form class="mt-2 flex flex-wrap items-center gap-2 text-xs" hx-post="{% url 'battery_interval' battery.pk %}"
-        hx-target="#baterie-{{ battery.pk }}" hx-swap="outerHTML" title="Z intervalu plyne termín dalšího měření klientů této baterie (Kdo je na řadě, připomínky).">
+        hx-target="#baterie-{{ battery.pk }}" hx-swap="outerHTML" title="Z intervalu plyne termín dalšího měření klientů tohoto balíčku (Kdo je na řadě, připomínky).">
     <span class="text-muted">Opakování po</span>
     <input name="tydny" value="{{ battery.retest_weeks|default:'' }}" inputmode="numeric" class="input text-xs py-1" style="width: 4rem" placeholder="—">
     <span class="text-muted">týdnech</span>

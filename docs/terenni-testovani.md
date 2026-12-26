@@ -12,7 +12,7 @@ Otevřete test v testovacím dni (**Přehled testování → den → test**).
 - **Čas jako min:s** – delší časy jde psát `6:45,3`; uloží se v sekundách (405,3).
 - **Pauza mezi pokusy** – má-li protokol v katalogu vyplněnou „pauzu mezi pokusy“,
   nahoře je tlačítko *Pauza 3:00*. Odpočet na konci pípne a na tabletu zavibruje.
-- **Uložit a další** – uloží a otevře další test dne v pořadí baterie sportu.
+- **Uložit a další** – uloží a otevře další test dne v pořadí balíčku sportu.
 - **+ přidat pokus** – další sloupec pokusu (třeba když se pokus liší a měříte
   znovu); uložené pokusy se tím neztratí.
 - **Neplatný pokus** – nad sloupcem pokusu zaškrtněte *neplatný* a napište
@@ -22,7 +22,7 @@ Otevřete test v testovacím dni (**Přehled testování → den → test**).
   Má-li den už zprávu, vyplňte i *Důvod opravy* (zapíše se do historie);
   rozepsaná zpráva se přepočítá sama, vydaná se nemění.
 - **Test, který se neměřil** – dokud nemá hodnotu ani RPE, jde ze dne odebrat
-  tlačítkem *Odebrat test z dne* dole na stránce testu (viz `docs/baterie.md`).
+  tlačítkem *Odebrat test z dne* dole na stránce testu (viz `docs/balicky.md`).
 
 ## Kontrola hned při zadávání
 
@@ -46,7 +46,7 @@ Pro měření skupiny s tabletem u desky: v testovacím dni tlačítko **Režim
 u přístroje** (nebo odkaz *u přístroje* v Týmovém testování) otevře celou
 obrazovku bez menu:
 
-- nahoře postup baterií (hotové testy zeleně, aktuální zvýrazněný, „test 2 z 5“),
+- nahoře postup testů (hotové testy zeleně, aktuální zvýrazněný, „test 2 z 5“),
 - táž mřížka pokusů, stopky a pauza, RPE po zátěžovém testu přímo pod mřížkou
   s výzvou zeptat se, než klient odejde,
 - velká tlačítka *Uložit hodnoty* a *Uložit a další test: …*; Enter skáče na
@@ -99,7 +99,7 @@ zakládání dne. Objeví se v hlavičce zprávy.
 
 Na kartě klienta ikona QR, v **Týmovém přehledu** tlačítko **QR karty** pro celou
 skupinu (tisk 2 karty vedle sebe). Naskenováním karty tabletem se otevře dnešní
-testovací den klienta; když ještě není, aplikace nabídne ho založit podle baterie.
+testovací den klienta; když ještě není, aplikace nabídne ho založit podle balíčku.
 
 ## Tablet a telefony v síti laboratoře
 

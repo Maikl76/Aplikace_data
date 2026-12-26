@@ -86,7 +86,7 @@ skutečné stránce s vašimi daty, takže nezastará a rovnou se podle ní klik
   *Vyberte klienta* tlačítko **Klient ještě není v aplikaci** a ve
   formuláři dne odkaz *Založit nového klienta*; po založení se formulář dne
   vrátí s klientem už vybraným.
-- **Den bez testů** (sport nemá baterii): průvodce ukáže na *Přidat test*.
+- **Den bez testů** (sport nemá balíček): průvodce ukáže na *Přidat test*.
 - **Přístroj, který aplikace nezná:** tlačítko **Aplikace můj přístroj
   nezná** ukáže na *Přidat přístroj*; po jeho uložení průvodce pokračuje
   nahráním souboru.

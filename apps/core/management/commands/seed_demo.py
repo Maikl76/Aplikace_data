@@ -126,7 +126,7 @@ RANGES = {
     "wingate_revolutions": (55, 80), "lactate_max": (9, 16), "hr_max": (170, 200),
 }
 
-# Baterie testů pro demo sporty (kód sportu, kategorie, protokoly v pořadí).
+# Balíčky pro sport pro demo sporty (kód sportu, kategorie, protokoly v pořadí).
 DEMO_BATTERIES = [
     ("tenis", "", ["bodycomp", "cmj", "grip", "iso_shoulder", "serve"]),
     ("veslovani", "", ["bodycomp", "spiro_ramp", "imtp", "cmj"]),
@@ -136,7 +136,7 @@ DEMO_BATTERIES = [
 
 
 
-# Jiné zaměření pro rekreanty: (kód, název, testy baterie v pořadí).
+# Jiné zaměření pro rekreanty: (kód, název, testy balíčku v pořadí).
 DEMO_FOCUS = ("kondice", "Kondice a zdraví", ["bodycomp", "grip", "cmj", "sls"])
 
 # Ukázková nabídka pro objednávky: (druh, název, cena, minut, testy, popis)
@@ -211,7 +211,7 @@ class Command(BaseCommand):
                 BatteryItem.objects.get_or_create(battery=battery, protocol=protocols[code],
                                                   defaults={"order": order})
 
-        # Jiné zaměření bez sportu (rekreanti) s vlastní baterií; klienty mu ukázka
+        # Jiné zaměření bez sportu (rekreanti) s vlastním balíčkem; klienty mu ukázka
         # nepřiděluje – klient ho dostane z ukázkového balíčku v objednávkách.
         focus, _ = Sport.objects.get_or_create(
             organization=org, code=DEMO_FOCUS[0],
@@ -265,7 +265,7 @@ class Command(BaseCommand):
                               "humidity_pct": random.randint(35, 60)},
                 )
 
-                # Měří se podle baterie sportu; občas jeden test vypadne,
+                # Měří se podle balíčku pro sport; občas jeden test vypadne,
                 # ať data vypadají jako ze skutečného provozu.
                 battery = next(codes for code, _, codes in DEMO_BATTERIES if code == sport_code)
                 chosen = [c for c in battery if len(battery) < 4 or random.random() > 0.12]
@@ -318,13 +318,13 @@ class Command(BaseCommand):
                 offer = Offer.objects.create(organization=org, kind=kind, name=name, price=price,
                                              duration_min=minutes, order=order, description=text)
                 offer.protocols.set([protocols[c] for c in codes if c in protocols])
-            # Balíček pro rekreanty bez vybraných testů: měří se podle baterie zaměření.
+            # Balíček pro rekreanty bez vybraných testů: měří se podle balíčku pro to zaměření.
             if focus := Sport.objects.filter(organization=org, code=DEMO_FOCUS[0]).first():
                 Offer.objects.create(
                     organization=org, kind=Offer.Kind.PACKAGE, name=DEMO_FOCUS[1], price=1200,
                     duration_min=60, order=len(DEMO_OFFERS), focus=focus,
                     description="Pro rekreanty bez sportu: složení těla, síla stisku, výskok "
-                                "a stabilita – testy podle baterie zaměření.")
+                                "a stabilita – testy podle balíčku pro to zaměření.")
 
         if not Slot.objects.filter(organization=org, start__gt=timezone.now()).exists():
             tz = timezone.get_current_timezone()

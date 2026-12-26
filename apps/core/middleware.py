@@ -64,7 +64,7 @@ SECTION_RULES = [
     # apps.catalog.norms: may_decide, apps.rules.rights), navrhnout hodnotu smí „nastavení
     # testů nebo sportů“.
     # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své produkty,
-    # metodik sportu pro testy v bateriích svých sportů) – apps.catalog.settings_views
+    # metodik sportu pro testy v balíčcích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
     (r"^/nastaveni/(dotazniky|reference|naroky)/", WRITE, "settings_sports"),

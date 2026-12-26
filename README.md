@@ -75,7 +75,7 @@ nový přístroj (DEXA, InBody…) bez programování v [docs/novy-pristroj.md](
 DSI, ODS a kontrola pokusů v [docs/diagnostika.md](docs/diagnostika.md),
 metodika testování (produkt krok za krokem, čtyři otázky u výsledku, kdo rozhoduje) v [docs/metodika.md](docs/metodika.md),
 vědecké články (nahrát, co jsme v článku našli, použít ve zprávách) v [docs/clanky.md](docs/clanky.md),
-baterie testů, Týmové testování, Přehled na týden a týmový přehled v [docs/baterie.md](docs/baterie.md),
+balíčky pro sport, Týmové testování, Přehled na týden a týmový přehled v [docs/balicky.md](docs/balicky.md),
 stopky, RPE, QR karty a tablet v síti v [docs/terenni-testovani.md](docs/terenni-testovani.md),
 plán opakování, Kdo je na řadě a připomínky v [docs/opakovane-mereni.md](docs/opakovane-mereni.md),
 výchozí měření, MDC z vlastních dat a semafor připravenosti v [docs/vychozi-mereni-a-pripravenost.md](docs/vychozi-mereni-a-pripravenost.md),
@@ -212,7 +212,7 @@ popisuje [docs/nastaveni.md](docs/nastaveni.md), přístupy
 |---|---|
 | **Správce** | vše včetně uživatelů, přístupů a provozu |
 | **Laborant / diagnostik** | zadávat a opravovat měření, importovat, klienti, připravit zprávu k vydání – pro přidělené sporty, se jmény; **nevydává a nesmí mazat měření** |
-| **Metodik** | odpovídá za sporty a metodiky měření: baterie, normy, pravidla, testy a MDC, vydává zprávy pro své sporty; bez jmen |
+| **Metodik** | odpovídá za sporty a metodiky měření: balíčky pro sport, normy, pravidla, testy a MDC, vydává zprávy pro své sporty; bez jmen |
 | **Výzkumník** | jen číst; identitu klientů nevidí. Aplikace mu každé uložení odmítne. |
 | **Klient / zákonný zástupce** | vlastní portál `/muj/`: své výsledky, zprávy pro klienta, dotazníky, souhlasy a sdílení s trenérem; účet vzniká z pozvánky (karta klienta, potvrzení objednávky) nebo odkazem na e‑mail uložený v laboratoři (viz [docs/portal.md](docs/portal.md)) |
 | **Trenér** | vlastní portál `/trener/`: jen klienti, kteří mu sdílení potvrdili, jménem; trendy, přehled skupiny, zprávy pro trenéra; o sdílení žádá kódem klienta |
@@ -262,7 +262,7 @@ Rozptyl pokusů nad mezí metriky a čísla, která nesedí, hlásí
 mřížka už při psaní (`static/js/zadavani.js`, po uložení totéž ze serveru).
 
 **Režim u přístroje** (`/mereni/provedeni/<id>/u-pristroje/`) je táž mřížka
-na celé obrazovce bez menu: postup baterií, velká tlačítka *Uložit a další
+na celé obrazovce bez menu: postup testů, velká tlačítka *Uložit a další
 test*, RPE pod mřížkou, po posledním testu shrnutí dne a *Další klient*.
 Viz `docs/terenni-testovani.md`.
 

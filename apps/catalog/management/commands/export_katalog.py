@@ -11,7 +11,7 @@ DEFAULT = Path(settings.BASE_DIR) / "katalog" / "katalog.json"
 
 
 class Command(BaseCommand):
-    help = ("Uloží nastavení (sporty, testy, metriky, MDC, baterie, normy, pravidla, články, "
+    help = ("Uloží nastavení (sporty, testy, metriky, MDC, balíčky pro sport, normy, pravidla, články, "
             "dotazníky, nabídku, genetiku) do souboru v repozitáři, aby se dalo přenést na "
             "jiný počítač nebo na server. V aplikaci totéž: Nastavení → Další nastavení → Přenos nastavení.")
 

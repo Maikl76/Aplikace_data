@@ -83,7 +83,7 @@ se liší, a že skutečnou změnu zatím nejde posoudit.
 
 - Otázky a co je zodpovězené: `apps/catalog/answers.py` – jedna pravda pro seznam produktů, stránku
   produktu, Kdo za co odpovídá i Asistentku. Počítají se testy, které pracoviště
-  opravdu měří: v produktech a v bateriích sportů (`steps.tests_in_use`).
+  opravdu měří: v produktech a v balíčcích sportů (`steps.tests_in_use`).
 - Stránka výsledku: `apps/catalog/result_views.py`, nabídka a uložení `result_setup.py`, ukázka
   `result_preview.py`; šablony `templates/catalog/result.html`, `_result_preview.html`,
   `otazky/*.html`.

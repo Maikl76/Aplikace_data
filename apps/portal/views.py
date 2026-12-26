@@ -428,7 +428,7 @@ def coach_home(request):
     pending = (Sharing.objects.filter(coach=request.user, status=Sharing.Status.REQUESTED)
                .select_related("subject").order_by("-created_at"))
 
-    # Týmový přehled po bateriích: klienti téhož sportu vedle sebe.
+    # Týmový přehled po balíčcích: klienti téhož sportu vedle sebe.
     tables = []
     by_battery = {}
     for s in rows:

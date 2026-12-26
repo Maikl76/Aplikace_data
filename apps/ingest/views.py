@@ -202,7 +202,7 @@ def upload_target(request) -> dict:
         battery = (TestBattery.objects.filter(pk=request.POST.get("testovani_baterie") or None,
                                               sport__in=Sport.objects.for_user(request.user))
                    .select_related("sport").first())
-        # skupina z Týmového testování (sport, kategorie, tým); starší formulář jen baterii
+        # skupina z Týmového testování (sport, kategorie, tým); starší formulář jen balíček
         explicit = request.POST.get("testovani_skupina", "")
         group = explicit or selection.group_value(battery)
         found, label, _ = selection.group_subjects(request.user, group)
@@ -213,7 +213,7 @@ def upload_target(request) -> dict:
         if explicit:      # zpět na tentýž výběr: skupina a co se měří
             back += [(key, value) for key, value
                      in parse_qsl(request.POST.get("testovani_dotaz", ""))
-                     if key in ("skupina", "co", "produkty", "sada", "testy")]
+                     if key in ("skupina", "vybrano", "produkty", "balicky", "testy")]
         elif battery is not None:
             back.append(("baterie", battery.pk))
         return {"den": day.isoformat(),

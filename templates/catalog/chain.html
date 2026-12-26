@@ -14,7 +14,7 @@
 <nav class="card p-3 mb-4" aria-label="Sport" data-kontext>
   <div class="flex flex-wrap items-center gap-2">
     <span class="text-sm font-medium">Sport:</span>
-    {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{% url 'sport_chain' %}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% empty %}<span class="text-sm text-muted">Zatím žádný sport nebo zaměření – založte ho v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</span>{% endfor %}
+    {% for s in sports %}<a class="btn btn-sm{% if sport and sport.pk == s.pk %} btn-primary{% endif %}" href="{% url 'sport_chain' %}?pro={{ s.pk }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% empty %}<span class="text-sm text-muted">Zatím žádný sport nebo zaměření – založte ho ve <a class="link" href="{% url 'sport_list' %}">Sportech a balíčcích</a>.</span>{% endfor %}
   </div>
 </nav>
 
@@ -37,7 +37,7 @@
     <p class="text-sm mt-3 px-3 py-2 rounded-lg" style="background: var(--accent-soft)" data-dalsi-krok>
       <strong>Teď:</strong> {% if data.next.url %}<a class="link" href="{{ data.next.url }}">{{ data.next.text }}</a>{% else %}{{ data.next.text }}{% endif %}</p>
     {% if try_metrics %}<p class="text-sm mt-2"><a class="link" href="#zkouska">Zkouška na hodnotě</a> – zadejte hodnotu ukazatele a uvidíte, co by z ní řekla zpráva.</p>{% endif %}
-    {% if not data.has_battery %}<p class="text-xs text-muted mt-2">Sport zatím nemá baterii testů – ukazatele se berou jen z nároků. Baterii sestavíte v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</p>{% endif %}
+    {% if not data.has_battery %}<p class="text-xs text-muted mt-2">Sport zatím nemá balíček testů – ukazatele se berou jen z nároků. Sestavíte ho ve <a class="link" href="{% url 'sport_list' %}">Sportech a balíčcích</a>.</p>{% endif %}
   </section>
 
   <section class="card p-4 mb-4" id="doplneni" data-doplneni>
@@ -98,14 +98,14 @@
       </div>
     </section>
   {% empty %}
-    <section class="card p-4 mb-4"><p class="text-sm">Sport zatím nemá nároky. Začněte v <a class="link" href="{{ data.demands_url }}">Nárocích sportu</a> – <em>Navrhnout podle baterie</em> je navrhne podle testů, které se ve sportu měří.</p></section>
+    <section class="card p-4 mb-4"><p class="text-sm">Sport zatím nemá nároky. Začněte v <a class="link" href="{{ data.demands_url }}">Nárocích sportu</a> – <em>Navrhnout podle balíčku</em> je navrhne podle testů, které se ve sportu měří.</p></section>
   {% endfor %}
 
   {% if data.others %}
     <section class="card mb-4" data-bez-naroku>
       <div class="p-4 pb-2">
         <h2 class="card-title">Ukazatele bez nároku</h2>
-        <p class="text-xs text-muted mt-1">Klíčové ukazatele z baterie, které nepatří k žádné schopnosti. Ve zprávě jsou v tabulce výsledků, ale ne v části <em>Co to znamená pro váš sport</em>.</p>
+        <p class="text-xs text-muted mt-1">Klíčové ukazatele z balíčku, které nepatří k žádné schopnosti. Ve zprávě jsou v tabulce výsledků, ale ne v části <em>Co to znamená pro váš sport</em>.</p>
       </div>
       <div class="hs-tabulka">
         <div class="hs-radek hs-hlavicka" aria-hidden="true"><span>Ukazatel</span><span>Postavení</span><span>Změna</span><span>Pravidla</span></div>

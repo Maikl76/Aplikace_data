@@ -64,10 +64,10 @@ class TestSession(OrgScopedModel):
     temperature_c = models.FloatField("teplota (°C)", null=True, blank=True)
     humidity_pct = models.FloatField("vlhkost (%)", null=True, blank=True)
     note = models.TextField("poznámka", blank=True)
-    # Podle které baterie byl den založen (Individuální i Týmové testování).
-    # Řídí pořadí testů při zadávání a v režimu u přístroje; prázdné = baterie
+    # Podle kterého balíčku pro sport byl den založen (Individuální i Týmové testování).
+    # Řídí pořadí testů při zadávání a v režimu u přístroje; prázdné = balíček
     # sportu a kategorie klienta.
-    battery = models.ForeignKey("catalog.TestBattery", verbose_name="baterie testů",
+    battery = models.ForeignKey("catalog.TestBattery", verbose_name="balíček pro sport",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="sessions")
     # Které produkty se v den měřily (Co budete měřit? – apps/measurements/selection.py).

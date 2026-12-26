@@ -87,7 +87,7 @@
   {% endfor %}
 </div>
 
-<p class="mt-6 text-xs text-muted">Týden se skládá z dat: testovací dny podle skupin (baterií), objednávky na termíny v týdnu,
+<p class="mt-6 text-xs text-muted">Týden se skládá z dat: testovací dny podle skupin (balíčků), objednávky na termíny v týdnu,
   termíny dalšího měření podle plánu opakování a dny, které mají hodnoty, ale zatím ne zprávu. Plánuje se
   v <a class="link" href="{% url 'today' %}">Týmovém testování</a>{% if pristup.bookings %} a v <a class="link" href="{% url 'booking_list' %}">Objednávkách</a>{% endif %}.</p>
 {% endblock %}

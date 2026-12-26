@@ -77,7 +77,7 @@ def test_novy_testovaci_den_predvyplni_baterii(lab):
     wingate = Protocol.objects.get(code="wingate")
     import re
 
-    checked = set(re.findall(r'name="protocols" value="(\d+)" id="[^"]+" checked', html))
+    checked = set(re.findall(r'name="protocols" value="(\d+)" checked', html))
     assert checked == {str(wingate.pk), str(Protocol.objects.get(code="sj").pk)}  # DSI se neměří
 
     client.post("/mereni/novy/", {"subject": hrac.pk, "date": "2026-09-01",
@@ -200,7 +200,7 @@ def test_baterie_se_prenese_s_katalogem(lab):
 
 def test_sport_bez_baterie_si_ji_muze_zalozit(lab):
     *_, hokej, client = lab
-    assert "Založit baterii pro celý sport" in client.get("/sporty/").content.decode()
+    assert "Založit balíček pro celý sport" in client.get("/sporty/").content.decode()
     client.post(f"/sporty/{hokej.pk}/baterie/", {"category": ""})
     assert TestBattery.objects.filter(sport=hokej, category="").count() == 1
-    assert "Založit baterii pro celý sport" not in client.get("/sporty/").content.decode()
+    assert "Založit balíček pro celý sport" not in client.get("/sporty/").content.decode()

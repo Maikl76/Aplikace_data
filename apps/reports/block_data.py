@@ -344,7 +344,7 @@ def key_table(report, context, volby) -> dict | None:
 
 
 def next_time(report, context, volby) -> dict | None:
-    """Kdy přijít příště (plán klienta nebo sady testů) a kde klient najde své výsledky."""
+    """Kdy přijít příště (plán klienta nebo balíčku pro sport) a kde klient najde své výsledky."""
     from apps.subjects import accounts, retest
 
     from .models import Audience

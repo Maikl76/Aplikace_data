@@ -76,7 +76,7 @@ def groups(user) -> list[tuple[str, list[Item]]]:
             item("odpovednosti", "Kdo za co odpovídá", "Komu patří který produkt a sport.",
                  "responsibilities")]),
         ("Sporty", [
-            item("sporty", "Zaměření a baterie",
+            item("sporty", "Sporty a balíčky",
                  "Sporty a jiná zaměření; které testy se v nich měří najednou.", "sport_list")
             if on["sporty"] else
             item("sporty", "Sporty", "Sport u klienta určuje, které hodnoty pro něj platí.",

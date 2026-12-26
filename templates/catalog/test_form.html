@@ -236,21 +236,21 @@
     </div>
   </section>
 
-  {# --- 3. baterie (jen se zapnutým Zaměřením a bateriemi) -------------------------- #}
+  {# --- 3. balíčky (jen se zapnutými balíčky pro sport) -------------------------- #}
   {% if moduly.sporty %}
   <section class="card p-5">
     <div class="flex items-start gap-3 mb-3">
       <span class="krok-cislo">3</span>
-      <div><h2 class="card-title">Do kterých baterií</h2>
+      <div><h2 class="card-title">Do kterých balíčků</h2>
         <p class="text-sm text-muted">Test se pak předvyplní každému novému testovacímu dni klientů daného sportu (kategorie).
-          Nepovinné – zařadit jde i později v Zaměření a baterie.</p></div>
+          Nepovinné – zařadit jde i později ve Sportech a balíčcích.</p></div>
     </div>
     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 text-sm">
       {% for b in batteries %}
         <label class="flex items-center gap-2"><input type="checkbox" name="baterie" value="{{ b.pk }}" {% if b.pk|stringformat:"s" in battery_ids %}checked{% endif %}>
           {{ b.sport.name }} – {% if b.category %}{{ b.category }}{% elif b.sport.is_sport %}celý sport{% else %}celé zaměření{% endif %}</label>
       {% empty %}
-        <p class="text-muted">Zatím žádné baterie. Založíte je v <a class="link" href="{% url 'sport_list' %}">Zaměření a baterie</a>.</p>
+        <p class="text-muted">Zatím žádné balíčky. Založíte je v <a class="link" href="{% url 'sport_list' %}">Sporty a balíčky</a>.</p>
       {% endfor %}
     </div>
   </section>

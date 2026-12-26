@@ -114,7 +114,7 @@ a příjmení; trenér si heslo nastaví z jednorázového odkazu). Trenér v po
 
 - jen klienty, kteří mu sdílení potvrdili – jménem, s klíčovými
   ukazateli, trendy, stranovými rozdíly a seznamem měření,
-- přehled skupiny po bateriích testů (poslední hodnota, změna proti minule
+- přehled skupiny po balíčcích pro sport (poslední hodnota, změna proti minule
   nad pásmem chyby měření, průměr skupiny),
 - vydané zprávy **pro trenéra** (zpráva z testování jako živá verze, jako
   u klienta); zprávy pro klienta a lékaře ne.

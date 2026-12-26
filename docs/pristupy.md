@@ -9,9 +9,9 @@ Dvě nezávislé věci:
   vyšetření, objednávky.
 - **Co smí (oprávnění):** zadávat měření a nahrávat soubory; zakládat
   a upravovat klienty (i souhlasy, pozvánky, sdílení, plán, cíle); připravovat
-  zprávy; vydávat zprávy; nastavovat sporty (baterie, normy, pravidla,
+  zprávy; vydávat zprávy; nastavovat sporty (balíčky, normy, pravidla,
   dotazníky, pravidla interních referencí sportu, jak zpráva vypadá, popisy pro
-  klienta u testů v bateriích sportu, nároky sportu a poznatky z článků
+  klienta u testů v balíčcích pro sport, nároky sportu a poznatky z článků
   pro sport); nastavovat produkty a testy (testy, ukazatele, MDC,
   popisy, přístroje – jen pro produkty, za které odpovídá);
   stahovat data do tabulek; upravovat knihovnu článků.
@@ -92,7 +92,7 @@ role. Výzkumník nic nemění, nabízí se mu proto jen to, co může číst na
 | klienty zakládat a upravovat | ano | ano | ne | ne |
 | připravovat zprávy | ano | ano | ano | ne |
 | vydávat a předávat zprávy | ano | ne | ano | ne |
-| sporty, baterie, normy, pravidla, dotazníky | ano | ne | ano | ne |
+| sporty, balíčky, normy, pravidla, dotazníky | ano | ne | ano | ne |
 | testy, ukazatele, MDC, přístroje | ano | ne | ano (své metodiky) | ne |
 | exporty | ano | ne | ano | ne |
 | knihovna článků (úpravy) | ano | ne | ano | ne |
@@ -210,9 +210,9 @@ Odpovídá za **produkty** (force plate, dynamometrie, spiroergometrie, složen�
 těla, terénní testy, jiné a další, které metodici založí): co klient dostane, testy, ukazatele
 a všechno, co o výsledcích řekne zpráva – popisy pro klienta, normy, MDC a SWC, upozornění –,
 sloupce exportů a přístroje;
-a za **sporty**, kde upřesní, co se liší (baterie, nároky, normy, MDC a pravidla jen pro svůj sport,
+a za **sporty**, kde upřesní, co se liší (balíček, nároky, normy, MDC a pravidla jen pro svůj sport,
 dotazníky, pravidla interních referencí svého sportu, popisy pro klienta
-u testů v bateriích svých sportů, vydávání zpráv pro klienty svých sportů). Nový produkt založí kterýkoli
+u testů v balíčcích svých sportů, vydávání zpráv pro klienty svých sportů). Nový produkt založí kterýkoli
 metodik s nastavením testů a rovnou za něj odpovídá; další odpovědné
 metodiky přidá on nebo správce (*Metodika testování → Produkty*, nebo
 u kolegy v *Nastavení → Kolegové*). Jména klientů nevidí, dokud mu je
@@ -227,7 +227,7 @@ produktu a sportu chybí, je v *Metodika testování → Další nastavení → 
 
 Co to znamená uvnitř stránek nastavení:
 
-- **Zaměření a baterie**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
+- **Sporty a balíčky**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání klienta.
@@ -238,7 +238,7 @@ Co to znamená uvnitř stránek nastavení:
   napsáno, ve kterých produktech je a který metodik za ně odpovídá.
 - **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
   s nastavením testů u ukazatelů a testů svých produktů, s nastavením
-  sportů u testů v bateriích svých sportů (popis čtou jeho klienti
+  sportů u testů v balíčcích svých sportů (popis čtou jeho klienti
   a trenéři); ostatní řádky jsou „jen čtení“, laborant a výzkumník jen čtou.
   Popis je jeden pro všechny sporty. Uloží se jen to, co uživatel na stránce
   změnil: stránka otevřená déle nepřepíše popis, který mezitím uložil
@@ -270,7 +270,7 @@ ostatní ukázkové účty.
   po smazání týmu, `require(klíč)` pro pohledy, `grant()` pro skripty
   a testy. Záznam `core.Access` (1:1 k účtu), šablony `PRESETS`.
 - `OrgScopedQuerySet.for_user` filtruje každý dotaz podle rozsahu
-  (klient, tabulky s klientem, sport, tým, baterie; soubor z přístroje
+  (klient, tabulky s klientem, sport, tým, balíček; soubor z přístroje
   podle nahrávajícího).
 - `RoleAccessMiddleware` hlídá celé sekce a zapisující akce podle adresy
   (`SECTION_RULES`), pohledy klíčové akce (`access.can`, `require`).

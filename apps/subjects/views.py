@@ -87,7 +87,7 @@ def subject_detail(request, pk):
     for session in sessions:
         session.protokoly = sorted({run.protocol.name for run in session.protocol_runs.all()})
     # „Poslední měření“ = poslední den, kdy se něco naměřilo; den jen
-    # naplánovaný podle baterie (zatím prázdný) se nepočítá.
+    # naplánovaný podle balíčku (zatím prázdný) se nepočítá.
     measured = [s for s in sessions if s.hodnot]
 
     goal_progress = goals.goals_for(subject)
@@ -190,13 +190,11 @@ def team_qr(request):
 @login_required
 def subject_today(request, pk):
     """
-    Cíl QR kódu z kartičky: dnešní testovací den klienta. Když ještě
-    neexistuje, nabídne ho založit – s produkty z minula, jinak podle baterie
-    jeho sportu (se zapnutým Zaměřením a bateriemi).
+    Cíl QR kódu z kartičky: dnešní testovací den klienta. Když ještě neexistuje, nabídne ho
+    založit – se stejným předvybraným výběrem jako Individuální testování.
     """
     from django.utils import timezone
 
-    from apps.core import modules
     from apps.measurements import planning, selection
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
@@ -204,23 +202,18 @@ def subject_today(request, pk):
     session = TestSession.objects.filter(subject=subject, date=today).first()
     if session:
         return redirect("session_detail", pk=session.pk)
-    kinds = selection.last_products(subject, before=today)
-    if kinds:
-        protocols = selection.product_protocols(kinds, subject.organization)
-    elif modules.enabled("sporty", subject.organization):
-        protocols = planning.battery_protocols(subject)
-    else:
-        protocols = []
+    offer = selection.Offer(request.user, sport=subject.sport, category=subject.category)
+    choice = offer.for_subject(subject, before=today)
     if request.method == "POST":
         session = TestSession.objects.create(organization=subject.organization,
                                              subject=subject, date=today,
-                                             operator=request.user)
-        session.products.set(kinds)
-        planning.ensure_runs(session, protocols)
+                                             operator=request.user, battery=choice.package)
+        session.products.set(choice.products)
+        planning.ensure_runs(session, choice.tests)
         return redirect("session_detail", pk=session.pk)
     search.label([subject], request.user, subject=lambda s: s)
     return render(request, "subjects/today_confirm.html", {
-        "subject": subject, "today": today, "protocols": protocols, "products": kinds})
+        "subject": subject, "today": today, "choice": choice})
 
 
 # --- ruční založení a úprava -------------------------------------------------------
@@ -532,7 +525,7 @@ def subject_baseline(request, pk):
 
 @login_required
 def subject_retest(request, pk):
-    """Plán opakování u klienta: podle baterie, vlastní interval, konkrétní termín; připomínka hned."""
+    """Plán opakování u klienta: podle balíčku, vlastní interval, konkrétní termín; připomínka hned."""
     from django.contrib import messages
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
@@ -543,7 +536,7 @@ def subject_retest(request, pk):
         plan = retest.plan_for(subject)
         if plan.due is None:
             messages.error(request, "Bez termínu dalšího měření není co připomínat – nastavte "
-                                    "interval u baterie sportu, nebo plán u klienta.")
+                                    "interval u balíčku pro sport, nebo plán u klienta.")
             return redirect(back)
         link = retest.booking_link(request.build_absolute_uri("/"))
         sent = retest.remind(plan, user=request.user, booking_url=link, manual=True)

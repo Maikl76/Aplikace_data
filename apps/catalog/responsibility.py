@@ -161,7 +161,7 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
                                 "Odpovědného metodika určí správce v Nastavení → Kolegové.",
                                 reverse("colleagues") if is_admin else ""))
         if not data["has_battery"]:
-            row.gaps.append(Gap("Bez baterie testů – testovací den se nepředvyplní.",
+            row.gaps.append(Gap("Bez balíčku pro sport – testovací den se nepředvyplní.",
                                 reverse("sport_list") + f"#zamereni-{sport.code}", optional=True))
         if not s["demands"] and on["naroky"]:
             row.gaps.append(Gap(("Nároky sportu čekají na schválení." if s["demands_proposed"]
@@ -380,7 +380,7 @@ def product_step(user, rows: list[Row] | None = None, *, only_mine: bool = False
 
 def sport_step(user, rows: list[Row] | None = None, *, outer: bool = False,
                only_mine: bool = False) -> dict | None:
-    """Sporty: co by šlo pro sport upřesnit. Nepovinné; vypnuté Zaměření a baterie = žádný."""
+    """Sporty: co by šlo pro sport upřesnit. Nepovinné; vypnuté Sporty a balíčky = žádný."""
     if not modules.enabled("sporty", user.organization):
         return None
     return _step("Sporty", rows if rows is not None else sport_rows(user, outer=outer),

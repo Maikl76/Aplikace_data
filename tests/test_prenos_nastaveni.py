@@ -73,7 +73,7 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
     _druha_instance(org)
     counts = transfer.import_catalog(data, default_org=org)
     assert counts["sporty"]["nove"] == 1 and counts["týmy"]["nove"] == 1
-    assert counts["nabídka objednávek"]["nove"] == 1 and counts["baterie testů"]["nove"] == 1
+    assert counts["nabídka objednávek"]["nove"] == 1 and counts["balíčky pro sport"]["nove"] == 1
     assert counts["nastavení pracoviště"]["zmenene"] == 1
     org.refresh_from_db()
     assert org.auto_draft is False and org.reference_min_subjects == 10

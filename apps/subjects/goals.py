@@ -18,7 +18,7 @@ from .models import Goal
 
 
 def metric_choices(subject):
-    """Klíčové ukazatele: napřed z baterie klienta, pak ostatní klíčové v katalogu."""
+    """Klíčové ukazatele: napřed z balíčku klienta, pak ostatní klíčové v katalogu."""
     from apps.measurements.planning import battery_for
 
     shared = MetricDef.objects.filter(protocol_metrics__is_primary=True, is_active=True)

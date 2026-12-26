@@ -7,7 +7,7 @@ sport“ (apps.reports.sport_profile). Nároky spravuje **metodik sportu** (spor
 účtu a nastavení sportů) nebo správce; do zpráv jdou až **schválené** (stav platí).
 
 Ukazatele se k nové schopnosti předvyplní z ukazatelů, které k ní patří (seznam
-v seed_data.ABILITIES) a které se ve sportu opravdu měří (testy v bateriích sportu).
+v seed_data.ABILITIES) a které se ve sportu opravdu měří (testy v balíčcích pro sport).
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def abilities(organization):
 
 
 def battery_metric_ids(sport) -> set[int]:
-    """Ukazatele, které se ve sportu měří – z testů v bateriích sportu."""
+    """Ukazatele, které se ve sportu měří – z testů v balíčcích pro sport."""
     return set(MetricDef.objects.filter(
         protocol_metrics__protocol__battery_items__battery__sport=sport)
         .values_list("pk", flat=True))
@@ -88,7 +88,7 @@ def missing_abilities(sport):
 
 
 def from_battery(sport) -> list[Ability]:
-    """Schopnosti, které jdou navrhnout podle baterie: mají ukazatel, který se ve sportu měří."""
+    """Schopnosti, které jdou navrhnout podle balíčku: mají ukazatel, který se ve sportu měří."""
     return [a for a in missing_abilities(sport) if suggested_metrics(a, sport)]
 
 

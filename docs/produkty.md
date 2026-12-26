@@ -82,30 +82,36 @@ prahy, zóny a laktátová křivka jdou do zprávy – viz [Tréninkové zóny a
 
 ## Testování podle produktů
 
-*Co budete měřit?* (`apps/measurements/selection.py`) je stejné v Individuálním
-i Týmovém testování:
+*Co budete měřit?* (`apps/measurements/selection.py`, `static/js/co_merit.js`) je jedna nabídka
+pro Individuální i Týmové testování. Zaškrtnout jde cokoliv dohromady:
 
-- **Produkt** – jeden nebo víc. Testy vybraných produktů se zaškrtnou v pořadí
-  produktů (v produktu podle názvu); co se neměří, operátor odškrtne. Vybraný modul
-  přidá i svůj produkt (a řekne to). Nabízejí se jen produkty, které mají aktivní
-  test z katalogu pracoviště.
-- **Sada testů** – baterie (jen se zapnutým *Zaměřením a bateriemi*), stejné testy
-  jako minule, nebo vlastní výběr.
+- **Produkty** – jen ty, které mají aktivní test z katalogu pracoviště. Vybraný modul přidá
+  i svůj produkt (a řekne to).
+- **Balíčky pro sport** (dřív baterie) – balíček sportu klienta nebo skupiny je první, víc než
+  osm se u klienta se sportem sbalí na *Balíčky jiných sportů*. S vypnutou částí *Sporty
+  a balíčky* tu stojí, že je pracoviště má vypnuté.
+- **Jednotlivé testy** – celý katalog pracoviště; od třinácti testů s hledáním.
 
-Testovací den si pamatuje, které produkty se měřily (`TestSession.products`) –
-podle nich vzniká zpráva. Na stránce dne jsou produkty vidět v záhlaví, testy jsou
-seřazené podle produktů a *Přidat produkt* přidá další (s jeho testy).
+**Rozhodují zaškrtnuté testy.** Produkt a balíček své testy jen zaškrtne nebo odškrtne najednou;
+test, který patří i jinému vybranému zdroji nebo ho někdo zaškrtl zvlášť, odškrtnutím nezmizí.
+Produkt, ze kterého nezbyl ani jeden test, se odškrtne sám. *Bude se měřit* (u týmu sloupce
+tabulky) ukazuje testy v pořadí, v jakém se budou měřit, a odkud každý je; křížkem se odeberou.
+Pořadí: testy balíčků, pak produktů, nakonec přidané zvlášť.
 
-- **Individuální testování**: bez výběru se předvyplní produkty z posledního dne;
-  když poslední den produkty neměl, platí dřívější chování – baterie sportu, jinak
-  stejné testy jako minule; u nového klienta produkty z jeho karty.
-- **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie,
-  tým, nebo klienti produktu (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`,
-  `produkt-<id>`) – a den; pak Co budete měřit. Tabulka je klienti skupiny × vybrané testy; *Založit testování pro
-  vybrané* založí dny s těmito testy a produkty. Soubor za skupinu i odkaz na zprávy
-  k vydání pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i sadu
-  podle baterie.
-- **Zopakovat den** a **dnešek z QR kartičky** si produkty berou z minula.
+Testovací den si pamatuje produkty (`TestSession.products`, vzniká podle nich zpráva) i balíček
+(`TestSession.battery`, první vybraný: pořadí a termín příštího měření). Na stránce dne jde
+přidat další produkt i balíček.
+
+- **Předvybrané u klienta**: co se podle produktů měřilo minule, u nového klienta produkty z jeho
+  karty, jinak balíček jeho sportu, jinak stejné testy jako minule. Stránka řekne proč. *Měřit
+  totéž* zaškrtne přesně testy z posledního dne.
+- **Týmové testování**: nahoře **skupina** – celý sport (zaměření), jeho kategorie, tým, nebo
+  klienti produktu (`sport-<id>`, `kat-<id>-<kategorie>`, `tym-<id>`, `produkt-<id>`) – a den.
+  Předvybraný je balíček sportu, u klientů produktu ten produkt. Po změně výběru se obnoví jen
+  tabulka (HTMX) a výběr je v adrese; po změně skupiny zůstane, co už někdo zaškrtl. *Založit
+  testování pro vybrané* založí dny s testy z tabulky. Soubor za skupinu i odkaz na zprávy
+  k vydání pracují se stejnou skupinou. Starší odkazy s `?baterie=` vyberou skupinu i balíček.
+- **Zopakovat den** a **dnešek z QR kartičky** vybírají stejně jako Individuální testování.
 
 ## Klienti produktu
 

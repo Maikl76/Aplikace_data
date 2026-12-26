@@ -1,7 +1,7 @@
 """
 Týmová zpráva pro trenéra (TeamReport).
 
-Jedna zpráva = jedna skupina (baterie testů sportu) × jeden trenér × období.
+Jedna zpráva = jedna skupina (balíček pro sport) × jeden trenér × období.
 Obsahuje jen klienty skupiny, kteří s tím trenérem výsledky sdílejí – stejně
 jako jeho portál. Data se počítají z týmového přehledu (apps/analytics/team):
 poslední hodnota do konce období, změna proti minulému měření posouzená proti
@@ -36,7 +36,7 @@ def _day(value) -> str:
 # --- kdo do zprávy patří ------------------------------------------------------------
 
 def group_subjects(user, battery) -> list:
-    """Aktivní klienti skupiny (sport a kategorie baterie) v rozsahu účtu."""
+    """Aktivní klienti skupiny (sport a kategorie balíčku) v rozsahu účtu."""
     from apps.subjects.models import Subject
 
     subjects = Subject.objects.for_user(user).filter(sport=battery.sport, is_active=True)
@@ -286,7 +286,7 @@ def release(report, *, user) -> TeamReport:
     if not report.is_editable:
         raise ReportError("Zpráva už je vydaná.")
     if report.battery is None:
-        raise ReportError("Skupina (baterie testů) mezitím zanikla – založte zprávu znovu.")
+        raise ReportError("Balíček pro sport, podle kterého zpráva vznikla, už není – založte zprávu znovu.")
     # kdo mezitím sdílení ukončil, do zprávy nepatří
     subjects = shared_with(list(report.subjects.all()), report.coach)
     if not subjects:

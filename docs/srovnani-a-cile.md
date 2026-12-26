@@ -9,7 +9,7 @@ Ke každé řadě klíčového ukazatele (hodnota dne, celek / obě strany) se
 dopočítá (`apps/analytics/compare.py`):
 
 - **od začátku sezóny** – změna proti prvnímu měření v této sezóně. Sezóna
-  začíná měsícem nastaveným u sportu (Metodika testování → Další nastavení → Zaměření a baterie →
+  začíná měsícem nastaveným u sportu (Metodika testování → Další nastavení → Sporty a balíčky →
   *Sezóna začíná*); bez nastavení lednem. U jiného zaměření (rekreanti, skupiny
   bez sportu) sezóna není a tohle srovnání se neukazuje. Je-li poslední měření v sezóně
   jediné, píše se „první měření v sezóně“;
@@ -59,12 +59,12 @@ klientů. Návrh je předvyplněný a uloží se až tlačítkem *Uložit*.
 
 **Řádky se nezakládají ručně** – vznikají samy z katalogu. Ukazatel přidaný
 k testu v *Testy* je na stránce hned: v první tabulce, když je test
-v baterii některého sportu, jinak v *Ostatních ukazatelích katalogu*. Test
-se v části *Jak testy probíhají* objeví, až je v baterii.
+v balíčku některého sportu, jinak v *Ostatních ukazatelích katalogu*. Test
+se v části *Jak testy probíhají* objeví, až je v balíčku.
 
 **Kdo popis doplní:** každý metodik, kterého se týká – s nastavením testů
 u ukazatelů a testů svých produktů, s nastavením sportů u testů
-v bateriích svých sportů; správce vše. Ostatní řádky jsou „jen čtení“.
+v balíčcích svých sportů; správce vše. Ostatní řádky jsou „jen čtení“.
 Text je jeden pro všechny sporty, takže změna se projeví všude, kde se
 ukazatel měří. Uloží se jen pole, která uživatel změnil – popis, který
 mezitím uložil kolega, starší stránka nepřepíše (při změně téhož pole se

@@ -16,7 +16,7 @@ nová verze vyzkouší a jak se nahraje na server, aby o data nikdo nepřišel.
 | **Provoz** – fakultní server | skutečná práce laboratoří | **skutečná data – jen tady** |
 
 Data se nikdy nepřenášejí z vývoje na server ani zpět. Na server se nahrává
-jen **nová verze aplikace** (kód). Katalog (MDC, pravidla, baterie, nabídka)
+jen **nová verze aplikace** (kód). Katalog (MDC, pravidla, balíčky pro sport, nabídka)
 se po spuštění provozu upravuje **přímo na serveru** v aplikaci.
 
 ## Verze = větve na GitHubu

@@ -20,7 +20,7 @@
 <div class="card overflow-x-auto">
   <table class="table">
     <thead><tr><th>Test</th><th class="max-md:hidden">Přístroj</th><th class="text-right">Ukazatelů</th>
-      <th class="text-right max-md:hidden">Pokusů</th>{% if moduly.sporty %}<th class="max-md:hidden">V bateriích</th>{% endif %}<th></th></tr></thead>
+      <th class="text-right max-md:hidden">Pokusů</th>{% if moduly.sporty %}<th class="max-md:hidden">V balíčcích</th>{% endif %}<th></th></tr></thead>
     <tbody>
       {% for p in protocols %}
         <tr {% if not p.is_active %}class="text-muted"{% endif %}>

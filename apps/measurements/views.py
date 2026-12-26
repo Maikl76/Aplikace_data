@@ -61,20 +61,14 @@ def _subject_options(form, user) -> list[dict]:
     return picker_options(form.fields["subject"].queryset, user)
 
 
-def _products_param(params):
-    """Vybrané produkty z formuláře; None = výběr ještě nepřišel (předvyplní se z minula)."""
-    return params.getlist("produkty") if params.get("produkty_vybrano") else None
-
-
 @login_required
 def session_create(request):
     """
-    Individuální testování: nový testovací den jednoho klienta. Co se bude měřit –
-    produkt (i víc; den si je zapamatuje), nebo sada testů (baterie jeho sportu, jiná
-    baterie, stejné testy jako minule) – testy předvyplní; jejich pořadí pak řídí
-    zadávání.
+    Individuální testování: nový testovací den jednoho klienta. Co se bude měřit, se zaškrtne
+    v jedné nabídce (produkty, balíčky pro sport, jednotlivé testy); den si produkty a balíček
+    zapamatuje a pořadí testů pak řídí zadávání.
     """
-    from . import selection, session_setup
+    from . import session_setup
 
     post = request.method == "POST"
     params = request.POST if post else request.GET
@@ -82,34 +76,33 @@ def session_create(request):
     # „sportovec“ = starší odkazy (záložky) z doby před přejmenováním na klienta
     subject = _active_subject(request.user, params.get("subject") if post
                               else request.GET.get("klient") or request.GET.get("sportovec"))
-    setup = session_setup.build(request.user, subject, day=day, sada=params.get("sada"),
-                                checked=request.POST.getlist("protocols") if post else None,
-                                co=params.get("co"), produkty=_products_param(params))
-    products = setup["kinds"] if setup["co"] == selection.PRODUCT else []
+    if post:                                   # odeslané testy platí tak, jak jsou zaškrtnuté
+        params = request.POST.copy()
+        params["vybrano"] = "1"
+    setup = session_setup.build(request.user, subject, day=day, choice_from=params)
+    choice = setup["choice"]
     initial = {"date": day}
     if subject is not None:
-        initial.update(subject=subject.pk, protocols=setup["checked_protocols"])
+        initial["subject"] = subject.pk
     form = TestSessionForm(request.POST or None, user=request.user, initial=initial)
     if post and form.is_valid():
         session = form.save(commit=False)
         session.organization = request.user.organization
         session.operator = request.user
-        session.battery = setup["battery"]
+        session.battery = choice.package
         session.save()
-        session.products.set(products)
-        planning.ensure_runs(session, planning.in_order(form.cleaned_data["protocols"],
-                                                        setup["order"]))
+        session.products.set(choice.products)
+        planning.ensure_runs(session, choice.tests)
         record(request, AuditLog.Action.CREATE, session, subject_code=session.subject.code,
-               produkty=[k.name for k in products])
+               produkty=[k.name for k in choice.products])
         return redirect("session_detail", pk=session.pk)
     if post and form.existing is not None and len(form.errors) == 1:
         # Den už existuje: druhý se nezakládá, zvolené testy se přidají do něj.
         session = form.existing
-        session.products.add(*products)
-        added = planning.ensure_runs(session, planning.in_order(
-            form.cleaned_data.get("protocols") or [], setup["order"]))
-        if session.battery_id is None and setup["battery"] is not None:
-            session.battery = setup["battery"]
+        session.products.add(*choice.products)
+        added = planning.ensure_runs(session, choice.tests)
+        if session.battery_id is None and choice.package is not None:
+            session.battery = choice.package
             session.save(update_fields=["battery", "updated_at"])
         messages.info(request, f"Testovací den {session.date:%d.%m.%Y} pro "
                                f"{session.subject.code} už existoval – otevřen"
@@ -121,28 +114,35 @@ def session_create(request):
     return render(request, "measurements/session_form.html", {
         "form": form, "setup": setup, "subject_options": _subject_options(form, request.user),
         "selected_subject": "" if selected in (None, "") else str(selected),
+        "conditions_open": any(form[name].errors for name in CONDITIONS)
+        or (post and any(request.POST.get(name) for name in CONDITIONS)),
         "may_add_subject": may_create(request.user)})
 
 
+CONDITIONS = ("location", "season_phase", "temperature_c", "humidity_pct", "fatigue_rating",
+              "note")
+
+
 @login_required
-def session_battery(request):
+def session_choice(request):
     """
-    Po výběru klienta, sady testů nebo data (HTMX): překreslí údaje
-    a upozornění ke klientovi, nabídku sad a testy.
+    Po výběru klienta nebo data (HTMX) překreslí údaje a upozornění ke klientovi a Co budete
+    měřit? Co už někdo zaškrtl, zůstane; u jiného klienta se předvybere jeho výběr.
     """
     from . import session_setup
 
-    keep = bool(request.GET.get("zachovat"))
+    chosen = request.GET.get("subject", "")
+    keep = (request.GET.get("upraveno") == "1"
+            and request.GET.get("pro_klienta", "") in ("", chosen))
     setup = session_setup.build(
-        request.user, _active_subject(request.user, request.GET.get("subject")),
-        day=_day(request.GET.get("date"), timezone.localdate()), sada=request.GET.get("sada"),
-        checked=request.GET.getlist("protocols") if keep else None,
-        co=request.GET.get("co"), produkty=_products_param(request.GET))
+        request.user, _active_subject(request.user, chosen),
+        day=_day(request.GET.get("date"), timezone.localdate()),
+        choice_from=request.GET if keep else None)
     return render(request, "measurements/_session_setup.html", {"setup": setup})
 
 
 def _pick_battery(request):
-    """Baterie, ze kterých lze vybírat, a ta vybraná (?baterie=, jinak první)."""
+    """Balíčky, ze kterých lze vybírat, a ten vybraný (?baterie=, jinak první)."""
     from apps.catalog.models import TestBattery
     from apps.subjects.models import Sport
 
@@ -165,8 +165,9 @@ def _battery_subjects(request, battery):
 def _team_choice(request, params) -> dict:
     """
     Týmové testování: u koho (skupina – sport, kategorie, tým, klienti produktu) a co se měří
-    (produkty, nebo sada testů – baterie sportu skupiny se zapnutým Zaměřením a bateriemi,
-    nebo vlastní výběr testů). Starší odkazy s ?baterie= vyberou skupinu i sadu podle baterie.
+    (společná nabídka: produkty, balíčky pro sport, jednotlivé testy). Bez výběru se předvybere
+    balíček sportu nebo produkt skupiny; po změně skupiny jen tehdy, když do výběru zatím nikdo
+    nesáhl. Starší odkazy s ?baterie= vyberou skupinu i balíček podle něj.
     """
     from urllib.parse import urlencode
 
@@ -176,10 +177,8 @@ def _team_choice(request, params) -> dict:
 
     from . import selection
 
-    user = request.user
-    with_batteries = modules.enabled("sporty", user.organization)
-    legacy = None
-    if with_batteries and str(params.get("baterie") or "").isdigit():
+    user, legacy = request.user, None
+    if modules.enabled("sporty", user.organization) and str(params.get("baterie") or "").isdigit():
         legacy = (TestBattery.objects.filter(pk=params.get("baterie"),
                                              sport__in=Sport.objects.for_user(user))
                   .select_related("sport").first())
@@ -188,70 +187,26 @@ def _team_choice(request, params) -> dict:
     if not group and groups:
         group = groups[0]["options"][0]["value"]
     subjects, group_label, sport = selection.group_subjects(user, group)
-    offered = selection.products(user)
-    co = params.get("co")
-    if co not in (selection.PRODUCT, selection.SET):
-        co = selection.SET if legacy is not None or not offered else selection.PRODUCT
-
-    batteries = (list(TestBattery.objects.filter(sport=sport).select_related("sport")
-                      .prefetch_related("items__protocol"))
-                 if with_batteries and sport is not None else [])
-    allowed = {p.pk: p for p in planning.protocol_choices(user.organization)}
-    kinds, notes, battery, sada, chosen_tests = [], [], None, "", []
-    if co == selection.PRODUCT:
-        codes = params.getlist("produkty")
-        if not codes and params.get("pro_skupinu") != group \
-                and (own := selection.group_product(user, group)) is not None:
-            codes = [own.code]          # právě vybraná skupina klientů produktu: měří se on
-        kinds, notes = selection.chosen_products(user, codes)
-        protocols = selection.product_protocols(kinds, user.organization)
-    else:
-        sada = params.get("sada") or (str(legacy.pk) if legacy is not None else "")
-        battery = next((b for b in batteries if str(b.pk) == sada), None)
-        if battery is None and sada != "rucne" and batteries:
-            kind_, _, rest = group.partition("-")
-            category = rest.partition("-")[2] if kind_ == "kat" else ""
-            battery = TestBattery.for_sport(sport, category) or batteries[0]
-        if battery is not None:
-            sada = str(battery.pk)
-            protocols = [p for p in battery.protocols()
-                         if p.code not in planning.DERIVED_PROTOCOLS]
-        else:
-            sada = "rucne"
-            chosen_tests = [allowed[int(x)] for x in params.getlist("testy")
-                            if str(x).isdigit() and int(x) in allowed]
-            protocols = planning.in_order(chosen_tests, [])
-    chosen_codes = {k.code for k in kinds}
-    for row in offered:
-        row["checked"] = row["code"] in chosen_codes
-    chosen_pks = {p.pk for p in chosen_tests}
-    tests_by_kind = {}
-    from apps.catalog.membership import products_by_test
-
-    in_products = products_by_test(allowed)          # test u prvního produktu, kde je
-    for protocol in allowed.values():
-        products = in_products.get(protocol.pk) or []
-        tests_by_kind.setdefault(products[0].name if products else "Testy mimo produkty",
-                                 []).append({"protocol": protocol,
-                                             "checked": protocol.pk in chosen_pks})
-    pairs = [("skupina", group), ("co", co)]
-    pairs += [("produkty", k.code) for k in kinds]
-    if co == selection.SET:
-        pairs.append(("sada", sada))
-        pairs += [("testy", p.pk) for p in chosen_tests]
+    kind, _, rest = group.partition("-")
+    offer = selection.Offer(user, sport=sport,
+                            category=rest.partition("-")[2] if kind == "kat" else "")
+    other_group = params.get("pro_skupinu") not in (None, "", group)
+    untouched = params.get("vybrano") and params.get("upraveno") != "1"
+    choice = None if other_group and untouched else selection.from_params(offer, params)
+    if choice is None:
+        choice = offer.for_group(selection.group_product(user, group))
     return {"groups": groups, "group": group, "group_label": group_label, "sport": sport,
-            "subjects": subjects, "co": co, "products": offered, "kinds": kinds,
-            "notes": notes, "batteries": batteries, "battery": battery, "sada": sada,
-            "tests_by_kind": sorted(tests_by_kind.items(), key=lambda x: x[0].lower()),
-            "protocols": protocols, "with_batteries": with_batteries,
-            "query": urlencode(pairs)}
+            "subjects": subjects, "choice": choice,
+            "offer": {**offer.rows(choice), "edited": params.get("upraveno") == "1"},
+            "protocols": choice.tests, "battery": choice.package, "kinds": choice.products,
+            "query": urlencode([("skupina", group), *choice.query()])}
 
 
 @login_required
 def today(request):
     """
-    Týmové testování: skupina klientů × testy toho, co se měří (produkty, nebo sada testů),
-    co je hotové a co chybí. Vybraným se založí testovací den – se zapamatovanými produkty.
+    Týmové testování: skupina klientů × testy, které se budou měřit, co je hotové a co chybí.
+    Vybraným se založí testovací den, který si zapamatuje produkty a balíček.
     """
     from datetime import date as date_cls
 
@@ -333,7 +288,7 @@ def week(request):
 
 @login_required
 def team(request):
-    """Týmový přehled: klienti skupiny × klíčové ukazatele její baterie testů."""
+    """Týmový přehled: klienti skupiny × klíčové ukazatele jejího balíčku."""
     from apps.analytics import readiness
     from apps.analytics.reference import ReferenceIndex
     from apps.analytics.team import AGAINST, MIN_GROUP, STALE_DAYS, columns_for, team_table
@@ -494,6 +449,7 @@ def session_detail(request, pk):
     from apps.core import access
 
     measured = any(r.hodnot for r in runs)
+    offer, products = _offer_for(request.user, session), selection.session_products(session)
     return render(request, "measurements/session_detail.html", {
         "session": session,
         "is_baseline": session.subject.baseline_date == session.date,
@@ -516,9 +472,10 @@ def session_detail(request, pk):
         "steps": steps, "next_step": next_step(steps),
         "add_form": AddProtocolForm(organization=session.organization),
         # produkty dne (Co budete měřit) a ty, které jde ještě přidat
-        "products": list(session.products.order_by("order", "name")),
-        "products_to_add": [row for row in selection.products(request.user)
-                            if row["kind"] not in set(session.products.all())],
+        "products": products,
+        "products_to_add": [k for k, _ in offer.kinds if k not in products],
+        "packages_to_add": [{"pk": b.pk, "label": selection.package_label(b)}
+                            for b, _ in offer.packages if b.pk != session.battery_id],
         "restriction": ExternalExam.active_restriction_for(session.subject),
         "battery_note": _battery_note(session),
         "rpe": rpe,
@@ -728,27 +685,43 @@ def session_add_protocol(request, pk):
 
 @login_required
 def session_add_product(request, pk):
-    """Do testovacího dne přidat produkt: jeho testy (modul i se svým produktem) a zapamatovat."""
+    """
+    Do testovacího dne přidat produkt (modul i se svým produktem) nebo balíček pro sport: jeho
+    testy; den si ho zapamatuje.
+    """
     from . import selection
 
     session = get_object_or_404(TestSession.objects.for_user(request.user), pk=pk)
     if request.method != "POST":
         return redirect("session_detail", pk=pk)
-    kinds, notes = selection.chosen_products(request.user, [request.POST.get("produkt", "")])
-    if not kinds:
-        messages.error(request, "Vyberte produkt.")
+    value = request.POST.get("produkt", "")
+    package = value.removeprefix("balicek-") if value.startswith("balicek-") else ""
+    choice = _offer_for(request.user, session).choose(products=[value],
+                                                      packages=[package] if package else [])
+    if not choice.tests:
+        messages.error(request, "Vyberte produkt nebo balíček.")
         return redirect("session_detail", pk=pk)
-    session.products.add(*kinds)
-    added = planning.ensure_runs(session, selection.product_protocols(kinds,
-                                                                      session.organization))
-    names = ", ".join(k.name for k in kinds)
+    session.products.add(*choice.products)
+    if session.battery_id is None and choice.package is not None:
+        session.battery = choice.package
+        session.save(update_fields=["battery", "updated_at"])
+    added = planning.ensure_runs(session, choice.tests)
+    names = ", ".join([k.name for k in choice.products]
+                      + [selection.package_label(b) for b in choice.packages])
     record(request, AuditLog.Action.UPDATE, session, subject_code=session.subject.code,
            pridan_produkt=names, pridano_testu=added)
-    for note in notes:
+    for note in choice.notes:
         messages.info(request, note)
-    messages.success(request, f"Produkt {names} je v testovacím dni"
-                              + (f" – přidáno testů: {added}." if added else "."))
+    messages.success(request, f"{'Balíček' if package else 'Produkt'} {names} je v testovacím dni"
+                              + (f", přidáno testů: {added}." if added else "."))
     return redirect("session_detail", pk=pk)
+
+
+def _offer_for(user, session):
+    """Nabídka produktů a balíčků pro klienta testovacího dne."""
+    from . import selection
+
+    return selection.Offer(user, sport=session.subject.sport, category=session.subject.category)
 
 
 def _date_text(date) -> str:
@@ -811,7 +784,7 @@ def run_entry(request, pk):
 def run_device(request, pk):
     """
     Režim u přístroje: táž mřížka na jedné obrazovce bez menu, s postupem
-    baterií a velkými tlačítky – test za testem až po shrnutí dne.
+    balíčků a velkými tlačítky – test za testem až po shrnutí dne.
     """
     return _run_entry(request, pk, device=True)
 
@@ -1136,17 +1109,13 @@ def _entry_context(run, *, columns: int | None = None, device: bool = False,
 
 def _in_battery_order(session, runs) -> list:
     """
-    Testy v pořadí, v jakém se měří: baterie, se kterou byl den založen; den podle produktů
-    v pořadí produktů; jinak baterie sportu a kategorie klienta. Ostatní testy za nimi
-    podle názvu.
+    Testy v pořadí, v jakém se měří: balíček a produkty, se kterými byl den založen, jinak
+    balíček sportu a kategorie klienta. Ostatní testy za nimi podle názvu.
     """
     from . import selection
 
-    if session.battery_id:
-        order = {item.protocol_id: item.order for item in session.battery.items.all()}
-    elif order := selection.session_order(session):
-        pass
-    else:
+    order = selection.session_order(session)
+    if not order:
         battery = planning.battery_for(session.subject)
         order = ({item.protocol_id: item.order for item in battery.items.all()}
                  if battery else {})
@@ -1155,7 +1124,7 @@ def _in_battery_order(session, runs) -> list:
 
 
 def _battery_note(session) -> str:
-    """Baterie dne, když není ta, která klientovi podle sportu a kategorie patří."""
+    """Balíček dne, když není ten, který klientovi podle sportu a kategorie patří."""
     if not session.battery_id:
         return ""
     default = planning.battery_for(session.subject)

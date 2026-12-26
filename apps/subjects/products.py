@@ -12,7 +12,7 @@ from .models import Subject
 
 def remember(sessions) -> list[tuple[int, int]]:
     """
-    Co se v daných dnech (pk) měří, patří na kartu: produkty dne; u dne bez produktu (sada testů,
+    Co se v daných dnech (pk) měří, patří na kartu: produkty dne; u dne bez produktu (jen testy,
     import, objednávka) produkt, do kterého test patří. Vrací, co na kartách přibylo:
     [(klient, produkt)].
     """

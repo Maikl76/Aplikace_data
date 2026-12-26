@@ -51,7 +51,7 @@ s IT fakulty.
 - interní reference, odhad MDC z vlastních měření, zkouška pravidla na skutečných
   testovacích dnech, náhled šablony zprávy, test z exportu přístroje,
 - počty „sedí na N klientů“, počty vyplnění a nálezů (místo nich je pomlčka),
-- mazání dotazníku, otázky, pravidla, baterie testů a zaměření – zvenku není vidět, zda už
+- mazání dotazníku, otázky, pravidla, balíčku pro sport a zaměření – zvenku není vidět, zda už
   na nich visí data, takže platí opatrnější odpověď a smazat jdou jen z laboratoře (vypnout
   a vyřadit jdou i zvenku),
 - změna genotypů u genové varianty,

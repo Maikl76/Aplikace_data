@@ -5,7 +5,7 @@ Kód je na GitHubu a každý počítač má jeho kopii. Co se přenáší a co n
 | Co | Kde je | Jak se přenáší |
 |---|---|---|
 | kód aplikace | GitHub | `spustit.bat` (dělá `git pull`) |
-| nastavení – sporty a týmy, testy, metriky, MDC, baterie, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Další nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
+| nastavení – sporty a týmy, testy, metriky, MDC, balíčky pro sport, normy, pravidla, články, dotazníky, přístroje, nabídka, genetika, volby pracoviště | databáze počítače | **Nastavení → Další nastavení → Přenos nastavení** (balíček ke stažení a nahrání), nebo `ulozit-katalog.bat` → `nacist-katalog.bat` přes GitHub |
 | klienti, měření, zprávy, objednávky, účty | databáze počítače (`db.sqlite3`) | **nepřenáší se** |
 | všechno ze zkušebního provozu na PythonAnywhere (jen smyšlená data) | databáze PythonAnywhere | **kopie celé aplikace**: na webu *Nastavení → Další nastavení → Přenos nastavení → Stáhnout kopii celé aplikace*, na počítači `nacist-z-pythonanywhere.bat` (viz níže) – ne na počítač se skutečnými měřeními, tam **balíček** |
 | nastavení (`.env`), LM Studio a model | počítač | **nepřenáší se** – každý stroj má svoje |
@@ -54,7 +54,7 @@ a pak znovu dvojklik na `spustit.bat`. Od té chvíle si s tím poradí sám.
 ## Přenos nastavení mezi instancemi
 
 Co nastavíte v aplikaci (nový test, MDC, norma, pravidlo, článek, genová
-karta, baterie, sport, nabídka objednávek, dotazník, volby pracoviště),
+karta, balíček pro sport, sport, nabídka objednávek, dotazník, volby pracoviště),
 uloží se do databáze té instance. Aby to měla i druhá instance – zkušební
 provoz na webu, druhý počítač, jednou fakultní server:
 

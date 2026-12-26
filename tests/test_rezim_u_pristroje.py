@@ -40,7 +40,7 @@ def _day(org, sport, code, day=None):
     subject = Subject.objects.create(organization=org, code=code, sport=sport)
     session = TestSession.objects.create(organization=org, subject=subject,
                                          date=day or timezone.localdate())
-    planning.ensure_runs(session, planning.battery_protocols(subject))
+    planning.ensure_runs(session, planning.battery_for(subject).protocols())
     runs = sorted(session.protocol_runs.all(), key=lambda r: r.protocol.code)   # cmj, imtp
     return subject, session, runs
 

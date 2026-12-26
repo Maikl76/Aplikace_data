@@ -1,8 +1,6 @@
 """
-Plánování testovacího dne podle baterie testů sportu.
-
-Baterie předvyplní, co se má měřit; tady se z ní zakládají provedení
-protokolů (zatím prázdná) a počítá stav: co je změřené, co čeká.
+Plánování testovacího dne: z vybraných testů (apps/measurements/selection.py) se zakládají
+provedení protokolů (zatím prázdná) a počítá se stav – co je změřené, co čeká.
 """
 
 from django.db.models import Count, F, Q
@@ -17,13 +15,6 @@ def battery_for(subject):
     from apps.catalog.models import TestBattery
 
     return TestBattery.for_subject(subject)
-
-
-def battery_protocols(subject) -> list:
-    battery = battery_for(subject)
-    if battery is None:
-        return []
-    return [p for p in battery.protocols() if p.code not in DERIVED_PROTOCOLS]
 
 
 def protocol_choices(organization):
@@ -51,28 +42,26 @@ def protocol_label(protocol, names_seen: dict) -> str:
     return f"{protocol.name} (v{protocol.version}{origin})"
 
 
-def battery_options(subject, user) -> dict:
+def battery_options(user, sport=None, category: str = "") -> tuple:
     """
-    Baterie, ze kterých jde nový testovací den předvyplnit: nejdřív baterie
-    sportu klienta (ta, která mu podle kategorie patří, první), pak baterie
-    ostatních sportů v rozsahu účtu – třeba pro hosta z jiného sportu.
+    Balíčky pro sport, které jde vybrat: (výchozí pro sport a kategorii, všechny v pořadí).
+    Nejdřív balíčky sportu klienta nebo skupiny (výchozí první), pak ostatní v rozsahu účtu –
+    třeba pro hosta z jiného sportu. S vypnutými balíčky žádné.
     """
     from apps.catalog.models import TestBattery
     from apps.core import modules
     from apps.subjects.models import Sport
 
-    if modules.off_for(user, "sporty"):         # Zaměření a baterie vypnuté
-        return {"default": None, "own": [], "other": []}
-    batteries = list(TestBattery.objects.filter(sport__in=Sport.objects.for_user(user))
-                     .select_related("sport").prefetch_related("items__protocol"))
-    default = battery_for(subject) if subject is not None else None
-    sport_id = subject.sport_id if subject is not None else None
-    own = sorted((b for b in batteries if sport_id and b.sport_id == sport_id),
-                 key=lambda b: (b.pk != getattr(default, "pk", None), b.category.lower(),
-                                b.label.lower()))
-    other = sorted((b for b in batteries if not (sport_id and b.sport_id == sport_id)),
-                   key=lambda b: (b.sport.name.lower(), b.category.lower(), b.label.lower()))
-    return {"default": default, "own": own, "other": other}
+    if modules.off_for(user, "sporty"):
+        return None, []
+    found = list(TestBattery.objects.filter(sport__in=Sport.objects.for_user(user))
+                 .select_related("sport").prefetch_related("items__protocol"))
+    default = TestBattery.for_sport(sport, category)
+    mine = getattr(sport, "pk", None)
+    default_pk = getattr(default, "pk", None)
+    return default, sorted(found, key=lambda b: (
+        b.sport_id != mine, b.pk != default_pk, "" if b.sport_id == mine else b.sport.name.lower(),
+        b.category.lower(), b.label.lower()))
 
 
 def session_protocols(session) -> list:
@@ -93,7 +82,7 @@ def last_session(subject, *, before=None):
 
 
 def in_order(protocols, preferred) -> list:
-    """Testy seřazené podle ``preferred`` (pořadí baterie); ostatní za nimi podle rodiny a názvu."""
+    """Testy seřazené podle ``preferred`` (pořadí balíčku); ostatní za nimi podle rodiny a názvu."""
     rank = {p.pk: i for i, p in enumerate(preferred)}
     return sorted(protocols, key=lambda p: (rank.get(p.pk, len(rank)), p.family, p.name.lower()))
 

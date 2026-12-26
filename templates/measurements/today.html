@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load ui %}
+{% block head %}<script src="{% static_v 'js/co_merit.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
@@ -15,9 +16,10 @@
     jeho kategorie, tým nebo produkt – nastavíte je u klienta (úprava údajů).
   </div>
 {% else %}
-{# U koho a co se měří: skupina + Co budete měřit (apps/measurements/views.py: _team_choice) #}
-<form method="get" class="card p-4 mb-5 space-y-3" id="tymovy-vyber">
-  <div class="flex flex-wrap gap-3 items-end"><input type="hidden" name="pro_skupinu" value="{{ group }}">
+{# U koho a co se měří: skupina a společná nabídka testů (apps/measurements/views.py: _team_choice). Po změně výběru se obnoví jen tabulka. #}
+<form method="get" class="card p-5 mb-5" id="tymovy-vyber" data-tymovy-vyber
+      hx-get="{% url 'today' %}" hx-trigger="co-merit delay:300ms" hx-target="#tym-tabulka" hx-select="#tym-tabulka" hx-swap="outerHTML" hx-sync="this:replace">
+  <div class="flex flex-wrap gap-3 items-end mb-5"><input type="hidden" name="pro_skupinu" value="{{ group }}">
     <label class="block" style="max-width: 100%"><span class="text-sm text-2">Skupina</span>
       <select name="skupina" class="input mt-1 w-auto" style="max-width: 100%" onchange="this.form.submit()" data-skupina>
         {% for g in groups %}<optgroup label="{{ g.title }}">{% for o in g.options %}<option value="{{ o.value }}"{% if o.value == group %} selected{% endif %}>{{ o.label }} ({{ o.count }})</option>{% endfor %}</optgroup>{% endfor %}
@@ -25,44 +27,12 @@
     <label class="block"><span class="text-sm text-2">Den</span>
       <input type="date" name="datum" value="{{ day|date:'Y-m-d' }}" class="input mt-1 w-auto" onchange="this.form.submit()"></label>
   </div>
-  <fieldset data-co-merit>
-    <legend class="text-sm text-2">Co budete měřit?</legend>
-    <div class="flex flex-wrap gap-x-5 gap-y-1 mt-1">
-      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="produkt"{% if co == "produkt" %} checked{% endif %}{% if not products %} disabled{% endif %} onchange="this.form.submit()"> Produkt</label>
-      <label class="inline-flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="co" value="sada"{% if co == "sada" %} checked{% endif %} onchange="this.form.submit()"> Sada testů</label>
-    </div>
-    {% if co == "produkt" %}
-      <div class="flex flex-wrap gap-2 mt-2" data-produkty>
-        {% for p in products %}<label class="vyber-cip{% if p.checked %} je-vybrany{% endif %}"><input type="checkbox" name="produkty" value="{{ p.code }}"{% if p.checked %} checked{% endif %} onchange="this.form.submit()"> {{ p.name }}{% if p.module %} <span class="text-xs text-muted">modul</span>{% endif %}</label>{% endfor %}
-      </div>
-      <p class="text-xs text-muted mt-1">Testy vybraných produktů budou sloupce tabulky; vybraným klientům se den založí s nimi a zapamatuje si produkty.</p>
-    {% else %}
-      <label class="block mt-2"><span class="sr-only">Sada testů</span>
-        <select name="sada" class="input w-auto" onchange="this.form.submit()" data-sada>
-          {% for b in batteries %}<option value="{{ b.pk }}"{% if b == battery %} selected{% endif %}>Baterie {{ b.label }}</option>{% endfor %}
-          <option value="rucne"{% if sada == "rucne" %} selected{% endif %}>Vybrat testy ručně</option>
-        </select></label>
-      {% if sada == "rucne" %}
-        <details class="mt-2"{% if not protocols %} open{% endif %} data-testy-rucne>
-          <summary class="text-sm link cursor-pointer">Testy ({{ protocols|length }} vybráno)</summary>
-          <div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-2 text-sm">
-            {% for label, items in tests_by_kind %}
-              <div class="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted mt-1">{{ label }}</div>
-              {% for t in items %}<label class="flex items-center gap-2"><input type="checkbox" name="testy" value="{{ t.protocol.pk }}"{% if t.checked %} checked{% endif %}> {{ t.protocol.name }}</label>{% endfor %}
-            {% endfor %}
-          </div>
-          <button type="submit" class="btn btn-sm mt-2">Použít vybrané testy</button>
-        </details>
-      {% endif %}
-    {% endif %}
-    {% for note in notes %}<p class="text-xs text-muted mt-1">{{ note }}</p>{% endfor %}
-  </fieldset>
+  {% include "measurements/_co_merit.html" with pole="testy" patri="sport skupiny" %}
 </form>
 
+<div id="tym-tabulka" data-adresa="?datum={{ day|date:'Y-m-d' }}&amp;{{ query }}">
 {% if not protocols %}
-  <div class="card p-6 text-sm text-2" data-vyberte>
-    {% if co == "produkt" %}Vyberte produkt – jeho testy budou sloupce tabulky.{% else %}Vyberte sadu testů – testy budou sloupce tabulky.{% endif %}
-  </div>
+  <div class="card p-6 text-sm text-2" data-vyberte>Zaškrtněte produkt, balíček nebo jednotlivé testy. Budou z nich sloupce tabulky.</div>
 {% elif not rows %}
   <div class="card p-6 text-sm text-2">
     Ve skupině {{ group_label }} zatím nejsou žádní aktivní klienti.
@@ -86,7 +56,7 @@
             <th class="w-8"><input type="checkbox" x-model="vse" title="Vybrat všechny"
                 @change="$el.closest('table').querySelectorAll('.vyber').forEach(c => c.checked = vse)"></th>
             <th>Klient</th>
-            {% for p in protocols %}<th class="text-center whitespace-nowrap">{{ p.name }}</th>{% endfor %}
+            {% for p in protocols %}<th class="text-center whitespace-nowrap">{{ p.name }}<button type="button" class="cm-krizek" style="margin-left: .15rem" data-bez="{{ p.pk }}" title="Neměřit" aria-label="Neměřit {{ p.name }}">✕</button></th>{% endfor %}
             <th></th>
           </tr>
         </thead>
@@ -124,7 +94,7 @@
     <div class="flex flex-wrap items-center gap-3 mt-4">
       <button type="submit" class="btn btn-primary">{% icon "plus" %}Založit testování pro vybrané</button>
       <span class="text-sm text-muted">Vybraným se založí testovací den {{ day|date:"j. n." }} se všemi testy
-        z tabulky{% if kinds %} a zapamatuje si produkty{% endif %} (co už existuje, zůstane). Výsledky pak zadáte
+        z tabulky (co už existuje, zůstane). Výsledky pak zadáte
         ručně, nebo nahrajete soubor z přístroje a doplní se samy.</span>
     </div>
   </form>
@@ -148,5 +118,6 @@
     {% endif %}
   </div>
 {% endif %}
+</div>
 {% endif %}
 {% endblock %}

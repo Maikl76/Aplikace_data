@@ -49,7 +49,7 @@ def _day(subject, day, *, values=()):
 
     session = TestSession.objects.create(organization=subject.organization, subject=subject,
                                          date=day)
-    planning.ensure_runs(session, planning.battery_protocols(subject))
+    planning.ensure_runs(session, planning.battery_for(subject).protocols())
     for run in session.protocol_runs.select_related("protocol"):
         if run.protocol.code in values:
             vyplnit_vse(run)

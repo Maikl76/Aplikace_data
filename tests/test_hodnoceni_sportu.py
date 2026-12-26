@@ -254,4 +254,4 @@ def test_sport_bez_baterie_a_naroku(lab):
     data = chain.build(empty, lab["admin"])
     assert data["abilities"] == [] and data["others"] == [] and not data["has_battery"]
     html = _client(lab["admin"]).get(f"/nastaveni/hodnoceni/?pro={empty.pk}").content.decode()
-    assert "Sport zatím nemá nároky" in html and "nemá baterii testů" in html
+    assert "Sport zatím nemá nároky" in html and "nemá balíček testů" in html

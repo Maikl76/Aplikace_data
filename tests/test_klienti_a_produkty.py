@@ -145,7 +145,8 @@ def test_novy_klient_na_produkt_a_prvni_den(studio):
     # první testovací den ho má předvybraný, i z QR kódu
     page = client.get(reverse("session_create") + f"?klient={subject.pk}")
     setup = page.context["setup"]
-    assert setup["co"] == selection.PRODUCT and [k.code for k in setup["kinds"]] == ["spiro"]
+    assert [k.code for k in setup["choice"].products] == ["spiro"] and setup["choice"].tests
+    assert "na co klient přišel" in page.content.decode()
     client.post(reverse("subject_today", args=[subject.pk]))
     day = subject.sessions.get()
     assert set(day.products.all()) == {studio["spiro"]} and day.protocol_runs.exists()
@@ -234,12 +235,12 @@ def test_mereni_doplni_produkty_na_kartu(studio):
     assert _on_card(flora) == set()
     cmj, ramp = Protocol.objects.get(code="cmj"), Protocol.objects.get(code="spiro_ramp")
     client.post(reverse("session_create"), {
-        "subject": flora.pk, "date": "2026-10-01", "co": "produkt", "produkty_vybrano": "1",
+        "subject": flora.pk, "date": "2026-10-01",
         "produkty": ["spiro"], "protocols": [ramp.pk]})
     assert _on_card(flora) == {"spiro"}
-    # den bez produktu (sada testů): produkt, do kterého test patří
+    # den bez produktu (jen test): produkt, do kterého test patří
     client.post(reverse("session_create"), {
-        "subject": flora.pk, "date": "2026-10-02", "co": "sada", "sada": "rucne",
+        "subject": flora.pk, "date": "2026-10-02",
         "protocols": [cmj.pk]})
     assert flora.sessions.get(date=date(2026, 10, 2)).products.count() == 0
     assert _on_card(flora) == {"spiro", "force_plate"}
@@ -313,10 +314,10 @@ def test_tymove_testovani_klientu_produktu(studio):
     # měří se rovnou ten produkt; odškrtnout ho jde
     assert [k.code for k in page.context["kinds"]] == ["spiro"]
     assert [r["subject"] for r in page.context["rows"]] == [studio["zdenek"]]
-    page = client.get(reverse("today") + f"?skupina={value}&pro_skupinu={value}")
+    page = client.get(reverse("today") + f"?skupina={value}&pro_skupinu={value}&vybrano=1")
     assert page.context["kinds"] == []
-    client.post(reverse("today"), {"skupina": value, "pro_skupinu": value, "co": "produkt",
-                                   "produkty": ["spiro"], "datum": "2026-10-05",
+    client.post(reverse("today"), {"skupina": value, "produkty": ["spiro"],
+                                   "datum": "2026-10-05",
                                    "sportovec": [studio["zdenek"].pk]})
     day = studio["zdenek"].sessions.get()
     assert set(day.products.all()) == {studio["spiro"]}

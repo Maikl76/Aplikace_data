@@ -21,14 +21,14 @@ Položka nabídky může nepovinně ukazovat na **zaměření** z Metodiky testo
 - klient, který ve formuláři **neuvede sport**, dostane po schválení toto
   zaměření (nový i dříve založený klient bez zaměření); uvedený sport má
   přednost;
-- položka **bez zaškrtnutých testů** se měří podle **baterie zaměření** (pro
-  kategorii z objednávky, jinak baterie celého zaměření). Testy se tak
-  udržují na jednom místě – změna baterie v Metodice testování se hned
+- položka **bez zaškrtnutých testů** se měří podle **balíčku zaměření** (pro
+  kategorii z objednávky, jinak balíčku celého zaměření). Testy se tak
+  udržují na jednom místě – změna balíčku v Metodice testování se hned
   projeví i v nabídce, ve formuláři pro klienty a v testovacím dni;
-- zaškrtnuté testy mají přednost před baterií.
+- zaškrtnuté testy mají přednost před balíčkem.
 
 **Objednávky jsou nezávislé.** Vazba vede jen z nabídky na zaměření;
-zaměření, baterie ani nic jiného v aplikaci o objednávkách neví. Když se
+zaměření, balíčky ani nic jiného v aplikaci o objednávkách neví. Když se
 objednávky nebudou používat (žádná nabídka, žádné termíny), všechno ostatní
 funguje stejně. Smazání zaměření nabídku nesmaže, jen ji od zaměření odpojí
 (v seznamu nabídky se pak ukáže „bez testů“).

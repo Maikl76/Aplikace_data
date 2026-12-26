@@ -61,7 +61,7 @@ def test_stranka_zamereni_a_baterii(lab):  # noqa: F811
     focus = Sport.objects.get(code="kondice-a-zdravi")
     assert focus.kind == Sport.Kind.OTHER and focus.batteries.count() == 1    # prázdná baterie
     page = admin.get(reverse("sport_list")).content.decode()
-    assert "Zaměření a baterie testů" in page
+    assert "Sporty a balíčky testů" in page
     assert 'id="sporty"' in page and 'id="jina-zamereni"' in page
     jine = page.split('id="jina-zamereni"')[1]
     assert "Kondice a zdraví" in jine and "Florbal" not in jine and "jiné zaměření" in jine

@@ -18,7 +18,7 @@ from apps.measurements import views
 from apps.measurements.models import ProtocolRun, TestSession
 from apps.subjects.models import Consent, Sport, Subject
 
-CHECKED = re.compile(r'name="protocols" value="(\d+)" id="[^"]+" checked')
+CHECKED = re.compile(r'name="protocols" value="(\d+)" checked')
 
 
 @pytest.fixture
@@ -76,7 +76,7 @@ def test_genetika_je_v_menu_hned_pod_clanky(lab):
     assert re.search(r'href="/mereni/" class="nav-link active"', detail)
 
 
-def test_sada_testu_podle_kategorie_jina_baterie_a_poradi(lab):
+def test_balicek_podle_kategorie_jiny_balicek_a_poradi(lab):
     org, _, hokej, client = lab
     obecna = baterie(hokej, "", ["cmj", "imtp"])
     dorost = baterie(hokej, "dorost", ["wingate", "sj"])
@@ -85,23 +85,22 @@ def test_sada_testu_podle_kategorie_jina_baterie_a_poradi(lab):
     hrac = Subject.objects.create(organization=org, code="FTVS-0001", sport=hokej,
                                   category="Dorost")
 
-    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
-    assert checked_codes(html) == ["sj", "wingate"]                     # baterie kategorie
-    assert f'<option value="{dorost.pk}" selected>' in html
-    assert "patří klientovi" in html
-    assert f'<option value="{obecna.pk}">' in html                      # jiná baterie sportu
-    assert "Baterie jiných sportů" in html and f'<option value="{host.pk}">' in html
-    assert "1.</span> Wingate" in html                                  # pořadí baterie
+    page = client.get(f"/mereni/novy/?klient={hrac.pk}")
+    html, offer = page.content.decode(), page.context["setup"]["offer"]
+    assert checked_codes(html) == ["sj", "wingate"]                    # balíček kategorie
+    assert "Předvybraný je balíček Lední hokej – dorost, sport klienta." in html
+    # balíček klienta je první, pak ostatní jeho sportu, nakonec jiné sporty
+    assert [r["pk"] for r in offer["packages"]] == [dorost.pk, obecna.pk, host.pk]
+    assert [r["label"] for r in offer["result"]][0].startswith("Wingate")     # pořadí balíčku
 
-    part = client.get("/mereni/novy/baterie/", {"subject": hrac.pk, "sada": obecna.pk})
-    assert checked_codes(part.content.decode()) == ["cmj", "imtp"]
-    part = client.get("/mereni/novy/baterie/", {"subject": hrac.pk, "sada": "rucne"})
-    assert checked_codes(part.content.decode()) == []
+    # odkaz s vybraným balíčkem ho zaškrtne místo předvybraného
+    html = client.get(f"/mereni/novy/?klient={hrac.pk}&balicky={obecna.pk}").content.decode()
+    assert checked_codes(html) == ["cmj", "imtp"]
 
-    # založení podle obecné baterie + test mimo ni: den si baterii zapamatuje,
-    # pořadí testů dne je pořadí baterie, ostatní za ní
+    # založení podle obecného balíčku + test mimo něj: den si balíček zapamatuje,
+    # pořadí testů dne je pořadí balíčku, ostatní za ním
     response = client.post("/mereni/novy/", {
-        "subject": hrac.pk, "date": "2026-09-01", "sada": obecna.pk,
+        "subject": hrac.pk, "date": "2026-09-01", "balicky": obecna.pk,
         "protocols": [protocol("grip").pk, protocol("imtp").pk, protocol("cmj").pk]})
     session = TestSession.objects.get(subject=hrac)
     assert response.status_code == 302 and session.battery == obecna
@@ -109,7 +108,7 @@ def test_sada_testu_podle_kategorie_jina_baterie_a_poradi(lab):
     assert [r.protocol.code for r in session.protocol_runs.order_by("pk")] == [
         "cmj", "imtp", "grip"]
     page = client.get(f"/mereni/{session.pk}/").content.decode()
-    assert "baterie Lední hokej" in page            # jiná baterie, než jaká mu patří
+    assert "balíček Lední hokej" in page            # jiný balíček, než jaký mu patří
 
 
 def test_stejne_testy_jako_minule(lab):
@@ -121,19 +120,22 @@ def test_stejne_testy_jako_minule(lab):
     for code in ("sprint30", "grip"):
         ProtocolRun.objects.create(session=minule, protocol=protocol(code))
 
-    html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
-    assert f"Stejné testy jako {minule.date:%d.%m.%Y} · 2 testy" in html
+    # předvybraný je balíček, co se měřilo minule, jde zaškrtnout jedním klepnutím
+    page = client.get(f"/mereni/novy/?klient={hrac.pk}")
+    html = page.content.decode()
+    assert checked_codes(html) == ["cmj"] and "Měřit totéž</button>" in html
     assert f"Poslední testovací den {minule.date:%d.%m.%Y}" in html
-    part = client.get("/mereni/novy/baterie/", {"subject": hrac.pk, "sada": "minule"})
-    assert checked_codes(part.content.decode()) == ["grip", "sprint30"]
+    assert set(page.context["setup"]["again"]["tests"]) == {protocol("sprint30").pk,
+                                                            protocol("grip").pk}
 
-    # sport bez baterie: výchozí sada je „jako minule“
+    # sport bez balíčku: předvybrané jsou testy jako minule
     bez = Sport.objects.create(organization=org, code="judo", name="Judo")
     hrac.sport = bez
     hrac.save()
     html = client.get(f"/mereni/novy/?klient={hrac.pk}").content.decode()
     assert checked_codes(html) == ["grip", "sprint30"]
-    assert "„Judo“ zatím nemá baterii testů" in html
+    assert "Předvybrané jsou stejné testy jako minule." in html
+    assert "Judo zatím balíček nemá" in html
 
 
 def test_testy_ciziho_pracoviste_se_nenabizeji(lab):
@@ -191,9 +193,10 @@ def test_upozorneni_pred_merenim(lab):
     assert "Platné omezení zátěže" in page and "bez skoků" in page
 
     # po změně data zůstane zaškrtnutí, jak ho operátor upravil
-    part = client.get("/mereni/novy/baterie/", {
-        "subject": hrac.pk, "date": (today + timedelta(days=1)).isoformat(),
-        "zachovat": "1", "protocols": [protocol("grip").pk]}).content.decode()
+    part = client.get("/mereni/novy/vyber/", {
+        "subject": hrac.pk, "pro_klienta": hrac.pk, "vybrano": "1", "upraveno": "1",
+        "date": (today + timedelta(days=1)).isoformat(),
+        "protocols": [protocol("grip").pk]}).content.decode()
     assert checked_codes(part) == ["grip"] and "už testovací den existuje" not in part
 
 
@@ -205,7 +208,7 @@ def test_den_uz_existuje_doplni_testy_i_baterii(lab):
     ProtocolRun.objects.create(session=den, protocol=protocol("cmj"))
 
     client.post("/mereni/novy/", {"subject": hrac.pk, "date": "2026-09-01",
-                                  "sada": battery.pk,
+                                  "balicky": battery.pk,
                                   "protocols": [protocol("cmj").pk, protocol("sj").pk]})
     den.refresh_from_db()
     assert TestSession.objects.count() == 1 and den.battery == battery

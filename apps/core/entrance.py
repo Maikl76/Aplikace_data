@@ -63,7 +63,7 @@ ALLOWED_PATHS = (
     r"^/ucet/overeni/",                  # kód z telefonu při přihlášení
     r"^/ucet/dvoufaktor/",               # nastavení kódu z telefonu
     r"^/nastaveni/",                     # Nastavení a Metodika testování
-    r"^/sporty/",                        # zaměření, baterie, testy
+    r"^/sporty/",                        # sporty, balíčky, testy
     r"^/clanky/",                        # knihovna článků a poznatky
     r"^/genetika/",                      # genové karty, revize, oblasti
     r"^/pripominky/nova/$",              # připomínka k aplikaci

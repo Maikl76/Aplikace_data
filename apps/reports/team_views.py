@@ -41,7 +41,7 @@ def _get(request, pk) -> TeamReport:
 
 @login_required
 def team_report_create(request):
-    """Nový koncept: skupina (baterie testů), trenér a období – z Týmového přehledu."""
+    """Nový koncept: skupina (balíček pro sport), trenér a období – z Týmového přehledu."""
     from apps.catalog.models import TestBattery
     from apps.subjects.models import Sport
 

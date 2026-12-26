@@ -1030,6 +1030,25 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 /* Co budete měřit – zaškrtávací štítky produktů (Týmové testování) */
 .vyber-cip { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border: 1px solid var(--border); border-radius: 999px; font-size: .875rem; cursor: pointer; background: var(--surface); }
 .vyber-cip.je-vybrany { border-color: var(--accent); background: var(--accent-soft); }
+.vyber-cip:has(> input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vyber-cip > input { width: 1rem; height: 1rem; flex: none; accent-color: var(--accent); }
+.vyber-cip small { color: var(--muted); font-size: .78rem; }
+.vyber-cip[hidden] { display: none; }
+.cm-skupina { font-size: .95rem; font-weight: 600; margin: 1.1rem 0 .45rem; }
+.cm-skupina small { font-weight: 400; font-size: .8rem; color: var(--muted); }
+.cm-cipy { display: flex; flex-wrap: wrap; gap: .45rem; }
+.cm-mnoho { max-height: 19rem; overflow-y: auto; padding: .15rem; }
+.cm-hledat { max-width: 18rem; margin-bottom: .55rem; }
+/* Bude se měřit: výsledek výběru; test jde křížkem odebrat */
+.cm-seznam { list-style: none; margin: .5rem 0 0; padding: 0; }
+.cm-seznam > li { display: flex; align-items: baseline; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border); font-size: .92rem; }
+.cm-seznam > li:first-child { border-top: 0; }
+.cm-cislo { flex: none; width: 1.4rem; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cm-odkud { display: block; font-size: .76rem; color: var(--muted); }
+.cm-krizek { flex: none; margin-left: auto; padding: .3rem .45rem; border: 0; border-radius: 6px; background: none;
+  color: var(--muted); line-height: 1; cursor: pointer; }
+.cm-krizek:hover, .cm-krizek:focus-visible { background: var(--bad-soft); color: var(--bad); }
+.cm-totez { background: none; border: 0; padding: 0; cursor: pointer; }
 /* Zpráva: kapitola výsledků za produkt (živá verze v portálu) */
 .zz-kapitola-produktu { font-size: 1.05rem; font-weight: 700; margin: 1.4rem 0 .4rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); }
 /* Pravidlo jednou větou: „Když [ukazatel] [je menší než] [hodnota], napiš do zprávy …“ */

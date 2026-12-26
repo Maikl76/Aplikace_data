@@ -10,7 +10,7 @@ asistentky a z nápovědy; zprávy ji nepoužijí:
   se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná;
 - **Nároky sportu** – které schopnosti ve sportu rozhodují; zpráva bez části
   „Co to znamená pro váš sport“;
-- **Zaměření a baterie** – testuje se podle produktů nebo vlastní sady testů; sport
+- **Sporty a balíčky** – testuje se podle produktů nebo jednotlivých testů; sport
   u klienta zůstává (podle něj platí normy a interní reference).
 
 Výchozí je vše zapnuté. Přepínač je u pracoviště; výpočty bez účtu (zpráva na pozadí,
@@ -47,8 +47,8 @@ MODULES = (
            "Z Dalšího nastavení zmizí Nároky sportu a ze zpráv část „Co to znamená pro váš "
            "sport“.",
            (r"^/nastaveni/naroky/",)),
-    Module("sporty", "show_sports", "Zaměření a baterie",
-           "Zmizí skládání testů pro sporty; testuje se podle produktů nebo vlastní sady testů. "
+    Module("sporty", "show_sports", "Sporty a balíčky",
+           "Zmizí skládání testů pro sporty; testuje se podle produktů nebo jednotlivých testů. "
            "Sport u klienta zůstane, platí podle něj normy.",
            # seznam sportů (/sporty/) zůstává – sport u klienta je potřeba pro normy
            (r"^/sporty/\d+/baterie/", r"^/sporty/baterie/", r"^/sporty/polozka/")),

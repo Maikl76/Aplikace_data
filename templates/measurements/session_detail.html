@@ -10,7 +10,7 @@
         <a href="{% url 'subject_detail' session.subject.pk %}" class="hover:underline">{{ session.jmeno }}</a>
       </h1>
       <p class="text-sm text-muted">
-        {% if session.subject.sport or not products %}{{ session.subject.comes_for }}{% if products %} · {% endif %}{% endif %}{% if products %}<span data-produkty-dne>{% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if battery_note %} · baterie {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
+        {% if session.subject.sport or not products %}{{ session.subject.comes_for }}{% if products %} · {% endif %}{% endif %}{% if products %}<span data-produkty-dne>{% for k in products %}{{ k.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}{% if battery_note %} · balíček {{ battery_note }}{% endif %}{% if session.location %} · {{ session.location }}{% endif %}{% if session.season_phase %} · {{ session.get_season_phase_display }}{% endif %}{% if session.fatigue_rating %} · únava {{ session.fatigue_rating }}/10{% endif %}{% if session.temperature_c is not None %} · {{ session.temperature_c|floatformat:"-1" }} °C{% endif %}{% if session.humidity_pct is not None %} · vlhkost {{ session.humidity_pct|floatformat:"0" }} %{% endif %}
       </p>
     </div>
   </div>
@@ -100,7 +100,7 @@
     <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
       <h2 class="card-title">Testy</h2>
       <div class="flex flex-wrap gap-2">
-        {% if device_url %}<a href="{{ device_url }}" class="btn btn-sm btn-primary" title="Celá obrazovka bez menu, test za testem v pořadí baterie, velká tlačítka">{% icon "timer" %}Režim u přístroje</a>{% endif %}
+        {% if device_url %}<a href="{{ device_url }}" class="btn btn-sm btn-primary" title="Celá obrazovka bez menu, test za testem v pořadí balíčku, velká tlačítka">{% icon "timer" %}Režim u přístroje</a>{% endif %}
         {% include "measurements/_upload_export.html" with session_pk=session.pk css="btn-sm" %}
       </div>
     </div>
@@ -143,16 +143,17 @@
         <input type="checkbox" name="repeat" value="1"> opakované měření</label>
       <button type="submit" class="btn">{% icon "plus" %}Přidat</button>
     </form>
-    {% if products_to_add %}
+    {% if products_to_add or packages_to_add %}
     <form method="post" action="{% url 'session_add_product' session.pk %}" id="pridat-produkt"
           class="flex flex-wrap gap-2 items-center px-4 py-3 border-t" style="border-color: var(--border)">
       {% csrf_token %}
-      <label class="text-sm text-2" for="id_produkt">Přidat produkt</label>
+      <label class="text-sm text-2" for="id_produkt">Přidat produkt nebo balíček</label>
       <select name="produkt" id="id_produkt" class="input w-auto flex-1 min-w-[12rem]" required>
-        <option value="">vyberte produkt…</option>
-        {% for p in products_to_add %}<option value="{{ p.code }}">{{ p.name }}{% if p.module %} (modul k produktu {{ p.parent }}){% endif %}</option>{% endfor %}
+        <option value="">vyberte…</option>
+        {% if products_to_add %}<optgroup label="Produkty">{% for p in products_to_add %}<option value="{{ p.code }}">{{ p.name }}{% if p.parent_id %} (modul k produktu {{ p.parent.name }}){% endif %}</option>{% endfor %}</optgroup>{% endif %}
+        {% if packages_to_add %}<optgroup label="Balíčky pro sport">{% for b in packages_to_add %}<option value="balicek-{{ b.pk }}">{{ b.label }}</option>{% endfor %}</optgroup>{% endif %}
       </select>
-      <button type="submit" class="btn" title="Přidá všechny testy produktu a den si produkt zapamatuje (podle něj vznikne zpráva)">{% icon "plus" %}Přidat</button>
+      <button type="submit" class="btn" title="Přidá všechny jeho testy a den si ho zapamatuje">{% icon "plus" %}Přidat</button>
     </form>
     {% endif %}
   </section>

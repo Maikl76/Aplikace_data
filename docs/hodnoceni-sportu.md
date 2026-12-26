@@ -32,7 +32,7 @@ Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
   MDC nebo normě), kolik schopností má poznatek; co čeká na schválení.
 - **Schopnosti** seřazené podle důležitosti. U každé poznatky (a genetika,
   viz níže) a tabulka ukazatelů se sloupci *Postavení*, *Změna*, *Pravidla*.
-- **Ukazatele bez nároku** – klíčové ukazatele z baterie, které nepatří
+- **Ukazatele bez nároku** – klíčové ukazatele z balíčku, které nepatří
   k žádné schopnosti: ve zprávě jsou v tabulce výsledků, ale ne v části
   *Co to znamená pro váš sport*.
 

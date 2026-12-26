@@ -135,7 +135,7 @@ def _by_metric(queryset) -> dict:
 # --- výpočet -------------------------------------------------------------------------------------
 
 def sport_metrics(sport) -> list[MetricDef]:
-    """Klíčové ukazatele testů z baterií sportu (ty jdou do zprávy), v pořadí baterie."""
+    """Klíčové ukazatele testů z balíčků pro sport (ty jdou do zprávy), v pořadí balíčku."""
     batteries = TestBattery.objects.filter(sport=sport).prefetch_related("items__protocol")
     protocol_ids = []
     for battery in batteries:

@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block head %}<script src="{% static_v 'js/vyber_sportovce.js' %}"></script>{% endblock %}
+{% block head %}<script src="{% static_v 'js/vyber_sportovce.js' %}"></script><script src="{% static_v 'js/co_merit.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="mb-5">
   <div class="eyebrow">Individuální testování</div>
   <h1 class="text-2xl font-semibold">Nový testovací den</h1>
   <p class="text-sm text-muted mt-1">Jeden klient, jeden den. Celou skupinu najednou založí <a class="link" href="{% url 'today' %}">Týmové testování</a>.</p>
 </div>
-<form method="post" class="card p-5 max-w-3xl space-y-5">
+<form method="post" class="vys-mrizka cm-mrizka">
   {% csrf_token %}
+  <div class="card p-5 space-y-5 min-w-0">
   {% for error in form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ error }}</p>{% endfor %}
 
   <div class="grid sm:grid-cols-[1fr_12rem] gap-4">
@@ -16,7 +17,7 @@
     <div class="relative" x-data="vyberSportovce('{{ selected_subject }}')" @click.outside="otevreno = false">
       <label for="hledat-sportovce" class="text-sm text-2">Klient</label>
       <input type="hidden" name="subject" x-ref="hodnota" value="{{ selected_subject }}"
-             hx-get="{% url 'session_battery' %}" hx-include="[name=date]"
+             hx-get="{% url 'session_choice' %}" hx-include="[name=date],#sestava input"
              hx-target="#sestava" hx-swap="outerHTML" hx-trigger="vybran">
       <div class="relative mt-1">
         <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">{% icon "search" "w-4 h-4" %}</span>
@@ -64,9 +65,10 @@
 
   {% include "measurements/_session_setup.html" %}
 
-  <fieldset>
-    <legend class="text-sm font-medium mb-2">Podmínky měření <span class="font-normal text-muted">– nepovinné, doplnit jdou i později v testovacím dni</span></legend>
-    <div class="grid sm:grid-cols-2 gap-3">
+  <details class="text-sm" id="podminky"{% if conditions_open %} open{% endif %}>
+    <summary class="link cursor-pointer">Podmínky měření</summary>
+    <p class="text-muted mt-2">Nepovinné, doplnit jdou i později v testovacím dni.</p>
+    <div class="grid sm:grid-cols-2 gap-3 mt-2">
       {% include "measurements/_pole.html" with field=form.location %}
       {% include "measurements/_pole.html" with field=form.season_phase %}
       {% include "measurements/_pole.html" with field=form.temperature_c %}
@@ -74,11 +76,13 @@
       {% include "measurements/_pole.html" with field=form.fatigue_rating %}
       {% include "measurements/_pole.html" with field=form.note wide=True %}
     </div>
-  </fieldset>
-
-  <div class="flex flex-wrap items-center gap-3">
-    <button type="submit" class="btn btn-primary">Založit testovací den</button>
-    <span class="text-xs text-muted">Otevře se testovací den – hodnoty zadáte ručně, v režimu u přístroje, nebo nahrajete soubor z přístroje.</span>
+  </details>
   </div>
+
+  <aside class="card p-5 min-w-0">
+    {% include "measurements/_bude_se_merit.html" with result=setup.offer.result %}
+    <button type="submit" class="btn btn-primary mt-4">Založit testovací den</button>
+    <p class="text-xs text-muted mt-2">Hodnoty pak zadáte ručně, v režimu u přístroje, nebo nahrajete soubor z přístroje.</p>
+  </aside>
 </form>
 {% endblock %}

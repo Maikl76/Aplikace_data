@@ -47,7 +47,7 @@ MAX_LABELS = 12
 # Slovník pro Whisper: jen odborná slova, která by jinak pletl. Oslovení ani povely v něm
 # být nesmějí – co má model ve slovníku, umí si v šumu „domyslet“, a z hluku by tak vzniklo
 # falešné oslovení nebo povel (hlídá to test).
-WHISPER_PROMPT = ("Průvodce, testovací den, baterie testů, klient, zpráva, pravidlo, "
+WHISPER_PROMPT = ("Průvodce, testovací den, balíček pro sport, klient, zpráva, pravidlo, "
                   "genová karta, import z přístroje, CMJ, IMTP, MDC, SWC, RPE.")
 
 

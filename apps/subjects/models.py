@@ -26,7 +26,7 @@ class Sport(OrgScopedModel):
     """
     Zaměření klienta: sport (florbal, tenis), nebo jiné zaměření bez sportu
     (kondice a zdraví, armádní testování) – pro rekreanty a skupiny, které
-    nesportují závodně. Na zaměření se váže baterie testů, normy, pravidla,
+    nesportují závodně. Na zaměření se váže balíček testů, normy, pravidla,
     týmy i rozsah účtu; druh mění popisky („Sport“ / „Zaměření“) a jiné
     zaměření nemá sezónu (srovnání od začátku sezóny se u něj neukazuje).
     (Kódem se model jmenuje Sport – vznikl dřív než jiná zaměření.)
@@ -113,7 +113,7 @@ class Subject(OrgScopedModel):
                                                             "v identitě klienta.")
     category = models.CharField("kategorie", max_length=60, blank=True,
                                 help_text="Věková nebo výkonnostní kategorie, např. „dorost“. "
-                                          "Podle ní se vybírá baterie testů.")
+                                          "Podle ní se vybírá balíček testů.")
     level = models.CharField("úroveň", max_length=20, choices=Level.choices,
                              default=Level.TRAINED)
     dominant_side = models.CharField("dominantní strana", max_length=1,
@@ -127,7 +127,7 @@ class Subject(OrgScopedModel):
                             help_text="Provozní poznámka. Nikdy diagnózy ani zdravotní údaje.")
     retest_weeks = models.PositiveSmallIntegerField(
         "vlastní interval opakování (týdny)", null=True, blank=True,
-        help_text="Prázdné = podle baterie testů sportu.")
+        help_text="Prázdné = podle balíčku pro sport.")
     next_test_date = models.DateField(
         "další měření naplánováno na", null=True, blank=True,
         help_text="Konkrétní termín má přednost před intervalem; po měření přestane platit.")

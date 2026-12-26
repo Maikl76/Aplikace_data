@@ -133,7 +133,7 @@ def test_metodik_sportu_doplni_popisy_testu_v_bateriich_svych_sportu(lab):
     # florbal měří CMJ: výška výskoku a průběh CMJ jsou její; hokej a spiro jen čte
     assert _editable(page) == {f"s_{vyska.pk}", f"t_{vyska.pk}", f"p_{cmj.pk}"}
     assert "jen čtení" in page and "Uložit popisy" in page
-    assert "Upravit můžete 1 ukazatel a 1 test – ty z baterií svých sportů. Ostatní jen čtete." in page
+    assert "Upravit můžete 1 ukazatel a 1 test – ty z balíčků svých sportů. Ostatní jen čtete." in page
     assert "Popis je jeden pro všechny sporty" in page
 
     data = _browser_form(page, **{f"s_{vyska.pk}": "Jak vysoko vyskočíte.",
@@ -175,7 +175,7 @@ def test_metodik_s_obojim_upravi_sjednoceni(lab):
     pomer, vo2, iso = lab["pomer"], lab["vo2"], lab["iso"]
     assert _editable(page) == {f"s_{pomer.pk}", f"t_{pomer.pk}", f"p_{iso.pk}",
                                f"s_{vo2.pk}", f"t_{vo2.pk}", f"p_{lab['spiro'].pk}"}
-    assert "ty z baterií svých sportů a z produktů, za které odpovídáte" in page
+    assert "ty z balíčků svých sportů a z produktů, za které odpovídáte" in page
 
 
 def test_laborant_jen_cte_spravce_upravi_vse(lab):

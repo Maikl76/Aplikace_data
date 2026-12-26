@@ -1,5 +1,5 @@
 """
-Týmový přehled: klienti × klíčové ukazatele baterie testů.
+Týmový přehled: klienti × klíčové ukazatele balíčku pro sport.
 
 Každá buňka nese dvě informace, které se nesmí plést:
 
@@ -35,7 +35,7 @@ STALE_DAYS = 120
 
 def columns_for(protocols) -> list[dict]:
     """
-    Sloupce přehledu: klíčové metriky protokolů baterie.
+    Sloupce přehledu: klíčové metriky testů balíčku.
 
     U oboustranných metrik jeden sloupec (celek), u čistě stranových dva
     (L, P). Z víc režimů a rychlostí se bere první – přehled má být

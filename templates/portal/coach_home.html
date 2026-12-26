@@ -60,7 +60,7 @@
 {% for t in tables %}
   <div class="flex items-baseline justify-between mb-2">
     <h2 class="eyebrow" {% if forloop.first %}id="prehled"{% endif %}>Přehled: {{ t.battery.label }}</h2>
-    <span class="text-xs text-muted">klíčové ukazatele baterie testů, poslední hodnota a změna proti minule</span>
+    <span class="text-xs text-muted">klíčové ukazatele skupiny, poslední hodnota a změna proti minule</span>
   </div>
   <div class="card overflow-x-auto mb-8">
     <table class="table text-sm">

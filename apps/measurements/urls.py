@@ -5,7 +5,7 @@ from . import unusual_views, views
 urlpatterns = [
     path("", views.session_list, name="session_list"),
     path("novy/", views.session_create, name="session_create"),
-    path("novy/baterie/", views.session_battery, name="session_battery"),
+    path("novy/vyber/", views.session_choice, name="session_choice"),
     path("nesedi/", unusual_views.unusual_values, name="unusual_values"),
     path("<int:pk>/", views.session_detail, name="session_detail"),
     path("<int:pk>/protokol/", views.session_add_protocol, name="session_add_protocol"),

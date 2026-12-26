@@ -233,7 +233,7 @@ def _team_preview(request, audience, sport):
         batteries = batteries.filter(sport=sport)
     battery = batteries.select_related("sport").first()
     if battery is None:
-        raise Http404("Pro náhled chybí skupina (baterie testů).")
+        raise Http404("Pro náhled chybí skupina (balíček pro sport).")
     org = request.user.organization
     template = ReportTemplate.objects.filter(organization=org, kind=blocks.TEAM,
                                              audience=audience, sport=sport,

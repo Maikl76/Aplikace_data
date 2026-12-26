@@ -434,7 +434,7 @@ u vydané zprávy *stáhnout PDF* a v portálu tlačítko **PDF**.
 
 Zpráva o **skupině za období pro jednoho trenéra**. Zakládá se v **Týmovém
 přehledu** (karta *Týmová zpráva pro trenéra*: trenér, od, do – nabídnou se
-trenéři, se kterými ze skupiny někdo sdílí). Skupina = baterie testů sportu
+trenéři, se kterými ze skupiny někdo sdílí). Skupina = balíček pro sport
 (sport a kategorie), zpráva má vlastní řadu čísel (TZ-rok-číslo).
 
 - **Jen klienti, kteří s trenérem výsledky sdílejí** (stejně jako jeho
@@ -548,7 +548,7 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   Obal `reports/report.html` je společný; hlavní zprávy za období
   `block_data._period_highlights`, živá verze `web.period_trend_charts`.
 - Týmová zpráva: model `TeamReport` (migrace `0019_tymova_zprava`; trenér,
-  baterie, období, klienti M2M, skladba, souhrn, `snapshot`), výpočet
+  balíček, období, klienti M2M, skladba, souhrn, `snapshot`), výpočet
   a životní cyklus `apps/reports/team.py` (`compute`, `build_draft`, `release`,
   `withdraw`, `delete_draft`, `names`, `coach_may_open`), pohledy
   `apps/reports/team_views.py` (laboratoř) a `portal.views.coach_team_report`,

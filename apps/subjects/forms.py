@@ -43,7 +43,7 @@ class SubjectForm(forms.Form):
     sport = FocusChoiceField(label="Sport nebo zaměření", queryset=Sport.objects.none(),
                              required=False, empty_label="— bez sportu —",
                              help_text="Jiné zaměření (např. kondice a zdraví) pro rekreanty bez "
-                                       "sportu; podle zaměření se vybírá baterie testů.")
+                                       "sportu; podle zaměření se vybírá balíček testů.")
     products = forms.ModelMultipleChoiceField(
         label="Produkty", queryset=TestKind.objects.none(), required=False,
         widget=forms.CheckboxSelectMultiple,
@@ -55,7 +55,7 @@ class SubjectForm(forms.Form):
                                   help_text="Skupina klientů jednoho sportu; týmy zakládá "
                                             "správce v Nastavení → Pracoviště.")
     category = forms.CharField(label="Kategorie", max_length=60, required=False,
-                               help_text="Např. dorost. Podle ní se vybírá baterie testů.")
+                               help_text="Např. dorost. Podle ní se vybírá balíček testů.")
     level = forms.ChoiceField(label="Úroveň", choices=Subject.Level.choices,
                               initial=Subject.Level.TRAINED)
     dominant_side = forms.ChoiceField(label="Dominantní strana", required=False,

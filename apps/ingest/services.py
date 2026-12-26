@@ -754,7 +754,7 @@ def commit_batch(batch, *, user, default_date=None, skip_out_of_range=False, day
             elif row.run_key:
                 session = session_for(subject, day)
                 conditions = runs_info.get(row.run_key, {}).get("conditions", {})
-                # Test naplánovaný podle baterie (prázdné provedení) se vyplní,
+                # Test naplánovaný podle balíčku (prázdné provedení) se vyplní,
                 # místo aby vedle něj vzniklo druhé.
                 run = planned_run(session, row.protocol)
                 if run is not None:

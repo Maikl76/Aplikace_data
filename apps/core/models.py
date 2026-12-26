@@ -66,8 +66,8 @@ class Organization(TimeStampedModel):
         "ukazovat Nároky sportu", default=True,
         help_text="Vypnuto: zpráva bez části „Co to znamená pro váš sport“.")
     show_sports = models.BooleanField(
-        "ukazovat Zaměření a baterie", default=True,
-        help_text="Vypnuto: testuje se podle produktů nebo vlastní sady testů.")
+        "ukazovat Sporty a balíčky", default=True,
+        help_text="Vypnuto: testuje se podle produktů nebo jednotlivých testů.")
 
     # Denní údržba (záloha, úklid, připomínky, týdenní stav správci) – co
     # a kdy naposledy proběhlo; ukazuje to Nastavení → Další nastavení → Zálohy a provoz.
@@ -274,7 +274,7 @@ class Access(TimeStampedModel):
     subjects_edit = models.BooleanField("klienti, souhlasy, účty a sdílení", default=True)
     reports_draft = models.BooleanField("koncepty zpráv", default=True)
     reports_release = models.BooleanField("vydávat a předávat zprávy", default=False)
-    settings_sports = models.BooleanField("sporty, baterie, normy, pravidla, dotazníky",
+    settings_sports = models.BooleanField("sporty, balíčky, normy, pravidla, dotazníky",
                                           default=False)
     settings_tests = models.BooleanField("testy, ukazatele, MDC, přístroje", default=False)
     exports = models.BooleanField("exporty dat", default=False)

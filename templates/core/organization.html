@@ -28,7 +28,7 @@
         <input name="nt_name" maxlength="120" class="input text-sm" style="flex: 1 1 13rem; width: auto" placeholder="Nový tým" aria-label="Název nového týmu">
         <select name="nt_sport" class="input text-sm" style="flex: 0 1 11rem; width: auto" aria-label="Sport nového týmu"><option value="">vyberte sport</option>{% for sp in sports %}<option value="{{ sp.pk }}">{{ sp.name }}</option>{% endfor %}</select>
       </li>
-      {% else %}<li class="text-sm text-muted">Nejdřív založte sport: {% kam "sport_list" "Metodika testování → Další nastavení → Zaměření a baterie" %}.</li>{% endif %}
+      {% else %}<li class="text-sm text-muted">Nejdřív založte sport: {% kam "sport_list" "Metodika testování → Další nastavení → Sporty a balíčky" %}.</li>{% endif %}
     </ul>
   </section>
 

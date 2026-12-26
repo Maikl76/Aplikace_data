@@ -162,7 +162,7 @@ def test_sporty_jsou_jen_upresneni(lab):
     assert "co ve sportu rozhoduje" in rows["Tenis"].gaps[0].text
     assert [g.text[:23] for g in rows["Golf"].gaps if not g.optional] == [
         "Nikdo za sport neodpoví"]
-    assert any(g.text.startswith("Bez baterie testů") and g.optional
+    assert any(g.text.startswith("Bez balíčku pro sport") and g.optional
                and g.url == reverse("sport_list") + "#zamereni-golf" for g in rows["Golf"].gaps)
     step = responsibility.sport_step(lab["admin"])
     assert step["optional"] and not step["done"] and step["owner"] == "správce"
@@ -170,7 +170,7 @@ def test_sporty_jsou_jen_upresneni(lab):
     eva = responsibility.sport_step(lab["eva"], only_mine=True)
     assert eva["text"].startswith("Tenis:") and eva["mine"] and eva["optional"]
     html = _client(lab["admin"]).get(reverse("sport_list")).content.decode()
-    assert "data-asist-postup" not in html and "Založit baterii" in html
+    assert "data-asist-postup" not in html and "Založit balíček" in html
 
 
 def test_stranka_kdo_za_co_odpovida(lab):

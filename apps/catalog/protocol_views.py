@@ -47,7 +47,7 @@ def test_list(request):
     can_edit = setup.can_edit(request.user)
     responsible = access.Responsibility(request.user.organization)
     status = catalog_status(request.user)
-    # testy, které se měří (v produktech a v bateriích) a nemají hlavní výsledek
+    # testy, které se měří (v produktech a v balíčcích) a nemají hlavní výsledek
     problems = {p.pk for p in status["no_key"] + status["no_metrics"]}
     from .membership import products_by_test
 
@@ -234,8 +234,8 @@ def _edit(request, protocol):
         messages.error(request, f"Test „{protocol.name}“ není v žádném produktu, za který "
                                 "odpovídáte – nastavuje ho metodik jeho produktu nebo správce.")
         return redirect("test_list")
-    # Zaměření a baterie vypnuté (Co aplikace ukazuje): formulář baterie neukazuje a uložení
-    # testu na baterie nesahá – zařazení v bateriích zůstane, jak je
+    # Sporty a balíčky vypnuté (Co aplikace ukazuje): formulář balíčky neukazuje a uložení
+    # testu na balíčky nesahá – zařazení v balíčcích zůstane, jak je
     all_batteries = (list(_batteries(request.user))
                      if modules.enabled("sporty", request.user.organization) else [])
     link = _article_proposal(request.POST if request.method == "POST" else request.GET)

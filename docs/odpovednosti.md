@@ -15,7 +15,7 @@ metodika a aplikace všude ukazuje **jeden další krok** – v seznamu produkt�
   hlavního výsledku. O svých výsledcích **rozhoduje sám** – bez dalšího schválení; aplikace si
   u záznamu pamatuje, kdo, kdy a podle čeho rozhodl. Rozhoduje o obecné hodnotě i o hodnotě pro
   sport, který má v rozsahu účtu.
-- **Metodik sportu** upřesní, co se v jeho sportu liší: baterie, co ve sportu rozhoduje (nároky),
+- **Metodik sportu** upřesní, co se v jeho sportu liší: balíček testů, co ve sportu rozhoduje (nároky),
   hodnota jen pro ten sport. Je to nepovinné – zpráva platí i bez toho.
 - Za produkt odpovídá aktivní metodik, který ho má v rozsahu (všechny produkty, nebo vybrané)
   **a** má zapnuté nastavení testů; za sport aktivní metodik se sportem v rozsahu **a** nastavením
@@ -35,9 +35,9 @@ o normách, MDC a pravidlech i další kroky.
   jeho, je tam *Čeká na: jméno*.
 - **Vše / Jen moje**: metodikovi jeho řádky, správci řádky, za které nikdo neodpovídá.
 - **Produkty**: kdo odpovídá, kolik má testů a hlavních výsledků, jak daleko je (*zpráva umí 3 z 8
-  vět*) a co je na řadě. Počítají se testy v produktech a bateriích. Produkt bez testů, který nikdo
+  vět*) a co je na řadě. Počítají se testy v produktech a balíčcích. Produkt bez testů, který nikdo
   nezačal, na nikoho nečeká.
-- **Sporty a zaměření**: z řetězu *Hodnocení sportu* (`apps/catalog/chain.py`) – baterie, nároky,
+- **Sporty a zaměření**: z řetězu *Hodnocení sportu* (`apps/catalog/chain.py`) – balíček, nároky,
   u kolika výsledků zpráva řekne hodně/málo a skutečnou změnu, návrhy ke schválení, poznatky.
   Všechno je nepovinné upřesnění; povinné je jen, aby za sport někdo odpovídal.
 - **Genetické oblasti** (garant, kdo upravuje karty, karty čekající na schválení) vidí správce,
@@ -52,7 +52,7 @@ o normách, MDC a pravidlech i další kroky.
 - Asistentka (*Co teď*, skupina *Metodika testování*) radí metodikovi jeden další krok u jeho
   **produktů**, přečtené **články**, které čekají na rozhodnutí, a nepovinně jeho **sporty**;
   správci totéž u toho, za co nikdo neodpovídá.
-- Stránky metodiky (Testy, Normy, MDC, Pravidla, Zaměření a baterie…) vlastní postup nemají – co je
+- Stránky metodiky (Testy, Normy, MDC, Pravidla, Sporty a balíčky…) vlastní postup nemají – co je
   na řadě, říká produkt.
 
 ## Pro vývojáře

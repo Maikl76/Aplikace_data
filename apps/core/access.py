@@ -86,7 +86,7 @@ REASONS = {
     "subjects_edit": "Údaje klientů upravuje jen účet s tímto oprávněním.",
     "reports_draft": "Zprávy připravuje jen účet s tímto oprávněním.",
     "reports_release": "Zprávy vydává správce nebo metodik sportu.",
-    "settings_sports": "Zaměření, baterie, normy, pravidla a dotazníky nastavuje správce nebo "
+    "settings_sports": "Sporty, balíčky, normy, pravidla a dotazníky nastavuje správce nebo "
                        "metodik sportu.",
     "settings_tests": "Produkty, testy, ukazatele, MDC a přístroje nastavuje správce nebo "
                       "metodik odpovědný za produkt.",
@@ -322,7 +322,7 @@ def metric_allowed(user, metric) -> bool:
 
 def sport_allowed(user, sport_id) -> bool:
     """
-    Smí účet nastavovat normu, pravidlo nebo baterii tohoto sportu? Záznam
+    Smí účet nastavovat normu, pravidlo nebo balíček tohoto sportu? Záznam
     napříč sporty (bez sportu) jen účet bez omezení rozsahu.
     """
     sc = scope(user)
@@ -359,7 +359,7 @@ def scope_names(sports, teams, products=()) -> str:
 class Responsibility:
     """
     Kdo (metodik) odpovídá za který sport a produkt – jedna pravda pro stránky Zaměření
-    a baterie, Testy, Produkty, Kdo za co odpovídá a pro postupy metodiky.
+    a balíčky, Testy, Produkty, Kdo za co odpovídá a pro postupy metodiky.
 
     Za produkt odpovídá metodik s nastavením testů, za sport metodik s nastavením
     sportů (v rozsahu svého přístupu). Účet bez záznamu přístupu má šablonu role –

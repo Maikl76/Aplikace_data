@@ -291,7 +291,7 @@ register(BlockType(
              Option("minula", "Plnění minulých doporučení", default=False))))
 register(BlockType(
     "priste", "Co příště", "Hodnocení",
-    "Kdy přijít na další testování (podle plánu klienta nebo sady testů) a kde najde výsledky.",
+    "Kdy přijít na další testování (podle plánu klienta nebo balíčku pro sport) a kde najde výsledky.",
     _t("priste"), kinds=BOTH, numbered=False))
 register(BlockType(
     "jak_test_probiha", "Jak testy probíhají", "Kontext",
@@ -742,7 +742,7 @@ EMPTY_NOTES = {
     "co_s_tim": "Zatím není vybrané ani napsané žádné doporučení.",
     "vysledky_karty": "Den nemá hodnotu žádného klíčového ukazatele.",
     "klicove_tabulka": "Den nemá hodnotu žádného klíčového ukazatele.",
-    "priste": "Klient nemá plán dalšího testování (nastavuje se u sady testů nebo na kartě "
+    "priste": "Klient nemá plán dalšího testování (nastavuje se u balíčku pro sport nebo na kartě "
               "klienta).",
     "zony": "Den nemá test s tréninkovými zónami, nebo test zatím nemá prahy ani stupně "
             "(Metodika testování → Další nastavení → Testy → test → Tréninkové zóny).",

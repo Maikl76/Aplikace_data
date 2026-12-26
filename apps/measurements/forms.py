@@ -33,7 +33,7 @@ class TestSessionForm(forms.ModelForm):
     protocols = forms.ModelMultipleChoiceField(
         queryset=Protocol.objects.filter(is_active=True).exclude(code__in=DERIVED_PROTOCOLS),
         required=False, label="Testy", widget=forms.CheckboxSelectMultiple,
-        help_text="Předvyplněno podle zvolené sady testů. Další test jde přidat i později.")
+        help_text="Další test jde přidat i později.")
 
     field_order = ["subject", "date", "protocols", "location", "season_phase",
                    "fatigue_rating", "temperature_c", "humidity_pct", "note"]
@@ -61,14 +61,13 @@ class TestSessionForm(forms.ModelForm):
                 continue
             field.widget.attrs["class"] = f"{field.widget.attrs.get('class', '')} input".strip()
         # Změna data překreslí upozornění (den už existuje) a „jako minule“;
-        # zaškrtnuté testy zůstanou, jak je operátor upravil.
+        # co už někdo zaškrtl, zůstane.
         from django.urls import reverse
 
         self.fields["date"].widget.attrs.update({
-            "hx-get": reverse("session_battery"), "hx-trigger": "change",
-            "hx-include": "[name=subject],[name=sada],[name=protocols],[name=co],[name=produkty],"
-                          "[name=produkty_vybrano]",
-            "hx-vals": '{"zachovat": "1"}', "hx-target": "#sestava", "hx-swap": "outerHTML"})
+            "hx-get": reverse("session_choice"), "hx-trigger": "change",
+            "hx-include": "[name=subject],#sestava input", "hx-target": "#sestava",
+            "hx-swap": "outerHTML"})
 
     def clean(self):
         cleaned = super().clean()

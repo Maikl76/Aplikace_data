@@ -39,7 +39,7 @@ U sportu má každá schopnost:
 | **Cílové pásmo** | od–do v jednotkách ukazatele a odkud je (citace, dohoda pracoviště) – nepovinné |
 | **Stav** | návrh → platí → vyřazeno |
 
-**Jak začít.** *Navrhnout podle baterie* založí návrhy schopností, jejichž
+**Jak začít.** *Navrhnout podle balíčku* založí návrhy schopností, jejichž
 obvyklé ukazatele se v testech sportu měří. Jednotlivou schopnost přidá
 *Přidat schopnost* (předvyplní ukazatele, které se ve sportu měří). Pro
 **tenis** je v repozitáři připravený návrh (`katalog/naroky/tenis.json`):

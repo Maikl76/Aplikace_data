@@ -39,7 +39,7 @@
       </tbody>
     </table>
     {% else %}
-      <p class="px-4 pb-4 text-sm text-muted">Pracoviště zatím nemá žádný sport ani zaměření – založte ho v záložce Zaměření a baterie.</p>
+      <p class="px-4 pb-4 text-sm text-muted">Pracoviště zatím nemá žádný sport ani zaměření – založte ho ve Sportech a balíčcích.</p>
     {% endif %}
   </div>
 {% else %}
@@ -92,7 +92,7 @@
               {% for i in r.indicators %}
                 <tr>
                   <td class="font-medium">{{ i.metric.name }}{% if i.metric.unit and i.metric.unit != "-" %} <span class="text-muted font-normal">[{{ i.metric.unit }}]</span>{% endif %}
-                    {% if not i.measured %}<span class="block text-xs font-normal" style="color: var(--warn)">v bateriích sportu se neměří</span>{% endif %}</td>
+                    {% if not i.measured %}<span class="block text-xs font-normal" style="color: var(--warn)">v balíčcích pro sport se neměří</span>{% endif %}</td>
                   <td><input type="text" inputmode="decimal" name="od_{{ i.item.pk }}" value="{{ i.item.target_low|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo od – {{ i.metric.name }}"></td>
                   <td><input type="text" inputmode="decimal" name="do_{{ i.item.pk }}" value="{{ i.item.target_high|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo do – {{ i.metric.name }}"></td>
                   <td><input type="text" name="zdroj_{{ i.item.pk }}" value="{{ i.item.target_source }}" maxlength="300" class="input text-sm py-1" style="min-width: 13rem" placeholder="citace nebo dohoda pracoviště" aria-label="Odkud je cílové pásmo – {{ i.metric.name }}"></td>
@@ -106,7 +106,7 @@
               <tr>
                 <td><select name="novy_ukazatel" class="input text-sm py-1" aria-label="Přidat ukazatel">
                     <option value="">+ přidat ukazatel…</option>
-                    {% if metrics_measured %}<optgroup label="Měří se v bateriích sportu">{% for m in metrics_measured %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+                    {% if metrics_measured %}<optgroup label="Měří se v balíčcích pro sport">{% for m in metrics_measured %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>{% endif %}
                     <optgroup label="Ostatní ukazatele katalogu">{% for m in metrics_other %}<option value="{{ m.pk }}">{{ m.name }}{% if m.unit and m.unit != "-" %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
                   </select></td>
                 <td><input type="text" inputmode="decimal" name="od_novy" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo od – nový ukazatel"></td>
@@ -140,7 +140,7 @@
       {% else %}
         {% if d.why %}<p class="text-sm mt-2">{{ d.why }}</p>{% endif %}
         <ul class="text-sm mt-2 space-y-1">
-          {% for i in r.indicators %}<li>{{ i.metric.name }} <span class="text-xs text-muted">– {{ i.basis }}{% if not i.measured %} · v bateriích sportu se neměří{% endif %}</span></li>
+          {% for i in r.indicators %}<li>{{ i.metric.name }} <span class="text-xs text-muted">– {{ i.basis }}{% if not i.measured %} · v balíčcích pro sport se neměří{% endif %}</span></li>
           {% empty %}<li class="text-muted">bez ukazatele</li>{% endfor %}
         </ul>
       {% endif %}
@@ -148,14 +148,14 @@
     {% endwith %}
   {% empty %}
     <div class="card p-4 text-sm text-muted">{{ sport.name }} zatím nemá žádné nároky – zprávy klientů proto část „Co to znamená pro váš sport“ nemají.
-      {% if may_edit %}Začněte níže: nechte schopnosti navrhnout podle testů v baterii, nebo je přidejte po jedné.{% else %}Nároky nastavuje metodik sportu nebo správce.{% endif %}</div>
+      {% if may_edit %}Začněte níže: nechte schopnosti navrhnout podle testů v balíčku, nebo je přidejte po jedné.{% else %}Nároky nastavuje metodik sportu nebo správce.{% endif %}</div>
   {% endfor %}
 </div>
 
 {% if may_edit %}
 <section class="card p-4 mt-4" id="pridat">
   <h2 class="card-title mb-1">Přidat schopnost</h2>
-  <p class="text-xs text-muted mb-3">Schopnost se přidá jako návrh s ukazateli, které k ní patří a které se v bateriích pro {{ sport.phrase }} měří. Zkontrolujte ji, nastavte důležitost a schvalte.</p>
+  <p class="text-xs text-muted mb-3">Schopnost se přidá jako návrh s ukazateli, které k ní patří a které se v balíčcích pro {{ sport.phrase }} měří. Zkontrolujte ji, nastavte důležitost a schvalte.</p>
   <div class="flex flex-wrap items-end gap-3">
     {% if missing %}
     <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
@@ -172,11 +172,11 @@
     {% if from_battery %}
     <form method="post">{% csrf_token %}
       <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="navrhnout">
-      <button class="btn btn-sm" title="{% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% icon "list" %}Navrhnout podle baterie ({{ from_battery|length }})</button>
+      <button class="btn btn-sm" title="{% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% icon "list" %}Navrhnout podle balíčku ({{ from_battery|length }})</button>
     </form>
     {% endif %}
   </div>
-  {% if from_battery %}<p class="text-xs text-muted mt-2">Podle baterie: {% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %} – schopnosti, jejichž ukazatele se v testech sportu měří.</p>{% endif %}
+  {% if from_battery %}<p class="text-xs text-muted mt-2">Podle balíčku: {% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %} – schopnosti, jejichž ukazatele se v testech sportu měří.</p>{% endif %}
 </section>
 {% endif %}
 

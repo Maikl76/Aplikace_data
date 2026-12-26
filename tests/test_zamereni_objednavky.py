@@ -49,7 +49,7 @@ def test_balicek_zamereni_meri_podle_baterie_a_klient_dostane_zamereni(lab):  # 
     # klient vidí, co balíček obsahuje; laboratoř vidí vazbu na zaměření
     assert "Síla stisku" in Client().get("/objednavka/").content.decode()
     offers_page = staff.get("/objednavky/nabidka/").content.decode()
-    assert "zaměření Kondice a zdraví" in offers_page and "testy podle jeho baterie" in offers_page
+    assert "zaměření Kondice a zdraví" in offers_page and "testy podle jeho balíčku" in offers_page
 
     Client().post("/objednavka/", jednotlivec(slot, [offer], sport=""))
     booking = BookingRequest.objects.get()

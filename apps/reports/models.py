@@ -562,7 +562,7 @@ class ReportTemplate(TimeStampedModel):
 
 class TeamReport(OrgScopedModel):
     """
-    Týmová zpráva pro trenéra: skupina (baterie testů sportu) za období – jen
+    Týmová zpráva pro trenéra: skupina (balíček pro sport) za období – jen
     klienti, kteří s tímto trenérem výsledky sdílejí. Skládá se z bloků jako
     ostatní zprávy (blocks.TEAM).
 
@@ -584,7 +584,7 @@ class TeamReport(OrgScopedModel):
                               default=Status.DRAFT)
     coach = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name="trenér",
                               on_delete=models.PROTECT, related_name="team_reports")
-    battery = models.ForeignKey("catalog.TestBattery", verbose_name="skupina (baterie testů)",
+    battery = models.ForeignKey("catalog.TestBattery", verbose_name="skupina (balíček pro sport)",
                                 on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name="team_reports")
     group_label = models.CharField("skupina", max_length=200, blank=True)

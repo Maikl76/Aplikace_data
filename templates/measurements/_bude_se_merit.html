@@ -1,0 +1,8 @@
+{# Bude se měřit: výsledek výběru v pořadí, v jakém se měří; překresluje ho static/js/co_merit.js. #}
+<div data-bude aria-live="polite">
+  <h2 class="card-title" data-bude-nadpis>{% if result %}Bude se měřit {{ result|length }} {% if result|length == 1 %}test{% elif result|length <= 4 %}testy{% else %}testů{% endif %}{% else %}Zatím nic{% endif %}</h2>
+  <p class="text-sm text-2 mt-1" data-bude-nic{% if result %} hidden{% endif %}>Zaškrtněte produkt, balíček nebo jednotlivé testy. Den jde založit i bez nich a testy přidat později.</p>
+  <ol class="cm-seznam" data-bude-seznam>
+    {% for t in result %}<li><span class="cm-cislo">{{ forloop.counter }}</span><span class="min-w-0">{{ t.label }}<span class="cm-odkud">{{ t.origin }}</span></span><button type="button" class="cm-krizek" data-bez="{{ t.pk }}" title="Neměřit" aria-label="Neměřit {{ t.label }}">✕</button></li>{% endfor %}
+  </ol>
+</div>

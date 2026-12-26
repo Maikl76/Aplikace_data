@@ -120,7 +120,7 @@ class BatteryItemInline(admin.TabularInline):
 
 @admin.register(TestBattery)
 class TestBatteryAdmin(admin.ModelAdmin):
-    """Pohodlněji se baterie upravují v aplikaci (Metodika testování); tady pro úplnost."""
+    """Pohodlněji se balíčky upravují v aplikaci (Metodika testování); tady pro úplnost."""
 
     list_display = ("sport", "category", "name")
     list_filter = ("sport",)

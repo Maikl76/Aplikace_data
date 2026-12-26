@@ -9,7 +9,7 @@ nové testování ke své staré kartě.
 
 Zaměření: klient, který neuvedl sport, dostane zaměření objednané položky
 (např. balíček „Kondice a zdraví“) a položka bez ručně vybraných testů se
-měří podle baterie zaměření. Vazba vede jen z objednávek do Metodiky
+měří podle balíčku pro to zaměření. Vazba vede jen z objednávek do Metodiky
 testování – bez objednávek se nic jiného nemění.
 """
 

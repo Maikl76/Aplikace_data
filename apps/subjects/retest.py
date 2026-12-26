@@ -3,7 +3,7 @@ Plán opakování měření: kdy má klient přijít znovu, kdo je na řadě
 a připomínky e‑mailem.
 
 Termín dalšího měření plyne z dat: poslední měření s hodnotami plus
-interval (vlastní u klienta, jinak z baterie testů jeho sportu), nebo
+interval (vlastní u klienta, jinak z balíčku jeho sportu), nebo
 konkrétní datum zapsané u klienta. Naplánovaný testovací den bez hodnot
 nebo objednávka čekající na schválení znamenají „už je domluveno“.
 
@@ -85,7 +85,7 @@ class Plan:
         if not self.weeks:
             return ""
         return (weeks_text(self.weeks)
-                + (" (vlastní interval)" if self.source == "sportovec" else " podle baterie"))
+                + (" (vlastní interval)" if self.source == "sportovec" else " podle balíčku"))
 
     def text(self) -> str:
         """Věta pro kartu klienta a Přehled."""
@@ -98,7 +98,7 @@ class Plan:
             if self.weeks and self.last_date is None:
                 return (f"Zatím bez měření; po prvním měření se termín dalšího spočítá "
                         f"({self.interval_text}).")
-            return ("Bez plánu opakování: nastavte interval u baterie sportu, nebo vlastní "
+            return ("Bez plánu opakování: nastavte interval u balíčku pro sport, nebo vlastní "
                     "u klienta.")
         base = f"Další měření do {self.due:%d.%m.%Y}"
         if self.explicit:
@@ -132,7 +132,7 @@ class Plan:
 # --- výpočet ----------------------------------------------------------------------------------
 
 def _batteries_for(subjects) -> dict:
-    """Baterie podle (sport, kategorie) pro dané klienty – jedním dotazem."""
+    """Balíček podle (sport, kategorie) pro dané klienty – jedním dotazem."""
     from apps.catalog.models import TestBattery
 
     sports = {s.sport_id for s in subjects if s.sport_id}
@@ -143,7 +143,7 @@ def _batteries_for(subjects) -> dict:
 
 
 def _weeks_for(subject, batteries: dict) -> tuple[int | None, str]:
-    """Interval, který pro klienta platí: vlastní, jinak z baterie (stejný výběr jako baterie testů)."""
+    """Interval, který pro klienta platí: vlastní, jinak z balíčku (stejný výběr jako u testovacího dne)."""
     if subject.retest_weeks:
         return subject.retest_weeks, "sportovec"
     if not subject.sport_id:

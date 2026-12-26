@@ -7,11 +7,11 @@ plyne z dat.
 
 ## Odkud se bere termín
 
-1. **Interval u baterie testů** (Metodika testování → baterie → *Opakování po
+1. **Interval u balíčku pro sport** (Metodika testování → Další nastavení → Sporty a balíčky → *Opakování po
    N týdnech*). Platí pro všechny klienty sportu (nebo kategorie), kteří
    nemají vlastní plán. Prázdné = bez plánu.
 2. **Plán u klienta** (karta klienta → Testovací dny → *Plán
-   opakování*): podle baterie, vlastní interval v týdnech, nebo konkrétní
+   opakování*): podle balíčku, vlastní interval v týdnech, nebo konkrétní
    termín. Konkrétní termín má přednost; jakmile proběhne měření po něm,
    přestane platit a dál se počítá interval.
 3. Termín = poslední měření s hodnotami + interval. Naplánovaný testovací
@@ -30,7 +30,7 @@ o N dnů*, *naplánováno*, *objednáno*, nebo termín bez zvýraznění.
   prošlém termínu znovu nehotový, tlačítko *Připomenout e‑mailem*, plán
   opakování a seznam odeslaných připomínek. Tlačítko **Zopakovat poslední
   den** založí dnešní den se stejnými testy jako minule (viz
-  `docs/baterie.md`).
+  `docs/balicky.md`).
 - **Přehled na týden** – termíny dalšího měření v daném týdnu u příslušného
   dne a počet prošlých termínů nad týdnem.
 - **Portál klienta** – *Příští měření: do …*, po prošlém termínu výzva

@@ -7,4 +7,4 @@
   {% for p in data.plan %}<tr><td>{{ p|jmeno:jmena }}</td><td>{{ p.termin|default:"—" }}</td><td class="posouzeni{% if p.druh == 'overdue' %} worse{% endif %}">{{ p.stav }}</td></tr>{% endfor %}
   </tbody>
 </table>
-{% if data.bez_terminu %}<p class="vysvetlivka">Bez termínu dalšího měření: {{ data.bez_terminu }} {% if data.bez_terminu == 1 %}klient{% elif data.bez_terminu < 5 %}klienti{% else %}klientů{% endif %} (termín se nastaví u baterie testů nebo na kartě klienta).</p>{% endif %}
+{% if data.bez_terminu %}<p class="vysvetlivka">Bez termínu dalšího měření: {{ data.bez_terminu }} {% if data.bez_terminu == 1 %}klient{% elif data.bez_terminu < 5 %}klienti{% else %}klientů{% endif %} (termín se nastaví u balíčku pro sport nebo na kartě klienta).</p>{% endif %}
