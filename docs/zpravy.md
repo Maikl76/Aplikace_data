@@ -298,9 +298,10 @@ napsané zprávy nemění. Texty vidí celé pracoviště, v nabídce jsou např
 je ten, kdo je uložil, a správce – v *Zprávy → Další nastavení → Uložené texty*, kde jde text
 i přidat. Jdou s *Přenosem nastavení* do jiné instalace (bez autora).
 
-Uložený text se použije u jiných lidí, proto v něm **nesmí být jméno ani kód klienta** (pozná
-se i skloňované) a na číslo z jeho výsledků aplikace upozorní. Účtu, který jména nevidí,
-o jménu nic neřekne – jinak by ho šlo uhodnout.
+Uložený text se použije u jiných lidí, proto v něm **nesmí být jméno ani kód klienta**. Při
+ukládání ze zprávy je aplikace pozná (i skloňované; u týmové zprávy celý tým) a text odmítne,
+na číslo z výsledků klienta upozorní. V přehledu neví, o koho jde, a jen to u pole připomene.
+Účtu, který jména nevidí, o jménu nic neřekne – jinak by ho šlo uhodnout.
 
 Text, který má být v každé zprávě, patří do její podoby (*Jak zpráva vypadá*).
 
