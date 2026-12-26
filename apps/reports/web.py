@@ -15,6 +15,7 @@ from __future__ import annotations
 from django.template.loader import render_to_string
 
 from . import sentences, svg
+from .removed import NOTHING
 from .results import qualifier_label
 
 # bloky s vlastní podobou pro web; ostatní se ukážou v tiskové podobě v kartě
@@ -66,6 +67,7 @@ def result_cards(context, volby) -> list[dict]:
             items.append({
                 "name": metric.name + (f" ({r['label']})" if r.get("label") else ""),
                 "code": metric.code, "label": r.get("label") or "", "run": block["run"].pk,
+                "variant": r["variant"],
                 "value_txt": r["value_txt"], "unit": unit,
                 "previous_txt": r["previous_txt"], "previous_date": r["previous_date"],
                 "delta_txt": r["delta_txt"], "verdict": r["verdict"],
@@ -100,8 +102,10 @@ def trend_charts(report, context, volby) -> list:
     by_metric = goals_module.by_metric(
         goals_module.goals_for(subject, until=session.date, today=session.date))
     season_from = compare.season_line(session.date, subject.sport)
-    specs = []
+    specs, hidden = [], context.get("hidden_metrics") or NOTHING
     for s in results.trend_series(session, norms=NormIndex())[:volby.get("max_grafu", 8)]:
+        if hidden.covers(s["metric"], s["qualifiers"]):          # vyřazený ze zprávy
+            continue
         progress = by_metric.get(s["metric"].pk)
         goal = (progress.target if progress is not None
                 and s["qualifiers"].get("side") in ("B", "") else None)
@@ -121,10 +125,12 @@ def period_trend_charts(report, context, volby) -> list:
     """Souhrn za období: interaktivní grafy klíčových ukazatelů s body jen z období."""
     from apps.analytics import charts, compare
 
-    rows = [r for r in context.get("overview") or [] if len(r["points"]) >= 2]
+    limit = volby.get("max_grafu", 12)
+    rows = [r for r in context.get("overview") or []
+            if len(r["points"]) >= 2 and r.get("chart_place", 0) < limit]
     season_from = compare.season_line(report.period_to, report.subject.sport)
     specs = []
-    for row in rows[:volby.get("max_grafu", 12)]:
+    for row in rows:
         def build(theme, row=row):
             return charts.trend_chart(row["metric"], row["points"], qualifiers=row["qualifiers"],
                                       norm=row["norm"],

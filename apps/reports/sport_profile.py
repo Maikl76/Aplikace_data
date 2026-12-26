@@ -26,6 +26,8 @@ from django.db.models import Q
 
 from apps.catalog.models import Direction, SportDemand
 
+from .removed import NOTHING
+
 # postavení ukazatele
 ABOVE, LEVEL, BELOW, OFF, UNKNOWN = "nad", "uroven", "pod", "mimo", "nelze"
 # postavení schopnosti
@@ -210,14 +212,15 @@ def _insights(sport, abilities, subject, day) -> dict:
     return out
 
 
-def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
+def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -> dict | None:
     """
     Profil klienta v testovacím dni vůči platným nárokům jeho sportu – nebo None, když
     sport žádné platné nároky nemá (zpráva pak tuhle část nemá).
 
     ``rows`` jsou řádky výsledků zprávy (results.protocol_results, i s vlastními daty
-    pracoviště); bez nich se spočítají (bez ukazatelů ``hidden``, které jsou v této zprávě
-    skryté).
+    pracoviště); bez nich se spočítají (bez výsledků ``hidden``, které někdo z téhle zprávy
+    vyřadil). ``removed`` = řádky, které se naměřily a ve zprávě nejsou: o schopnosti, ze které
+    nic nezbylo, zpráva mlčí – není to „neměřeno“.
     """
     from apps.core import modules
 
@@ -236,12 +239,12 @@ def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
         from apps.analytics.services import NormIndex
 
         norms = NormIndex(own_data=session.organization)
-        rows = [r for block in results_module.protocol_results(session, norms=norms,
-                                                               hidden=hidden)
-                for r in block["rows"]]
+        tests = results_module.protocol_results(session, norms=norms, hidden=hidden)
+        rows = [r for block in tests for r in block["rows"]]
+        removed = results_module.removed_rows(tests)
     if asymmetries is None:
         asymmetries = [a for a in results_module.asymmetries(session)
-                       if a["metric"].code not in hidden]
+                       if not hidden.covers_sides(a["metric"], a["qualifiers"])]
     by_metric: dict[int, list] = {}
     seen = set()
     for row in rows:
@@ -250,17 +253,24 @@ def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
             continue
         seen.add(key)
         by_metric.setdefault(row["metric"].pk, []).append(row)
+    lost: dict[int, list] = {}
+    for row in removed:
+        lost.setdefault(row["metric"].pk, []).append(row)
     insights = _insights(subject.sport, [d.ability for d in demands], subject, session.date)
 
-    abilities = []
+    abilities, whole = [], []            # whole = postavení schopností i s vyřazenými výsledky
     for demand in demands:
-        indicators, metric_ids, missing = [], set(), []
+        indicators, metric_ids, missing, gone = [], set(), [], []
         for item in demand.indicators.all():
             metric_ids.add(item.metric_id)
-            measured = by_metric.get(item.metric_id, [])
-            if not measured:
+            measured, away = by_metric.get(item.metric_id, []), lost.get(item.metric_id, [])
+            if not measured and not away:
                 missing.append(item.metric.name)
             indicators.extend(_indicator(row, item) for row in measured)
+            gone.extend(_indicator(row, item) for row in away)
+        whole.append(_ability_standing([*indicators, *gone]))
+        if gone and not indicators:                # měřilo se, jen to někdo ze zprávy vyřadil
+            continue
         # posouzené ukazatele první (nejdál od úrovně), neposouzené nakonec
         indicators.sort(key=lambda i: (i["standing"] == UNKNOWN, -i["distance"]))
         sides = [f"{a['metric'].name}{' (' + a['label'] + ')' if a.get('label') else ''}: "
@@ -284,6 +294,8 @@ def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
             "severity": max((i["distance"] for i in indicators
                              if i["standing"] in (BELOW, OFF)), default=0.0),
         })
+    if not abilities:
+        return None
     for row in abilities:
         row["standing_label"] = STANDING_LABELS[row["standing"]]
     abilities.sort(key=lambda r: -r["importance"])       # stabilní: uvnitř důležitosti pořadí nároků
@@ -304,7 +316,9 @@ def build(session, rows=None, asymmetries=None, *, hidden=()) -> dict | None:
                         "indicators": [i["name"] for i in r["indicators"]
                                        if i["standing"] == UNKNOWN]}
                        for r in abilities if r["standing"] == NO_BASIS]
-    profile["empty_note"] = "" if any(profile["parts"].values()) else (
+    # věta o všech schopnostech platí, jen když ji nevyvrací ani nic z vyřazených výsledků
+    judged = {STRONG, RESERVE} if assessed else {STRONG, AT_LEVEL, RESERVE}
+    profile["empty_note"] = "" if any(profile["parts"].values()) or judged & set(whole) else (
         "Hodnocené schopnosti jsou na úrovni srovnávací skupiny nebo v cílovém pásmu – "
         "výrazná silná stránka ani rezerva se v tomto měření neukázala." if assessed else
         "Postavení v jednotlivých schopnostech zatím nejde posoudit – k měřeným ukazatelům "

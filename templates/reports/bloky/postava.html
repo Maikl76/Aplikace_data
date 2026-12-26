@@ -37,6 +37,6 @@
     {% endfor %}
     </tbody>
   </table>{% endif %}
-{% else %}
+{% elif not b.vyprazdnena %}
   <p class="prazdne">V tomto měření nejsou ukazatele měřené zvlášť pro levou a pravou stranu.</p>
 {% endif %}

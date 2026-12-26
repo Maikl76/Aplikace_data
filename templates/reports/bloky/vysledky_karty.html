@@ -1,10 +1,10 @@
 {# Co jsme naměřili – klíčové výsledky jako karty (block_data.key_results). #}
-<h2>{{ b.data.title }}</h2>
+{% if b.data.chapters %}<h2>{{ b.data.title }}</h2>{% endif %}
 {% for c in b.data.chapters %}
   {% if c.kapitola %}<h3 class="kr-kapitola" data-kapitola-produktu>{{ c.kapitola }}</h3>{% endif %}
   <div class="kr-karty">
     {% for k in c.items %}
-      <div class="kr-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}">
+      <div class="kr-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}" data-varianta="{{ k.variant }}">
         <h3>{{ k.name }}</h3>
         <div class="kr-cisla" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{% for v in k.values %}<span class="kr-cislo">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</span>{% endfor %}{% if k.spark_print %}<span class="kr-vyvoj">{{ k.spark_print }}</span>{% endif %}</div>
         {% if k.sides %}<p class="kr-tichy" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{{ k.sides }}</p>{% endif %}

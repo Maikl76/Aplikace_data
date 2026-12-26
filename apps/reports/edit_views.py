@@ -229,6 +229,9 @@ def questions(report, numbers) -> list[str]:
     if not report.is_genetic and advice.is_empty(report, context):
         out.append("Zpráva neříká, co má klient dělat. Vyberte nebo napište aspoň jedno "
                    "doporučení.")
+    elif not report.is_genetic and (whom := advice.removed_for(report)):
+        out.append(f"Doporučení jsou ze zprávy pro {whom} vyřazená. Neříká tedy, co má klient "
+                   "dělat.")
     if numbers:
         out.append(f"V textu jsou čísla, která ve výsledcích nejsou: {', '.join(numbers)}. "
                    "Zkontrolujte je.")
@@ -257,6 +260,7 @@ def page(request, report, *, ask=(), status: int = 200):
         reader_options=[] if report.is_genetic else readers.options(report),
         preview_reader="" if report.is_genetic else chosen[0] if chosen else report.audience,
         offers=[] if report.is_genetic else advice.offers(report, context),
+        advice_removed="" if report.is_genetic else advice.removed_for(report),
         missing=waiting.missing_in(report.session) if report.session_id else [],
         other_drafts=[] if report.is_genetic else readers.other_drafts(report),
         detailed=readers.is_detailed(report),

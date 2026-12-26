@@ -17,10 +17,10 @@
     </table></div>
     {% if p.trials|length > 1 %}<p class="uo-drobne">Neplatný pokus se nepočítá v celém testu.</p>{% endif %}
     <label class="uo-pole">Proč to opravujete?<input name="duvod_opravy" maxlength="500" placeholder="například překlep při opisu" autocomplete="off"></label>
-    <div class="uo-akce"><button class="uo-tl uo-hlavni" data-uloz>Uložit opravu</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button>{% if p.ukazatel %}<button type="button" class="uo-odkaz" data-skryj-vysledek>Nezobrazovat výsledek</button>{% endif %}</div>
+    <div class="uo-akce"><button class="uo-tl uo-hlavni" data-uloz>Uložit opravu</button><button type="button" class="uo-tl" data-vyrad-cele>Vyřadit výsledek</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div>
     <p class="uo-drobne">Číslo se opraví u měření, tedy i na kartě klienta a v grafech. <a href="{{ p.odkaz.url }}" target="_top">{{ p.odkaz.popis }}</a></p>
   {% else %}
     {% if p.rows %}<p class="uo-text">Naměřené hodnoty opravuje ten, kdo zadává měření.</p>{% endif %}
-    <div class="uo-akce">{% if p.odkaz and p.smi %}<a class="uo-tl uo-hlavni" href="{{ p.odkaz.url }}" target="_top">{{ p.odkaz.popis }}</a>{% endif %}<button type="button" class="uo-tl" data-zrus>Zpět beze změny</button>{% if p.ukazatel %}<button type="button" class="uo-odkaz" data-skryj-vysledek>Nezobrazovat výsledek</button>{% endif %}</div>
+    <div class="uo-akce">{% if p.odkaz and p.smi %}<a class="uo-tl uo-hlavni" href="{{ p.odkaz.url }}" target="_top">{{ p.odkaz.popis }}</a>{% endif %}<button type="button" class="uo-tl" data-vyrad-cele>Vyřadit výsledek</button><button type="button" class="uo-tl" data-zrus>Zpět beze změny</button></div>
   {% endif %}
 </form>

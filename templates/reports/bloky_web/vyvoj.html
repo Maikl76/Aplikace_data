@@ -40,7 +40,7 @@
         </figure>
       {% endfor %}
     </div>
-  {% elif b.volby.grafy %}
+  {% elif b.volby.grafy and not b.vyprazdnena %}
     <p class="prazdne">Pro klíčové ukazatele zatím není starší měření – vývoj bude k dispozici po dalším testování.</p>
   {% endif %}
 </section>

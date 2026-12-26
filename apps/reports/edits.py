@@ -3,9 +3,11 @@
 změnit – u zprávy klienta, souhrnu za období i týmové zprávy.
 
 - **text** – To hlavní, doporučení, nález, popis ukazatele i kterákoli další věta: přepsat,
-  nezobrazovat, vrátit. Platí pro všechny čtenáře, kteří ten text ve zprávě mají, nebo jen pro
+  vyřadit, vrátit. Platí pro všechny čtenáře, kteří ten text ve zprávě mají, nebo jen pro
   jednoho (``only``).
-- **část** – nadpis, pořadí, nastavení, skrytí a přidání; nese je skladba každého čtenáře.
+- **vyřadit** jde i výsledek, celý test, graf, řádek a sloupec tabulky, v týmové zprávě klient
+  a ukazatel. Co člověk vyřadí, zmizí a nic jiného se místo toho neukáže.
+- **část** – nadpis, pořadí, nastavení, vyřazení a přidání; nese je skladba každého čtenáře.
 - **krok zpět** – každá změna si zapamatuje, co přepsala (``Report.edit_steps``).
 
 Číslo se opravuje u měření (apps.reports.corrections). Co se ve zprávě přepíše, propíše do
@@ -32,7 +34,7 @@ RESULT_BLOCKS = ("vysledky_karty", "klicove_tabulka", "vysledky", "obdobi_prehle
                  "obdobi_hodnoty", "tym_tabulka")
 FINDING_BLOCKS = ("co_s_tim", "nalezy", "souvislosti")
 PRINT_ONLY = {"qr": " je jen ve vytištěné zprávě"}
-REASON = "skryto na stránce zprávy"       # důvod skryté povinné části (kdo a kdy je v auditu)
+REASON = "skryto na stránce zprávy"       # důvod vyřazené části (kdo a kdy je v auditu)
 EDITED = "(upraveno u zprávy)"
 
 ADVICE, OWN, WHOLE_NOTE, OPTION = adjust.RADA, "vlastni", "vzkaz", "volba"
@@ -53,13 +55,15 @@ def dress(html: str, report, context: dict, *, editing: bool = False) -> markup.
     names, extra = names_by_code(context), {}
     if editing:
         extra = {"hidden": _hidden_parts(report, context, composition),
-                 "leftovers": _leftovers(own),
+                 "leftovers": _leftovers(own, context, composition),
                  "labels": {e["id"]: part_name(e) + PRINT_ONLY.get(e["blok"], "")
-                            for e in composition if not blocks.BLOCKS[e["blok"]].fixed}}
+                            for e in composition if not blocks.BLOCKS[e["blok"]].fixed},
+                 "removable": {e["id"] for e in composition
+                               if not blocks.BLOCKS[e["blok"]].is_always}}
     out = markup.finish(
         html, sentences=own.get(adjust.VETA), elements=own.get(adjust.PRVEK),
         titles={e["id"]: e["nadpis"] for e in composition if e.get("nadpis")},
-        multiple=MULTIPLE, editing=editing, names=names, **extra)
+        multiple=MULTIPLE, editing=editing, names=names, results=RESULT_BLOCKS, **extra)
     if names:                 # texty týmové zprávy nesou kódy, jméno vidí jen ten, kdo smí
         out.html = markup.codes_in_html(out.html, names)
     return out
@@ -68,9 +72,7 @@ def dress(html: str, report, context: dict, *, editing: bool = False) -> markup.
 def names_by_code(context: dict) -> dict:
     """Týmová zpráva: jména klientů podle kódu, jak je vidí čtenář (jinde prázdné)."""
     names = context.get("jmena") or {}
-    return {row["kod"]: names.get(row["pk"], row["kod"])
-            for row in (context.get("data") or {}).get("radky", []) if row.get("kod")} \
-        if "jmena" in context else {}
+    return {code: names.get(pk, code) for pk, code in (context.get("kody") or {}).items()}
 
 
 def part_name(entry: dict) -> str:
@@ -81,27 +83,48 @@ def part_name(entry: dict) -> str:
 
 
 def _hidden_parts(report, context, composition) -> list[tuple[str, str, str]]:
-    """Skryté části, které mají co ukázat: (id, název, za kterou viditelnou částí stály)."""
+    """
+    Části, které jde vrátit: (id, název, za kterou viditelnou částí stály) – vyřazené a vypnuté,
+    které mají co ukázat.
+    """
     visible = {b["id"] for b in context.get("blocks") or []}
     out, after = [], next((e["id"] for e in composition if e["id"] in visible), "")
     for entry in composition:
         if entry["id"] in visible:
             after = entry["id"]
-        elif not entry["zap"] and blocks.block_content(entry, report, context):
+        elif not entry["zap"] and (entry.get("duvod")
+                                   or blocks.block_content(entry, report, context)):
             out.append((entry["id"], part_name(entry), after))
     return out
 
 
-def _leftovers(own: dict) -> list[tuple]:
-    """Skryté výsledky, nálezy a popisy – ve zprávě po nich zbude řádek s tlačítkem Vrátit."""
-    places = {adjust.UKAZATEL: RESULT_BLOCKS, adjust.NALEZ: FINDING_BLOCKS,
+def _leftovers(own: dict, context: dict, composition: list[dict]) -> list[tuple]:
+    """
+    Vyřazené výsledky, nálezy a popisy – zbude po nich řádek s tlačítkem Vrátit: u části, kam
+    patří, a když z ní nic nezbylo, na místě, kde stála.
+    """
+    visible = {b["id"] for b in context.get("blocks") or []}
+    shown = {e["blok"] for e in composition if e["id"] in visible}
+
+    def place(where: tuple) -> tuple:
+        before = ""
+        for entry in composition:
+            if shown & set(where) or entry["blok"] in where:
+                break
+            if entry["id"] in visible:
+                before = entry["blok"]
+        return (*where, before)
+
+    places = {adjust.UKAZATEL: RESULT_BLOCKS, adjust.TEST: RESULT_BLOCKS,
+              adjust.KLIENT: RESULT_BLOCKS, adjust.NALEZ: FINDING_BLOCKS,
               adjust.TEXT: RESULT_BLOCKS, adjust.POPIS: ("jak_test_probiha",)}
+    words = {adjust.TEXT: "popis ", adjust.TEST: "test "}
     out = []
     for kind, where in places.items():
         for key, item in adjust.table(own, kind).items():
             if item["akce"] == adjust.SKRYT:
-                name = item.get("nazev") or key
-                out.append((kind, key, f"popis {name}" if kind == adjust.TEXT else name, where))
+                out.append((kind, key, words.get(kind, "") + (item.get("nazev") or key),
+                            place(where)))
     return out
 
 
@@ -230,14 +253,14 @@ def rewrite(report, *, kind: str, key: str, text: str, original: str = "", reade
 
 def hide(report, *, kind: str, key: str, original: str = "", reader: str = "",
          only: bool = False, user=None) -> dict:
-    """Text, výsledek nebo graf nezobrazovat. Data zůstanou, jde to vrátit."""
+    """Text, výsledek, test, graf, řádek nebo sloupec vyřadit. Data zůstanou, jde to vrátit."""
     _editable(report)
     reader = reader or report.audience
     if kind in (ADVICE, OWN):
         return _advice(report, kind, key, "", reader, only, user)
     if kind == adjust.HLAVNI:
-        raise EditError("To hlavní nemůže být prázdné. Skrýt jde celá část, klikněte na její "
-                        "nadpis.")
+        raise EditError("To hlavní nemůže být prázdné. Celou část vyřadíte křížkem u jejího "
+                        "nadpisu.")
     if kind == WHOLE_NOTE:
         report.custom_note = ""
         report.save(update_fields=["custom_note", "updated_at"])
@@ -249,8 +272,48 @@ def hide(report, *, kind: str, key: str, original: str = "", reader: str = "",
             label=source["nazev"], user=user, only=reader if only else "")
     if not only:
         adjust.revert(report, kind=kind, key=f"{key}@{reader}")
-    return {"uprava": adjust.KINDS[kind], "polozka": source["nazev"], "akce": "nezobrazuje se",
-            "puvodni": source["puvodni"], "jen": reader if only else ""}
+    return {"uprava": adjust.KINDS[kind], "polozka": source["nazev"],
+            "akce": adjust.ACTION_LABELS[adjust.SKRYT], "puvodni": source["puvodni"],
+            "jen": reader if only else ""}
+
+
+def has_other_readers(report, *, kind: str, key: str, reader: str) -> bool:
+    """Má totéž ve zprávě i jiný čtenář? Křížek platí pro všechny a stránka to pak řekne."""
+    if getattr(report, "is_team", False):
+        return False
+    if kind == "cast":
+        block = _entry(composition(report, reader), key)["blok"]
+    elif kind in (adjust.VETA, adjust.PRVEK):
+        block = key.split("|")[0].split("#")[0]
+    else:
+        return True
+    if block in MULTIPLE:
+        return False
+    others = [_same_part(composition(report, a), block, key) for a in Audience.values
+              if a != reader]
+    return any(entry and entry["zap"] for entry in others)
+
+
+def only_here(report, *, kind: str, key: str, reader: str, user=None) -> dict:
+    """Co je vyřazené všem, vyřadit jen čtenáři na stránce – ostatním se to vrátí."""
+    _editable(report)
+    if kind == "cast":
+        block = _entry(composition(report, reader), key)["blok"]
+        for who in Audience.values:
+            items = composition(report, who)
+            entry = _same_part(items, block, key)
+            if who == reader or entry is None or entry["zap"] or entry["duvod"] != REASON:
+                continue
+            entry["zap"], entry["duvod"] = True, ""
+            _store(report, who, items)
+        return {"cast": blocks.BLOCKS[block].label, "zobrazena": False, "jen": reader}
+    item = adjust.revert(report, kind=kind, key=key)
+    if item is None:
+        raise EditError("Tady už není co měnit. Obnovte prosím stránku.")
+    _adjust(report, kind=kind, key=key, action=adjust.SKRYT, original=item.get("puvodni", ""),
+            label=item.get("nazev", ""), user=user, only=reader)
+    return {"uprava": adjust.KINDS[kind], "polozka": item.get("nazev") or key,
+            "akce": adjust.ACTION_LABELS[adjust.SKRYT], "jen": reader}
 
 
 def restore(report, *, kind: str, key: str, reader: str = "", user=None) -> dict:
@@ -291,8 +354,11 @@ def _source(report, kind: str, key: str, original: str, reader: str) -> dict:
     if kind == adjust.PRVEK:
         return {"nazev": " ".join(original.split())[:120] or "graf", "puvodni": ""}
     if getattr(report, "is_team", False):
-        raise EditError("Tuhle část zprávy takto upravit nejde.")
-    found = adjust.resolve(report, kind, key, reader)
+        from . import team
+
+        found = team.resolve(report, kind, key)
+    else:
+        found = adjust.resolve(report, kind, key, reader)
     if found is None:
         raise EditError("Tahle část ve zprávě už není. Mohla zmizet po opravě hodnot.")
     return found
@@ -346,7 +412,7 @@ def save_main(report, text: str) -> None:
 def _advice(report, kind: str, key: str, text: str, reader: str, only: bool, user) -> dict:
     """
     Doporučení mimo pravidla: vybraná z nabídky (``advice``) a vlastní řádky (``custom_note``).
-    Prázdný text = nezobrazovat. Jen pro jednoho čtenáře jde o úpravu nad společným textem.
+    Prázdný text = vyřadit. Jen pro jednoho čtenáře jde o úpravu nad společným textem.
     """
     from . import advice
 
@@ -436,7 +502,7 @@ def rename(report, part: str, title: str, *, reader: str = "", only: bool = Fals
 
 
 def show_part(report, part: str, on: bool, *, reader: str = "", only: bool = False) -> dict:
-    """Celou část nezobrazovat, nebo ji vrátit."""
+    """Celou část vyřadit, nebo ji vrátit."""
     _editable(report)
     block = _entry(composition(report, reader), part)["blok"]
     if blocks.BLOCKS[block].is_always and not on:
@@ -452,6 +518,21 @@ def show_part(report, part: str, on: bool, *, reader: str = "", only: bool = Fal
             entry["zap"], entry["duvod"] = on, "" if on else REASON
         _store(report, who, items)
     return {"cast": blocks.BLOCKS[block].label, "zobrazena": on}
+
+
+def show_advice(report) -> dict:
+    """Vrátí všem čtenářům části s doporučeními, které někdo vyřadil."""
+    from .advice import SHOWN_IN
+
+    _editable(report)
+    for who in _readers(report, "", False):
+        items = composition(report, who)
+        gone = [e for e in items if e["blok"] in SHOWN_IN and not e["zap"] and e.get("duvod")]
+        for entry in gone:
+            entry["zap"], entry["duvod"] = True, ""
+        if gone:
+            _store(report, who, items)
+    return {"cast": "doporučení", "zobrazena": True}
 
 
 def move(report, part: str, direction: int, visible: list[str], *, reader: str = "") -> dict:
@@ -476,7 +557,7 @@ def move(report, part: str, direction: int, visible: list[str], *, reader: str =
 
 
 def add(report, block: str, after: str, *, reader: str = "", options: dict | None = None) -> str:
-    """Přidá část za ``after`` (skrytou nebo prázdnou jen ukáže a přesune sem). Vrací její id."""
+    """Přidá část za ``after`` (vyřazenou nebo prázdnou jen ukáže a přesune sem). Vrací její id."""
     _editable(report)
     kind = blocks.report_kind(report)
     found = blocks.BLOCKS.get(block)

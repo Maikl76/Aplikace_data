@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from . import blocks, narrative, svg
 from .models import Audience, ReportSeries, TeamReport
+from .removed import NOTHING, REAL, key_of
 
 SERIES = "TZ"
 
@@ -81,19 +82,25 @@ def next_number(organization) -> str:
 
 # --- data ---------------------------------------------------------------------------
 
-def compute(subjects, battery, date_from: date, date_to: date, *, today: date | None = None
-            ) -> dict:
-    """Data týmové zprávy (JSON): tabulka, rozložení, hlavní zprávy, na koho se zaměřit, plán."""
+def compute(subjects, battery, date_from: date, date_to: date, *, today: date | None = None,
+            removed=NOTHING, gone=()) -> dict:
+    """
+    Data týmové zprávy (JSON): tabulka, rozložení, hlavní zprávy, na koho se zaměřit, plán.
+    ``removed`` = ukazatele a ``gone`` = klienti, které někdo ze zprávy vyřadil. Ve zprávě
+    nejsou, ale počítá se s nimi, jestli smí říct „nikdo se nezhoršil“ (``vse``).
+    """
     from apps.analytics.team import MIN_GROUP, columns_for, team_table
     from apps.subjects import retest
 
-    subjects = list(subjects)
-    columns = columns_for(battery.protocols()) if battery is not None else []
-    table = team_table(subjects, columns, today=date_to, until=date_to)
+    subjects, gone = list(subjects), list(gone)
+    columns = list(columns_for(battery.protocols())) if battery is not None else []
+    tables = [team_table(who, columns, today=date_to, until=date_to)["rows"] if who else []
+              for who in (subjects, gone)]
     cols = [{"nazev": c["metric"].name, "upresneni": c["label"], "jednotka": c["unit"],
-             "test": c["protocol"].name, "desetinna": c["metric"].decimals} for c in columns]
-    rows = []
-    for row in table["rows"]:
+             "test": c["protocol"].name, "desetinna": c["metric"].decimals,
+             "klic": key_of(c["metric"], c)} for c in columns]
+    everyone = []
+    for row in tables[0] + tables[1]:
         subject = row["subject"]
         cells = []
         for cell in row["cells"]:
@@ -109,10 +116,15 @@ def compute(subjects, battery, date_from: date, date_to: date, *, today: date | 
                 "druh": verdict["kind"] if verdict else "",
                 "slovo": verdict["text"] if verdict else "",
             })
-        rows.append({"pk": subject.pk, "kod": subject.code, "bunky": cells,
-                     "v_obdobi": any(c and c["v_obdobi"] for c in cells)})
-    # ukazatel, který ve skupině nikdo nemá změřený, do zprávy nepatří
-    keep = [i for i in range(len(cols)) if any(r["bunky"][i] for r in rows)]
+        everyone.append({"pk": subject.pk, "kod": subject.code, "bunky": cells,
+                         "v_obdobi": any(c and c["v_obdobi"] for c in cells)})
+    changes = {c["druh"] for row in everyone for c in row["bunky"] if c}
+    whole = {"sloupce": any(any(row["bunky"]) for row in everyone),
+             "zhorseni": "worse" in changes, "zmeny": bool(changes & REAL)}
+    # ukazatel, který ve skupině nikdo nemá změřený, do zprávy nepatří – ani vyřazený
+    rows = everyone[:len(tables[0])]
+    keep = [i for i, c in enumerate(columns) if not removed.covers(c["metric"], c)
+            and any(r["bunky"][i] for r in rows)]
     cols = [cols[i] for i in keep]
     for row in rows:
         row["bunky"] = [row["bunky"][i] for i in keep]
@@ -161,25 +173,34 @@ def compute(subjects, battery, date_from: date, date_to: date, *, today: date | 
             else "", "sportovcu": len(rows), "mereno": sum(1 for r in rows if r["v_obdobi"]),
             "testy": protocols, "sloupce": cols, "radky": rows, "rozlozeni": distribution,
             "pozor": focus, "chybi": missing, "plan": plan, "bez_terminu": without,
-            "zmeny": _changes(cols, rows), "hlavni": _highlights(cols, rows)}
+            "zmeny": _changes(cols, rows), "vse": whole,
+            "hlavni": _highlights(cols, rows, stable=not whole["zmeny"])}
 
 
 def _changes(cols, rows) -> list[dict]:
-    """U každého ukazatele: kolik klientů změřených v období se skutečně zlepšilo / zhoršilo."""
+    """
+    U každého ukazatele: kolik klientů změřených v období se skutečně zlepšilo a zhoršilo
+    (``posun`` = změnilo se bez „lépe – hůře“, třeba hmotnost).
+    """
     out = []
     for index, col in enumerate(cols):
         cells = [r["bunky"][index] for r in rows
                  if r["bunky"][index] and r["bunky"][index]["v_obdobi"]]
         out.append({"nazev": col["nazev"] + (f" ({col['upresneni']})" if col["upresneni"] else ""),
                     "lepsi": sum(1 for c in cells if c["druh"] == "better"),
-                    "horsi": sum(1 for c in cells if c["druh"] == "worse"), "n": len(cells)})
+                    "horsi": sum(1 for c in cells if c["druh"] == "worse"),
+                    "posun": sum(1 for c in cells if c["druh"] == "shift"), "n": len(cells)})
     return out
 
 
-def _highlights(cols, rows) -> list[dict]:
-    """Hlavní zprávy týmu: kolik klientů se u ukazatele skutečně zlepšilo / zhoršilo."""
+def _highlights(cols, rows, *, stable: bool = True) -> list[dict]:
+    """
+    Hlavní zprávy týmu: kolik klientů se u ukazatele skutečně zlepšilo / zhoršilo. ``stable`` =
+    nikomu se nic skutečně nezměnilo, ani tomu a v tom, co někdo ze zprávy vyřadil.
+    """
     measured = [r for r in rows if r["v_obdobi"]]
-    counts = [(c["nazev"], c["lepsi"], c["horsi"], c["n"]) for c in _changes(cols, rows)]
+    changes = _changes(cols, rows)
+    counts = [(c["nazev"], c["lepsi"], c["horsi"], c["n"]) for c in changes]
     items = []
     for name, better, _, n in sorted(counts, key=lambda c: -c[1]):
         if better:
@@ -191,16 +212,20 @@ def _highlights(cols, rows) -> list[dict]:
             items.append({"druh": "zhorseni", "nadpis": f"Zhoršení: {name}",
                           "text": f"{worse} z {n} klientů se skutečně zhoršilo (nad chybou "
                                   f"měření)."})
+    if not items:
+        items += [{"druh": "posun", "nadpis": f"Skutečná změna: {c['nazev']}",
+                   "text": f"U {c['posun']} z {c['n']} klientů je změna nad chybou měření."}
+                  for c in changes if c["posun"]]
     absent = len(rows) - len(measured)
     if absent:
         items.append({"druh": "info", "nadpis": "V období neměřeno",
                       "text": f"{absent} z {len(rows)} klientů nemá v období měření."})
-    if not any(i["druh"] in ("zlepseni", "zhorseni") for i in items):
+    if stable:
         items.insert(0, {"druh": "stabilni", "nadpis": "Výsledky týmu jsou stabilní",
                          "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
                                  "o první měření."})
     # nejdřív zlepšení a zhoršení střídavě podle velikosti, pak ostatní
-    order = {"stabilni": 0, "zlepseni": 1, "zhorseni": 1, "info": 2}
+    order = {"stabilni": 0, "zlepseni": 1, "zhorseni": 1, "posun": 1, "info": 2}
     return sorted(items, key=lambda i: order[i["druh"]])
 
 
@@ -211,23 +236,26 @@ def compose(data: dict) -> str:
              f"sdílí {n} {narrative.plural(n, 'klient', 'klienti', 'klientů')}, měření "
              f"v období má {m} z nich"
              + (f" ({', '.join(data['testy'])})" if data["testy"] else "") + "."]
-    changes = [c for c in data.get("zmeny", []) if c["lepsi"] or c["horsi"]]
+    changes = [c for c in data.get("zmeny", []) if c["lepsi"] or c["horsi"]] or [
+        c for c in data.get("zmeny", []) if c.get("posun")]
     if changes:
         lines = []
         for c in changes:
             bits = ([f"zlepšení {c['lepsi']} z {c['n']}"] if c["lepsi"] else []) + (
-                [f"zhoršení {c['horsi']} z {c['n']}"] if c["horsi"] else [])
+                [f"zhoršení {c['horsi']} z {c['n']}"] if c["horsi"] else []) or [
+                f"změna {c['posun']} z {c['n']}"]
             lines.append(f"• {c['nazev']}: {', '.join(bits)}")
         parts.append("Skutečné změny proti minulému měření (nad chybou měření):\n"
                      + "\n".join(lines))
-    else:
+    elif not (data.get("vse") or {}).get("zmeny"):
         parts.append("Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde o první "
                      "měření.")
     absent = data["sportovcu"] - data["mereno"]
     if absent:
         parts.append(f"V období nemá měření {absent} "
                      f"{narrative.plural(absent, 'klient', 'klienti', 'klientů')}.")
-    parts.append("Hodnoty jednotlivých klientů jsou v tabulce týmu níže.")
+    if data["sloupce"]:
+        parts.append("Hodnoty jednotlivých klientů jsou v tabulce týmu níže.")
     return "\n\n".join(parts)
 
 
@@ -275,8 +303,67 @@ def current_data(report) -> dict:
     """Vydaná zpráva = zmrazená data; koncept se počítá živě (jen z klientů, kteří sdílejí)."""
     if report.snapshot:
         return report.snapshot
-    subjects = shared_with(list(report.subjects.all()), report.coach)
-    return compute(subjects, report.battery, report.period_from, report.period_to)
+    return _live(report)
+
+
+def members(report) -> list:
+    """Klienti zprávy: s trenérem dál sdílejí a nikdo je ze zprávy nevyřadil."""
+    return _members_and_removed(report)[0]
+
+
+def _members_and_removed(report) -> tuple[list, list]:
+    from . import adjust
+
+    gone = adjust.table(report.edits, adjust.KLIENT)
+    everyone = shared_with(list(report.subjects.all()), report.coach)
+    return [s for s in everyone if s.code not in gone], [s for s in everyone if s.code in gone]
+
+
+def _live(report) -> dict:
+    from . import adjust
+
+    subjects, gone = _members_and_removed(report)
+    return compute(subjects, report.battery, report.period_from, report.period_to,
+                   removed=adjust.hidden_metrics(report.edits), gone=gone)
+
+
+def resolve(report, kind: str, key: str) -> dict | None:
+    """
+    Co se z týmové zprávy vyřazuje: klient (podle kódu) nebo ukazatel. Vrací název, nebo None,
+    když ve zprávě není. Jméno klienta se neukládá, jen jeho kód.
+    """
+    from . import adjust
+    from .edits import EditError
+
+    if kind == adjust.KLIENT:
+        subjects = members(report)
+        if key not in {s.code for s in subjects}:
+            return None
+        if len(subjects) == 1:
+            raise EditError("Je to poslední klient ve zprávě. Bez klientů by neměla co říct.")
+        return {"nazev": f"[[{key}]]", "puvodni": ""}
+    if kind == adjust.UKAZATEL:
+        column = next((c for c in current_data(report)["sloupce"] if c["klic"] == key), None)
+        return {"nazev": " ".join(filter(None, (
+            column["nazev"], column["upresneni"] and f"({column['upresneni']})"))),
+            "puvodni": ""} if column else None
+    raise EditError("Tuhle část zprávy takto upravit nejde.")
+
+
+def follow_results(report) -> bool:
+    """
+    Souhrn, do kterého nikdo nesáhl, jde s výsledky – třeba když někdo ze zprávy vyřadí
+    klienta nebo ukazatel. Vrací, zda se text změnil.
+    """
+    if (not report.is_editable or report.summary_edited
+            or report.summary != report.summary_generated):
+        return False
+    text = compose(current_data(report))
+    if text == report.summary:
+        return False
+    report.summary = report.summary_generated = text
+    report.save(update_fields=["summary", "summary_generated", "updated_at"])
+    return True
 
 
 @transaction.atomic
@@ -288,11 +375,11 @@ def release(report, *, user) -> TeamReport:
     if report.battery is None:
         raise ReportError("Balíček pro sport, podle kterého zpráva vznikla, už není – založte zprávu znovu.")
     # kdo mezitím sdílení ukončil, do zprávy nepatří
-    subjects = shared_with(list(report.subjects.all()), report.coach)
+    subjects = members(report)
     if not subjects:
         raise ReportError("S trenérem už nesdílí výsledky žádný klient zprávy.")
+    report.snapshot = _live(report)
     report.subjects.set(subjects)
-    report.snapshot = compute(subjects, report.battery, report.period_from, report.period_to)
     report.composition = blocks.composition_of(report)     # se všemi částmi, jak je zpráva teď má
     report.status = TeamReport.Status.RELEASED
     report.released_at = timezone.now()
@@ -358,25 +445,36 @@ def coach_may_open(report, coach) -> bool:
 
 
 def names(report, data: dict, viewer) -> dict:
-    """{pk klienta: jméno nebo kód} podle toho, kdo zprávu čte."""
-    from apps.subjects.models import Subject
-
+    """
+    {pk klienta: jméno nebo kód} podle toho, kdo zprávu čte. U konceptu i klienti, které někdo
+    vyřadil – řádek Vyřazeno je ukáže stejně jako zpráva.
+    """
     if viewer is None:
         return {}
-    ids = [r["pk"] for r in data.get("radky", [])]
-    out = {}
-    for subject in Subject.objects.filter(pk__in=ids).select_related("identity"):
-        out[subject.pk] = subject.display_for(viewer)
-    return out
+    return {s.pk: s.display_for(viewer) for s in _people(report, data)}
+
+
+def _people(report, data: dict) -> list:
+    from django.db.models import Q
+
+    from apps.subjects.models import Subject
+
+    who = Q(pk__in=[r["pk"] for r in data.get("radky", [])])
+    if report.pk and report.is_editable:                  # ukázka podoby zprávy uložená není
+        who |= Q(pk__in=report.subjects.values("pk"))
+    return list(Subject.objects.filter(who).select_related("identity"))
 
 
 def context(report, *, viewer=None) -> dict:
     data = current_data(report)
+    whole = data.get("vse") or {}               # i s tím, co někdo ze zprávy vyřadil
     ctx = {"report": report, "data": data, "jmena": names(report, data, viewer),
+           "kody": {s.pk: s.code for s in _people(report, data)},
            "session": None, "subject": None, "display_name": "",
            "generated_at": report.released_at or timezone.now(),
            "coach_name": report.coach.get_full_name() or report.coach.get_username(),
-           "hidden_parts": []}
+           "hidden_parts": [], "columns": data.get("sloupce"), "worse": data.get("pozor"),
+           "everything": {"columns": whole.get("sloupce"), "worse": whole.get("zhorseni")}}
     ctx["blocks"] = blocks.instances(report, ctx)
     return ctx
 

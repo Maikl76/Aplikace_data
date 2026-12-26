@@ -4,7 +4,7 @@
   <div class="meta">Fakulta tělesné výchovy a sportu UK · zpráva {{ report.report_number }}{% if report.version > 1 %}, verze {{ report.version }}{% if report.supersedes %} (nahrazuje {{ report.supersedes.report_number }}){% endif %}{% endif %}</div>
   <h1 data-otisk="nazev">Výsledky z testování{% if report.audience == "trener" %} pro trenéra{% elif report.audience == "lekar" %} pro lékaře{% endif %}</h1>
   <div class="meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %}{% if age %} · {{ age }} let{% endif %}{% if session %} · měření {{ session.date|date:"j. n. Y" }}{% endif %}</div>
-  {% if b.volby.podminky and conditions %}<div class="meta">{% for label, value in conditions %}{{ label }}: {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+  {% if b.volby.podminky and conditions %}<div class="meta" data-prvek="podminky" data-nazev="Podmínky dne">{% for label, value in conditions %}{{ label }}: {{ value }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
 </div>
 {% else %}
 <div class="hlavicka">
@@ -23,8 +23,8 @@
       <td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let{% if session %} v den měření{% endif %}{% endif %}</td></tr>
   {% if session %}
     <tr><th>Datum měření</th><td>{{ session.date|date:"d.m.Y" }}</td></tr>
-    {% if b.volby.podminky %}{% for label, value in conditions %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}{% endif %}
-    <tr><th>Protokoly</th><td>
+    {% if b.volby.podminky %}{% for label, value in conditions %}<tr data-prvek="{{ label }}" data-nazev="{{ label }}"><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}{% endif %}
+    <tr data-prvek="protokoly" data-nazev="Protokoly"><th>Protokoly</th><td>
       {% for block in results %}{{ block.protocol.name }}{% if block.repeats %} ({{ block.repeats.times|length|add:1 }}×){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
     </td></tr>
   {% endif %}

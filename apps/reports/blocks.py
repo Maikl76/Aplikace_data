@@ -630,14 +630,22 @@ def normalize(items, kind: str = TESTING) -> list[dict]:
     return out
 
 
+def is_decided(entry) -> bool:
+    """
+    Část ve zprávě je, nebo ji někdo ze zprávy vyřadil (má důvod). V obou případech o ní rozhodl
+    člověk: vyřazenou část aplikace nedoplní ani nenahradí jinou se stejným obsahem.
+    """
+    return bool(entry["zap"] or entry.get("duvod"))
+
+
 def covered_by(composition) -> set[str]:
-    """Bloky, jejichž obsah už nese jiný zapnutý blok skladby (To hlavní, Co s tím)."""
-    return {key for e in composition if e["zap"] for key in BLOCKS[e["blok"]].covers}
+    """Bloky, jejichž obsah nese jiný blok skladby (To hlavní, Co s tím) – i vyřazený ze zprávy."""
+    return {key for e in composition if is_decided(e) for key in BLOCKS[e["blok"]].covers}
 
 
 def is_short(composition) -> bool:
-    """Krátká zpráva – začíná blokem To hlavní; kapitoly se v ní nečíslují."""
-    return any(e["zap"] and e["blok"] == "hlavni" for e in composition)
+    """Krátká zpráva – má blok To hlavní (i vyřazený); kapitoly se v ní nečíslují."""
+    return any(is_decided(e) and e["blok"] == "hlavni" for e in composition)
 
 
 def _default_position(items, key, defaults) -> int:
@@ -714,6 +722,40 @@ def has_content(key: str, context: dict) -> bool:
     if key == "tym_vzkaz":
         return bool((getattr(context.get("report"), "custom_note", "") or "").strip())
     return True
+
+
+# věta „nic tu není“ v části (třída prazdne) a seznam z podkladů zprávy, o kterém mluví
+EMPTY_SENTENCES = {
+    "nalezy": "findings", "doporuceni": "recommendations", "vysledky": "results",
+    "vyvoj": "trends", "postava": "asymmetries", "obdobi_prehled": "overview",
+    "obdobi_hodnoty": "overview", "obdobi_vyvoj": "trends",
+    "tym_tabulka": "columns", "tym_pozor": "worse"}
+
+
+def emptied(key: str, context: dict) -> bool:
+    """
+    Vyřadil člověk všechno, o čem část mluví? Věta „žádný výsledek nepřekročil hranice“ by
+    pak nebyla pravda: nenapíše se a část, ve které nic dalšího není, se neukáže.
+    """
+    what, before = EMPTY_SENTENCES.get(key, ""), context.get("everything") or {}
+    return bool(what and not context.get(what) and before.get(what))
+
+
+def _something_else(key: str, context: dict, volby: dict) -> bool:
+    """Má část, ze které někdo výsledky vyřadil, ještě co ukázat?"""
+    if key == "nalezy":
+        return bool(context.get("suppressed"))
+    if key == "doporuceni":
+        return bool((getattr(context.get("report"), "custom_note", "") or "").strip()
+                    or volby.get("minula", True) and context.get("previous_recommendations"))
+    if key == "vyvoj":
+        return bool(volby.get("tabulka", True) and context.get("long_term")
+                    or volby.get("cile", True) and context.get("goals"))
+    if key == "postava":
+        return bool((context.get("postava") or {}).get("layers"))
+    if key == "tym_pozor":
+        return bool((context.get("data") or {}).get("chybi"))
+    return False
 
 
 # blok bez dat se ve zprávě vůbec neukáže (ostatní ukážou „zatím není“)
@@ -794,6 +836,9 @@ def instances(report, context: dict) -> list[dict]:
             continue
         if block.key in SKIP_WHEN_EMPTY and not has_content(block.key, context):
             continue
+        by_hand = emptied(block.key, context)
+        if by_hand and not _something_else(block.key, context, entry["volby"]):
+            continue
         data = None
         if block.key in functions:
             data = block_content(entry, report, context)
@@ -803,7 +848,8 @@ def instances(report, context: dict) -> list[dict]:
             number += 1
         out.append({"id": entry["id"], "blok": block.key, "typ": block, "volby": entry["volby"],
                     "sablona": block.template,
-                    "cislo": number if block.numbered and numbered else None, "data": data})
+                    "cislo": number if block.numbered and numbered else None, "data": data,
+                    "vyprazdnena": by_hand})
     # akční plán odkáže na kapitolu s doporučeními (když ve zprávě je)
     chapter = next((b["cislo"] for b in out if b["blok"] == "doporuceni"), None)
     for b in out:
@@ -949,13 +995,14 @@ PERIOD_METRIC_BLOCKS = {"vysledky_karty", "obdobi_prehled", "obdobi_hodnoty", "o
                         "hlavni_zpravy", "vlastni_graf"}
 
 
-def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) -> dict:
+def filter_facts(facts: dict, composition, session=None, kind: str = TESTING,
+                 hidden=()) -> dict:
     """
     Fakta pro model jen z bloků, které ve zprávě jsou: skryté nálezy, doporučení,
     vývoj, cíle, asymetrie nebo podmínky dne model nedostane (a kontrola čísel je
     pak nepustí do textu). Nové bloky přidají svá fakta (semafor, další testování).
     U souhrnu za období skryté cíle a doporučení v období, bez bloků s ukazateli
-    i klíčové ukazatele.
+    i klíčové ukazatele. ``hidden`` = výsledky vyřazené z téhle zprávy (semafor je nejmenuje).
     """
     if not composition:
         return facts
@@ -1012,11 +1059,11 @@ def filter_facts(facts: dict, composition, session=None, kind: str = TESTING) ->
     if hlavicka is not None and not hlavicka["volby"].get("podminky", True) and "hlavni" not in on:
         drop("podminky")           # krátká zpráva je v hlavičce nemá, ale text o nich mluvit smí
     if session is not None:
-        _add_new_facts(out, on, session)
+        _add_new_facts(out, on, session, hidden)
     return out
 
 
-def _add_new_facts(out: dict, on: dict, session) -> None:
+def _add_new_facts(out: dict, on: dict, session, hidden=()) -> None:
     from datetime import timedelta
 
     ready = on.get("pripravenost")
@@ -1026,7 +1073,7 @@ def _add_new_facts(out: dict, on: dict, session) -> None:
         if light := readiness.for_session(session):
             out["pripravenost"] = {"semafor": light["color"], "stav": light["label"],
                                    "signalu": light["count"], "posuzovano": light["evaluated"],
-                                   "signaly": light["signals_txt"]}
+                                   "signaly": readiness.signals_text(light["signals"], hidden)}
     plan = on.get("akcni_plan")
     if plan is not None and (weeks := int(plan["volby"].get("tydnu") or 0)):
         day = session.date + timedelta(weeks=weeks)

@@ -214,3 +214,23 @@ def save(report, keys, *, context: dict, user) -> None:
 def is_empty(report, context: dict) -> bool:
     """Zpráva neříká, co má klient dělat – před vydáním se na to stránka zeptá."""
     return not (context.get("recommendations") or own_lines(report.custom_note))
+
+
+SHOWN_IN = ("co_s_tim", "doporuceni", "tym_vzkaz")        # části, ve kterých doporučení jsou
+
+
+def removed_for(report) -> str:
+    """
+    Komu, kdo zprávu dostane, někdo vyřadil část s doporučeními: „klienta a trenéra“. Zaškrtnuté
+    doporučení by se jinak ve zprávě neukázalo a nebylo by poznat proč.
+    """
+    from . import edits, readers
+    from .models import AUDIENCE_FOR
+
+    team = getattr(report, "is_team", False)
+    out = []
+    for reader in [report.audience] if team else readers.chosen(report):
+        parts = [e for e in edits.composition(report, reader) if e["blok"] in SHOWN_IN]
+        if any(e.get("duvod") for e in parts) and not any(e["zap"] for e in parts):
+            out.append(AUDIENCE_FOR[reader].removeprefix("pro "))
+    return " a ".join([", ".join(out[:-1]), out[-1]] if len(out) > 1 else out)

@@ -725,6 +725,7 @@ th[aria-sort] .tym-razeni { color: var(--accent-strong); }
 .zp-uprava-lista .link { background: none; border: 0; padding: .2rem 0; font-size: .82rem; cursor: pointer; }
 .zp-uprava-lista .link[disabled] { opacity: .45; cursor: default; text-decoration: none; }
 .zp-hlaska { flex-basis: 100%; margin: 0; color: var(--text); }
+.zp-hlaska .link { margin-left: .5rem; }
 .zp-hlaska[hidden], .zp-rozbal { display: none; }
 .vyber.je-nove { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 @media (min-width: 900px) {

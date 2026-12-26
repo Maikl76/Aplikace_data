@@ -10,7 +10,7 @@
   <p style="margin-bottom:0"><strong>Komentář diagnostika</strong></p>
   <div data-u="vzkaz" data-klic="vse">{{ report.custom_note|linebreaks }}</div>
 {% endif %}
-{% if not recommendations and not report.custom_note %}
+{% if not recommendations and not report.custom_note and not b.vyprazdnena %}
   <p class="prazdne">Z výsledků nevyplývá žádné doporučení podle pravidel laboratoře.</p>
 {% endif %}
 </div>

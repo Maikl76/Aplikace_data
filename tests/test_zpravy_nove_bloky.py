@@ -148,7 +148,7 @@ def test_vlastni_graf_vyvoj_dva_a_sloupce(lab):
                         {"okno": "cast", "klic": part, "pro": report.audience}).content.decode()
     grip = MetricDef.objects.get(code="grip_strength")
     assert f'value="{cmj}" checked' in okenko and grip.name in okenko
-    assert "Odstranit tuhle část" in okenko
+    assert "Vyřadit celou část" in okenko
 
 
 def test_pripravenost_dotazniky_v_case(lab, monkeypatch):

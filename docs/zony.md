@@ -72,7 +72,7 @@ testem – stupně s laktátem se zapisují u něj.
 ## Ve zprávě a v portálu
 
 Část **Tréninkové zóny** (za výsledky) je povinná, i v krátké zprávě: ukáže se, jen když má
-den test se zónami a nějaké prahy nebo stupně; skrýt jde jen s důvodem. Volby: tabulka
+den test se zónami a nějaké prahy nebo stupně; vyřadit jde jen u konkrétní zprávy. Volby: tabulka
 prahů, graf průběhu testu, věty „k čemu zóna slouží“. Krátká zpráva pro klienta tabulku
 prahů nemá, pro trenéra ano.
 

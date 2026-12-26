@@ -118,7 +118,7 @@ def test_nezobrazeny_text_zmizi_a_ve_zprave_po_nem_nezbude_misto(s):
                    and not html[n.open_end:n.close].strip()]
         assert prazdne == [], tisk
     # na stránce zprávy zůstane řádek, ze kterého jde vrátit
-    assert "Nezobrazí se: Proti minulému měření" in s.zprava()
+    assert "Vyřazeno: Proti minulému měření" in s.zprava()
 
 
 def test_uprava_jen_pro_jednoho_ctenare(s):
@@ -230,11 +230,11 @@ def test_cislo_navic_se_ohlasi_ale_neblokuje(s):
 # --- výsledek, graf ------------------------------------------------------------------------------------
 
 def test_vysledek_se_nezobrazi_a_jde_vratit(s):
-    assert s.jednotka("Výška výskoku", druh="veta")["znacky"]["data-vysledek"] == "cmj_height"
-    s.uprav("skryt", druh="ukazatel", klic="cmj_height")
+    assert "data-cele" in s.jednotka("Výška výskoku", druh="veta")["znacky"]
+    s.vyrad("ukazatel", "cmj_height")
     karta = '<div class="zz-karta-nazev">Výška výskoku</div>'
     assert karta not in s.zprava(upravy=False)
-    assert "Nezobrazí se: Výška výskoku" in s.zprava()
+    assert "Vyřazeno: Výška výskoku" in s.zprava()
     s.uprav("vratit", druh="ukazatel", klic="cmj_height")
     assert karta in s.zprava(upravy=False)
 
@@ -244,9 +244,9 @@ def test_graf_se_nezobrazi_a_jde_vratit(lab):  # noqa: F811
     graf = next(n for n in prvky(page.zprava()) if "data-klic-prvku" in n.attrs)
     klic = graf.attrs["data-klic-prvku"]
     pocet = page.zprava(upravy=False).count("<figure")
-    page.uprav("skryt", druh="prvek", klic=klic, puvodni="graf Výška výskoku")
+    page.vyrad("prvek", klic, puvodni="graf Výška výskoku")
     assert page.zprava(upravy=False).count("<figure") == pocet - 1
-    assert "Nezobrazí se: graf Výška výskoku" in page.zprava()
+    assert "Vyřazeno: graf Výška výskoku" in page.zprava()
     page.uprav("vratit", druh="prvek", klic=klic)
     assert page.zprava(upravy=False).count("<figure") == pocet
 
@@ -263,9 +263,9 @@ def test_cast_prejmenovat_posunout_skryt_a_vratit(s):
     # nadpis platí pro všechny, kdo tu část mají; pořadí má každý svoje
     assert [n for _, n in s.casti(pro="trener")] == [
         "To hlavní", "Co má dělat", "Co jsme naměřili", "Hodnoty v tabulce"]
-    s.uprav("cast-skryt", klic=rady)
+    s.vyrad("cast", rady)
     assert "Co má dělat" not in s.zprava(upravy=False)
-    assert "Nezobrazí se: část Co má dělat" in s.zprava()
+    assert "Vyřazeno: část Co má dělat" in s.zprava()
     assert "Co má dělat" not in s.zprava(pro="trener", upravy=False)
     s.uprav("vratit", druh="cast", klic=rady)
     assert "Co má dělat" in s.zprava(upravy=False)
@@ -279,7 +279,7 @@ def test_cast_prejmenovat_posunout_skryt_a_vratit(s):
 
 def test_cast_jen_pro_jednoho_ctenare(s):
     trener = Stranka(s.client, s.report, "trener")
-    trener.uprav("cast-skryt", klic=trener.cast("Co s tím"), jen="1")
+    trener.vyrad("cast", trener.cast("Co s tím"), jen=True)
     assert "Co s tím" not in trener.zprava(upravy=False) and "Co s tím" in s.zprava(upravy=False)
 
 
@@ -288,8 +288,8 @@ def test_co_v_casti_ukazat(s):
     vysledky = lekar.cast("Výsledky testů")
     okenko = s.client.get(s.adresa, {"okno": "cast", "klic": vysledky, "pro": "lekar"})
     text = okenko.content.decode()
-    assert "Jen klíčové ukazatele" in text and "Nezobrazovat celou část" in text
-    assert "Změnit jen ve zprávě pro lékaře" in text
+    assert "Jen klíčové ukazatele" in text and "Vyřadit celou část" in text
+    assert "Jen ve zprávě pro lékaře" in text
     assert "Síla stisku" in lekar.zprava(upravy=False).split("Výsledky testů")[1].split("<h2>")[0]
     lekar.uprav("cast", klic=vysledky, volby="1", **{"v-jen_klicove-je": "1",
                                                      "v-jen_klicove": "1"})
@@ -319,7 +319,7 @@ def test_pridat_vlastni_text_a_graf(s, lab):  # noqa: F811
     assert "Vývoj výskoku" in html and "Výskok od ledna." in html
     s.prepis("Výskok od ledna.", "Výskok letos.")
     assert "Výskok letos." in s.zprava(upravy=False, tisk=True)
-    s.uprav("cast-skryt", klic=s.cast("Vývoj výskoku"))
+    s.vyrad("cast", s.cast("Vývoj výskoku"))
     assert "Vývoj výskoku" not in s.zprava()    # vlastní část se odstraní, vrátí ji krok zpět
     s.uprav("zpet")
     assert "Vývoj výskoku" in s.zprava()
@@ -331,12 +331,12 @@ def test_pridat_vlastni_text_a_graf(s, lab):  # noqa: F811
 def test_hlavicku_a_dolozku_skryt_nejde(s):
     for blok in ("hlavicka", "dolozka"):
         part = next(e["id"] for e in s.report.composition if e["blok"] == blok)
-        assert "vždy" in s.odmitne("cast-skryt", klic=part)
+        assert "vždy" in s.odmitne("vyradit", druh="cast", klic=part)
         assert "pevné místo" in s.odmitne("posunout", klic=part, smer="1")
 
 
 def test_vratit_puvodni_casti(s):
-    s.uprav("cast-skryt", klic=s.cast("Co s tím"))
+    s.vyrad("cast", s.cast("Co s tím"))
     stav = s.uprav("stav")
     assert "Vrátit původní části" in stav["zmeny"]
     s.uprav("casti-puvodni")
@@ -371,7 +371,8 @@ def test_cislo_opravene_ve_zprave_se_opravi_u_mereni_a_jde_vratit(s, lab):  # no
         **zmena, _pole(lab, s.report, 1): "třicet"})
     stav = s.uprav("cislo", duvod_opravy="překlep při opisu", **zmena)
     assert "Opraveno u měření" in stav["hlaska"]
-    assert "Od napsání textu se změnily výsledky" in stav["upozorneni"]
+    # text, do kterého nikdo nesáhl, se složil z opraveného čísla znovu
+    assert "30,5" not in stav["summary"] and "Od napsání textu" not in stav["upozorneni"]
     values = Measurement.objects.filter(trial__protocol_run=run, metric=lab["skok"])
     assert sorted(values.values_list("value", flat=True)) == [31.04, 40.0]   # nezměněné zůstalo
     assert s.jednotka("35,5")["druh"] == "cislo"

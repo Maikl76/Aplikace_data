@@ -5,7 +5,7 @@
   <p class="zz-meta">{% if display_name %}{{ display_name }} ({{ subject.code }}){% else %}{{ subject.code }}{% endif %}{% if subject.sport %} · {{ subject.sport }}{% endif %}{% if session %} · měření {{ session.date|date:"j. n. Y" }}{% endif %}{% if age %} · {{ age }} let{% endif %}</p>
   {% if results and not b.volby.strucna %}<div class="zz-stitky">{% for block in results %}<span class="zz-stitek">{{ block.protocol.name }}</span>{% endfor %}</div>{% endif %}
   {% if b.volby.podminky and conditions %}
-    <details class="zz-detail"><summary>Podmínky dne</summary>
+    <details class="zz-detail" data-prvek="podminky" data-nazev="Podmínky dne"><summary>Podmínky dne</summary>
       <dl class="zz-dl">{% for label, value in conditions %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
     </details>
   {% endif %}

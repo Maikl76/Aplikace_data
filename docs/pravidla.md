@@ -172,7 +172,7 @@ testování → Produkty), dotazník, semafor připravenosti a genetika. Příkl
 + silová diagnostika), nebo „genotyp ACTN3 CT **a zároveň** VO2max nad 50“.
 
 **Ve zprávě z testování** má souvislost vlastní kapitolu *Souvislosti mezi
-metodikami* (hned za Nálezy, povinná – skrýt jen s důvodem; bez souvislostí se
+metodikami* (hned za Nálezy, povinná – vyřadit jde jen u konkrétní zprávy; bez souvislostí se
 neukáže). U každé souvislosti:
 
 1. **Co se sešlo** – tabulka: metodika, test, ukazatel, hodnota a **datum

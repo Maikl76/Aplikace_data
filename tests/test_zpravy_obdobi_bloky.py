@@ -69,7 +69,7 @@ def test_podrobna_podoba_je_dosavadni_souhrn(org):  # noqa: F811
     assert "Cíle</h2>" not in html and "5. Doporučení v období a jejich plnění" in html
     # souhrn se upravuje stejně jako zpráva z testování: kliknutím
     page = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "Klikněte na cokoliv, co chcete změnit." in page and "3. Komu zpráva půjde?" in page
+    assert "Kliknutím změníte, křížkem × vyřadíte." in page and "3. Komu zpráva půjde?" in page
 
 
 def test_sablona_souhrnu_pro_sport_a_hlavni_zpravy_za_obdobi(org):  # noqa: F811
@@ -104,19 +104,25 @@ def test_skladatel_souhrnu_skryti_doporuceni_s_duvodem_a_fakta(org):  # noqa: F8
                                            "pro": "trener"}).content.decode()
     assert "3 hlavní zprávy" in okenko and "Připravenost" not in okenko   # části dne měření ne
     # skryté cíle a doporučení model nedostane
-    page.uprav("cast-skryt", klic=page.cast("Doporučení v období a jejich plnění"))
-    page.uprav("cast-skryt", klic=page.cast("Cíle"))
+    page.vyrad("cast", page.cast("Doporučení v období a jejich plnění"))
+    page.vyrad("cast", page.cast("Cíle"))
     data = period.facts(report)
     assert "cile" not in data and "doporuceni_v_obdobi" not in data
     assert data["klicove_ukazatele"]
     html = services.render_html(report)
     assert "Doporučení v období" not in html and "Cíle</h2>" not in html
-    assert "Nezobrazí se: část Doporučení v období" in page.zprava()
-    # text vznikl, když měla zpráva jiné části → sestavit znovu (bez modelu)
+    assert "Vyřazeno: část Doporučení v období" in page.zprava()
+    # text složený aplikací jde s částmi zprávy sám
+    detail = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
+    assert "Od napsání textu" not in detail
+    assert "Zařadit plyometrii" not in report.summary and "Cíl " not in report.summary
+    # text, do kterého někdo sáhl, zůstane a jde sestavit znovu (bez modelu)
+    page.uprav("formular", pole="summary", summary="Vlastní text o cílech.")
+    page.uprav("casti-puvodni")
     detail = d["client"].get(reverse("report_detail", args=[report.pk])).content.decode()
     assert "Od napsání textu se změnily části zprávy." in detail and "sestavit znovu" in detail
     page.uprav("sestavit")
-    assert "Zařadit plyometrii" not in report.summary and "Cíl " not in report.summary
+    assert "Vlastní text" not in report.summary
     assert services.summary_state(report) == ""
     log = AuditLog.objects.filter(object_type="Report", detail__cast="Doporučení v období")
     assert log.latest("pk").detail["zobrazena"] is False

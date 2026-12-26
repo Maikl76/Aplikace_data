@@ -1,4 +1,4 @@
-{# Nálezy z pravidel (povinná část – skrýt jde jen u jedné zprávy). #}
+{# Nálezy z pravidel (povinná část – vyřadit jde jen u jedné zprávy). #}
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Nálezy</h2>
 {% if findings %}
   {% for f in findings %}
@@ -7,7 +7,7 @@
       <span class="zavaznost">({{ f.severity_label|lower }}{% if f.severity != "info" %} závažnost{% endif %})</span>
     </p>
   {% endfor %}
-{% else %}
+{% elif not suppressed and not b.vyprazdnena %}
   <p class="prazdne">Žádný výsledek nepřekročil hranice stanovené pravidly laboratoře.</p>
 {% endif %}
 

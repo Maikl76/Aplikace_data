@@ -20,9 +20,13 @@ def klicove(results, only_key):
 
 @register.filter
 def prvnich(items, count):
-    """Prvních n položek (n z volby bloku)."""
+    """
+    Prvních n položek (n z volby bloku). Graf má svoje místo (``place``) i s vyřazenými: když
+    někdo jeden vyřadí, další se místo něj neukáže.
+    """
     try:
-        return list(items or [])[:max(0, int(count))]
+        return [item for index, item in enumerate(items or [])
+                if item.get("place", index) < int(count)]
     except (TypeError, ValueError):
         return items
 

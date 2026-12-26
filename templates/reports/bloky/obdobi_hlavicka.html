@@ -20,7 +20,7 @@
   {% if subject.sport %}<tr><th>{{ subject.sport.kind_label }}</th><td>{{ subject.sport }}</td></tr>{% endif %}
   <tr><th>Pohlaví / věk</th><td>{{ subject.get_sex_display }}{% if age %} · {{ age }} let na konci období{% endif %}</td></tr>
   <tr><th>Období</th><td>{{ period.from|date:"d.m.Y" }} – {{ period.to|date:"d.m.Y" }}</td></tr>
-  <tr><th>Měření v období</th><td>{{ period.sessions|length }}: {% for s in period.sessions %}{{ s.date|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
-  <tr><th>Testy</th><td>{{ period.protocols|join:", "|default:"—" }}</td></tr>
+  <tr data-prvek="mereni" data-nazev="Měření v období"><th>Měření v období</th><td>{{ period.sessions|length }}: {% for s in period.sessions %}{{ s.date|date:"d.m.Y" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+  <tr data-prvek="testy" data-nazev="Testy"><th>Testy</th><td>{{ period.protocols|join:", "|default:"—" }}</td></tr>
 </table>
 {% endif %}

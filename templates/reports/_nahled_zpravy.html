@@ -8,7 +8,7 @@
       <a class="link text-xs ml-auto" data-tisk target="_blank" href="{{ preview_url }}?okno=1{% if preview_reader %}&amp;pro={{ preview_reader }}{% endif %}">Otevřít k tisku</a>
     </div>
     {% if edit_url %}<div class="zp-uprava-lista">
-      {% if may_click and may_open %}<span>Klikněte na cokoliv, co chcete změnit.</span>{% endif %}
+      {% if may_click and may_open %}<span>Kliknutím změníte, křížkem × vyřadíte.</span>{% endif %}
       <span class="zp-ulozeno" data-ulozeno role="status">Ukládá se samo</span>
       <button type="button" class="link" data-zpet{% if not undo %} disabled{% endif %}>Zpět o krok</button>
       <p class="zp-hlaska" data-hlaska role="status" hidden></p>

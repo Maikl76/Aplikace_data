@@ -7,7 +7,9 @@ přepočte sám (``data_changed``), části zprávy (pořadí, nadpis, skrytí) 
 
 - **nález** a **doporučení z pravidla**, **co ukazatel znamená** a **jak test probíhá** –
   skrýt, nebo přepsat (pro všechny zprávy se popis mění v Popisech pro klienta),
-- **ukazatel** – nezobrazovat v této zprávě; data zůstávají pro analýzy,
+- **ukazatel** (celý, nebo jedno měření) a **test** – vyřadit ze zprávy; data zůstávají pro
+  analýzy (apps.reports.removed),
+- **klient** – vyřadit z týmové zprávy,
 - **věta** a **graf** – cokoliv dalšího ve vykreslené zprávě (apps.reports.markup),
 - **to hlavní** a **doporučení mimo pravidla** – vlastní znění pro jednoho čtenáře (společné
   jsou ``Report.summary``, ``Report.advice`` a ``Report.custom_note``).
@@ -32,8 +34,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from .markup import ELEMENT, SENTENCE
+from .removed import Removed, qualifiers_of
 
 NALEZ, DOPORUCENI, TEXT, POPIS, UKAZATEL = "nalez", "doporuceni", "text", "popis", "ukazatel"
+TEST, KLIENT = "test", "klient"                  # celý test; klient v týmové zprávě
 VETA, PRVEK, HLAVNI, RADA = SENTENCE, ELEMENT, "hlavni", "rada"
 SKRYT, PREPSAT = "skryt", "prepsat"
 
@@ -43,17 +47,20 @@ KINDS = {
     TEXT: "Co ukazatel znamená",
     POPIS: "Jak test probíhá",
     UKAZATEL: "Výsledek",
+    TEST: "Test",
+    KLIENT: "Klient",
     HLAVNI: "To hlavní",
     RADA: "Doporučení",
     VETA: "Text",
-    PRVEK: "Graf",
+    PRVEK: "Tabulka nebo graf",
 }
 ACTIONS = {NALEZ: (SKRYT, PREPSAT), DOPORUCENI: (SKRYT, PREPSAT), TEXT: (SKRYT, PREPSAT),
-           POPIS: (SKRYT, PREPSAT), UKAZATEL: (SKRYT,), HLAVNI: (PREPSAT,),
+           POPIS: (SKRYT, PREPSAT), UKAZATEL: (SKRYT,), TEST: (SKRYT,),
+           KLIENT: (SKRYT,), HLAVNI: (PREPSAT,),
            RADA: (SKRYT, PREPSAT),
            VETA: (SKRYT, PREPSAT), PRVEK: (SKRYT,)}
-ACTION_LABELS = {SKRYT: "nezobrazuje se", PREPSAT: "přepsáno"}
-ORDER = (HLAVNI, NALEZ, DOPORUCENI, RADA, UKAZATEL, TEXT, POPIS, VETA, PRVEK)
+ACTION_LABELS = {SKRYT: "vyřazeno", PREPSAT: "přepsáno"}
+ORDER = (HLAVNI, NALEZ, DOPORUCENI, RADA, UKAZATEL, TEST, KLIENT, TEXT, POPIS, VETA, PRVEK)
 MAX_TEXT = 4000
 
 
@@ -131,9 +138,29 @@ def same(a, b) -> bool:
     return " ".join((a or "").split()) == " ".join((b or "").split())
 
 
-def hidden_metrics(adjustments) -> set[str]:
-    """Kódy ukazatelů, které se v této zprávě nezobrazují."""
-    return set(table(adjustments, UKAZATEL))
+def hidden_tests(adjustments) -> set[str]:
+    """Kódy testů, které někdo z téhle zprávy vyřadil celé."""
+    return set(table(adjustments, TEST))
+
+
+def hidden_metrics(adjustments, session=None) -> Removed:
+    """
+    Výsledky a testy, které někdo z téhle zprávy vyřadil. Se ``session`` i ukazatele, které se
+    ten den měřily jen ve vyřazeném testu (hmotnost z plošiny i ze složení těla zůstane).
+    """
+    keys, tests = set(table(adjustments, UKAZATEL)), hidden_tests(adjustments)
+    codes = {key for key in keys if "|" not in key}
+    if not tests or session is None:
+        return Removed(codes, keys - codes, tests)
+    from apps.measurements.models import Measurement
+
+    where: dict[str, set] = {}
+    for metric, test in (Measurement.objects.filter(trial__protocol_run__session=session)
+                         .values_list("metric__code", "trial__protocol_run__protocol__code")
+                         .distinct()):
+        where.setdefault(metric, set()).add(test)
+    codes |= {metric for metric, measured in where.items() if measured <= tests}
+    return Removed(codes, keys - codes, tests)
 
 
 # ---------------------------------------------------------------------------
@@ -261,26 +288,71 @@ def catalog_text(kind, key, audience) -> str:
     return ""
 
 
-def filter_facts(facts: dict, adjustments) -> dict:
+def filter_facts(facts: dict, adjustments, session=None) -> dict:
     """
-    Fakta pro model bez ukazatelů skrytých v této zprávě – o tom, co čtenář
+    Fakta pro model bez ukazatelů a testů vyřazených z téhle zprávy – o tom, co čtenář
     neuvidí, model nic nenapíše. Fakta nesou název ukazatele, ne kód.
     """
-    hidden = hidden_metrics(adjustments)
+    from . import narrative
+
+    hidden, tests = hidden_metrics(adjustments, session), table(adjustments, TEST)
     if not hidden or not facts:
         return facts
+    gone = {item.get("nazev", "") for item in tests.values()}
+    if gone and isinstance(facts.get("protokoly"), list):
+        facts["protokoly"] = [name for name in facts["protokoly"] if name not in gone]
+    if gone and isinstance(facts.get("treninkove_zony"), list):
+        facts["treninkove_zony"] = [z for z in facts["treninkove_zony"]
+                                    if z.get("test") not in gone]
     from apps.catalog.models import MetricDef as Metric
 
     names = set(Metric.objects.filter(code__in=hidden).values_list("name", flat=True))
     names |= {item.get("nazev", "") for item in table(adjustments, UKAZATEL).values()}
+    values, pairs = _variants_in_facts(hidden)
+
+    def stays(item, single=values) -> bool:
+        return (item.get("metrika") not in names
+                and (item.get("metrika"), item.get("upresneni", "")) not in single)
+
     for key in ("klicove_metriky", "klicove_ukazatele", "vyvoj", "asymetrie", "cile"):
         if isinstance(facts.get(key), list):
-            facts[key] = [i for i in facts[key] if i.get("metrika") not in names]
+            single = pairs if key == "asymetrie" else set() if key == "cile" else values
+            shown = [i for i in facts[key] if stays(i, single)]
+            if key == "klicove_metriky" and not narrative.holds_for_all(
+                    shown, [i for i in facts[key] if not stays(i, single)], "zmena_posouzeni"):
+                facts[narrative.NAMES_ONLY] = narrative.NAMES_ONLY_TEXT
+            facts[key] = shown
     if isinstance(ods := facts.get("cmj_ods"), dict):
         for role, items in ods.items():
             if isinstance(items, list):
-                ods[role] = [i for i in items if i.get("metrika") not in names]
+                ods[role] = [i for i in items if stays(i)]
+        if not any(isinstance(items, list) and items for items in ods.values()):
+            facts["cmj_ods"] = None                   # z testu nic nezbylo, ani jeho shrnutí
     return facts
+
+
+def _variants_in_facts(hidden: Removed) -> tuple[set, set]:
+    """
+    Vyřazená jednotlivá měření, jak je fakta jmenují – (název ukazatele, upřesnění): hodnoty
+    a srovnání stran, kterému by jedna strana chyběla.
+    """
+    values, pairs = set(), set()
+    if not hidden.variants:
+        return values, pairs
+    from apps.catalog.models import MetricDef as Metric
+    from apps.measurements.models import Side
+
+    from .facts import _qualifiers
+
+    split = [key.split("|", 1) for key in hidden.variants]
+    names = dict(Metric.objects.filter(code__in=[code for code, _ in split])
+                 .values_list("code", "name"))
+    for code, text in split:
+        q, name = qualifiers_of(text), names.get(code, "")
+        for side in [q["side"]] if q["side"] else ["", *Side.values]:     # bez strany = obě
+            values.add((name, _qualifiers({**q, "side": side})))
+        pairs.add((name, _qualifiers({**q, "side": ""})))
+    return values, pairs
 
 
 def facts_fingerprint(facts) -> str:
@@ -346,8 +418,8 @@ def save(report, *, kind: str, key: str, action: str, text: str = "", original: 
     text = (text or "").replace("\r\n", "\n").strip()[:MAX_TEXT]
     if action == PREPSAT:
         if not text:
-            raise AdjustError("Nové znění je prázdné. Když to nechcete zobrazit, zvolte "
-                              "Nezobrazovat.")
+            raise AdjustError("Nové znění je prázdné. Když to ve zprávě nechcete, zvolte "
+                              "Vyřadit ze zprávy.")
         if same(text, original) and not only:
             raise AdjustError("Text je stejný jako původní.")
         if genetic:
@@ -470,7 +542,7 @@ def _status(report, adjustments) -> dict:
             rec = recs.get(split_key(key)[0])
             if rec is None:
                 status[(DOPORUCENI, key)] = (False, "doporučení už ve zprávě není (nález se "
-                                                    "nevydal nebo je skrytý)")
+                                                    "nevydal nebo je vyřazený)")
             elif item["akce"] == PREPSAT and not same(item.get("puvodni"), rec["original"]):
                 status[(DOPORUCENI, key)] = (False, "znění doporučení z pravidla se změnilo – "
                                                     "ve zprávě je nové znění z pravidla")
@@ -505,6 +577,7 @@ def resolve(report, kind: str, key: str, audience: str = "") -> dict | None:
     zprávě není (úpravu pak jde jen vrátit). ``audience`` = čtenář, jehož podoba se upravuje.
     """
     audience = audience or report.audience
+    from apps.analytics.charts import qualifier_label
     from apps.catalog.models import MetricDef as Metric
     from apps.catalog.models import Protocol
 
@@ -550,8 +623,17 @@ def resolve(report, kind: str, key: str, audience: str = "") -> dict | None:
             return None
         return {"nazev": protocol.name, "puvodni": protocol.athlete_text, "protocol": protocol}
     if kind == UKAZATEL:
-        metric = Metric.objects.filter(code=key).first()
+        code, _, which = key.partition("|")
+        metric = Metric.objects.filter(code=code).first()
         if metric is None:
             return None
-        return {"nazev": metric.name, "puvodni": "", "metric": metric}
+        try:                                  # jedno měření: „Síla stisku ruky (levá)“
+            label = qualifier_label(qualifiers_of(which)) if which else ""
+        except ValueError:
+            return None
+        return {"nazev": f"{metric.name} ({label})" if label else metric.name, "puvodni": "",
+                "metric": metric}
+    if kind == TEST:
+        protocol = Protocol.objects.filter(code=key).first()
+        return {"nazev": protocol.name, "puvodni": "", "protocol": protocol} if protocol else None
     return None

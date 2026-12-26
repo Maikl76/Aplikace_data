@@ -254,18 +254,23 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
     page.uprav("posunout", klic=vysledky, smer="-1")
     assert not services.summary_outdated(report)
 
-    # vypnutý vývoj = jiná fakta pro model
+    # vyřazený vývoj = jiná fakta; text složený aplikací jde s částmi zprávy sám
     vyvoj = page.cast("Vývoj v čase")
-    stav = page.uprav("cast-skryt", klic=vyvoj)
-    assert services.summary_outdated(report)
+    stav = page.vyrad("cast", vyvoj)
+    assert not services.summary_outdated(report) and "Od napsání" not in stav["upozorneni"]
+
+    # do textu někdo sáhl: zůstane a stránka řekne, že je starší
+    page.uprav("formular", pole="summary", summary=report.summary + " Doplněno.")
+    stav = page.uprav("vratit", druh="cast", klic=vyvoj)
+    assert services.summary_outdated(report) and "Doplněno." in report.summary
     assert "Od napsání textu se změnily části zprávy." in stav["upozorneni"]
 
     # metodik text přepsal – upozornění zmizí
-    stav = page.uprav("formular", pole="summary", summary=report.summary + " Doplněno.")
+    stav = page.uprav("formular", pole="summary", summary=report.summary + " Znovu.")
     assert not services.summary_outdated(report) and "Od napsání" not in stav["upozorneni"]
 
     # nebo ho napíše znovu model podle dnešních částí
-    page.uprav("vratit", druh="cast", klic=vyvoj)
+    page.vyrad("cast", vyvoj)
     assert services.summary_outdated(report)
     _fake(monkeypatch, "Souhrn podle nové skladby.")
     services.rewrite_summary(report, model=None)
@@ -276,8 +281,9 @@ def test_souhrn_ze_starsi_skladby(lab, monkeypatch):  # noqa: F811
 def test_bez_modelu_souhrn_znovu_sablonou(lab):  # noqa: F811
     report = podrobna(_report(lab))
     page = Stranka(_client(lab["user"]), report, report.audience)
+    page.uprav("formular", pole="summary", summary=report.summary + " Doplněno.")
     old_summary = report.summary
-    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    page.vyrad("cast", page.cast("Vývoj v čase"))
     detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()
     assert "data-stary-text" in detail and "sestavit znovu" in detail
     assert "Sestavit znovu z výsledků" in detail and "pomocí AI" not in detail   # bez modelu

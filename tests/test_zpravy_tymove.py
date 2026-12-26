@@ -80,7 +80,8 @@ def test_koncept_jen_se_sdilejicimi_sportovci_a_spravna_cisla(org):  # noqa: F81
         "FTVS-0101", "FTVS-0102", "FTVS-0103", "FTVS-0104"]
     data = team.current_data(report)
     assert data["sportovcu"] == 4 and data["mereno"] == 3
-    assert data["zmeny"] == [{"nazev": "Výška výskoku", "lepsi": 1, "horsi": 1, "n": 3}]
+    assert data["zmeny"] == [{"nazev": "Výška výskoku", "lepsi": 1, "horsi": 1, "posun": 0,
+                              "n": 3}]
     headings = [i["nadpis"] for i in data["hlavni"]]
     assert headings == ["Zlepšení: Výška výskoku", "Zhoršení: Výška výskoku",
                         "V období neměřeno"]

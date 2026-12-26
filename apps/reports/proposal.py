@@ -418,7 +418,7 @@ def validate(data: dict, report, context, findings, facts) -> dict:
         if block is None or key in {o["blok"] for o in omitted}:
             continue
         if block.mandatory:
-            notes.append(f"{block.label}: povinná část – zůstává (skrýt ji smí jen člověk "
+            notes.append(f"{block.label}: povinná část – zůstává (vyřadit ji smí jen člověk "
                          f"na stránce zprávy).")
             continue
         if key not in present:

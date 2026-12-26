@@ -3,10 +3,10 @@
   <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Výsledky testů</h2>
   {% for t in b.web %}
     {% ifchanged t.kapitola %}{% if t.kapitola %}<h3 class="zz-kapitola-produktu" data-kapitola-produktu>{{ t.kapitola }}</h3>{% endif %}{% endifchanged %}
-    <h3 class="zz-test">{{ t.protocol.name }}</h3>
+    <h3 class="zz-test" data-test="{{ t.protocol.code }}">{{ t.protocol.name }}</h3>
     <div class="zz-karty">
       {% for i in t.items %}
-        <div class="zz-karta" data-kotva="{{ t.protocol.code }}|{{ i.code }}|{{ i.label }}" data-cislo="{{ i.code }}">
+        <div class="zz-karta" data-kotva="{{ t.protocol.code }}|{{ i.code }}|{{ i.label }}" data-cislo="{{ i.code }}" data-varianta="{{ i.variant }}">
           <div class="zz-karta-nazev">{{ i.name }}</div>
           <div class="zz-hodnota" data-u="cislo" data-klic="{{ i.code }}" data-beh="{{ i.run }}">{{ i.value_txt }}{% if i.unit %} <span>{{ i.unit }}</span>{% endif %}</div>
           {% if i.verdict %}
@@ -31,7 +31,7 @@
     <p class="prazdne">K tomuto měření nejsou zapsané žádné výsledky.</p>
   {% endfor %}
   {% if b.web %}
-    <details class="zz-detail zz-tabulka"><summary>Všechny ukazatele v tabulce</summary>
+    <details class="zz-detail zz-tabulka" data-prvek="tabulka" data-nazev="Všechny ukazatele v tabulce"><summary>Všechny ukazatele v tabulce</summary>
       {% with b=b %}{% include "reports/bloky/vysledky.html" %}{% endwith %}
     </details>
   {% endif %}

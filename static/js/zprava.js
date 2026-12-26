@@ -60,7 +60,21 @@
       ulozeno.textContent = text;
       ulozeno.classList.toggle("je-spatne", !!spatne);
     }
-    function rekni(text) { if (hlaska) { hlaska.textContent = text || ""; hlaska.hidden = !text; } }
+    /* Hláška nad zprávou; ``volby`` = co jde hned udělat, třeba Vrátit. */
+    function rekni(text, volby) {
+      if (!hlaska) return;
+      hlaska.textContent = text || "";
+      hlaska.hidden = !text;
+      (volby || []).forEach(function (v) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "link";
+        b.textContent = v.text;
+        b.addEventListener("click", v.co);
+        hlaska.appendChild(document.createTextNode(" "));
+        hlaska.appendChild(b);
+      });
+    }
 
     function pole(jmeno) {
       if (jmeno === "summary") return hlavni.value;
@@ -185,7 +199,9 @@
     }
     function podleKlice(druh, klic) {
       return function (dok) {
-        return vse(dok, '[data-u="' + druh + '"]').filter(function (u) { return u.dataset.klic === klic; })[0] || null;
+        var jeho = function (u) { return u.dataset.klic === klic; };
+        var u = vse(dok, '[data-u="' + druh + '"]').filter(jeho)[0], x = u ? null : vse(dok, '[data-vyradit="' + druh + '"]').filter(jeho)[0];
+        return u || (x && (x.closest("tr, details, [data-kus]") || x.parentNode)) || null;
       };
     }
     function casti(dok) { return dok.querySelector("[data-ziva-zprava]") || dok.body; }
@@ -296,11 +312,12 @@
     var okenko = null, uNeho = null, otevira = false, POPISY = {
       vypocet: "Tohle číslo aplikace počítá z naměřených hodnot. Když nesedí, klikněte na výsledek, ze kterého vychází.",
       pevne: "Tahle část je ve zprávě vždy a pro všechny stejná.",
-      zdroje: "Zdroje sem doplňuje aplikace k tomu, co ve zprávě je. Když nález nezobrazíte, zmizí i jeho zdroj.",
+      zdroje: "Zdroje sem doplňuje aplikace k tomu, co ve zprávě je. Když nález vyřadíte, zmizí i jeho zdroj.",
       karty: "Texty o genech jsou ze schválených karet. Mění je garant v sekci Genetika.",
       karta: nahled.dataset.karta ? "Jméno, sport a věk bere zpráva z karty klienta, aby byly všude stejné."
         : "Skupinu, trenéra a období bere zpráva z Týmového přehledu. Pro jiné období založte novou zprávu."
     };
+    var CELE = { ukazatel: "Vyřadit výsledek", test: "Vyřadit test", klient: "Vyřadit klienta", prvek: "Vyřadit řádek" };
 
     function znacka(dok, jmeno, trida, text) {
       var p = dok.createElement(jmeno);
@@ -320,7 +337,7 @@
         n.childNodes.forEach(function (d) {
           if (d.nodeType === 3) out += d.nodeValue.replace(/\s+/g, " ");
           else if (d.nodeName === "BR") out += "\n";
-          else if (d.nodeName !== "svg" && d.nodeName !== "SCRIPT") { projdi(d); if (d.nodeName === "P") out += u.dataset.textHlavni === "radky" ? "\n" : "\n\n"; }
+          else if (d.nodeName !== "svg" && d.nodeName !== "SCRIPT" && d.nodeName !== "BUTTON") { projdi(d); if (d.nodeName === "P") out += u.dataset.textHlavni === "radky" ? "\n" : "\n\n"; }
         });
       })(u);
       return out.split("\n").map(function (r) { return r.replace(/ +/g, " ").trim(); }).join("\n").trim();
@@ -376,6 +393,11 @@
       if (prvni) prvni.focus({ preventScroll: true });
     }
     function komuText() { return { sportovec: "pro klienta", trener: "pro trenéra", lekar: "pro lékaře" }[kdo] || ""; }
+    /* Křížek řádku, karty nebo testu, ke kterému místo patří. */
+    function krizekU(u) {
+      var kus = u.closest("tr, [data-kus]");
+      return el(kus, "[data-vyradit]") || el(u.closest("h3, h4, .protokol"), "[data-vyradit]");
+    }
 
     function okenkoTextu(u) {
       var dok = dokument(), druh = u.dataset.u, f = znacka(dok, "form"), pole = znacka(dok, "textarea"), akce = znacka(dok, "div", "uo-akce");
@@ -385,12 +407,11 @@
       pole.setAttribute("aria-label", "Text ve zprávě");
       pole.rows = Math.max(2, Math.min(9, Math.ceil(text.length / 52) + text.split("\n").length - 1));
       f.appendChild(pole);
+      var cele = u.dataset.cele !== undefined && krizekU(u);         // název výsledku, testu nebo řádku
       akce.appendChild(tlacitko(dok, "Uložit", "uo-tl uo-hlavni", "uloz"));
+      akce.appendChild(cele ? tlacitko(dok, CELE[cele.dataset.vyradit], "uo-tl", "vyrad-cele")
+        : tlacitko(dok, u.dataset.sloupec ? "Vyřadit sloupec" : "Vyřadit ze zprávy", "uo-tl", "vyrad"));
       akce.appendChild(tlacitko(dok, "Zpět beze změny", "uo-tl", "zrus"));
-      if (u.dataset.vysledek) {
-        f.dataset.metrika = u.dataset.vysledek;
-        akce.appendChild(tlacitko(dok, "Nezobrazovat výsledek", "uo-odkaz", "skryj-vysledek"));
-      } else if (druh !== "hlavni") akce.appendChild(tlacitko(dok, "Nezobrazovat", "uo-odkaz", "skryj"));
       if (u.dataset.upraveno !== undefined) akce.appendChild(tlacitko(dok, "Vrátit původní znění", "uo-odkaz", "puvodni"));
       if (druh === "volba" && /\|text$/.test(u.dataset.klic)) akce.appendChild(tlacitko(dok, "Uložit pro další zprávy", "uo-odkaz", "ulozit-text"));
       f.appendChild(akce);
@@ -400,7 +421,7 @@
         box.name = "jen";
         box.checked = u.dataset.jen !== undefined;
         jen.appendChild(box);
-        jen.appendChild(dok.createTextNode(" Změnit jen ve zprávě " + komuText()));
+        jen.appendChild(dok.createTextNode(" Jen ve zprávě " + komuText()));
         f.appendChild(jen);
       }
       postav(u, f);
@@ -422,7 +443,9 @@
       }).then(function (obsah) {
         otevira = false;
         postav(u, obsah);
-        var nadpis = okenko.querySelector("[data-nadpis-pole]");
+        var nadpis = okenko.querySelector("[data-nadpis-pole]"), cele = okenko.querySelector("[data-vyrad-cele]"), x = cele && krizekU(u);
+        if (x) cele.textContent = CELE[x.dataset.vyradit];
+        else if (cele && !el(okenko, "[data-metrika]").dataset.metrika) cele.remove();
         if (nadpis) {
           nadpis.value = nadpis.defaultValue = textPrvku(u).replace(/^\d+\.\s+/, "");
           nadpis.select();
@@ -450,8 +473,8 @@
       var dok = dokument(), druh = u.dataset.u;
       if (u.dataset.pridat !== undefined) return okenkoZeServeru(u, { okno: "pridat", za: u.dataset.pridat, pro: kdo });
       if (!druh) {
-        var skryj = tlacitko(dok, "Nezobrazovat graf", "uo-tl uo-hlavni", "skryj-graf");
-        return okenkoVety(u, "Graf kreslí aplikace z naměřených hodnot. Texty kolem něj jdou přepsat, stačí na ně kliknout.", [skryj]);
+        var graf = tlacitko(dok, "Vyřadit graf", "uo-tl uo-hlavni", "vyrad-cele");
+        return okenkoVety(u, "Graf kreslí aplikace z naměřených hodnot. Texty kolem něj jdou přepsat, stačí na ně kliknout.", [graf]);
       }
       if (druh === "cislo") return okenkoZeServeru(u, { okno: "cislo", klic: u.dataset.klic || "", beh: u.dataset.beh || "", pro: kdo });
       if (druh === "cast") return okenkoZeServeru(u, { okno: "cast", klic: u.dataset.klic, pro: kdo, nadpis: u.classList.contains("u-cast") ? "0" : "1" });
@@ -462,6 +485,8 @@
           karta[0].href = nahled.dataset.karta;
           karta[0].target = "_top";
         }
+        var radek = krizekU(u);                  // dopočítané číslo nebo údaj v řádku, který vyřadit jde
+        if (radek) karta.push(tlacitko(dok, CELE[radek.dataset.vyradit], "uo-tl", "vyrad-cele"));
         return okenkoVety(u, POPISY[druh], karta);
       }
       okenkoTextu(u);
@@ -488,12 +513,40 @@
         zavri();
         prijmi(d, moje);
         rekni(d.hlaska);
-        return obnovZpravu(ukaz || (d.ukaz ? { cast: d.ukaz } : null)).then(function () { return d; });
+        if (d.vyrazeno) oVyrazenem(d.vyrazeno);
+        return obnovZpravu(d.vyrazeno ? null : ukaz || (d.ukaz ? { cast: d.ukaz } : null)).then(function () {
+          if (d.vyrazeno) oVyrazenem(d.vyrazeno, zminka(d.vyrazeno));
+          return d;
+        });
       }, function (chyba) {
         pis("Neuloženo", true);
         if (okenko) { vse(okenko, "button").forEach(function (b) { b.disabled = false; }); chybaOkenka(chyba.message); } else rekni(chyba.message);
       });
     }
+    /* --- vyřadit ze zprávy --------------------------------------------------------------------- */
+    /* Co je pryč, jde hned vrátit. Křížek platí pro všechny čtenáře, jen pro jednoho je tu odkaz. */
+    function oVyrazenem(v, kde) {
+      var volby = [{ text: "Vrátit", co: function () { akce({ akce: "zpet", pro: kdo }); } }];
+      if (v.jen) volby.push({ text: "Vyřadit jen " + v.jen, co: function () { akce({ akce: "vyradit-jen", druh: v.druh, klic: v.klic, pro: kdo }); } });
+      if (kde) volby.push({ text: "Ukázat, kde je ještě zmíněný", co: function () { posun(kde); blikni(function () { return kde.isConnected ? kde : null; }); } });
+      var nazev = v.nazev.length > 80 ? v.nazev.slice(0, 78).trim() + "…" : v.nazev;
+      rekni("Vyřazeno" + (v.jen ? " pro všechny čtenáře" : "") + ": " + nazev + (/[.!?…]$/.test(nazev) ? "" : "."), volby);
+    }
+    /* Věta, která o vyřazeném výsledku nebo testu dál mluví (nález, text, který někdo napsal). */
+    function zminka(v) {
+      if ((v.druh !== "ukazatel" && v.druh !== "test") || v.klic.indexOf("|") >= 0) return null;
+      var bez = v.nazev.replace(/\s*\([^()]*\)$/, ""), vzor = function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+      var hledej = new RegExp(vzor(v.nazev) + "|" + vzor(bez) + "(?!\\s*\\()", "i");
+      return vse(dokument(), "[data-u]").filter(function (u) { return u.dataset.u !== "cislo" && !u.closest(".vysvetlivka") && hledej.test(textPrvku(u)); })[0] || null;
+    }
+    function vyrad(x, jen) {
+      var kus = x.dataset.vyradit === "cast" ? x.closest("section") || x.parentNode : x.closest("tr, details, [data-kus]") || x.parentNode;
+      kus.classList.add("u-mizi");
+      uloz();
+      return proved({ akce: "vyradit", druh: x.dataset.vyradit, klic: x.dataset.klic, puvodni: x.dataset.nazev, jen: jen ? "1" : "" })
+        .then(function (d) { if (!d) kus.classList.remove("u-mizi"); return d; });
+    }
+
     function formularOkenka(f, tlac) {
       var data = new FormData(f), druh = f.dataset.okenko, u = uNeho;
       if (tlac && tlac.name) data.append(tlac.name, tlac.value);
@@ -501,7 +554,7 @@
       if (druh === "text") {
         var text = f.querySelector("textarea").value.trim(), jen = f.querySelector("[name=jen]");
         if (stejne(text, textPrvku(u)) && !(jen && jen.checked && u.dataset.jen === undefined)) { zavri(); return; }
-        proved({ akce: text ? "prepsat" : "skryt", druh: u.dataset.u, klic: u.dataset.klic, text: text,
+        proved({ akce: text ? "prepsat" : "vyradit", druh: u.dataset.u, klic: u.dataset.klic, text: text,
                  puvodni: u.dataset.puvodni || textPrvku(u), jen: jen && jen.checked ? "1" : "" },
                { druh: u.dataset.u, klic: u.dataset.klic });
       } else if (druh === "cast") {
@@ -524,14 +577,15 @@
       var b = cil.closest("button"), u = uNeho;
       stisknute = b;
       if (!b || b.type === "submit") return;
-      var ma = function (jmeno) { return b.hasAttribute("data-" + jmeno); };
+      var ma = function (jmeno) { return b.hasAttribute("data-" + jmeno); }, jen = el(okenko, "[name=jen]:checked") ? "1" : "";
       if (ma("zrus")) return zavri();
-      if (ma("skryj")) return proved({ akce: "skryt", druh: u.dataset.u, klic: u.dataset.klic, puvodni: u.dataset.puvodni || textPrvku(u),
-                                       jen: el(okenko, "[name=jen]:checked") ? "1" : "" });
+      if (ma("vyrad")) return proved(u.dataset.sloupec ? { akce: "vyradit", druh: "prvek", klic: u.dataset.sloupec, puvodni: "sloupec " + textPrvku(u), jen: jen }
+        : { akce: "vyradit", druh: u.dataset.u, klic: u.dataset.klic, puvodni: u.dataset.puvodni || textPrvku(u), jen: jen });
+      if (ma("vyrad-cele")) {
+        var x = krizekU(u), metrika = el(okenko, "[data-metrika]");
+        return x ? vyrad(x, jen) : proved({ akce: "vyradit", druh: "ukazatel", klic: metrika.dataset.metrika, jen: jen });
+      }
       if (ma("puvodni")) return proved({ akce: "vratit", druh: u.dataset.u, klic: u.dataset.klic }, { druh: u.dataset.u, klic: u.dataset.klic });
-      if (ma("skryj-graf")) return proved({ akce: "skryt", druh: "prvek", klic: u.dataset.klicPrvku, puvodni: u.dataset.nazev || "graf" });
-      if (ma("skryj-vysledek")) return proved({ akce: "skryt", druh: "ukazatel", klic: okenko.querySelector("[data-metrika]").dataset.metrika });
-      if (ma("skryj-cast")) return proved({ akce: "cast-skryt", klic: u.dataset.klic, jen: el(okenko, "[name=jen]:checked") ? "1" : "" });
       if (ma("posun")) return proved({ akce: "posunout", klic: u.dataset.klic, smer: b.dataset.posun }, { cast: u.dataset.klic, otevri: true });
       if (ma("ulozit-text")) {
         var jeho = podleKlice("cast", u.dataset.klic.split("|")[0])(dokument());
@@ -559,6 +613,13 @@
       if (!nahled.dataset.klikat) return;
       dok.addEventListener("click", function (e) {
         if (okenko && okenko.contains(e.target)) return klikVOkenku(e.target);
+        var krizek = e.target.closest("[data-vyradit]");
+        if (krizek) {
+          e.preventDefault();
+          if (okenko && zmenenAleOtevreno()) return;
+          zavri();
+          return vyrad(krizek);
+        }
         var vratit = e.target.closest("[data-vratit]"), u = e.target.closest("[data-u], [data-pridat], [data-klic-prvku]");
         if (e.target.closest("a, summary") && !u) return;
         if (vratit) {

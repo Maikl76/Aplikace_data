@@ -15,6 +15,7 @@ from apps.catalog.models import Direction
 
 from . import results as results_module
 from . import svg
+from .removed import NOTHING, variant
 
 
 def _unit(metric) -> str:
@@ -50,7 +51,18 @@ def highlights(report, context, volby) -> dict | None:
         return _period_highlights(context, volby.get("pocet", 3))
     if context.get("session") is None:
         return None
-    count = volby.get("pocet", 3)
+    items = _day_highlights(context)
+    if not items:
+        if _day_highlights({**context, **(context.get("everything") or {})}):
+            return None                 # co tu stálo, někdo vyřadil – stabilní výsledky nejsou
+        items = [{"druh": "stabilni", "nadpis": "Výsledky jsou stabilní",
+                  "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
+                          "o první měření."}]
+    return {"items": items[:volby.get("pocet", 3)]}
+
+
+def _day_highlights(context) -> list[dict]:
+    """Co z testovacího dne stojí za vyzdvižení, od nejdůležitějšího; nic = prázdný seznam."""
     rows = _primary_rows(context)
     better = sorted((r for r in rows if r["verdict_kind"] == "better"),
                     key=lambda r: -_strength(r))
@@ -108,15 +120,25 @@ def highlights(report, context, volby) -> dict | None:
     for f in mild[:1]:
         if fresh(_finding_metric(f)):
             items.append({"druh": "info", "nadpis": "Nález", "text": f.text})
+    if not items:                       # ukazatel bez „lépe – hůře“ (hmotnost) se skutečně změnil
+        items += [_change_item(r, "info", "Skutečná změna") for r in rows
+                  if r["verdict_kind"] == "shift"][:1]
+    return items
+
+
+def _period_highlights(context, count: int) -> dict | None:
+    """Hlavní zprávy souhrnu za období: skutečné změny od prvního k poslednímu měření a cíle."""
+    items = _period_items(context)
     if not items:
-        items.append({"druh": "stabilni", "nadpis": "Výsledky jsou stabilní",
-                      "text": "Změny klíčových ukazatelů jsou v pásmu chyby měření, nebo jde "
-                              "o první měření."})
+        if _period_items({**context, **(context.get("everything") or {})}):
+            return None
+        items = [{"druh": "stabilni", "nadpis": "Výsledky za období jsou stabilní",
+                  "text": "Změny klíčových ukazatelů od prvního k poslednímu měření v období "
+                          "jsou v pásmu chyby měření, nebo je v období jen jedno měření."}]
     return {"items": items[:count]}
 
 
-def _period_highlights(context, count: int) -> dict:
-    """Hlavní zprávy souhrnu za období: skutečné změny od prvního k poslednímu měření a cíle."""
+def _period_items(context) -> list[dict]:
     rows = context.get("overview") or []
 
     def strength(row) -> float:
@@ -154,10 +176,8 @@ def _period_highlights(context, count: int) -> dict:
             items.append(change(row, "zlepseni" if row["kind"] == "better" else "zhorseni",
                                 "Zlepšení" if row["kind"] == "better" else "Zhoršení"))
     if not items:
-        items.append({"druh": "stabilni", "nadpis": "Výsledky za období jsou stabilní",
-                      "text": "Změny klíčových ukazatelů od prvního k poslednímu měření v období "
-                              "jsou v pásmu chyby měření, nebo je v období jen jedno měření."})
-    return {"items": items[:count]}
+        items += [change(r, "info", "Skutečná změna") for r in rows if r["kind"] == "shift"][:1]
+    return items
 
 
 def _finding_metric(finding) -> str:
@@ -219,8 +239,11 @@ def what_to_do(report, context, volby) -> dict | None:
 
 
 def short_rows(block) -> list[dict]:
-    """Řádky testu do krátké zprávy: klíčové ukazatele; test, který žádný nemá, celý."""
-    return [r for r in block["rows"] if r["is_primary"]] or list(block["rows"])
+    """
+    Řádky testu do krátké zprávy: klíčové ukazatele; test, který žádný nemá, celý. Výsledek
+    vyřazený ze zprávy svoje místo neuvolní – jiný se místo něj neukáže.
+    """
+    return [r for r in block["short"] if not r.get("removed")]
 
 
 class _Reworded(str):
@@ -284,7 +307,8 @@ def _card(context, rows, texts: dict) -> dict:
         "name": metric.name + (f", {label}" if label else ""), "unit": unit, "values": values,
         "sides": (" · ".join(f"{SIDES[r['qualifiers']['side']]} {r['value_txt']}" for r in sided)
                   + (f" {unit}" if unit else "")) if main is not None and sided else "",
-        "code": metric.code, "label": label, "text": str(texts.get(metric.code, "")),
+        "code": metric.code, "label": label, "variant": variant(lead["qualifiers"], side=False),
+        "text": str(texts.get(metric.code, "")),
         "text_adjusted": getattr(texts.get(metric.code), "adjusted", False),
         "comparisons": sentences.comparisons(lead),
         "own": lead.get("own") is not None, "changes": changes,
@@ -297,16 +321,20 @@ def key_results(report, context, volby) -> dict | None:
              for t in context.get("metric_texts") or []}
     limit, chapters, count, told = volby.get("nejvys", 12), [], 0, set()
     if context.get("period"):
-        cards = _period_cards(context, texts)[:limit]
+        cards = _period_cards(context, texts, limit)
         return {"title": "Výsledky za období", "chapters": [{"kapitola": "", "items": cards}],
                 "matrix": not _has_block(report, "obdobi_hodnoty")} if cards else None
-    for block in context.get("results") or []:
+    for block in context.get("results_all") or context.get("results") or []:
         groups: dict[tuple, list] = {}
-        for row in short_rows(block):
+        for row in block["short"]:
             groups.setdefault(_group(row), []).append(row)
         for rows in groups.values():
             if count >= limit:
                 break
+            count += 1                        # počítá se i vyřazený, jiný místo něj nepřibude
+            rows = [r for r in rows if not r.get("removed")]
+            if not rows:
+                continue
             code = rows[0]["metric"].code
             card = _card(context, rows, {} if code in told else texts)
             card["run"] = block["run"].pk     # opravit číslo jde kliknutím ve zprávě
@@ -316,18 +344,23 @@ def key_results(report, context, volby) -> dict | None:
             if not chapters or chapters[-1]["kapitola"] != chapter:
                 chapters.append({"kapitola": chapter, "items": []})
             chapters[-1]["items"].append(card)
-            count += 1
-    return {"title": "Co jsme naměřili", "chapters": chapters} if chapters else None
+    # karty někdo vyřadil: rozklikávací tabulka s ostatními hodnotami zůstane (jen na obrazovce)
+    others = count and context.get("results")
+    return {"title": "Co jsme naměřili", "chapters": chapters} if chapters or others else None
 
 
 def _has_block(report, key: str) -> bool:
+    """Má zpráva tuhle část, nebo ji někdo vyřadil? (Vyřazená se neukáže ani jinde.)"""
     from . import blocks
 
-    return any(e["blok"] == key and e["zap"] for e in blocks.composition_of(report))
+    return any(e["blok"] == key and blocks.is_decided(e) for e in blocks.composition_of(report))
 
 
-def _period_cards(context, texts: dict) -> list[dict]:
-    """Karty souhrnu za období: poslední hodnota a věta, jak se od prvního měření změnila."""
+def _period_cards(context, texts: dict, limit: int) -> list[dict]:
+    """
+    Karty souhrnu za období: poslední hodnota a věta, jak se od prvního měření změnila.
+    Místa se počítají i s vyřazenými výsledky (``place``), jiný místo nich nepřibude.
+    """
     from . import sentences
 
     def day(value) -> str:
@@ -335,6 +368,8 @@ def _period_cards(context, texts: dict) -> list[dict]:
 
     out = []
     for row in context.get("overview") or []:
+        if row.get("place", 0) >= limit:
+            break
         changes = [{"text": sentences.change({**row, "verdict_kind": row["kind"]},
                                              since=f"Od prvního měření ({day(row['first_day'])})"),
                     "kind": row["kind"]}]
@@ -520,9 +555,9 @@ def custom_chart(report, context, volby) -> dict | None:
     if since is not None:                         # souhrn za období: jen body v období
         series = [{**s, "points": [(d, v) for d, v in s["points"] if d >= since]}
                   for s in series]
-    hidden = context.get("hidden_metrics") or ()      # skryté v této zprávě (úpravy)
+    hidden = context.get("hidden_metrics") or NOTHING             # vyřazené z téhle zprávy
     series = [s for s in series if s["points"] and s["qualifiers"].get("side") in ("", "B", None)
-              and s["metric"].code not in hidden]
+              and not hidden.covers(s["metric"], s["qualifiers"])]
     if chosen:
         series = [s for s in series if s["metric"].pk in chosen]
     else:                                         # v šabloně: klíčové ukazatele dne / období
@@ -614,6 +649,9 @@ def readiness(report, context, volby) -> dict | None:
     if session is None:
         return None
     light = readiness_module.for_session(session) if volby.get("semafor", True) else None
+    if light is not None and (hidden := context.get("hidden_metrics")):
+        # vyřazený ukazatel se do semaforu počítá dál, jen se nejmenuje
+        light = {**light, "signals_txt": readiness_module.signals_text(light["signals"], hidden)}
     table = None
     if volby.get("dotazniky", True):
         days = (TestSession.objects.filter(subject=session.subject, date__lte=session.date)

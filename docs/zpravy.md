@@ -145,7 +145,7 @@ je. Stejně tak *Co klient absolvoval a co dostává* – hned za hlavičku a je
 s produkty. Měřilo-li se víc produktů, jsou výsledky po kapitolách za produkt.
 
 **Povinné části.** Nálezy a doporučení z pravidel, souvislosti, nároky sportu a zóny má
-každá podoba zprávy; skrýt je jde jen u jedné zprávy a že, kdo a kdy to udělal, zapíše
+každá podoba zprávy; vyřadit je jde jen u jedné zprávy a že, kdo a kdy to udělal, zapíše
 aplikace. V krátké zprávě je zastupují *To hlavní* a *Co s tím* (`BlockType.covers`),
 jejich obsah se tedy neztratí.
 
@@ -159,7 +159,7 @@ jejich obsah se tedy neztratí.
 | **Připravenost a dotazníky** | semafor připravenosti dne (s vysvětlením, že nejde o diagnózu) a odpovědi v dotaznících za celý den za poslední testovací dny | semafor, dotazníky, kolik dnů |
 | **Postavení ve skupině** | interní reference: prostřední polovina skupiny (P25–P75), medián, počet klientů a kde leží klient – **jen souhrn skupiny, nikdy jednotlivci**; skupina menší než minimum pracoviště se nepočítá | – |
 | **Kvalita měření** | počet pokusů, neplatné pokusy a rozptyl pokusů (variační koeficient) u klíčových ukazatelů; ▲ nad obvyklou hranicí | – |
-| **Akční plán** | termín dalšího testování, na co se zaměřit (zhoršení nad MDC, pod pásmem normy, stranový rozdíl, nesplněné cíle), odkaz na kapitolu s doporučeními, plnění minulých doporučení. Doporučení sám nevypisuje – skrytá doporučení tak zůstanou skrytá | termín (bez, 4–12 týdnů), zaměření, minulá doporučení |
+| **Akční plán** | termín dalšího testování, na co se zaměřit (zhoršení nad MDC, pod pásmem normy, stranový rozdíl, nesplněné cíle), odkaz na kapitolu s doporučeními, plnění minulých doporučení. Doporučení sám nevypisuje – vyřazená doporučení tak zůstanou vyřazená | termín (bez, 4–12 týdnů), zaměření, minulá doporučení |
 | **Jak testy probíhají** | věty z Popisů pro klienta u testů dne | – |
 | **Živá verze (QR kód)** | QR kód a adresa zprávy v portálu – jen zpráva pro klienta a trenéra a jen s veřejnou adresou aplikace (`PUBLIC_BASE_URL`) | – |
 | **Vlastní text** (víckrát) | odstavec s vlastním nadpisem | nadpis, text |
@@ -186,15 +186,15 @@ s tím*, *Výsledky za období* (karty) a grafy vývoje; podrobný tyto části:
 | **Vlastní graf** | vývoj v období nebo dva ukazatele proti sobě (sloupce a profil patří ke dni měření) | jako u zprávy z měření |
 | **Vlastní text**, **Doložka** (vždy poslední) | jako u zprávy z měření | |
 
-Model i šablona dostanou fakta jen z částí, které v souhrnu jsou (bez skrytých cílů
+Model i šablona dostanou fakta jen z částí, které v souhrnu jsou (bez vyřazených cílů
 a doporučení, bez částí s ukazateli ani klíčové ukazatele).
 
 ### Co dostane jazykový model
 
 Model píše **jeden krátký text pro všechny čtenáře** (To hlavní): 3 až 6 vět, nikoho
 neoslovuje, neodkazuje na studie a doporučení do něj nepíše – ta má zpráva zvlášť. Fakta
-dostane jen z částí, které ve zprávě jsou: o skrytém nálezu, vývoji, cíli nebo asymetrii
-nic neví a kontrola čísel číslo ze skryté části do textu nepustí. Krátká zpráva má
+dostane jen z částí, které ve zprávě jsou: o vyřazeném nálezu, vývoji, cíli nebo asymetrii
+nic neví a kontrola čísel číslo z vyřazené části do textu nepustí. Krátká zpráva má
 fakta stejná jako podrobná, přepnutím podoby text nezestárne.
 
 Pokyny jsou v `apps/reports/prompts.py`: pevná pravidla (v aplikaci je změnit nejde)
@@ -236,20 +236,21 @@ zprávě**.
 
 | Klik na | Co okénko umí |
 |---|---|
-| **větu, nadpis, doporučení, nález, popis** | přepsat, nezobrazovat, vrátit původní znění |
+| **větu, nadpis, doporučení, nález, popis** | přepsat, vyřadit, vrátit původní znění |
 | **číslo** | opravit pokus (nebo ho označit jako neplatný) s důvodem; opraví se u měření, zpráva, grafy i karta klienta se přepočtou. U dopočítaného čísla řekne, z čeho je, a nabídne opravit to; u souhrnu za období se zeptá, které měření |
-| **nadpis části** | přejmenovat, posunout výš nebo níž, nezobrazovat, vybrat, co v ní ukázat |
-| **graf** | nezobrazovat; texty kolem něj se přepisují jako každá věta |
+| **nadpis části** | přejmenovat, posunout výš nebo níž, vyřadit, vybrat, co v ní ukázat |
+| **graf** | vyřadit; texty kolem něj se přepisují jako každá věta |
+| **záhlaví sloupce** | přejmenovat, vyřadit celý sloupec (ve všech tabulkách téhle části) |
 | **+ přidat sem text nebo graf** | vlastní text, vlastní graf, nebo další část, která má co ukázat |
-| **název výsledku** | přejmenovat, nebo nezobrazovat celý výsledek (tabulky, karty, grafy i podklady pro model; naměřené hodnoty zůstávají) |
+| **název výsledku, testu, řádku** | přejmenovat, nebo vyřadit celý |
 
 Přepsat nejde jméno, sport a věk (opraví se na kartě klienta), závěrečná věta o posouzení
 lékařem, citované zdroje a texty o genech ze schválených karet. Okénko řekne, kde se to mění.
 
 **Pro koho.** Změna textu a části platí pro všechny čtenáře, kteří ji ve zprávě mají; jen pro
-jednoho ji udělá zaškrtnutí *Změnit jen ve zprávě pro…* (společná úprava později nahradí
-i ji). Pořadí částí a vlastní texty a grafy má každý čtenář svoje. Má-li některý čtenář jinak
-napsané *To hlavní*, stránka to u textu napíše a nabídne *Dát jí stejný*.
+jednoho ji udělá zaškrtnutí *Jen ve zprávě pro…* (společná úprava později nahradí i ji). Pořadí
+částí a vlastní texty a grafy má každý čtenář svoje. Má-li některý čtenář jinak napsané *To
+hlavní*, stránka to u textu napíše a nabídne *Dát jí stejný*.
 
 **Kdy úprava platí.** Dokud se nezmění, co říká aplikace: když oprava hodnoty změní číslo
 v nálezu (nebo metodik změní popis v katalogu), zpráva ukáže nové znění a úprava je v seznamu
@@ -262,10 +263,45 @@ jde vrátit), u vydané zprávy ve *Víc o téhle zprávě* a ve strojově čite
 (`upravy`). Ve zprávě je jen poznámka v patičce („Části zprávy upravil diagnostik“). Vydání
 stav úprav zmrazí; vydaná zpráva se nemění.
 
+### Vyřadit ze zprávy
+
+Vyřazuje se **křížkem ×**, který má každá část, výsledek, test, graf, řádek tabulky
+a rozklikávací tabulka (v tabulkách se ukáže pod myší, na tabletu je vidět pořád), a tlačítkem
+*Vyřadit…* v každém okénku. Platí jedno pravidlo: **co člověk vyřadí, zmizí, nic jiného se
+místo toho neukáže a nic dalšího nezmizí.**
+
+| Co | Odkud zmizí |
+|---|---|
+| **výsledek** (ukazatel, nebo jedno jeho měření: strana, režim, rychlost) | z celé zprávy: karty, tabulky, grafy, postava i podklady pro text |
+| **test** | totéž pro všechno, co se ten den měřilo jen v něm |
+| **část** | celá; povinný obsah se nedoplní jinou částí (*Co s tím* nenahradí *Nálezy* a *Doporučení*) |
+| **graf, řádek, sloupec, rozklikávací tabulka, věta** | jen odsud |
+| **klient, ukazatel** v týmové zprávě | z celé zprávy i z počtů v textu |
+
+- **Místo se neuvolní.** Ukazuje-li zpráva nejvýš 12 karet nebo 4 grafy, další v pořadí se
+  místo vyřazeného neobjeví. Test, jehož jediný klíčový výsledek je vyřazený, neukáže ostatní.
+- **Text jde s výsledky.** *To hlavní*, které složila aplikace a nikdo do něj nesáhl, se po
+  vyřazení, vrácení i opravě čísla složí znovu. Text člověka a od AI zůstane a stránka u něj
+  řekne, že je starší. Zmiňuje-li zpráva vyřazený výsledek dál (nález, napsaná věta), hláška
+  nabídne *Ukázat, kde je ještě zmíněný*.
+- **Obecná věta jen když platí.** „Výsledky jsou stabilní“, „klíčové výsledky zůstaly na úrovni
+  minulého měření“, „žádný výsledek nepřekročil hranice“ nebo „nikdo z týmu se nezhoršil“ zpráva
+  napíše, jen když to platí i s tím, co někdo vyřadil. Jinak nezměněné výsledky jen vyjmenuje
+  a část, ve které nic nezbylo, se neukáže. Vyřazený ukazatel z nikoho neudělá „v období
+  neměřeného“ a nezmění barvu semaforu připravenosti, jen se v něm nejmenuje.
+- **Vrátit** jde z hlášky nad zprávou, z řádku *Vyřazeno* na místě (čtenář ho nevidí), krokem
+  zpět i ze seznamu ve *Víc možností*.
+- **Křížek platí pro všechny čtenáře**; hláška nabídne *Vyřadit jen klientovi* (trenérovi,
+  lékaři) a ostatním to vrátí.
+- **Vyřazená doporučení** stránka připomene u otázky *Co má dělat?* a zeptá se před vydáním.
+- **Schopnost v nárocích sportu**, která se měřila a její výsledek někdo vyřadil, ve zprávě
+  není. Nenapíše se u ní „tentokrát bez měření“.
+- Vyřadit nejde, kdo a kdy se měřil, doložka a citované zdroje; poslední klient týmové zprávy.
+
 Pojistky:
 
 - **Hlavička** je vždy první, **doložka** vždy poslední, **citované zdroje** vždy, když
-  zpráva cituje. Skrýt ani posunout je nejde.
+  zpráva cituje. Vyřadit ani posunout je nejde.
 - **Chybné číslo se neopravuje formulací.** Oprava z okénka je táž jako v zadávání: bez
   důvodu se neuloží, neobvyklá hodnota se nepočítá, dokud ji někdo nepotvrdí, a do auditu jde
   *původně → nově*. Hodnota, kterou nikdo nezměnil, si nechá plnou přesnost. Smí to jen účet,
@@ -275,8 +311,8 @@ Pojistky:
 - **Genetika u trenéra a nepřípustné výroky** se hlídají i v přepsaných větách, vlastních
   textech, nadpisech a větách u grafů – taková zpráva se nevydá. Znění souvislosti s genetikou
   s nepřípustným výrokem se ani neuloží.
-- Skrytý nález nevydá ani své doporučení (pokud stejné nevydá jiný nález) a jeho články se
-  necitují. O skrytém model nic nenapíše. Když skryté nálezy dál zmiňuje text, stránka upozorní.
+- Vyřazený nález nevydá ani své doporučení (pokud stejné nevydá jiný nález) a jeho články se
+  necitují. O vyřazeném model nic nenapíše. Když vyřazené nálezy dál zmiňuje text, stránka upozorní.
 - Po opravě hodnoty si koncept nálezy přepočte sám. Vydané zprávy se nemění, opravu do nich
   dostane nová verze.
 
@@ -329,7 +365,7 @@ Aplikace návrh před ukázáním zkontroluje – model nic nerozhoduje sám:
 - jen **bloky a volby z knihovny** s povolenými hodnotami (neznámý blok
   zahodí, číslo mimo rozsah ořízne, neznámou hodnotu nahradí výchozí);
   vlastní texty metodika model nepíše a návrh je ponechá;
-- **povinné části zůstanou** – nálezy a doporučení z pravidel skrýt nesmí
+- **povinné části zůstanou** – nálezy a doporučení z pravidel vyřadit nesmí
   (to smí jen člověk); chybějící povinný blok doplní;
   volitelný blok, který v této zprávě nemá obsah, do návrhu nepustí;
 - ukazatele vlastního grafu **jen ze změřených ukazatelů** klienta;
@@ -372,7 +408,7 @@ u zprávy)“). V kódu se podobě říká šablona (`ReportTemplate`).
 - **Začít z hotové podoby:** krátká pro klienta, krátká pro trenéra, podrobná a pro
   lékaře (nálezy a doporučení napřed, kvalita měření, podrobné tabulky); u souhrnu za
   období stejně, u týmové zprávy úplná a stručná.
-- Podoba pro všechny zprávy **nálezy ani doporučení z pravidel skrýt nesmí** – to jde
+- Podoba pro všechny zprávy **nálezy ani doporučení z pravidel vyřadit nesmí** – to jde
   jen u konkrétní zprávy.
 - **Náhled** ukáže poslední testovací den sportu (u podoby produktu poslední den
   s produktem), u souhrnu za období posledních 12 měsíců do něj.
@@ -508,9 +544,21 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   to, co má vlastní význam (`data-u` = druh, `data-klic`): To hlavní, doporučení, nález, popis,
   naměřené číslo; dál `data-kotva` (čeho se text týká), `data-cislo` + `data-beh` (řádek
   s výsledkem), `data-prvek` (graf) a komentáře `<!--cast id blok-->` kolem částí. Hotová zpráva
-  žádnou z těch značek nemá. Nová šablona bloku nic navíc nepotřebuje; že se v ní dá kliknout
+  žádnou z těch značek nemá (`MARKS`). Nová šablona bloku nic navíc nepotřebuje; že se v ní dá kliknout
   na každý text, hlídají testy (`neklikaci_texty`).
-- **Co úprava udělá**: `apps/reports/edits.py` (přepsat, skrýt, vrátit, části, krok zpět),
+- **Vyřazení**: křížky přidá `markup._Pass._piece` / `_remove` sám – řádkům tabulek, kartám
+  a grafům; šablona značí jen test (`data-test`), jedno měření (`data-varianta` =
+  `removed.variant`), ukazatel v záhlaví týmové tabulky (`data-ukazatel`) a co jde vyřadit
+  z hlavičky (`data-prvek`). Akce `vyradit` (`druh` = `cast`, `ukazatel`, `test`, `klient`,
+  `prvek`, `veta`…) a `vyradit-jen`. Co z výsledků zmizí, rozhoduje `apps/reports/removed.py`
+  (`Removed.covers`), ptají se ho tabulky, karty, grafy, postava i fakta. Že je část vyřazená,
+  a ne chybějící, řekne `blocks.is_decided`. Text složený aplikací obnoví
+  `services.follow_results` a `team.follow_results`.
+- **Obecné věty**: podklady zprávy nesou i nezkrácené seznamy (`context["everything"]`, u týmu
+  `data["vse"]`). Nová věta „nic nevyšlo“ (třída `prazdne`) patří do `blocks.EMPTY_SENTENCES`
+  a v šabloně pod podmínku `b.vyprazdnena`; hlavní zprávy porovnává `block_data.highlights`, text
+  `narrative.holds_for_all` (jazykovému modelu to řekne fakt `jak_psat_o_vysledcich`).
+- **Co úprava udělá**: `apps/reports/edits.py` (přepsat, vyřadit, vrátit, části, krok zpět),
   uložené znění `apps/reports/adjust.py` (`Report.adjustments`, klíč s koncovkou `@trener` =
   jen pro jednoho čtenáře, `for_reader`), oprava čísla `apps/reports/corrections.py`. Kroky zpět
   jsou v `Report.edit_steps` (nejvýš 40, psaní do jednoho pole do 90 s je jeden krok), vydáním
@@ -584,7 +632,7 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   [naroky-sportu.md](naroky-sportu.md).
 - Úpravy zprávy: `apps/reports/adjust.py` – `Report.adjustments`
   (`{druh: {klíč: záznam}}`, druhy `nalez`, `doporuceni`, `text`, `popis`,
-  `ukazatel`; akce `skryt` / `prepsat`), klíč nálezu `finding_key` (pravidlo
+  `ukazatel`, `test`, `klient`…; akce `skryt` / `prepsat`), klíč nálezu `finding_key` (pravidlo
   + ukazatel a upřesnění, přežije přepočet), `apply_findings`,
   `recommendation_items`, `metric_texts` / `apply_text`, `hidden_metrics`,
   `filter_facts`, `findings_and_citations`, `save` / `revert`, `resolve`,
@@ -616,4 +664,4 @@ Uložené hodnoty čtenářů zůstaly `sportovec` / `trener` / `lekar` (`Audien
   `tests/test_zpravy_nove_bloky.py`, `tests/test_zpravy_ziva_verze.py`,
   `tests/test_zpravy_navrh_ai.py`, `tests/test_zpravy_obdobi_bloky.py`,
   `tests/test_zpravy_tymove.py`, `tests/test_zpravy_upravy.py`,
-  `tests/test_souvislosti.py`.
+  `tests/test_zpravy_klikani.py`, `tests/test_zpravy_vyrazeni.py`, `tests/test_souvislosti.py`.

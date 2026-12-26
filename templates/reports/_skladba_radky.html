@@ -15,7 +15,7 @@
           {{ r.typ.label }}
         </label>
         {% if r.typ.is_always %}<span class="badge" title="Tahle část je ve zprávě vždy">vždy</span>
-        {% elif r.locked %}<span class="badge" title="Skrýt ji jde jen u konkrétní zprávy">vždy</span>{% endif %}
+        {% elif r.locked %}<span class="badge" title="Vyřadit ji jde jen u konkrétní zprávy">vždy</span>{% endif %}
         {% if editable and not r.typ.mandatory %}<button class="link text-xs ml-auto" name="akce" value="odebrat:{{ r.id }}">Odebrat</button>{% endif %}
       </div>
       <p class="text-xs text-muted mt-1">{{ r.typ.text }}</p>

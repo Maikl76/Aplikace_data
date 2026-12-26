@@ -272,7 +272,7 @@ def test_stranka_upravy_chce_duvod_zapise_audit_a_jde_vratit(lab):  # noqa: F811
     item = report.adjustments[adjust.NALEZ][key]
     assert item["akce"] == adjust.SKRYT and item["kdo"] and item["kdy"]
     log = AuditLog.objects.filter(object_type="Report", detail__uprava="Nález z pravidla").get()
-    assert log.detail["akce"] == "nezobrazuje se" and log.detail["puvodni"] == NALEZ_TEXT
+    assert log.detail["akce"] == "vyřazeno" and log.detail["puvodni"] == NALEZ_TEXT
     assert log.user == lab["user"]
     assert "Co je ve zprávě upravené (1)" in stav["zmeny"]
     detail = page.client.get(reverse("report_detail", args=[report.pk])).content.decode()

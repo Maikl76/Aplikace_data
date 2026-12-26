@@ -33,6 +33,7 @@ def build(session, findings, citations, *, composition=None, adjustments=None) -
     from . import adjust, blocks, souvislosti
 
     findings = adjust.apply_findings(findings, adjustments)
+    hidden = adjust.hidden_metrics(adjustments, session)     # výsledky vyřazené z téhle zprávy
     # souvislosti mezi metodikami mají vlastní kapitolu i vlastní fakta (bez genotypu)
     regular = [f for f in findings if not souvislosti.is_connection(f)]
 
@@ -74,7 +75,7 @@ def build(session, findings, citations, *, composition=None, adjustments=None) -
         "doporuceni_z_minula": followup.facts(session),
         "vyvoj": _trends(session),
         "asymetrie": _asymmetries(session),
-        "cmj_ods": _ods(session),
+        "cmj_ods": _ods(session, hidden),
         "podminky": _conditions(session),
         "rpe": _rpe(session),
         "citace": [_citation(c, i) for i, c in enumerate(citations, start=1)],
@@ -89,10 +90,11 @@ def build(session, findings, citations, *, composition=None, adjustments=None) -
     # souhrnu zpráv jiných sportů se nemění)
     from . import sport_profile
 
-    if profile := sport_profile.build(session, hidden=adjust.hidden_metrics(adjustments)):
+    if profile := sport_profile.build(session, hidden=hidden):
         # odkud je cílové pásmo, má podrobná zpráva pro lékaře u ukazatele – text bez zdrojů
         facts["profil_sportu"] = sport_profile.facts(profile, sources=False)
-    return adjust.filter_facts(blocks.filter_facts(facts, composition, session), adjustments)
+    return adjust.filter_facts(blocks.filter_facts(facts, composition, session, hidden=hidden),
+                               adjustments, session)
 
 
 def _citation(item: dict, index: int) -> dict:
@@ -461,14 +463,14 @@ def _other_comparison(metric, value, subject, main, where) -> dict | None:
     return out
 
 
-def _ods(session) -> dict | None:
+def _ods(session, hidden=()) -> dict | None:
     """Výsledek – příčina – strategie u CMJ, aby model uměl říct, proč se výška změnila."""
     from .results import protocol_results
 
-    for block in protocol_results(session):
+    for block in protocol_results(session, hidden=hidden):
         if not block["ods"]:
             continue
-        out = {"interpretace": block["ods"]["text"]}
+        out = {"interpretace": text} if (text := block["ods"]["text"]) else {}
         for group in block["ods"]["groups"]:
             items = []
             for row in group["rows"]:

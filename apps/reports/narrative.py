@@ -49,6 +49,10 @@ MAX_LINES = 7                   # vět textu To hlavní – zbytek je ve výsled
 MAX_FINDINGS = 3
 MAX_NAMED = 5                   # ukazatelů v jedné větě
 FIRST = "První měření: hodnoty slouží jako výchozí bod pro příště."
+# ve faktech, když někdo ze zprávy vyřadil výsledek, kvůli kterému by obecná věta neplatila
+NAMES_ONLY = "jak_psat_o_vysledcich"
+NAMES_ONLY_TEXT = ("Výsledky jmenuj. Obecné věty o všech nebo o ostatních výsledcích (že se "
+                   "nezměnily, že jde o první měření) nepiš.")
 
 
 def compose(session, findings, citations, facts: dict | None = None) -> str:
@@ -67,7 +71,7 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
     active = [f for f in regular if not f.suppressed]
     serious = [f for f in active if f.severity in ("high", "medium")]
     lines = [_sentence(f.text) for f in (serious or active)[:MAX_FINDINGS]]
-    lines += changes(facts.get("klicove_metriky") or [])
+    lines += changes(facts.get("klicove_metriky") or [], names_only=NAMES_ONLY in facts)
     lines += _profile(facts.get("profil_sportu"))
     if over := [a for a in facts.get("asymetrie") or [] if a["nad_prahem"]]:
         names = "; ".join(
@@ -75,6 +79,8 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
             f"{_cz(a['rozdil_procent'])} % (vyšší {a['vyssi_hodnota']})" for a in over[:3])
         lines.append(f"Rozdíl mezi stranami nad {over[0]['prah_procent']} %: {names}.")
     lines += [goal_sentence(c) for c in (facts.get("cile") or [])[:2]]
+    if not lines and NAMES_ONLY in facts:                # klíčové výsledky někdo vyřadil
+        return f"Testování proběhlo {facts['datum_mereni']}."
     return "\n".join(lines[:MAX_LINES]) or "Naměřené hodnoty jsou níže."
 
 
@@ -83,11 +89,24 @@ def _sentence(text: str) -> str:
     return text if not text or text[-1] in ".!?" else text + "."
 
 
+def holds_for_all(shown: list[dict], removed: list[dict], verdict: str) -> bool:
+    """
+    Platí obecná věta („klíčové výsledky zůstaly na úrovni…“, „první měření“) i s výsledky,
+    které někdo ze zprávy vyřadil? ``verdict`` = pod kterým klíčem fakta mají posouzení změny.
+    """
+    if not shown:
+        return not removed                               # nic nezbylo, není o čem mluvit
+    if any(m.get(verdict) for m in shown):
+        return all("v pásmu chyby" in (m.get(verdict) or "v pásmu chyby") for m in removed)
+    return not any(m.get(verdict) for m in removed)
+
+
 def changes(metrics: list[dict], *, since: str = "proti minulému měření",
-            level: str = "na úrovni minulého měření") -> list[str]:
+            level: str = "na úrovni minulého měření", names_only: bool = False) -> list[str]:
     """
     Skutečné změny, osobní maxima a zbytek jednou větou. ``since``/``level`` = s čím se
-    srovnává (souhrn za období: od prvního k poslednímu měření).
+    srovnává (souhrn za období: od prvního k poslednímu měření). ``names_only`` = výsledky jen
+    jmenovat, obecná věta o všech by po vyřazení některého neplatila (``holds_for_all``).
     """
     kinds: dict[str, list] = {"zlepšení": [], "zhoršení": [], "posun": [], "jen změna": []}
     same, unknown, new = [], [], []
@@ -117,12 +136,13 @@ def changes(metrics: list[dict], *, since: str = "proti minulému měření",
                      f"{_names(best)}.")
     told = {m["metrika"] for group in (*kinds.values(), best) for m in group}
     changed = bool(told)
-    if same and not unknown:
+    if same and not unknown and not names_only:
         lines.append(f"{'Ostatní klíčové' if changed else 'Klíčové'} výsledky zůstaly {level}.")
     elif same:
         lines.append(f"Bez skutečné změny {since}: {_names(same, told)}.")
     if new:
-        lines.append(FIRST if len(new) == len(metrics) else f"Poprvé měřeno: {_names(new)}.")
+        lines.append(FIRST if len(new) == len(metrics) and not names_only
+                     else f"Poprvé měřeno: {_names(new)}.")
     return lines
 
 

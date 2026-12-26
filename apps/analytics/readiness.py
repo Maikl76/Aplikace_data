@@ -187,9 +187,18 @@ def for_session(session, *, values=None, previous=None, baseline_values=None) ->
         "against": against,
         "against_text": (baseline.describe(session.subject, case="3") if baseline_values
                          else "minulému měření"),
-        "signals_txt": ", ".join(s["label"].lower() if s["kind"] == "dotaznik" else s["label"]
-                                 for s in signals),
+        "signals_txt": signals_text(signals),
     }
+
+
+def signals_text(signals, hidden=()) -> str:
+    """
+    Které signály to jsou. ``hidden`` = kódy ukazatelů, které někdo ze zprávy vyřadil: semafor
+    s nimi dál počítá (barva dne se nemění), jen je nejmenuje.
+    """
+    named = [s["label"].lower() if s["kind"] == "dotaznik" else s["label"] for s in signals
+             if s["kind"] == "dotaznik" or s["metric"].code not in hidden]
+    return ", ".join(named) + (" a další" if named and len(named) < len(signals) else "")
 
 
 def latest_for(subjects) -> dict:

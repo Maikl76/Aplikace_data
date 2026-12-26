@@ -475,7 +475,7 @@ def test_podrobna_podoba_se_ulozi_zaskrtnutim_a_upravene_casti_ji_nezrusi(lab, c
     for who in ("sportovec", "trener"):
         assert "Vývoj v čase" in page.zprava(pro=who)
     # skrytá část podrobnou podobu nezmění; další uložení úpravu nepřepíše
-    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    page.vyrad("cast", page.cast("Vývoj v čase"))
     assert page.uprav("formular", pole="podrobna", podrobna="1")["podrobna"]
     assert "Vývoj v čase</h2>" not in page.zprava(upravy=False)
     assert not page.uprav("formular", pole="podrobna", podrobna="0")["podrobna"]

@@ -5,7 +5,7 @@
   <table class="vysledky tym">
     <thead>
       <tr><th style="width:22%">Klient</th>
-        {% for c in data.sloupce %}<th class="cislo" style="text-align:right">{{ c.nazev }}{% if c.upresneni %}<br><span class="upresneni">{{ c.upresneni }}</span>{% endif %}{% if c.jednotka %} <span class="pokusy">[{{ c.jednotka }}]</span>{% endif %}</th>{% endfor %}
+        {% for c in data.sloupce %}<th class="cislo" style="text-align:right"{% if c.klic %} data-ukazatel="{{ c.klic }}"{% endif %}>{{ c.nazev }}{% if c.upresneni %}<br><span class="upresneni">{{ c.upresneni }}</span>{% endif %}{% if c.jednotka %} <span class="pokusy">[{{ c.jednotka }}]</span>{% endif %}</th>{% endfor %}
       </tr>
     </thead>
     <tbody>

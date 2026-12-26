@@ -1,5 +1,5 @@
 """
-Úpravy přímo ve zprávě (docs/zpravy.md, „Klikněte na cokoliv, co chcete změnit“).
+Úpravy přímo ve zprávě (docs/zpravy.md, „Kliknutím změníte, křížkem vyřadíte“).
 
 Upravit jde každá věta, nadpis, výsledek i část, ve všech podobách zprávy stejně. Proto se
 úpravy neváží na jednotlivé šablony, ale na **vykreslenou zprávu**: tenhle modul v ní najde
@@ -15,8 +15,9 @@ naměřené číslo), si šablona označí sama (``data-u``, ``data-klic``) a up
 Dvě podoby téhož:
 
 - **hotová zpráva** (portál, tisk, PDF, vydání): úpravy se propíšou a značky zmizí;
-- **k úpravám** (náhled na stránce zprávy): texty dostanou značku, na kterou se kliká, skryté
-  se ukážou jako tenký řádek s tlačítkem Vrátit a mezi částmi je místo k přidání.
+- **k úpravám** (náhled na stránce zprávy): texty dostanou značku, na kterou se kliká, u částí,
+  výsledků, testů, grafů a řádků tabulek je křížek, co se vyřadí, se ukáže jako tenký řádek
+  s tlačítkem Vrátit a mezi částmi je místo k přidání.
 """
 
 from __future__ import annotations
@@ -41,8 +42,11 @@ FIXED = {"dolozka": "pevne", "citace": "zdroje", "genetika": "karty", "qr": "pev
 
 CLIENT = "klient"                  # řádek týmové tabulky: údaje jsou u měření klienta
 NOT_RESULT = {"", CLIENT, "zony"}
+# co křížek vyřadí z celé zprávy, ne jen z místa, kde je (apps.reports.adjust)
+RESULT, TEST = "ukazatel", "test"
 
-MARKS = re.compile(r' data-(?:u|klic|beh|kotva|prvek|nazev|cislo|upraveno|bez-uprav|jen|nadpis|otisk)(?:="[^"]*")?')
+MARKS = re.compile(r' data-(?:u|klic|beh|kotva|prvek|nazev|cislo|varianta|test|ukazatel|upraveno'
+                   r'|bez-uprav|jen|nadpis|otisk)(?![\w-])(?:="[^"]*")?')
 COMMENTS = re.compile(r"<!--/?cast[^>]*-->")
 OPENING = re.compile(r"cast (\S+) (\S+)")
 SVG = re.compile(r"<svg\b.*?</svg>", re.S)
@@ -170,6 +174,8 @@ class Place:
     anchor: str = ""
     metric: str = ""
     run: str = ""
+    head: bool = False            # záhlaví tabulky
+    merged: bool = False          # tabulka se sloučenými řádky: jeden z ní vyjmout nejde
 
 
 @dataclass
@@ -181,8 +187,11 @@ class Outcome:
 
 class _Pass:
     def __init__(self, html, *, sentences, elements, titles, editing, multiple, hidden, leftovers,
-                 names, labels):
+                 names, labels, results, removable):
         self.html, self.editing = html, editing
+        self.results, self.removable = results, removable
+        self.names_piece: set[int] = set()          # text je název toho, co křížek vedle vyřadí
+        self.columns: dict[int, str] = {}           # záhlaví sloupce → klíč k vyřazení
         self.sentences, self.elements, self.titles = sentences, elements, titles
         self.multiple, self.hidden, self.leftovers = multiple, hidden, leftovers
         self.names, self.labels = names, labels
@@ -200,10 +209,11 @@ class _Pass:
             self._tidy(tree)
         return Outcome(self._assemble(), self.used, self.texts)
 
-    # úseky se nepřekrývají: větší (celý prvek) má přednost před tím, co je uvnitř
+    # úseky se nepřekrývají: větší (celý prvek) má přednost před tím, co je uvnitř; co se na
+    # stejném místě jen vkládá, přijde před ním
     def _assemble(self) -> str:
         out, position = [], 0
-        for start, end, text in sorted(self.ops, key=lambda op: (op[0], -op[1])):
+        for start, end, text in sorted(self.ops, key=lambda op: (op[0], op[1] > op[0], -op[1])):
             if start < position:
                 continue
             out.append(self.html[position:start])
@@ -246,15 +256,18 @@ class _Pass:
         return outer
 
     def _after(self, place: Place) -> str:
-        """Za částí: skryté části a výsledky, které sem patří, a místo k přidání."""
+        """Za částí: vyřazené části a výsledky, které sem patří, a místo k přidání."""
         last = place.block == "dolozka"               # kam nic nepatřilo, ukáže se na konci
         out = [_hidden(kind, key, name) for kind, key, name, blocks in self.leftovers
                if last or place.block in blocks]
         self.leftovers = [x for x in self.leftovers if not (last or place.block in x[3])]
         if place.part in self.labels and place.part not in self.titled:
-            # část bez nadpisu (QR kód): posunout a skrýt ji jde kliknutím na její název
-            out.insert(0, f'<button type="button" class="u-cast" data-u="cast" data-klic="'
-                          f'{escape(place.part)}">{escape(self.labels[place.part])}</button>')
+            # část bez nadpisu (QR kód): posunout a vyřadit ji jde u jejího názvu
+            name = self.labels[place.part]
+            cross = _cross("cast", place.part, name) if place.part in self.removable else ""
+            out.insert(0, f'<div class="u-cast-radek"><button type="button" class="u-cast" '
+                          f'data-u="cast" data-klic="{escape(place.part)}">{escape(name)}</button>'
+                          f'{cross}</div>')
         out += [_hidden("cast", part, f"část {name}") for part, name, after in self.hidden
                 if after == place.part]
         if not last:
@@ -266,16 +279,16 @@ class _Pass:
         attrs = node.attrs
         if node.tag in SKIP or "data-bez-uprav" in attrs:
             return
-        if "data-prvek" in attrs and place.block:
-            key = f"{self._scope(place)}|{attrs['data-prvek']}"
-            if key in self.elements:
-                self.used.add((ELEMENT, key))
-                name = self.elements[key].get("nazev") or attrs.get("data-nazev", "")
-                self.ops.append((node.start, node.end,
-                                 _hidden(ELEMENT, key, name) if self.editing else ""))
+        if self.editing or self.elements:                # jinde není co vyřadit ani vracet
+            if node.tag == "thead":
+                place = replace(place, head=True)
+            elif node.tag == "table" and place.block:
+                place = replace(place, head=False, merged=any(
+                    "rowspan" in cell.attrs for row in _rows(node) for cell in _cells(row)))
+                if self._table(node, place):
+                    return
+            if (piece := self._piece(node, place)) and self._remove(node, *piece):
                 return
-            if self.editing:
-                self._insert(node.open_end - 1, f' data-klic-prvku="{escape(key)}"')
         if "data-u" in attrs:
             return                                           # upravuje se u zdroje
         if "data-kotva" in attrs:
@@ -298,6 +311,124 @@ class _Pass:
             return
         self._walk(node, place)
 
+    # --- co jde ze zprávy vyřadit celé ---------------------------------------------------------
+
+    def _piece(self, node: Node, place: Place) -> tuple[str, str, str] | None:
+        """
+        Co vyřadí křížek u tohoto prvku: (druh, klíč, název). Výsledek, test a klient zmizí
+        z celé zprávy, řádek jiné tabulky, graf a rozklikávací část jen odsud.
+        """
+        attrs, metric = node.attrs, node.attrs.get("data-cislo", "")
+        if not place.block:
+            return None
+        if "data-prvek" in attrs:
+            return ELEMENT, f"{self._scope(place)}|{attrs['data-prvek']}", attrs.get(
+                "data-nazev", "")
+        row = node.tag == "tr"
+        if place.block in FIXED or not (row or metric or {"data-test", "data-ukazatel"} & set(attrs)):
+            return None
+        if row and (place.head or place.merged or not self._named(node)):
+            return None
+        name = self._name(node)
+        if "data-test" in attrs:
+            return TEST, attrs["data-test"], name.split(" · ")[0]
+        if "data-ukazatel" in attrs:
+            return RESULT, attrs["data-ukazatel"], name
+        if place.block in self.results and metric == CLIENT:
+            return CLIENT, attrs.get("data-kotva", ""), name
+        if place.block in self.results and metric not in NOT_RESULT:
+            which = attrs.get("data-varianta", "")
+            return RESULT, f"{metric}|{which}" if which else metric, name
+        what = attrs.get("data-kotva") or digest(self._without_names(name))
+        return ELEMENT, f"{self._scope(place)}|{'radek' if row else 'karta'}|{what}", name
+
+    def _named(self, node: Node) -> Node | None:
+        """Kde má prvek svůj název: první buňka řádku, nadpis karty, jinak on sám."""
+        if node.tag == "tr":
+            cells = _cells(node)
+            return cells[0] if cells and re.search(r"\w", self._text(cells[0])) else None
+        if "data-cislo" in node.attrs:
+            return next((c for c in node.children if c.tag != "#" and self._text(c)), node)
+        return node
+
+    def _text(self, node: Node) -> str:
+        return " ".join(plain(self.html[node.open_end:node.close]).split())
+
+    def _name(self, node: Node) -> str:
+        return self._text(self._named(node) or node)
+
+    def _remove(self, node: Node, kind: str, key: str, name: str) -> bool:
+        """Vyřazený prvek (jen odsud) nahradí řádek s Vrátit, u ostatních přibude křížek."""
+        if kind == ELEMENT and key in self.elements:
+            self.used.add((ELEMENT, key))
+            gone = _hidden(ELEMENT, key, self.elements[key].get("nazev") or name)
+            if node.tag == "tr":
+                width = sum(_span(c) for c in _cells(node)) or 1
+                gone = f'<tr class="u-skryto-radek"><td colspan="{width}">{gone}</td></tr>'
+            self.ops.append((node.start, node.end, gone if self.editing else ""))
+            return True
+        if not self.editing:
+            return False
+        named = self._named(node) or node
+        self.names_piece.add(id(named))
+        if node.tag == "details":                      # křížek do řádku, na který se kliká
+            named = next((c for c in node.children if c.tag == "summary"), node)
+        corner = node.tag not in ("tr", "th", "details") and kind in (ELEMENT, RESULT)
+        if corner:                                     # karta, graf: křížek do rohu
+            named = node
+            graph = node.tag == "figure" or "graf" in node.css
+            self._insert(node.open_end - 1, " data-kus" + (
+                f' data-klic-prvku="{escape(key)}"' if graph else ""))
+        self._insert(named.open_end, _cross(kind, key, name, corner=corner))
+        return False
+
+    def _table(self, table: Node, place: Place) -> bool:
+        """Vyřazené sloupce; tabulka, ze které někdo vyřadil všechny řádky, nezůstane prázdná."""
+        head = next((row for row in _rows(table) if any(c.tag == "th" for c in _cells(row))
+                     and all(c.tag == "th" for c in _cells(row))), None)
+        body = [row for row in _rows(table) if row is not head]
+        if place.block in FIXED or place.merged:
+            return False
+        if not self.editing and self.elements and body:
+            pieces = [self._piece(row, place) for row in body]
+            if all(p and p[0] == ELEMENT and p[1] in self.elements for p in pieces):
+                self.used |= {(ELEMENT, p[1]) for p in pieces}
+                self.ops.append((table.start, table.end, ""))
+                return True
+        cells = _cells(head) if head else []
+        if any(_span(cell) > 1 for cell in cells):
+            return False
+        for index, cell in enumerate(cells[1:], start=1):
+            text = self._text(cell)
+            if "data-ukazatel" in cell.attrs or not re.search(r"\w", text):
+                continue
+            key = f"{self._scope(place)}|sloupec|{digest(text)}"
+            if key not in self.elements:
+                self.columns[id(cell)] = key
+                continue
+            self.used.add((ELEMENT, key))
+            for row in _rows(table):
+                self._drop_cell(row, index)
+            if self.editing:
+                self._insert(table.end, _hidden(ELEMENT, key, self.elements[key].get("nazev")
+                                                or text))
+        return False
+
+    def _drop_cell(self, row: Node, index: int) -> None:
+        """Vyjme z řádku jeden sloupec; buňka přes víc sloupců se o něj jen zúží."""
+        position = 0
+        for cell in _cells(row):
+            width = _span(cell)
+            if position <= index < position + width:
+                if width == 1:
+                    self.ops.append((cell.start, cell.end, ""))
+                else:
+                    tag = self.html[cell.start:cell.open_end]
+                    self.ops.append((cell.start, cell.open_end, re.sub(
+                        r'colspan="\d+"', f'colspan="{width - 1}"', tag)))
+                return
+            position += width
+
     def _scope(self, place: Place) -> str:
         return place.block + (f"#{place.part}" if place.block in self.multiple else "")
 
@@ -313,6 +444,8 @@ class _Pass:
         if self.editing:
             self._insert(node.open_end - 1, f' data-u="cast" data-klic="{escape(place.part)}"'
                          + (f' data-puvodni="{escape(name)}" data-upraveno' if title else ""))
+            if place.part in self.removable:
+                self._insert(node.open_end, _cross("cast", place.part, title or name, word=True))
         if title:
             self.ops.append((start, node.close, rich(title)))
 
@@ -343,12 +476,12 @@ class _Pass:
             key = f"{key}|{n}" if n else key
         entry = self.sentences.get(key)
         self.texts.append((key, place.part, text, entry))
-        # u názvu výsledku nabídne okénko schovat celý výsledek, ne jen jeho název
-        result = place.metric if place.metric not in NOT_RESULT and (
-            parent.tag in ("td", "h3") or "zz-karta-nazev" in parent.css) else ""
+        # u názvu výsledku, testu nebo řádku nabídne okénko vyřadit to celé, u záhlaví sloupec
+        whole = id(parent) in self.names_piece
+        column = self.columns.get(id(parent), "")
         if entry is None:
             if self.editing:
-                self._wrap(start, end, raw, SENTENCE, key, result=result)
+                self._wrap(start, end, raw, SENTENCE, key, whole=whole, column=column)
             return
         self.used.add((SENTENCE, key))
         if entry["akce"] == "skryt":
@@ -358,14 +491,15 @@ class _Pass:
         new = _dressed(raw, self._with_names(entry["text"]))
         if self.editing:
             self._wrap(start, end, new, SENTENCE, key, original=text, only=entry.get("jen", ""),
-                       result=result)
+                       whole=whole, column=column)
         else:
             self.ops.append((start, end, new))
 
-    def _wrap(self, start, end, inner, kind, key, *, original="", only="", result="") -> None:
+    def _wrap(self, start, end, inner, kind, key, *, original="", only="", whole=False,
+              column="") -> None:
         extra = (f' data-puvodni="{escape(original)}" data-upraveno' if original else "") + (
-            f' data-jen="{escape(only)}"' if only else "") + (
-            f' data-vysledek="{escape(result)}"' if result else "")
+            f' data-jen="{escape(only)}"' if only else "") + (" data-cele" if whole else "") + (
+            f' data-sloupec="{escape(column)}"' if column else "")
         self.ops.append((start, end, f'<span data-u="{kind}" data-klic="{escape(key)}"{extra}>'
                                      f"{inner}</span>"))
 
@@ -377,7 +511,7 @@ class _Pass:
         return codes_to_names(text, self.names)
 
     def _tidy(self, root: Node) -> None:
-        """Po skrytém textu nezůstane prázdný odstavec ani odrážka."""
+        """Po vyřazeném textu nezůstane prázdný odstavec ani odrážka."""
         gone = [(s, e) for s, e, text in self.ops if not text]
         parents = {id(node): node for node in self.removed}
         for node in parents.values():
@@ -407,12 +541,46 @@ class _Pass:
         return "<svg" not in rest and "<table" not in rest and not re.search(r"\w", plain(rest))
 
 
-def _hidden(kind: str, key: str, name: str) -> str:
+def _rows(table: Node) -> list[Node]:
+    """Řádky tabulky (i v záhlaví a těle), bez tabulek uvnitř buněk."""
+    out = []
+    for child in table.children:
+        if child.tag == "tr":
+            out.append(child)
+        elif child.tag in ("thead", "tbody", "tfoot"):
+            out += [row for row in child.children if row.tag == "tr"]
+    return out
+
+
+def _cells(row: Node) -> list[Node]:
+    return [c for c in row.children if c.tag in ("td", "th")]
+
+
+def _span(cell: Node) -> int:
+    text = cell.attrs.get("colspan") or "1"
+    return int(text) if text.isdigit() else 1
+
+
+def _short(name: str, limit: int = 90) -> str:
     name = " ".join((name or "").split())
-    if len(name) > 90:
-        name = name[:88].rstrip() + "…"
+    return name if len(name) <= limit else name[:limit - 2].rstrip() + "…"
+
+
+def _hidden(kind: str, key: str, name: str) -> str:
+    """Řádek místo toho, co někdo vyřadil – jen v náhledu k úpravám."""
     return (f'<span class="u-skryto" data-druh="{kind}" data-klic="{escape(key)}">'
-            f'Nezobrazí se: {escape(name)} <button type="button" data-vratit>Vrátit</button></span>')
+            f'Vyřazeno: {escape(_short(name))} '
+            f'<button type="button" data-vratit>Vrátit</button></span>')
+
+
+def _cross(kind: str, key: str, name: str, *, word: bool = False, corner: bool = False) -> str:
+    """Křížek u části, výsledku, testu, grafu nebo řádku: vyřadí je ze zprávy."""
+    name = _short(name)
+    label = escape(f"Vyřadit ze zprávy: {name}")
+    return (f'<button type="button" class="u-x{" u-x-roh" if corner else ""}" '
+            f'data-vyradit="{kind}" data-klic="{escape(key)}" data-nazev="{escape(name)}" '
+            f'title="{label}" aria-label="{label}">'
+            f'{"<span>vyřadit</span> " if word else ""}×</button>')
 
 
 def names_to_codes(text: str, names: dict) -> str:
@@ -442,20 +610,24 @@ def codes_in_html(html: str, names: dict) -> str:
 # --- hotová zpráva a zpráva k úpravám --------------------------------------------------------------
 
 def finish(html: str, *, sentences=None, elements=None, titles=None, editing: bool = False,
-           multiple=(), hidden=(), leftovers=(), names=None, labels=None) -> Outcome:
+           multiple=(), hidden=(), leftovers=(), names=None, labels=None, results=(),
+           removable=()) -> Outcome:
     """
     Propíše úpravy do vykreslené zprávy. ``sentences`` a ``elements`` = úpravy podle klíče,
     ``titles`` = vlastní nadpisy částí {id: nadpis}, ``multiple`` = části, které ve zprávě smí
-    být víckrát, ``names`` = jména klientů podle kódu (týmová zpráva). K úpravám navíc
-    ``hidden`` = skryté části [(id, název, za kterou částí)], ``leftovers`` = skryté výsledky
-    a nálezy [(druh, klíč, název, části, kam patří)] a ``labels`` = názvy částí {id: název}.
+    být víckrát, ``names`` = jména klientů podle kódu (týmová zpráva), ``results`` = části,
+    kde řádek je výsledek (vyřadí se z celé zprávy). K úpravám navíc ``hidden`` = vyřazené
+    části [(id, název, za kterou částí)], ``leftovers`` = vyřazené výsledky a nálezy
+    [(druh, klíč, název, části, kam patří)], ``labels`` = názvy částí {id: název}
+    a ``removable`` = id částí, které vyřadit jde.
     """
     outcome = Outcome(html)
     if editing or sentences or elements or titles:
         outcome = _Pass(html, sentences=sentences or {}, elements=elements or {},
                         titles=titles or {}, editing=editing, multiple=set(multiple),
                         hidden=list(hidden), leftovers=list(leftovers), names=names or {},
-                        labels=labels or {}).run()
+                        labels=labels or {}, results=set(results),
+                        removable=set(removable)).run()
     if not editing:
         outcome.html = COMMENTS.sub("", MARKS.sub("", outcome.html))
     return outcome

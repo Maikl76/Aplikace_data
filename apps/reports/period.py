@@ -150,10 +150,9 @@ def facts(report, *, all_blocks: bool = False) -> dict:
     subject = report.subject
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
-    hidden = adjust.hidden_metrics(report.edits)     # skryté v této zprávě
-    rows = [r for r in overview(subject, date_from, date_to) if r["metric"].code not in hidden]
-    metrics = []
-    for row in rows:
+    hidden = adjust.hidden_metrics(report.edits)     # vyřazené z téhle zprávy
+    metrics, removed = [], []
+    for row in overview(subject, date_from, date_to):
         metric, d = row["metric"], row["metric"].decimals
         item = {"metrika": metric.name, "upresneni": facts_module._qualifiers(row["qualifiers"]),
                 "jednotka": metric.unit,
@@ -168,7 +167,7 @@ def facts(report, *, all_blocks: bool = False) -> dict:
         if row["best"] is not None:
             item["nejlepsi"] = {"hodnota": round(row["best"], d),
                                 "datum": row["best_day"].strftime("%d. %m. %Y")}
-        metrics.append(item)
+        (removed if row["metric"].code in hidden else metrics).append(item)
     goals = []
     from apps.subjects import goals as goals_module
 
@@ -207,6 +206,8 @@ def facts(report, *, all_blocks: bool = False) -> dict:
         "cile": goals,
         "doporuceni_v_obdobi": recommendations,
     }
+    if not narrative.holds_for_all(metrics, removed, "posouzeni"):
+        data[narrative.NAMES_ONLY] = narrative.NAMES_ONLY_TEXT
     # model (a kontrola čísel) jen z bloků, které v souhrnu jsou
     if all_blocks:
         return data
@@ -225,7 +226,8 @@ def compose(data: dict) -> str:
     metrics = [{**m, "zmena_posouzeni": m.get("posouzeni")}
                for m in data.get("klicove_ukazatele") or [] if "zmena" in m]
     lines += narrative.changes(metrics, since="od prvního k poslednímu měření",
-                               level="na úrovni prvního měření")
+                               level="na úrovni prvního měření",
+                               names_only=narrative.NAMES_ONLY in data)
     lines += [narrative.goal_sentence(c) for c in (data.get("cile") or [])[:2]]
     return "\n".join(lines[:narrative.MAX_LINES])
 
@@ -331,12 +333,16 @@ def context(report) -> dict:
     subject = report.subject
     date_from, date_to = report.period_from, report.period_to
     sessions = sessions_in(subject, date_from, date_to)
-    # ukazatele skryté v této zprávě (úpravy) – ani v přehledu, grafech, matici, cílech
+    # ukazatele vyřazené z téhle zprávy (úpravy) – ani v přehledu, grafech, matici, cílech
     hidden = adjust.hidden_metrics(report.edits)
-    progress = [p for p in goals_module.goals_for(subject, until=date_to, today=date_to)
-                if p.metric.code not in hidden]
-    rows = [r for r in overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
-            if r["metric"].code not in hidden]
+    all_goals = goals_module.goals_for(subject, until=date_to, today=date_to)
+    progress = [p for p in all_goals if p.metric.code not in hidden]
+    all_rows = overview(subject, date_from, date_to, goals=goals_module.by_metric(progress))
+    charts = 0
+    for place, row in enumerate(all_rows):     # místa i s vyřazenými: jiný místo nich nepřibude
+        row["place"], row["chart_place"] = place, charts
+        charts += len(row["points"]) >= 2
+    rows = [r for r in all_rows if r["metric"].code not in hidden]
     season_from = compare.season_line(date_to, subject.sport)
     trends = [{
         "title": r["metric"].name, "label": r["label"], "unit": r["metric"].unit,
@@ -345,6 +351,7 @@ def context(report) -> dict:
                              mdc=r.get("mdc")),
         "caption": svg.trend_caption(r["metric"], r["points"]), "norm": r["norm"],
         "metric": r["metric"], "klic": f"{r['metric'].code}|{r['label']}",
+        "place": r["chart_place"],
     } for r in rows if len(r["points"]) >= 2]
     from .results import norm_sources
 
@@ -369,6 +376,10 @@ def context(report) -> dict:
         "season_phrase": compare.season_phrase(subject.sport), "metric_texts": texts,
         "season_shown": compare.has_season(subject.sport), "norm_sources": sources,
         "hidden_metrics": hidden, "adjusted": bool(adjust.by_hand(report)),
+        # i s vyřazenými: obecnou větu zpráva napíše, jen když platí i s nimi
+        "everything": {"overview": all_rows, "trends": [r for r in all_rows
+                                                        if len(r["points"]) >= 2],
+                       "goals": [p for p in all_goals if p.current is not None]},
     }
     context["hidden_parts"] = blocks.hidden_with_reason(report)
     services.add_advice(report, context)

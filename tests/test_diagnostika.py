@@ -9,6 +9,7 @@ from apps.catalog.models import MetricDef, Protocol
 from apps.core.models import Organization, Role, User
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
 from apps.reports import facts, results, services
+from apps.reports.removed import Removed
 from apps.rules.models import Rule
 from apps.subjects.models import Subject
 from tests.zpravy import podrobna
@@ -83,6 +84,14 @@ def test_ods_vysvetli_zmenu_vysky_zmenou_strategie(lab):
     ods = facts._ods(session)
     assert ods["vysledek"][0]["zmena"] == -4.0
     assert ods["interpretace"] == text
+
+    # výsledek vyřazený ze zprávy shrnutí nejmenuje a netvrdí, že se nic nezměnilo
+    hidden = Removed({"cmj_height"})
+    block = next(b for b in results.protocol_results(session, hidden=hidden) if b["ods"])
+    assert block["ods"]["text"] == ("Skutečně se změnil způsob provedení nebo hnací síla "
+                                    "(hloubka protipohybu).")
+    assert facts._ods(session, hidden)["interpretace"] == block["ods"]["text"]
+    assert "interpretace" not in facts._ods(session, Removed({"cmj_height", "cmj_depth"}))
 
 
 def test_rozptyl_pokusu_se_ohlasi(lab):

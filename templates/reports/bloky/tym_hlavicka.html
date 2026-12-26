@@ -9,5 +9,5 @@
   <tr><th>Trenér</th><td>{{ coach_name }}</td></tr>
   <tr><th>Období</th><td>{{ data.od }} – {{ data.do }}</td></tr>
   <tr><th>Klienti</th><td>{{ data.sportovcu }} sdílí výsledky s trenérem, měření v období má {{ data.mereno }}</td></tr>
-  <tr><th>Testy</th><td>{{ data.testy|join:", "|default:"—" }}</td></tr>
+  <tr data-prvek="testy" data-nazev="Testy"><th>Testy</th><td>{{ data.testy|join:", "|default:"—" }}</td></tr>
 </table>

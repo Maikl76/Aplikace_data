@@ -62,7 +62,7 @@ def _entry(composition, key):
 def test_vypnuti_poradi_a_volby_bloku(lab):  # noqa: F811
     report = _full(lab)
     page = Stranka(_client(lab["user"]), report)
-    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    page.vyrad("cast", page.cast("Vývoj v čase"))
     page.uprav("cast", klic=page.cast("Výsledky testů"), volby="1",
                **{"v-jen_klicove-je": "1", "v-jen_klicove": "1"})
     postava = page.cast("Postava a stranové rozdíly")
@@ -104,7 +104,7 @@ def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
     report = _full(lab)
     client = _client(lab["user"])
     page = Stranka(client, report)
-    stav = page.uprav("cast-skryt", klic=page.cast("Nálezy"))
+    stav = page.vyrad("cast", page.cast("Nálezy"))
     html = services.render_html(report)
     assert not any("Nálezy" in h for h in _headings(html)) and 'class="nalez' not in html
     assert "5. Doporučení" in html
@@ -114,7 +114,7 @@ def test_nalezy_skryt_jen_s_duvodem(lab):  # noqa: F811
     assert log.detail["zobrazena"] is False and log.user == lab["user"]
     released = services.release(report, user=lab["user"])
     detail = client.get(reverse("report_detail", args=[report.pk])).content.decode()
-    assert "<li>Skrytá část Nálezy</li>" in detail
+    assert "<li>Vyřazená část Nálezy</li>" in detail
     data = json.loads(released.data_json.read())
     hidden = [b for b in data["skladba"] if not b["zapnuto"]]
     assert hidden == [{"blok": "nalezy", "zapnuto": False, "volby": {},
@@ -125,7 +125,7 @@ def test_prazdne_nalezy_jde_vypnout_bez_duvodu(lab):  # noqa: F811
     report = _full(lab, finding=False)
     page = Stranka(_client(lab["user"]), report)
     assert "Žádný výsledek nepřekročil" in services.render_html(report)
-    page.uprav("cast-skryt", klic=page.cast("Nálezy"))
+    page.vyrad("cast", page.cast("Nálezy"))
     assert not _entry(report.composition, "nalezy")["zap"]
     assert "Žádný výsledek nepřekročil" not in services.render_html(report)
 
@@ -139,12 +139,12 @@ def test_pridat_a_odebrat_blok(lab):  # noqa: F811
     page.uprav("pridat", blok="kvalita", za=page.cast("Souhrn"))
     assert [n for _, n in page.casti()][:3] == ["Souhrn", "Kvalita měření", "Výsledky testů"]
     # skrytá část se přidáním jen ukáže a přesune sem
-    page.uprav("cast-skryt", klic=page.cast("Vývoj v čase"))
+    page.vyrad("cast", page.cast("Vývoj v čase"))
     page.uprav("pridat", blok="vyvoj", za=page.cast("Souhrn"))
     assert [n for _, n in page.casti()][:2] == ["Souhrn", "Vývoj v čase"]
     assert [e["blok"] for e in report.composition].count("vyvoj") == 1
     # povinná část ze skladby nezmizí, jen se nezobrazí
-    page.uprav("cast-skryt", klic=page.cast("Nálezy"))
+    page.vyrad("cast", page.cast("Nálezy"))
     assert "nalezy" in [e["blok"] for e in report.composition]
     # Vrátit původní části: podoba, jakou má mít zpráva pro klienta
     page.uprav("casti-puvodni")
@@ -175,7 +175,7 @@ def test_vydana_zprava_skladbu_nemeni_nova_verze_ji_prevezme(lab):  # noqa: F811
     report = _full(lab)
     page = Stranka(_client(lab["user"]), report)
     vyvoj = page.cast("Vývoj v čase")
-    page.uprav("cast-skryt", klic=vyvoj)
+    page.vyrad("cast", vyvoj)
     services.release(report, user=lab["user"])
     before = report.composition
     assert "Zpráva už je vydaná" in page.odmitne("vratit", druh="cast", klic=vyvoj)
@@ -195,7 +195,7 @@ def test_vyzkumnik_skladbu_neupravi(lab):  # noqa: F811
     researcher = User.objects.create(username="vyzkumnik", organization=lab["org"],
                                      role=Role.RESEARCHER)
     response = _client(researcher).post(reverse("report_edit", args=[report.pk]),
-                                        {"akce": "cast-skryt", "klic": "b4"})
+                                        {"akce": "vyradit", "druh": "cast", "klic": "b4"})
     assert response.status_code == 403
 
 
@@ -234,7 +234,7 @@ def test_casti_zpravy_pro_kazdeho_ctenare_zvlast(lab):  # noqa: F811
     report = _draft(lab)
     page = Stranka(_client(lab["user"]), report, "trener")
     before = list(report.composition)
-    page.uprav("cast-skryt", klic=page.cast("Hodnoty v tabulce"), jen="1")
+    page.vyrad("cast", page.cast("Hodnoty v tabulce"), jen=True)
     assert report.composition == before
     assert set(report.reader_compositions) == {"trener"}
     assert report.reader_compositions["trener"]["podle"].endswith("(upraveno u zprávy)")
@@ -249,7 +249,7 @@ def test_na_casti_zpravy_vede_jeden_odkaz_a_vyzkumnik_jen_cte(lab):  # noqa: F81
     url = reverse("report_detail", args=[report.pk])
     client = _client(lab["user"])
     page = client.get(url).content.decode()
-    assert "Klikněte na cokoliv, co chcete změnit." in page and "Zpět o krok" in page
+    assert "Kliknutím změníte, křížkem × vyřadíte." in page and "Zpět o krok" in page
     assert "Upravit části zprávy" not in page
     # záložky na dřívější stránky úprav vedou na zprávu
     for old in ("skladba/", "upravit-cast/?druh=nalez&klic=x"):
@@ -261,5 +261,5 @@ def test_na_casti_zpravy_vede_jeden_odkaz_a_vyzkumnik_jen_cte(lab):  # noqa: F81
     page = client.get(url).content.decode()
     form = page.split('id="zprava"')[1].split("</form>")[0]
     assert "data-jen-cteni" in form and "<button" not in form and "Zprávu tu jen čtete." in form
-    assert "Klikněte na cokoliv" not in page and "data-uprava" not in page
+    assert "Kliknutím změníte" not in page and "data-uprava" not in page
     assert client.post(url, {"formular": "1", "summary": "x"}).status_code == 403

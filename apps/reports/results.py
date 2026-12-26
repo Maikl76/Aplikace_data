@@ -22,6 +22,8 @@ from apps.catalog.models import Direction
 from apps.catalog.thresholds import UNSET, mdc_on, resolve, swc_value
 from apps.measurements.models import Measurement, canonical_side
 
+from .removed import REAL, Removed, variant
+
 ASYMMETRY_THRESHOLD_PCT = 10.0
 
 
@@ -102,23 +104,29 @@ ODS_ORDER = [("vysledek", "Výsledek", "co klient dokázal"),
              ("strategie", "Strategie", "jak skok provedl")]
 
 
-def ods_summary(rows) -> dict | None:
+def ods_summary(rows, removed=()) -> dict | None:
     """
     Výsledek – příčina – strategie (ODS). Jen souhrnné hodnoty (ne strany)
-    a jen když protokol nějaké metriky s rolí má (typicky CMJ).
+    a jen když protokol nějaké metriky s rolí má (typicky CMJ). ``removed`` = výsledky,
+    které někdo ze zprávy vyřadil: nejmenují se, jen kvůli nim text netvrdí víc, než platí.
     """
-    groups = {role: [] for role, _, _ in ODS_ORDER}
-    for row in rows:
-        role = row["metric"].ods_role
-        if role in groups and row["qualifiers"]["side"] in ("B", ""):
-            groups[role].append(row)
+    groups = _ods_groups(rows)
     if not any(groups.values()):
         return None
     return {
         "groups": [{"role": role, "title": title, "hint": hint, "rows": groups[role]}
                    for role, title, hint in ODS_ORDER if groups[role]],
-        "text": ods_interpretation(groups),
+        "text": ods_interpretation(groups, _ods_groups(removed)),
     }
+
+
+def _ods_groups(rows) -> dict[str, list]:
+    groups = {role: [] for role, _, _ in ODS_ORDER}
+    for row in rows:
+        role = row["metric"].ods_role
+        if role in groups and row["qualifiers"]["side"] in ("B", ""):
+            groups[role].append(row)
+    return groups
 
 
 def _names(rows) -> str:
@@ -127,20 +135,23 @@ def _names(rows) -> str:
     return ", ".join(maly_zacatek(r["metric"].name.replace(" (CMJ)", "")) for r in rows)
 
 
-def ods_interpretation(groups: dict) -> str:
+def ods_interpretation(groups: dict, removed: dict | None = None) -> str:
     """
     Proč se výsledek změnil – jen z toho, co se skutečně (nad MDC) změnilo.
-    U metrik bez MDC se nic netvrdí, jen se řekne, že to posoudit nejde.
+    U metrik bez MDC se nic netvrdí, jen se řekne, že to posoudit nejde. „Nezměnilo se“ stojí
+    v textu, jen když to platí i pro vyřazené (``removed``); jinak o tom text mlčí.
     """
-    real = ("better", "worse", "shift")
-    outcome = [r for r in groups["vysledek"] if r["verdict_kind"] in real]
-    drivers = [r for r in groups["pricina"] if r["verdict_kind"] in real]
-    strategy = [r for r in groups["strategie"] if r["verdict_kind"] in real]
+    gone = {role: {r["verdict_kind"] for r in (removed or {}).get(role, [])} - {""}
+            for role in groups}
+    outcome = [r for r in groups["vysledek"] if r["verdict_kind"] in REAL]
+    drivers = [r for r in groups["pricina"] if r["verdict_kind"] in REAL]
+    strategy = [r for r in groups["strategie"] if r["verdict_kind"] in REAL]
     unknown = [r for r in groups["pricina"] + groups["strategie"]
                if r["verdict_kind"] == "unknown"]
     has_previous = any(r["verdict"] for rows in groups.values() for r in rows)
     if not has_previous:
-        return "První měření – vysvětlení změn bude možné po dalším testování."
+        return ("" if any(gone.values())
+                else "První měření – vysvětlení změn bude možné po dalším testování.")
 
     unjudged = [r for r in groups["vysledek"] if r["verdict_kind"] in ("unknown", "plain")]
     if not outcome and unjudged:
@@ -156,6 +167,9 @@ def ods_interpretation(groups: dict) -> str:
             text += (" Skutečně se změnil způsob provedení nebo hnací síla ("
                      + _names(drivers + strategy) + ").")
         return text
+    if not outcome and gone["vysledek"] - {"noise"}:
+        return (f"Skutečně se změnil způsob provedení nebo hnací síla "
+                f"({_names(drivers + strategy)})." if drivers or strategy else "")
     if not outcome:
         text = "Výsledek skoku se proti minulému měření prokazatelně nezměnil."
         if drivers or strategy:
@@ -168,7 +182,8 @@ def ods_interpretation(groups: dict) -> str:
         text += f" Souvisí se změnou hnacích ukazatelů: {_names(drivers)}."
     if strategy:
         text += f" Změnila se i strategie skoku: {_names(strategy)}."
-    if not drivers and not strategy and (groups["pricina"] or groups["strategie"]):
+    if (not drivers and not strategy and (groups["pricina"] or groups["strategie"])
+            and not (gone["pricina"] | gone["strategie"]) & REAL):
         text += (" U hnacích a strategických ukazatelů se prokazatelná změna nenašla"
                  + (" (část z nich nemá stanovenou MDC)." if unknown else "."))
     return text
@@ -185,11 +200,16 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
     Když se protokol ten den měřil víckrát (před a po zátěži), hlavní
     tabulka je z prvního měření a opakovaná jsou pod ní v kompaktní
     tabulce vedle sebe – aby šlo porovnat „před“ a „po“ na jeden pohled.
-    ``hidden`` = kódy ukazatelů, které se v této zprávě nezobrazují (úpravy
-    zprávy); test, ze kterého zbydou jen skryté ukazatele, ve zprávě není.
+
+    ``hidden`` = ukazatele, jednotlivá měření a testy, které někdo z téhle zprávy vyřadil
+    (apps.reports.removed). V tabulkách (``rows``) nejsou, jsou zvlášť v ``removed_rows``.
+    Řádky do krátké zprávy (``short``) o nich vědí (``removed``), aby se místo vyřazeného
+    klíčového výsledku neukázaly jiné. Test, ze kterého nic nezbylo, je ``removed`` a zpráva
+    ho neukáže.
     """
     subject = session.subject
     norms = norms if norms is not None else NormIndex()
+    hidden = hidden if isinstance(hidden, Removed) else Removed(hidden)
     blocks = []
 
     runs = list(session.protocol_runs.select_related("protocol")
@@ -214,14 +234,12 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
         invalid = [t for t in trials if not t.is_valid]
         buckets, metrics = _run_values(run)
 
-        rows = []
+        rows, removed = [], []
         for key, values in buckets.items():
             metric = metrics[key]
-            if metric.code in hidden:
-                continue
-            d = metric.decimals
             _, side, mode, speed, segment = key
             qualifiers = {"side": side, "mode": mode, "speed": speed, "segment": segment}
+            d = metric.decimals
             value = metric.day_value(values)
             cv = trial_cv(values)
             where = {"side": side, "mode": mode, "speed": speed, "protocol": run.protocol,
@@ -239,6 +257,7 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
                 "metric": metric,
                 "qualifiers": qualifiers,
                 "label": qualifier_label(qualifiers),
+                "variant": variant(qualifiers),
                 "is_primary": metric.pk in primary,
                 "value": value,
                 "value_txt": cz(value, d),
@@ -261,12 +280,23 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
                 row["verdict"], row["verdict_kind"] = change_verdict(metric, delta, mdc, swc)
 
             compare(row, subject, session.date, norms, protocol=run.protocol)
-            rows.append(row)
+            if hidden.covers(metric, qualifiers) or run.protocol.code in hidden.tests:
+                removed.append({**row, "removed": True})
+            else:
+                rows.append(row)
 
-        if not rows and hidden and buckets:
-            continue  # všechny ukazatele testu jsou v této zprávě skryté
-        rows.sort(key=lambda r: (order.get(r["metric"].pk, 999), r["metric"].name,
-                                 _combo_order(r)))
+        def position(row, order=order):
+            return order.get(row["metric"].pk, 999), row["metric"].name, _combo_order(row)
+
+        rows.sort(key=position)
+        everything = sorted(rows + removed, key=position)
+        # do krátké zprávy klíčové ukazatele; test, který žádný nemá, celý
+        short = [r for r in everything if r["is_primary"]] or everything
+        if removed and not rows:
+            blocks.append({"protocol": run.protocol, "run": run, "rows": [], "short": short,
+                           "removed_rows": removed, "unstable": [], "ods": None,
+                           "removed": True})
+            continue
         # Název metriky jen u prvního řádku skupiny – izokinetika má jednu
         # metriku v osmi kombinacích a opakovaný název by tabulku zahltil.
         for i, row in enumerate(rows):
@@ -279,17 +309,25 @@ def protocol_results(session, *, norms=None, hidden=()) -> list[dict]:
             "rpe_txt": (f"RPE {rpe.value:g}/{rpe.question.scale_max}"
                         + (f" ({rpe.question.label(rpe.value)})"
                            if rpe.question.label(rpe.value) else "")) if rpe else "",
-            "ods": ods_summary(rows),
+            "ods": ods_summary(rows, removed),
             "unstable": [r for r in rows if r["cv_warn"]],
             "time": _time(run),
             "conditions": _conditions_text(run.conditions),
             "rows": rows,
+            "short": short,
+            "removed_rows": removed,
+            "removed": False,
             "trials": len(trials),
             "invalid": invalid,
             "note": run.note,
             "repeats": _repeat_table(run, rows, repeats) if repeats else None,
         })
     return blocks
+
+
+def removed_rows(blocks) -> list[dict]:
+    """Výsledky, které se ten den naměřily, ale někdo je ze zprávy vyřadil."""
+    return [row for block in blocks for row in block["removed_rows"]]
 
 
 # --- srovnání: je to hodně, nebo málo ----------------------------------------------------------
@@ -510,6 +548,7 @@ def long_term(session, *, norms=None, limit: int = 12) -> list[dict]:
             continue
         out.append({
             "metric": metric, "label": qualifier_label(s["qualifiers"]),
+            "qualifiers": s["qualifiers"],
             "unit": "" if metric.unit in ("", "-") else metric.unit,
             "value_txt": cz(s["points"][-1][1], metric.decimals), "compare": cmp,
         })

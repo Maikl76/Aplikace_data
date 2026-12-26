@@ -5,7 +5,7 @@
     {% if c.kapitola %}<h3 class="zz-kapitola-produktu" data-kapitola-produktu>{{ c.kapitola }}</h3>{% endif %}
     <div class="zz-karty">
       {% for k in c.items %}
-        <div class="zz-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}">
+        <div class="zz-karta" data-kotva="{{ k.anchor }}" data-cislo="{{ k.code }}" data-varianta="{{ k.variant }}">
           <div class="zz-karta-nazev">{{ k.name }}</div>
           <div class="zz-cisla" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{% for v in k.values %}<div class="zz-hodnota">{% if v.side %}<em>{{ v.side }}</em> {% endif %}{{ v.text }}{% if k.unit %} <span>{{ k.unit }}</span>{% endif %}</div>{% endfor %}{% if k.spark %}<div class="zz-krivka" title="vývoj za poslední měření">{{ k.spark }}</div>{% endif %}</div>
           {% if k.sides %}<div class="zz-pokus" data-u="cislo" data-klic="{{ k.code }}" data-beh="{{ k.run|default:"" }}">{{ k.sides }}</div>{% endif %}
@@ -16,10 +16,10 @@
       {% endfor %}
     </div>
   {% endfor %}
-  {% if period %}{% if b.data.matrix and matrix.dates|length > 1 %}<details class="zz-detail zz-tabulka" data-vsechny-hodnoty><summary>Hodnoty po měřeních</summary>
+  {% if period %}{% if b.data.matrix and matrix.dates|length > 1 %}<details class="zz-detail zz-tabulka" data-vsechny-hodnoty data-prvek="tabulka" data-nazev="Hodnoty po měřeních"><summary>Hodnoty po měřeních</summary>
     {% include "reports/bloky/_hodnoty_po_merenich.html" %}
   </details>{% endif %}
-  {% else %}<details class="zz-detail zz-tabulka" data-vsechny-hodnoty><summary>Všechny naměřené hodnoty</summary>
+  {% else %}<details class="zz-detail zz-tabulka" data-vsechny-hodnoty data-prvek="tabulka" data-nazev="Všechny naměřené hodnoty"><summary>Všechny naměřené hodnoty</summary>
     {% include "reports/bloky/_vsechny_hodnoty.html" %}
   </details>{% endif %}
 </section>

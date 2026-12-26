@@ -326,8 +326,6 @@ def rebuild_summary(report, *, step: bool = True) -> None:
     serveru, kde model neběží). Dosavadní text zůstane v historii zprávy; čísla
     projdou stejnou kontrolou jako vždy.
     """
-    from . import facts as facts_module
-
     if not report.is_editable:
         raise ReportError("Vydanou zprávu nelze upravit – vytvořte novou verzi.")
     if report.is_writing:
@@ -335,6 +333,18 @@ def rebuild_summary(report, *, step: bool = True) -> None:
     if report.is_genetic or (report.session is None and not report.is_period):
         raise ReportError("Šablonou jde souhrn sestavit znovu u zprávy z testovacího dne "
                           "a u souhrnu za období.")
+    fields = _from_results(report)
+    ModelTrial.objects.create(
+        report=report, audience=report.audience,
+        model=report.llm_model + (" – upraveno diagnostikem" if report.summary_edited else ""),
+        text=report.summary)
+    _replace_text(report, fields, step=step)
+
+
+def _from_results(report) -> dict:
+    """Text zprávy složený aplikací z dnešních výsledků a částí – pole k uložení."""
+    from . import facts as facts_module
+
     if report.is_period:
         from . import period
 
@@ -349,15 +359,33 @@ def rebuild_summary(report, *, step: bool = True) -> None:
     if problems := narrative.verify_numbers(text, findings, facts):
         raise ReportError(f"Sestavený text obsahuje čísla bez opory v datech: "
                           f"{', '.join(problems)}.")
-    ModelTrial.objects.create(
-        report=report, audience=report.audience,
-        model=report.llm_model + (" – upraveno diagnostikem" if report.summary_edited else ""),
-        text=report.summary)
-    _replace_text(report, dict(
-        summary=text, summary_generated=text, summary_edited=False, llm_model="šablona",
+    return dict(
+        summary=text, summary_generated=text, summary_edited=False, llm_model=TEMPLATE,
         generation_note="Text sestaven znovu z dnešních výsledků a částí zprávy.",
         summary_skladba=blocks.facts_signature(report.composition, blocks.report_kind(report)),
-        summary_facts=adjust.facts_fingerprint(facts)), step=step)
+        summary_facts=adjust.facts_fingerprint(facts))
+
+
+TEMPLATE = "šablona"               # text složila aplikace z výsledků, ne jazykový model
+
+
+def follow_results(report) -> bool:
+    """
+    Text, který složila aplikace a nikdo do něj nesáhl, jde s výsledky: když někdo ze zprávy
+    vyřadí výsledek (nebo ho vrátí či opraví), text se složí znovu a o vyřazeném už nemluví.
+    Text člověka a od AI zůstane, stránka u něj jen řekne, že je starší než výsledky.
+    Vrací, zda se text změnil.
+    """
+    untouched = not report.summary_edited and report.summary == report.summary_generated
+    if not untouched or report.llm_model != TEMPLATE or not summary_state(report):
+        return False
+    before = report.summary
+    try:
+        _replace_text(report, _from_results(report), step=False)
+    except ReportError as exc:                  # text zůstane i s upozorněním, že je starší
+        logger.warning("Text zprávy %s zůstal starší: %s", report.report_number, exc)
+        return False
+    return report.summary != before
 
 
 SUMMARY_COMPOSITION, SUMMARY_DATA = "skladba", "data"
@@ -507,6 +535,9 @@ def report_context(report) -> dict:
 
         return period.context(report)
     session = report.session
+    # nezkrácené seznamy, i s tím, co někdo vyřadil: obecnou větu („výsledky jsou stabilní“,
+    # „žádný výsledek nepřekročil hranice“) zpráva napíše, jen když platí i s nimi
+    everything = {}
     if report.snapshot:
         (findings, suppressed, recommendations, citations, warnings,
          connections) = _from_snapshot(report.snapshot)
@@ -522,7 +553,14 @@ def report_context(report) -> dict:
             finding.rule_code = finding.rule.code
         # souvislost s genetikou jen čtenáři, který smí genetiku (klient, lékař)
         findings = souvislosti.visible(findings, report.subject, report.audience)
-        # úpravy zprávy: skryté nálezy pryč, přeformulované s novým zněním
+        regular, links = souvislosti.split(findings)
+        everything = {
+            "findings": [f for f in regular if not f.suppressed],
+            "suppressed": [f for f in regular if f.suppressed],
+            "connections": [{"zavaznost": f.severity, "potlaceno": f.suppressed, "text": f.text}
+                            for f in links],
+            "recommendations": adjust.recommendation_items(findings)}
+        # úpravy zprávy: vyřazené nálezy pryč, přeformulované s novým zněním
         findings = adjust.apply_findings(findings, report.edits)
         citations = []
         # zdroje [n] a jejich seznam má jen zpráva pro lékaře; klientovi a trenérovi se
@@ -574,6 +612,7 @@ def report_context(report) -> dict:
         "trends": [],
         "asymmetries": [],
         "asymmetry_threshold": results.ASYMMETRY_THRESHOLD_PCT,
+        "everything": everything,
     }
     context["hidden_parts"] = blocks.hidden_with_reason(report)
     # produkty dne: co klient absolvoval a co dostává (vydaná zpráva ze snímku)
@@ -597,12 +636,17 @@ def report_context(report) -> dict:
 
     context["previous_recommendations"] = followup.state(session)
     norms = NormIndex(own_data=session.organization)    # jednou pro celou zprávu
-    # ukazatele skryté v této zprávě (úpravy) – data zůstávají, jen se neukazují
-    hidden = adjust.hidden_metrics(report.edits)
+    # ukazatele a testy vyřazené z téhle zprávy (úpravy) – data zůstávají, jen se neukazují
+    hidden = adjust.hidden_metrics(report.edits, session)
     context["hidden_metrics"] = hidden
+    context["zony"] = [z for z in context["zony"] if z.get("kod") not in hidden.tests]
     context["adjusted"] = bool(adjust.by_hand(report))     # „části zprávy upravil diagnostik“
-    context["results"] = _product_chapters(
+    # i s vyřazenými – karty klíčových výsledků podle nich počítají místa (block_data.key_results)
+    context["results_all"] = _product_chapters(
         results.protocol_results(session, norms=norms, hidden=hidden), context["produkty"])
+    context["results"] = [b for b in context["results_all"] if not b["removed"]]
+    everything["results"] = [{**b, "rows": [*b["rows"], *b["removed_rows"]]}
+                             for b in context["results_all"]]
     context["conditions"] = results.session_conditions(session)
     context["metric_texts"] = _metric_texts(report, context["results"])
     # klíčové výsledky ve větách: co číslo znamená, je to hodně nebo málo, je změna skutečná
@@ -610,16 +654,17 @@ def report_context(report) -> dict:
 
     sentences.attach(context["results"], context["metric_texts"])
     # dlouhodobě: od začátku sezóny, osobní maximum, za 12 měsíců; cíle k datu měření
-    context["long_term"] = [r for r in results.long_term(session, norms=norms)
-                            if r["metric"].code not in hidden]
+    everything["long_term"] = results.long_term(session, norms=norms)
+    context["long_term"] = [r for r in everything["long_term"]
+                            if not hidden.covers(r["metric"], r["qualifiers"])]
     context["season_phrase"] = compare.season_phrase(session.subject.sport)
     context["season_shown"] = compare.has_season(session.subject.sport)
     # výchozí měření (začátek studie, před soustředěním) – sloupec v Vývoji v čase
     context["baseline_text"] = baseline.describe(session.subject, case="3")
     context["baseline_shown"] = any(r["compare"]["baseline"] for r in context["long_term"])
     goal_progress = goals_module.goals_for(session.subject, until=session.date, today=session.date)
-    context["goals"] = [p for p in goal_progress
-                        if p.current is not None and p.metric.code not in hidden]
+    everything["goals"] = [p for p in goal_progress if p.current is not None]
+    context["goals"] = [p for p in everything["goals"] if p.metric.code not in hidden]
     goals_by = goals_module.by_metric(goal_progress)
     season_from = compare.season_line(session.date, session.subject.sport)
 
@@ -629,6 +674,7 @@ def report_context(report) -> dict:
                 and s["qualifiers"]["side"] in ("B", "") else None)
 
     series = results.trend_series(session, norms=norms, limit=50)
+    everything["trends"] = series[:results.MAX_TRENDS]
     # body vývoje do karet klíčových výsledků (minigraf)
     context["trend_points"] = {
         (s["metric"].pk, *(s["qualifiers"][k] for k in ("side", "mode", "speed", "segment"))):
@@ -643,11 +689,11 @@ def report_context(report) -> dict:
                                  baseline=baseline_point(session.subject, s["points"]),
                                  mdc=s.get("mdc")),
             "caption": svg.trend_caption(s["metric"], s["points"]),
-            "norm": s["norm"], "metric": s["metric"],
+            "norm": s["norm"], "metric": s["metric"], "place": place,
             "klic": f"{s['metric'].code}|{results.qualifier_label(s['qualifiers'])}",
         }
-        for s in series[:results.MAX_TRENDS]
-        if s["metric"].code not in hidden
+        for place, s in enumerate(everything["trends"])
+        if not hidden.covers(s["metric"], s["qualifiers"])
     ]
     # normy použité v tabulkách a grafech – zdroje a pro koho platí pod tabulkou
     context["norm_sources"] = results.norm_sources(context["results"], context["trends"])
@@ -657,7 +703,9 @@ def report_context(report) -> dict:
     context["postava"] = body_svg.figure(session.subject, session_date=session.date,
                                          layers=("zmeny", "vychozi", "strany", "slozeni"),
                                          embed=True, exclude=hidden)
-    asymmetries = [r for r in results.asymmetries(session) if r["metric"].code not in hidden]
+    everything["asymmetries"] = results.asymmetries(session)
+    asymmetries = [r for r in everything["asymmetries"]
+                   if not hidden.covers_sides(r["metric"], r["qualifiers"])]
     context["asymmetries"] = asymmetries
     if asymmetries:
         context["asymmetry_svg"] = svg.asymmetry_svg(
@@ -670,7 +718,8 @@ def report_context(report) -> dict:
         context["sport_profile"] = report.snapshot.get("profil_sportu")
     else:
         context["sport_profile"] = sport_profile.for_report(report, sport_profile.build(
-            session, [r for block in context["results"] for r in block["rows"]], asymmetries))
+            session, [r for block in context["results"] for r in block["rows"]], asymmetries,
+            removed=results.removed_rows(context["results_all"])))
     add_advice(report, context)
     # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – až nad hotovými daty
     context["blocks"] = blocks.instances(report, context)

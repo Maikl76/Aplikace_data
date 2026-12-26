@@ -535,7 +535,7 @@ def test_zprava_pripravena_diky_souboru_po_vraceni_zmizi(lab):
     # stejně tak, když v ní někdo jen skryl část
     Report.objects.update(custom_note="")
     stranka = Stranka(lab["client"], report)
-    stranka.uprav("cast-skryt", klic=stranka.cast("Co jsme naměřili"))
+    stranka.vyrad("cast", stranka.cast("Co jsme naměřili"))
     page = lab["client"].post(reverse("import_undo", args=[batch.pk])).content.decode()
     assert f"Rozepsaná zpráva {report.report_number} se smaže" in page
     stranka.uprav("zpet")

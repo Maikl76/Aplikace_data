@@ -65,11 +65,10 @@ class Stranka:
         """Na co se ve zprávě klikne, aby se upravil text obsahující ``text``."""
         html = self.zprava(**kde)
         nalezene = [n for n in prvky(html) if "data-u" in n.attrs
-                    and text in markup.plain(html[n.open_end:n.close])
-                    and druh in ("", n.attrs["data-u"])]
+                    and text in text_prvku(html, n) and druh in ("", n.attrs["data-u"])]
         assert nalezene, f"„{text}“ ve zprávě na kliknutí není"
         node = min(nalezene, key=lambda n: n.close - n.open_end)
-        ted = markup.plain(html[node.open_end:node.close])
+        ted = text_prvku(html, node)
         return {"druh": node.attrs["data-u"], "klic": node.attrs.get("data-klic", ""), "text": ted,
                 "puvodni": node.attrs.get("data-puvodni") or ted, "znacky": node.attrs}
 
@@ -81,17 +80,32 @@ class Stranka:
 
     def skryj(self, text: str, *, jen: bool = False, **kde) -> dict:
         u = self.jednotka(text, **kde)
-        return self.uprav("skryt", druh=u["druh"], klic=u["klic"], puvodni=u["puvodni"],
-                          jen="1" if jen else "")
+        return self.vyrad(u["druh"], u["klic"], puvodni=u["puvodni"], jen=jen)
+
+    def vyrad(self, druh: str, klic: str, *, jen: bool = False, stav: int = 200, **data) -> dict:
+        """Křížek: část, výsledek, test, graf, řádek tabulky nebo klient pryč ze zprávy."""
+        return self.uprav("vyradit", stav=stav, druh=druh, klic=klic, jen="1" if jen else "",
+                          **data)
+
+    def krizky(self, **kde) -> dict:
+        """Co má ve zprávě křížek: {(druh, klíč): název}."""
+        return {(n.attrs["data-vyradit"], n.attrs["data-klic"]): n.attrs["data-nazev"]
+                for n in prvky(self.zprava(**kde)) if "data-vyradit" in n.attrs}
 
     def casti(self, **kde) -> list[tuple[str, str]]:
         """Části zprávy v pořadí: (id, nadpis bez čísla kapitoly)."""
         html = self.zprava(**kde)
-        return [(n.attrs["data-klic"], re.sub(r"^\d+\.\s+", "", markup.plain(
-            html[n.open_end:n.close]))) for n in prvky(html) if n.attrs.get("data-u") == "cast"]
+        return [(n.attrs["data-klic"], re.sub(r"^\d+\.\s+", "", text_prvku(html, n)))
+                for n in prvky(html) if n.attrs.get("data-u") == "cast"]
 
     def cast(self, nadpis: str, **kde) -> str:
         return next(klic for klic, jmeno in self.casti(**kde) if jmeno == nadpis)
+
+
+def text_prvku(html: str, node) -> str:
+    """Text prvku bez křížku – stejně ho čte skript stránky."""
+    return markup.plain(re.sub(r"<button[^>]*data-vyradit.*?</button>", "",
+                               html[node.open_end:node.close]))
 
 
 def prvky(html: str) -> list:

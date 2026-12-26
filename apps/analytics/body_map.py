@@ -454,15 +454,17 @@ def build(subject, *, session_date=None, restriction: bool = False,
     """
     Všechny vrstvy postavy. ``session_date`` = postava k testovacímu dni (zpráva):
     jen měření do toho dne, strany a změny z toho dne. Bez něj stav k dnešku (karta
-    klienta, portál trenéra). ``restriction`` přidá vrstvu omezení zátěže.
+    klienta, portál trenéra). ``restriction`` přidá vrstvu omezení zátěže, ``exclude``
+    vynechá výsledky vyřazené ze zprávy (apps.reports.removed.Removed).
     """
     if threshold_pct is None:
         from apps.reports.results import ASYMMETRY_THRESHOLD_PCT
 
         threshold_pct = ASYMMETRY_THRESHOLD_PCT
     series = located_series(subject, until=session_date)
-    if exclude:                 # ukazatele skryté ve zprávě (úpravy zprávy)
-        series = [s for s in series if s.metric.code not in exclude]
+    if exclude:                 # co někdo ze zprávy vyřadil (apps.reports.removed)
+        series = [s for s in series if not exclude.covers(s.metric, {
+            "side": s.side, "mode": s.mode, "speed": s.speed, "segment": s.segment})]
     ref = session_date or max((s.points[-1][0] for s in series), default=None)
     layers = [
         changes_layer(series, subject=subject, session_date=session_date),

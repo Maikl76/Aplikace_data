@@ -161,7 +161,7 @@ def test_sablona_neskryje_nalezy_ani_doporuceni(lab):
     template = ReportTemplate.objects.get()
     assert all(e["zap"] for e in template.composition if e["blok"] in ("nalezy", "doporuceni"))
     # v podobě pro všechny zprávy je povinná část vždy – skrýt ji jde jen u jedné s důvodem
-    assert "Skrýt ji jde jen u konkrétní zprávy" in admin.get(_url(Audience.ATHLETE)).content.decode()
+    assert "Vyřadit ji jde jen u konkrétní zprávy" in admin.get(_url(Audience.ATHLETE)).content.decode()
 
 
 def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
@@ -176,7 +176,7 @@ def test_predvolba_smazani_a_vraceni_ze_sablony(lab):
     # koncept podle šablony, u zprávy upravený, pak vrácený ze šablony
     report = services.build_draft(_session(lab, "florbal"), user=admin, audience=Audience.ATHLETE)
     page = Stranka(client, report)
-    page.uprav("cast-skryt", klic=page.cast("Výsledky testů"))
+    page.vyrad("cast", page.cast("Výsledky testů"))
     assert report.composition_source == "podoba Florbal – pro klienta (upraveno u zprávy)"
     page.uprav("casti-puvodni")
     assert report.composition == template.composition

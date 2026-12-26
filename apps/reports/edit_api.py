@@ -74,8 +74,20 @@ def _answer(request, report):
     except KNOWN as exc:
         return JsonResponse({"chyba": str(exc)}, status=409)
     report.refresh_from_db()
+    if not extra.get("psani") and function is not _state_only:
+        _follow(report)
     return JsonResponse({**state(report, typing=extra.pop("psani", False),
                                  names=team_names(request, report)), **extra})
+
+
+def _follow(report) -> None:
+    """Text To hlavní, který složila aplikace a nikdo ho neměnil, jde s tím, co ve zprávě je."""
+    if _team(report):
+        from . import team
+
+        team.follow_results(report)
+    elif not report.is_genetic:
+        services.follow_results(report)
 
 
 # --- stav stránky po uložení ----------------------------------------------------------------------
@@ -98,8 +110,9 @@ def state(report, *, typing: bool = False, names: dict | None = None) -> dict:
     context = services.report_context(report)
     return {**out, "upozorneni": notices(report, context), "komu": readers.chosen(report),
             "podrobna": readers.is_detailed(report), "jmeno": report.show_name,
-            "nabidka": render_to_string("reports/_nabidka.html",
-                                        {"offers": advice.offers(report, context)}),
+            "nabidka": render_to_string("reports/_nabidka.html", {
+                "offers": advice.offers(report, context),
+                "advice_removed": advice.removed_for(report)}),
             "zmeny": render_to_string("reports/_zmeny.html", changes(report)),
             "navrh": render_to_string("reports/_navrh_skladby.html",
                                       parts_proposal(report, context)),
@@ -146,6 +159,7 @@ def notices(report, context=None) -> str:
         "summary_state": "" if team else services.summary_state(report, facts),
         "mentions": blocks.mentions_hidden(report, context) if context else [],
         "forbidden": [] if team else services.forbidden_in(report),
+        "note_removed": team and report.custom_note.strip() and advice.removed_for(report),
         "own_texts": [] if team or report.is_genetic else [
             (a, AUDIENCE_FOR[a]) for a in readers.own_texts(report)]})
 
@@ -278,13 +292,50 @@ def _numbers_note(numbers) -> str:
     return f"Uloženo. Čísla {', '.join(numbers)} ve výsledcích nejsou, zkontrolujte je."
 
 
-def _hide(request, report) -> dict:
+def _remove(request, report) -> dict:
+    """
+    Vyřadit ze zprávy: část, výsledek, test, graf, řádek nebo větu. Vrací, co to bylo a jestli
+    to měl ve zprávě i jiný čtenář – stránka pak nabídne vyřadit to jen tomu na obrazovce.
+    """
     unit = _unit(request, report)
     unit.pop("text")
+    kind, key, reader, only = unit["kind"], unit["key"], unit["reader"], unit["only"]
+    if kind == adjust.HLAVNI:                     # celý text = část, ve které je
+        kind, key = "cast", _main_part(request, report, reader)
+    shared = not only and edits.has_other_readers(report, kind=kind, key=key, reader=reader)
     with edits.step(report):
-        done = edits.hide(report, **unit)
+        if kind == "cast":
+            done = edits.show_part(report, key, False, reader=reader, only=only)
+        else:
+            done = edits.hide(report, **unit)
     _log(request, report, done)
-    return {}
+    name = request.POST.get("nazev") or done.get("polozka") or done.get("cast") or ""
+    return {"vyrazeno": {"druh": kind, "klic": key, "nazev": markup.codes_to_names(
+        name, team_names(request, report)), "jen": FOR_ONE.get(reader, "") if shared else ""}}
+
+
+# „Vyřadit jen …“ – nabídka u toho, co se vyřadilo všem čtenářům
+FOR_ONE = {Audience.ATHLETE: "klientovi", Audience.COACH: "trenérovi",
+           Audience.CLINICIAN: "lékaři"}
+
+
+def _main_part(request, report, reader: str) -> str:
+    """Id části s textem To hlavní (v podrobné zprávě Souhrn)."""
+    shown = _context(request, report, reader)["blocks"]
+    part = next((b["id"] for b in shown if b["blok"] in ("hlavni", "souhrn")), "")
+    if not part:
+        raise edits.EditError("Tahle část ve zprávě už není. Obnovte prosím stránku.")
+    return part
+
+
+def _remove_only(request, report) -> dict:
+    """Co se vyřadilo všem, vyřadit jen čtenáři na stránce."""
+    with edits.step(report):
+        done = edits.only_here(report, kind=request.POST.get("druh", ""),
+                               key=request.POST.get("klic", ""), user=request.user,
+                               reader=_reader(request, report))
+    _log(request, report, done)
+    return {"hlaska": f"Vyřazeno jen {FOR_ONE[_reader(request, report)]}, ostatním to zůstalo."}
 
 
 def _restore(request, report) -> dict:
@@ -292,6 +343,8 @@ def _restore(request, report) -> dict:
     with edits.step(report):
         if kind == "cast":
             done = edits.show_part(report, key, True, reader=_reader(request, report))
+        elif kind == "rady":
+            done = edits.show_advice(report)
         else:
             done = edits.restore(report, kind=kind, key=key, reader=_reader(request, report),
                                  user=request.user)
@@ -341,14 +394,6 @@ def _move(request, report) -> dict:
                           reader=reader)
     _log(request, report, done)
     return {"ukaz": part}
-
-
-def _hide_part(request, report) -> dict:
-    with edits.step(report):
-        done = edits.show_part(report, request.POST.get("klic", ""), False,
-                               reader=_reader(request, report), only=_only(request, report))
-    _log(request, report, done)
-    return {}
 
 
 def _add(request, report) -> dict:
@@ -486,8 +531,9 @@ def _state_only(request, report) -> dict:
     return {}
 
 
-ACTIONS = {"formular": _form, "prepsat": _rewrite, "skryt": _hide, "vratit": _restore,
-           "cast": _part, "posunout": _move, "cast-skryt": _hide_part, "pridat": _add,
+ACTIONS = {"formular": _form, "prepsat": _rewrite, "vyradit": _remove,
+           "vyradit-jen": _remove_only, "vratit": _restore,
+           "cast": _part, "posunout": _move, "pridat": _add,
            "casti-puvodni": _default_parts, "zaver-znovu": _default_conclusion, "zpet": _undo, "cislo": _number, "napsat": _write,
            "sestavit": _compose_text, "navrhnout": _suggest, "stav": _state_only,
            "casti-navrhnout": _suggest_parts, "casti-prijmout": _accept_parts,
@@ -537,7 +583,7 @@ def _number_window(request, report, metric: str, run: str, note: str = "") -> st
 
 
 def _only_label(report, reader: str, block: str = "") -> str:
-    """„pro trenéra“ u políčka Změnit jen ve zprávě…; vlastní text a graf má každý svoje."""
+    """„pro trenéra“ u políčka Jen ve zprávě…; vlastní text a graf má každý svoje."""
     return "" if _team(report) or block in edits.MULTIPLE else AUDIENCE_FOR.get(reader, "")
 
 
@@ -570,7 +616,9 @@ def _additions(request, report, shown) -> dict:
         for block in items:
             if block.key in present | said or block.multiple or block.fixed:
                 continue
-            if blocks.block_content(blocks.item(block.key), shown, context):
+            if blocks.emptied(block.key, context):
+                empty.append((block, "Všechno, co v ní bylo, někdo vyřadil. Dejte u toho Vrátit."))
+            elif blocks.block_content(blocks.item(block.key), shown, context):
                 others.append(block)
             elif why := blocks.EMPTY_NOTES.get(block.key):
                 empty.append((block, why))
