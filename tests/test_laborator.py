@@ -53,7 +53,7 @@ def test_vymazane_pole_hodnotu_smaze(run):  # noqa: F811
     response = client.post(f"/mereni/provedeni/{run.pk}/", {_field(run, "L", 1): "",
                                                             _field(run, "R", 1): "53"},
                            follow=True)
-    assert "Smazáno 1" in response.content.decode()
+    assert "Vymazané hodnoty: 1." in response.content.decode()
     assert list(Measurement.objects.values_list("side", "value")) == [("R", 53.0)]
 
 

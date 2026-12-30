@@ -70,13 +70,13 @@ class SubjectAdmin(admin.ModelAdmin):
     @admin.action(description="Deaktivovat (skryje ze seznamů, data zůstanou)")
     def deaktivovat(self, request, queryset):
         pocet = queryset.update(is_active=False)
-        self.message_user(request, f"Deaktivováno {pocet} klientů. "
-                                   f"Naměřená data zůstala zachovaná.")
+        self.message_user(request, f"Deaktivovaní klienti: {pocet}. "
+                                   "Naměřená data zůstala zachovaná.")
 
     @admin.action(description="Aktivovat")
     def aktivovat(self, request, queryset):
         pocet = queryset.update(is_active=True)
-        self.message_user(request, f"Aktivováno {pocet} klientů.")
+        self.message_user(request, f"Aktivovaní klienti: {pocet}.")
 
     def delete_model(self, request, obj):
         """
@@ -89,8 +89,8 @@ class SubjectAdmin(admin.ModelAdmin):
         except ProtectedError:
             self.message_user(
                 request,
-                f"Klienta {obj.code} nelze smazat – má {obj.sessions.count()} "
-                f"testovacích dnů s naměřenými daty. Použijte „Deaktivovat“. "
+                f"Klienta {obj.code} nelze smazat – má naměřená data "
+                f"(testovací dny: {obj.sessions.count()}). Použijte „Deaktivovat“. "
                 f"Pokud jde o výmaz podle GDPR, smažte jeho identitu "
                 f"(Identity klientů); měření pak zůstanou anonymní.",
                 level=messages.ERROR,
@@ -105,7 +105,7 @@ class SubjectAdmin(admin.ModelAdmin):
             except ProtectedError:
                 blokovano.append(obj.code)
         if smazano:
-            self.message_user(request, f"Smazáno {smazano} klientů bez měření.")
+            self.message_user(request, f"Smazaní klienti bez měření: {smazano}.")
         if blokovano:
             self.message_user(
                 request,

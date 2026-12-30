@@ -40,6 +40,7 @@
   {# Asistentka (jen laboratoř): panel, zvýraznění místa a průvodce krok za krokem. #}
   {% if user.is_authenticated and not portal and not vnejsi_vchod %}<script src="{% static_v 'js/asistentka.js' %}" defer></script>
     {% hlas as hlas %}{% if hlas %}<script src="{% static_v 'js/asistentka-hlas.js' %}" defer></script>{% endif %}{% endif %}
+  {% if pravidla_zapisu %}{{ pravidla_zapisu|json_script:"pravidla-zapisu" }}<script src="{% static_v 'js/pristup.js' %}" defer></script>{% endif %}
   {% if vnejsi_vchod %}{{ vnejsi_pravidla|json_script:"vnejsi-pravidla" }}<script src="{% static_v 'js/vnejsi-vchod.js' %}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>

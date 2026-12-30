@@ -94,7 +94,11 @@ def stage_file(*, uploaded_file, user, organization, adapter_code="auto",
         adapter_code = detect_adapter(io.BytesIO(data), organization)
         if adapter_code is None:
             columns = _columns_or_error(uploaded_file.name, data)
-    adapter = get_adapter(adapter_code) if adapter_code else None
+    try:
+        adapter = get_adapter(adapter_code) if adapter_code else None
+    except KeyError as exc:                   # přístroj mezitím někdo smazal
+        raise ImportError_("Vybraný přístroj v aplikaci není – nechte ho poznat podle "
+                           "souboru.") from exc
     raw_file = RawFile.objects.create(
         file=ContentFile(data, name=uploaded_file.name),
         original_name=uploaded_file.name,

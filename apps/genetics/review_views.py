@@ -257,7 +257,7 @@ def _start_ai(request, card, key, *, single: bool):
     except review.ActionError as exc:
         messages.error(request, str(exc))
     else:
-        messages.info(request, f"AI připravuje {count} návrhů – stránka se sama obnoví."
+        messages.info(request, f"AI připravuje návrhy ({count}) – stránka se sama obnoví."
                       if count else "Všechny úkoly už platný návrh mají.")
     return redirect(_task_url(card, key or None))
 
@@ -284,12 +284,12 @@ def _changes(card, original) -> list[dict]:
         rows.append({"cast": "Doporučení",
                      "puvodne": f"{len(old_recs)} doporučení, z toho {len(old_recs - new_recs)} "
                                 "už v kartě není",
-                     "nyni": f"{len(new_recs)} doporučení, z toho {len(new_recs - old_recs)} nových"})
+                     "nyni": f"{len(new_recs)} doporučení, z toho nová: {len(new_recs - old_recs)}"})
     old_src = {s.citation.strip() for s in original.sources.all()}
     new_src = {s.citation.strip() for s in card.sources.all()}
     if old_src != new_src:
-        rows.append({"cast": "Zdroje", "puvodne": f"{len(old_src)} zdrojů",
-                     "nyni": f"{len(new_src)} zdrojů, z toho {len(new_src - old_src)} nových"})
+        rows.append({"cast": "Zdroje", "puvodne": f"celkem {len(old_src)}",
+                     "nyni": f"celkem {len(new_src)}, z toho nové: {len(new_src - old_src)}"})
     return rows
 
 

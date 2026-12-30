@@ -54,7 +54,7 @@ def _post(request, sport):
             record(request, AuditLog.Action.CREATE, demand, sport=sport.name,
                    schopnost=demand.ability.name, navrh="podle balíčku")
         if created:
-            messages.success(request, f"Navrženo {len(created)} schopností podle testů v balíčku "
+            messages.success(request, f"Schopnosti navržené podle testů v balíčku: {len(created)} "
                                       "– u každé nastavte důležitost a schvalte ji.")
         else:
             messages.info(request, "Podle testů v balíčku už není co navrhnout.")

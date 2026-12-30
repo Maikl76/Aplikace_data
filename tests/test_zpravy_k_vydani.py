@@ -245,7 +245,7 @@ def test_hledani_mezi_vydanymi(world):
 
 def test_dalsi_nastaveni_podle_prav(world):
     page = world["client"].get(reverse("report_more")).content.decode()
-    assert reverse("report_templates") in page and reverse("ai_settings") not in page
+    assert reverse("report_templates") in page and f'href="{reverse("ai_settings")}' not in page
     _, admin = _user(world["org"], Role.ADMIN, "spravce")
     page = admin.get(reverse("report_more")).content.decode()
     assert reverse("ai_settings") in page and "Zprávy připravovat samy" in page

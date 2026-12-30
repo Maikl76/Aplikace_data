@@ -8,6 +8,7 @@ kontext z dotazníku → co se nesmí → zdroje a důkazy → kontrola a schvá
 from django.urls import reverse
 
 from apps.core.steps import step
+from apps.reports.narrative import plural
 
 from . import services
 from .models import ContextScenario, ForbiddenStatement, GeneCard
@@ -74,7 +75,7 @@ def card_steps(card) -> list[dict]:
     if approved:
         control = f"Potvrzeno {card.approved_at:%d.%m.%Y}." if card.approved_at else "Potvrzeno."
     elif checklist.blocking:
-        control = (f"{len(checklist.blocking)} blokujících nedostatků: "
+        control = (f"Co brání potvrzení ({len(checklist.blocking)}): "
                    + checklist.blocking[0].text)
     elif card.status == GeneCard.Status.DRAFT:
         control = "Nic podstatného nechybí – kartu potvrdí garant oblasti."
@@ -104,18 +105,18 @@ def card_steps(card) -> list[dict]:
                    "nebo budoucí měření."),
              url=url("doporuceni"), button=button(), count=len(no_basis) or None),
         step(5, TITLES["kontext"], not broken,
-             (f"{len(broken)} zapnutých scénářů bez odpovědi nebo podmínky, která je spouští."
+             (f"Zapnuté scénáře bez odpovědi nebo podmínky, která je spouští: {len(broken)}."
               if broken
-              else f"{len(scenarios)} scénářů, {len(active)} zapnutých." if scenarios
+              else f"Scénáře: {len(scenarios)}, z toho zapnuté: {len(active)}." if scenarios
               else "Bez scénářů; zpráva kontext z dotazníku neuvede."),
              url=url("kontext"), button=button(), optional=True, count=len(broken) or None),
         step(6, TITLES["vyroky"], forbidden > 0,
-             (f"{forbidden} výroků u karty, {shared} společných pro všechny karty." if forbidden
+             (f"Výroky u karty: {forbidden}, společné pro všechny karty: {shared}." if forbidden
               else "Doplňte výroky, které se u této varianty nesmí objevit; aplikace je hlídá "
                    "i v textu od modelu."),
              url=url("vyroky"), button=button(), optional=True),
         step(7, TITLES["zdroje"], sources > 0,
-             (f"{sources} zdrojů, {evidence} řádků důkazů."
+             (f"{sources} {plural(sources, 'zdroj', 'zdroje', 'zdrojů')}, řádky důkazů: {evidence}."
               + ("" if evidence else " Doplňte, co který zdroj dokládá.")
               if sources else "Bez zdroje nejde doložit žádné tvrzení v kartě."),
              url=url("zdroje"), button=button()),

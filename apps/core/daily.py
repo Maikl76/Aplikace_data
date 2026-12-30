@@ -6,6 +6,8 @@ zprávy, předání. Počítá se z dat dne – nic se neodškrtává ručně.
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.reports.narrative import plural
+
 from .steps import step
 
 MAX_SESSIONS_FOR_CHECK = 40  # nad tolik dnů se nestabilní pokusy nepočítají (drahé)
@@ -73,12 +75,15 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
     may_measure = access.can(user, "measure")   # metodik a výzkumník hodnoty nezadávají
     return [
         step(1, "Kdo dnes přijde", bool(sessions),
-             (f"{len(sessions)} testovacích dnů." if sessions else
+             (f"{len(sessions)} {plural(len(sessions), 'testovací den', 'testovací dny', 'testovacích dnů')}."
+              if sessions else
               "Dnes není založený žádný testovací den. Založte ho ze skupiny, nebo vznikne sám "
               "z exportu přístroje."),
              url=reverse("today"), button="Týmové testování"),
         step(2, "Hodnoty", not without_values,
-             (f"{len(without_values)} testů čeká na hodnoty – zadejte je u přístroje, nebo "
+             (f"{len(without_values)} "
+              f"{plural(len(without_values), 'test čeká', 'testy čekají', 'testů čeká')}"
+              " na hodnoty – zadejte je u přístroje, nebo "
               "nahrajte export." if without_values else "Všechny dnešní testy mají hodnoty."),
              url=((reverse("session_detail", args=[without_values[0][0].pk]) if without_values
                    else reverse("import_list")) if may_measure else ""),
@@ -98,13 +103,14 @@ def daily_steps(user, today=None, *, waits=None) -> list[dict]:
              url=reverse("report_list"), button="Zkontrolovat a vydat",
              count=waits["all"] or None),
         step(5, "Předání", not undelivered,
-             (f"{len(undelivered)} vydaných zpráv pro lékaře se souhlasem čeká na záznam "
-              "o předání." if undelivered else "Žádná zpráva nečeká na předání."),
+             (f"Zprávy pro lékaře, u kterých chybí záznam o předání: {len(undelivered)}."
+              if undelivered else "Žádná zpráva nečeká na předání."),
              url=(reverse("report_detail", args=[undelivered[0].pk]) if undelivered
                   else reverse("report_list")),
              button="Zaznamenat předání", count=len(undelivered) or None),
         step(6, "Na řadě", not due,
-             (f"{len(due)} klientů má termín dalšího měření do 30 dnů"
+             (f"{len(due)} {plural(len(due), 'klient má', 'klienti mají', 'klientů má')} termín "
+              "dalšího měření do 30 dnů"
               + (f", {len(overdue)} už prošel" if overdue else "") + "." if due
               else "Nikdo nemá termín dalšího měření do 30 dnů."),
              url=reverse("subject_list") + "?na_rade=1", button="Kdo je na řadě",

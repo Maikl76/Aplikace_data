@@ -92,7 +92,7 @@ def test_prehled_a_navrh_podle_baterie(lab):
     assert {"max-sila", "vybusna-sila", "stisk"} <= names and "vytrvalost" not in names
 
     response = admin.post(_url(), {"pro": tenis.pk, "akce": "navrhnout"}, follow=True)
-    assert "Navrženo" in response.content.decode()
+    assert "Schopnosti navržené podle testů v balíčku" in response.content.decode()
     created = SportDemand.objects.filter(sport=tenis)
     assert {d.ability.code for d in created} == names
     assert all(d.status == "navrh" and d.indicators.exists() for d in created)

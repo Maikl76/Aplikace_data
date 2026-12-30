@@ -1,0 +1,9 @@
+{% extends user.is_authenticated|yesno:"base.html,public_base.html" %}
+{% block title %}Stránka tu není – FTVS{% endblock %}
+{% block content %}
+<div class="card p-6 max-w-xl">
+  <h1 class="text-lg font-semibold mb-2">Tahle stránka tu není</h1>
+  <p class="text-sm text-2">Záznam mezitím někdo smazal, nebo je odkaz starý či neúplný.</p>
+  {% if user.is_authenticated %}<a href="{% url 'dashboard' %}" class="btn mt-4">Na úvodní stránku</a>{% endif %}
+</div>
+{% endblock %}

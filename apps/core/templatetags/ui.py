@@ -15,6 +15,15 @@ from django.utils.safestring import mark_safe
 
 register = template.Library()
 
+
+@register.filter
+def tvar(count, forms: str) -> str:
+    """Tvar slova k počtu: ``{{ n }} {{ n|tvar:"klient,klienti,klientů" }}``."""
+    from apps.reports.narrative import plural
+
+    return plural(count, *forms.split(","))
+
+
 _PATHS = {
     "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
     "user": '<circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/>',

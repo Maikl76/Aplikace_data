@@ -1,6 +1,6 @@
 <div class="od-radek{% if r.nobody and not r.done %} od-nikdo{% endif %}" data-radek="{{ r.area }}-{{ r.key }}"{% if r.mine %} data-moje{% endif %}>
   <div class="od-bunka">
-    <a class="font-medium link" href="{{ r.url }}">{{ r.title }}</a>
+    {% if r.url %}<a class="font-medium link" href="{{ r.url }}">{{ r.title }}</a>{% else %}<span class="font-medium">{{ r.title }}</span>{% endif %}
     {% if r.mine and not is_admin %}<span class="badge badge-accent">odpovídáte vy</span>{% endif %}
   </div>
   <div class="od-bunka"><span class="od-popisek">{{ who_label }}</span>

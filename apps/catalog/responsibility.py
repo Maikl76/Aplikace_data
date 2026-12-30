@@ -220,7 +220,7 @@ def domain_rows(user) -> list[Row]:
                                          status=GeneCard.Status.REVIEW).count()
         row = Row("oblast", domain.code, domain.name, people=guarantors,
                   mine=user.pk in ids if not is_admin else not guarantors,
-                  url=reverse("genetics_setup_guarantors"), obj=domain)
+                  url=reverse("genetics_setup_guarantors") if is_admin else "", obj=domain)
         inside = genes.get(domain.pk, [])
         silent = [g for g in inside if not g.in_report]
         waiting = review + sum(1 for g in inside if g.proposals)

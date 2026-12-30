@@ -179,7 +179,7 @@ def sport_delete_plan(sport) -> dict:
                        "nechte – klienty ani jejich měření smazání sportu nesmaže."),
             "url": reverse("subject_list") + f"?sport={sport.pk}", "link": "Klienti sportu"})
     if foreign := Subject.objects.filter(team__sport=sport).exclude(sport=sport).count():
-        blockers.append({"text": f"V týmech tohoto sportu je {foreign} klientů jiného sportu "
+        blockers.append({"text": f"V týmech tohoto sportu jsou klienti jiného sportu ({foreign}) "
                                  "– nejdřív jim tým změňte.", "url": "", "link": ""})
     if Finding.objects.filter(rule__applies_to_sport=sport).exists():
         blockers.append({"text": "Pravidla tohoto sportu už vytvořila nálezy ve zprávách a ty "

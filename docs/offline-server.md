@@ -65,7 +65,8 @@ správce – spustit ho a zadat jméno a heslo.
 > nejdou jména přečíst ani ze zálohy databáze.
 
 Pak v prohlížeči v laboratoři otevřít `https://<adresa serveru>`, přihlásit
-se správcem a v aplikaci založit organizaci, laboratoře a uživatele.
+se správcem. Pracoviště už existuje (název se mění v Nastavení → Pracoviště); založte
+sporty a kolegy.
 
 ## 4. Aktualizace na novou verzi
 

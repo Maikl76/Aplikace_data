@@ -281,7 +281,7 @@ class _Context:
                                anchor=f"narok-{indicator.demand_id}"), True))
         if not bases:
             if proposed:
-                return Cell(PROPOSED, f"{len(proposed)} návrh normy čeká na schválení", url=url,
+                return Cell(PROPOSED, f"návrhy normy ke schválení: {len(proposed)}", url=url,
                             impact=IMPACT["postaveni"])
             return Cell(MISSING, "vlastní data, norma ani cílové pásmo",
                         impact=IMPACT["postaveni"], url=url, fill="nor")
@@ -291,7 +291,7 @@ class _Context:
             detail = "jinak " + ", pak ".join(later) + (f" · {detail}" if detail else "")
         if any(b[3] for b in bases):
             return Cell(OK, text, detail=detail, url=first_url)
-        waiting = f"{len(proposed)} návrh normy čeká" if proposed else ""
+        waiting = f"návrhy normy ke schválení: {len(proposed)}" if proposed else ""
         return Cell(PARTIAL, text, detail=" · ".join(x for x in (detail, waiting) if x),
                     impact=IMPACT["postaveni_cast"], url=url, fill="" if proposed else "nor")
 
@@ -329,7 +329,7 @@ class _Context:
             return Cell(PARTIAL, f"MDC jen pro: {mdc.scope_label}", impact=IMPACT["zmena"],
                         url=url, fill="" if proposed else "mdc")
         if proposed:
-            return Cell(PROPOSED, f"{len(proposed)} návrh MDC/SWC čeká na schválení",
+            return Cell(PROPOSED, f"návrhy MDC/SWC ke schválení: {len(proposed)}",
                         impact=IMPACT["zmena"], url=url)
         return Cell(MISSING, "MDC", impact=IMPACT["zmena"], url=url, fill="mdc")
 
@@ -348,11 +348,11 @@ class _Context:
                 warnings.append(f"Pravidlo „{rule.name}“ na z-skóre nesedne – chybí norma "
                                 "s průměrem a SD.")
         if active:
-            text = f"{len(active)} platné" + (f", {len(proposed)} návrh" if proposed else "")
+            text = f"platná: {len(active)}" + (f", návrhy: {len(proposed)}" if proposed else "")
             names = ", ".join(sorted(r.name for r, _ in active.values()))
             return Cell(OK, text, detail=names, url=url, warnings=warnings)
         if proposed:
-            return Cell(PROPOSED, f"{len(proposed)} návrh čeká na schválení", url=url)
+            return Cell(PROPOSED, f"návrhy ke schválení: {len(proposed)}", url=url)
         return Cell(OPTIONAL, "žádné", impact=IMPACT["pravidla"], url=url, fill="pravidla")
 
     # --- buňky schopnosti ---

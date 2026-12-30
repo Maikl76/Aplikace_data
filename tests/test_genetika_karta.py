@@ -245,7 +245,7 @@ def test_krok_kontext_spravuje_scenare_i_jejich_texty(org):
     assert not scenario.is_active and "nejde zapnout bez odpovědi" in text
     assert dict(scenario.texts.values_list("genotype", "text")) == {"CC": "Nový text CC.", "TT": "Text TT."}
     step = card_steps(card)[4]
-    assert step["done"] and "1 scénářů, 0 zapnutých" in step["text"]
+    assert step["done"] and "Scénáře: 1, z toho zapnuté: 0." in step["text"]
 
     client.post(url, {"nsc_count": "0", f"sc_statement_{key}": "Lépe zvládám dlouhou zátěž.",
                       f"sc_active_{key}": "on", f"sc_trigger_{key}": "vykonovy_profil|vytrvalost",
@@ -283,7 +283,7 @@ def test_krok_vyroky_karty_a_spolecne_jen_spravce(org):
         "máte více rychlých vláken", "Jste sprinter"]
     assert list(ForbiddenStatement.objects.filter(card__isnull=True).values_list("text", flat=True)) == [
         "jste univerzální typ"]
-    assert card_steps(card)[5]["done"] and "2 výroků u karty, 1 společných" in card_steps(card)[5]["text"]
+    assert card_steps(card)[5]["done"] and "Výroky u karty: 2, společné pro všechny karty: 1." in card_steps(card)[5]["text"]
 
     assert 'name="shared"' in a_client.get(url).content.decode()
     a_client.post(url, {"forbidden": "máte více rychlých vláken",
@@ -319,7 +319,7 @@ def test_krok_zdroje_a_dukazy_v_aplikaci(org):
     evidence = card.evidence.get()
     assert (evidence.code, evidence.trait, evidence.source_labels) == ("E01", "Sprinterský výkon", "S1")
     step = card_steps(card)[6]
-    assert step["done"] and "1 zdrojů, 1 řádků důkazů" in step["text"]
+    assert step["done"] and "1 zdroj, řádky důkazů: 1." in step["text"]
     assert not any("zdroj" in w.text for w in services.checklist(card).warnings)
 
     # úprava podle id, smazání zaškrtnutím

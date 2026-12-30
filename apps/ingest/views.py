@@ -156,7 +156,7 @@ def result_text(result: dict, *, start: str = "Uloženo ") -> str:
 def warn_names(request, result: dict) -> None:
     if result.get("jmena_neulozena"):
         messages.warning(request, (
-            f"Jména {result['jmena_neulozena']} nových klientů se neuložila – chybí "
+            f"Jména nových klientů ({result['jmena_neulozena']}) se neuložila – chybí "
             f"šifrovací klíč. Spusťte aplikaci přes spustit.bat, klíč se doplní sám; "
             f"jména pak doplníte v administraci (Identity klientů)."))
 

@@ -140,12 +140,20 @@ class User(AbstractUser):
         # Účet bez pracoviště by v aplikaci neviděl nic a založení sportu nebo
         # klienta by skončilo chybou. Pole je v administraci snadné přehlédnout
         # (a createsuperuser se na něj neptá) – když je pracoviště jediné,
-        # patří k němu každý účet.
-        if self.organization_id is None and (org := default_organization()) is not None:
-            self.organization = org
-            if (fields := kwargs.get("update_fields")) is not None:
-                kwargs["update_fields"] = {*fields, "organization"}
+        # patří k němu každý účet. Prázdná instalace žádné nemá: založí ho první správce.
+        if self.organization_id is None:
+            org = default_organization()
+            if org is None and self.is_superuser and not Organization.objects.exists():
+                org, self.role = Organization.objects.create(**FIRST_ORGANIZATION), Role.ADMIN
+            if org is not None:
+                self.organization = org
+                if (fields := kwargs.get("update_fields")) is not None:
+                    kwargs["update_fields"] = {*fields, "organization", "role"}
         super().save(*args, **kwargs)
+
+
+# pracoviště, se kterým aplikace začíná; název se mění v Nastavení → Pracoviště
+FIRST_ORGANIZATION = {"short_name": "ftvs", "name": "FTVS UK – laboratoř funkční diagnostiky"}
 
 
 def default_organization():

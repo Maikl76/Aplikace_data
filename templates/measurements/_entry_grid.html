@@ -6,9 +6,9 @@
     <p class="px-4 py-3 text-sm border-b" role="alert" style="background: var(--bad-soft); color: var(--bad); border-color: var(--border)">
       {{ chyba }}
     </p>
-  {% elif saved %}
-    <p class="px-4 py-3 text-sm border-b" style="background: var(--good-soft); color: var(--good); border-color: var(--border)">
-      Uloženo {{ saved }} hodnot.
+  {% elif ulozeno %}
+    <p class="px-4 py-3 text-sm border-b" role="status" style="background: var(--{% if pozor %}warn{% else %}good{% endif %}-soft); color: var(--{% if pozor %}text{% else %}good{% endif %}); border-color: var(--border)">
+      {{ ulozeno }}
     </p>
   {% endif %}
   {% if zony_test %}{% include "measurements/_stupne.html" %}{% endif %}

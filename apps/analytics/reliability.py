@@ -158,8 +158,8 @@ def _estimate_combo(metric, series: dict, *, max_gap: int) -> dict:
     if sd is None or len(used_subjects) < MIN_SUBJECTS or df < MIN_DF:
         out["warnings"].append(
             f"Málo dat: potřeba aspoň {MIN_SUBJECTS} klienti s opakovaným měřením "
-            f"v odstupu nejvýš {max_gap} dní (teď {len(used_subjects)} klientů, "
-            f"{pairs} párů).")
+            f"v odstupu nejvýš {max_gap} dní (teď klienti: {len(used_subjects)}, "
+            f"páry: {pairs}).")
         return out
     te = sd / math.sqrt(2)
     out.update({
@@ -181,7 +181,7 @@ def _estimate_combo(metric, series: dict, *, max_gap: int) -> dict:
         out["swc"] = 0.2 * statistics.stdev(first_values)
     if len(used_subjects) < GOOD_SUBJECTS or df < GOOD_DF:
         out["warnings"].append(
-            f"Odhad je hrubý ({len(used_subjects)} klientů, {df} stupňů volnosti) – "
+            f"Odhad je hrubý (klienti: {len(used_subjects)}, stupně volnosti: {df}) – "
             "interval spolehlivosti je široký. Pro přesný odhad se doporučuje kolem 50 osob "
             "a aspoň tři měření (Hopkins 2000).")
     if out["median_gap"] is not None and out["median_gap"] > CALM_GAP:

@@ -14,7 +14,7 @@
 
 
 <div class="card overflow-x-auto" id="dotazniky">
-  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Dotazníky pracoviště</h2><span class="text-xs text-muted">{{ questionnaires|length }} dotazníků, {{ active }} aktivních</span></div>
+  <div class="px-4 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="card-title">Dotazníky pracoviště</h2><span class="text-xs text-muted">{{ questionnaires|length }} {{ questionnaires|length|tvar:"dotazník,dotazníky,dotazníků" }}, {{ active }} {{ active|tvar:"aktivní,aktivní,aktivních" }}</span></div>
   <table class="table text-sm">
     <thead><tr><th>Dotazník</th><th class="max-md:hidden">Otázek</th><th>Kde se nabízí</th><th class="max-md:hidden">Vyplnění</th><th>Stav</th><th></th></tr></thead>
     <tbody>

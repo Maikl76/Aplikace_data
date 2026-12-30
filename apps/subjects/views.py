@@ -501,10 +501,9 @@ def subject_baseline(request, pk):
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
     back = request.POST.get("zpet", "")
-    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()},
-                                           require_https=request.is_secure()):
-        back = ""
-    back = back or reverse("subject_detail", args=[pk]) + "#vychozi"
+    if not back.startswith("/") or not url_has_allowed_host_and_scheme(
+            back, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        back = reverse("subject_detail", args=[pk]) + "#vychozi"
     if request.method != "POST" or not _may_edit(request.user):
         return redirect(back)
     if request.POST.get("akce") == "zrusit":
@@ -707,8 +706,11 @@ def subject_sharing(request, pk):
 
     subject = get_object_or_404(Subject.objects.for_user(request.user), pk=pk)
     if request.method == "POST" and _may_edit(request.user):
-        coach = accounts.coaches(subject.organization).filter(pk=request.POST.get("trener")).first()
-        if coach is not None:
+        coach = accounts.coaches(subject.organization).filter(
+            pk=request.POST.get("trener") or 0).first()
+        if coach is None:
+            messages.error(request, "Vyberte trenéra ze seznamu.")
+        else:
             sharing = accounts.request_sharing(subject, coach, by=request.user)
             record(request, AuditLog.Action.UPDATE, subject, subject_code=subject.code,
                    sdileni="zadost", trener=coach.get_username())

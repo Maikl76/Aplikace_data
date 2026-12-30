@@ -18,11 +18,11 @@
 </div>
 
 <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
-  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.sessions }}</div><div class="text-sm text-muted">testovacích dnů</div></div>
+  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.sessions }}</div><div class="text-sm text-muted">{{ summary.sessions|tvar:"testovací den,testovací dny,testovacích dnů" }}</div></div>
   <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.done }} <span class="kpi-unit">/ {{ summary.sessions }}</span></div><div class="text-sm text-muted">hotovo</div></div>
-  {% if pristup.bookings %}<div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.bookings }}</div><div class="text-sm text-muted">objednávek</div></div>{% endif %}
-  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.due }}</div><div class="text-sm text-muted">termínů dalšího měření</div></div>
-  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.unreported }}</div><div class="text-sm text-muted">dnů s hodnotami bez zprávy</div></div>
+  {% if pristup.bookings %}<div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.bookings }}</div><div class="text-sm text-muted">{{ summary.bookings|tvar:"objednávka,objednávky,objednávek" }}</div></div>{% endif %}
+  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.due }}</div><div class="text-sm text-muted">{{ summary.due|tvar:"termín,termíny,termínů" }} dalšího měření</div></div>
+  <div class="card p-4"><div class="kpi-value tabular-nums">{{ summary.unreported }}</div><div class="text-sm text-muted">{{ summary.unreported|tvar:"den,dny,dnů" }} s hodnotami bez zprávy</div></div>
   <a href="{% url 'report_list' %}" class="card p-4 block hover:bg-[var(--surface-2)]"><div class="kpi-value tabular-nums">{{ summary.reports }}</div><div class="text-sm text-muted">čeká na zprávu</div></a>
 </div>
 

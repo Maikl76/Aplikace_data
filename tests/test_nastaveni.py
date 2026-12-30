@@ -133,7 +133,7 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
                              f"mdc_{other.pk}": "12", f"swc_{other.pk}": "20",
                              f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"},
                        follow=True).content.decode()
-    assert "doplňte zdroj" in text and "1 ukazatelů změněno" in text
+    assert "doplňte zdroj" in text and "změněné ukazatele: 1" in text
     key.refresh_from_db()
     other.refresh_from_db()
     assert key.mdc is None

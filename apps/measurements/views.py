@@ -234,8 +234,10 @@ def today(request):
             session.products.add(*choice["kinds"])
             created += int(is_new)
             runs += planning.ensure_runs(session, protocols)
-        messages.success(request, f"Založeno {created} testovacích dnů a {runs} testů "
-                                  f"pro {len(chosen)} klientů.")
+        messages.success(request, f"Založeno: {created} "
+                                  f"{plural_cz(created, 'testovací den', 'testovací dny', 'testovacích dnů')}"
+                                  f" a {runs} {plural_cz(runs, 'test', 'testy', 'testů')}. "
+                                  f"Vybraní klienti: {len(chosen)}.")
         return redirect(f"{request.path}?datum={day.isoformat()}&{choice['query']}")
 
     if protocols and subjects:
@@ -365,7 +367,7 @@ def team_baseline(request):
         count = baseline.clear_for_group(subjects)
         record(request, AuditLog.Action.UPDATE, battery, baterie=battery.label,
                vychozi_mereni=None, sportovcu=count)
-        messages.success(request, f"Výchozí měření zrušeno u {count} klientů skupiny.")
+        messages.success(request, f"Výchozí měření je zrušené, klienti skupiny: {count}.")
         return redirect(back)
     try:
         since = date_cls.fromisoformat(request.POST.get("od", "").strip())
@@ -376,8 +378,8 @@ def team_baseline(request):
     record(request, AuditLog.Action.UPDATE, battery, baterie=battery.label,
            vychozi_mereni_od=since.isoformat(),
            sportovci=[s.code for s in result["changed"]])
-    parts = [f"Výchozí měření nastaveno {len(result['changed'])} klientům "
-             f"(první měřený den od {since:%d.%m.%Y})."]
+    parts = [f"Výchozí měření je nastavené (první měřený den od {since:%d.%m.%Y}), "
+             f"klienti: {len(result['changed'])}."]
     if result["unchanged"]:
         parts.append(f"Beze změny: {len(result['unchanged'])}.")
     if result["missing"]:
@@ -444,9 +446,11 @@ def session_detail(request, pk):
 
     reports = list(session.reports.order_by("-created_at"))
     previous = followup.state(session)
-    steps = session_steps(session, runs, unstable, reports, followup=previous)
     from apps.analytics import baseline, readiness
     from apps.core import access
+
+    steps = session_steps(session, runs, unstable, reports, followup=previous,
+                          may_draft=access.can(request.user, "reports_draft"))
 
     measured = any(r.hodnot for r in runs)
     offer, products = _offer_for(request.user, session), selection.session_products(session)
@@ -506,9 +510,9 @@ def session_repeat(request, pk):
     record(request, AuditLog.Action.CREATE, session, subject_code=session.subject.code,
            podle=source.date.isoformat(), testu=added)
     if created:
-        messages.success(request, f"Založen testovací den {day:%d.%m.%Y} s {added} testy podle "
-                                  f"{source.date:%d.%m.%Y}. Hodnoty zadáte tady, nebo nahrajete "
-                                  "export.")
+        messages.success(request, f"Založen testovací den {day:%d.%m.%Y} podle "
+                                  f"{source.date:%d.%m.%Y}, testy: {added}. Hodnoty zadáte tady, "
+                                  "nebo nahrajete export.")
     else:
         messages.info(request, f"Testovací den {day:%d.%m.%Y} už existoval – otevřen"
                                + (f", doplněno testů: {added}." if added else "."))
@@ -826,7 +830,7 @@ def _run_entry(request, pk, *, device: bool):
             return redirect(f"{reverse('run_entry', args=[run.pk])}?oprava={correction.pk}")
         saved, flagged, deleted, invalid = (result.saved, result.flagged, result.deleted,
                                             result.invalid)
-        message = f"Uloženo {saved} hodnot."
+        message = f"Uloženo {saved} {plural_cz(saved, 'hodnota', 'hodnoty', 'hodnot')}."
         if stages and stages["count"]:
             message += f" Stupně testu: {stages['count']}."
         if stages and stages["errors"]:
@@ -857,7 +861,7 @@ def _run_entry(request, pk, *, device: bool):
                        subject_code=run.session.subject.code, automaticky=True)
                 message += " Zpráva je připravená ke kontrole (Zprávy → K vydání)."
         if deleted:
-            message += f" Smazáno {deleted} vymazaných hodnot."
+            message += f" Vymazané hodnoty: {deleted}."
         if invalid:
             message += (" Neplatný pokus: " + ", ".join(str(n) for n in invalid)
                         + " – do výsledků se nepočítá.")
@@ -870,10 +874,14 @@ def _run_entry(request, pk, *, device: bool):
                         "potvrďte." if flagged == 1 else
                         f" {flagged} {plural_cz(flagged, 'číslo', 'čísla', 'čísel')} nesedí, proto "
                         "se nepočítají. Opravte je, nebo je v mřížce potvrďte.")
-        if flagged or unstable or (stages and stages["errors"]):
-            messages.warning(request, message)
-        else:
-            messages.success(request, message)
+        warn = bool(flagged or unstable or (stages and stages["errors"]))
+        leaving = "dalsi" in request.POST or (correction is not None
+                                              and "zpet_na_zpravu" in request.POST)
+        if request.headers.get("HX-Request") and not leaving:       # hláška patří sem, ne o stránku dál
+            return render(request, "measurements/_entry_grid.html", {
+                **_entry_context(run, device=device, stages=stages), "ulozeno": message,
+                "pozor": warn})
+        (messages.warning if warn else messages.success)(request, message)
         if correction is not None and "zpet_na_zpravu" in request.POST:
             target = reverse("report_detail", args=[correction.pk])
             if request.headers.get("HX-Request"):
@@ -888,9 +896,6 @@ def _run_entry(request, pk, *, device: bool):
                 response["HX-Redirect"] = target
                 return response
             return redirect(target)
-        if request.headers.get("HX-Request"):
-            return render(request, "measurements/_entry_grid.html",
-                          {**_entry_context(run, device=device, stages=stages), "saved": saved})
         if device:
             return redirect("run_device", pk=run.pk)
         return redirect("session_detail", pk=run.session_id)

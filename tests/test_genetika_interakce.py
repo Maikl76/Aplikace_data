@@ -71,7 +71,7 @@ def test_interakce_variant_v_aplikaci(org):
     text = page.content.decode()
     assert inter.title in text and "hypotéza" in text and "mimo panel" in text
     assert not page.context["step"]["done"] and page.context["step"]["count"] == 1
-    assert "1 hypotéz čeká na posouzení" in page.context["step"]["text"]
+    assert "čekají na posouzení správcem: 1." in page.context["step"]["text"]
 
     # stav mění jen správce; schválená kombinace je na kartě s odkazem
     edit = reverse("genetics_interaction_edit", args=[inter.pk])

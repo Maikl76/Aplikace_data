@@ -157,7 +157,7 @@ def mdc_settings(request):
         for problem in problems:
             messages.warning(request, problem)
         where = f" pro {sport.phrase}" if sport else ""
-        messages.success(request, f"Uloženo{where}: {changed} ukazatelů změněno." if changed
+        messages.success(request, f"Uloženo{where}, změněné ukazatele: {changed}." if changed
                          else "Uloženo, beze změn.")
         return redirect(reverse("mdc_settings") + (f"?pro={sport.pk}" if sport else ""))
     return render(request, "catalog/mdc.html", {

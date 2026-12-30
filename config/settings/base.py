@@ -72,6 +72,7 @@ MIDDLEWARE = [
     "apps.core.middleware.EntranceMiddleware",     # vnější vchod: jen nastavení, kód z telefonu
     "apps.core.middleware.RoleAccessMiddleware",   # trenér/klient zatím ne, výzkumník jen čte
     "apps.core.middleware.ModuleMiddleware",       # vypnuté části (Co aplikace ukazuje)
+    "apps.core.middleware.MissingRecordMiddleware",  # nesmyslné číslo záznamu = není, ne pád
     "axes.middleware.AxesMiddleware",
 ]
 

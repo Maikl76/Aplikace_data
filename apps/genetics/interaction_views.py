@@ -56,10 +56,10 @@ def interaction_step(user, status: dict | None = None) -> dict:
     rows, hyp, outside = s["interactions"], s["hypotheses"], s["outside_panel"]
     pending = hyp or outside
     return step(5, "Kombinace genů", not pending,
-                (f"{len(hyp)} hypotéz čeká na posouzení správcem." if hyp else
-                 f"{len(outside)} kombinací má variantu mimo panel – z výsledku je nejde "
+                (f"Hypotézy, které čekají na posouzení správcem: {len(hyp)}." if hyp else
+                 f"Kombinace s variantou mimo panel: {len(outside)} – z výsledku je nejde "
                  "vyhodnotit." if outside else
-                 f"{len(s['approved'])} schválených z {len(rows)} kombinací." if rows else
+                 f"Schválené kombinace: {len(s['approved'])} z {len(rows)}." if rows else
                  "Žádná kombinace variant; z Wordu přijdou jako hypotézy, další jdou zapsat "
                  "tady."),
                 url=reverse("genetics_interactions"), button="Interakce", optional=True,

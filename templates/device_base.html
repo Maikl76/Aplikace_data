@@ -20,6 +20,7 @@
   <style>[x-cloak] { display: none !important; }</style>
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {% if pravidla_zapisu %}{{ pravidla_zapisu|json_script:"pravidla-zapisu" }}<script src="{% static_v 'js/pristup.js' %}" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="overflow-x-hidden" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

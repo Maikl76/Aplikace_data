@@ -3,6 +3,7 @@
 from django.urls import reverse
 
 from apps.core.steps import step
+from apps.reports.narrative import plural
 
 from . import completeness, planning
 from .models import Measurement
@@ -13,16 +14,12 @@ def suspicious_text(count: int) -> str:
     """„2 čísla nesedí a nepočítají se, dokud je někdo nepotvrdí“ (apps/measurements/unusual.py)."""
     if count == 1:
         return "1 číslo nesedí a nepočítá se, dokud ho někdo nepotvrdí"
-    from apps.reports.narrative import plural
-
     return (f"{count} {plural(count, 'číslo', 'čísla', 'čísel')} nesedí a nepočítají se, dokud je "
             "někdo nepotvrdí")
 
 
 def _values_text(empty, partial) -> str:
     """Kolik testů čeká na hodnoty a kolik je rozpracovaných (s tím, co zbývá)."""
-    from apps.reports.narrative import plural
-
     parts = []
     if empty:
         parts.append(f"{len(empty)} {plural(len(empty), 'test čeká', 'testy čekají', 'testů čeká')}"
@@ -36,7 +33,7 @@ def _values_text(empty, partial) -> str:
     return "; ".join(parts) + " – u přístroje, nebo nahráním exportu."
 
 
-def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]:
+def session_steps(session, runs, unstable, reports, followup=None, may_draft=True) -> list[dict]:
     """``runs`` jsou měřené testy dne s anotací ``hodnot`` (počet hodnot)."""
     from apps.core import modules
     from apps.reports.models import Report
@@ -78,10 +75,9 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
     return [
         step(1, "Testy podle balíčku" if battery is not None else "Testy",
              bool(runs) and not missing,
-             (f"{len(runs)} testů" + (f"; z balíčku chybí {', '.join(p.name for p in missing)}."
-                                     if missing else
-                                     " – " + ", ".join(k.name for k in kinds) + "."
-                                     if kinds else ".") if runs else
+             (f"{len(runs)} {plural(len(runs), 'test', 'testy', 'testů')}"
+              + (f"; z balíčku chybí {', '.join(p.name for p in missing)}." if missing else
+                 " – " + ", ".join(k.name for k in kinds) + "." if kinds else ".") if runs else
               ("Z balíčku chybí " + ", ".join(p.name for p in missing) + "." if missing else
                "Den zatím nemá testy – přidejte produkt nebo test.")),
              url="#nahrat", button="Přidat test"),
@@ -114,7 +110,8 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
               "novou připravíte tlačítkem nahoře." if withdrawn else
               "Zpráva se k tomuto dni nedělá, někdo ji odložil." if session.draft_deleted else
               "Řeknete, co je hlavní, co má klient dělat a komu zpráva půjde."),
-             url=reverse("report_detail", args=[drafts[0].pk]) if drafts else "#nova-zprava",
+             url=(reverse("report_detail", args=[drafts[0].pk]) if drafts
+                  else "#nova-zprava" if may_draft else ""),
              button="Zkontrolovat a vydat" if drafts else "Připravit zprávu"),
         step(7, "Doporučení z minula", followup is None or followup["done"],
              (f"{followup['report'].report_number}: {followup['reviewed']} z {followup['total']} "
@@ -122,6 +119,7 @@ def session_steps(session, runs, unstable, reports, followup=None) -> list[dict]
               else f"{followup['total']} doporučení z {followup['report'].report_number} – "
                    "označte, zda se plnila; zpráva pak naváže." if followup
               else "Před tímto dnem není vydaná zpráva s doporučením."),
-             url="#doporuceni-minule", button="Posoudit" if followup and not followup["done"] else "",
+             url="#doporuceni-minule" if followup else "",
+             button="Posoudit" if followup and not followup["done"] else "",
              optional=True, count=(followup["total"] - followup["reviewed"]) if followup else None),
     ]

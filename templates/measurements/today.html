@@ -39,10 +39,10 @@
   </div>
 {% else %}
   <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-    <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">klientů</div></div>
+    <div class="card p-4"><div class="kpi-value tabular-nums">{{ rows|length }}</div><div class="text-sm text-muted">{{ rows|length|tvar:"klient,klienti,klientů" }}</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ protocols|length }}</div><div class="text-sm text-muted">{% if protocols|length == 1 %}test{% elif protocols|length <= 4 %}testy{% else %}testů{% endif %}</div></div>
     <div class="card p-4"><div class="kpi-value tabular-nums">{{ hotovo }} <span class="kpi-unit">/ {{ celkem }}</span></div><div class="text-sm text-muted">změřeno</div></div>
-    <div class="card p-4"><div class="kpi-value tabular-nums">{{ zpravy_cekaji }}</div><div class="text-sm text-muted">čeká na zprávu</div></div>
+    <div class="card p-4"><div class="kpi-value tabular-nums">{{ zpravy_cekaji }}</div><div class="text-sm text-muted">{{ zpravy_cekaji|tvar:"čeká,čekají,čeká" }} na zprávu</div></div>
   </div>
 
   <form method="post" x-data="{ vse: false }">
@@ -84,7 +84,7 @@
                 </td>
               {% endfor %}
               <td class="text-right whitespace-nowrap">
-                {% if row.zprava %}<a class="text-sm link" href="{% url 'report_detail' row.zprava.pk %}" title="Zpráva {{ row.zprava.report_number }} ({{ row.zprava.get_status_display|lower }})">zpráva</a> · {% elif row.kompletni %}<span class="text-sm text-muted" title="Všechny testy dne jsou vyplněné, zpráva zatím není">bez zprávy</span> · {% endif %}{% if row.pristroj %}<a class="text-sm link" href="{% url 'run_device' row.pristroj.pk %}" title="Režim u přístroje: test za testem na jedné obrazovce">u přístroje</a> · {% endif %}{% if row.session %}<a class="text-sm link" href="{% url 'session_detail' row.session.pk %}">den →</a>{% endif %}
+                {% if row.zprava %}<a class="text-sm link" href="{% url 'report_detail' row.zprava.pk %}" title="Zpráva {{ row.zprava.report_number }} ({{ row.zprava.get_status_display|lower }})">zpráva</a> · {% elif row.kompletni %}<span class="text-sm text-muted" title="Všechny testy dne jsou vyplněné, zpráva zatím není">bez zprávy</span> · {% endif %}{% if row.pristroj and pristup.measure %}<a class="text-sm link" href="{% url 'run_device' row.pristroj.pk %}" title="Režim u přístroje: test za testem na jedné obrazovce">u přístroje</a> · {% endif %}{% if row.session %}<a class="text-sm link" href="{% url 'session_detail' row.session.pk %}">den →</a>{% endif %}
               </td>
             </tr>
           {% endfor %}

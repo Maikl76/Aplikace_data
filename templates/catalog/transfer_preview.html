@@ -21,9 +21,9 @@
       {% if r.entry.zmenene %}<span class="badge badge-accent">změněné: {{ r.entry.zmenene }}</span>{% endif %}{% if r.entry.nove %}<span class="badge badge-good">nové: {{ r.entry.nove }}</span>{% endif %}{% if r.entry.smazane %}<span class="badge badge-bad">smazané: {{ r.entry.smazane }}</span>{% endif %}</li>
     {% endfor %}
   </ul></section>
-  <p class="text-sm text-2 mb-4">Beze změny zůstane {{ totals.beze_zmeny }} položek.</p>
+  <p class="text-sm text-2 mb-4">Položky beze změny: {{ totals.beze_zmeny }}.</p>
   {% else %}
-  <section class="card px-5 py-4 mb-4">Balíček nic nezmění: všech {{ totals.beze_zmeny }} položek je tu stejných.</section>
+  <section class="card px-5 py-4 mb-4">Balíček nic nezmění, všechno ({{ totals.beze_zmeny }}) je tu stejné.</section>
   {% endif %}
 
   <form method="post" class="vys-akce" data-jednou="Načítám…">{% csrf_token %}

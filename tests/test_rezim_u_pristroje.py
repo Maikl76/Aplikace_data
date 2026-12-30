@@ -74,8 +74,7 @@ def test_kontrola_hned_v_mrizce_a_dalsi_pokus(lab):
                            HTTP_HX_REQUEST="true")
     html = response.content.decode()
     assert "pokus 3 se liší o 31 % od ostatních – změřit znovu?" in html
-    text = client.get(url).content.decode()
-    assert "U 1 ukazatele se pokusy liší víc než obvykle" in text   # hláška po uložení
+    assert "U 1 ukazatele se pokusy liší víc než obvykle" in html   # hláška po uložení
     # mimo rozsah: v mřížce hned
     response = client.post(url, {_field(cmj, "cmj_height", 3): "150", "pokusy_stav": "1", "pokusu": "3"},
                            HTTP_HX_REQUEST="true")

@@ -188,8 +188,8 @@ def _apply(request, org, item):
     item.save()
     total = transfer.totals(counts)
     record(request, AuditLog.Action.UPDATE, item, prenos="nastaveni", zdroj=item.source, **total)
-    deleted = f", {total['smazane']} smazaných v genetice" if total["smazane"] else ""
+    deleted = f", smazané v genetice {total['smazane']}" if total["smazane"] else ""
     messages.success(request, f"Nastavení načteno z balíčku „{item.original_name}“: "
-                              f"{total['nove']} nových a {total['zmenene']} změněných položek"
-                              f"{deleted}, {total['beze_zmeny']} beze změny.")
+                              f"nové položky {total['nove']}, změněné {total['zmenene']}"
+                              f"{deleted}, beze změny {total['beze_zmeny']}.")
     return redirect("transfer_settings")

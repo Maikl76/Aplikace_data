@@ -6,6 +6,8 @@ Zadávací mřížka se negeneruje z kódu, ale z definice protokolu
 v administraci tak dostane obrazovku sám od sebe.
 """
 
+from math import isfinite
+
 from django import forms
 
 from apps.catalog.models import Protocol
@@ -132,7 +134,8 @@ def parse_value(raw) -> float | None:
                 return None
             sign = -1 if minutes.startswith("-") else 1
             return sign * (abs(int(minutes)) * 60 + float(seconds))
-        return float(text)
+        value = float(text)
+        return value if isfinite(value) else None         # „nan“, „inf“, 1e400 nejsou hodnota
     except ValueError:
         return None
 

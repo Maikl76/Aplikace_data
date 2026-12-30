@@ -30,7 +30,7 @@ def unusual_values(request):
             messages.info(request, "O těchhle číslech už někdo rozhodl.")
         elif correct:
             messages.success(request, "Potvrzeno, počítá se s tím." if count == 1 else
-                             f"Potvrzeno {count} čísel, počítá se s nimi.")
+                             f"Potvrzená čísla: {count}. Počítá se s nimi.")
         else:
             messages.success(request, "Do výsledků ani do zprávy se to nedostane. V datech testu "
                                       "číslo zůstává.")

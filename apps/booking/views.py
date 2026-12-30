@@ -15,6 +15,7 @@ from apps.catalog.models import Protocol
 from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.measurements.planning import DERIVED_PROTOCOLS
+from apps.reports.narrative import plural
 from apps.subjects.forms import FocusChoiceField
 from apps.subjects.models import Sport
 
@@ -104,8 +105,10 @@ def request_decide(request, pk):
             record(request, AuditLog.Action.UPDATE, booking, akce="schváleno")
             created = sum(1 for p in participants if p.subject.note.endswith(booking.number))
             invitations = services.invitations_for(participants, request.user)
-            messages.success(request, f"Objednávka schválena: {len(participants)} testovacích dnů"
-                                      f" založeno ({created} nových klientů)."
+            days = len(participants)
+            messages.success(request, f"Objednávka schválena. Založeno: {days} "
+                                      f"{plural(days, 'testovací den', 'testovací dny', 'testovacích dnů')}"
+                                      f", noví klienti: {created}."
                                       + (f" Pozvánky k účtu: {len(invitations)} – v e-mailu "
                                          "klientovi a na kartě klienta." if invitations else ""))
             event = "schvalena"
@@ -257,7 +260,7 @@ def slot_list(request):
                     capacity=form.cleaned_data["capacity"])
                for moment in form.starts() if moment not in existing and moment > timezone.now()]
         Slot.objects.bulk_create(new)
-        messages.success(request, f"Vypsáno {len(new)} termínů.")
+        messages.success(request, f"Vypsané termíny: {len(new)}.")
         return redirect("booking_slots")
 
     slots = list(Slot.objects.for_user(request.user).filter(start__gte=timezone.now() - timedelta(hours=12))

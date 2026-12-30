@@ -93,4 +93,8 @@ def access_flags(request):
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated or not access.is_lab(user):
         return {"pristup": {}}
-    return {"pristup": access.flags(user)}
+    from .middleware import write_rules
+
+    rules = [] if access.manage(user) else write_rules(user)
+    return {"pristup": access.flags(user),
+            "pravidla_zapisu": rules if any(reason for _, reason in rules) else []}

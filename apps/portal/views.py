@@ -262,7 +262,8 @@ def _consent_action(request, subject):
         _genetics_goal(request, subject)
         return
     if action == "sdilet":
-        coach = accounts.coaches(subject.organization).filter(pk=request.POST.get("trener")).first()
+        coach = accounts.coaches(subject.organization).filter(
+            pk=request.POST.get("trener") or 0).first()
         if coach is None:
             messages.error(request, "Vyberte trenéra ze seznamu.")
             return

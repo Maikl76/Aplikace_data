@@ -3,6 +3,7 @@
 from django.urls import reverse
 
 from apps.core.steps import step
+from apps.reports.narrative import plural
 
 
 def athlete_steps(subject, *, pending, today_session, reports, sessions) -> list[dict]:
@@ -25,7 +26,8 @@ def athlete_steps(subject, *, pending, today_session, reports, sessions) -> list
               "Bez souhlasu s testováním laboratoř výsledky nezpracuje – zkontrolujte souhlasy."),
              url=consents_url, button="Souhlasy"),
         step(3, "Sdílení s trenérem", not pending,
-             (f"{len(pending)} trenérů žádá o přístup k vašim výsledkům – rozhodněte."
+             (f"{len(pending)} {plural(len(pending), 'trenér žádá', 'trenéři žádají', 'trenérů žádá')}"
+              " o přístup k vašim výsledkům – rozhodněte."
               if pending else "Sdílení s trenérem je aktivní." if sharing_active else
               "Nikdo nežádá; trenéra si můžete vybrat sami v souhlasech."),
              url=consents_url + "#sdileni", button="Rozhodnout" if pending else "Sdílení",
@@ -39,7 +41,7 @@ def athlete_steps(subject, *, pending, today_session, reports, sessions) -> list
              button="Vyplnit RPE" if today_session and not rpe_done else "",
              optional=not today_session),
         step(5, "Výsledky", bool(measured) and bool(reports),
-             (f"{len(measured)} měření, {len(reports)} vydaných zpráv pro vás." if measured and reports
+             (f"{len(measured)} měření, zprávy vydané pro vás: {len(reports)}." if measured and reports
               else f"{len(measured)} měření; zpráva pro vás zatím nebyla vydána." if measured
               else "Po prvním měření tu uvidíte klíčové ukazatele a vývoj."),
              url="#zpravy" if reports else "#mereni", button="Zprávy" if reports else ""),
@@ -50,12 +52,12 @@ def coach_steps(subjects, pending, tables) -> list[dict]:
     subjects, pending = list(subjects), list(pending)
     return [
         step(1, "Žádost o sdílení", bool(subjects) or bool(pending),
-             (f"{len(subjects)} klientů sdílí, {len(pending)} žádostí čeká."
+             (f"Klienti, kteří s vámi sdílejí: {len(subjects)}, čekající žádosti: {len(pending)}."
               if subjects or pending else
               "Požádejte kódem klienta – má ho na QR kartě a ve svém účtu."),
              url="#zadost", button="Požádat"),
         step(2, "Potvrzení klientem", not pending,
-             (f"{len(pending)} žádostí čeká na potvrzení ve sportovcově účtu."
+             (f"Žádosti, které čekají na potvrzení v účtu klienta: {len(pending)}."
               if pending else "Žádná žádost nečeká; klient může sdílení kdykoli odvolat."),
              count=len(pending) or None, optional=not pending),
         step(3, "Přehled týmu", bool(tables),

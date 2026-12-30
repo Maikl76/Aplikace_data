@@ -49,7 +49,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
         step(3, "Měření", bool(measured) and not (plan and plan.status == "overdue"),
              (f"Poslední měření {last.date:%d.%m.%Y}. "
               + (plan.text() if plan and plan.status != "none" else
-                 f"{len(planned)} naplánovaných dnů bez hodnot." if planned else
+                 f"Naplánované dny bez hodnot: {len(planned)}." if planned else
                  "Bez plánu opakování – interval se nastavuje u balíčku pro sport.")
               if measured else
               f"Naplánováno na {planned[0].date:%d.%m.%Y}, hodnoty zatím chybí." if planned else
@@ -75,7 +75,7 @@ def subject_steps(subject, *, sessions, accounts, sharings, may_edit: bool,
               + (f", do {restriction.restriction_valid_until:%d.%m.%Y}."
                  if restriction.restriction_valid_until else ".")
               if restriction else
-              f"{len(exams)} záznamů, bez platného omezení zátěže." if exams else
+              f"Záznamy: {len(exams)}, bez platného omezení zátěže." if exams else
               "Lékařskou prohlídku nebo omezení zátěže zapište – zpráva pak nedoporučí "
               "zátěž, kterou lékař omezil. Bez diagnóz, jen provozní důsledek."),
              url=("#vysetreni" if exams else reverse("exam_new", args=[subject.pk])),

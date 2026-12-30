@@ -14,6 +14,7 @@ import re
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.shortcuts import redirect, render
+from django.views.defaults import page_not_found
 
 from .models import Role
 
@@ -127,6 +128,38 @@ class ModuleMiddleware:
             if part is not None and modules.off_for(user, part.key):
                 return render(request, "core/vypnuto.html", {"cast": part}, status=404)
         return self.get_response(request)
+
+
+class MissingRecordMiddleware:
+    """
+    Číslo záznamu z formuláře nebo adresy je prázdné či nesmyslné (výběr bez volby, podvržené
+    pole): takový záznam není – stránka „tu není“, ne pád aplikace.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        if isinstance(exception, ValueError) and "expected a number but got" in str(exception):
+            return page_not_found(request, exception)
+        return None
+
+
+def write_rules(user) -> list[tuple[str, str]]:
+    """
+    Kam účet nesmí nic uložit: [(vzor adresy, důvod – prázdný = smí)], rozhoduje první shoda.
+    Pro static/js/pristup.js, které takové tlačítko vůbec neukáže; hlídá to RoleAccessMiddleware.
+    """
+    from . import access
+
+    if user.role in READ_ONLY:
+        return [*((f"^{prefix}", "") for prefix in WRITE_ALLOWED_PREFIXES),
+                ("^/", "Účet jen ke čtení.")]
+    return [(pattern, "" if key is None or access.can(user, key) else access.reason(key))
+            for pattern, methods, key in SECTION_RULES if methods is None or "POST" in methods]
 
 
 class RoleAccessMiddleware:

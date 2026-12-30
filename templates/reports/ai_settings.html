@@ -118,8 +118,8 @@
   <p class="text-sm text-2 mb-4 max-w-3xl">Z posledních zpráv: kolik textu diagnostici u vydaných zpráv přepsali
     (méně = lepší) a jak text od modelu hodnotili.</p>
   <div class="grid sm:grid-cols-3 gap-4 mb-5 max-w-4xl">
-    <div class="card p-4"><div class="kpi-value">{{ stats.celkem }}</div><div class="text-sm text-muted">zpráv celkem</div></div>
-    <div class="card p-4"><div class="kpi-value">{{ stats.odmitnuto }}</div><div class="text-sm text-muted">textů odmítnuto kvůli číslům (použil se text z výsledků)</div></div>
+    <div class="card p-4"><div class="kpi-value">{{ stats.celkem }}</div><div class="text-sm text-muted">{{ stats.celkem|tvar:"zpráva,zprávy,zpráv" }} celkem</div></div>
+    <div class="card p-4"><div class="kpi-value">{{ stats.odmitnuto }}</div><div class="text-sm text-muted">{{ stats.odmitnuto|tvar:"text odmítnutý,texty odmítnuté,textů odmítnutých" }} kvůli číslům (použil se text z výsledků)</div></div>
     <div class="card p-4"><div class="kpi-value">{{ stats.nedostupny }}</div><div class="text-sm text-muted">model nebyl dostupný</div></div>
   </div>
   <div class="card overflow-x-auto max-w-4xl mb-5">

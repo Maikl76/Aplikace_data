@@ -147,7 +147,7 @@ def test_rucni_zadani_se_zepta_a_rozhodnuti_plati(lab):
     html = client.post(url, post, HTTP_HX_REQUEST="true").content.decode()
     assert "Pokus 1 nesedí (obvykle 5 až 80 cm), proto se nepočítá." in html
     assert "Je to správně" in html
-    assert "Jedno číslo nesedí, proto se nepočítá." in client.get(url).content.decode()
+    assert "Jedno číslo nesedí, proto se nepočítá." in html
     assert queries.session_metric_values(session)[("cmj_height", "B", "", None, "")]["value"] == 33
 
     # potvrzení: počítá se, další uložení mřížky na tom nic nezmění

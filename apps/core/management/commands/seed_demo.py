@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from apps.catalog.models import MetricDef, Protocol
 from apps.core.colleagues import INSTALL_PASSWORD
-from apps.core.models import Organization, Role, User
+from apps.core.models import FIRST_ORGANIZATION, Organization, Role, User
 from apps.measurements import questionnaires
 from apps.measurements.models import (
     Measurement,
@@ -175,8 +175,7 @@ class Command(BaseCommand):
         call_command("seed_catalog", verbosity=0)
 
         org, _ = Organization.objects.get_or_create(
-            short_name="ftvs", defaults={"name": "FTVS UK – laboratoř funkční diagnostiky"},
-        )
+            short_name=FIRST_ORGANIZATION["short_name"], defaults=FIRST_ORGANIZATION)
 
         demo_password = self._ensure_admin(org, options.get("admin_password"))
 

@@ -1,0 +1,9 @@
+{% extends user.is_authenticated|yesno:"base.html,public_base.html" %}
+{% block title %}Odešlete to prosím znovu – FTVS{% endblock %}
+{% block content %}
+<div class="card p-6 max-w-xl">
+  <h1 class="text-lg font-semibold mb-2">Odešlete to prosím znovu</h1>
+  <p class="text-sm text-2">Stránka byla otevřená dlouho, nebo jste se mezitím přihlásili jinde. Nic se neuložilo. Vraťte se, stránku obnovte a odešlete ji znovu.</p>
+  <a href="javascript:history.back()" class="btn mt-4">Zpět</a>
+</div>
+{% endblock %}

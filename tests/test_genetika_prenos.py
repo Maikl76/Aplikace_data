@@ -254,7 +254,7 @@ def test_prejmenovane_a_smazane_v_genetice_bez_kopii(org):
     assert GeneInteraction.objects.count() == 4              # náhled nic nezměnil
 
     response = client.post(f"/nastaveni/prenos/{item.pk}/", {"akce": "nacist"}, follow=True)
-    assert "4 smazaných v genetice" in response.content.decode()
+    assert "smazané v genetice 4" in response.content.decode()
     assert set(GeneInteraction.objects.values_list("title", flat=True)) == {
         "ACE a ACTN3", "Varianta mimo balíček", "Cizí pracoviště"}
     assert list(ForbiddenStatement.objects.filter(card__isnull=True)
