@@ -18,7 +18,7 @@ opora, první v tomhle pořadí:
    měření, strana, režim, rychlost, test). Hodnoty z literatury a **vlastní hodnoty
    laboratoře** (`Norm.lab_value`) mohou pro jednu skupinu platit vedle sebe; jsou-li stejně
    konkrétní, rozhoduje norma z literatury.
-3. **Cílové pásmo** – hranice metodika u nároku sportu (Nároky sportu).
+3. **Cílové pásmo** – hranice metodika u nároku sportu (sport, krok *Na čem záleží*).
 
 Když není ani jedno, zpráva napíše, že postavení posoudit nejde.
 
@@ -28,7 +28,7 @@ vlastní data i norma řeknou „nad“ a „pod“, ne „lépe“ a „hůř�
 ## Minimum skupiny
 
 Kolik klientů musí skupina mít, aby vlastní data rozhodovala, nastavuje
-**správce** v *Metodika testování → Další nastavení → Interní reference* (minimum pracoviště,
+**správce** v *Metodika testování → Další nastavení → Srovnání s našimi klienty* (minimum pracoviště,
 výchozí 8, nejméně 5). Metodik sportu může pro svůj sport minimum jen
 zvýšit. Menší skupina se nepoužije a rozhodne norma.
 

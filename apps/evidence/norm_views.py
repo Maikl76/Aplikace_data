@@ -91,7 +91,7 @@ def article_norm(request, pk):
     record(request, AuditLog.Action.CREATE, norm, norma=str(norm), stav="návrh",
            clanek=article.pk, z_clanku=origin)
     messages.success(request, f"Návrh normy {norm.metric.name} pro „{norm.scope_label}“ je "
-                              f"v Normách – rozhodne {_who_decides(norm)}.")
+                              f"u výsledku – rozhodne {_who_decides(norm)}.")
     return redirect(_back(article, f"norma-{index}"))
 
 

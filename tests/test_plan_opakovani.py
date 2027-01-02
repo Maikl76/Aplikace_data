@@ -185,7 +185,8 @@ def test_portal_trener_baterie_a_prikaz(org, settings):
                        follow=True).content.decode()
     battery.refresh_from_db()
     assert "1 až 104" in text and battery.retest_weeks == 8
-    assert 'name="tydny"' in client.get(reverse("sport_list")).content.decode()
+    assert 'name="tydny"' in client.get(
+        reverse("sport_detail", args=[sport.pk]) + "?krok=1").content.decode()
 
     protocol, metric = _catalog(org)
     subject = Subject.objects.create(organization=org, code="FTVS-0001", sport=sport)

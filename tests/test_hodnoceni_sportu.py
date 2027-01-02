@@ -1,9 +1,9 @@
 """
-Hodnocení sportu (Metodika testování → Hodnocení sportu): pro jeden sport řetěz
+Hodnocení sportu (stránka sportu → Další možnosti → Hodnocení sportu): pro jeden sport řetěz
 nárok → postavení → změna → pravidla → poznatky a genetika jako kontext. Stav každé
 buňky, dopad na zprávu, závislosti (pravidlo na změnu bez MDC, na z-skóre bez normy),
-souhrn, další krok v pevném pořadí, odkazy v kontextu sportu s cestou zpět; genetiku
-vidí jen účet s přístupem ke genetice. Smyšlená data.
+odkazy k otázce výsledku jen pro ten sport; genetiku vidí jen účet s přístupem ke genetice.
+Smyšlená data.
 """
 
 import pytest
@@ -170,15 +170,8 @@ def test_retez_pro_sport(lab):
     assert "zpráva mluví o genech: ACTN3" == power["genetics"].detail
     assert shoulder["genetics"].state == chain.NONE
 
-    summary = data["summary"]
-    assert summary["metrics"] == 4 and summary["position"] == 2 and summary["change"] == 1
-    assert summary["rules"] == 3 and summary["warnings"] == 2
-    assert summary["demands"] == 2 and summary["demands_proposed"] == 1
+    assert data["demands_used"] and len(data["rows"]) == 4
     assert data["pending"] == {"normy": 1, "mdc": 1, "pravidla": 0}
-    # další krok: první nevyřešené postavení podle důležitosti schopnosti
-    assert data["next"]["step"] == "postaveni"
-    assert data["next"]["text"] == ("Doplňte normu nebo cílové pásmo u výsledku Síla stisku – "
-                                    "Síla stisku, doplňková.")
 
 
 def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):
@@ -195,45 +188,23 @@ def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):
                              "v ukazateli Výška výskoku – chybí norma."]
 
 
-def test_dalsi_krok_v_poradi(lab):
-    tenis = lab["tenis"]
-    SportDemand.objects.filter(sport=tenis).update(status="navrh")
-    assert chain.build(tenis, lab["admin"])["next"]["text"].startswith("Schvalte nároky sportu")
-    SportDemand.objects.filter(sport=tenis).delete()
-    nxt = chain.build(tenis, lab["admin"])["next"]
-    assert nxt["step"] == "naroky" and "Začněte nároky sportu" in nxt["text"]
-    assert nxt["url"] == f"/nastaveni/naroky/?pro={tenis.pk}&zpet=hodnoceni"
-
-
-def test_stranka_odkazy_a_cesta_zpet(lab):
-    tenis = lab["tenis"]
-    admin = _client(lab["admin"])
+def test_stranka_a_jeji_odkazy(lab):
+    tenis, admin = lab["tenis"], _client(lab["admin"])
     response = admin.get(f"/nastaveni/hodnoceni/?pro={tenis.pk}")
     html = response.content.decode()
-    assert response.status_code == 200
-    assert "data-zpet-dalsi" in html                # stránka patří do Dalšího nastavení
+    assert response.status_code == 200 and f'href="/sporty/{tenis.pk}/"' in html      # zpět na sport
     assert 'data-schopnost="vybusna-sila"' in html and 'data-bez-naroku' in html
     assert "Genetika (kontext, hodnocení nemění)" in html
-    # pět otázek: co už zpráva umí, a odkaz rovnou na to, co chybí
-    questions = {q["key"]: q for q in response.context["questions"]}
-    assert list(questions) == ["naroky", "postaveni", "zmena", "pravidla", "poznatky"]
-    assert questions["naroky"]["done"] and questions["naroky"]["text"] == (
-        "Na 2 schopnostech. 1 návrh čeká na schválení.")
-    assert questions["postaveni"]["text"] == "Zpráva to řekne u 2 ze 4 výsledků."
-    assert questions["postaveni"]["url"] == response.context["data"]["next"]["url"]
-    assert "Neukáže se 2, chybí k tomu MDC nebo norma." in questions["pravidla"]["text"]
-    assert html.count('data-hotovo="1"') == 1 and "Je to hodně, nebo málo?" in html
-    assert f'href="/nastaveni/normy/ukazatel/{lab["grip"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' \
-        in html
-    assert f'href="/nastaveni/mdc/{lab["ratio"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' in html
-    # cílová stránka ukáže cestu zpět na přehled
-    target = admin.get(f"/nastaveni/mdc/{lab['ratio'].pk}/?pro={tenis.pk}&zpet=hodnoceni")
-    assert f'href="/nastaveni/hodnoceni/?pro={tenis.pk}"' in target.content.decode()
-    assert "data-zpet-hodnoceni" in target.content.decode()
-    assert "data-zpet-hodnoceni" not in admin.get(
-        f"/nastaveni/mdc/{lab['ratio'].pk}/?pro={tenis.pk}").content.decode()
-    insights = admin.get(f"/clanky/poznatky/?sport={tenis.pk}&stav=vse&zpet=hodnoceni")
-    assert "data-zpet-hodnoceni" in insights.content.decode()
+    # co chybí, se doplní u výsledku jen pro tenis, nárok a poznatky na stránce sportu
+    for metric, question in ((lab["grip"], "srovnani"), (lab["ratio"], "zmena")):
+        url = f"/sporty/vysledky/{metric.pk}/?otazka={question}&pro={tenis.pk}"
+        assert f'href="{url.replace("&", "&amp;")}"' in html
+        page = admin.get(url)
+        assert page.status_code == 200 and page.context["sport"] == tenis
+    assert f'href="/sporty/{tenis.pk}/?krok=2#narok-' in html
+    assert f'href="/sporty/{tenis.pk}/?krok=4"' in html
+    # bez sportu není co hodnotit: seznam sportů
+    assert admin.get("/nastaveni/hodnoceni/").url == "/sporty/"
 
     # bez přístupu ke genetice sloupec genetiky není
     metodik = User.objects.create(username="metodik", organization=lab["org"],
@@ -258,6 +229,6 @@ def test_vnejsi_vchod_necte_data_sportovcu(lab, monkeypatch):
 def test_sport_bez_baterie_a_naroku(lab):
     empty = Sport.objects.create(organization=lab["org"], code="golf", name="Golf")
     data = chain.build(empty, lab["admin"])
-    assert data["abilities"] == [] and data["others"] == [] and not data["has_battery"]
+    assert data["abilities"] == [] and data["others"] == []
     html = _client(lab["admin"]).get(f"/nastaveni/hodnoceni/?pro={empty.pk}").content.decode()
-    assert "Zatím není určeno." in html and "nemá nároky ani balíček testů" in html
+    assert "nemá nároky ani balíček testů" in html

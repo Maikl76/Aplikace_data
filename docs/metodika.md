@@ -1,16 +1,17 @@
 # Metodika testování
 
-Metodika má jediný cíl: **aby zpráva o naměřeném čísle klientovi něco řekla.** Proto má jen tři
-místa a na každé stránce jedno hlavní tlačítko, které vede dál.
+Metodika má jediný cíl: **aby zpráva o naměřeném čísle klientovi něco řekla.** Má čtyři místa
+a na každé stránce jedno hlavní tlačítko, které vede dál.
 
 | Místo | K čemu je |
 |---|---|
 | **Produkty** (`/sporty/produkty/`) | co laboratoř klientovi nabízí; tady se nastaví všechno, co zpráva potřebuje |
+| **Sporty** (`/sporty/`) | co má sport jinak než ostatní; nic z toho není povinné |
 | **Články** (`/clanky/`) | nahrát studii a vybrat, co z ní zprávy použijí (`docs/clanky.md`) |
-| **Další nastavení** (`/nastaveni/metodika/`) | testy, dotazníky, jak zpráva vypadá, sporty, všechny hodnoty na jednom místě i s historií; pro běžnou přípravu produktu tam není potřeba chodit |
+| **Další nastavení** (`/nastaveni/metodika/`) | co se mění jen občas: testy, přístroje, dotazníky, jak zpráva vypadá, srovnání s našimi klienty, složitější upozornění |
 
-Sport je jen **upřesnění**: odpovědi platí pro všechny klienty a jen tam, kde má mít sport jinou
-hodnotu (norma pro tenis), se zapíše zvlášť v Dalším nastavení.
+V seznamu produktů i sportů je u každého řádku, kdo za něj odpovídá a jak daleko je
+(`docs/odpovednosti.md`).
 
 ## Produkt ve třech krocích
 
@@ -54,17 +55,63 @@ ní ukázka zprávy. Každá odpověď je ve zprávě **jedna věta**.
   skupiny. Potřebuje hodnoty s průměrem a rozptylem; když se odškrtnou, aplikace na to upozorní.
 - Kde se MDC nepoužívá (je vypnuté, nebo platí jen pro jiné sporty a produkty – `docs/moduly.md`),
   na změnu se neptá a otázky jsou tři.
+- **Věta pro trenéra a jak probíhá test** jsou u první otázky v rozbalení. Větu umí navrhnout
+  jazykový model; uloží se, až ji metodik použije. Když text mezitím změnil kolega, aplikace ho
+  starší verzí nepřepíše a napíše, jak zní teď.
 
-Odpovědi jsou obyčejné záznamy, které zpráva používala vždycky (popis, norma, MDC, pravidlo). Proto
-jsou vidět i v Dalším nastavení a mají tam historii: kdo, kdy a proč co změnil.
+Odpovědi jsou obyčejné záznamy, které zpráva používala vždycky (popis, norma, MDC, pravidlo). Mají
+historii – kdo, kdy a proč co změnil – pod odkazem **Podrobnosti a historie** u otázky. Tam se
+zapisují i hodnoty pro skupiny (ženy 15–19 let, levá strana) a návrhy z literatury.
+
+### Pro koho
+
+Nad otázkami 2–4 je volba **Pro koho: Všichni / sport**. Odpověď *Všichni* platí pro každého
+klienta. Odpověď pro sport platí jen jeho klientům a ostatním se nic nezmění:
+
+- nabídka i ukázka zprávy ukazují hodnoty toho, kdo je vybraný;
+- **zpátky ke společné hodnotě:** u srovnání odškrtnout všechno, u chyby měření vybrat
+  *Společná hodnota*, upozornění sportu zrušit;
+- společné upozornění je u sportu jen ke čtení – platí i ostatním, mění se u *Všichni*;
+- věta pro klienta je jedna pro všechny a *Bez upozornění* také;
+- v nabídce jsou jen sporty z rozsahu účtu; první jsou ty, které u výsledku něco vlastního mají.
+
+Vedlejší výsledky testu (ne hlavní) mají tytéž otázky, odkaz je u testu (*Testy → test → Co zpráva
+řekne o výsledcích testu*).
+
+## Sport ve čtyřech krocích
+
+Stránka sportu (`/sporty/<pk>/?krok=1`) má stejnou podobu jako výsledek: nahoře kroky, vlevo jeden
+krok, vpravo ukázka zprávy pro smyšleného klienta toho sportu.
+
+1. **Které testy** – balíček, který se klientovi při testování zaškrtne sám (`docs/balicky.md`).
+2. **Na čem záleží** – schopnosti, které ve sportu rozhodují, a čím se měří
+   (`docs/naroky-sportu.md`).
+3. **Jiné hodnoty než ostatní** – výsledky, které se ve sportu měří. U každého je, co má sport
+   vlastní a co zpráva neřekne; kliknutí otevře otázku rovnou *Pro koho: sport* a po uložení se jde
+   na další. Chybět může jen srovnání a chyba měření: věta pro klienta je společná a upozornění
+   u výsledku mít nemusí každý.
+4. **Co pomáhá v tréninku** – poznatky z článků ke schopnostem; návrhy jdou schválit přímo tady.
+
+Seznam sportů říká *hotovo*, *hotové 3 ze 4 kroků* nebo *zatím nic*. Kroky částí, které sport
+nepoužívá (`docs/moduly.md`), na stránce nejsou a dole je napsáno proč. V *Dalších možnostech
+sportu* je druh, začátek sezóny, smazání a podrobná kontrola **Hodnocení sportu**
+(`docs/hodnoceni-sportu.md`).
+
+## Dřívější stránky
+
+Stránky Normy, MDC, Popisy pro klienta, Kdo za co odpovídá a Nároky sportu zanikly. Jejich adresy
+fungují dál: se sportem (`?pro=`) vedou na jeho stránku, jinak na produkty nebo sporty. Hodnoty,
+zdroje i historie zůstaly.
 
 ## Kdo rozhoduje
 
 - **Metodik odpovědný za produkt** (nastavení testů a produkt v rozsahu účtu) rozhoduje o svých
   výsledcích **sám, jedním kliknutím**. Aplikace si u záznamu pamatuje kdo, kdy a podle čeho.
-- **Metodik sportu** upřesní hodnotu jen pro svůj sport.
-- Ostatní odpovědi čtou a hodnotu mohou **navrhnout** (u článku *Použít*, v Normách, MDC
-  a Pravidlech *Uložit jako návrh*); platit začne, až ji odpovědný metodik použije.
+- **Metodik sportu** rozhoduje o odpovědích jen pro svůj sport (Pro koho) a o jeho testech, nárocích
+  a poznatcích.
+- Ostatní odpovědi čtou a hodnotu mohou **navrhnout** (u článku *Použít*, v Podrobnostech a historii
+  *Uložit jako návrh*); platit začne, až ji odpovědný metodik použije. Čekající návrh je vidět
+  v seznamu produktů nebo sportů (*čeká návrh*).
 - Za produkt bez odpovědného rozhoduje jen správce (`docs/odpovednosti.md`).
 
 ## Ve zprávě
@@ -83,15 +130,23 @@ se liší, a že skutečnou změnu zatím nejde posoudit.
 ## Pro vývojáře
 
 - Otázky a co je zodpovězené: `apps/catalog/answers.py` – jedna pravda pro seznam produktů, stránku
-  produktu, Kdo za co odpovídá i Asistentku. Počítají se testy, které pracoviště
-  opravdu měří: v produktech a v balíčcích sportů (`steps.tests_in_use`).
-- Stránka výsledku: `apps/catalog/result_views.py`, nabídka a uložení `result_setup.py`, ukázka
+  produktu i sportu, Přehled a Asistentku. `Answers.state(metric, sport)` počítá pro sport odpovědi
+  společné i jeho vlastní. Počítají se testy, které pracoviště opravdu měří: v produktech
+  a v balíčcích sportů (`steps.tests_in_use`). Odkaz na otázku skládá `answers.result_url`.
+- Stránka výsledku: `apps/catalog/result_views.py` (`Place` drží, pro koho se odpovídá a odkud se
+  přišlo), nabídka a uložení `result_setup.py` (`sport=None` = pro všechny), ukázka
   `result_preview.py`; šablony `templates/catalog/result.html`, `_result_preview.html`,
   `otazky/*.html`.
-- Stránka produktu: `apps/catalog/product_views.py`; Další nastavení: `more_views.py`; tři záložky:
-  `templates/catalog/_tabs.html`.
+- Sport: stav kroků `apps/catalog/sport_state.py` (pro dvacet sportů stejně dotazů jako pro jeden),
+  stránka `sport_views.py`, ukázka `sport_preview.py`; šablony `templates/catalog/sport.html`,
+  `_sport_*.html`. Ukládají pohledy částí: `battery_views.py`, `demand_views.py`, `result_views.py`,
+  `evidence/insight_views.py`.
+- Stránka produktu: `apps/catalog/product_views.py`; Další nastavení: `more_views.py`; záložky:
+  `templates/catalog/_tabs.html`. Přístroje a *Jak zpráva vypadá* patří dvěma sekcím; která lišta
+  a cesta zpět se ukáže, drží `core/context_processors.section` podle toho, odkud se přišlo.
 - Věty ve zprávě: `apps/reports/sentences.py`, srovnání `apps/reports/results.py` (`compare`).
 - Upozornění jednou větou: `apps/rules/simple.py`, kdo pravidlo smí změnit: `apps/rules/rights.py`.
 - Nálezy z článků: `apps/evidence/findings.py` (`docs/clanky.md`).
 - Testy: `tests/test_metodika_vysledek.py`, `tests/test_metodika_produkt.py`,
-  `tests/test_clanky_nalezy.py`, `tests/test_zprava_vety.py`.
+  `tests/test_sport_stranka.py`, `tests/test_popisy_pro_klienta.py`, `tests/test_clanky_nalezy.py`,
+  `tests/test_zprava_vety.py`.

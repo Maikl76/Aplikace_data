@@ -1,31 +1,28 @@
 """
-Metodika testování → Další nastavení → Nároky sportu.
+Sport → Na čem záleží: které schopnosti rozhodují, jak moc, proč a čím se měří.
 
-Pro vybraný sport: které schopnosti rozhodují, jak moc, proč a čím se měří. Bez sportu
-přehled sportů účtu. Číst smí každý z laboratoře, měnit metodik sportu nebo správce
-(apps.catalog.demands.may_edit). Co je schválené (stav platí), jde hned do konceptů zpráv;
-vydané zprávy se nemění.
+Ukládání formulářů druhého kroku stránky sportu (sport_views.py). Číst smí každý z laboratoře,
+měnit metodik sportu nebo správce (apps.catalog.demands.may_edit). Co je schválené (stav platí),
+jde hned do konceptů zpráv; vydané zprávy se nemění.
 """
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
-from django.urls import reverse
 
-from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
 from . import demand_seeds, demands, protocol_setup
 from .models import SportDemand
+from .sport_state import DEMANDS, sport_url
 from .threshold_views import context_for
 
 DENIED = "Nároky sportu nastavuje metodik toho sportu nebo správce."
 
 
 def _url(sport, anchor="") -> str:
-    return (reverse("sport_demands") + (f"?pro={sport.pk}" if sport is not None else "")
-            + (f"#{anchor}" if anchor else ""))
+    return sport_url(sport, DEMANDS, anchor)
 
 
 def _denied(request):
@@ -131,24 +128,15 @@ def _post(request, sport):
 
 @login_required
 def sport_demands(request):
-    user = request.user
-    if user.organization is None:
-        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
-        return redirect("workplace")
-    context = context_for(request, part="naroky")
-    sport = context["sport"]
-    if request.method == "POST":
-        if sport is None:
-            messages.error(request, "Vyberte sport, pro který nároky nastavujete.")
-            return redirect("sport_demands")
+    """Uloží formulář nároků; otevřená adresa (dřív stránka Nároky sportu) vede ke sportu."""
+    sport = context_for(request, part="naroky")["sport"]
+    if request.method == "POST" and sport is not None:
         return _post(request, sport)
+    return redirect(_url(sport) if sport is not None else "sport_list")
 
-    page = {**context, "tab": "naroky", "url_base": reverse("sport_demands"),
-            "importances": SportDemand.Importance.choices}
-    if sport is None:
-        page["overview"] = demands.overview(context["sports"])
-        return render(request, "catalog/demands.html", page)
 
+def page(user, sport) -> dict:
+    """Druhý krok stránky sportu: schopnosti s výsledky a co jde přidat."""
     items = demands.rows(sport)
     measured = demands.battery_metric_ids(sport)
     metrics = list(protocol_setup.available_metrics(user.organization))
@@ -158,20 +146,15 @@ def sport_demands(request):
     found = insights.for_sport(sport)
     for row in items:                 # schválené poznatky z článků ke schopnosti (i obecné)
         row["insights"] = found["approved"].get(row["demand"].ability_id, [])
-    page.update({
-        "rows": items, "may_edit": may_edit,
-        "active": [r for r in items if r["demand"].status == SportDemand.Status.ACTIVE],
+    return {
+        "rows": items, "may_edit": may_edit, "importances": SportDemand.Importance.choices,
         "proposed": [r for r in items if r["demand"].status == SportDemand.Status.PROPOSED],
-        "retired": [r for r in items if r["demand"].status == SportDemand.Status.RETIRED],
         "missing": list(demands.missing_abilities(sport)),
         "from_battery": demands.from_battery(sport) if may_edit else [],
         # ukazatele k výběru: nejdřív ty, které se ve sportu měří
         "metrics_measured": [m for m in metrics if m.pk in measured],
         "metrics_other": [m for m in metrics if m.pk not in measured],
-        "deciders": access.Responsibility(user.organization).for_sport(sport.pk),
-        "insights": found,
         "max_indicators": demands.MAX_INDICATORS,
         # připravený návrh z repozitáře (katalog/naroky) – nabídne se, nenačítá se sám
         "seed": demand_seeds.pending(sport) if may_edit else None,
-    })
-    return render(request, "catalog/demands.html", page)
+    }

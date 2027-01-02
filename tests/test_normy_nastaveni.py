@@ -55,26 +55,18 @@ def _norm_data(metric, **extra):
     return data
 
 
-def test_prehled_norem(org):
+def test_neuplna_norma_se_oznaci_a_za_odpoved_se_nepocita(org):
     admin, client = _user(org, Role.ADMIN, "spravce")
     _, lab = _user(org, Role.LAB, "laborant")
-    _, key, other = _catalog(org)
-    url = reverse("norms_settings")
-    page = client.get(url)
-    assert page.status_code == 200
-    text = page.content.decode()
-    assert "Nová norma" in text and "Zatím žádná norma" in text
-    text = lab.get(url).content.decode()
-    assert "Nová norma" not in text and "Normy podle ukazatele" in text
-    # vede sem Další nastavení, ne administrace
-    more = client.get(reverse("method_settings")).content.decode()
-    assert f'href="{url}"' in more and "/admin/catalog/norm/" not in more
-
-    # neúplná norma se v přehledu označí a za odpověď „hodně, nebo málo“ se nepočítá
+    _, key, _ = _catalog(org)
+    url = reverse("norm_metric", args=[key.pk])
+    assert "Přidat normu nebo návrh" in client.get(url).content.decode()
+    assert "Přidat normu nebo návrh" not in lab.get(url).content.decode()
     Norm.objects.create(organization=org, metric=key, mean=100, source_citation="krátké")
-    page = client.get(url)
-    assert "doplnit" in page.content.decode()
+    assert "doplnit" in client.get(url).content.decode()
     assert not answers.result(admin, key).answers["srovnani"]
+    # dřívější seznam norem vede k produktům
+    assert client.get(reverse("norms_settings")).url == reverse("products")
 
 
 def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
@@ -122,8 +114,6 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     text = client.get(resp.url).content.decode()
     assert "sedí na 1" in text and "ženy · národní úroveň" in text and "30,5 ± 4,2" in text
     assert "percentily P10 24, P50 30, P90 36" in text
-    overview = client.get(reverse("norms_settings")).content.decode()
-    assert "ženy · národní úroveň" in overview and "30,5 ± 4,2" in overview
     # výběr normy ve zprávě: sedí na sportovkyni národní úrovně, ne na trénovaného muže
     woman, man = Subject.objects.order_by("code")
     assert find_norm(key, woman) == norm and find_norm(key, man) is None

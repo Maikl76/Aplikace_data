@@ -17,7 +17,7 @@ static/js/co_merit.js). Vstup: offer = nabídka se zaškrtnutím, pole = jméno 
   <h3 class="cm-skupina" id="cm-balicky">Balíčky pro sport</h3>
   <div class="cm-cipy" role="group" aria-labelledby="cm-balicky" data-cm-balicky>
     {% for b in offer.packages %}{% include "measurements/_balicek_cip.html" %}{% empty %}
-      <p class="text-sm text-muted">{% if offer.packages_off %}Pracoviště má balíčky vypnuté. Zapne je {% if pristup.manage %}<a class="link" href="{% url 'workplace_org' %}#moduly">Nastavení → Pracoviště</a>{% else %}správce v Nastavení → Pracoviště{% endif %}.{% elif not offer.other_packages %}Zatím tu žádný není. Skládají se v <a class="link" href="{% url 'sport_list' %}">Metodice testování → Další nastavení → Sporty a balíčky</a>.{% endif %}</p>
+      <p class="text-sm text-muted">{% if offer.packages_off %}Pracoviště má balíčky vypnuté. Zapne je {% if pristup.manage %}<a class="link" href="{% url 'workplace_org' %}#moduly">Nastavení → Pracoviště</a>{% else %}správce v Nastavení → Pracoviště{% endif %}.{% elif not offer.other_packages %}Zatím tu žádný není. Skládají se v <a class="link" href="{% url 'sport_list' %}">Metodice testování → Sporty</a>.{% endif %}</p>
     {% endfor %}
   </div>
   {% if offer.other_packages %}<details class="mt-2 text-sm"><summary class="link cursor-pointer">Balíčky jiných sportů ({{ offer.other_packages|length }})</summary>

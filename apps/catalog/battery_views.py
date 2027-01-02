@@ -1,8 +1,8 @@
 """
-Zaměření (sporty i jiná) a balíčky testů – správa přímo v aplikaci, bez administrace.
+Zaměření (sporty i jiná) a balíčky testů: seznam, založení, sezóna, smazání a balíček.
 
-Úpravy balíčku jdou přes HTMX: server vrátí překreslenou kartu balíčku
-a ta se v stránce vymění. Žádný JavaScript navíc.
+Úpravy balíčku na stránce sportu (sport_views.py) jdou přes HTMX: server vrátí překreslenou
+kartu balíčku a ta se v stránce vymění. Žádný JavaScript navíc.
 """
 
 from django.contrib import messages
@@ -19,7 +19,9 @@ from apps.core.audit import record
 from apps.core.models import AuditLog, default_organization
 from apps.subjects.models import Sport
 
+from . import demands, sport_state
 from .models import BatteryItem, Protocol, TestBattery
+from .sport_state import TESTS, sport_url
 
 
 def _batteries(user):
@@ -35,14 +37,22 @@ def _catalog_protocols(user):
     return Protocol.objects.filter(scope)
 
 
-def _back(sport):
-    """Zpět na seznam sportů, řádek sportu se rozbalí."""
-    return redirect(reverse("sport_list") + f"#zamereni-{sport.code}")
+def _back(sport, anchor=""):
+    """Zpět na stránku sportu k jeho balíčku (nebo do Dalších možností)."""
+    return redirect(sport_url(sport, TESTS, anchor))
+
+
+def with_choices(user, batteries) -> list:
+    """Balíčky i s testy, které do nich jde přidat (``battery.available``)."""
+    protocols = list(_catalog_protocols(user).filter(is_active=True).order_by("name"))
+    for battery in batteries:
+        used = {item.protocol_id for item in battery.items.all()}
+        battery.available = [p for p in protocols if p.pk not in used]
+    return list(batteries)
 
 
 def _card(request, battery):
-    battery.available = list(_catalog_protocols(request.user).filter(is_active=True).exclude(
-        pk__in=battery.items.values("protocol")).order_by("name"))
+    with_choices(request.user, [battery])
     return render(request, "catalog/_battery.html", {"battery": battery})
 
 
@@ -56,8 +66,8 @@ def sport_list(request):
         org = request.user.organization or default_organization()
         if name and not access.may_add_sport(request.user):
             messages.error(request, "Nový sport nebo zaměření zakládá správce nebo účet se "
-                                    "všemi sporty a zaměřeními – sám byste ho ve svém rozsahu "
-                                    "neviděl.")
+                                    "všemi sporty a zaměřeními – jinak by ve vašem rozsahu "
+                                    "nebyl vidět.")
             return redirect("sport_list")
         if name and org is None:
             messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
@@ -68,9 +78,8 @@ def sport_list(request):
             if created:
                 TestBattery.objects.create(organization=org, sport=sport)
                 record(request, AuditLog.Action.CREATE, sport)
-                messages.success(request, (f"Sport „{name}“ založen" if sport.is_sport else
-                                           f"Zaměření „{name}“ založeno")
-                                 + " i s prázdným balíčkem testů.")
+                messages.success(request, f"Sport „{name}“ založen." if sport.is_sport else
+                                 f"Zaměření „{name}“ založeno.")
             else:
                 messages.info(request, f"{sport.kind_label} „{sport.name}“ už existuje.")
             return _back(sport)
@@ -78,35 +87,27 @@ def sport_list(request):
 
     from apps.core import entrance
 
-    sports = Sport.objects.for_user(request.user).order_by("name")
-    if not entrance.is_outer():            # počet klientů je údaj z dat – jen v laboratoři
-        sports = sports.annotate(pocet_sportovcu=Count("subjects", distinct=True))
-    batteries = (_batteries(request.user).select_related("sport")
-                 .prefetch_related("items__protocol"))
-    protocols = list(_catalog_protocols(request.user).filter(is_active=True).order_by("name"))
-    by_sport = {}
-    for battery in batteries:
-        used = {item.protocol_id for item in battery.items.all()}
-        battery.available = [p for p in protocols if p.pk not in used]
-        by_sport.setdefault(battery.sport_id, []).append(battery)
-    responsible = access.Responsibility(request.user.organization)
-    for sport in sports:
-        sport.baterie = by_sport.get(sport.pk, [])
-        sport.balicky = modules.used("sporty", sport, request.user.organization)
-        sport.ma_obecnou = any(not b.category for b in sport.baterie)
-        sport.metodici = ", ".join(responsible.for_sport(sport.pk))
-    from apps.analytics.compare import MONTHS_LOCATIVE
-    from apps.core import entrance
-
-
-    groups = [{"kod": "sporty", "nazev": "Sporty", "prazdne": "Zatím tu žádný není.",
-               "polozky": [sport for sport in sports if sport.is_sport]}]
-    if others := [sport for sport in sports if not sport.is_sport]:
+    user = request.user
+    states = sport_state.sports(user) if user.organization is not None else []
+    # počet klientů je údaj z dat – jen v laboratoři
+    clients = {} if entrance.is_outer() else dict(
+        Sport.objects.for_user(user).annotate(n=Count("subjects", distinct=True))
+        .values_list("pk", "n"))
+    for state in states:
+        state.clients = clients.get(state.sport.pk)
+        state.may_manage = demands.may_edit(user, state.sport)
+    sports = [s for s in states if s.sport.is_sport]
+    others = [s for s in states if not s.sport.is_sport]
+    groups = [{"kod": "sporty", "nazev": "Sporty", "polozky": sports}]
+    if others:
         groups.append({"kod": "jina-zamereni", "nazev": "Jiná zaměření", "polozky": others})
+    # první nedokončený, za který účet odpovídá, má hlavní tlačítko
+    first = next((s for s in sports + others if s.may_manage and s.started and not s.ready
+                  and (s.mine or access.manage(user))), None)
     return render(request, "catalog/sports.html", {
-        "sports": sports, "skupiny": groups,
-        "kinds": Sport.Kind.choices, "months": list(enumerate(MONTHS_LOCATIVE, start=1)),
-        "may_add_sport": access.may_add_sport(request.user)})
+        "skupiny": groups, "first": first, "kinds": Sport.Kind.choices,
+        "has_methodologists": access.Responsibility(user.organization).active,
+        "may_add_sport": access.may_add_sport(user)})
 
 
 @login_required
@@ -125,11 +126,11 @@ def sport_season(request, sport_pk):
                 raise ValueError
         except ValueError:
             messages.error(request, "Měsíc začátku sezóny vyberte ze seznamu.")
-            return _back(sport)
+            return _back(sport, "dalsi-moznosti")
     kind = request.POST.get("druh") or sport.kind      # starší formulář druh neposílá
     if kind not in Sport.Kind.values:
         messages.error(request, "Druh vyberte ze seznamu.")
-        return _back(sport)
+        return _back(sport, "dalsi-moznosti")
     changed_kind = kind != sport.kind
     sport.season_start_month, sport.kind = month, kind
     sport.save(update_fields=["season_start_month", "kind", "updated_at"])
@@ -142,7 +143,7 @@ def sport_season(request, sport_pk):
         text = (f"{sport.name} je teď jiné zaměření – srovnání od začátku sezóny se u něj "
                 "neukazuje." if changed_kind else f"{sport.name}: uloženo.")
     messages.success(request, text)
-    return _back(sport)
+    return _back(sport, "dalsi-moznosti")
 
 
 def _count(n: int, one: str, few: str, many: str) -> str:

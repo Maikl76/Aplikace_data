@@ -1,5 +1,5 @@
 """
-Nastavení → Interní reference.
+Metodika testování → Další nastavení → Srovnání s našimi klienty (interní reference).
 
 - **Pracoviště** (jen správce): zapnutí pro celé pracoviště, z koho se reference
   počítají (souhlasy – právní otázka za celé pracoviště) a minimum skupiny

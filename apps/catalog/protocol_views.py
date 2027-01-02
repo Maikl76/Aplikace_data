@@ -24,6 +24,7 @@ from apps.core.audit import record
 from apps.core.models import AuditLog
 from apps.reports.narrative import plural
 
+from . import answers
 from . import protocol_setup as setup
 from .battery_views import _batteries
 from .models import (
@@ -163,6 +164,10 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
         "demo_exports": _demo_exports(), "imports": _imports(request.user, protocol),
         # nový ukazatel z článku: (článek, index návrhu, návrh) – banner a skrytá pole
         "z_clanku": from_article,
+        # co o výsledcích zpráva řekne (hlavní první) – vedlejší výsledky jsou jen tady
+        "vysledky": [(pm.metric, pm.is_primary, answers.result_url(pm.metric, test=protocol))
+                     for pm in protocol.protocol_metrics.select_related("metric").order_by(
+                         "-is_primary", "order")] if protocol and protocol.pk else [],
         # zdůvodnění metodiky z článků: proč tento test, jak se měří, jak přesně měří
         "justification": _justification(protocol),
         # tréninkové zóny: odkaz jen u zátěžového testu (nebo u testu, který je už počítá)

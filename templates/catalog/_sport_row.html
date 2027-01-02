@@ -1,0 +1,10 @@
+{% load ui %}
+{# Řádek sportu: název, kolik toho má, jak daleko je a jedno tlačítko. s = sport_state.SportState #}
+<li id="zamereni-{{ s.sport.code }}" data-zamereni="{{ s.sport.code }}">
+  <div class="min-w-0 pr-radek-text">
+    <a class="font-medium link" href="{% url 'sport_detail' s.sport.pk %}">{{ s.sport.name }}</a>
+    <p class="text-xs text-muted">{% if s.tests %}{{ s.tests|length }} {{ s.tests|length|tvar:"test,testy,testů" }}{% else %}bez vlastních testů{% endif %}{% if s.clients is not None %} · {{ s.clients }} {{ s.clients|tvar:"klient,klienti,klientů" }}{% endif %}{% if s.people %} · odpovídá {{ s.people|join:", " }}{% elif has_methodologists %} · <span style="color: var(--warn)">nikdo neodpovídá</span>{% endif %}</p>
+  </div>
+  <span class="badge {% if s.ready %}badge-good{% elif s.started %}badge-warn{% endif %}" data-stav>{{ s.status }}</span>
+  <a class="btn btn-sm{% if s == first %} btn-primary{% endif %}" href="{% url 'sport_detail' s.sport.pk %}" data-otevrit-sport aria-label="{% if s.ready or not s.may_manage %}Otevřít{% elif s.started %}Pokračovat{% else %}Začít{% endif %}: {{ s.sport.name }}">{% if s.ready or not s.may_manage %}Otevřít{% elif s.started %}Pokračovat{% else %}Začít{% endif %}</a>
+</li>

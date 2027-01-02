@@ -22,30 +22,15 @@ Obě čísla se mezi skupinami klientů liší:
 ## Kde a kdo
 
 Zprávy MDC a SWC používají tam, kde je správce zapnul: všude, nebo jen u vybraných sportů
-a produktů (**Nastavení → Pracoviště**, `docs/moduly.md`). Stránka MDC to nahoře připomene.
+a produktů (**Nastavení → Pracoviště**, `docs/moduly.md`). Otázka u výsledku to připomene.
 
-Obecnou MDC u hlavního výsledku nastavíte nejrychleji u produktu v otázce **Je změna skutečná?**
-(`docs/metodika.md`): hodnota z článku, spočítaná z vlastních opakovaných měření, nebo zapsaná.
+MDC nastavíte u výsledku v otázce **Je změna skutečná?** (`docs/metodika.md`): hodnota z článku,
+spočítaná z vlastních opakovaných měření, nebo zapsaná. Volbou **Pro koho** platí pro všechny,
+nebo jen pro jeden sport; sport se ke společné hodnotě vrátí možností *Společná hodnota*.
 
-Všechny hodnoty, hodnoty pro sport a skupiny, SWC a historie jsou v **Metodika testování → Další
-nastavení → MDC.** Nahoře je výběr **Pro koho** – pro koho
-právě pracujete:
-
-- **Metodik sportu** (bez nastavení testů) pracuje vždy
-  pro svůj sport. Nahoře je „Pro koho: Atletika“ a věta „Co tu doplníte,
-  platí pro sport Atletika“. Sloupce přehledu jsou „MDC – Atletika“
-  a „SWC – Atletika“, tlačítko „Uložit MDC – Atletika“. Stránka ukazatele
-  začíná kartou „Pro sport Atletika teď platí“ – vlastní hodnota, nebo
-  obecná – a jmény těch, kdo o hodnotách pro atletiku rozhodují („tady
-  rozhodujete vy“). Ve formulářích jsou jen jeho sporty.
-- **Správce a metodik produktu** volí „Obecné hodnoty (všichni)“,
-  nebo konkrétní sport ze svého rozsahu.
-
-Přehled ukazuje u každého ukazatele hodnotu pro zvolený kontext. U sportu bez
-vlastní hodnoty je pro informaci i obecná („obecná 1,8“). Chybějící hodnotu
-jde doplnit rovnou v přehledu (se zdrojem) – uloží se pro zvolený sport,
-nebo jako obecná. Platnou hodnotu mění stránka ukazatele (**skupiny
-a návrhy**) – s odůvodněním a historií.
+Odkaz **Podrobnosti a historie** u otázky otevře hodnoty pro skupiny (věk, pohlaví, strana, režim),
+SWC, návrhy a historii. Stránka začíná kartou, co pro vybraný sport platí a kdo o tom rozhoduje.
+Metodik sportu bez nastavení testů tam pracuje vždy pro svůj sport.
 
 **Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
@@ -120,7 +105,7 @@ Každá hodnota má **zdroj**:
 - **SWC z norem:** každá norma ukazatele se směrodatnou odchylkou nabídne
   SWC = 0,2 × SD pro svou skupinu (sport, pohlaví, věk, úroveň, strana)
   i s citací normy. Přijmout, nebo odmítnout (odmítnutá se znovu nenabídne).
-- **Z vlastních dat:** *spočítat z dat* u ukazatele. Odhad ze sportu
+- **Z vlastních dat:** *Podrobný výpočet z našich měření* u otázky. Odhad ze sportu
   (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
   metodik sportu. Odhad ze všech klientů je obecná hodnota – uloží ho
   správce nebo metodik odpovědný za produkt. Výsledek ze

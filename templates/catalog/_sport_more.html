@@ -1,0 +1,39 @@
+{% load ui %}
+<details class="mt-5 max-w-3xl" id="dalsi-moznosti">
+  <summary class="link text-sm cursor-pointer">Další možnosti {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}</summary>
+  <div class="card p-5 mt-2 grid grid-cols-1 gap-5 text-sm">
+    <div id="odpovida">
+      <h3 class="font-medium">Kdo za {{ sport.phrase }} odpovídá</h3>
+      <p class="mt-1">{% if state.people %}{{ state.people|join:", " }}{% else %}<span style="color: var(--warn)">nikdo, nastavuje ho jen správce</span>{% endif %}</p>
+      {% if pristup.manage and not vnejsi_vchod %}<p class="text-xs text-muted mt-1">Metodika určíte v <a class="link" href="{% url 'colleagues' %}">Nastavení → Kolegové</a>.</p>{% endif %}
+    </div>
+    {% if hodnoceni %}
+    <div>
+      <h3 class="font-medium">Hodnocení sportu</h3>
+      <p class="text-muted mt-1">Podrobná kontrola: co platí u každého výsledku, návrhy z našich článků a zkouška na smyšlené hodnotě.</p>
+      <a class="btn btn-sm mt-2" href="{% url 'sport_chain' %}?pro={{ sport.pk }}">Otevřít hodnocení</a>
+    </div>
+    {% endif %}
+    {% if nepouziva_se %}<p class="text-muted" data-nepouziva-se>{{ sport.name }} nepoužívá: {{ nepouziva_se|join:", " }}. Vybírá to správce v {% kam "workplace_org" "Nastavení → Pracoviště" %}.</p>{% endif %}
+    {% if not vnejsi_vchod %}<p><a class="link" href="{% url 'subject_list' %}?sport={{ sport.pk }}">Klienti {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}</a></p>{% endif %}
+    {% if muze %}
+    <form method="post" action="{% url 'sport_season' sport.pk %}">
+      {% csrf_token %}
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="block"><span class="text-xs text-2">Druh</span>
+          <select name="druh" class="input mt-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}" {% if sport.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        {% if sport.is_sport %}
+        <label class="block"><span class="text-xs text-2">Sezóna začíná</span>
+          <select name="mesic" class="input mt-1 w-auto">
+            <option value="">v lednu (kalendářní rok)</option>
+            {% for n, name in months %}<option value="{{ n }}" {% if sport.season_start_month == n %}selected{% endif %}>v {{ name }}</option>{% endfor %}
+          </select></label>
+        {% endif %}
+        <button type="submit" class="btn btn-sm">Uložit</button>
+      </div>
+      <p class="text-xs text-muted mt-1">{% if sport.is_sport %}Od začátku sezóny se na kartě, v portálu i ve zprávě počítá srovnání.{% else %}<span data-bez-sezony>Jiné zaměření je bez sezóny, srovnání od jejího začátku se neukazuje.</span>{% endif %}</p>
+    </form>
+    {% endif %}
+    {% if may_add_sport %}<p><a class="link" href="{% url 'sport_delete' sport.pk %}">Smazat {{ sport.phrase }}</a> <span class="text-xs text-muted">Nejdřív uvidíte, co se smaže.</span></p>{% endif %}
+  </div>
+</details>

@@ -132,13 +132,13 @@ def test_metodika_ma_jeden_dalsi_krok(org):
 
     sport = Sport.objects.create(organization=org, name="Florbal", code="florbal")
     assert steps(admin)["Sporty"]["optional"]
-    assert "Florbal: Bez balíčku pro sport" in steps(admin)["Sporty"]["text"]
-    assert steps(admin)["Sporty"]["url"] == reverse("sport_list") + "#zamereni-florbal"
+    assert "Florbal: Vyberte testy, které se ve sportu měří." in steps(admin)["Sporty"]["text"]
+    assert steps(admin)["Sporty"]["url"] == reverse("sport_detail", args=[sport.pk]) + "?krok=1"
 
     protocol, metric = _protocol(org, mdc=None)
     battery = TestBattery.objects.create(organization=org, sport=sport)
     battery.items.create(protocol=protocol)
-    assert "co ve sportu rozhoduje" in steps(admin)["Sporty"]["text"]       # baterie už je
+    assert "na čem ve sportu záleží" in steps(admin)["Sporty"]["text"]       # balíček už je
     TestKind.objects.update(description="Co klient absolvuje.", output="Co klient dostane.")
     products = steps(admin)["Produkty"]
     assert "Co to číslo znamená?" in products["text"]

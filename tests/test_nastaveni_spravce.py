@@ -123,7 +123,7 @@ def test_na_co_ceka_metodik_spravce_nevidi(lab):  # noqa: F811
     metodik.access.sports.set([lab["florbal"]])
     item = _items(admin)["odpovida"][0]
     assert "Spiroergometrie" in item.text and "Force plate" not in item.text
-    assert item.url == reverse("responsibilities") and "produkty" not in _items(admin)
+    assert item.url == reverse("colleagues") and "produkty" not in _items(admin)
     # odkaz vede na stránku, kde je určí; metodik sám tuhle položku nemá
     assert attention.items(metodik) == []
 

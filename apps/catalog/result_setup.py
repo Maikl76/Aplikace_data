@@ -12,12 +12,16 @@ Stránka výsledku (apps/catalog/result_views.py) se ptá:
    nebo vědomě bez upozornění.
 
 Ukládá se do záznamů, které zpráva používá odjakživa (popis pro klienta, normy, MDC, pravidla),
-takže odpovědi jsou vidět i v Dalším nastavení a mají tam historii: kdo, kdy a proč. Kdo za
-výsledek odpovídá, rozhoduje sám (thresholds.may_decide).
+takže mají historii: kdo, kdy a proč (Podrobnosti a historie). Kdo za výsledek odpovídá,
+rozhoduje sám (thresholds.may_decide).
+
+``sport`` = Pro koho: None odpovídá za všechny, jinak jen za klienty toho sportu. Věta pro
+klienta je vždycky jedna pro všechny.
 """
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -27,7 +31,7 @@ from apps.evidence import findings
 from apps.evidence.findings import GROUPS, INSIGHTS, LIMITS, RELIABILITY, FindingError, cz
 
 from .answers import ALERT, MEANING
-from .models import ChangeThreshold, Norm
+from .models import ChangeThreshold, MetricDef, Norm, Protocol, ReviewStatus
 
 MAX_TEXT = 600
 SHOWN = 8                     # hodnot z článků hned, zbytek sbalený
@@ -84,6 +88,22 @@ def _unit(metric) -> str:
     return "" if metric.unit in ("", "-") else f" {metric.unit}"
 
 
+def sports_with_own(metric, user) -> list:
+    """Sporty, které u výsledku mají (nebo mají navrženou či nalezenou v článku) vlastní hodnotu."""
+    from apps.rules import simple
+
+    from .thresholds import user_sports
+
+    live = (ReviewStatus.ACTIVE, ReviewStatus.PROPOSED)
+    ids = {r.applies_to_sport_id for r in simple.about(metric, user.organization)}
+    for model in (Norm, ChangeThreshold):
+        ids |= set(model.objects.filter(metric=metric, status__in=live)
+                   .values_list("sport_id", flat=True))
+    ids |= {f.sport.pk for f in findings.for_metric(metric, user, parts=(GROUPS,))
+            if f.ready and f.sport is not None}
+    return [s for s in user_sports(user) if s.pk in ids]
+
+
 # --- 1. co to číslo znamená ------------------------------------------------------------------------
 
 def meaning_suggestion(metric, user) -> tuple[str, str]:
@@ -98,14 +118,84 @@ def meaning_suggestion(metric, user) -> tuple[str, str]:
     return "", ""
 
 
+def may_edit_texts(user, record) -> bool:
+    """
+    Texty u výsledku a testu (``record``) doplní každý metodik, kterého se týkají: metodik
+    produktu a metodik sportu u testů z balíčků svých sportů (čtou je jeho klienti a trenéři).
+    """
+    from apps.core import access
+
+    from . import protocol_setup
+    from .steps import battery_tests
+
+    is_test = isinstance(record, Protocol)
+    if protocol_setup.can_edit(user) and (
+            access.test_allowed(user, record) if is_test else access.metric_allowed(user, record)):
+        return True
+    return protocol_setup.can_edit_sports(user) and bool(
+        {record.pk} & battery_tests(user) if is_test else
+        MetricDef.objects.filter(pk=record.pk,
+                                 protocol_metrics__protocol__in=battery_tests(user)).exists())
+
+
+def described_tests(metric) -> list[Protocol]:
+    """Testy, které výsledek měří – klient si přečte, jak probíhají; kde je hlavní, ty první."""
+    links = sorted(metric.protocol_metrics.select_related("protocol"),
+                   key=lambda pm: (not pm.is_primary, pm.protocol.name))
+    return list(dict.fromkeys(pm.protocol for pm in links if pm.protocol.is_active))
+
+
+def _words(text) -> str:
+    return " ".join((text or "").split())[:MAX_TEXT]
+
+
+def text_mark(text: str) -> str:
+    """Otisk textu při otevření stránky – pozná se podle něj, že ho mezitím změnil někdo jiný."""
+    return hashlib.sha256(_words(text).encode("utf-8")).hexdigest()[:16]
+
+
+def _typed(post, name: str, current: str) -> str:
+    """
+    Text z pole. Kdo má stránku otevřenou déle, starším textem nepřepíše, co mezitím uložil
+    kolega: nezměněné pole nechá jeho text, změněné ohlásí a napíše, co platí teď.
+    """
+    text, base = _words(post.get(name)), post.get(f"{name}_otisk")
+    if text == _words(current) or base and text_mark(text) == base:
+        return current
+    if base and text_mark(current) != base:
+        raise SetupError(f"Text mezitím uložil někdo jiný a zní teď: „{_words(current)}“. Váš "
+                         "zůstal v poli, zkontrolujte ho a uložte znovu.")
+    return text
+
+
 def save_meaning(metric, user, post) -> str:
-    text = " ".join((post.get("popis") or "").split())[:MAX_TEXT]
-    if not text:
+    """Věta pro klienta, a když je formulář má, i věta pro trenéra a jak probíhá test."""
+    fields = [("popis", metric, "athlete_text"), ("trener", metric, "coach_text")] + [
+        (f"test_{test.pk}", test, "athlete_text") for test in described_tests(metric)
+        if may_edit_texts(user, test)]
+    if not _words(post.get("popis")):
         raise SetupError("Napište větu, nebo dejte Přeskočit.")
-    if text != metric.athlete_text:
-        metric.athlete_text = text
-        metric.save(update_fields=["athlete_text", "updated_at"])
+    changed = [(record, attr, text) for name, record, attr in fields if name in post
+               and (text := _typed(post, name, getattr(record, attr))) != getattr(record, attr)]
+    for record, attr, text in changed:
+        setattr(record, attr, text)
+        record.save(update_fields=[attr, "updated_at"])
     return "Věta pro klienta je uložená."
+
+
+def suggest_texts(metric, user) -> dict:
+    """Návrh vět modelem: {"popis", "trener", "test_<pk>"}; neuloží se, metodik ho zkontroluje."""
+    from . import client_texts
+
+    tests = [t for t in described_tests(metric) if may_edit_texts(user, t)]
+    try:
+        found = client_texts.suggest([(metric, [t.name for t in tests])], tests)
+    except client_texts.SuggestError as exc:
+        raise SetupError(f"Model větu nenavrhl: {exc}") from exc
+    words = found["ukazatele"].get(metric.code) or {}
+    return {"popis": words.get("sportovec") or "", "trener": words.get("trener") or "",
+            **{f"test_{t.pk}": (found["testy"].get(t.code) or {}).get("sportovec") or ""
+               for t in tests}}
 
 
 # --- 2. je to hodně, nebo málo ----------------------------------------------------------------------
@@ -140,25 +230,38 @@ def _norm_choice(norm, metric, user) -> Choice:
     return choice
 
 
-def compare_state(metric, user) -> Compare:
+def _values_of(norm) -> tuple:
+    return norm.scope_key, norm.mean, norm.sd, tuple(sorted((norm.percentiles or {}).items()))
+
+
+def compare_state(metric, user, sport=None) -> Compare:
     """Co jde vybrat: hodnoty z článků, vlastní hodnoty laboratoře, naši klienti."""
     unit = _unit(metric)
     rows = [n for n in Norm.objects.filter(
-        _shared(user), metric=metric, status__in=[Norm.Status.ACTIVE, Norm.Status.PROPOSED])
+        _shared(user), metric=metric, sport=sport,
+        status__in=[Norm.Status.ACTIVE, Norm.Status.PROPOSED])
         .select_related("sport", "article").order_by("pk") if n.is_usable]
-    rows.sort(key=lambda n: (n.status != Norm.Status.ACTIVE, n.sport_id is not None))
+    rows.sort(key=lambda n: n.status != Norm.Status.ACTIVE)
     out = Compare(literature=[_norm_choice(n, metric, user) for n in rows if not n.lab_value],
                   lab=[_norm_choice(n, metric, user) for n in rows if n.lab_value],
                   own=own_state(metric, user))
+    known = {_values_of(n) for n in rows}
     for found in findings.for_metric(metric, user, parts=(GROUPS,)):
-        if not found.ready:
+        # hodnoty jiného sportu patří pod něj; bez sportu jde vybrat pro všechny i jen pro tenhle
+        if found.problem or found.sport not in (None, sport):
             continue
+        found.sport = sport
         draft = Norm(metric=metric, **findings._norm_fields(found))
+        if _values_of(draft) in known:            # tytéž hodnoty už jsou v nabídce jako norma
+            continue
         choice = Choice(f"nalez-{found.article.pk}-{found.key}", group_title(draft, unit),
                         source=found.article.short_cite, quote=found.quote, found=found,
-                        scope=draft.scope_key, note=", ".join(found.notes))
+                        scope=draft.scope_key, note=", ".join(
+                            n.removesuffix(", platí pro všechny klienty") if sport else n
+                            for n in found.notes))
         if not findings.may_decide(user, found):
-            choice.note = "zaškrtnutím navrhnete, rozhodne " + findings.who_decides(user, metric)
+            choice.note = ("zaškrtnutím navrhnete, rozhodne "
+                           + findings.who_decides(user, metric, sport))
         out.literature.append(choice)
     return out
 
@@ -195,20 +298,21 @@ def _same_group(choices: list[Choice]) -> tuple | None:
 
 
 @transaction.atomic
-def save_comparisons(metric, user, post) -> list[str]:
+def save_comparisons(metric, user, post, sport=None) -> list[str]:
     """
     Zaškrtnuté platí, odškrtnuté přestane (v historii zůstane), nově zapsané vlastní hodnoty
     začnou platit. Vrací upozornění pro uživatele.
     """
     from . import norms
 
-    state = compare_state(metric, user)
+    state = compare_state(metric, user, sport)
     chosen = set(post.getlist("srovnani"))
     own = "nasi" in chosen and state.own["enabled"]
     typed = "vlastni" in chosen
     picked = _picked(state, chosen)
-    locked = [c for c in state.literature + state.lab if c.locked and c.checked]
-    if not (picked or locked or own or typed):
+    # sport se odškrtnutím všeho vrátí ke společným hodnotám
+    checked = [c for c in state.literature + state.lab if c.checked and (c.locked or sport)]
+    if not (picked or checked or own or typed):
         raise SetupError("Vyberte aspoň jedno srovnání, nebo dejte Přeskočit.")
     for group in (state.literature, state.lab):
         clash = _same_group([c for c in group if c.value in chosen or (c.locked and c.checked)])
@@ -223,25 +327,27 @@ def save_comparisons(metric, user, post) -> list[str]:
             norms.retire(choice.record, user=user, reason=FROM_QUESTION["odskrtnuto"])
     for choice in picked:
         if choice.found is not None:
-            findings.use(choice.found, user)
+            findings.use(choice.found, user, sport=sport)
         elif not choice.checked and not choice.locked:
             norms.activate(choice.record, user=user, reason=FROM_QUESTION["srovnani"])
     if typed:
-        _save_lab_values(metric, user, post, fields)
-    if metric.own_data != own:
+        _save_lab_values(metric, user, post, fields, sport)
+    if sport is None and metric.own_data != own:         # naši klienti jsou volba pro všechny
         metric.own_data = own
         metric.save(update_fields=["own_data", "updated_at"])
     return _broken_alerts(metric, user)
 
 
-def _save_lab_values(metric, user, post, fields: dict) -> Norm:
+def _save_lab_values(metric, user, post, fields: dict, sport=None) -> Norm:
     from . import norms
 
-    if not norms.may_decide(user, metric, None):
-        raise SetupError("Vlastní hodnoty laboratoře zapisuje metodik produktu.")
+    if not norms.may_decide(user, metric, sport):
+        raise SetupError("Vlastní hodnoty laboratoře zapisuje metodik produktu, pro sport jeho "
+                         "metodik.")
     source = " ".join((post.get("odkud") or "").split())[:300]
     norm = norms.propose(
-        metric, user=user, organization=user.organization, lab_value=True, sex=fields["pohlavi"],
+        metric, user=user, organization=user.organization, lab_value=True, sport=sport,
+        sex=fields["pohlavi"],
         age_min=fields["vek_od"], age_max=fields["vek_do"], mean=fields["prumer"],
         sd=fields["sd"], sample_size=fields["n"],
         source_citation="Vlastní hodnoty laboratoře" + (f": {source}" if source else ""))
@@ -265,10 +371,10 @@ def _broken_alerts(metric, user) -> list[str]:
 
 # --- 3. je změna skutečná -----------------------------------------------------------------------------
 
-def own_estimate(metric, user) -> dict | None:
+def own_estimate(metric, user, sport=None) -> dict | None:
     """
-    Chyba měření z vlastních opakovaných měření (posledních 365 dní, odstup do 14 dnů): hodnota
-    a text, nebo proč ještě nejde. Jen v laboratoři; zvenku None.
+    Chyba měření z vlastních opakovaných měření (posledních 365 dní, odstup do 14 dnů), u sportu
+    jen z jeho klientů: hodnota a text, nebo proč ještě nejde. Jen v laboratoři; zvenku None.
     """
     from datetime import timedelta
 
@@ -282,7 +388,9 @@ def own_estimate(metric, user) -> dict | None:
         return None
     today = timezone.localdate()
     start = today - timedelta(days=365)
-    results = reliability.estimate(metric, Subject.objects.for_user(user), start, today)
+    people = Subject.objects.for_user(user)
+    results = reliability.estimate(metric, people if sport is None else people.filter(sport=sport),
+                                   start, today)
     # obecná hodnota jen z měření bez strany a režimu; ostatní spočítá podrobná stránka
     result = next((r for r in results if r["combo"] in (("B", "", None, ""), ("", "", None, ""))),
                   None)
@@ -293,63 +401,77 @@ def own_estimate(metric, user) -> dict | None:
     d = metric.decimals + 1
     return {"ok": True, "value": round(result["mdc90"], d), "te": round(result["te"], d),
             "people": result["n_subjects"], "warnings": result["warnings"],
-            "source": reliability.source_text(result, level=90, group="všichni klienti",
+            "source": reliability.source_text(result, level=90,
+                                              group=sport.phrase if sport else "všichni klienti",
                                               date_from=start, date_to=today, metric=metric)}
 
 
-def change_state(metric, user) -> dict:
+def change_state(metric, user, sport=None) -> dict:
     """Možnosti chyby měření: co platí teď, z článků, z našich měření, vlastní."""
     from . import thresholds
+    from .threshold_views import sport_value
 
     unit = _unit(metric)
-    current = thresholds.general(metric, "mdc")
+    general, own = thresholds.general(metric, "mdc"), sport_value(metric, "mdc", sport)
+    current = general if sport is None else own
     options = []
     if current is not None:
-        options.append(Choice("soucasna", f"{cz(current.value)}{unit}", source=current.source,
-                              checked=True, note="platí teď"))
-    proposals = (ChangeThreshold.objects.filter(metric=metric, kind="mdc",
+        options.append(Choice("soucasna", f"{cz(current.value)}{unit}", checked=True,
+                              source=current.source if sport is None else current.source_label,
+                              note="platí teď"))
+    if sport is not None and general is not None:
+        options.append(Choice("spolecna", f"Společná hodnota {cz(general.value)}{unit}",
+                              source=general.source, checked=own is None, record=own,
+                              note="platí teď" if own is None else "jako u ostatních sportů"))
+    proposals = (ChangeThreshold.objects.filter(metric=metric, kind="mdc", sport=sport,
                                                 status=ChangeThreshold.Status.PROPOSED)
                  .select_related("sport", "article").order_by("pk"))
     for item in proposals:
-        if item.is_general:
+        if item.specificity == (1 if sport else 0):
             who = f" ({item.proposed_by_name})" if item.proposed_by_name else ""
             options.append(Choice(f"hodnota-{item.pk}", f"{cz(item.value)}{unit}",
                                   source=item.source_label, note=f"návrh{who}", record=item))
+    taken = {o.title for o in options}
     for found in findings.for_metric(metric, user, parts=(RELIABILITY,)):
-        if found.ready:
+        # co platí jinde (pro všechny, pro jiný sport), jde vybrat i tady
+        if not found.problem and f"{cz(found.item['mdc'])}{unit}" not in taken:
             who = found.item.get("populace") or found.article.population_text()
             options.append(Choice(
                 f"nalez-{found.article.pk}-{found.key}", f"{cz(found.item['mdc'])}{unit}",
                 source=found.article.short_cite, quote=found.quote, found=found,
                 note=", ".join(filter(None, [found.item.get("vypocet"), who, *found.notes]))))
-    estimate = own_estimate(metric, user)
+    estimate = own_estimate(metric, user, sport)
     if not any(o.checked for o in options) and options:
         options[0].checked = True
     groups = [g for g in (ChangeThreshold.objects.filter(
         metric=metric, kind="mdc", status=ChangeThreshold.Status.ACTIVE).select_related("sport"))
-        if not g.is_general]
-    return {"options": options, "estimate": estimate, "groups": groups,
+        if not g.is_general and (sport is None or g.sport_id == sport.pk and g.specificity > 1)]
+    return {"options": options, "estimate": estimate,
+            "groups": [f"{g.scope_label} ({cz(g.value)}{unit})" for g in groups],
             "default": next((o.value for o in options if o.checked),
                             "data" if estimate and estimate["ok"] else "rucne")}
 
 
 @transaction.atomic
-def save_change(metric, user, post) -> str:
+def save_change(metric, user, post, sport=None) -> str:
     from . import thresholds
 
     chosen = post.get("zmena") or ""
-    state = change_state(metric, user)
+    state = change_state(metric, user, sport)
     option = next((o for o in state["options"] if o.value == chosen), None)
     unit = _unit(metric)
     if option is not None:
         if option.found is not None:
-            findings.use(option.found, user)
+            findings.use(option.found, user, sport=sport)
+        elif option.value == "spolecna":
+            if option.record is not None:          # sport se vrací ke společné hodnotě
+                thresholds.retire(option.record, user=user, reason=FROM_QUESTION["zmena"])
         elif option.record is not None:
             thresholds.activate(option.record, user=user, reason=FROM_QUESTION["zmena"])
         return f"Chyba měření: {option.title}."
     if chosen == "data" and state["estimate"] and state["estimate"]["ok"]:
         made = state["estimate"]
-        thresholds.set_value(metric, "mdc", made["value"], user=user, mdc_level=90,
+        thresholds.set_value(metric, "mdc", made["value"], user=user, sport=sport, mdc_level=90,
                              typical_error=made["te"], sample_size=made["people"],
                              source_kind=ChangeThreshold.SourceKind.OWN_DATA,
                              citation=made["source"], reason=FROM_QUESTION["zmena"])
@@ -359,7 +481,7 @@ def save_change(metric, user, post) -> str:
         if value <= 0:
             raise SetupError("Chyba měření musí být větší než nula.")
         source = " ".join((post.get("odkud") or "").split())[:300]
-        thresholds.set_value(metric, "mdc", float(value), user=user,
+        thresholds.set_value(metric, "mdc", float(value), user=user, sport=sport,
                              source_kind=ChangeThreshold.SourceKind.EXPERT,
                              citation=source, reason=FROM_QUESTION["zmena"])
         return f"Chyba měření: {cz(value)}{unit}."
@@ -368,16 +490,26 @@ def save_change(metric, user, post) -> str:
 
 # --- 4. kdy upozornit a co doporučit --------------------------------------------------------------------
 
-def alert_state(metric, user, *, editing: str = "") -> dict:
+def _alerts(metric, user, sport, **kwargs) -> list:
+    """Upozornění pro všechny, u sportu i jeho vlastní; ostatních sportů se otázka netýká."""
+    from apps.rules import simple
+
+    return [r for r in simple.about(metric, user.organization, **kwargs)
+            if r.applies_to_sport_id in (None, getattr(sport, "pk", None))]
+
+
+def alert_state(metric, user, sport=None, *, editing: str = "") -> dict:
     """
     Upozornění, která výsledek má (platná a návrhy), a předvyplněná věta: upravované pravidlo,
     jinak první nepoužitá hranice a doporučení z článků (i u „Přidat další“, editing="nove").
     """
     from apps.rules import rights, simple
 
-    rules = simple.about(metric, user.organization)
-    for rule in rules:
-        rule.editable = rights.may_edit_rule(user, rule)
+    scope = getattr(sport, "pk", None)
+    rules = [r for r in _alerts(metric, user, sport) if r.is_active
+             or r.applies_to_sport_id == scope]
+    for rule in rules:          # společné upozornění se mění pro všechny, ne z jednoho sportu
+        rule.editable = rule.applies_to_sport_id == scope and rights.may_edit_rule(user, rule)
         rule.words = simple.words(metric, rule.sentence) if rule.sentence is not None else ""
         rule.article = next((link.article for link in rule.rule_articles.all()), None)
     active = [r for r in rules if r.is_active]
@@ -437,24 +569,25 @@ def _sentence(metric, post, base=None):
 
 
 @transaction.atomic
-def save_alert(metric, user, post) -> str:
+def save_alert(metric, user, post, sport=None) -> str:
     """Nové upozornění, nebo úprava platného (nová verze pravidla, dosavadní v historii)."""
     from apps.rules import rights, simple
 
     source = " ".join((post.get("odkud") or "").split())[:300]
-    rule = next((r for r in simple.about(metric, user.organization)
+    rule = next((r for r in _alerts(metric, user, sport)
                  if str(r.pk) == (post.get("pravidlo") or "")), None)
     sentence = _sentence(metric, post, rule.sentence if rule is not None else None)
     if rule is not None:
-        if rule.sentence is None or not rights.may_edit_rule(user, rule):
+        if (rule.sentence is None or rule.applies_to_sport_id != getattr(sport, "pk", None)
+                or not rights.may_edit_rule(user, rule)):
             raise SetupError("Tohle upozornění mění metodik, který za něj odpovídá.")
         simple.change(rule, user, metric, sentence, reason=FROM_QUESTION["upozorneni"],
                       experience=source if source else None)
         return "Upozornění je uložené."
     condition = simple.condition_of(metric, sentence)
-    if not rights.may_edit(user, condition, None):
-        raise SetupError("Upozornění zapisuje metodik produktu.")
-    same = next((r for r in simple.about(metric, user.organization, statuses=("platna",))
+    if not rights.may_edit(user, condition, getattr(sport, "pk", None)):
+        raise SetupError("Upozornění zapisuje metodik produktu, pro sport jeho metodik.")
+    same = next((r for r in _alerts(metric, user, sport, statuses=("platna",))
                  if r.condition == condition), None)
     if same is not None:
         raise SetupError("Stejné upozornění už výsledek má – upravte ho v seznamu nad větou.")
@@ -462,11 +595,12 @@ def save_alert(metric, user, post) -> str:
     if found is not None and (found.item["operator"], found.item["prah"]) == (
             sentence.op, sentence.value):
         found.item["doporuceni"] = sentence.recommendation
-        findings.use(found, user)
+        findings.use(found, user, sport=sport)
     else:
         simple.create(user, metric, sentence, reason=FROM_QUESTION["upozorneni"],
-                      experience=source or "Zkušenost laboratoře")
-        findings.clear_no_alert(metric)
+                      experience=source or "Zkušenost laboratoře", sport=sport)
+        if sport is None:
+            findings.clear_no_alert(metric)
     return "Upozornění je nastavené."
 
 
@@ -479,20 +613,19 @@ def _limit_from(metric, user, post):
 @transaction.atomic
 def set_no_alert(metric, user) -> str:
     """Vědomě bez upozornění – otázka je zodpovězená, zpráva na nic neupozorní."""
-    from apps.rules import simple
-
-    if simple.about(metric, user.organization, statuses=("platna",)):
+    if _alerts(metric, user, None, statuses=("platna",)):
         raise SetupError("Výsledek upozornění má. Nejdřív ho v seznamu zrušte.")
     metric.no_alert = True
     metric.save(update_fields=["no_alert", "updated_at"])
     return "Zpráva u výsledku na nic neupozorní."
 
 
-def decide_rule(metric, user, pk: str, action: str) -> str:
+def decide_rule(metric, user, pk: str, action: str, sport=None) -> str:
     """Zrušit platné upozornění, přijmout nebo odmítnout návrh."""
     from apps.rules import rights, simple, versions
 
-    rule = next((r for r in simple.about(metric, user.organization) if str(r.pk) == pk), None)
+    rule = next((r for r in simple.about(metric, user.organization) if str(r.pk) == pk
+                 and r.applies_to_sport_id == getattr(sport, "pk", None)), None)
     if rule is None:
         raise SetupError("Tohle upozornění už tu není.")
     if not rights.may_edit_rule(user, rule):
@@ -504,7 +637,8 @@ def decide_rule(metric, user, pk: str, action: str) -> str:
             return f"Upozornění „{rule.name}“ je zrušené."
         if action == "prijmout":
             versions.activate(rule, user=user, reason=FROM_QUESTION["upozorneni"])
-            findings.clear_no_alert(metric)
+            if sport is None:
+                findings.clear_no_alert(metric)
             return f"Upozornění „{rule.name}“ platí."
         versions.reject(rule, user=user, reason="Odmítnuto u výsledku.")
         return f"Návrh „{rule.name}“ je odmítnutý."

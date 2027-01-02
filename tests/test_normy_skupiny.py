@@ -187,10 +187,8 @@ def test_metodik_sportu_rozhoduje_o_normach_sveho_sportu(lab):  # noqa: F811
     metric, florbal = lab["metric"], lab["florbal"]
     eva = _sport_methodologist(lab, "eva", florbal)
     client = _client(eva)
-    overview = client.get(reverse("norms_settings")).content.decode()
-    assert "Normy – Florbal" in overview and "Obecné normy (všichni)" in overview
-    assert "Co tu doplníte, platí pro <strong>sport Florbal</strong>" in overview
     page = client.get(_url(metric)).content.decode()
+    assert "Co tu doplníte, platí pro <strong>sport Florbal</strong>" in page
     assert "Pro sport Florbal teď platí" in page and "tady rozhodujete vy" in page
     assert "Pro sport Florbal zatím norma není – ani obecná." in page
     form = client.get(reverse("norm_new") + f"?ukazatel={metric.pk}").content.decode()

@@ -2,9 +2,8 @@
 Co aplikace ukazuje (Nastavení → Pracoviště; docs/moduly.md).
 
 Části Metodiky testování, které jde používat u všech sportů, jen u vybraných, nebo vůbec. Část,
-kterou pracoviště nepoužívá, zmizí z menu (Další nastavení metodiky), z postupů, z Kdo za co
-odpovídá, z rad asistentky a z nápovědy; zprávy ji nepoužijí. U nevybraného sportu platí totéž
-(``used``), jen stránka části zůstane pro ostatní sporty.
+kterou pracoviště nepoužívá, zmizí ze stránky sportu (jeho kroků), z rad asistentky a z nápovědy;
+zprávy ji nepoužijí. U nevybraného sportu platí totéž (``used``).
 
 - **Sporty a balíčky** – bez balíčku se testuje podle produktů nebo jednotlivých testů; sport
   u klienta zůstává (podle něj platí normy a interní reference);
@@ -13,7 +12,8 @@ odpovídá, z rad asistentky a z nápovědy; zprávy ji nepoužijí. U nevybran�
 - **MDC** (a SWC) – nejmenší skutečná změna; bez ní zprávy a karty u změny napíšou jen, o kolik
   se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná. Vybrat jde
   i produkty (``MdcOnly``): MDC patří k výsledku, ostatní části ke sportu;
-- **Hodnocení sportu** – stránka, co ve sportu chybí, aby zpráva hodnotila.
+- **Hodnocení sportu** – podrobná kontrola v Dalších možnostech sportu: výsledek po výsledku,
+  návrhy z knihovny a zkouška na hodnotě.
 
 Výchozí je vše u všech. Nastavuje se u pracoviště; výpočty bez účtu (zpráva na pozadí,
 příkazy správy) se řídí pracovišti instalace – část je vypnutá, když ji vypnula všechna
@@ -56,8 +56,8 @@ MODULES = (
            "Bez nich zpráva napíše jen, o kolik se hodnota změnila.",
            (r"^/nastaveni/mdc/",)),
     Module("hodnoceni", "show_sport_chain", "sport_chain_only", "Hodnocení sportu",
-           "Kontrola pro metodika: co zpráva pro sport umí a co je potřeba doplnit. Klient ji "
-           "nevidí.",
+           "Podrobná kontrola pro metodika na stránce sportu: výsledek po výsledku, návrhy "
+           "z článků a zkouška na smyšlené hodnotě. Klient ji nevidí.",
            "Na zprávy nemá vliv.",
            (r"^/nastaveni/hodnoceni/",)),
 )

@@ -48,9 +48,9 @@ def groups(user) -> list[tuple[str, str, list[Item]]]:
         return Item(key, title, text, reverse(name, args=args) + anchor, waiting)
 
     people = [
-        item("odpovednost", "Kdo za co odpovídá",
-             "Garant pro každý gen; ostatní mohou text navrhnout.",
-             "genetics_setup_guarantors" if admin else "responsibilities"),
+        *([item("odpovednost", "Kdo za co odpovídá",
+                "Garant pro každý gen; ostatní mohou text navrhnout.",
+                "genetics_setup_guarantors")] if admin else []),
         item("laborator", "Laboratoř a zápis výsledků", "Kdo test dělá a jak výsledky píše.",
              "genetics_lab")]
     if inside or admin:

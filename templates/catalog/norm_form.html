@@ -3,7 +3,7 @@
 {% block title %}{% if replace %}Nová verze normy {{ replace.metric.name }}{% else %}Nová norma{% endif %} – FTVS{% endblock %}
 {% block content %}
 <div class="mb-5">
-  <a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% else %}{% url 'norms_settings' %}{% endif %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="text-sm link">← {% if metric %}Normy – {{ metric.name }}{% else %}Normy{% endif %}</a>
+  <a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% else %}{% url 'products' %}{% endif %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="text-sm link">← {% if metric %}Normy – {{ metric.name }}{% else %}Produkty{% endif %}</a>
   <h1 class="text-2xl font-semibold mt-1">{% if replace %}Nová verze normy pro „{{ replace.scope_label }}“{% else %}Nová norma nebo návrh{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, podmínky platnosti, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na klienta s rekreační úrovní).
     {% if replace %}Uložením „Uložit a platí“ dosavadní normu nahradíte – zůstane v historii i s vaším odůvodněním.{% endif %}</p>

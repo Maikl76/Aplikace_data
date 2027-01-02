@@ -103,7 +103,7 @@ def test_podklady_z_pdf_na_strance_clanku(mereni, model, media):  # noqa: F811
     html = admin.get(f"/clanky/{article.pk}/").content.decode()
     assert html.count("data-spolehlivost") == 2 and html.count("data-referencni-hodnota") == 1
     assert "spolehlivost měření (2)" in html and "referenční hodnoty (1)" in html
-    assert "Doplnit návrhy z knihovny" in html and "/nastaveni/hodnoceni/" in html
+    assert "chybu měření použijete tlačítkem Použít u nálezů článku" in html
     # bez hranic a poznatků stránka řekne, že pravidlo ani poznatek z článku nevzniknou
     assert "nenašla hranici pro rozhodnutí ani poznatek" in html
 

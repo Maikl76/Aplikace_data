@@ -13,14 +13,14 @@ Z obojího zpráva sestaví část **Co to znamená pro váš sport** a jazykov�
 model dostane podklad, ze kterého smí vykládat.
 
 Jak nároky souvisí s normami, MDC, pravidly a poznatky – co pro sport platí,
-co chybí a co to udělá se zprávou – ukazuje *Metodika testování → Další nastavení → Hodnocení
-sportu* (`docs/hodnoceni-sportu.md`), i se *Zkouškou na hodnotě*.
+co chybí a co to udělá se zprávou – ukazuje *Hodnocení sportu* v Dalších možnostech sportu
+(`docs/hodnoceni-sportu.md`), i se *Zkouškou na hodnotě*.
 
 ## Nároky sportu
 
-*Metodika testování → Další nastavení → Nároky sportu.* Nahoře se vybírá sport nebo zaměření;
-bez výběru je přehled sportů účtu (kolik nároků platí, kolik návrhů čeká). Nároky nemusí mít každý
-sport: u kterých se používají, vybírá správce (`docs/moduly.md`).
+*Metodika testování → Sporty → sport → 2. Na čem záleží.* Vpravo je ukázka: co by část *Co to
+znamená pro váš sport* řekla smyšlenému klientovi. Nároky nemusí mít každý sport: u kterých se
+používají, vybírá správce (`docs/moduly.md`).
 
 Každá schopnost je jeden řádek: jak moc na ní záleží, proč a čím se měří. Kliknutím se rozbalí
 k úpravě. Návrh, který čeká na schválení, je rozbalený sám; po schválení se rozbalí další.
@@ -70,7 +70,7 @@ U každého ukazatele stránka říká, o co se postavení klienta opře:
 2. jinak **norma**, která pro klienta platí (sport, pohlaví, věk, úroveň):
    pod 25. percentilem pod úrovní, nad 75. nad úrovní, mezi tím na úrovni;
 3. bez pásma i normy **postavení posoudit nejde** – stránka to napíše
-   a krok *Opora pro postavení* počítá, kolika ukazatelů se to týká.
+   a srovnání se doplní v kroku *Jiné hodnoty než ostatní* (`docs/metodika.md`).
 
 **Pořadí rozhodování** (docs/postaveni.md): o postavení ukazatele rozhoduje
 nejdřív **srovnání s klienty pracoviště** (vlastní data – interní reference),
@@ -121,7 +121,7 @@ Ke každé prioritě složí aplikace z výsledků klienta nejvýš čtyři řá
 - **Poměr dvou sil** (IR/ER, DSI, EUR) se zlepšuje tou slabší. Cíl je proto u ní: zevní rotace
   z 21,3 na 25,6 Nm, aby poměr z 1,80 klesl na 1,50. Když se složky neměřily nebo k poměru
   nesedí, je cílem poměr sám.
-- **Na čem stojí** se zaškrtne u schopnosti v Nárocích sportu (rychlost podání stojí na výbušné
+- **Na čem stojí** se zaškrtne u schopnosti v kroku *Na čem záleží* (rychlost podání stojí na výbušné
   síle nohou, na rameni…). Bez toho věta ve zprávě není.
 - **Plán dostane jen klient, na kterého sedí lidé ve studii:** pohlaví a věk u článku. Klientovi
   do 18 let ho zpráva dá, jen když článek věk od a do uvádí; když věk klienta neznáme, nedá ho.
@@ -180,7 +180,8 @@ beze změny.
 
 ## Poznatky z článků
 
-*Články → Poznatky z článků.* Článek sám do zprávy klienta nejde; jde do
+*Metodika testování → Sporty → sport → 4. Co pomáhá v tréninku*; všechny sporty najednou, ruční
+zápis a zamítnuté jsou v *Články → Poznatky z článků*. Článek sám do zprávy klienta nejde; jde do
 ní **poznatek**, který z něj někdo vytáhl a který schválil metodik sportu.
 
 | Druh | K čemu ve zprávě |
@@ -263,12 +264,13 @@ a rozhodl, je v balíčku jen celým jménem. Běhy návrhů modelem se nepřen�
 - Zpráva: blok `naroky` v `apps/reports/blocks.py` (volby `tabulka`,
   `skupina`), šablony `templates/reports/bloky/naroky.html`
   a `bloky_web/naroky.html`; `services.report_context` (profil do kontextu),
-  `services.save_edits(conclusion=)`, karta v `templates/reports/report_detail.html`.
+  úprava závěru přímo ve zprávě `edit_api.py`.
 - Model: `prompts.fixed_rules(audience, profile=)`, `PROFILE_RULES`,
   `RULE_NO_SOURCES`, `cites_sources`; `narrative.without_citations`.
-- Nároky: `apps/catalog/demands.py` (návrh, uložení, schválení, přehled,
-  kroky), `demand_views.py`, `demand_seeds.py` (podklady `katalog/naroky/*.json`),
-  šablona `templates/catalog/demands.html`, adresa `/nastaveni/naroky/`.
+- Nároky: `apps/catalog/demands.py` (návrh, uložení, schválení), `demand_views.py` (ukládá na
+  adrese `/nastaveni/naroky/` a vrací se na sport), `demand_seeds.py` (podklady
+  `katalog/naroky/*.json`), šablona `templates/catalog/_sport_demands.html`; ukázka
+  `sport_preview.py`.
 - Poznatky: `apps/evidence/insights.py` (kdo rozhoduje, kontrola znění,
   schválení), `insight_ai.py` (pokyny, kontrola návrhů, běh na pozadí),
   `insight_views.py`, šablona `templates/evidence/insights.html`, adresa

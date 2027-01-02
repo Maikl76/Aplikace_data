@@ -103,21 +103,11 @@ def test_spravce_bez_pracoviste_dostane_vysvetleni(org):
 
 # --- MDC u ukazatelů ---------------------------------------------------------------------------
 
-def test_mdc_se_zapisuje_se_zdrojem(org):
+def test_prehled_vede_spravce_k_otazce_ktera_chybi(org):
+    """Přehled otevře přímo otázku bez odpovědi; chyba měření se zapíše u ní i s tím, odkud je."""
     _, client = _user(org, Role.ADMIN, "spravce")
-    _, lab = _user(org, Role.LAB, "laborant")
-    protocol, key, other = _battery(org)
-    jiny = MetricDef.objects.create(organization=org, code="jiny", name="Jiný ukazatel",
-                                    family=TestFamily.FIELD, unit="s")
-    url = reverse("mdc_settings")
-    page = client.get(url)
-    assert page.status_code == 200
-    text = page.content.decode()
-    assert [r["metric"].pk for r in page.context["rows"]] == [key.pk, other.pk]  # hlavní první
-    assert page.context["rows"][0]["key"] and "hlavní výsledek" in text and "CMJ" in text
-    assert [r["metric"].name for r in page.context["others"]] == ["Jiný ukazatel"]
-    assert "1 hlavních výsledků, 1 bez MDC" in text
-    # Přehled vede správce přímo k otázce, na kterou výsledek ještě nemá odpověď
+    _, key, _ = _battery(org)
+
     def step():
         page = client.get(reverse("dashboard"))
         return {i.key: i for i in page.context["ceka_na_spravce"]}["produkty"]
@@ -126,41 +116,15 @@ def test_mdc_se_zapisuje_se_zdrojem(org):
     MetricDef.objects.filter(pk=key.pk).update(athlete_text="Jak vysoko vyskočíte.",
                                                own_data=True)
     assert "Je změna skutečná?" in step().text
-    assert step().url.startswith(reverse("result_setup", args=[key.pk]) + "?otazka=zmena")
-
-    # hodnota bez zdroje se neuloží, s čárkou ano; ostatní řádky se uloží
-    text = client.post(url, {f"mdc_{key.pk}": "1,5", f"zdroj_{key.pk}": "",
-                             f"mdc_{other.pk}": "12", f"swc_{other.pk}": "20",
-                             f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"},
-                       follow=True).content.decode()
-    assert "doplňte zdroj" in text and "změněné ukazatele: 1" in text
+    url = step().url
+    assert url.startswith(reverse("result_setup", args=[key.pk]) + "?otazka=zmena")
+    client.post(url, {"akce": "pouzit", "zmena": "rucne", "mdc": "hodně", "odkud": "x"})
     key.refresh_from_db()
-    other.refresh_from_db()
     assert key.mdc is None
-    assert (other.mdc, other.swc, other.mdc_source) == (12.0, 20.0, "reliabilita FTVS 2025, n = 30")
-
-    client.post(url, {f"mdc_{key.pk}": "1,5", f"zdroj_{key.pk}": "Smith 2020",
-                      f"mdc_{other.pk}": "12", f"swc_{other.pk}": "20",
-                      f"zdroj_{other.pk}": "reliabilita FTVS 2025, n = 30"})
+    client.post(url, {"akce": "pouzit", "zmena": "rucne", "mdc": "1,5", "odkud": "Smith 2020"})
     key.refresh_from_db()
     assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
     assert "Kdy má zpráva upozornit" in step().text
-    assert "0 bez MDC" in client.get(url).content.decode()
-
-    # nesmysl se nahlásí; platná hodnota se tady nepřepíše (mění se u ukazatele s odůvodněním)
-    text = client.post(url, {f"mdc_{jiny.pk}": "hodně", f"zdroj_{jiny.pk}": "x",
-                             f"mdc_{key.pk}": "9", f"zdroj_{key.pk}": "jiná studie"},
-                       follow=True).content.decode()
-    assert "musí být číslo" in text
-    key.refresh_from_db()
-    assert key.mdc == 1.5 and key.mdc_source == "Smith 2020"
-    page = client.get(url).content.decode()
-    assert f'name="mdc_{key.pk}"' not in page and f'name="mdc_{jiny.pk}"' in page
-    assert reverse("mdc_metric", args=[key.pk]) in page               # skupiny a návrhy
-    # laborant jen čte – žádná pole k vyplnění
-    lab_page = lab.get(url)
-    assert lab_page.status_code == 200 and f'name="mdc_{jiny.pk}"' not in lab_page.content.decode()
-    assert lab.post(url, {f"mdc_{key.pk}": "9", f"zdroj_{key.pk}": "x"}).status_code == 403
 
 
 # --- sloupce exportů (profily importu) ------------------------------------------------------------

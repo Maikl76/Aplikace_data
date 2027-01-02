@@ -340,7 +340,7 @@ s doslovnou větou. Kontrola je stejná jako u hranic: věta musí v textu stát
 a čísla (statistika, průměr i SD) v ní; co neprojde, zahodí s důvodem
 (např. *SD 5,1 ve větě není*). Stránka článku je ukáže v podkladech.
 
-Použije je **návrh MDC a normy z literatury** (stránka ukazatele, nebo
+Použije je **návrh MDC a normy z literatury** (*Podrobnosti a historie* u výsledku, nebo
 *Doplnit návrhy z knihovny* v Hodnocení sportu): článek knihovny dostane
 model i se svými podklady – i když nemá abstrakt – a články s podklady jdou
 první. Citovat smí jen abstrakt a doslovné věty z článku; souhrnný řádek,
@@ -378,7 +378,7 @@ nenajde, napíše to).
 Kdo o testu rozhoduje (správce, metodik odpovědný za produkt), uloží
 zdůvodnění rovnou platné. Od ostatních je to návrh: odpovědný metodik ho
 schválí na stránce článku nebo u testu (Metodika testování → Další nastavení → Testy → test,
-část *Zdůvodnění z článků*) a vidí ho i v *Kdo za co odpovídá*. Platné
+část *Zdůvodnění z článků*). Platné
 zdůvodnění jde vyřadit (a vrátit). U testu jsou platná zdůvodnění po třech
 otázkách s odkazem na článek. Do zpráv pro klienty nejde – je to podklad
 metodiky. Přenáší se s katalogem (kdo navrhl a rozhodl, je jen celé jméno).
@@ -418,8 +418,8 @@ nejsou (starší časopisy, disertace), z PDF – bez dohadovaných DOI.
   z literatury* u norem a MDC daného ukazatele.
 - K tenisovým článkům je připravený i **návrh nároků sportu a poznatků**
   (`katalog/naroky/tenis.json`, 8 schopností a 12 poznatků s doslovnou větou
-  z abstraktu). Načte se tlačítkem v *Metodika testování → Další nastavení → Nároky sportu →
-  Tenis* jako návrh ke schválení – viz [naroky-sportu.md](naroky-sportu.md).
+  z abstraktu). Načte se tlačítkem v *Metodika testování → Sporty → Tenis → Na čem záleží*
+  jako návrh ke schválení – viz [naroky-sportu.md](naroky-sportu.md).
 - Hlavní zjištění a omezení balík nevyplňuje – doplní je kurátor, nebo
   návrh AI v kroku 3 knihovny. PDF článků v repozitáři nejsou (licence); pro
   interní potřebu je jde nahrát u článku ručně.

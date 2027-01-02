@@ -380,7 +380,9 @@ def _add_goals(priorities, abilities, demands, origins, insights, subject, rows,
 
     if not priorities:
         return
-    restricted = ExternalExam.active_restriction_for(subject) is not None
+    # smyšlený klient z ukázky (bez pk) vyšetření nemá
+    restricted = (subject.pk is not None
+                  and ExternalExam.active_restriction_for(subject) is not None)
     by_code, used = {d.ability.code: d for d in demands}, {}
     for ability in priorities:
         demand = by_code[ability["code"]]

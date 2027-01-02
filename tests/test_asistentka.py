@@ -497,7 +497,7 @@ def test_kroky_pruvodcu_maji_na_strance_sve_misto(org, den):  # noqa: F811
     # den bez testů má vlastní test (značka data-prvni je jen na dni bez testů)
     steps = [(t["key"], s) for t in tours.for_user(admin) for s in t["steps"]
              if s["side"] != tours.NO_TESTS]
-    assert len(steps) == 62
+    assert len(steps) == 63
     assert _pages(client, steps, urls) == len(steps) - 3            # bez tří kroků nahraného souboru
     # příklad ze serveru vede na tytéž záznamy
     for kind, path in (("den", tours.SESSION), ("provedeni", tours.RUN), ("zprava", tours.REPORT),

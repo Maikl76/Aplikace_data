@@ -1,36 +1,17 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Hodnocení sportu{% if sport %} – {{ sport.name }}{% endif %} – FTVS{% endblock %}
+{% block title %}Hodnocení sportu – {{ sport.name }} – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="hodnoceni" %}
-{% url 'sport_chain' as url_hodnoceni %}
+{% include "catalog/_tabs.html" with tab="sporty" %}
 <div class="mb-4">
-  <h1 class="text-2xl font-semibold">Hodnocení sportu{% if sport %} – {{ sport.name }}{% endif %}</h1>
-  <p class="text-sm text-2 mt-1 max-w-3xl">Kontrola jednoho sportu: co zpráva o jeho klientech umí říct a co je ještě potřeba doplnit. Klient tuhle stránku nevidí.</p>
+  <a href="{% url 'sport_detail' sport.pk %}" class="text-sm link">← {{ sport.name }}</a>
+  <h1 class="text-2xl font-semibold mt-1">Hodnocení sportu</h1>
+  <p class="text-sm text-2 mt-1 max-w-3xl">Podrobná kontrola: co zpráva o klientech umí říct u každého výsledku. Klient tuhle stránku nevidí.</p>
 </div>
-
-{% include "catalog/_sport_volba.html" with adresa=url_hodnoceni %}
-
-{% if data %}
-<section class="card p-5 mb-4 max-w-4xl" data-souhrn>
-  <h2 class="card-title">Na co zpráva odpoví</h2>
-  <ul class="pr-seznam mt-1">
-    {% for q in questions %}<li data-otazka="{{ q.key }}" data-hotovo="{{ q.done|yesno:'1,0' }}">
-      <span style="flex: 1 1 18rem"><strong>{{ q.title }}</strong><span class="block text-sm text-2">{{ q.text }}</span></span>
-      <span class="badge{% if q.done %} badge-good{% elif not q.optional %} badge-warn{% endif %}">{% if q.done %}hotovo{% elif q.optional %}nepovinné{% else %}doplnit{% endif %}</span>
-      <a class="link text-sm" href="{{ q.url }}">{{ q.button }}</a>
-    </li>{% endfor %}
-  </ul>
-  {% with p=data.pending %}{% if p.normy or p.mdc or p.pravidla %}
-    <p class="text-sm mt-2">Čeká na schválení: {% if p.normy %}normy {{ p.normy }}{% endif %}{% if p.mdc %}{% if p.normy %} · {% endif %}MDC a SWC {{ p.mdc }}{% endif %}{% if p.pravidla %}{% if p.normy or p.mdc %} · {% endif %}upozornění {{ p.pravidla }}{% endif %}.</p>
-  {% endif %}{% endwith %}
-  <p class="text-sm mt-3 px-3 py-2 rounded-lg" style="background: var(--accent-soft)" data-dalsi-krok>
-    <strong>Teď:</strong> {% if data.next.url %}<a class="link" href="{{ data.next.url }}">{{ data.next.text }}</a>{% else %}{{ data.next.text }}{% endif %}</p>
-</section>
 
 <section class="card px-5 py-4 max-w-4xl">
   <h2 class="sr-only">Podrobnosti a doplnění</h2>
-  <details class="postup rozbal" id="podrobne" data-podrobne>
+  <details class="postup rozbal" id="podrobne" data-podrobne{% if not trial and not trial_error %} open{% endif %}>
     <summary class="postup-radek"><span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
       <strong>Výsledek po výsledku</strong><span class="rozbal-popis">Co u každého výsledku platí a co mu chybí.</span></summary>
     <div class="rozbal-obsah">
@@ -46,17 +27,17 @@
           {% include "catalog/_chain_cell.html" with cell=a.insights key="poznatky" label="Poznatky z článků" %}
           {% if data.genetics_visible %}{% include "catalog/_chain_cell.html" with cell=a.genetics key="genetika" label="Genetika (kontext, hodnocení nemění)" %}{% endif %}
         </div>
-        {% if a.rows %}{% include "catalog/_chain_rows.html" with rows=a.rows %}{% else %}<p class="text-sm text-muted mt-2">Schopnost zatím nemá čím se měřit, doplníte to v Nárocích sportu.</p>{% endif %}
+        {% if a.rows %}{% include "catalog/_chain_rows.html" with rows=a.rows %}{% else %}<p class="text-sm text-muted mt-2">Schopnost zatím nemá čím se měřit, doplníte to u sportu v kroku Na čem záleží.</p>{% endif %}
       </section>
       {% endfor %}
       {% if data.others %}
       <section data-bez-naroku>
-        {% if data.summary.demands_used %}<h3 class="font-semibold">Výsledky mimo nároky</h3>
+        {% if data.demands_used %}<h3 class="font-semibold">Výsledky mimo nároky</h3>
         <p class="text-xs text-muted mt-1">Ve zprávě jsou v tabulce výsledků, ale ne v části <em>Co to znamená pro váš sport</em>.</p>{% endif %}
         {% include "catalog/_chain_rows.html" with rows=data.others %}
       </section>
       {% endif %}
-      {% if not data.rows %}<p class="text-sm">Sport zatím nemá co hodnotit{% if data.summary.demands_used %}: nemá nároky ani balíček testů{% else %}: nemá balíček testů{% endif %}.</p>{% endif %}
+      {% if not data.rows %}<p class="text-sm">Sport zatím nemá co hodnotit{% if data.demands_used %}: nemá nároky ani balíček testů{% else %}: nemá balíček testů{% endif %}.</p>{% endif %}
     </div>
   </details>
 
@@ -106,5 +87,4 @@
   </details>
   {% endif %}
 </section>
-{% endif %}
 {% endblock %}

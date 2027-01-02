@@ -1180,9 +1180,10 @@ details > summary.btn::-webkit-details-marker { display: none; }
 .clanek-vklad { display: grid; gap: .75rem; justify-items: start; }
 .clanek-vklad label.btn { cursor: pointer; position: relative; }
 .clanek-vklad label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* Metodika testování: tři místa místo třinácti záložek */
+/* Sekce o třech místech (Import, Zprávy, Genetika); Metodika testování má čtyři */
 .ml-lista.ml-tri { padding: .5rem; margin-bottom: 1.1rem; border-radius: 1rem; }
 .ml-lista.ml-tri .ml-mrizka { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.ml-lista.ml-tri.ml-ctyri .ml-mrizka { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) {
   .ml-lista.ml-tri .ml-tab { flex-direction: column; justify-content: center; text-align: center; gap: .25rem; padding: .4rem .3rem; font-size: .66rem; letter-spacing: 0; }
   .ml-lista.ml-tri .ml-ikona { width: 1.6rem; height: 1.6rem; }

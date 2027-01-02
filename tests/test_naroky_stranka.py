@@ -65,7 +65,9 @@ def _user(org, role, username, *, sports=None, name=("", ""), **grants):
 
 
 def _url(sport=None):
-    return reverse("sport_demands") + (f"?pro={sport.pk}" if sport else "")
+    """Stránka sportu na kroku Na čem záleží; bez sportu adresa, kam se ukládá."""
+    return (reverse("sport_detail", args=[sport.pk]) + "?krok=2" if sport
+            else reverse("sport_demands"))
 
 
 def _article(title="Serve velocity and shoulder strength", status=Article.Status.APPROVED,
@@ -81,12 +83,12 @@ def _article(title="Serve velocity and shoulder strength", status=Article.Status
 def test_prehled_a_navrh_podle_baterie(lab):
     tenis = lab["tenis"]
     _, admin = _user(lab["org"], Role.ADMIN, "spravce")
-    page = admin.get(_url()).content.decode()
-    assert "Sporty a zaměření" in page and "Tenis" in page and "Florbal" in page
-    assert "zatím nic, zpráva jen ukáže výsledky" in page
+    # dřívější stránka Nároky sportu vede na seznam sportů, se sportem na jeho druhý krok
+    assert admin.get(_url()).url == reverse("sport_list")
+    assert admin.get(_url() + f"?pro={tenis.pk}").url == _url(tenis)
 
     page = admin.get(_url(tenis)).content.decode()
-    assert "Nároky sportu – Tenis" in page and "zatím nemá žádné nároky" in page
+    assert "Na čem ve sportu záleží" in page and "zatím nemá žádné nároky" in page
     assert "Navrhnout podle balíčku" in page
     names = {a.code for a in demands.from_battery(tenis)}
     assert {"max-sila", "vybusna-sila", "stisk"} <= names and "vytrvalost" not in names
@@ -199,8 +201,8 @@ def test_naroky_meni_jen_metodik_sportu_a_spravce(lab):
     # metodik jiného sportu tenis ani nevidí
     _, cizi = _user(lab["org"], Role.METHODOLOGIST, "metodik_florbal", sports=[florbal],
                     settings_sports=True)
-    page = cizi.get(_url(tenis)).content.decode()
-    assert "Nároky sportu – Florbal" in page and 'data-narok="stisk"' not in page
+    assert cizi.get(_url(tenis)).status_code == 404
+    assert cizi.get(reverse("sport_demands") + f"?pro={tenis.pk}").url == _url(florbal)
     cizi.post(_url(), form)
     demand.refresh_from_db()
     assert demand.status == "navrh"
@@ -322,7 +324,7 @@ def test_plan_u_poznatku_a_na_cem_schopnost_stoji(lab):
     # na čem schopnost stojí: jen ostatní platné schopnosti sportu
     demand = SportDemand.objects.get(ability__code="vybusna-sila")
     page = client.get(_url(tenis)).content.decode()
-    assert "s plánem" in page and "Na čem stojí?" in page
+    assert "Schválené poznatky z článků (1)" in page and "Na čem stojí?" in page
     client.post(_url(), {"pro": tenis.pk, "narok": demand.pk, "importance": "3", "akce": "ulozit",
                          "stoji_na": ["stisk", "max-sila", "vybusna-sila", "neznama"]})
     demand.refresh_from_db()

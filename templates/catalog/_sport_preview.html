@@ -1,0 +1,10 @@
+{% load bloky %}
+{# Ukázka zprávy na stránce sportu (apps/catalog/sport_preview.py). #}
+<section class="card ukazka-zpravy" data-ukazka aria-label="Ukázka zprávy">
+  <p class="text-xs text-muted">Takhle to bude ve zprávě ({{ ukazka.who }})</p>
+  <p class="ukazka-cislo">Co to znamená pro {% if ukazka.is_sport %}váš sport{% else %}vaše zaměření{% endif %}</p>
+  {% for line in ukazka.lines %}
+    {% if line.text %}<div class="ukazka-veta je{% if step in line.steps %} ted{% endif %}" data-veta="{{ line.label }}"><span class="block text-xs text-muted">{{ line.label }}</span>{{ line.text|rozpis }}</div>
+    {% else %}<p class="ukazka-veta neni{% if step in line.steps %} ted{% endif %}" data-chybi>Zatím neřekne, {{ line.missing }}.</p>{% endif %}
+  {% endfor %}
+</section>

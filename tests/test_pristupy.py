@@ -17,6 +17,7 @@ from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 
+from apps.catalog import answers
 from apps.catalog.models import MetricDef, Norm, Protocol, TestBattery, TestFamily
 from apps.core import access, attention, colleagues
 from apps.core.models import Access, AuditLog, Organization, Role, User
@@ -248,11 +249,12 @@ def test_sekce_podle_pristupu(lab):
     assert client.get(reverse("genetics_clients")).status_code == 200
     assert client.get(reverse("genetics_subject", args=[flora.pk])).status_code == 200
     # nastavení: číst ano, měnit ne
-    assert client.get(reverse("norms_settings")).status_code == 200
+    metric = MetricDef.objects.get(code="cmj_height")
+    assert client.get(reverse("norm_metric", args=[metric.pk])).status_code == 200
     assert client.get(reverse("norm_new")).status_code == 403
     assert client.post(reverse("sport_list"), {"name": "Tenis"}).status_code == 403
-    assert client.get(reverse("mdc_settings")).status_code == 200
-    assert client.post(reverse("mdc_settings"), {}).status_code == 403
+    assert client.get(reverse("mdc_metric", args=[metric.pk])).status_code == 200
+    assert client.post(reverse("mdc_metric", args=[metric.pk]), {}).status_code == 403
     # vyšetření a exporty
     assert client.get(reverse("exam_new", args=[flora.pk])).status_code == 200
     access.grant(laborant, exams=False)
@@ -373,8 +375,8 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
     page = client.get(reverse("test_list")).content.decode()
     assert "jen čtení" in page and "metodik: Eva Metodická" in page
     sports_page = _client(admin).get(reverse("sport_list")).content.decode()
-    assert "Odpovídá metodik: Eva Metodická" in sports_page and "Bez metodika" in sports_page
-    assert "Přidat sport" not in client.get(reverse("sport_list")).content.decode()
+    assert "odpovídá Eva Metodická" in sports_page and "nikdo neodpovídá" in sports_page
+    assert "Nový sport</summary>" not in client.get(reverse("sport_list")).content.decode()
     client.post(reverse("sport_list"), {"name": "Tenis"})
     assert not Sport.objects.filter(name="Tenis").exists()
 
@@ -384,20 +386,18 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
 
     cmj_height = MetricDef.objects.get(code="cmj_height")
     vo2max = MetricDef.objects.get(code="vo2max")
-    assert "Uložit MDC</button>" in client.get(reverse("mdc_settings")).content.decode()
-    client.post(reverse("mdc_settings"), {
-        f"mdc_{cmj_height.pk}": "2,5", f"zdroj_{cmj_height.pk}": "studie",
-        f"mdc_{vo2max.pk}": "3", f"zdroj_{vo2max.pk}": "studie"})
+    def save(metric, value, sport=None):
+        client.post(answers.result_url(metric, answers.CHANGE, sport=sport),
+                    {"akce": "pouzit", "zmena": "rucne", "mdc": value, "odkud": "studie"})
+
+    save(cmj_height, "2,5")
+    save(vo2max, "3")
     assert MetricDef.objects.get(pk=cmj_height.pk).mdc == 2.5
     assert MetricDef.objects.get(pk=vo2max.pk).mdc is None
-    florbal_url = reverse("mdc_settings") + f"?pro={florbal.pk}"
-    assert "Uložit MDC – Florbal" in client.get(florbal_url).content.decode()
-    client.post(florbal_url, {"pro": florbal.pk, f"mdc_{cmj_height.pk}": "1,5",
-                              f"zdroj_{cmj_height.pk}": "studie"})
+    save(cmj_height, "1,5", florbal)
     own = ChangeThreshold.objects.get(metric=cmj_height, sport=florbal)
     assert (own.value, own.status) == (1.5, ChangeThreshold.Status.ACTIVE)
-    client.post(reverse("mdc_settings") + f"?pro={hokej.pk}",
-                {"pro": hokej.pk, f"mdc_{cmj_height.pk}": "2", f"zdroj_{cmj_height.pk}": "x"})
+    save(cmj_height, "2", hokej)          # cizí sport účet ve volbě Pro koho nemá
     assert not ChangeThreshold.objects.filter(metric=cmj_height, sport=hokej).exists()
 
     # normy: cizí sport jen ke čtení; obecnou normu svého ukazatele metodik produktu zapíše sám
@@ -413,8 +413,6 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
     assert "Tady jen navrhujete" in text
     assert Norm.objects.get(pk=theirs.pk).status == Norm.Status.ACTIVE
     assert "jen ke čtení" in client.get(metric_url).content.decode()
-    overview = client.get(reverse("norms_settings") + f"?pro={florbal.pk}").content.decode()
-    assert "Normy – Florbal" in overview and "Obecné normy (všichni)" in overview
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": "", "mean": "31", "sd": "2",
                                       "platna": "1",
                                       "source_citation": "Citace dostatečně dlouhá pro normu napříč"})

@@ -44,23 +44,14 @@ normu s průměrem ± SD.
 
 ## Kde a kdo
 
-Obecnou normu u hlavního výsledku nastavíte nejrychleji u produktu v otázce **Je to hodně, nebo
-málo?** (`docs/metodika.md`): zaškrtnout hodnoty z článku, nebo zapsat vlastní hodnoty laboratoře –
-i víc najednou.
+Normu nastavíte u výsledku v otázce **Je to hodně, nebo málo?** (`docs/metodika.md`): zaškrtnout
+hodnoty z článku, nebo zapsat vlastní hodnoty laboratoře – i víc najednou. Volbou **Pro koho**
+platí pro všechny, nebo jen pro jeden sport.
 
-Všechny normy, normy jen pro sport a historie jsou v **Metodika testování → Další nastavení →
-Normy.** Nahoře je výběr **Pro koho**:
-
-- **Metodik sportu** (bez nastavení testů) pracuje vždy pro svůj sport: „Normy –
-  Atletika“, u každého ukazatele normy atletiky (i upřesnění pro její část,
-  např. ženy 15–19 let) a obecné normy, které platí, kde norma atletiky
-  nesedí. Ve formulářích vybírá jen ze svých sportů.
-- **Správce a metodik produktu** volí „Obecné normy (všichni)“, nebo
-  konkrétní sport ze svého rozsahu.
-
-U ukazatele je stránka **normy a návrhy**: co pro zvolený kontext platí,
-platné normy (s tím, kolika aktivním klientům pracoviště dnes sedí), návrhy
-k rozhodnutí, návrh z literatury a historie.
+Odkaz **Podrobnosti a historie** u otázky otevře stránku výsledku se všemi podmínkami: co pro
+vybraný sport platí, platné normy (s tím, kolika aktivním klientům pracoviště dnes sedí), návrhy
+k rozhodnutí, návrh z literatury a historie. Metodik sportu bez nastavení testů tam pracuje vždy
+pro svůj sport; obecné normy vidí vedle.
 
 **Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
@@ -164,8 +155,8 @@ U článku (Články → článek) jsou hodnoty skupin mezi nálezy – *Použí
   jen čísla, místo v článku a body osy. Norma je označená **odečteno
   z grafu**: hodnota je přibližná.
 
-Hodnoty z grafu čekají u článku (*Použít*, *Nepoužít*); návrh z podrobného formuláře jde do Norem
-ke schválení jako každý jiný. Zdrojem je článek, věta
+Hodnoty z grafu čekají u článku (*Použít*, *Nepoužít*); návrh z podrobného formuláře čeká na
+schválení u výsledku jako každý jiný. Zdrojem je článek, věta
 z článku (u grafu místo v článku) je v *jak norma vznikla*. Rozhoduje, kdo za
 skupinu odpovídá; kdo rozhoduje, vidí u návrhu, odkud hodnota je. Navrhovat
 smí správce a metodik s nastavením testů nebo sportů (metodik s výběrem sportů

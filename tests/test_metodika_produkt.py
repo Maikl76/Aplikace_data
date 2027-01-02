@@ -16,7 +16,7 @@ import re
 import pytest
 from django.urls import reverse
 
-from apps.catalog import answers, norms, steps
+from apps.catalog import answers, norms, steps, thresholds
 from apps.catalog.models import MetricDef, Norm, Protocol, ProtocolMetric, TestKind
 from apps.core.cestina import maly_zacatek, ze
 from apps.core.models import AuditLog, Organization, User
@@ -151,36 +151,46 @@ def _links(page) -> list:
     return re.findall(r'data-dalsi="([^"]+)"', page)
 
 
-def test_dalsi_nastaveni_ma_vsechno_a_jen_to_co_se_pouziva(lab, settings):  # noqa: F811
+def test_dalsi_nastaveni_ma_jen_co_se_meni_obcas(lab, settings):  # noqa: F811
     from tests.test_vchody import _client as outer_client
     from tests.test_vchody import outer
 
     url = reverse("method_settings")
     eva = _client(lab["eva"])
     page = eva.get(url)
-    html = page.content.decode()
-    assert _links(html) == ["testy", "pristroje", "dotazniky", "sablony", "odpovednosti", "sporty", "naroky",
-                            "poznatky", "hodnoceni", "normy", "mdc", "pravidla", "popisy",
-                            "reference"]
-    for _, items in page.context["groups"]:                       # každý odkaz se otevře
-        for item in items:
-            assert eva.get(item.url).status_code == 200, item.key
-    # návrhy kolegů jsou vidět
-    norms.propose(lab["height"], user=lab["jan"], organization=lab["org"], mean=30.0, sd=4.0,
-                  source_citation="Studie, 2020, vzorek 80 dospělých")
-    assert "1 návrh čeká" in eva.get(url).content.decode()
-    # vypnuté části tu nejsou
-    Organization.objects.update(show_mdc=False, show_demands=False, show_sport_chain=False,
-                                show_sports=False)
-    links = _links(_client(User.objects.get(pk=lab["eva"].pk)).get(url).content.decode())
-    assert not {"mdc", "naroky", "poznatky", "hodnoceni"} & set(links) and "sporty" in links
-    Organization.objects.update(show_mdc=True, show_demands=True, show_sport_chain=True,
-                                show_sports=True)
-    # z internetu nejsou interní reference (počítají se z měření klientů)
+    assert _links(page.content.decode()) == ["testy", "pristroje", "dotazniky", "sablony",
+                                             "reference", "pravidla"]
+    for item in page.context["items"]:                            # každý odkaz se otevře
+        assert eva.get(item.url).status_code == 200, item.key
+    # z internetu není srovnání s našimi klienty (počítá se z měření) ani přístroje
     with outer(settings):
         client = outer_client(User.objects.get(pk=lab["eva"].pk))
-        links = _links(client.get(url).content.decode())
-        assert "reference" not in links and "normy" in links
+        assert _links(client.get(url).content.decode()) == ["testy", "dotazniky", "sablony",
+                                                           "pravidla"]
+
+
+def test_cekajici_navrh_je_videt_u_produktu(lab):  # noqa: F811
+    """Návrh normy, chyby měření nebo upozornění má svůj výsledek – i vedlejší, který v seznamu není."""
+    def pages():
+        eva = _client(lab["eva"])
+        return [eva.get(u).content.decode() for u in (
+            reverse("products"), reverse("product_detail", args=["force_plate"]) + "?krok=3")]
+
+    assert not any("čeká návrh" in html for html in pages())
+    norm = norms.propose(lab["height"], user=lab["jan"], organization=lab["org"], mean=30.0, sd=4.0,
+                         source_citation="Studie, 2020, vzorek 80 dospělých")
+    products, detail = pages()
+    assert "data-ceka-navrh" in products and answers.result_url(
+        lab["height"], "srovnani", TestKind.objects.get(code="force_plate")).replace(
+        "&", "&amp;") in detail.split("data-navrhy")[1].split("</p>")[0]
+    norms.reject(norm, user=lab["eva"])
+    side = MetricDef.objects.create(organization=lab["org"], code="vedlejsi", name="Hloubka dřepu",
+                                    family="force_plate", unit="cm")
+    lab["height"].protocol_metrics.first().protocol.protocol_metrics.create(metric=side, order=9)
+    thresholds.propose(side, "mdc", value=2.0, user=lab["jan"], source_kind="expert")
+    products, detail = pages()
+    assert "data-ceka-navrh" in products
+    assert "Hloubka dřepu" in detail.split("data-navrhy")[1].split("</p>")[0]
 
 
 # --- seznam článků ---------------------------------------------------------------------------------------

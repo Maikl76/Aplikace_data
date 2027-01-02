@@ -76,10 +76,9 @@ def test_dalsi_nastaveni_nabizi_jen_co_ucet_smi(org):
 
     _, lab_client = _user(org, Role.LAB, "laborant")
     page = lab_client.get(reverse("genetics_more")).content.decode()
-    for key in ("novy", "word", "prenos", "poznamky"):
+    # kdo gen potvrzuje, je u genu; garanty určuje správce
+    for key in ("odpovednost", "novy", "word", "prenos", "poznamky"):
         assert f'data-dalsi="{key}"' not in page, key
-    # kdo za co odpovídá, vidí každý; mění to správce
-    assert reverse("genetics_setup_guarantors") not in page and reverse("responsibilities") in page
 
     # metodička určená pro oblasti založí gen; Word je jen pro správce
     _, m_client = _editor(org)

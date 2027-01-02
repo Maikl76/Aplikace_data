@@ -64,8 +64,6 @@ SECTION_RULES = [
     # sport upřesní i metodik toho sportu – rozhoduje pohled (apps.catalog.thresholds,
     # apps.catalog.norms: may_decide, apps.rules.rights), navrhnout hodnotu smí „nastavení
     # testů nebo sportů“.
-    # Popisy pro klienta: rozhoduje pohled po řádcích (metodik testů pro své produkty,
-    # metodik sportu pro testy v balíčcích svých sportů) – apps.catalog.settings_views
     (r"^/nastaveni/import/", WRITE, "settings_tests"),
     # nároky sportu: metodik sportu (sport v rozsahu účtu hlídá pohled – apps.catalog.demands)
     (r"^/nastaveni/(dotazniky|reference|naroky)/", WRITE, "settings_sports"),
@@ -75,8 +73,9 @@ SECTION_RULES = [
     # obecnou účet se všemi sporty (rozhoduje pohled)
     (r"^/nastaveni/sablony-zprav/[^/]+/[^/]+/p-", WRITE, "settings_tests"),
     (r"^/nastaveni/sablony-zprav/", WRITE, "settings_sports"),
-    # čtyři otázky u výsledku: rozhoduje metodik produktu, hlídá pohled (thresholds.may_decide)
-    (r"^/sporty/vysledky/", WRITE, "settings_tests"),
+    # čtyři otázky u výsledku: společnou odpověď mění metodik produktu, odpověď pro sport (Pro
+    # koho) i metodik sportu; hlídá pohled (thresholds.may_decide, result_setup.may_edit_texts)
+    (r"^/sporty/vysledky/", WRITE, None),
     # produkty a testy: metodik testů (za který produkt odpovídá, hlídá pohled)
     (r"^/sporty/(testy|produkty)/", WRITE, "settings_tests"),
     (r"^/sporty/", WRITE, "settings_sports"),

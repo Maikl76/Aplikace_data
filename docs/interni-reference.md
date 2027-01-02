@@ -80,8 +80,8 @@ smaže.
 
 ## Kdo co nastavuje
 
-*Metodika testování → Další nastavení → Interní reference*, výběr **Pro koho** jako u MDC a norem
-(metodik s výběrem sportů vidí jen své sporty):
+*Metodika testování → Další nastavení → Srovnání s našimi klienty*, výběr **Pro koho** (metodik
+s výběrem sportů vidí jen své sporty):
 
 - **Správce – pracoviště:** zapnutí pro celé pracoviště, z koho se reference
   počítají (souhlasy) a minimum skupiny pracoviště (5–100). Souhlasy jsou

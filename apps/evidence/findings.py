@@ -565,7 +565,12 @@ def _limit(found: Found):
                            item.get("doporuceni") or "", item.get("vyznam") or "")
 
 
-def may_decide(user, found: Found) -> bool:
+def _scope(found: Found, sport=None):
+    """Pro který sport nález platí: vybraný, u hodnot skupiny i ten z článku."""
+    return sport or (found.sport if found.part == GROUPS else None)
+
+
+def may_decide(user, found: Found, sport=None) -> bool:
     """Platí po Použít hned, nebo je to jen návrh pro odpovědného metodika?"""
     from apps.catalog import thresholds
     from apps.rules import rights
@@ -573,8 +578,8 @@ def may_decide(user, found: Found) -> bool:
     if found.metric is None:
         return False
     if found.part == LIMITS:
-        return rights.may_edit(user, _condition(found), None)
-    return thresholds.may_decide(user, found.metric, found.sport if found.part == GROUPS else None)
+        return rights.may_edit(user, _condition(found), getattr(sport, "pk", None))
+    return thresholds.may_decide(user, found.metric, _scope(found, sport))
 
 
 def replaces(found: Found) -> str:
@@ -615,24 +620,25 @@ def already_alerts(found: Found, user) -> str:
 
 
 @transaction.atomic
-def use(found: Found, user) -> str:
+def use(found: Found, user, *, sport=None) -> str:
     """
     Nález se použije: kdo za výsledek odpovídá, tomu hned platí, jinak vznikne návrh. Vrací
-    větu pro uživatele; co nejde, ohlásí FindingError a nic se nezmění.
+    větu pro uživatele; co nejde, ohlásí FindingError a nic se nezmění. ``sport`` = jen pro něj.
     """
     if found.metric is None:
         raise FindingError("Vyberte, kterého výsledku se nález týká.")
     if found.problem:
         raise FindingError(found.problem)
-    decide = may_decide(user, found)
+    decide = may_decide(user, found, sport)
     if decide:
         accept(found.article, user, metric=found.metric)
     if found.part == GROUPS:
+        found.sport = sport or found.sport
         record = _use_group(found, user, decide)
     elif found.part == RELIABILITY:
-        record = _use_reliability(found, user, decide)
+        record = _use_reliability(found, user, decide, sport)
     elif found.part == LIMITS:
-        record = _use_limit(found, user, decide)
+        record = _use_limit(found, user, decide, sport)
     else:
         record = _use_text(found, user, decide)
     found.record, found.state = record, USED if decide else PROPOSED
@@ -640,14 +646,14 @@ def use(found: Found, user) -> str:
     _decide(found, user, found.state, id=str(ref))
     if decide:
         return f"{found.title} – použito u výsledku {found.metric.name}."
-    return (f"{found.title} – navrženo. Rozhodne {who_decides(user, found.metric)}, který za "
-            f"{found.metric.name} odpovídá.")
+    who = who_decides(user, found.metric, _scope(found, sport))
+    return f"{found.title} – navrženo. Rozhodne {who}, který za {found.metric.name} odpovídá."
 
 
-def who_decides(user, metric) -> str:
+def who_decides(user, metric, sport=None) -> str:
     from apps.catalog.threshold_views import deciders
 
-    return ", ".join(deciders(user, metric, None)) or "správce"
+    return ", ".join(deciders(user, metric, sport)) or "správce"
 
 
 def _detail(found: Found) -> str:
@@ -665,11 +671,18 @@ def _detail(found: Found) -> str:
     return "\n".join(bits)[:4000]
 
 
+def _proposal(found: Found, sport_id):
+    """Čekající návrh z nálezu pro stejné klienty – přijme se on, druhý nevzniká."""
+    record = found.record if found.state == PROPOSED else None
+    scope = getattr(record, "applies_to_sport_id", getattr(record, "sport_id", None))
+    return record if scope == sport_id else None
+
+
 def _use_group(found: Found, user, decide: bool) -> Norm:
     from apps.catalog import article_norms, norms
 
     article, item = found.article, found.item
-    record = found.record if found.state == PROPOSED else None
+    record = _proposal(found, getattr(found.sport, "pk", None))
     if record is None:
         origin = item.get("zdroj") if item.get("zdroj") == article_norms.FROM_TABLE \
             else article_norms.FROM_TEXT
@@ -684,14 +697,14 @@ def _use_group(found: Found, user, decide: bool) -> Norm:
     return record
 
 
-def _use_reliability(found: Found, user, decide: bool) -> ChangeThreshold:
+def _use_reliability(found: Found, user, decide: bool, sport=None) -> ChangeThreshold:
     from apps.catalog import article_norms, thresholds
 
     article, item = found.article, found.item
-    record = found.record if found.state == PROPOSED else None
+    record = _proposal(found, getattr(sport, "pk", None))
     if record is None:
         record = thresholds.propose(
-            found.metric, "mdc", user=user, value=float(item["mdc"]),
+            found.metric, "mdc", user=user, value=float(item["mdc"]), sport=sport,
             typical_error=item.get("te"), mdc_level=item.get("hladina"),
             source_kind=ChangeThreshold.SourceKind.LITERATURE,
             citation=article_norms.citation(article), doi=article.doi or "", article=article,
@@ -701,17 +714,17 @@ def _use_reliability(found: Found, user, decide: bool) -> ChangeThreshold:
     return record
 
 
-def _use_limit(found: Found, user, decide: bool):
+def _use_limit(found: Found, user, decide: bool, sport=None):
     from apps.rules import simple, versions
 
     reason = f"Hranice {_source(found.article)}" + (f": „{found.quote}“" if found.quote else ".")
-    if found.state == PROPOSED and found.record is not None:
+    if (rule := _proposal(found, getattr(sport, "pk", None))) is not None:
         if decide:
-            versions.activate(found.record, user=user, reason=reason[:2000])
-        return found.record
+            versions.activate(rule, user=user, reason=reason[:2000])
+        return rule
     rule = simple.create(user, found.metric, _limit(found), article=found.article,
-                         quote=found.quote, activate=decide, reason=reason[:2000])
-    if decide:
+                         quote=found.quote, activate=decide, reason=reason[:2000], sport=sport)
+    if decide and sport is None:
         clear_no_alert(found.metric)
     return rule
 

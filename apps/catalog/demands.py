@@ -1,5 +1,5 @@
 """
-Nároky sportu – zápis a přehled pro stránku Metodika testování → Další nastavení → Nároky sportu.
+Nároky sportu – zápis a přehled pro stránku sportu (krok Na čem záleží).
 
 Nárok sportu říká, která schopnost ve sportu rozhoduje, jak moc, proč a kterými ukazateli
 se měří (případně s cílovým pásmem). Zpráva z toho sestaví část „Co to znamená pro váš
@@ -235,15 +235,3 @@ def rows(sport) -> list[dict]:
                     "no_basis": sum(i["basis_kind"] == "nic" for i in indicators),
                     "not_measured": sum(not i["measured"] for i in indicators)})
     return out
-
-
-def overview(sports) -> list[dict]:
-    """Přehled sportů bez vybraného sportu: kolik nároků platí a kolik čeká."""
-    counts: dict = {}
-    for sport_id, status in SportDemand.objects.filter(sport__in=sports).values_list(
-            "sport_id", "status"):
-        counts.setdefault(sport_id, {s: 0 for s in Status.values})[status] += 1
-    return [{"sport": sport,
-             "active": counts.get(sport.pk, {}).get(Status.ACTIVE, 0),
-             "proposed": counts.get(sport.pk, {}).get(Status.PROPOSED, 0)}
-            for sport in sports]

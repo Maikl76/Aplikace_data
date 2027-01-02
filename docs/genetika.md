@@ -6,7 +6,7 @@ Modul má tři místa (modrá lišta nahoře) a každé dělá jednu věc:
 |---|---|---|
 | **Klienti** (`/genetika/klienti/`) | kdo má genetické vyšetření a co je u něj na řadě: souhlas → výsledek z laboratoře → zpráva | účet s přístupem ke genetice |
 | **Geny** (`/genetika/geny/`) | co smí zpráva o každém genu říct: čtyři otázky s připraveným textem | potvrzuje garant, ostatní navrhují |
-| **Další nastavení** (`/genetika/dalsi/`) | všechno ostatní: kdo za co odpovídá, genetika a výsledky testů, kombinace genů, zakázané věty, výzkum, nový gen, odborné poznámky | správce, garant |
+| **Další nastavení** (`/genetika/dalsi/`) | všechno ostatní: kdo za geny odpovídá, genetika a výsledky testů, kombinace genů, zakázané věty, výzkum, nový gen, odborné poznámky | správce, garant |
 
 Běžná práce nepotřebuje nic dalšího. Stránka **Jak to funguje**
 (`/genetika/navod/`) to vysvětluje na jedné obrazovce a má tři krátké kapitoly

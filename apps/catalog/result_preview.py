@@ -5,12 +5,14 @@ klientovi, a co zatím ne.
 Věty skládají stejné funkce jako zpráva (reports.sentences, reports.results, rules.engine),
 takže metodik vidí přesně to, co klient dostane. Smyšlený klient se vybere tak, aby na něj
 vybrané hodnoty platily (pohlaví, věk, sport), a hodnota tak, aby bylo vidět i upozornění.
-O skutečných klientech se nečte nic; srovnání s našimi klienty je jen v laboratoři.
+Na stránce výsledku je z toho, pro koho se odpovídá (``sport``). O skutečných klientech se
+nečte nic; srovnání s našimi klienty je jen v laboratoři.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import cache
 
 from django.db.models import Q
 from django.utils import timezone
@@ -20,9 +22,10 @@ from apps.core.cestina import maly_zacatek
 from . import answers
 from .answers import ALERT, CHANGE, COMPARE, MEANING
 from .chain_try import Inputs, own_data_org, result_row, rules_for, stand_in
-from .models import Direction, Norm
+from .models import ChangeThreshold, Direction, Norm, ReviewStatus
 
 MAX_PEOPLE = 12                    # kolik skupin se zkouší, než se vybere klient do ukázky
+ANYONE = object()                  # ukázka produktu: klient kteréhokoli sportu
 
 
 @dataclass
@@ -62,6 +65,13 @@ def _from_group(group: dict) -> Person:
     return Person(group["sex"], group["age"], group["level"], None, sport, group["qualifiers"])
 
 
+def _with_own_value(metric) -> set:
+    """Sporty (pk), které u výsledku mají vlastní normu nebo chybu měření."""
+    return {pk for model in (Norm, ChangeThreshold) for pk in model.objects.filter(
+        metric=metric, status=ReviewStatus.ACTIVE, sport__isnull=False)
+        .values_list("sport_id", flat=True)}
+
+
 def _worse(metric, value: float, step: float) -> float:
     """O ``step`` horší hodnota (u ukazatele bez směru nižší)."""
     return value + step if metric.direction == Direction.LOWER else value - step
@@ -95,10 +105,11 @@ def _previous(metric, value: float, mdc) -> float:
     return _worse(metric, value, -step)
 
 
-def build(metric, user, *, state=None, current: str = "") -> dict:
+def build(metric, user, *, state=None, current: str = "", sport=ANYONE) -> dict:
     """
     Ukázka: hodnota smyšleného klienta a ke každé otázce věta (věty) zprávy, nebo co zpráva
     zatím neřekne. ``current`` = otázka, kterou metodik právě nastavuje (zvýrazní se).
+    ``sport`` = klient tohoto sportu, None = klient, pro kterého platí jen společné hodnoty.
     """
     from apps.analytics.services import NormIndex
     from apps.core import modules
@@ -107,31 +118,42 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
     from apps.subjects.models import Sport
 
     from . import thresholds
+    from .threshold_views import sport_value
 
     org, day = user.organization, timezone.localdate()
-    state = state or answers.result(user, metric)
-    rules = [r for r in simple.about(metric, org, statuses=("platna",))
-             if r.sentence is not None and r.applies_to_sport_id is None]
-    mdc = thresholds.value(thresholds.general(metric, "mdc"))
+    scope = None if sport is ANYONE else sport
+    state = state or answers.result(user, metric, scope)
+    rules = [r for r in simple.about(metric, org, statuses=("platna",)) if r.sentence is not None
+             and r.applies_to_sport_id in (None, getattr(scope, "pk", None))]
     index = NormIndex(own_data=own_data_org(user), own_metrics=[metric.pk])
 
     people = [_from_norm(n) for n in Norm.objects.filter(
         Q(organization__isnull=True) | Q(organization=org), metric=metric,
         status=Norm.Status.ACTIVE).select_related("sport", "protocol").order_by("sport_id", "pk")
-        if n.is_usable][:MAX_PEOPLE]
+        if n.is_usable and (sport is ANYONE or n.sport_id in (None, getattr(sport, "pk", None)))]
+    people.sort(key=lambda p: p.sport is None and scope is not None)     # hodnoty sportu první
+    people = [replace(p, sport=scope or p.sport) for p in people[:MAX_PEOPLE]]
     own = getattr(index, "own", None)
     if own is not None and metric.own_data is not False:
-        group = own.largest(metric)
-        if group is not None and group["n"] >= group["min"]:
+        group = own.largest(metric, scope)
+        # klient sportu s vlastní hodnotou by místo společné ukázal tu jeho
+        if group is not None and group["n"] >= group["min"] and not (
+                sport is None and group["sport_id"] in _with_own_value(metric)):
             people.append(_from_group(group))
-    people = people or [Person()]
+    people = people or [Person(sport=scope)]
     # MDC jen pro vybrané sporty: ukázkový klient je z nich, jinak by změnu neposoudila
     only = modules.mdc_only()
-    if only is not None and metric.pk in only.asked - only.metrics:
+    if sport is ANYONE and only is not None and metric.pk in only.asked - only.metrics:
         sport = Sport.objects.filter(pk__in=only.sports).first()
         people = [replace(p, sport=p.sport or sport) for p in people]
 
+    @cache
+    def mdc_for(sport):
+        return thresholds.value(sport_value(metric, "mdc", sport)
+                                or thresholds.general(metric, "mdc"))
+
     def row_for(person: Person):
+        mdc = mdc_for(person.sport)
         value = round(_value(metric, rules, person.norm, mdc), metric.decimals)
         inputs = Inputs(metric, value, round(_previous(metric, value, mdc), metric.decimals),
                         person.sex, person.age, person.level, person.mass)
@@ -153,7 +175,7 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
                           "Srovnání se ukáže u klientů, pro které vybrané hodnoty platí."]
     lines = [{"key": q.key, "answered": state.answers[q.key], "current": q.key == current,
               "texts": [t for t in texts[q.key] if t] if state.answers[q.key] else [],
-              "missing": q.missing} for q in answers.questions(org, metric)]
+              "missing": q.missing} for q in answers.questions(org, metric, scope)]
     unit = sentences.unit_of(metric)
     return {"who": person.words, "metric": metric, "value": row["value_txt"] + unit,
             "previous": row["previous_txt"] + unit, "lines": lines, "state": state}

@@ -188,11 +188,3 @@ def for_sport(sport) -> dict:
             pending += 1
     return {"approved": approved, "pending": pending,
             "count": sum(len(items) for items in approved.values())}
-
-
-def counts(user) -> dict:
-    """Kolik poznatků je v kterém stavu (pro přehled a kroky)."""
-    out = {status: 0 for status in Status.values}
-    for status in visible(user).values_list("status", flat=True):
-        out[status] += 1
-    return out

@@ -85,14 +85,12 @@ _PATHS = {
 # Části aplikace, jejichž stránky leží pod různými adresami: položka menu je
 # aktivní na kterékoli z nich (a jiná položka ji může vyloučit).
 SECTION_PATHS = {
-    # Metodika testování: Produkty, testy a sporty pod /sporty/, ostatní stránky (Další
-    # nastavení, MDC, normy, …) historicky pod /nastaveni/. Články mají v menu svou položku.
+    # Metodika testování: produkty, sporty a testy pod /sporty/, ostatní stránky (Další
+    # nastavení, podrobnosti hodnot) historicky pod /nastaveni/. Články mají v menu svou položku.
     "metodika": ("/sporty/", "/nastaveni/metodika/", "/nastaveni/mdc/",
                  "/nastaveni/normy/", "/nastaveni/pravidla/",
-                 "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/naroky/",
-                 "/nastaveni/popisy/", "/nastaveni/odpovednosti/", "/nastaveni/hodnoceni/",
-                 "/nastaveni/sablony-zprav/"),
-    # Zprávy i s podobou zpráv (Další nastavení); na vnějším vchodu patří podoba k Metodice
+                 "/nastaveni/dotazniky/", "/nastaveni/reference/", "/nastaveni/hodnoceni/"),
+    # Zprávy i s podobou zpráv (Další nastavení); z Metodiky patří podoba k ní (v_metodice)
     "zpravy": ("/zpravy/", "/nastaveni/sablony-zprav/"),
     # Nastavení (jen správce): Kolegové, Pracoviště, Další nastavení a co je pod ním
     "nastaveni": ("/kolegove/", "/nastaveni/pracoviste/", "/nastaveni/dalsi/",
@@ -161,6 +159,9 @@ def nav_link(context, url_name: str, label: str, icon_name: str, prefix: str = "
     active = path == url if url == "/" else path.startswith(tuple(prefixes))
     if active and excluded and path.startswith(tuple(excluded)):
         active = False
+    if "v_metodice" in context:            # stránka dvou sekcí: platí ta, ze které se přišlo
+        active = prefix == "metodika" if context["v_metodice"] else (
+            active and prefix != "metodika")
     count = format_html('<span class="nav-pocet" title="k vyřízení">{}</span>', badge) if badge else ""
     classes = "nav-link" + (" active" if active else "") + (f" {css}" if css else "")
     return format_html('<a href="{}" class="{}">{}<span>{}</span>{}</a>',

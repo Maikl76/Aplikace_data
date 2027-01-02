@@ -1,4 +1,4 @@
-<p class="text-sm text-2 mt-1">S kým se má výsledek srovnat? Vyberte jedno i víc, zpráva ukáže všechna vybraná.</p>
+<p class="text-sm text-2 mt-3">S kým se má výsledek srovnat? {% if sport %}Co tu vyberete, platí jen pro {{ sport.phrase }}. Kde nic vlastního není, zůstává společné srovnání.{% else %}Vyberte jedno i víc, zpráva ukáže všechna vybraná.{% endif %}</p>
 <form method="post" class="mt-3" data-srovnani x-data="{ psat: {{ typing|yesno:'true,false' }} }">
   {% csrf_token %}
   <fieldset>
@@ -9,7 +9,7 @@
         {% for volba in compare.more %}{% include "catalog/otazky/_volba.html" with druh="checkbox" pole="srovnani" %}{% endfor %}</details>
     {% endif %}
     {% if not compare.literature %}
-      <p class="vyber-prazdna text-sm text-2">Z článků zatím žádné hodnoty nejsou. <a class="link" href="{% url 'article_new' %}">Nahrát článek</a></p>
+      <p class="vyber-prazdna text-sm text-2">Z článků zatím žádné hodnoty {% if sport %}pro {{ sport.phrase }} {% endif %}nejsou. <a class="link" href="{% url 'article_new' %}">Nahrát článek</a></p>
     {% endif %}
     {% for volba in compare.lab %}{% include "catalog/otazky/_volba.html" with druh="checkbox" pole="srovnani" %}{% endfor %}
     <label class="vyber">
@@ -22,14 +22,14 @@
       <label class="block mt-3"><span class="text-sm font-medium">Odkud hodnoty jsou</span>
         <input name="odkud" value="{{ typed.odkud }}" maxlength="300" class="input mt-1" placeholder="např. naše měření 2019–2024"></label>
     </div>
-    <label class="vyber{% if not compare.own.enabled %} je-zamcena{% endif %}">
+    {% if not sport %}<label class="vyber{% if not compare.own.enabled %} je-zamcena{% endif %}">
       <input type="checkbox" name="srovnani" value="nasi" {% if compare.own.checked %}checked{% endif %} {% if not compare.own.enabled %}disabled{% endif %}>
       <span class="min-w-0"><strong>Naši klienti</strong>
         <span class="block text-sm text-2" data-nasi>{% if not compare.own.enabled %}srovnání s vlastními klienty má pracoviště vypnuté, zapne ho správce v Dalším nastavení
           {% elif compare.own.outer %}ukáže se samo, až jich bude dost (kolik jich je, uvidíte v laboratoři)
           {% elif compare.own.enough %}máme jich dost ({{ compare.own.n }}), srovnání se ukáže hned
           {% else %}zatím {{ compare.own.n }} z {{ compare.own.min }} potřebných, potom se srovnání ukáže samo{% endif %}</span></span>
-    </label>
+    </label>{% endif %}
   </fieldset>
   <p class="text-xs text-muted mt-3">Pro stejnou skupinu (třeba ženy 18–30 let) jde z článků vybrat jen jedny hodnoty.</p>
   {% include "catalog/otazky/_akce.html" %}

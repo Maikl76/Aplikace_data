@@ -6,17 +6,17 @@ aplikace dělá a ukazuje*. Po aktualizaci je vše u všech jako dřív.
 
 | Část | K čemu je | Bez ní |
 |---|---|---|
-| Sporty a balíčky | Balíček je seznam testů pro sport. Klientovi se při novém testování zaškrtne sám a podle něj se hlídá, kdy má znovu přijít. | Testy se vybírají podle produktu nebo po jednom, termín dalšího měření se nastaví u klienta. Sport u klienta zůstane – podle něj platí normy a interní reference; seznam sportů je v Dalším nastavení (Sporty). |
-| Nároky sportu | Metodik určí, na čem ve sportu záleží. Klient ve zprávě uvidí, v čem je silný, kde má rezervu a co s ní. | Zpráva nemá část „Co to znamená pro váš sport“; z Dalšího nastavení zmizí i Poznatky z článků. |
+| Sporty a balíčky | Balíček je seznam testů pro sport. Klientovi se při novém testování zaškrtne sám a podle něj se hlídá, kdy má znovu přijít. | Testy se vybírají podle produktu nebo po jednom, termín dalšího měření se nastaví u klienta. Sport u klienta zůstane – podle něj platí normy a interní reference; na stránce sportu chybí krok *Které testy*. |
+| Nároky sportu | Metodik určí, na čem ve sportu záleží. Klient ve zprávě uvidí, v čem je silný, kde má rezervu a co s ní. | Zpráva nemá část „Co to znamená pro váš sport“; na stránce sportu chybí kroky *Na čem záleží* a *Co pomáhá v tréninku*. |
 | MDC a SWC | Zpráva pozná, jestli se klient opravdu změnil, nebo je rozdíl jen nepřesnost měření. | Zprávy, karta klienta, týmový přehled i postava u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší). U výsledků zmizí otázka *Je změna skutečná?*. |
-| Hodnocení sportu | Kontrola pro metodika: co zpráva pro sport umí a co je potřeba doplnit. Klient ji nevidí. | Na zprávy nemá vliv. Odkazy, které na ni vedly, vedou na Normy. |
+| Hodnocení sportu | Kontrola pro metodika: co zpráva pro sport umí a co je potřeba doplnit. Klient ji nevidí. | Na zprávy nemá vliv. Na stránce sportu není odkaz *Otevřít hodnocení* (Další možnosti sportu). |
 
-**Nepoužívat:** část zmizí také z otázek u výsledku, z **Kdo za co odpovídá**, z rad a průvodců
+**Nepoužívat:** část zmizí také z otázek u výsledku, ze stránek sportů, z rad a průvodců
 asistentky a z nápovědy (kapitoly i časté otázky). Její stránky se neotevřou – místo nich
 je věta, kde se část zapíná.
 
-**Jen u vybraných:** u nevybraného sportu platí totéž co po vypnutí, stránka části ukazuje jen
-vybrané sporty. Když se nezaškrtne nic, zůstane, co bylo. Nový sport se k výběru přidá ručně;
+**Jen u vybraných:** u nevybraného sportu platí totéž co po vypnutí; dole na jeho stránce je
+napsáno, co nepoužívá a kdo to vybírá. Když se nezaškrtne nic, zůstane, co bylo. Nový sport se k výběru přidá ručně;
 smazaný sport z výběru zmizí (byl-li jediný, část se vypne, ostatním sportům se sama nezapne).
 
 **Proč jdou produkty vybrat jen u MDC a SWC.** MDC patří k výsledku, a tím i k produktu: vybraný

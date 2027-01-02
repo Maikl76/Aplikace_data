@@ -21,6 +21,7 @@
         </li>
       {% endfor %}
     </ul>
+    {% if navrhy %}<p class="text-sm mt-3" data-navrhy><span class="badge badge-warn">čeká návrh</span> {% for n in navrhy %}<a class="link" href="{{ n.url }}">{{ n.state.metric.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     <div class="vys-akce">
       {% if muze and not state.described %}<a class="btn btn-primary" href="?krok=1">Doplnit, co klient dostane</a>
       {% elif muze and not state.ready %}<a class="btn btn-primary" href="{% if state.results and not state.without_key %}{{ state.next_url }}{% else %}?krok=2{% endif %}" data-pokracovat>{% if not state.results or state.without_key %}Vybrat testy{% elif state.done %}Pokračovat{% else %}Začít odpovídat{% endif %}</a>{% endif %}

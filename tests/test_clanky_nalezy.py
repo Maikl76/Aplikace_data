@@ -105,22 +105,16 @@ def test_pouzit_vse_a_hotovo_rekne_co_zprava_umi(lab):  # noqa: F811
     assert "použito u výsledku Výška výskoku" in eva.get("/clanky/").content.decode()
 
 
-def test_knihovna_v_odpovednostech_pocita_jen_prectene_neprosle(lab):  # noqa: F811
+def test_na_metodika_ceka_jen_precteny_clanek(lab):  # noqa: F811
     """Články, které nikdo nečetl, na nikoho nečekají – jen přečtené bez rozhodnutí."""
-    from apps.catalog.responsibility import library_row
+    from apps.evidence.steps import waiting_articles
 
     Article.objects.create(title="Jen v knihovně", year=2020)
-    row = library_row(lab["admin"])
-    assert row.cells == {"total": 1, "waiting": 0} and not row.gaps
+    assert waiting_articles() == []
     article = _article(status="suggested")
-    row = library_row(lab["admin"])
-    assert row.cells == {"total": 2, "waiting": 1}
-    assert [(g.text, g.url) for g in row.gaps] == [
-        ("Přečtené články, u kterých zbývá říct, co použít: 1.", _page(article))]
-    page = _client(lab["admin"]).get(reverse("responsibilities")).content.decode()
-    assert "článků v knihovně: 2" in page and "zařazení" not in page
+    assert waiting_articles() == [article]
     _post(_client(lab["eva"]), article, "hotovo")
-    assert not library_row(lab["admin"]).gaps
+    assert waiting_articles() == []
 
 
 def test_znovu_precteny_clanek_zase_ceka(lab, monkeypatch):  # noqa: F811
@@ -445,7 +439,7 @@ def test_nove_zpracovani_rozhodnuti_neztrati(lab):  # noqa: F811
 
 
 def test_hodnota_zapsana_drive_jinudy_je_pouzita(lab):  # noqa: F811
-    """Norma ze stejného článku založená v Normách se u článku nenabízí podruhé."""
+    """Norma ze stejného článku založená v Podrobnostech výsledku se u článku nenabízí podruhé."""
     article = _article()
     norm = norms.propose(lab["height"], user=lab["admin"], organization=lab["org"], sex="F",
                          age_min=18, age_max=30, mean=31.2, sd=4.4, article=article,
@@ -454,7 +448,7 @@ def test_hodnota_zapsana_drive_jinudy_je_pouzita(lab):  # noqa: F811
     norms.activate(norm, user=lab["admin"], reason="ok")
     found = _found(lab, article)["srovnaniF"]
     assert found.state == "pouzito" and found.record == norm
-    # když ji někdo vyřadí v Normách, nález zase čeká
+    # když ji někdo vyřadí v Podrobnostech výsledku, nález zase čeká
     norms.retire(Norm.objects.get(pk=norm.pk), user=lab["admin"], reason="chyba")
     assert _found(lab, article)["srovnaniF"].open
 

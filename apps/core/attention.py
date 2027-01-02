@@ -137,7 +137,7 @@ def _method(user) -> list[Item]:
             return []
         shown = ", ".join(names[:4]) + (f" a další ({len(names) - 4})" if len(names) > 4 else "")
         return [_item("odpovida", "Chybí odpovědný metodik", f"Nikdo neodpovídá za: {shown}.",
-                      "Určit", reverse("responsibilities"))]
+                      "Určit", reverse("colleagues"))]
     step = responsibility.product_step(user, only_mine=True)
     if step["done"]:
         return []

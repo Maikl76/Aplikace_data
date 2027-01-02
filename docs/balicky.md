@@ -2,10 +2,9 @@
 
 ## Metodika testování
 
-Sekce má tři místa: **Produkty**, **Články** a **Další nastavení** (`docs/metodika.md`). Zaměření
-a balíčky pro sport (dřív „baterie testů“) jsou v Dalším nastavení: balíček je upřesnění pro
-sport – testovat jde i jen podle produktu nebo podle jednotlivých testů. Adresy stránek se nezměnily (`/sporty/…`, `/nastaveni/mdc/` …), takže uložené odkazy
-fungují.
+Sekce má čtyři místa: **Produkty**, **Sporty**, **Články** a **Další nastavení**
+(`docs/metodika.md`). Balíček pro sport (dřív „baterie testů“) je první krok na stránce sportu. Je
+to upřesnění – testovat jde i jen podle produktu nebo podle jednotlivých testů.
 
 ## Produkty
 
@@ -21,8 +20,8 @@ nenabízí.
 Zaměření klienta je **sport** (florbal, tenis), nebo **jiné zaměření** bez
 sportu – pro rekreanty a skupiny, které nesportují závodně (kondice
 a zdraví, zdravá záda, senioři, armádní testování). Druh se volí při
-zakládání (*Sporty a balíčky* → název + druh → *Přidat*) a jde změnit
-u zaměření (*Druh* → *Uložit*).
+zakládání (*Sporty → Nový sport*) a jde změnit na stránce sportu v *Dalších
+možnostech sportu*.
 
 Jiné zaměření funguje stejně jako sport: má balíček (i po kategoriích),
 normy, pravidla, týmy, metodika i rozsah účtu. Druh mění popisky – na
@@ -40,18 +39,16 @@ Druh zaměření se přenáší s katalogem i s přenosem nastavení.
 
 ## Balíčky pro sport
 
-Pro každý sport nebo zaměření určíte, které testy se měří a v jakém pořadí.
+Na stránce sportu, krok **1. Které testy**, určíte, které testy se měří a v jakém pořadí.
 Balíček může být i pro **kategorii** (např. hokej – dorost); klient
 s touto kategorií dostane ten, ostatní balíček celého sportu nebo zaměření.
 Kategorie se nastavuje u klienta (úprava údajů).
 
-- **Přidat test:** výběr pod balíčkem → Přidat. Krok *Balíčky pro sport* v postupu
-  nastavení (*Přidat testy*) skočí rovnou na první sport nebo zaměření, kterému
-  testy chybí; karta se zvýrazní.
+- **Přidat test:** výběr pod balíčkem → Přidat.
 - **Pořadí:** šipky ↑ ↓.
 - **Odebrat:** ✕. Naměřená data zůstanou, změní se jen to, co se nabízí příště.
 - Nový sport nebo zaměření dostane rovnou prázdný balíček.
-- **Smazat** (odkaz u sportu nebo zaměření; správce nebo účet se všemi sporty): nejdřív
+- **Smazat** (v *Dalších možnostech sportu*; správce nebo účet se všemi sporty): nejdřív
   stránka s tím, co se smaže s ním – balíčky, týmy, normy a pravidla platná jen
   pro tento sport, odkaz u článků a sport v rozsahu dat účtů (účet, který by
   pak neviděl nikoho, jmenuje). Sport s **klienty** (i neaktivními) smazat

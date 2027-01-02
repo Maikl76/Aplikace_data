@@ -1,37 +1,29 @@
 # Hodnocení sportu – jak spolu souvisí nastavení metodiky
 
-*Metodika testování → Další nastavení → Hodnocení sportu* – kontrola jednoho sportu. Běžnou přípravu
-zprávy vede produkt a čtyři otázky u výsledku (`docs/metodika.md`); sem se chodí podívat, co se pro
-sport liší a co v něm ještě chybí.
+*Metodika testování → Sporty → sport → Další možnosti sportu → Otevřít hodnocení* – podrobná
+kontrola jednoho sportu. Běžnou přípravu vede produkt a stránka sportu se čtyřmi kroky
+(`docs/metodika.md`); sem se chodí podívat, co u kterého výsledku platí a proč.
 
 Zpráva o naměřené hodnotě odpovídá na pět otázek. Na každou odpovídá jedna část
 metodiky a každá stojí na té předchozí:
 
 | Otázka | Část metodiky | Kde se nastavuje |
 |---|---|---|
-| Záleží na tom v tomto sportu? | **Nároky sportu** – schopnost, důležitost, ukazatele | Nároky sportu |
-| Je to hodně, nebo málo? | **Postavení** – vlastní data, jinak norma, jinak cílové pásmo z nároku | Interní reference, Normy, Nároky sportu |
-| Je změna skutečná? | **Změna** – MDC (prakticky významná: SWC) | MDC |
-| Má zpráva na něco upozornit? | **Pravidla** – nález a doporučení u hranice | Pravidla |
-| Proč a co s tím? | **Poznatky** – věta z literatury pro klienta a trenéra | Další nastavení → Poznatky z článků |
+| Záleží na tom v tomto sportu? | **Nároky sportu** – schopnost, důležitost, ukazatele | sport, krok *Na čem záleží* |
+| Je to hodně, nebo málo? | **Postavení** – vlastní data, jinak norma, jinak cílové pásmo z nároku | otázka 2 u výsledku, *Pro koho: sport* |
+| Je změna skutečná? | **Změna** – MDC (prakticky významná: SWC) | otázka 3 u výsledku |
+| Má zpráva na něco upozornit? | **Pravidla** – nález a doporučení u hranice | otázka 4 u výsledku |
+| Proč a co s tím? | **Poznatky** – věta z literatury pro klienta a trenéra | sport, krok *Co pomáhá v tréninku* |
 
 Stránka ukáže pro jeden sport, co z toho platí, co čeká na schválení a co
 chybí – a **co to udělá se zprávou**. Nic se tu nevyplňuje navíc: odkazy vedou
-na stránky, kde se to dělá (s vybraným sportem a s odkazem *zpět na Hodnocení
-sportu*).
-
-Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
-*Metodika testování → Další nastavení → Kdo za co odpovídá* (`docs/odpovednosti.md`).
+na otázku u výsledku nebo na krok sportu, kde se to dělá. Co je na řadě, říká
+stránka sportu; tady jsou podrobnosti k ní.
 
 ## Co na stránce je
 
-- **Na co zpráva odpoví** – pět otázek z tabulky výše. U každé *hotovo*, nebo *doplnit*,
-  kolika výsledků se to týká a odkaz rovnou na to, co chybí. Otázka části, která se u sportu
-  nepoužívá (nároky, MDC – `docs/moduly.md`), tu není.
-- **Teď:** první věc, která chybí, v pevném pořadí nároky → postavení → změna → pravidla →
-  poznatky (rozhodující schopnosti první).
-- Sbalené podrobnosti: **Výsledek po výsledku**, **Doplnit návrhy z knihovny** a **Zkouška
-  na hodnotě**.
+Tři rozbalovací části: **Výsledek po výsledku**, **Doplnit návrhy z knihovny** a **Zkouška
+na hodnotě**.
 
 **Výsledek po výsledku** má schopnosti seřazené podle důležitosti, u každé poznatky (a genetiku,
 viz níže) a tabulku výsledků se sloupci *Hodně, nebo málo?*, *Skutečná změna?*, *Upozornění*.
@@ -104,8 +96,8 @@ a MDC a 3 běhy pravidel; zbytek doplní další klepnutí.
 
 Průběh je na stránce (*hotovo 2 z 5 · právě MDC – Výška výskoku*), stránka se
 po dokončení obnoví sama a můžete ji mezitím zavřít. U každého úkolu je
-výsledek a odkaz tam, kde návrh **čeká na schválení** – normy a MDC na stránce
-ukazatele, pravidla v Pravidlech, poznatky v Poznatcích. **Nic se samo
+výsledek a odkaz tam, kde návrh **čeká na schválení** – normy a MDC v *Podrobnostech
+a historii* výsledku, pravidla v seznamu upozornění, poznatky na stránce sportu. **Nic se samo
 neschvaluje.**
 
 Co od poslední změny v knihovně článků skončilo bez návrhu, se znovu nezkouší
@@ -147,7 +139,7 @@ o hodnotě řekla zpráva:
 Počítá se stejnými funkcemi jako zpráva, jen z nastavení metodiky – **žádná
 data klientů**, takže zkouška funguje i na vnějším vchodu. Pravidla, která
 kombinují víc ukazatelů, stranový rozdíl nebo genotyp, se tu nezkouší –
-vyzkoušíte je v Pravidlech (*Vyzkoušet na datech*, jen v laboratoři).
+vyzkoušíte je v *Další nastavení → Složitější upozornění* (*Vyzkoušet na datech*, jen v laboratoři).
 
 ## Pro programátora
 

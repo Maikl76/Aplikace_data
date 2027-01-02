@@ -7,8 +7,8 @@ plyne z dat.
 
 ## Odkud se bere termín
 
-1. **Interval u balíčku pro sport** (Metodika testování → Další nastavení → Sporty a balíčky → *Opakování po
-   N týdnech*). Platí pro všechny klienty sportu (nebo kategorie), kteří
+1. **Interval u balíčku pro sport** (Metodika testování → Sporty → sport → *Které testy*, Opakování po
+   N týdnech). Platí pro všechny klienty sportu (nebo kategorie), kteří
    nemají vlastní plán. Prázdné = bez plánu.
 2. **Plán u klienta** (karta klienta → Testovací dny → *Plán
    opakování*): podle balíčku, vlastní interval v týdnech, nebo konkrétní

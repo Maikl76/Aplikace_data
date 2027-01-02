@@ -5,8 +5,6 @@ ukazatele). Obojí bývalo jen v administraci; tady má jeden formulář
 a nápovědu, co a proč.
 """
 
-import hashlib
-import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,11 +13,10 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.core import access, modules
+from apps.core import access
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
-from . import protocol_setup as setup
 from . import thresholds
 from .models import (
     ChangeThreshold,
@@ -29,7 +26,6 @@ from .models import (
     MetricDef,
     Protocol,
 )
-from .steps import battery_tests, catalog_status
 
 BLANK_ROWS = 2
 
@@ -46,132 +42,6 @@ def _denied(request, reason):
 
 def _shared(user):
     return Q(organization__isnull=True) | Q(organization=user.organization)
-
-
-# --- MDC u ukazatelů ------------------------------------------------------------------
-
-def _metric_rows(user, sport=None):
-    """
-    Ukazatele testů v balíčcích (klíčové první) a ostatní ukazatele katalogu.
-    ``sport`` = pro koho se pracuje: u každého ukazatele hodnota přímo pro sport
-    (jinak obecná pro informaci); bez sportu obecné hodnoty.
-    """
-    status = catalog_status(user)
-    rows = {}
-    for protocol in sorted(status["protocols"].values(), key=lambda p: p.name):
-        for pm in protocol.protocol_metrics.all():
-            row = rows.setdefault(pm.metric.pk, {"metric": pm.metric, "tests": [], "key": False})
-            row["tests"].append(protocol.name)
-            row["key"] = row["key"] or pm.is_primary
-    in_batteries = sorted(rows.values(), key=lambda r: (not r["key"], r["metric"].name))
-    others = [{"metric": m, "tests": [], "key": False}
-              for m in MetricDef.objects.filter(_shared(user), is_active=True).order_by("name")
-              if m.pk not in rows]
-    # rozhoduje ten, kdo za oblast odpovídá: o hodnotě pro sport metodik sportu,
-    # o obecné správce nebo metodik odpovědný za produkt
-    groups, proposals = _threshold_counts()
-    own = {}
-    if sport is not None:
-        for item in ChangeThreshold.objects.filter(sport=sport,
-                                                   status=ChangeThreshold.Status.ACTIVE):
-            if item.specificity == 1:
-                own[(item.metric_id, item.kind)] = item
-    for row in in_batteries + others:
-        metric = row["metric"]
-        row["editable"] = thresholds.may_decide(user, metric, sport)
-        row["groups"] = groups.get(metric.pk, 0)
-        row["proposals"] = proposals.get(metric.pk, 0)
-        if sport is None:
-            row["mdc"], row["swc"], row["source"] = metric.mdc, metric.swc, metric.mdc_source
-            row["mdc_general"] = row["swc_general"] = None
-        else:
-            mdc, swc = own.get((metric.pk, "mdc")), own.get((metric.pk, "swc"))
-            row["mdc"] = mdc.value if mdc else None
-            row["swc"] = swc.value if swc else None
-            row["source"] = mdc.source_label if mdc else ""
-            row["mdc_general"], row["swc_general"] = metric.mdc, metric.swc
-    return status, in_batteries, others
-
-
-def _threshold_counts() -> tuple[dict, dict]:
-    """Kolik má ukazatel platných hodnot pro skupiny a kolik návrhů čeká."""
-    from collections import Counter
-
-    groups, proposals = Counter(), Counter()
-    for item in ChangeThreshold.objects.filter(
-            status__in=[ChangeThreshold.Status.ACTIVE, ChangeThreshold.Status.PROPOSED]):
-        if item.status == ChangeThreshold.Status.PROPOSED:
-            proposals[item.metric_id] += 1
-        elif not item.is_general:
-            groups[item.metric_id] += 1
-    return groups, proposals
-
-
-@login_required
-def mdc_settings(request):
-    """MDC a SWC ke každému ukazateli, vždy se zdrojem hodnoty – pro zvolený sport, nebo obecně."""
-    from .threshold_views import context_for
-
-    context = context_for(request, general=True)
-    sport = context["sport"]
-    can_edit = thresholds.may_propose(request.user)
-    status, in_batteries, others = _metric_rows(request.user, sport)
-    if request.method == "POST":
-        if not can_edit:
-            return _denied(request, "MDC a SWC doplňuje správce nebo metodik (nastavení testů "
-                                    "nebo sportů)." + access.HINT)
-        wanted = request.POST.get("pro", "")
-        if wanted and (sport is None or str(sport.pk) != wanted):
-            messages.error(request, "Tento sport není ve vašem rozsahu – nic se neuložilo.")
-            return redirect("mdc_settings")
-        problems, changed = [], 0
-        with transaction.atomic():
-            for row in in_batteries + others:
-                if not row["editable"]:
-                    continue
-                m = row["metric"]
-                # Tady se jen doplňuje chybějící hodnota (obecná, nebo pro zvolený sport).
-                # Platnou hodnotu mění stránka ukazatele – s odůvodněním a historií.
-                try:
-                    mdc = _number(request.POST.get(f"mdc_{m.pk}")) if row["mdc"] is None else None
-                    swc = _number(request.POST.get(f"swc_{m.pk}")) if row["swc"] is None else None
-                except ValueError:
-                    problems.append(f"{m.name}: MDC a SWC musí být číslo – neuloženo.")
-                    continue
-                source = request.POST.get(f"zdroj_{m.pk}", "").strip()[:300]
-                if mdc is not None and not source:
-                    problems.append(f"{m.name}: k hodnotě MDC doplňte zdroj – neuloženo.")
-                    continue
-                if mdc is not None:
-                    thresholds.set_value(m, "mdc", mdc, user=request.user, sport=sport,
-                                         source_kind=_source_kind(source), citation=source)
-                if swc is not None:
-                    thresholds.set_value(m, "swc", swc, user=request.user, sport=sport,
-                                         source_kind=_source_kind(source) if source
-                                         else ChangeThreshold.SourceKind.EXPERT,
-                                         citation=source)
-                if mdc is not None or swc is not None:
-                    changed += 1
-        record(request, AuditLog.Action.UPDATE, request.user.organization or request.user,
-               nastaveni="mdc", zmeneno=changed, pro=sport.name if sport else "obecné")
-        for problem in problems:
-            messages.warning(request, problem)
-        where = f" pro {sport.phrase}" if sport else ""
-        messages.success(request, f"Uloženo{where}, změněné ukazatele: {changed}." if changed
-                         else "Uloženo, beze změn.")
-        return redirect(reverse("mdc_settings") + (f"?pro={sport.pk}" if sport else ""))
-    return render(request, "catalog/mdc.html", {
-        "rows": in_batteries, "others": others, "can_edit": can_edit, **context,
-        "any_editable": any(r["editable"] for r in in_batteries + others),
-        "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
-        "mdc_only": modules.mdc_only(),
-    })
-
-
-def _source_kind(text: str) -> str:
-    """Zdroj z přehledu MDC: vlastní reliabilita, nebo literatura."""
-    own = re.search(r"vlastn|reliabilit[ay]\s+ftvs|naše|naši", text or "", re.IGNORECASE)
-    return ChangeThreshold.SourceKind.OWN_STUDY if own else ChangeThreshold.SourceKind.LITERATURE
 
 
 # --- MDC z vlastních dat ---------------------------------------------------------------
@@ -292,208 +162,6 @@ def _estimate_scope(params) -> dict:
         team = Team.objects.filter(pk=group[4:]).select_related("sport").first()
         sport = team.sport if team is not None else None
     return {"sport": sport}
-
-
-# --- popisy pro klienta ----------------------------------------------------------------
-
-MAX_TEXT = 600              # stejně jako věta pro klienta na stránce výsledku
-
-
-def _norm(text: str) -> str:
-    return " ".join((text or "").split())[:MAX_TEXT]
-
-
-def _text(post, name: str) -> str:
-    return _norm(post.get(name, ""))
-
-
-TEXTS_DENIED = ("Popisy pro klienta doplňuje správce nebo metodik – s nastavením testů u "
-                "produktů, za které odpovídá, s nastavením sportů u testů v balíčcích svých sportů."
-                + access.HINT)
-
-
-def _fingerprint(text: str) -> str:
-    """Otisk popisu při otevření stránky – pozná, že ho mezitím uložil někdo jiný."""
-    return hashlib.sha256(_norm(text).encode("utf-8")).hexdigest()[:16]
-
-
-def _changed_text(post, name: str, current: str) -> tuple[str | None, bool]:
-    """
-    Co uložit do pole popisu: (nový text, nebo None = nechat; konflikt?).
-
-    Ukládá se jen pole, které uživatel na stránce změnil. Kdo má stránku otevřenou
-    déle, tak starším textem nepřepíše popis, který mezitím uložil kolega; když
-    totéž pole změnili oba, jeho verze se neuloží a vrátí se konflikt. Formulář bez
-    otisku (stránka otevřená před aktualizací aplikace) se uloží jako dřív.
-    """
-    text = _text(post, name)
-    if text == _norm(current):
-        return None, False
-    base = post.get(f"{name}_otisk")
-    if base is None:
-        return text, False
-    if _fingerprint(text) == base:            # pole neměnil – platí text kolegy
-        return None, False
-    if _fingerprint(current) != base:         # změnil ho mezitím i kolega
-        return None, True
-    return text, False
-
-
-@login_required
-def client_texts(request):
-    """
-    Co ukazatel znamená (pro klienta, pro trenéra) a jak test probíhá; návrh modelem.
-
-    Řádky se nezakládají tady – vznikají samy z katalogu: ukazatel nebo test přidaný
-    v Testy je tu hned (v první tabulce, je-li test v balíčku). Popis doplní každý
-    metodik, kterého se týká: s nastavením testů u produktů, za které odpovídá,
-    s nastavením sportů u testů v balíčcích svých sportů (popis čtou jeho klienti
-    a trenéři). Správce vše. Text je jeden pro všechny sporty.
-    """
-    from apps.reports import llm
-    from apps.reports.narrative import plural
-
-    from . import client_texts as texts
-
-    user = request.user
-    tests_ok, sports_ok = setup.can_edit(user), setup.can_edit_sports(user)
-    can_edit = tests_ok or sports_ok
-
-    # metodik testů: testy v produktech, za které odpovídá, a jejich ukazatele
-    my_tests = access.allowed_tests(user) if tests_ok else set()
-    my_metrics = access.allowed_metrics(user) if tests_ok else set()
-
-    def editable(pk, mine, in_battery: bool) -> bool:
-        return bool((tests_ok and (mine is None or pk in mine)) or (sports_ok and in_battery))
-
-    status, in_batteries, others = _metric_rows(user)
-    # metodik sportu: jen testy v balíčcích sportů, které má v rozsahu
-    battery = battery_tests(user)
-    battery_metrics = {pm.metric_id for pk, p in status["protocols"].items() if pk in battery
-                       for pm in p.protocol_metrics.all()}
-    protocols = sorted(status["protocols"].values(), key=lambda p: p.name)
-    for p in protocols:                      # testy v produktech a v balíčcích
-        p.text_p, p.draft = p.athlete_text, False
-        p.editable = editable(p.pk, my_tests, p.pk in battery)
-        p.base_p = _fingerprint(p.athlete_text)
-    for rows in (in_batteries, others):
-        for row in rows:
-            m = row["metric"]
-            row.update(text_s=m.athlete_text, text_t=m.coach_text, draft=False,
-                       editable=editable(m.pk, my_metrics, m.pk in battery_metrics),
-                       base_s=_fingerprint(m.athlete_text), base_t=_fingerprint(m.coach_text))
-    drafts = None
-
-    if request.method == "POST":
-        if not can_edit:
-            return _denied(request, TEXTS_DENIED)
-        if request.POST.get("akce") == "navrhnout":
-            # jen tam, kde popis chybí a kde ho účet smí doplnit
-            wanted = [(r["metric"], r["tests"]) for r in in_batteries + others
-                      if r["editable"] and not (r["metric"].athlete_text and r["metric"].coach_text)]
-            wanted_tests = [p for p in protocols if p.editable and not p.athlete_text]
-            if not wanted and not wanted_tests:
-                messages.info(request, "Všechny ukazatele a testy, které upravujete, už popis mají.")
-                return redirect("client_texts")
-            try:
-                drafts = texts.suggest(wanted, wanted_tests)
-            except texts.SuggestError as exc:
-                messages.error(request, f"Model popisy nenavrhl: {exc}")
-                return redirect("client_texts")
-            asked = {m.pk for m, _ in wanted}
-            asked_tests = {p.pk for p in wanted_tests}
-            for row in in_batteries + others:
-                d = drafts["ukazatele"].get(row["metric"].code)
-                if d and row["metric"].pk in asked:
-                    row["text_s"] = row["text_s"] or d["sportovec"]
-                    row["text_t"] = row["text_t"] or d["trener"]
-                    row["draft"] = True
-            for p in protocols:
-                d = drafts["testy"].get(p.code)
-                if d and p.pk in asked_tests:
-                    p.text_p, p.draft = d["sportovec"], True
-            record(request, AuditLog.Action.UPDATE, user.organization or user,
-                   nastaveni="popisy", navrh=len(drafts["ukazatele"]) + len(drafts["testy"]))
-        else:
-            changed, metric_codes, test_codes, conflicts = 0, [], [], []
-            with transaction.atomic():
-                for row in in_batteries + others:
-                    if not row["editable"]:
-                        continue
-                    m, fields = row["metric"], []
-                    for prefix, field, label in (("s", "athlete_text", "pro klienta"),
-                                                 ("t", "coach_text", "pro trenéra")):
-                        name = f"{prefix}_{m.pk}"
-                        new, conflict = _changed_text(request.POST, name, getattr(m, field))
-                        if conflict:
-                            conflicts.append(f"{m.name} ({label}): „{_text(request.POST, name)}“")
-                        elif new is not None:
-                            setattr(m, field, new)
-                            fields.append(field)
-                    if fields:
-                        m.save(update_fields=[*fields, "updated_at"])
-                        changed += len(fields)
-                        metric_codes.append(m.code)
-                for p in protocols:
-                    if not p.editable:
-                        continue
-                    name = f"p_{p.pk}"
-                    new, conflict = _changed_text(request.POST, name, p.athlete_text)
-                    if conflict:
-                        conflicts.append(f"{p.name} (jak test probíhá): „{_text(request.POST, name)}“")
-                    elif new is not None:
-                        p.athlete_text = new
-                        p.save(update_fields=["athlete_text", "updated_at"])
-                        changed += 1
-                        test_codes.append(p.code)
-            record(request, AuditLog.Action.UPDATE, user.organization or user,
-                   nastaveni="popisy", zmeneno=changed, ukazatele=metric_codes, testy=test_codes,
-                   konflikty=len(conflicts))
-            if changed:
-                messages.success(request, f"Uloženo: {changed} "
-                                 f"{plural(changed, 'popis změněn', 'popisy změněny', 'popisů změněno')}.")
-            elif not conflicts:
-                messages.success(request, "Uloženo, beze změn.")
-            if conflicts:
-                messages.warning(request, (
-                    "Tento popis mezitím uložil někdo jiný, vaše verze se proto neuložila – "
-                    "zkontrolujte aktuální text a případně ji vložte znovu: " if len(conflicts) == 1
-                    else "Tyto popisy mezitím uložil někdo jiný, vaše verze se proto neuložily – "
-                         "zkontrolujte aktuální texty a případně je vložte znovu: ")
-                    + "; ".join(conflicts))
-            return redirect("client_texts")
-
-    key = list(status["key_metrics"].values())
-    metric_rows = in_batteries + others
-    n_metrics = sum(1 for r in metric_rows if r["editable"])
-    n_tests = sum(1 for p in protocols if p.editable)
-    edits_all = n_metrics == len(metric_rows) and n_tests == len(protocols)
-    return render(request, "catalog/client_texts.html", {
-        "rows": in_batteries, "others": others, "protocols": protocols, "can_edit": can_edit,
-        "drafts": drafts, "llm_on": llm.is_enabled(),
-        "key_total": len(key), "key_missing": sum(1 for m in key if not m.athlete_text),
-        "edits_any": bool(n_metrics or n_tests), "edits_all": edits_all,
-        "edit_scope": _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all),
-    })
-
-
-def _edit_scope(tests_ok, sports_ok, n_metrics, n_tests, edits_all) -> str:
-    """Jedna věta pod formulářem: co účet upravuje (správce a účet, který smí vše, nic)."""
-    from apps.reports.narrative import plural
-
-    if not (tests_ok or sports_ok):
-        return ("Popisy doplňuje správce nebo metodik – s nastavením testů u produktů, za které "
-                "odpovídá, s nastavením sportů u testů v balíčcích svých sportů.")
-    if edits_all:
-        return ""
-    parts = " a ".join(text for ok, text in ((sports_ok, "z balíčků svých sportů"),
-                                             (tests_ok, "z produktů, za které odpovídáte"))
-                       if ok)
-    if not (n_metrics or n_tests):
-        return f"Upravit můžete ukazatele a testy {parts} – zatím tu žádné nejsou."
-    return (f"Upravit můžete {n_metrics} {plural(n_metrics, 'ukazatel', 'ukazatele', 'ukazatelů')}"
-            f" a {n_tests} {plural(n_tests, 'test', 'testy', 'testů')} – ty {parts}. "
-            "Ostatní jen čtete.")
 
 
 # --- profily importu vestavěných přístrojů ---------------------------------------------

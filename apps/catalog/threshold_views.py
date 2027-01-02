@@ -1,7 +1,7 @@
 """
 MDC a SWC jednoho ukazatele – obecná hodnota a hodnoty pro skupiny klientů.
 
-Metodika testování → Další nastavení → MDC → ukazatel. Na jedné stránce:
+U výsledku otázka Je změna skutečná? → Podrobnosti a historie. Na jedné stránce:
 
 - platné hodnoty (obecná a pro skupiny – sport či zaměření, pohlaví, věk,
   úroveň, strana, test) se zdrojem a s tím, kdo a kdy rozhodl;

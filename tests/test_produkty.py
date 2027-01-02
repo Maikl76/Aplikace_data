@@ -406,8 +406,7 @@ def test_kdo_za_co_chce_nejdriv_popis_produktu(lab):  # noqa: F811
     rows = {r.key: r for r in responsibility.kind_rows(admin)}
     assert "?otazka=" in rows["force_plate"].next.url            # teď otázka u výsledku
     assert rows["other"].next.text.startswith("Vyberte testy")   # začatý produkt bez testů
-    page = _client(admin).get(reverse("responsibilities")).content.decode()
-    assert 'data-odpovednost="produkty"' in page and "zpráva umí" in page
+    assert "zpráva umí" in _client(admin).get(reverse("products")).content.decode()
 
 
 def test_zvenku_se_pristupy_kolegu_nemeni(lab, settings):  # noqa: F811

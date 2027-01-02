@@ -2,7 +2,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from . import battery_views as views
-from . import product_views, protocol_views, result_views, zone_views
+from . import product_views, protocol_views, result_views, sport_views, zone_views
 
 urlpatterns = [
     # Sekce se dřív jmenovala Sporty a testy; adresy /sporty/ zůstaly (pravidla přístupu,
@@ -21,6 +21,7 @@ urlpatterns = [
     path("testy/z-exportu/", protocol_views.test_from_export, name="test_from_export"),
     path("testy/<int:pk>/", protocol_views.test_edit, name="test_edit"),
     path("testy/<int:pk>/zony/", zone_views.test_zones, name="test_zones"),
+    path("<int:pk>/", sport_views.sport_detail, name="sport_detail"),
     path("<int:sport_pk>/baterie/", views.battery_add, name="battery_add"),
     path("<int:sport_pk>/sezona/", views.sport_season, name="sport_season"),
     path("<int:pk>/smazat/", views.sport_delete, name="sport_delete"),

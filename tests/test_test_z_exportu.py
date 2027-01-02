@@ -260,7 +260,9 @@ def test_pruvodce_pristrojem_je_nastaveni_testu(lab):
     page = metodik.get(reverse("device_new"))
     assert page.status_code == 200 and page.context["back"] == reverse("device_list")
     page = metodik.get(reverse("device_list")).content.decode()
-    assert "← Testy" in page and 'href="/import/"' not in page
+    # Import nemá, stránka je pro něj v Metodice
+    assert "← Další nastavení" in page and 'href="/import/"' not in page
+    assert 'aria-label="Metodika testování"' in page
     assert metodik.get(reverse("import_list")).status_code == 403      # data neimportuje
     laborant = User.objects.create(username="lab", organization=lab["org"], role=Role.LAB)
     response = _client(laborant).get(reverse("device_new"))

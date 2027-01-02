@@ -3,7 +3,7 @@
 {% block title %}{{ title }} – Import – FTVS{% endblock %}
 {% block head %}<script src="{% static_v 'js/import.js' %}"></script>{% endblock %}
 {% block content %}
-{% if pristup.measure %}{% if batch %}{% include "ingest/_tabs.html" with tab="nahrat" %}{% else %}{% include "ingest/_tabs.html" with tab="dalsi" %}{% endif %}{% endif %}
+{% if v_metodice %}{% include "catalog/_tabs.html" with tab="dalsi" %}{% elif batch %}{% include "ingest/_tabs.html" with tab="nahrat" %}{% else %}{% include "ingest/_tabs.html" with tab="dalsi" %}{% endif %}
 <a href="{{ back }}" class="text-sm link">← Zpět</a>
 <h1 class="text-2xl font-semibold mt-1 break-all">{{ title }}</h1>
 <p class="text-sm text-muted mt-1 mb-4 max-w-2xl">{% if device %}Jak aplikace čte soubory z tohoto přístroje.{% elif layout.builtin %}{{ layout.device_name }} aplikace zná, ale test „{{ layout.test_type }}“ ještě ne. Vysvětlete jí ho jednou, příště ho pozná sama.{% else %}Tenhle soubor aplikace zatím nezná. Vysvětlete jí ho jednou, příště ho pozná sama.{% endif %}</p>

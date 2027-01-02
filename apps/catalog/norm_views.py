@@ -13,14 +13,13 @@ Fungují stejně jako MDC a SWC:
   o obecné normě správce nebo metodik odpovědný za druh
   testu. Navrhnout smí každý s nastavením testů nebo sportů.
 
-Stránky: přehled (co pro zvolený kontext u ukazatelů platí), stránka
-ukazatele (co platí, skupiny, návrhy, návrh z literatury, historie),
+Stránky (odkaz *Podrobnosti a historie* u otázky Je to hodně, nebo málo?):
+stránka ukazatele (co platí, skupiny, návrhy, návrh z literatury, historie),
 formulář normy v pěti částech (nová norma, návrh, nová verze) a oprava
 citace. Pro klienta platí nejkonkrétnější platná norma, která na něj sedí
 (apps.analytics.services.find_norm).
 """
 
-from collections import Counter, defaultdict
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -66,11 +65,6 @@ def _num(text, *, integer=False):
 def _cz(value) -> str:
     """Číslo s desetinnou čárkou, jak se píše ve zprávách."""
     return f"{value:g}".replace(".", ",")
-
-
-def applies_to(norm) -> str:
-    """„Florbal · ženy · 15–18 let · národní úroveň“ – nebo „obecná – všichni“."""
-    return norm.scope_label
 
 
 def values_text(norm) -> str:
@@ -164,61 +158,6 @@ def _who_decides(norm) -> str:
 
 def _incomplete(norm) -> bool:
     return not norm.is_usable or len(norm.source_citation.strip()) < 30
-
-
-# --- přehled ---------------------------------------------------------------------------------
-
-@login_required
-def norm_list(request):
-    """
-    U každého ukazatele, co pro zvolený kontext platí: normy sportu (i upřesnění
-    pro jeho část) a obecné normy pro všechny; návrhy k rozhodnutí.
-    """
-    user = request.user
-    context = context_for(request, general=True)
-    sport = context["sport"]
-    status = catalog_status(user)
-
-    rows = {}
-
-    def row_for(metric, in_battery=False):
-        return rows.setdefault(metric.pk, {"metric": metric, "tests": [], "key": False,
-                                           "in_battery": in_battery})
-
-    for protocol in sorted(status["protocols"].values(), key=lambda p: p.name):
-        for pm in protocol.protocol_metrics.all():
-            row = row_for(pm.metric, in_battery=True)
-            row["tests"].append(protocol.name)
-            row["key"] = row["key"] or pm.is_primary
-    active, proposals = defaultdict(list), Counter()
-    for norm in _norms(user).filter(status__in=[Status.ACTIVE, Status.PROPOSED]):
-        row_for(norm.metric)                       # ukazatel mimo balíčky, ale s normou
-        if norm.status == Status.PROPOSED:
-            proposals[norm.metric_id] += 1
-        else:
-            active[norm.metric_id].append(norm)
-    count = 0
-    for row in rows.values():
-        norms = sorted(active.get(row["metric"].pk, []),
-                       key=lambda n: (n.sport.name if n.sport_id else "", -n.specificity,
-                                      n.scope_label))
-        row["general"] = [n for n in norms if not n.sport_id]
-        if sport is not None:
-            row["own"] = [n for n in norms if n.sport_id == sport.pk]
-            shown = row["own"] + row["general"]
-        else:
-            row["by_sport"] = sorted(Counter(n.sport.name for n in norms if n.sport_id).items())
-            shown = norms
-        row["proposals"] = proposals.get(row["metric"].pk, 0)
-        row["incomplete"] = sum(1 for n in shown if _incomplete(n))
-        count += len(shown)
-    ordered = sorted(rows.values(), key=lambda r: (not r["in_battery"], not r["key"],
-                                                   r["metric"].name))
-    return render(request, "catalog/norms.html", {
-        **context, "rows": ordered,
-        "can_edit": rules.may_propose(user), "count": count,
-        "proposal_total": sum(proposals.values()),
-    })
 
 
 # --- stránka ukazatele ------------------------------------------------------------------------

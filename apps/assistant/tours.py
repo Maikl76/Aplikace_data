@@ -204,9 +204,10 @@ TOURS = (
              Step("Články", "Tady nahrajete studii. Aplikace z ní vypíše, co jde ve zprávách "
                   "použít, a vy u každé věci řeknete, jestli ji použít.", "article_list",
                   "#pridat-clanek"),
-             Step("Další nastavení", "Testy, sporty a jejich balíčky, dotazníky, vzhled zpráv "
-                  "a všechny hodnoty i s historií. Pro běžnou přípravu produktu sem nemusíte.",
-                  "method_settings", "main .dalsi-mrizka"),
+             Step("Sporty", "Co má sport jinak než ostatní: které testy se v něm měří, na čem "
+                  "záleží a co pomáhá v tréninku. Je to nepovinné.", "sport_list", "#sporty"),
+             Step("Další nastavení", "Co se mění jen občas: testy, přístroje, dotazníky, vzhled "
+                  "zpráv. Na běžnou přípravu sem nemusíte.", "method_settings", "#dalsi"),
              Step("Zálohy", "Tady vidíte, jestli se zálohuje, a můžete vybrat i druhé místo, "
                   "třeba flash disk. Když něco nesedí, řekne to Přehled sám.",
                   "operations", "main [data-stav]"),

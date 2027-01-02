@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load ui %}
 {% block content %}
+{% include "catalog/_tabs.html" with tab="dalsi" %}
 <div class="mb-5">
   {% if zpet_produkt %}<a href="{% url 'product_detail' zpet_produkt %}?krok=2" class="text-sm link">← Zpět k produktu</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
   <h1 class="text-2xl font-semibold mt-1">{% if protocol %}{{ protocol.name }}{% else %}Nový test{% endif %}</h1>
@@ -14,6 +15,14 @@
     <span class="flex-1 min-w-[14rem]">{% if zony.zapnuto %}<strong>Tréninkové zóny:</strong> test počítá prahy a zóny do zprávy.{% else %}<strong>Tréninkové zóny</strong> – u stupňovaného zátěžového testu aplikace z prahů spočítá zóny do zprávy (tep, výkon nebo rychlost).{% endif %}</span>
     <a class="btn btn-sm" href="{% url 'test_zones' protocol.pk %}">{% if zony.zapnuto %}Nastavení zón{% else %}Nastavit zóny{% endif %}</a>
   </div>
+{% endif %}
+
+{% if vysledky %}
+  <details class="card px-4 py-3 mb-5 max-w-4xl text-sm" data-vysledky-testu>
+    <summary class="cursor-pointer font-medium">Co zpráva řekne o výsledcích testu ({{ vysledky|length }})</summary>
+    <p class="text-muted mt-1">U každého: co číslo znamená, jestli je to hodně, nebo málo, jestli je změna skutečná a kdy upozornit.</p>
+    <div class="flex flex-wrap gap-2 mt-2">{% for m, hlavni, url in vysledky %}<a class="vyber-cip" href="{{ url }}">{{ m.name }}{% if hlavni %} <small>hlavní</small>{% endif %}</a>{% endfor %}</div>
+  </details>
 {% endif %}
 
 {% if z_clanku %}
@@ -139,7 +148,7 @@
             <label class="block"><span class="text-xs text-2">do</span>
               <input inputmode="decimal" :name="'m' + r.key + '_new_max'" x-model="r.new_max" class="input mt-1"></label>
             <p class="text-xs text-muted sm:col-span-6">Číslo mimo obvyklé rozmezí se nepočítá, dokud ho někdo nepotvrdí. Hlídá to překlepy a chyby přístroje.
-              MDC (kdy je změna skutečná) doplníte později v záložce <strong>MDC</strong>.</p>
+              Chybu měření (kdy je změna skutečná) doplníte po uložení testu u výsledku.</p>
           </div>
         </template>
 
@@ -250,7 +259,7 @@
         <label class="flex items-center gap-2"><input type="checkbox" name="baterie" value="{{ b.pk }}" {% if b.pk|stringformat:"s" in battery_ids %}checked{% endif %}>
           {{ b.sport.name }} – {% if b.category %}{{ b.category }}{% elif b.sport.is_sport %}celý sport{% else %}celé zaměření{% endif %}</label>
       {% empty %}
-        <p class="text-muted">Zatím žádné balíčky. Založíte je v <a class="link" href="{% url 'sport_list' %}">Sporty a balíčky</a>.</p>
+        <p class="text-muted">Zatím žádné balíčky. Založíte je u sportu, v <a class="link" href="{% url 'sport_list' %}">Metodika testování → Sporty</a>.</p>
       {% endfor %}
     </div>
   </section>

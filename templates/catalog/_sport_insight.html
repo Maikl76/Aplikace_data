@@ -1,0 +1,8 @@
+{% load ui %}
+{# Poznatek jako řádek, který se rozbalí i s formulářem. Vstup: r, p = r.insight, otevrit. #}
+<details class="postup rozbal" id="poznatek-{{ p.pk }}" data-poznatek="{{ p.pk }}" data-stav="{{ p.status }}"{% if r.may_decide and otevrit %} open{% endif %}>
+  <summary class="postup-radek"><span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+    <span style="flex: 1 1 14rem">{{ p.client_text|default:p.statement }}</span>
+    {% if p.status == "navrh" %}<span class="rozbal-popis text-muted">{{ p.ability.name|default:"bez schopnosti" }} · {% if p.is_training %}co pomáhá{% else %}proč na tom záleží{% endif %}</span>{% elif p.plan %}<span class="badge badge-good">s plánem</span>{% endif %}</summary>
+  <div class="rozbal-obsah">{% include "evidence/_poznatek.html" %}</div>
+</details>

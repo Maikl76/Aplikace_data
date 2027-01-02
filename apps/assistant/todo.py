@@ -48,9 +48,8 @@ def _administrator(user):
 
 def _method(user):
     from apps.catalog.responsibility import method_steps
-    from apps.core import entrance
 
-    return method_steps(user, outer=entrance.is_outer())
+    return method_steps(user)
 
 
 def _genetics(user):

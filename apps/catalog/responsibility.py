@@ -1,6 +1,5 @@
 """
-Kdo za co odpovídá (Metodika testování → Další nastavení → Kdo za co odpovídá,
-docs/odpovednosti.md).
+Kdo za co odpovídá a co je na řadě (docs/odpovednosti.md).
 
 - **Metodik produktu** odpovídá za to, co zpráva o výsledcích produktu řekne: co klient
   absolvuje a dostane, které testy se měří a čtyři otázky u každého hlavního výsledku. Rozhoduje
@@ -12,9 +11,9 @@ docs/odpovednosti.md).
 Správce smí všechno a na začátku určí, kdo za co odpovídá (Nastavení → Kolegové, u produktu
 Další možnosti). Za co nikdo neodpovídá, nastavuje jen správce – je to jeho úkol.
 
-Co u produktu chybí, počítají čtyři otázky (apps/catalog/answers.py). Z téhož seznamu je
-stránka, Přehled správce i Asistentka („Co teď“) – všude jeden další krok. Čte se jen katalog
-a nastavení (na vnějším vchodu bez interní reference), nic o klientech.
+Kdo odpovídá, je vidět v seznamu produktů a sportů. Co chybí, počítají čtyři otázky u produktu
+(answers.py) a čtyři kroky u sportu (sport_state.py); tady je z nich jeden další krok pro Přehled
+správce a Asistentku („Co teď“). Čte se jen katalog a nastavení, nic o klientech.
 """
 
 from __future__ import annotations
@@ -40,9 +39,9 @@ class Gap:
 
 @dataclass
 class Row:
-    """Jeden řádek seznamu: produkt, sport, genetická oblast nebo knihovna článků."""
+    """Produkt nebo sport, kdo za něj odpovídá a co u něj chybí."""
 
-    area: str                     # produkt | sport | oblast | knihovna
+    area: str                     # produkt | sport
     key: str
     title: str
     people: list = field(default_factory=list)
@@ -51,7 +50,7 @@ class Row:
     cells: dict = field(default_factory=dict)
     url: str = ""
     next: Gap | None = None       # další krok řádku (první nutná mezera)
-    obj: object = None            # TestKind / Sport / Domain
+    obj: object = None            # TestKind / Sport
 
     @property
     def nobody(self) -> bool:
@@ -136,160 +135,29 @@ def _test_url(protocols) -> str:
 
 # --- sporty a zaměření (metodik sportu) ----------------------------------------------------
 
-def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
-    """Sporty v rozsahu účtu: kdo odpovídá a co chybí – z řetězu Hodnocení sportu."""
-    from apps.subjects.models import Sport
-
-    from . import chain
+def sport_rows(user, resp=None) -> list[Row]:
+    """Sporty v rozsahu účtu: kdo odpovídá a co z jejich kroků zbývá (sport_state.py)."""
+    from . import sport_state
 
     if not modules.enabled("sporty", user.organization):
         return []
     resp = resp or access.Responsibility(user.organization)
-    is_admin = access.manage(user)
     rows = []
-    for sport in Sport.objects.for_user(user).order_by("kind", "name"):
-        data = chain.build(sport, user, outer=outer)
-        s = data["summary"]
-        uses = {m.key: modules.used(m.key, sport, user.organization) for m in modules.MODULES}
-        people = resp.for_sport(sport.pk)
-        row = Row("sport", str(sport.pk), sport.name, people=people,
-                  mine=resp.sport_is_mine(user, sport.pk) if not is_admin else not people,
-                  url=reverse("sport_chain" if uses["hodnoceni"] else "norms_settings")
-                  + f"?pro={sport.pk}", obj=sport)
-        if not people and resp.active:
+    for state in sport_state.sports(user):
+        sport = state.sport
+        row = Row("sport", str(sport.pk), sport.name, people=state.people, mine=state.mine,
+                  url=sport_state.sport_url(sport), obj=sport, cells={"total": len(state.todo)})
+        if not state.people and resp.active:
             row.gaps.append(Gap("Nikdo za sport neodpovídá – nastavuje ho jen správce. "
                                 "Odpovědného metodika určí správce v Nastavení → Kolegové.",
-                                reverse("colleagues") if is_admin else ""))
-        if uses["sporty"] and not data["has_battery"]:
-            row.gaps.append(Gap("Bez balíčku pro sport – testovací den se nepředvyplní.",
-                                reverse("sport_list") + f"#zamereni-{sport.code}", optional=True))
-        if not s["demands"] and uses["naroky"]:
-            row.gaps.append(Gap(("Nároky sportu čekají na schválení." if s["demands_proposed"]
-                                 else "Není určené, co ve sportu rozhoduje – zpráva neřekne, co "
-                                      "je u klienta silná stránka."), data["demands_url"],
-                                optional=True))
-        n = s["metrics"]
-        if n and s["position"] < n:
-            row.gaps.append(Gap(f"Jestli je to hodně, nebo málo, řekne zpráva jen "
-                                f"u {s['position']} {ze(n)} výsledků.", row.url, optional=True))
-        if s["change"] < s["change_asked"]:
-            row.gaps.append(Gap(f"Jestli je změna skutečná, řekne zpráva jen u {s['change']} "
-                                f"{ze(s['change_asked'])} výsledků.", row.url, optional=True))
-        if s["warnings"]:
-            row.gaps.append(Gap("Upozornění, která kvůli chybějícím hodnotám nesednou: "
-                                f"{s['warnings']}.", row.url, optional=True))
-        pending = data["pending"]
-        waiting = [f"{label} {pending[key]}" for key, label in
-                   (("normy", "normy"), ("mdc", "MDC"), ("pravidla", "pravidla"))
-                   if pending.get(key) and (key != "mdc" or s["change_asked"])]
-        if waiting:
-            row.gaps.append(Gap("Čeká na schválení: " + ", ".join(waiting) + ".", row.url,
-                                optional=True))
-        if s["abilities_with_insights"] < s["abilities"]:
-            row.gaps.append(Gap(f"Poznatek z literatury má {s['abilities_with_insights']} "
-                                f"z {s['abilities']} schopností.", row.url, optional=True))
-        row.cells = {"battery": data["has_battery"], "demands": s["demands"],
-                     "demands_proposed": s["demands_proposed"], "metrics": n,
-                     "position": s["position"], "change": s["change"], "rules": s["rules"],
-                     "insights": s["abilities_with_insights"], "abilities": s["abilities"],
-                     "next": data["next"]}
+                                reverse("colleagues") if access.manage(user) else ""))
+        row.gaps += [Gap(text, sport_state.sport_url(sport, step), optional=True)
+                     for step, text in state.todo.items() if text]
         rows.append(_finish(row))
     return rows
 
 
-# --- genetické oblasti a knihovna článků ------------------------------------------------
-
-def domain_rows(user) -> list[Row]:
-    """Geny po oblastech: garanti, kdo smí texty navrhovat a o čem zpráva zatím mlčí."""
-    from apps.genetics import answers as gene_answers
-    from apps.genetics.models import Domain, GeneCard
-
-    is_admin = access.manage(user)
-    rows = []
-    genes: dict = {}
-    for gene in gene_answers.genes(user):
-        if gene.variant.is_active:
-            genes.setdefault(gene.variant.domain_id, []).append(gene)
-    domains = (Domain.objects.filter(is_active=True).filter(_shared(user))
-               .prefetch_related("guarantors", "card_editors").order_by("order", "name"))
-    for domain in domains:
-        guarantors = [u.get_full_name() or u.get_username() for u in domain.guarantors.all()]
-        editors = [u.get_full_name() or u.get_username() for u in domain.card_editors.all()]
-        ids = {u.pk for u in domain.guarantors.all()} | {u.pk for u in domain.card_editors.all()}
-        review = GeneCard.objects.filter(variant__domain=domain,
-                                         status=GeneCard.Status.REVIEW).count()
-        row = Row("oblast", domain.code, domain.name, people=guarantors,
-                  mine=user.pk in ids if not is_admin else not guarantors,
-                  url=reverse("genetics_setup_guarantors") if is_admin else "", obj=domain)
-        inside = genes.get(domain.pk, [])
-        silent = [g for g in inside if not g.in_report]
-        waiting = review + sum(1 for g in inside if g.proposals)
-        row.cells = {"editors": editors, "review": waiting,
-                     "genes": [g.variant.topic for g in inside]}
-        if not guarantors and inside:
-            row.gaps.append(Gap("Za geny nikdo neodpovídá – zpráva o nich nic neřekne.",
-                                reverse("genetics_setup_guarantors") if is_admin else ""))
-        if waiting:
-            row.gaps.append(Gap(f"Návrhy čekající na garanta: {waiting}.",
-                                reverse("genetics_genes")))
-        if silent and guarantors:
-            row.gaps.append(Gap("Zpráva zatím mlčí o: "
-                                + ", ".join(g.variant.topic for g in silent) + ".",
-                                silent[0].open_url))
-        rows.append(_finish(row))
-    return rows
-
-
-def library_row(user) -> Row:
-    """Knihovna článků: kdo ji upravuje a u kolika přečtených nikdo neřekl, co použít."""
-    from apps.core.models import Role, User
-    from apps.evidence.models import Article
-    from apps.evidence.steps import waiting_articles
-
-    preset = access.PRESETS[Role.METHODOLOGIST]["articles"]
-    editors = [u for u in User.objects.filter(organization=user.organization, is_active=True,
-                                              role=Role.METHODOLOGIST)
-               .select_related("access").order_by("last_name", "username")
-               # bez záznamu přístupu platí šablona role (záznam se tu nezakládá)
-               if (getattr(u, "access", None).articles if getattr(u, "access", None)
-                   is not None else preset)]
-    names = [u.get_full_name() or u.get_username() for u in editors]
-    waiting = waiting_articles()
-    row = Row("knihovna", "clanky", "Knihovna článků", people=names,
-              mine=(access.can(user, "articles") if not access.manage(user) else True),
-              url=reverse("article_list"))
-    row.cells = {"total": Article.objects.exclude(status=Article.Status.REJECTED).count(),
-                 "waiting": len(waiting)}
-    if waiting:
-        row.gaps.append(Gap(f"Přečtené články, u kterých zbývá říct, co použít: {len(waiting)}.",
-                            reverse("article_findings", args=[waiting[0].pk])))
-    return _finish(row)
-
-
-# --- celý přehled -------------------------------------------------------------------------
-
-def overview(user, *, outer: bool = False) -> dict:
-    """Souhrnný seznam pro stránku: produkty, sporty, (genetické oblasti, knihovna)."""
-    resp = access.Responsibility(user.organization)
-    kinds = kind_rows(user, resp)
-    sports = sport_rows(user, resp, outer=outer)
-    show_genetics = access.manage(user) or access.can(user, "genetics") or \
-        user.guaranteed_domains.exists()
-    domains = domain_rows(user) if show_genetics else []
-    library = library_row(user) if access.manage(user) or access.can(user, "articles") else None
-    every = kinds + sports + domains + ([library] if library else [])
-    mine_rows = [r for r in every if r.mine]
-    return {
-        "kinds": kinds, "sports": sports, "domains": domains, "library": library,
-        "nobody": [r for r in every if r.nobody and r.area in ("produkt", "sport")
-                   and (r.area == "sport" or r.cells.get("in_use"))] if resp.active else [],
-        "has_methodologists": resp.active,
-        "todo": [r for r in mine_rows if not r.done],
-        "my_kinds": [r.title for r in kinds if r.mine and not access.manage(user)],
-        "my_sports": [r.title for r in sports if r.mine and not access.manage(user)],
-        "is_admin": access.manage(user),
-    }
-
+# --- bez odpovědného --------------------------------------------------------------------------
 
 def without_owner(user) -> list[str] | None:
     """
@@ -312,20 +180,6 @@ def without_owner(user) -> list[str] | None:
         names += [sport.name for sport in Sport.objects.for_user(user).order_by("kind", "name")
                   if not resp.for_sport(sport.pk)]
     return names
-
-
-def only_mine(data: dict) -> dict:
-    """
-    Jen řádky přihlášeného – metodik vidí svůj seznam úkolů, správce řádky, za které
-    nikdo neodpovídá (nastavuje je jen on).
-    """
-    library = data["library"]
-    return {**data,
-            "kinds": [r for r in data["kinds"] if r.mine],
-            "sports": [r for r in data["sports"] if r.mine],
-            "domains": [r for r in data["domains"] if r.mine],
-            "library": library if library is not None and library.mine and library.gaps
-            else None}
 
 
 # --- jeden další krok -----------------------------------------------------------------------
@@ -378,19 +232,18 @@ def product_step(user, rows: list[Row] | None = None, *, only_mine: bool = False
                  url=reverse("products"), only_mine=only_mine)
 
 
-def sport_step(user, rows: list[Row] | None = None, *, outer: bool = False,
-               only_mine: bool = False) -> dict | None:
+def sport_step(user, rows: list[Row] | None = None, *, only_mine: bool = False) -> dict | None:
     """Sporty: co by šlo pro sport upřesnit. Nepovinné; vypnuté Sporty a balíčky = žádný."""
     if not modules.enabled("sporty", user.organization):
         return None
-    return _step("Sporty", rows if rows is not None else sport_rows(user, outer=outer),
+    return _step("Sporty", rows if rows is not None else sport_rows(user),
                  done_text="U sportů je všechno upřesněné.",
                  empty_text="Zatím žádný sport. Založíte ho, když se v něm mají měřit vlastní "
                             "testy nebo platit jiné hodnoty.",
                  url=reverse("sport_list"), optional=True, only_mine=only_mine)
 
 
-def method_steps(user, *, outer: bool = False) -> list[dict]:
+def method_steps(user) -> list[dict]:
     """
     Metodika testování jako kroky pro asistentku: produkty (první věc, která chybí), články,
     které čekají, a nepovinně sporty. Každý vidí jen to, za co odpovídá – správce to, za co
@@ -404,5 +257,5 @@ def method_steps(user, *, outer: bool = False) -> list[dict]:
     if access.can(user, "articles"):
         out.append(waiting_step())
     if access.can(user, "settings_sports"):
-        out.append(sport_step(user, outer=outer, only_mine=True))
+        out.append(sport_step(user, only_mine=True))
     return [s for s in out if s is not None]

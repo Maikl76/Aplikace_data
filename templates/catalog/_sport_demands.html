@@ -1,45 +1,21 @@
-{% extends "base.html" %}
 {% load ui %}
-{% block title %}Nároky sportu{% if sport %} – {{ sport.name }}{% endif %} – FTVS{% endblock %}
-{% block content %}
-{% include "catalog/_tabs.html" with tab="naroky" %}
-<div class="mb-4">
-  <h1 class="text-2xl font-semibold">Nároky sportu{% if sport %} – {{ sport.name }}{% endif %}</h1>
-  <p class="text-sm text-2 mt-1 max-w-3xl">Na čem ve sportu záleží a čím se to měří. Klient pak ve zprávě uvidí, v čem je silný, kde má rezervu a co s ní. Do zprávy jde jen to, co schválíte.</p>
-</div>
-
-{% if not restricted %}{% include "catalog/_sport_volba.html" with adresa=url_base prehled=True %}{% else %}{% include "catalog/_sport_volba.html" with adresa=url_base %}{% endif %}
-
-{% if not sport %}
-{% if overview %}
-<section class="card px-5 py-4 max-w-3xl" id="prehled">
-  <h2 class="card-title">Sporty a zaměření</h2>
-  <ul class="pr-seznam">
-    {% for r in overview %}<li>
-      <a class="link font-medium" style="flex: 0 1 14rem" href="{{ url_base }}?pro={{ r.sport.pk }}">{{ r.sport.name }}</a>
-      <span class="text-sm text-2">{% if r.active %}{{ r.active }} {{ r.active|tvar:"schopnost,schopnosti,schopností" }} ve zprávě{% else %}zatím nic, zpráva jen ukáže výsledky{% endif %}</span>
-      {% if r.proposed %}<span class="badge badge-warn">čeká na schválení: {{ r.proposed }}</span>{% endif %}
-    </li>{% endfor %}
-  </ul>
-</section>
-{% endif %}
-{% else %}
-
+{# Sport, krok 2: na čem ve sportu záleží. Ukládá demand_views.sport_demands. #}
+<h2 class="card-title">Na čem ve sportu záleží</h2>
+<p class="text-sm text-2 mt-1 mb-2">Klient pak ve zprávě uvidí, v čem je silný, kde má rezervu a co s ní. Do zprávy jde jen to, co schválíte.</p>
 {% if seed %}
-<section class="card p-4 mb-4 max-w-4xl" id="podklady" style="border-color: var(--accent)">
-  <h2 class="card-title mb-1">Připravený návrh pro {{ sport.phrase }}</h2>
+<div class="rounded-lg border p-4 mb-4" id="podklady" style="border-color: var(--accent)">
+  <h3 class="font-medium mb-1">Připravený návrh pro {{ sport.phrase }}</h3>
   <p class="text-sm max-w-3xl">Aplikace má pro tento sport podklady:
     {% if seed.demands %}<strong>{{ seed.demands }} schopností</strong> s důležitostí, větou proč a ukazateli{% endif %}{% if seed.demands and seed.insights %} a {% endif %}{% if seed.insights %}<strong>{{ seed.insights }} poznatků z článků</strong> v knihovně, každý s doslovnou větou ze zdroje{% endif %}.
     Načtou se jako <strong>návrhy</strong> – do zpráv nejde nic, dokud to neschválíte.</p>
-  <form method="post" class="mt-3">{% csrf_token %}
+  <form method="post" action="{% url 'sport_demands' %}" class="mt-3">{% csrf_token %}
     <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="podklady">
     <button class="btn btn-primary btn-sm" data-jednou="Načítám…">{% icon "download" %}Načíst návrhy z podkladů</button>
   </form>
-</section>
+</div>
 {% endif %}
 
-<section class="card px-5 py-4 max-w-4xl" id="naroky">
-  <h2 class="card-title">Schopnosti, na kterých záleží</h2>
+<div id="naroky">
   {% for r in rows %}{% with d=r.demand %}
   <details class="postup rozbal" id="narok-{{ d.pk }}" data-narok="{{ d.ability.code }}" data-stav="{{ d.status }}"{% if may_edit and proposed and proposed.0.demand.pk == d.pk %} open{% endif %}>
     <summary class="postup-radek">
@@ -52,13 +28,13 @@
     </summary>
     <div class="rozbal-obsah">
       {% if may_edit %}
-      <form method="post" class="space-y-4">{% csrf_token %}
+      <form method="post" action="{% url 'sport_demands' %}" class="space-y-4">{% csrf_token %}
         <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="narok" value="{{ d.pk }}">
         {% if d.ability.client_text %}<p class="text-sm text-2">{{ d.ability.client_text }}</p>{% endif %}
-        <div class="grid sm:grid-cols-3 gap-3">
+        <div class="grid gap-3">
           <label class="block"><span class="text-sm font-medium">Jak moc na ní záleží</span>
             <select name="importance" class="input mt-1 text-sm">{% for value, label in importances %}<option value="{{ value }}"{% if d.importance == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-          <label class="block sm:col-span-2"><span class="text-sm font-medium">Proč</span> <span class="text-xs text-muted">věta do zprávy, bez čísel</span>
+          <label class="block"><span class="text-sm font-medium">Proč</span> <span class="text-xs text-muted">věta do zprávy, bez čísel</span>
             <textarea name="why" rows="2" maxlength="400" class="input mt-1 text-sm" placeholder="Např. Rychlý první krok rozhoduje o tom, zda míč doběhnete.">{{ d.why }}</textarea></label>
         </div>
         <div>
@@ -120,42 +96,37 @@
   <p class="text-sm text-2 mt-1">{{ sport.name }} zatím nemá žádné nároky, zprávy jeho klientů proto jen ukážou výsledky.
     {% if may_edit %}Začněte níže: nechte schopnosti navrhnout podle testů v balíčku, nebo je přidejte po jedné.{% else %}Nároky nastavuje metodik sportu nebo správce.{% endif %}</p>
   {% endfor %}
-  <p class="text-xs text-muted mt-3">Schvaluje je metodik sportu{% if deciders %} ({{ deciders|join:", " }}){% endif %} nebo správce.</p>
-</section>
+</div>
 
 {% if may_edit %}
-<section class="card px-5 py-4 mt-4 max-w-4xl" id="pridat">
-  <h2 class="card-title">Přidat schopnost</h2>
+<div class="mt-5" id="pridat">
+  <h3 class="font-medium">Přidat schopnost</h3>
   <p class="text-xs text-muted mb-3">Přidá se jako návrh i s výsledky, kterými se měří. Zkontrolujte ji a schvalte.</p>
   <div class="flex flex-wrap items-end gap-3">
     {% if missing %}
-    <form method="post" class="flex flex-wrap items-end gap-2">{% csrf_token %}
+    <form method="post" action="{% url 'sport_demands' %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}
       <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="pridat">
       <label class="block"><span class="text-xs text-2">Schopnost</span>
         <select name="ability" class="input mt-1 text-sm" required>{% for a in missing %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select></label>
       <label class="block"><span class="text-xs text-2">Jak moc na ní záleží</span>
         <select name="importance" class="input mt-1 text-sm">{% for value, label in importances %}<option value="{{ value }}"{% if value == 2 %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-      <button class="btn btn-primary btn-sm">{% icon "plus" %}Přidat</button>
+      <button class="btn btn-sm">{% icon "plus" %}Přidat</button>
     </form>
     {% else %}
       <p class="text-sm text-muted">Všechny schopnosti ze seznamu už {{ sport.name }} má.</p>
     {% endif %}
     {% if from_battery %}
-    <form method="post">{% csrf_token %}
+    <form method="post" action="{% url 'sport_demands' %}">{% csrf_token %}
       <input type="hidden" name="pro" value="{{ sport.pk }}"><input type="hidden" name="akce" value="navrhnout">
       <button class="btn btn-sm">{% icon "list" %}Navrhnout podle balíčku ({{ from_battery|length }})</button>
     </form>
     {% endif %}
   </div>
   {% if from_battery %}<p class="text-xs text-muted mt-2">Podle testů v balíčku: {% for a in from_battery %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
-</section>
+</div>
 {% endif %}
 
-{% if insights.pending or insights.count %}
-<p class="text-sm mt-4">Poznatky z článků pro {{ sport.phrase }}: {% if insights.count %}{{ insights.count }} schválených{% endif %}{% if insights.pending %}{% if insights.count %}, {% endif %}<span class="badge badge-warn">{{ insights.pending }} čeká na schválení</span>{% endif %}. <a class="link" href="{% url 'insight_list' %}?sport={{ sport.pk }}">Otevřít poznatky</a></p>
-{% endif %}
-
-<details class="mt-4 text-sm max-w-4xl" id="jak-to-funguje">
+<details class="mt-4 text-sm" id="jak-to-funguje">
   <summary class="link cursor-pointer">Jak z toho vznikne závěr ve zprávě</summary>
   <ul class="list-disc pl-5 mt-2 space-y-1 text-2">
     <li><strong>Jestli je výsledek hodně, nebo málo</strong>, se bere v pořadí: vlastní data (klienti pracoviště ve stejné skupině, má-li dost klientů), norma, která pro klienta platí, a nakonec cílové pásmo (pod 25. percentilem = pod úrovní, nad 75. = nad úrovní). Bez všech tří to posoudit nejde.</li>
@@ -166,5 +137,3 @@
     <li>Závěr si diagnostik před vydáním zprávy může upravit. Vydané zprávy se zpětně nemění.</li>
   </ul>
 </details>
-{% endif %}
-{% endblock %}

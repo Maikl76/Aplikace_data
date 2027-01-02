@@ -1,6 +1,6 @@
 """
 Hodnocení sportu – jak spolu souvisí nastavení metodiky pro jeden sport
-(Metodika testování → Další nastavení → Hodnocení sportu, docs/hodnoceni-sportu.md).
+(stránka sportu → Další možnosti → Hodnocení sportu, docs/hodnoceni-sportu.md).
 
 Zpráva o naměřené hodnotě odpovídá na pět otázek; na každou jedna část metodiky:
 
@@ -29,7 +29,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
-from urllib.parse import urlencode
 
 from django.db.models import Q
 from django.urls import reverse
@@ -37,6 +36,7 @@ from django.urls import reverse
 from apps.core import modules
 
 from . import thresholds
+from .answers import ALERT, CHANGE, COMPARE, result_url
 from .models import (
     ChangeThreshold,
     MetricDef,
@@ -46,6 +46,7 @@ from .models import (
     SportDemand,
     TestBattery,
 )
+from .sport_state import DEMANDS, TRAINING, sport_url
 
 OK, PROPOSED, PARTIAL, MISSING, OPTIONAL, NONE = (
     "ok", "navrh", "castecne", "chybi", "volitelne", "")
@@ -72,14 +73,6 @@ def _groups(count: int) -> str:
     from apps.reports.narrative import plural
 
     return f"{count} {plural(count, 'skupina', 'skupiny', 'skupin')}"
-
-
-def link(name: str, *args, sport=None, anchor: str = "", **params) -> str:
-    """Adresa stránky metodiky pro sport, s cestou zpět na Hodnocení sportu."""
-    query = {"pro": sport.pk} if sport is not None else {}
-    query.update({k: v for k, v in params.items() if v not in (None, "")})
-    query["zpet"] = "hodnoceni"
-    return reverse(name, args=args) + "?" + urlencode(query) + (f"#{anchor}" if anchor else "")
 
 
 # --- pokrytí skupiny (normy, MDC a SWC) ---------------------------------------------------------
@@ -160,14 +153,11 @@ def build(sport, user, *, outer: bool = False) -> dict:
     others = [context.row(m, None) for m in battery if m.pk not in covered]
 
     rows = [r for a in abilities for r in a["rows"]] + others
-    summary = _summary(sport, demands, abilities, rows, context) | {"demands_used": demands_used}
     return {
         "sport": sport, "abilities": abilities, "others": others, "rows": rows,
-        "summary": summary,
-        "next": _next_step(sport, demands, abilities, others, context, demands_used),
+        "demands_used": demands_used,
         "pending": context.pending(), "genetics_visible": context.genetics_visible,
-        "has_battery": bool(battery),
-        "demands_url": link("sport_demands", sport=sport),
+        "demands_url": sport_url(sport, DEMANDS),
     }
 
 
@@ -241,7 +231,7 @@ class _Context:
         první opora nesedí (skupina pracoviště nebo norma jen pro část klientů).
         """
         sport = self.sport
-        url = link("norm_metric", metric.pk, sport=sport)
+        url = result_url(metric, COMPARE, sport=sport)
         records = self.norms.get(metric.pk, [])
         active = [n for n in records if n.status == ReviewStatus.ACTIVE]
         proposed = [n for n in records if n.status == ReviewStatus.PROPOSED]
@@ -252,7 +242,7 @@ class _Context:
         if groups:
             bases.append((f"vlastní data ({_groups(groups)} klientů pracoviště)",
                           "srovnání s klienty pracoviště ve stejné skupině",
-                          link("reference_settings", sport=sport), False))
+                          reverse("reference_settings") + f"?pro={sport.pk}", False))
         if kind in ("sport", "obecna"):
             bases.append((f"norma pro {sport.name}" if kind == "sport" else "obecná norma",
                           norm.short_source, url, True))
@@ -260,8 +250,7 @@ class _Context:
             bases.append((f"norma jen pro: {norm.scope_label}", "", url, False))
         if target:
             bases.append((f"cílové pásmo {indicator.target_label}", indicator.target_source,
-                          link("sport_demands", sport=sport,
-                               anchor=f"narok-{indicator.demand_id}"), True))
+                          sport_url(sport, DEMANDS, f"narok-{indicator.demand_id}"), True))
         if not bases:
             if proposed:
                 return Cell(PROPOSED, f"návrhy normy ke schválení: {len(proposed)}", url=url)
@@ -280,7 +269,7 @@ class _Context:
         sport = self.sport
         if not modules.mdc_applies(metric, sport.pk):
             return Cell(NONE, "zpráva napíše jen, o kolik")
-        url = link("mdc_metric", metric.pk, sport=sport)
+        url = result_url(metric, CHANGE, sport=sport)
         records = self.thresholds.get(metric.pk, [])
         unit = "" if metric.unit in ("", "-") else f" {metric.unit}"
 
@@ -319,7 +308,7 @@ class _Context:
         found = self.rules_by_metric.get(metric.pk, [])
         active = {r.pk: (r, k) for r, k in found if r.status == ReviewStatus.ACTIVE}
         proposed = {r.pk for r, _ in found if r.status == ReviewStatus.PROPOSED}
-        url = link("rules_settings", sport=self.sport)
+        url = result_url(metric, ALERT, sport=self.sport)
         warnings = []
         norm_sd = any(n.has_sd for n in self.norms.get(metric.pk, [])
                       if n.status == ReviewStatus.ACTIVE)
@@ -346,8 +335,7 @@ class _Context:
             Q(sport__isnull=True) | Q(sport=self.sport))
         approved = rows.filter(status=Insight.Status.APPROVED).count()
         proposed = rows.filter(status=Insight.Status.PROPOSED).count()
-        url = reverse("insight_list") + "?" + urlencode({"sport": self.sport.pk, "stav": "vse",
-                                                         "zpet": "hodnoceni"})
+        url = sport_url(self.sport, TRAINING)
         if approved:
             return Cell(OK, f"{approved} schválené" + (f", {proposed} návrh" if proposed else ""),
                         url=url)
@@ -422,60 +410,3 @@ def _cz(value, metric, extra: int = 0) -> str:
 
 
 # --- souhrn a další krok -------------------------------------------------------------------------
-
-def _summary(sport, demands, abilities, rows, context) -> dict:
-    total = len(rows)
-    active_demands = [d for d in demands if d.status == SportDemand.Status.ACTIVE]
-    with_insights = sum(1 for a in abilities if a["insights"].state == OK)
-    rules = {r.pk for rs in context.rules_by_metric.values() for r, _ in rs
-             if r.status == ReviewStatus.ACTIVE}
-    return {
-        "metrics": total,
-        "position": sum(1 for r in rows if r["position"].state == OK),
-        "change": sum(1 for r in rows if r["change"].state == OK),
-        "change_asked": sum(1 for r in rows if r["change"].state != NONE),
-        "rules": len(rules),
-        "demands": len(active_demands), "demands_proposed": len(demands) - len(active_demands),
-        "abilities_with_insights": with_insights, "abilities": len(abilities),
-        "warnings": sum(len(r["rules"].warnings) for r in rows),
-    }
-
-
-def _next_step(sport, demands, abilities, others, context, demands_used) -> dict:
-    """První, co chybí – v pevném pořadí nároky → postavení → změna → pravidla → poznatky."""
-    if demands_used and not any(d.status == SportDemand.Status.ACTIVE for d in demands):
-        text = (f"Schvalte nároky sportu – návrhy čekají ({len(demands)})." if demands else
-                f"Začněte nároky sportu: které schopnosti jsou pro {sport.phrase} důležité "
-                "a čím se měří.")
-        return {"step": "naroky", "text": text, "url": link("sport_demands", sport=sport)}
-    ordered = [(a["demand"], r) for a in abilities for r in a["rows"]] + \
-              [(None, r) for r in others]
-    for step, key, verb in (("postaveni", "position", "normu nebo cílové pásmo"),
-                            ("zmena", "change", "MDC")):
-        for demand, row in ordered:
-            cell = row[key]
-            if cell.state in (MISSING, PARTIAL, PROPOSED):
-                where = f" – {demand.ability.name}, {demand.get_importance_display()}" \
-                    if demand else ""
-                action = "Schvalte návrh" if cell.state == PROPOSED else "Doplňte"
-                what = "" if cell.state == PROPOSED else f" {verb}"
-                return {"step": step, "url": cell.url,
-                        "text": f"{action}{what} u výsledku {row['metric'].name}{where}."}
-    for _demand, row in ordered:
-        if row["rules"].warnings:
-            return {"step": "pravidla", "text": row["rules"].warnings[0],
-                    "url": row["rules"].url}
-    key_rows = [r for a in abilities if a["demand"].importance == SportDemand.Importance.KEY
-                for r in a["rows"]]
-    if key_rows and all(r["rules"].state == OPTIONAL for r in key_rows):
-        return {"step": "pravidla", "url": link("rules_settings", sport=sport),
-                "text": "U rozhodujících schopností zatím není žádné pravidlo – zkuste "
-                        "Doplnit návrhy z knihovny (pravidla z článků s hranicemi)."}
-    for ability in abilities:
-        if ability["demand"].importance >= SportDemand.Importance.IMPORTANT and \
-                ability["insights"].state != OK:
-            return {"step": "poznatky", "url": ability["insights"].url,
-                    "text": f"Poznatky pro schopnost {ability['demand'].ability.name}: proč na "
-                            "ní záleží a co pomáhá v tréninku."}
-    return {"step": "", "url": "", "text": f"Hodnocení pro {sport.phrase} je úplné – zpráva "
-                                           "má, o co se opřít."}

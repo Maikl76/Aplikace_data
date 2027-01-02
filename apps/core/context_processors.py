@@ -39,6 +39,31 @@ def entrance(request):
     return values
 
 
+# Přístroje a Jak zpráva vypadá patří do dvou sekcí
+SHARED_PATHS = ("/import/pristroje/", "/nastaveni/import/", "/nastaveni/sablony-zprav/")
+
+
+def section(request):
+    """
+    ``v_metodice`` u stránek ze ``SHARED_PATHS``: lišta, menu i zpět jsou ze sekce, ze které se
+    přišlo (pamatuje si ji přihlášení). Kdo Import nemá, a zvenku každý, je v Metodice.
+    """
+    from . import access
+    from . import entrance as vchod
+
+    user, path = getattr(request, "user", None), request.path
+    if not user or not user.is_authenticated:
+        return {}
+    if path.startswith(SHARED_PATHS):
+        return {"v_metodice": vchod.is_outer() or request.session.get("v_metodice", False) or (
+            path.startswith("/import/") and not access.can(user, "measure"))}
+    if path.startswith(("/sporty/", "/nastaveni/metodika/", "/import/", "/zpravy/")):
+        here = not path.startswith(("/import/", "/zpravy/"))
+        if request.session.get("v_metodice", False) != here:
+            request.session["v_metodice"] = here
+    return {}
+
+
 def read_only(request):
     """Výzkumník jen čte – stránky to řeknou předem, ne až po pokusu uložit."""
     from .middleware import PORTAL_HOME, READ_ONLY

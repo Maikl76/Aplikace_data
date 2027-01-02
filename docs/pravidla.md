@@ -1,7 +1,7 @@
 # Pravidla
 
-Pravidla jsou automatické hodnocení výsledků testovacího dne (Metodika
-testování → Další nastavení → Pravidla). Každé pravidlo je podmínka – třeba „poměr IR/ER při
+Pravidla jsou automatické hodnocení výsledků testovacího dne (Metodika testování → Další
+nastavení → Složitější upozornění; obyčejné upozornění je u výsledku). Každé pravidlo je podmínka – třeba „poměr IR/ER při
 210 °/s je pod 1,0“. Když sedí, zpráva dostane **nález** (větu s čísly),
 **doporučení** a **citaci článku**, který práh dokládá. Je to jediné místo,
 kde ve zprávě vznikají hodnoticí věty s čísly; jazykový model je smí jen
@@ -11,8 +11,9 @@ převyprávět.
 
 Obyčejné upozornění se nastaví u produktu v otázce **Kdy má zpráva upozornit a co doporučit?**
 (`docs/metodika.md`): *Když je výška výskoku [menší než] [25] cm, napiš upozornění a doporuč …*
-Uložené **hned platí** (zapisuje ho metodik odpovědný za produkt) a je to obyčejné pravidlo – je
-v přehledu, má verze a historii. Navíc umí:
+Volbou **Pro koho** platí pro všechny, nebo jen pro jeden sport. Uložené **hned platí** (zapisuje ho
+metodik odpovědný za produkt, pro sport i jeho metodik) a je to obyčejné pravidlo – je v přehledu,
+má verze a historii. Navíc umí:
 
 - **horší než běžné rozmezí** místo čísla: hodnota je v horší čtvrtině srovnávací skupiny (podmínka
   `z` s hranicí ± 0,6745 SD, stejná hranice jako věta „pod běžným rozmezím“ ve zprávě); potřebuje

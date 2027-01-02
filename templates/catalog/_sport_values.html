@@ -1,0 +1,14 @@
+{% load ui %}
+{# Sport, krok 3: kde má sport vlastní srovnání, chybu měření nebo upozornění. #}
+<h2 class="card-title">Co má {{ sport.name }} jinak než ostatní</h2>
+<p class="text-sm text-2 mt-1">Vlastní hodnotu zapište jen tam, kde se {% if sport.is_sport %}sport{% else %}zaměření{% endif %} liší. Jinde platí společná z produktů.</p>
+<ul class="vys-seznam" data-hodnoty-sportu>
+  {% for v in vysledky %}{% include "catalog/_sport_value.html" %}
+  {% empty %}<li class="text-sm text-muted">Zatím není co měřit. Nejdřív vyberte testy.</li>{% endfor %}
+</ul>
+{% if dalsi_vysledky %}
+<details class="mt-3" data-dalsi-vysledky>
+  <summary class="link text-sm cursor-pointer">Další výsledky s vlastní hodnotou ({{ dalsi_vysledky|length }})</summary>
+  <ul class="vys-seznam">{% for v in dalsi_vysledky %}{% include "catalog/_sport_value.html" %}{% endfor %}</ul>
+</details>
+{% endif %}

@@ -54,9 +54,8 @@ def test_postup_ma_sipky_a_neznovu_nenacita_otevrenou_stranku(lab):  # noqa: F81
 
 def test_stranky_metodiky_nemaji_vlastni_postup(lab):  # noqa: F811
     admin = _client(lab["admin"])
-    for name in ("sport_list", "test_list", "mdc_settings", "norms_settings", "rules_settings",
-                 "client_texts", "questionnaires_settings", "article_list", "products",
-                 "method_settings", "responsibilities"):
+    for name in ("sport_list", "test_list", "rules_settings", "questionnaires_settings",
+                 "article_list", "products", "method_settings"):
         assert "data-asist-postup" not in admin.get(reverse(name)).content.decode(), name
     # baterie vzniká přidáním testů na kartě sportu
     page = admin.get(reverse("sport_list")).content.decode()

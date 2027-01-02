@@ -170,7 +170,7 @@ register(BlockType(
 register(BlockType(
     "naroky", "Co to znamená pro váš sport", "Přehled",
     "Silné stránky, rezervy, priority a co ověřit příště – podle nároků sportu klienta "
-    "(Metodika testování → Další nastavení → Nároky sportu). Bez platných nároků sportu se část neukáže.",
+    "(Metodika testování → Sporty → sport → Na čem záleží). Bez nich se část neukáže.",
     _t("naroky"), mandatory=WITH_REASON,
     options=(Option("tabulka", "Tabulka schopností (důležitost, ukazatele, postavení)"),)))
 register(BlockType(
@@ -784,10 +784,10 @@ EMPTY_NOTES = {
     "vlastni_graf": "Vybrané ukazatele nemají data do dne zprávy (u souhrnu za období jde jen "
                     "vývoj a dva ukazatele proti sobě).",
     "pripravenost": "Den nemá dotazník ani dost ukazatelů pro semafor.",
-    "skupina": "Interní reference nejsou zapnuté, nebo je skupina klienta menší než minimum.",
+    "skupina": "Srovnání s našimi klienty není zapnuté, nebo je skupina klienta menší než minimum.",
     "kvalita": "Den nemá výsledky testů.",
     "akcni_plan": "Není co plánovat – bez termínu, doporučení i zaměření.",
-    "jak_test_probiha": "Testy dne nemají popis – doplňte ho v Popisech pro klienta.",
+    "jak_test_probiha": "Testy dne nemají popis – doplňte ho u výsledku v otázce Co to číslo znamená?",
     "qr": "Jen zpráva pro klienta nebo trenéra a jen s veřejnou adresou aplikace "
           "(PUBLIC_BASE_URL).",
     "text": "Text je prázdný.",
@@ -795,7 +795,7 @@ EMPTY_NOTES = {
                 "měřit?), nebo v testovacím dni tlačítkem Přidat produkt.",
     "tym_rozlozeni": "Žádný ukazatel nemá v období aspoň dvě hodnoty.",
     "naroky": "Sport nebo zaměření klienta nemá platné nároky sportu (Metodika testování → "
-              "Nároky sportu).",
+              "Sporty → sport → Na čem záleží).",
     "co_s_tim": "Zatím není vybrané ani napsané žádné doporučení.",
     "vysledky_karty": "Den nemá hodnotu žádného klíčového ukazatele.",
     "klicove_tabulka": "Den nemá hodnotu žádného klíčového ukazatele.",

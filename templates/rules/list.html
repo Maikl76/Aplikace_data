@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Pravidla – FTVS{% endblock %}
+{% block title %}Upozornění – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="pravidla" %}
+{% include "catalog/_tabs.html" with tab="dalsi" zpet=1 %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <div class="eyebrow">Metodika testování</div>
-    <h1 class="text-2xl font-semibold">Pravidla</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Pravidlo je podmínka nad výsledky testovacího dne: když sedí, zpráva dostane nález s čísly a doporučení. Čísla do zprávy vznikají jen tady – jazykový model je smí převyprávět, ne přidat. Pravidlo se zakládá jako návrh (vypnuté); zapíná ho ten, kdo za práh ručí, a připojí k němu článek, který ho dokládá. Každá změna je v historii verzí pravidla – kdo, kdy a proč.</p>
+    <h1 class="text-2xl font-semibold">Složitější upozornění</h1>
+    <p class="text-sm text-muted mt-1 max-w-2xl">Obyčejné upozornění („když je výška výskoku menší než 30 cm“) nastavíte u výsledku. Tady jsou všechna pravidla pracoviště a přidáte složitější: víc výsledků najednou, rozdíl stran, změnu, dotazník. Pravidlo platí, až ho zapne ten, kdo za hranici ručí, a má historii, kdo, kdy a proč ho změnil.</p>
   </div>
   {% if can_edit %}
     <div class="flex flex-wrap gap-2">
@@ -115,7 +114,7 @@
     <tbody>
       {% for r in rules %}
         <tr id="pravidlo-{{ r.pk }}">
-          <td class="font-medium">{{ r.name }}<div class="text-xs text-muted font-normal">{{ r.code }} · v{{ r.version }}{% if r.applies_to_sport %} · {{ r.applies_to_sport.name }}{% else %} · všechny sporty{% endif %}{% if r.older_versions %} · {% if r.editable %}<a class="link" href="{% url 'rule_edit' r.pk %}#historie">historie ({{ r.older_versions|add:1 }} verze)</a>{% else %}{{ r.older_versions|add:1 }} verze{% endif %}{% endif %}</div></td>
+          <td class="font-medium">{{ r.name }}<div class="text-xs text-muted font-normal">{% if r.applies_to_sport %}{{ r.applies_to_sport.name }}{% else %}všechny sporty{% endif %}{% if r.older_versions %} · {% if r.editable %}<a class="link" href="{% url 'rule_edit' r.pk %}#historie">historie ({{ r.older_versions|add:1 }} verze)</a>{% else %}{{ r.older_versions|add:1 }} verze{% endif %}{% endif %}</div></td>
           <td class="text-2 max-w-md">{{ r.condition_text }}{% if r.window_days %} <span class="text-xs text-muted">· hodnoty za {{ r.window_days }} dní</span>{% endif %}{% if r.contraindication.load_restriction %} <span class="text-xs text-muted" title="Při platném omezení zátěže od lékaře se nález zapíše, ale doporučení se nevydá.">· potlačí omezení zátěže</span>{% endif %}
             {% if r.cross %}<div class="text-xs mt-0.5"><span class="badge" title="Ve zprávě kapitola Souvislosti mezi metodikami">napříč metodikami</span> <span class="text-muted">{{ r.methodologies|join:" + " }}</span></div>{% endif %}</td>
           <td class="max-md:hidden">{{ r.get_severity_display|lower }}</td>
@@ -140,5 +139,5 @@
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Jak se pravidlo použije: při sestavení zprávy se projdou platná pravidla pracoviště a sdílená; každá shoda je nález (věta s čísly) a případně doporučení. Nález nese verzi pravidla, kterou vznikl; vydaná zpráva se pozdější změnou pravidla nemění. Vzorová pravidla „PŘÍKLAD“ mají orientační prahy bez zdroje – upravte je a zapněte až po ověření. Pravidla se přenášejí s katalogem (ulozit-katalog / nacist-katalog).</p>
+<p class="text-xs text-muted mt-3">Jak se pravidlo použije: při sestavení zprávy se projdou platná pravidla pracoviště a sdílená; každá shoda je nález (věta s čísly) a případně doporučení. Nález nese verzi pravidla, kterou vznikl; vydaná zpráva se pozdější změnou pravidla nemění. Vzorová pravidla „PŘÍKLAD“ mají orientační prahy bez zdroje – upravte je a zapněte až po ověření.</p>
 {% endblock %}

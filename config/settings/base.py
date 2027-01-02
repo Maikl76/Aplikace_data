@@ -107,6 +107,7 @@ TEMPLATES = [
                 "apps.core.context_processors.demo_mode",
                 "apps.core.context_processors.modules",
                 "apps.core.context_processors.entrance",
+                "apps.core.context_processors.section",
                 "apps.core.context_processors.read_only",
                 "apps.core.context_processors.booking_counts",
                 "apps.core.context_processors.remark_counts",

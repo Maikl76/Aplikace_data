@@ -11,21 +11,23 @@ odpověď je ve zprávě jedna věta:
 3. **Je změna skutečná?** – chyba měření (MDC); s vypnutým MDC se neptá;
 4. **Kdy má zpráva upozornit a co doporučit?** – pravidlo, nebo vědomě „bez upozornění“.
 
-Tady se jen počítá, co je zodpovězené, a co je u produktu na řadě – jedna pravda pro seznam
-produktů, stránku produktu, Kdo za co odpovídá, Přehled správce i Asistentku. Čte se jen
-nastavení, nic o klientech, takže to funguje i na vnějším vchodu.
+Odpověď platí pro všechny, nebo jen pro jeden sport (Pro koho). Tady se jen počítá, co je
+zodpovězené, a co je u produktu na řadě – jedna pravda pro seznam produktů, stránku produktu,
+stránku sportu (sport_state.py), Přehled správce i Asistentku. Čte se jen nastavení, nic o
+klientech, takže to funguje i na vnějším vchodu.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 from django.db.models import Q
 from django.urls import reverse
 
 from apps.core.cestina import ze
 
-from .models import ChangeThreshold, MetricDef, Norm, TestKind
+from .models import ChangeThreshold, MetricDef, Norm, ReviewStatus, TestKind
 
 MEANING, COMPARE, CHANGE, ALERT = "popis", "srovnani", "zmena", "upozorneni"
 
@@ -49,14 +51,15 @@ QUESTIONS = (
 BY_KEY = {q.key: q for q in QUESTIONS}
 
 
-def questions(organization=None, metric=None) -> list[Question]:
+def questions(organization=None, metric=None, sport=None) -> list[Question]:
     """
-    Otázky, které pracoviště používá (u výsledku ``metric``) – kde se nepoužívá MDC (Co aplikace
-    ukazuje), se na změnu neptá.
+    Otázky, které pracoviště používá (u výsledku ``metric`` a pro ``sport``) – kde se nepoužívá
+    MDC (Co aplikace ukazuje), se na změnu neptá.
     """
     from apps.core import modules
 
-    mdc = modules.enabled("mdc", organization) and (metric is None or modules.mdc_asked(metric))
+    mdc = modules.enabled("mdc", organization) and (metric is None or (
+        modules.mdc_asked(metric) if sport is None else modules.mdc_applies(metric, sport.pk)))
     return [q for q in QUESTIONS if q.key != CHANGE or mdc]
 
 
@@ -66,6 +69,8 @@ class ResultState:
 
     metric: MetricDef
     answers: dict                 # klíč otázky -> True/False, v pořadí otázek
+    own: list = field(default_factory=list)        # otázky, kde má sport vlastní odpověď
+    waiting: list = field(default_factory=list)    # otázky, kde čeká návrh ke schválení
 
     @property
     def total(self) -> int:
@@ -90,7 +95,10 @@ class ResultState:
 
 
 class Answers:
-    """Odpovědi pro víc výsledků najednou – načtené pár dotazy, dál se počítá v paměti."""
+    """
+    Odpovědi pro víc výsledků (a sportů) najednou – načtené pár dotazy, dál se počítá v paměti.
+    U každé je, pro koho platí: {(otázka, pk výsledku): {pk sportu, nebo None = pro všechny}}.
+    """
 
     def __init__(self, metrics, organization):
         from apps.rules.models import Rule
@@ -98,33 +106,49 @@ class Answers:
 
         self.organization = organization
         self.own_data_on = bool(getattr(organization, "reference_enabled", False))
-        ids = [m.pk for m in metrics]
-        codes = {m.code for m in metrics}
-        self._norms = {n.metric_id for n in Norm.objects.filter(
-            metric_id__in=ids, status=Norm.Status.ACTIVE) if n.is_usable}
-        self._mdc = set(ChangeThreshold.objects.filter(
-            metric_id__in=ids, kind=ChangeThreshold.Kind.MDC,
-            status=ChangeThreshold.Status.ACTIVE).values_list("metric_id", flat=True))
-        self._alerts = set()
-        for condition in Rule.objects.filter(
-                Q(organization__isnull=True) | Q(organization=organization),
-                status=Rule.Status.ACTIVE).values_list("condition", flat=True):
-            for part in parts(condition):
-                self._alerts |= {part.get(kind) for kind in ("metric", "change", "z", "asymmetry")
-                                 if part.get(kind) in codes}
+        by_code = {m.code: m.pk for m in metrics}
+        ids = list(by_code.values())
+        self._valid, self._waiting = {}, {}
 
-    def _answered(self, metric, key: str) -> bool:
+        def note(key, status, metric_id, sport_id):
+            found = self._valid if status == ReviewStatus.ACTIVE else self._waiting
+            found.setdefault((key, metric_id), set()).add(sport_id)
+
+        live = (ReviewStatus.ACTIVE, ReviewStatus.PROPOSED)
+        for norm in Norm.objects.filter(metric_id__in=ids, status__in=live):
+            if norm.is_usable:
+                note(COMPARE, norm.status, norm.metric_id, norm.sport_id)
+        for row in ChangeThreshold.objects.filter(
+                metric_id__in=ids, kind=ChangeThreshold.Kind.MDC, status__in=live).values_list(
+                "status", "metric_id", "sport_id"):
+            note(CHANGE, *row)
+        for rule in Rule.objects.filter(
+                Q(organization__isnull=True) | Q(organization=organization)).filter(
+                # vzorová pravidla katalogu jsou návrhy bez navrhovatele, na nikoho nečekají
+                Q(status=ReviewStatus.ACTIVE) | Q(status=ReviewStatus.PROPOSED)
+                & (Q(ai__isnull=False) | Q(proposed_by__isnull=False))):
+            for part in parts(rule.condition):
+                for kind in ("metric", "change", "z", "asymmetry"):
+                    if part.get(kind) in by_code:
+                        note(ALERT, rule.status, by_code[part[kind]], rule.applies_to_sport_id)
+
+    def _answered(self, metric, key: str, sport) -> bool:
         if key == MEANING:
             return bool(metric.athlete_text.strip())
-        if key == COMPARE:
-            return metric.pk in self._norms or bool(metric.own_data and self.own_data_on)
-        if key == CHANGE:
-            return metric.mdc is not None or metric.pk in self._mdc
-        return metric.no_alert or metric.code in self._alerts
+        general = {COMPARE: metric.own_data and self.own_data_on, CHANGE: metric.mdc is not None,
+                   ALERT: metric.no_alert}[key]
+        scopes = self._valid.get((key, metric.pk), set())
+        # bez sportu stačí odpověď pro kohokoli, u sportu společná nebo jeho vlastní
+        return bool(general or (scopes if sport is None else scopes & {None, sport.pk}))
 
-    def state(self, metric) -> ResultState:
-        return ResultState(metric, {q.key: self._answered(metric, q.key)
-                                    for q in questions(self.organization, metric)})
+    def state(self, metric, sport=None) -> ResultState:
+        scope = getattr(sport, "pk", None)
+        keys = [q.key for q in questions(self.organization, metric, sport)]
+        return ResultState(
+            metric, {key: self._answered(metric, key, sport) for key in keys},
+            own=[key for key in keys if sport is not None
+                 and scope in self._valid.get((key, metric.pk), ())],
+            waiting=[key for key in keys if scope in self._waiting.get((key, metric.pk), ())])
 
 
 # --- produkt -------------------------------------------------------------------------------------
@@ -136,6 +160,7 @@ class ProductState:
     kind: TestKind
     tests: list = field(default_factory=list)
     results: list = field(default_factory=list)       # ResultState v pořadí testů
+    others: list = field(default_factory=list)        # vedlejší výsledky, u kterých čeká návrh
     without_key: list = field(default_factory=list)   # testy bez hlavního výsledku
     people: list = field(default_factory=list)
     mine: bool = False
@@ -167,6 +192,11 @@ class ProductState:
         if not self.described:
             return 1
         return 2 if not self.tests else 3
+
+    @property
+    def waiting(self) -> bool:
+        """Čeká u některého výsledku návrh na rozhodnutí?"""
+        return bool(self.others) or any(r.waiting for r in self.results)
 
     @property
     def next_result(self) -> ResultState | None:
@@ -207,7 +237,7 @@ class ProductState:
 
     @property
     def todo(self) -> str:
-        """Co je na řadě jednou větou (Kdo za co odpovídá, Asistentka)."""
+        """Co je na řadě jednou větou (Přehled správce, Asistentka)."""
         if not self.described:
             return "Doplňte, co klient absolvuje a co dostane."
         if not self.tests:
@@ -220,12 +250,15 @@ class ProductState:
         return f"{result.metric.name}: {BY_KEY[result.next].title}"
 
 
-def result_url(metric, question: str = "", kind=None) -> str:
-    """Stránka výsledku na dané otázce; ``kind`` = produkt, ze kterého se přišlo."""
-    params = [f"otazka={question}"] if question else []
-    if kind is not None:
-        params.append(f"produkt={kind.code}")
-    return reverse("result_setup", args=[metric.pk]) + ("?" + "&".join(params) if params else "")
+def result_url(metric, question: str = "", kind=None, *, sport=None, test=None) -> str:
+    """
+    Stránka výsledku na dané otázce. ``sport`` = odpovídá se jen pro něj; ``kind`` a ``test`` =
+    produkt nebo test, ze kterého se přišlo (bez nich se vrací ke sportu).
+    """
+    params = {"otazka": question, "produkt": getattr(kind, "code", ""),
+              "test": getattr(test, "pk", ""), "pro": getattr(sport, "pk", "")}
+    query = urlencode({key: value for key, value in params.items() if value})
+    return reverse("result_setup", args=[metric.pk]) + (f"?{query}" if query else "")
 
 
 def key_results(tests) -> list[MetricDef]:
@@ -262,10 +295,16 @@ def products(user, *, kinds=None) -> list[ProductState]:
                          if not any(pm.is_primary for pm in t.protocol_metrics.all())],
             # správci patří produkt, za který nikdo neodpovídá
             mine=(not people if admin else responsibility.family_is_mine(user, kind.code))))
-    metrics = {m.pk: m for s in states for m in key_results(s.tests)}
+    metrics = {pm.metric_id: pm.metric for s in states for t in s.tests
+               for pm in t.protocol_metrics.all() if pm.metric.is_active}
     answers = Answers(metrics.values(), user.organization)
     for state in states:
-        state.results = [answers.state(m) for m in key_results(state.tests)]
+        key = key_results(state.tests)
+        state.results = [answers.state(m) for m in key]
+        rest = {pm.metric_id for t in state.tests for pm in t.protocol_metrics.all()} - {
+            m.pk for m in key}
+        state.others = [r for r in (answers.state(m) for pk, m in metrics.items() if pk in rest)
+                        if r.waiting]
     return states
 
 
@@ -273,5 +312,5 @@ def product(user, kind) -> ProductState:
     return products(user, kinds=[kind])[0]
 
 
-def result(user, metric) -> ResultState:
-    return Answers([metric], user.organization).state(metric)
+def result(user, metric, sport=None) -> ResultState:
+    return Answers([metric], user.organization).state(metric, sport)

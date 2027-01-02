@@ -2,10 +2,10 @@
 {% load ui %}
 {% block title %}MDC z vlastních dat – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="mdc" %}
+{% include "catalog/_tabs.html" with tab="produkty" %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <div class="eyebrow"><a href="{% url 'mdc_settings' %}" class="hover:underline">MDC u ukazatelů</a></div>
+    <a href="{% url 'result_setup' metric.pk %}?otazka=zmena" class="text-sm link">← {{ metric.name }}</a>
     <h1 class="text-2xl font-semibold">MDC z vlastních dat: {{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
     <p class="text-sm text-muted mt-1 max-w-3xl">Typická chyba měření z opakovaných měření stejných lidí v době, kdy se neměli změnit: test a retest po pár dnech, kontrolní skupina studie, klidné období. Z každého klienta se vezmou po sobě jdoucí měřené dny, systematický posun celé skupiny (učení, únava) se odečte a ze zbytku rozdílů se spočítá TE = SD rozdílů / √2. Období, kdy se skupina zlepšovala, chybu nadhodnotí.</p>
   </div>

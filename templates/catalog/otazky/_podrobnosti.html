@@ -1,0 +1,6 @@
+{# Podrobnosti a historie: hodnoty podle věku, pohlaví… a kdo, kdy a proč je změnil. klic = otázka, prázdné = všechny. #}
+{% if klic != "popis" %}<p class="text-xs mt-3 flex flex-wrap gap-3" data-podrobnosti>
+  {% if not klic or klic == "srovnani" %}<a class="link" href="{% url 'norm_metric' metric.pk %}{% if sport %}?pro={{ sport.pk }}{% endif %}">{% if klic %}Podrobnosti a historie (strana, úroveň, kdo a proč hodnotu změnil){% else %}Srovnávací hodnoty a jejich historie{% endif %}</a>{% endif %}
+  {% if moduly.mdc %}{% if not klic or klic == "zmena" %}<a class="link" href="{% url 'mdc_metric' metric.pk %}{% if sport %}?pro={{ sport.pk }}{% endif %}">{% if klic %}Podrobnosti a historie (věk, pohlaví, nejmenší důležitá změna, kdo a proč hodnotu změnil){% else %}Chyba měření a její historie{% endif %}</a>{% endif %}{% endif %}
+  {% if klic == "upozorneni" %}<a class="link" href="{% url 'rule_new' %}">Složitější pravidlo</a> <span class="text-muted">(víc výsledků najednou, strana, změna, dotazník)</span>{% endif %}
+</p>{% endif %}

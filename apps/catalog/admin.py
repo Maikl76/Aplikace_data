@@ -157,7 +157,7 @@ class DemandIndicatorInline(admin.TabularInline):
 
 @admin.register(SportDemand)
 class SportDemandAdmin(admin.ModelAdmin):
-    """Pohodlněji v Metodika testování → Další nastavení → Nároky sportu."""
+    """Pohodlněji v Metodika testování → Sporty → sport → Na čem záleží."""
 
     list_display = ("sport", "ability", "importance", "status", "decided_by_name")
     list_filter = ("status", "importance", "sport")

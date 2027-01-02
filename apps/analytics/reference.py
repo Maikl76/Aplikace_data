@@ -362,13 +362,15 @@ class ReferenceIndex:
                 return band
         return None
 
-    def largest(self, metric) -> dict | None:
+    def largest(self, metric, sport=None) -> dict | None:
         """
-        Nejpočetnější skupina ukazatele: kolik má lidí, kolik jich je potřeba a koho popisuje
-        (sport, pohlaví, úroveň, věk uprostřed pásma) – pro nastavení výsledku a jeho ukázku.
+        Nejpočetnější skupina ukazatele (případně jen ve ``sport``): kolik má lidí, kolik jich je
+        potřeba a koho popisuje (sport, pohlaví, úroveň, věk uprostřed pásma) – pro nastavení
+        výsledku a jeho ukázku.
         """
         self._load()
-        keys = [k for k in self._groups if k[0] == metric.pk]
+        keys = [k for k in self._groups if k[0] == metric.pk
+                and (sport is None or k[5] == sport.pk)]
         if not keys:
             return None
         key = max(keys, key=lambda k: (len(self._groups[k]) >= self.min_for(k[5]),
@@ -498,7 +500,7 @@ def reference_steps(index: ReferenceIndex, *, sport=None, sport_ids=None) -> lis
                         "nebo správce přepne na všechny aktivní klienty, pokud to souhlasy "
                         "pracoviště pokrývají.")
     if not index.enabled:
-        use = step(4, "Použití", False, "Interní reference jsou pro celé pracoviště vypnuté – "
+        use = step(4, "Použití", False, "Srovnání je pro celé pracoviště vypnuté – "
                    "v grafech ani v týmovém přehledu se neukazují.",
                    url="#pracoviste", button="Nastavit", optional=True, admin_only=True)
     elif not rule.enabled:

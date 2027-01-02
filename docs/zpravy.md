@@ -6,7 +6,7 @@ Zpráva je hlavní výstup aplikace. Sekce **Zprávy** má tři místa:
 |---|---|
 | **K vydání** | kdo je změřený a na zprávu ještě čeká – u každého jedno tlačítko |
 | **Vydané** | všechny vydané zprávy s hledáním podle jména, kódu nebo čísla |
-| **Další nastavení** | jak zpráva vypadá, popisy pro klienta, umělá inteligence, příprava zpráv předem |
+| **Další nastavení** | jak zpráva vypadá, uložené texty, umělá inteligence, příprava zpráv předem |
 
 K běžnému vydávání stačí první místo.
 

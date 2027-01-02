@@ -80,29 +80,27 @@ def test_spravce_vypne_casti(lab):  # noqa: F811
 def test_vypnute_zalozky_a_stranky(lab):  # noqa: F811
     _off(lab["org"], "hodnoceni", "mdc", "naroky", "sporty")
     client = _client(lab["admin"])
-    html = client.get(reverse("method_settings")).content.decode()
-    for name in ("sport_chain", "mdc_settings", "sport_demands"):
-        assert f'href="{reverse(name)}"' not in html, name
-    assert f'href="{reverse("norms_settings")}"' in html          # ostatní stránky zůstaly
-    assert "Sporty a jejich testy" not in html and f'href="{reverse("sport_list")}"' in html
+    page = client.get(reverse("sport_detail", args=[lab["tenis"].pk]))
+    html = page.content.decode()
+    # sportu zůstane jediný krok: vlastní hodnoty (sport klienta dál určuje normy)
+    assert list(page.context["state"].todo) == ["3"] and "data-hodnoty-sportu" in html
+    for name in ("sport_chain", "sport_demands"):
+        assert f'href="{reverse(name)}' not in html, name
     for name in ("sport_chain", "mdc_settings", "sport_demands"):
         response = client.get(reverse(name))
         assert response.status_code == 404 and b"data-vypnuta-cast" in response.content
     assert "MDC a SWC (vypnuto)" in client.get(reverse("mdc_settings")).content.decode()
-    # seznam sportů zůstává (sport klienta určuje normy), baterie ne
-    html = client.get(reverse("sport_list")).content.decode()
-    assert "data-bez-bateri" in html and "zamereni-tenis" in html
-    assert "Založit balíček" not in html and "balíček se nepoužívá" not in html
+    assert "zamereni-tenis" in client.get(reverse("sport_list")).content.decode()
     battery = lab["tenis"].batteries.first()
     assert client.post(reverse("battery_interval", args=[battery.pk])).status_code == 404
     # po zapnutí je vše zpátky
     for key in ("hodnoceni", "mdc", "naroky", "sporty"):
         setattr(lab["org"], modules.BY_KEY[key].field, True)
     lab["org"].save()
-    assert client.get(reverse("mdc_settings")).status_code == 200
-    html = client.get(reverse("method_settings")).content.decode()
-    assert all(f'href="{reverse(name)}"' in html for name in (
-        "sport_chain", "mdc_settings", "sport_demands", "sport_list"))
+    assert client.get(reverse("mdc_settings")).url == reverse("products")
+    page = client.get(reverse("sport_detail", args=[lab["tenis"].pk]))
+    assert list(page.context["state"].todo) == ["1", "2", "3", "4"]
+    assert f'href="{reverse("sport_chain")}?pro={lab["tenis"].pk}"' in page.content.decode()
 
 
 def test_dalsi_krok_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
@@ -123,20 +121,16 @@ def test_dalsi_krok_a_kdo_za_co_bez_vypnutych_casti(lab):  # noqa: F811
     # bez Zaměření a baterie nejsou řádky sportů ani krok Sporty
     _off(lab["org"], "sporty")
     assert responsibility.sport_step(eva) is None and responsibility.sport_rows(eva) == []
-    html = _client(lab["admin"]).get(reverse("responsibilities")).content.decode()
-    assert 'data-odpovednost="sporty"' not in html
 
 
 def test_asistentka_a_napoveda_bez_vypnutych_casti(lab):  # noqa: F811
     admin = lab["admin"]
-    assert "mdc" in targets.for_user(admin) and "naroky" in targets.for_user(admin)
+    assert {"produkty", "sporty"} <= set(targets.for_user(admin))
     # krok průvodce na stránku vypnuté části se vynechá
     tour = tours.Tour("zkouska", "Zkouška", lambda u: True, "", (
         tours.Step("Produkty", "", "products", "main"), tours.Step("MDC", "", "mdc_settings", "main")))
     assert [s.title for s in tours.steps_of(tour, admin)] == ["Produkty", "MDC"]
     _off(lab["org"], "mdc", "naroky", "hodnoceni", "sporty")
-    allowed = targets.for_user(admin)
-    assert not {"mdc", "naroky", "hodnoceni"} & set(allowed)
     assert [s.title for s in tours.steps_of(tour, admin)] == ["Produkty"]
     html = _client(admin).get(reverse("about")).content.decode()
     for anchor in ("naroky", "hodnoceni", "baterie"):
@@ -211,24 +205,22 @@ def test_naroky_jen_u_vybraneho_sportu(lab):  # noqa: F811
     assert sport_profile.build(days["tenis"]) and prompts.has_profile(days["tenis"])
     assert sport_profile.build(days["hokej"]) is None and not prompts.has_profile(days["hokej"])
 
-    # stránka nabízí jen vybrané sporty, pro jiný nic neukáže ani neuloží
+    # stránka jiného sportu kroky s nároky nemá, pro něj se nic neukáže ani neuloží
     url = reverse("sport_demands")
-    html = client.get(f"{url}?pro={lab['hokej'].pk}").content.decode()
-    assert "data-nepouziva-se" in html and "Tenis</a>" in html and "Hokej" not in html
+    assert client.get(f"{url}?pro={lab['hokej'].pk}").url == reverse("sport_list")
+    page = client.get(reverse("sport_detail", args=[lab["hokej"].pk]) + "?krok=2")
+    assert list(page.context["state"].todo) == ["1", "3"] and "ukazka" not in page.context
+    assert "nepoužívá: Nároky sportu" in page.content.decode()
     client.post(url, {"pro": lab["hokej"].pk, "akce": "pridat", "ability": ability.pk})
     client.post(url, {"pro": lab["hokej"].pk, "akce": "vyradit",
                       "narok": lab["hokej"].demands.get().pk})
     assert lab["hokej"].demands.get().status == SportDemand.Status.ACTIVE
-    # Hodnocení se u hokeje na nároky neptá a Kdo za co odpovídá je nevyčítá
+    # hodnocení se u hokeje na nároky neptá a další krok je nevyčítá
     SportDemand.objects.all().delete()
-    data = chain.build(lab["hokej"], admin)
-    assert data["next"]["step"] != "naroky" and not data["summary"]["demands_used"]
-    assert chain.build(lab["tenis"], admin)["next"]["step"] == "naroky"
-    keys = [q["key"] for q in client.get(
-        reverse("sport_chain") + f"?pro={lab['hokej'].pk}").context["questions"]]
-    assert keys == ["postaveni", "zmena", "pravidla"]
+    assert not chain.build(lab["hokej"], admin)["demands_used"]
+    assert chain.build(lab["tenis"], admin)["demands_used"]
     asked = {r.title for r in responsibility.sport_rows(admin)
-             if any("co ve sportu rozhoduje" in g.text for g in r.gaps)}
+             if any("na čem ve sportu záleží" in g.text for g in r.gaps)}
     assert asked == {"Tenis"}
 
 
@@ -271,11 +263,12 @@ def test_balicky_jen_u_vybraneho_sportu(lab):  # noqa: F811
     assert "podle balíčku pro sport" not in client.get(
         reverse("subject_detail", args=[hokejista.pk])).content.decode()
 
-    # seznam sportů: u hokeje je řečeno, že se balíček nepoužívá, a nejde upravovat
-    html = client.get(reverse("sport_list")).content.decode()
-    hokej = html.split('id="zamereni-hokej"')[1].split('id="zamereni-')[0]
-    assert "data-balicek-se-nepouziva" in hokej and "Přidat test…" not in hokej
-    assert "Přidat test…" in html.split('id="zamereni-tenis"')[1]
+    # stránka sportu: hokej krok Které testy nemá a dole je řečeno proč
+    html = client.get(reverse("sport_detail", args=[lab["hokej"].pk]) + "?krok=1").content.decode()
+    assert "nepoužívá: Sporty a balíčky" in html and "Přidat test…" not in html
+    assert 'data-krok="1"' not in html and 'data-krok="3"' in html
+    html = client.get(reverse("sport_detail", args=[lab["tenis"].pk]) + "?krok=1").content.decode()
+    assert "Přidat test…" in html and "data-nepouziva-se" not in html
     # úprava testu balíček hokeje neukazuje a uložením z něj test nezmizí
     battery = lab["hokej"].batteries.get()
     url, tests = reverse("test_edit", args=[lab["grip"].pk]), [lab["grip"]]
@@ -289,22 +282,22 @@ def test_balicky_jen_u_vybraneho_sportu(lab):  # noqa: F811
     html = client.get(reverse("test_list")).content.decode()
     assert "Hokej" not in html.split("<tbody>")[1]
     gaps = {r.title: " ".join(g.text for g in r.gaps) for r in responsibility.sport_rows(admin)}
-    assert "balíčku" not in gaps["Golf"]
+    assert "Vyberte testy" not in gaps["Golf"]
     _only(org, "sporty", "golf")
     gaps = {r.title: " ".join(g.text for g in r.gaps) for r in responsibility.sport_rows(admin)}
-    assert "Bez balíčku pro sport" in gaps["Golf"]
+    assert "Vyberte testy" in gaps["Golf"]
 
 
 def test_hodnoceni_jen_u_vybraneho_sportu(lab):  # noqa: F811
     org, client, url = lab["org"], _client(lab["admin"]), reverse("sport_chain")
     _only(org, "hodnoceni", "tenis")
-    page = client.get(f"{url}?pro={lab['hokej'].pk}")
-    assert page.context["sport"] == lab["tenis"] and page.context["sports"] == [lab["tenis"]]
-    assert "data-nepouziva-se" in page.content.decode()
+    assert client.get(f"{url}?pro={lab['hokej'].pk}").url == reverse("sport_list")
+    assert client.get(f"{url}?pro={lab['tenis'].pk}").status_code == 200
     assert client.post(reverse("sport_chain_fill"), {"pro": lab["hokej"].pk}).url == url
-    # Kdo za co odpovídá vede u hokeje na normy
-    links = {r.title: r.url.partition("?")[0] for r in responsibility.sport_rows(lab["admin"])}
-    assert links["Tenis"] == url and links["Hokej"] == reverse("norms_settings")
+    # odkaz na hodnocení má na své stránce jen vybraný sport
+    for code, shown in (("tenis", True), ("hokej", False)):
+        html = client.get(reverse("sport_detail", args=[lab[code].pk])).content.decode()
+        assert (f'href="{url}?pro={lab[code].pk}"' in html) is shown, code
 
 
 def test_smazany_sport_zmizi_z_vyberu(lab):  # noqa: F811
@@ -372,7 +365,7 @@ def test_mdc_jen_pro_vybrane_sporty_a_produkty(lab):  # noqa: F811
     assert AuditLog.objects.latest("pk").detail["MDC_a_SWC"] == "jen Tenis"
     assert judged(grip, tenista)[1] == "better" and judged(grip, hokejista) == ("vyšší", "plain")
     assert "používají jen pro: <strong>Tenis</strong>" in client.get(
-        reverse("mdc_settings")).content.decode()
+        answers.result_url(grip, answers.CHANGE)).content.decode()
     # ukázka zprávy u výsledku je klient vybraného sportu, jinak by na změnu neodpověděla
     change = next(x for x in result_preview.build(grip, lab["admin"])["lines"] if x["key"] == "zmena")
     assert "skutečné" in change["texts"][0]
@@ -385,9 +378,11 @@ def test_mdc_jen_pro_vybrane_sporty_a_produkty(lab):  # noqa: F811
     assert Progress(goal, points).verdict() == "zbývá"
     goal.subject = tenista
     assert "chyba měření" in Progress(goal, points).verdict()
-    # Hodnocení sportu hokeji chybějící MDC nevyčítá, u tenisu se na změnu ptá dál
-    assert chain.build(lab["hokej"], lab["admin"])["summary"]["change_asked"] == 0
-    assert chain.build(lab["tenis"], lab["admin"])["summary"]["change_asked"] > 0
+    # hokeji se chybějící MDC nevyčítá, u tenisu se na změnu ptá dál
+    for code, asked in (("hokej", False), ("tenis", True)):
+        rows = chain.build(lab[code], lab["admin"])["rows"]
+        assert any(r["change"].state != chain.NONE for r in rows) is asked, code
+        assert ("zmena" in answers.result(lab["admin"], grip, lab[code]).answers) is asked, code
 
     # produkt k tomu: jeho výsledky u všech klientů
     client.post(url, {**post, "mdc_sporty": "tenis", "mdc_produkty": "field"})

@@ -5,6 +5,8 @@ Návrhy vznikají třemi cestami – navrhne je model z textu článku (apps.evi
 přijdou s aktualizací aplikace jako návrhy z podkladů, nebo je někdo zapíše ručně. Do zpráv
 jde poznatek až po schválení: pro sport ho schvaluje metodik sportu, obecný správce nebo
 metodik se všemi sporty (apps.evidence.insights.may_decide). Číst smí každý z laboratoře.
+Poznatky jednoho sportu jsou i na jeho stránce (krok Co pomáhá v tréninku, catalog/sport_views.py)
+se stejným formulářem; ``zpet=sport`` po uložení vrátí tam.
 """
 
 from django.contrib import messages
@@ -47,6 +49,7 @@ def _filters(request, sports) -> dict:
         "status": status if status in dict(STATUS_FILTERS) else "navrh",
         "kind": kind if kind in Insight.Kind.values else "",
         "article": int(article) if article.isdigit() else None,
+        "back": source.get("zpet") == "sport",
     }
 
 
@@ -66,6 +69,10 @@ def _query(filters) -> str:
 
 
 def _back(filters, anchor="") -> str:
+    from apps.catalog.sport_state import TRAINING, sport_url
+
+    if filters["back"] and filters["sport"] is not None:
+        return sport_url(filters["sport"], TRAINING, anchor)
     query = _query(filters)
     return (reverse("insight_list") + (f"?{query}" if query else "")
             + (f"#{anchor}" if anchor else ""))
@@ -232,9 +239,26 @@ def _post(request, filters, sports):
     return redirect(_back(filters))
 
 
+def cards(user, found, sports) -> dict:
+    """Poznatky s formulářem (evidence/_poznatek.html) a z čeho se v něm vybírá."""
+    from apps.catalog import demands
+
+    deciding = {None: insights.may_decide(user, None)}
+    for sport in sports:
+        deciding[sport.pk] = insights.may_decide(user, sport)
+    return {
+        "items": [{"insight": insight, "may_decide": deciding.get(insight.sport_id, False),
+                   "problem": insights.client_problem(insight.client_text),
+                   "article_waiting": insight.article.status == Article.Status.SUGGESTED}
+                  for insight in found],
+        "decidable": [s for s in sports if deciding[s.pk]], "may_general": deciding[None],
+        "may_any": any(deciding.values()), "can_articles": _can_edit_articles(user),
+        "kinds": Insight.Kind.choices, "abilities": list(demands.abilities(user.organization)),
+        "plan_metrics": insights.plan_metrics(user.organization), "general_key": GENERAL}
+
+
 @login_required
 def insight_list(request):
-    from apps.catalog import demands
     from apps.reports import ai_models, llm
     from apps.reports.narrative import plural
 
@@ -265,18 +289,7 @@ def insight_list(request):
         rows = rows.filter(status=filters["status"])
     page = Paginator(rows.order_by("status", "sport__name", "ability__order", "-created_at"),
                      PER_PAGE).get_page(request.GET.get("strana"))
-    deciding = {None: insights.may_decide(user, None)}
-    for sport in sports:
-        deciding[sport.pk] = insights.may_decide(user, sport)
-    items = []
-    for insight in page:
-        items.append({
-            "insight": insight, "may_decide": deciding.get(insight.sport_id, False),
-            "problem": insights.client_problem(insight.client_text),
-            "article_waiting": insight.article.status == Article.Status.SUGGESTED,
-        })
-    may_any = any(deciding.values())
-    decidable = [s for s in sports if deciding[s.pk]]
+    shown = cards(user, page, sports)
     running = [r for r in InsightRun.objects.filter(organization=user.organization,
                                                     status=InsightRun.Status.RUNNING)
                if not insight_ai.stalled(r)]
@@ -286,22 +299,17 @@ def insight_list(request):
     for run in runs:
         run.summary_text = insight_ai.summary(run)
     return render(request, "evidence/insights.html", {
-        "items": items, "page": page, "filters": filters, "query": _query(filters),
-        "sports": sports, "decidable": decidable, "may_general": deciding[None],
-        "may_any": may_any, "can_articles": _can_edit_articles(user),
-        "totals": totals, "status_filters": STATUS_FILTERS, "kinds": Insight.Kind.choices,
-        "abilities": list(demands.abilities(user.organization)),
-        "plan_metrics": insights.plan_metrics(user.organization),
-        "article": article,
+        **shown, "page": page, "filters": filters, "query": _query(filters), "sports": sports,
+        "totals": totals, "status_filters": STATUS_FILTERS, "article": article,
         "articles": (Article.objects.exclude(status=Article.Status.REJECTED)
-                     .order_by("-year", "title") if may_any else []),
+                     .order_by("-year", "title") if shown["may_any"] else []),
         "llm_enabled": llm.is_enabled(), "ai_reason": insight_ai.unavailable_reason()
         if not insight_ai.available() else "",
         "model_choices": ai_models.choices() if llm.is_enabled() else [],
         "waiting": [(s, f"{n} {plural(n, 'článek', 'články', 'článků')} bez poznatků")
-                    for s, n in ((s, len(insight_ai.waiting_articles(s))) for s in decidable)],
+                    for s, n in ((s, len(insight_ai.waiting_articles(s)))
+                                 for s in shown["decidable"])],
         "running": running, "runs": runs,
-        "general_key": GENERAL,
     })
 
 

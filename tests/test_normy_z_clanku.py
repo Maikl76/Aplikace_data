@@ -165,7 +165,7 @@ def test_navrh_normy_z_textu_clanku(lab):
     article, client = lab["article"], lab["client"]
     response = client.post(reverse("article_norm", args=[article.pk]), _form(lab), follow=True)
     assert response.redirect_chain[-1][0].endswith(f"/clanky/{article.pk}/#norma-0")
-    assert any("Návrh normy" in m and "je v Normách" in m for m in _messages(response))
+    assert any("Návrh normy" in m and "je u výsledku" in m for m in _messages(response))
 
     proposal = Norm.objects.get(article=article)
     assert proposal.status == Norm.Status.PROPOSED and proposal.proposed_by == lab["admin"]

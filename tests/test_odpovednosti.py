@@ -1,6 +1,6 @@
 """
-Kdo za co odpovídá (Metodika testování → Další nastavení → Kdo za co odpovídá) a jeden další
-krok: produkty počítají čtyři otázky u výsledků (apps/catalog/answers.py), sporty jsou jen
+Kdo za co odpovídá (vidět v seznamu produktů a sportů) a jeden další krok: produkty počítají
+čtyři otázky u výsledků (apps/catalog/answers.py), sporty čtyři kroky (sport_state.py) a jsou jen
 upřesnění. U kroku je, kdo za něj odpovídá; kdo neodpovídá, vidí „Čeká na“. Za co nikdo
 neodpovídá, nastavuje jen správce. Smyšlená data.
 """
@@ -159,48 +159,38 @@ def test_sporty_jsou_jen_upresneni(lab):
     # hokej a golf nemají odpovědného – to je úkol správce; všechno ostatní je nepovinné
     assert rows["Tenis"].people == ["Eva Metodička"] and rows["Tenis"].done
     assert [g.optional for g in rows["Tenis"].gaps] == [True] * len(rows["Tenis"].gaps)
-    assert "co ve sportu rozhoduje" in rows["Tenis"].gaps[0].text
+    assert rows["Tenis"].gaps[0].text == "Určete, na čem ve sportu záleží."
     assert [g.text[:23] for g in rows["Golf"].gaps if not g.optional] == [
         "Nikdo za sport neodpoví"]
-    assert any(g.text.startswith("Bez balíčku pro sport") and g.optional
-               and g.url == reverse("sport_list") + "#zamereni-golf" for g in rows["Golf"].gaps)
+    golf = reverse("sport_detail", args=[lab["golf"].pk])
+    assert any(g.text == "Vyberte testy, které se ve sportu měří." and g.optional
+               and g.url == golf + "?krok=1" for g in rows["Golf"].gaps)
     step = responsibility.sport_step(lab["admin"])
     assert step["optional"] and not step["done"] and step["owner"] == "správce"
     # Eva vidí jen tenis (rozsah účtu)
     eva = responsibility.sport_step(lab["eva"], only_mine=True)
     assert eva["text"].startswith("Tenis:") and eva["mine"] and eva["optional"]
-    html = _client(lab["admin"]).get(reverse("sport_list")).content.decode()
-    assert "data-asist-postup" not in html and "Založit balíček" in html
+    assert "data-asist-postup" not in _client(lab["admin"]).get(reverse("sport_list")).content.decode()
 
 
-def test_stranka_kdo_za_co_odpovida(lab):
+def test_kdo_odpovida_je_v_seznamu_produktu_a_sportu(lab):
     admin = _client(lab["admin"])
-    page = admin.get(reverse("responsibilities"))
-    html = page.content.decode()
-    assert page.status_code == 200 and "Kdo za co odpovídá" in html
-    # stránka patří do Dalšího nastavení: tři záložky a cesta zpět
-    assert html.count('data-zalozka="') == 3 and "data-zpet-dalsi" in html
-    assert 'data-odpovednost="produkty"' in html and 'data-odpovednost="sporty"' in html
-    # jeden další krok, ne postup se šesti kartami
-    assert "Co je na řadě" in html and "data-krok-postupu" not in html
-    # bez odpovědného: terénní test, hokej a golf – zvýrazněné, úkol správce
-    assert "Bez odpovědného metodika – nastavujete jen vy: <strong>Terénní test, Golf, Hokej" in html
-    assert html.count("od-nikdo") >= 3 and "data-nikdo" in html
-    # jen moje: správce vidí řádky bez odpovědného
-    mine = admin.get(reverse("responsibilities") + "?moje=1")
-    assert [r.title for r in mine.context["data"]["kinds"]] == ["Terénní test"]
-    assert [r.title for r in mine.context["data"]["sports"]] == ["Golf", "Hokej"]
 
-    eva = _client(lab["eva"]).get(reverse("responsibilities"))
-    text = eva.content.decode()
-    assert eva.context["data"]["my_kinds"] == ["Force plate"]
-    assert eva.context["data"]["my_sports"] == ["Tenis"]
-    assert "produkty: <strong>Force plate</strong>" in " ".join(text.split())
-    eva_mine = _client(lab["eva"]).get(reverse("responsibilities") + "?moje=1").context["data"]
-    assert [r.key for r in eva_mine["kinds"]] == [TestFamily.FORCE_PLATE]
-    assert [r.title for r in eva_mine["sports"]] == ["Tenis"]
-    # laborant si přehled přečte, nic nemění
-    assert _client(lab["laborant"]).get(reverse("responsibilities")).status_code == 200
+    def row(html, mark):
+        return html.split(mark)[1].split("</li>")[0]
+
+    html = admin.get(reverse("products")).content.decode()
+    assert "odpovídá Eva Metodička" in row(html, 'data-produkt="force_plate"')
+    assert "nikdo neodpovídá" in row(html, 'data-produkt="field"')
+    html = admin.get(reverse("sport_list")).content.decode()
+    assert "odpovídá Eva Metodička" in row(html, 'data-zamereni="tenis"')
+    for code in ("golf", "hokej"):
+        assert "nikdo neodpovídá" in row(html, f'data-zamereni="{code}"'), code
+    # laborant si to přečte, nic nemění; dřívější stránka vede k produktům
+    laborant = _client(lab["laborant"])
+    html = laborant.get(reverse("sport_list")).content.decode()
+    assert "odpovídá Eva Metodička" in html and "Pokračovat" not in html and "Začít" not in html
+    assert laborant.get(reverse("responsibilities")).url == reverse("products")
 
 
 def test_bez_metodiku_vse_nastavuje_spravce(db):
@@ -211,10 +201,11 @@ def test_bez_metodiku_vse_nastavuje_spravce(db):
     protocol, _ = _test(org, "cmj", TestFamily.FORCE_PLATE, mdc=1.0, text="Výskok.")
     TestBattery.objects.create(organization=org, sport=sport).items.create(protocol=protocol)
     _describe()
-    data = responsibility.overview(admin)
-    assert data["nobody"] == [] and not data["has_methodologists"]
-    assert not any(g.text.startswith("Nikdo") for r in data["kinds"] + data["sports"]
-                   for g in r.gaps)
+    assert responsibility.without_owner(admin) is None
+    assert not any(g.text.startswith("Nikdo") for g in [
+        gap for r in responsibility.kind_rows(admin) + responsibility.sport_rows(admin)
+        for gap in r.gaps])
+    assert "nikdo neodpovídá" not in _client(admin).get(reverse("products")).content.decode()
     # produkt čeká na odpovědi, ale nikdo se neohlašuje jako chybějící
     step = responsibility.product_step(admin)
     assert step["owner"] == "správce" and step["text"] == "Force plate: cmj hlavní: Je to hodně, nebo málo?"
@@ -226,10 +217,9 @@ def test_bez_metodiku_vse_nastavuje_spravce(db):
 
 def test_prehled_spravce_a_asistentka(lab):
     """Za co neodpovídá žádný metodik, čeká na správce; co má metodik, se správci neukazuje."""
-    names = [r.title for r in responsibility.overview(lab["admin"])["nobody"]]
-    assert responsibility.without_owner(lab["admin"]) == names and len(names) == 3
+    assert responsibility.without_owner(lab["admin"]) == ["Terénní test", "Golf", "Hokej"]
     item = {i.key: i for i in attention.items(lab["admin"])}["odpovida"]
-    assert "Terénní test" in item.text and item.url == reverse("responsibilities")
+    assert "Terénní test" in item.text and item.url == reverse("colleagues")
     assert "Force plate" not in item.text                   # za ten odpovídá Eva
     # metodika = tři kroky: produkty, články, sporty (nepovinné)
     steps = {s["title"]: s for s in responsibility.method_steps(lab["admin"])}
@@ -257,12 +247,13 @@ def test_prehled_spravce_a_asistentka(lab):
 def test_vnejsi_vchod(lab, settings):
     with outer(settings):
         client = _outer_client(lab["admin"])
-        page = client.get(reverse("responsibilities"))
-        assert page.status_code == 200 and "data-jen-v-laboratori" not in page.content.decode()
-        # odkaz na Kolegové (jen v laboratoři) se zvenku nenabízí
-        assert reverse("colleagues") not in page.content.decode()
-        for path in ("test_list", "sport_list", "mdc_settings", "products", "method_settings"):
+        for path in ("test_list", "sport_list", "products", "method_settings"):
             assert client.get(reverse(path)).status_code == 200, path
+        # počet klientů ani odkaz na Kolegové (jen v laboratoři) se zvenku neukazuje
+        html = client.get(reverse("sport_list")).content.decode()
+        assert " klient" not in html.split('id="sporty"')[1].split("</section>")[0]
+        page = client.get(reverse("sport_detail", args=[lab["golf"].pk]))
+        assert page.status_code == 200 and reverse("colleagues") not in page.content.decode()
 
 
 def test_dalsi_krok_je_nejdriv_vlastni(lab):

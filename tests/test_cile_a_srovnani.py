@@ -25,7 +25,7 @@ from apps.catalog.models import (
 from apps.core.models import Organization, Role, User
 from apps.measurements.models import Measurement, ProtocolRun, TestSession, Trial
 from apps.reports import facts as report_facts
-from apps.reports import llm, narrative
+from apps.reports import narrative
 from apps.reports import services as report_services
 from apps.reports.models import Audience
 from apps.subjects import goals
@@ -264,75 +264,17 @@ def test_zprava_fakta_text_a_vysvetlivky(org):
     assert metric.athlete_text not in report_services.render_html(doctor)
 
 
-def test_nastaveni_popisu_navrh_modelem_a_sezona(org, monkeypatch):
-    admin, client = _user(org, Role.ADMIN, "spravce")
-    sport, protocol, metric, subject = _florbal(org)
-    bez = MetricDef.objects.create(organization=org, code="cmj_rsi", name="RSI",
-                                   family=TestFamily.FORCE_PLATE, unit="-", decimals=2)
-    ProtocolMetric.objects.create(protocol=protocol, metric=bez)
-    url = reverse("client_texts")
-
-    page = client.get(url)
-    text = page.content.decode()
-    assert "Popisy pro klienta" in text and f'name="s_{metric.pk}"' in text and f'name="p_{protocol.pk}"' in text
-    assert "Jazykový model není zapnutý" in text
-    assert page.context["key_missing"] == 1
-    assert url in client.get(reverse("method_settings")).content.decode()    # Další nastavení
-
-    text = client.post(url, {"akce": "ulozit", f"s_{metric.pk}": "Jak vysoko vyskočíte.",
-                             f"t_{metric.pk}": "Výkon nohou.", f"p_{protocol.pk}": "Vyskočíte třikrát."},
-                       follow=True).content.decode()
-    metric.refresh_from_db()
-    protocol.refresh_from_db()
-    assert metric.athlete_text == "Jak vysoko vyskočíte." and metric.coach_text == "Výkon nohou."
-    assert protocol.athlete_text == "Vyskočíte třikrát." and "3 popisy změněny" in text
-    assert client.get(url).context["key_missing"] == 0
-
-    # návrh modelem: jen chybějící, předvyplněný a neuložený, dokud se neuloží
-    asked = []
-
-    def fake_chat(messages, *, model=None, temperature=None, timeout=None):
-        asked.append(messages[-1]["content"])
-        return llm.LLMReply(text='{"ukazatele": {"cmj_rsi": {"sportovec": "Jak rychle se odrazíte.", '
-                                 '"trener": "Reaktivní síla."}}, "testy": {}}', model="test", seconds=1)
-
-    monkeypatch.setattr(llm, "blocked_reason", lambda: "")
-    monkeypatch.setattr(llm, "is_enabled", lambda: True)
-    monkeypatch.setattr(llm, "chat", fake_chat)
-    text = client.post(url, {"akce": "navrhnout"}).content.decode()
-    assert "Jak rychle se odrazíte." in text and "návrh modelu" in text and "neuložené" in text
-    assert "cmj_rsi" in asked[0] and "cmj_vyska" not in asked[0] and "FTVS-0001" not in asked[0]
-    bez.refresh_from_db()
-    assert bez.athlete_text == ""
-    client.post(url, {"akce": "ulozit", f"s_{metric.pk}": metric.athlete_text,
-                      f"t_{metric.pk}": metric.coach_text, f"p_{protocol.pk}": protocol.athlete_text,
-                      f"s_{bez.pk}": "Jak rychle se odrazíte.", f"t_{bez.pk}": "Reaktivní síla."})
-    bez.refresh_from_db()
-    assert bez.athlete_text == "Jak rychle se odrazíte."
-    text = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "už popis mají" in text
-
-    def broken(messages, **kwargs):
-        raise llm.LLMError("model neběží")
-
-    bez.athlete_text = ""
-    bez.save()
-    monkeypatch.setattr(llm, "chat", broken)
-    text = client.post(url, {"akce": "navrhnout"}, follow=True).content.decode()
-    assert "Model popisy nenavrhl: model neběží" in text
-
-    # laborant popisy jen čte
-    _, lab = _user(org, Role.LAB, "laborant")
-    assert lab.post(url, {"akce": "ulozit"}).status_code == 403
-
-    # měsíc začátku sezóny u sportu
-    text = client.post(reverse("sport_season", args=[sport.pk]), {"mesic": "11"}, follow=True).content.decode()
+def test_mesic_zacatku_sezony_u_sportu(org):
+    _, client = _user(org, Role.ADMIN, "spravce")
+    sport, *_ = _florbal(org)
+    url = reverse("sport_season", args=[sport.pk])
+    text = client.post(url, {"mesic": "11"}, follow=True).content.decode()
     sport.refresh_from_db()
     assert sport.season_start_month == 11 and "sezóna začíná v listopadu" in text
-    client.post(reverse("sport_season", args=[sport.pk]), {"mesic": "13"})
+    client.post(url, {"mesic": "13"})
     sport.refresh_from_db()
     assert sport.season_start_month == 11
-    client.post(reverse("sport_season", args=[sport.pk]), {"mesic": ""})
+    client.post(url, {"mesic": ""})
     sport.refresh_from_db()
     assert sport.season_start_month is None
-    assert 'value="11"' in client.get(reverse("sport_list")).content.decode()
+    assert 'value="11"' in client.get(reverse("sport_detail", args=[sport.pk])).content.decode()

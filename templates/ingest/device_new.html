@@ -3,7 +3,7 @@
 {% block title %}Nový přístroj – FTVS{% endblock %}
 {% block head %}<script src="{% static_v 'js/import.js' %}"></script>{% endblock %}
 {% block content %}
-{% if pristup.measure %}{% include "ingest/_tabs.html" with tab="dalsi" %}{% endif %}
+{% if v_metodice %}{% include "catalog/_tabs.html" with tab="dalsi" %}{% else %}{% include "ingest/_tabs.html" with tab="dalsi" %}{% endif %}
 <a href="{{ back }}" class="text-sm link">← Zpět</a>
 <h1 class="text-2xl font-semibold mt-1">Nový přístroj</h1>
 <p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Nahrajte jeden běžný soubor, který přístroj ukládá. Pak odpovíte na tři otázky a aplikace příště pozná všechny takové soubory sama.</p>

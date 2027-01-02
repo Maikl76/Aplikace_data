@@ -9,7 +9,7 @@ Ke každé řadě klíčového ukazatele (hodnota dne, celek / obě strany) se
 dopočítá (`apps/analytics/compare.py`):
 
 - **od začátku sezóny** – změna proti prvnímu měření v této sezóně. Sezóna
-  začíná měsícem nastaveným u sportu (Metodika testování → Další nastavení → Sporty a balíčky →
+  začíná měsícem nastaveným u sportu (Metodika testování → Sporty → sport → Další možnosti →
   *Sezóna začíná*); bez nastavení lednem. U jiného zaměření (rekreanti, skupiny
   bez sportu) sezóna není a tohle srovnání se neukazuje. Je-li poslední měření v sezóně
   jediné, píše se „první měření v sezóně“;
@@ -50,26 +50,20 @@ pole `posouzeni`). Vydaná zpráva drží stav k datu měření.
 
 ## Popisy pro klienta
 
-Ukazatele mají odborný název a jednotku, ale ne větu pro laika. V Metodice
-testování → *Popisy pro klienta* se ke každému ukazateli doplní věta pro
-klienta a věta pro trenéra a u testu, jak probíhá. Tlačítko *Navrhnout
-chybějící modelem* nechá jazykový model navrhnout texty tam, kde chybí;
-model dostane jen katalog (názvy, jednotky, směr, popis testu), žádná data
-klientů. Návrh je předvyplněný a uloží se až tlačítkem *Uložit*.
-
-**Řádky se nezakládají ručně** – vznikají samy z katalogu. Ukazatel přidaný
-k testu v *Testy* je na stránce hned: v první tabulce, když je test
-v balíčku některého sportu, jinak v *Ostatních ukazatelích katalogu*. Test
-se v části *Jak testy probíhají* objeví, až je v balíčku.
+Ukazatele mají odborný název a jednotku, ale ne větu pro laika. Doplní se
+u výsledku v první otázce **Co to číslo znamená?** (`docs/metodika.md`): věta pro
+klienta a v rozbalení věta pro trenéra a jak probíhá test. Tlačítko *Navrhnout
+pomocí AI* nechá jazykový model texty navrhnout; dostane jen katalog (názvy,
+jednotky, směr, popis testu), žádná data klientů. Návrh je předvyplněný
+a uloží se, až ho metodik použije.
 
 **Kdo popis doplní:** každý metodik, kterého se týká – s nastavením testů
 u ukazatelů a testů svých produktů, s nastavením sportů u testů
-v balíčcích svých sportů; správce vše. Ostatní řádky jsou „jen čtení“.
+v balíčcích svých sportů; správce vše. Ostatní jen čtou.
 Text je jeden pro všechny sporty, takže změna se projeví všude, kde se
 ukazatel měří. Uloží se jen pole, která uživatel změnil – popis, který
 mezitím uložil kolega, starší stránka nepřepíše (při změně téhož pole se
-nic nepřepíše a uživatel dostane svou verzi zpátky ve zprávě). V auditu je,
-které ukazatele a testy kdo změnil.
+nic neuloží a aplikace napíše, jak text zní teď).
 
 Texty se ukazují v portálu u klíčových ukazatelů (klient svou větu,
 trenér svou), v seznamu měření (*Jak testy probíhají*) a ve vysvětlivkách

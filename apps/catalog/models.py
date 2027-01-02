@@ -256,7 +256,7 @@ class MetricDef(CatalogModel):
                                    help_text="Text do legendy zprávy.")
     # Co ukazatel znamená pro laika – do portálu a do vysvětlivek zprávy.
     # Jedna věta pro klienta, jedna pro trenéra; model je může navrhnout,
-    # laboratoř schválí (Nastavení → Popisy pro klienta).
+    # laboratoř schválí (otázka Co to číslo znamená? u výsledku).
     athlete_text = models.TextField("co to znamená – pro klienta", blank=True)
     coach_text = models.TextField("co to znamená – pro trenéra", blank=True)
 

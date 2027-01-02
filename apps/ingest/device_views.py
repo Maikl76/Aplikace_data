@@ -389,7 +389,7 @@ def device_list(request):
     measure = access.can(request.user, "measure")
     waiting = [] if measure else explain.waiting(request.user, only_explain=True)
     return render(request, "ingest/devices.html", {
-        "devices": device_cards(request.user), "waiting": waiting, "measure": measure})
+        "devices": device_cards(request.user), "waiting": waiting})
 
 
 @login_required

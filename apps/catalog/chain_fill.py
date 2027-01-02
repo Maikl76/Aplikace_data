@@ -330,18 +330,18 @@ def _do(task: dict, fill) -> tuple[int | None, str, str]:
 # --- stav pro stránku ----------------------------------------------------------------------------
 
 def _queue_url(task: dict, sport) -> str:
-    """Kde návrh čeká na schválení – s cestou zpět na Hodnocení sportu."""
-    from urllib.parse import urlencode
-
+    """Kde návrh čeká na schválení."""
     from django.urls import reverse
+
+    from .sport_state import TRAINING, sport_url
 
     if task["druh"] in ("nor", "mdc") and task.get("metric"):
         name = "norm_metric" if task["druh"] == "nor" else "mdc_metric"
-        return chain.link(name, task["metric"], sport=sport)
+        return reverse(name, args=[task["metric"]]) + f"?pro={sport.pk}#navrhy"
     if task["druh"] == "pravidla":
-        return chain.link("rules_settings", sport=sport)
+        return reverse("rules_settings") + "#navrhy-ai"
     if task["druh"] == "poznatky":
-        return reverse("insight_list") + "?" + urlencode({"sport": sport.pk, "zpet": "hodnoceni"})
+        return sport_url(sport, TRAINING)
     return ""
 
 

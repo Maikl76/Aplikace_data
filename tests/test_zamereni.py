@@ -55,13 +55,40 @@ def test_druh_zamereni_a_vyber_baterie(lab):  # noqa: F811
     assert TestBattery.for_subject(client) == seniors
 
 
+def test_stranka_dvou_sekci_vraci_tam_odkud_se_prislo(lab):  # noqa: F811
+    """Přístroje a Jak zpráva vypadá: lišta, menu i zpět jsou ze sekce, ze které se přišlo."""
+    admin = _client(lab["admin"])
+
+    def where(name) -> tuple[str, str]:
+        page = admin.get(reverse(name)).content.decode()
+        assert page.count('class="nav-link active"') == 1, name
+        menu = page.split('class="nav-link active">')[1].split("</a>")[0]
+        back = page.split("← Další nastavení</a>")[0].rsplit('href="', 1)[1].split('"')[0]
+        return menu.split("<span>")[1].split("</span>")[0], back
+
+    method, shared = reverse("method_settings"), ("device_list", "report_templates")
+    homes = {"device_list": ("Import", "import_more"), "report_templates": ("Zprávy", "report_more")}
+    for name in shared:                       # bez cesty z Metodiky patří ke své sekci
+        assert where(name) == (homes[name][0], reverse(homes[name][1]))
+    admin.get(method)
+    for name in shared:
+        assert where(name) == ("Metodika testování", method), name
+    # z Metodiky i dál: nový přístroj a podoba jedné zprávy mají její lištu
+    for url in (reverse("device_new"),
+                reverse("report_template_edit", args=["testovani", "sportovec", "vse"])):
+        page = admin.get(url)
+        assert page.status_code == 200 and 'aria-label="Metodika testování"' in page.content.decode()
+    admin.get(reverse("report_more"))
+    assert where("report_templates") == ("Zprávy", reverse("report_more"))
+
+
 def test_stranka_zamereni_a_baterii(lab):  # noqa: F811
     admin = _client(lab["admin"])
     admin.post(reverse("sport_list"), {"name": "Kondice a zdraví", "druh": "jine"})
     focus = Sport.objects.get(code="kondice-a-zdravi")
     assert focus.kind == Sport.Kind.OTHER and focus.batteries.count() == 1    # prázdná baterie
     page = admin.get(reverse("sport_list")).content.decode()
-    assert "Sporty a balíčky</h1>" in page
+    assert "Sporty</h1>" in page
     assert 'id="sporty"' in page and 'id="jina-zamereni"' in page
     jine = page.split('id="jina-zamereni"')[1]
     assert "Kondice a zdraví" in jine and "Florbal" not in jine
@@ -86,23 +113,20 @@ def test_stranka_zamereni_a_baterii(lab):  # noqa: F811
 def test_metodika_testovani_menu_a_lista(lab):  # noqa: F811
     admin = _client(lab["admin"])
     for url, tab in ((reverse("products"), "produkty"), (reverse("article_list"), "clanky"),
-                     (reverse("method_settings"), "dalsi"), (reverse("sport_list"), "dalsi"),
-                     (reverse("mdc_settings"), "dalsi"), (reverse("norms_settings"), "dalsi"),
-                     (reverse("client_texts"), "dalsi")):
+                     (reverse("method_settings"), "dalsi"), (reverse("sport_list"), "sporty"),
+                     (reverse("sport_detail", args=[lab["florbal"].pk]), "sporty"),
+                     (reverse("insight_list"), "clanky"), (reverse("test_list"), "dalsi"),
+                     (reverse("reference_settings"), "dalsi"), (reverse("rules_settings"), "dalsi")):
         page = admin.get(url).content.decode()
         active = page.split('class="nav-link active">')[1].split("</a>")[0]
         assert ("Články" if tab == "clanky" else "Metodika testování") in active, url
-        # tři místa: Produkty, Články, Další nastavení; stránky pod ním mají cestu zpět
+        # čtyři místa: Produkty, Sporty, Články, Další nastavení; co je pod ním, má cestu zpět
         assert 'aria-label="Metodika testování"' in page
-        assert page.count('data-zalozka="') == 3
+        assert page.count('data-zalozka="') == 4
         assert f'aria-current="page" data-zalozka="{tab}"' in page
         assert page.count('aria-current="page"') == 1
-        own = url in (reverse("products"), reverse("article_list"), reverse("method_settings"))
-        assert ("data-zpet-dalsi" in page) is not own, url
-    # jak zpráva vypadá, patří ke Zprávám, i když na to vede i Metodika
-    page = admin.get(reverse("report_templates")).content.decode()
-    assert "Zprávy" in page.split('class="nav-link active">')[1].split("</a>")[0]
-    assert page.count('class="nav-link active"') == 1 and 'aria-label="Zprávy"' in page
+        under = tab == "dalsi" and url != reverse("method_settings")
+        assert ("data-zpet-dalsi" in page) is under, url
     # Nastavení je zvlášť: kolegové, pracoviště, zálohy
     for name in ("colleagues", "workplace_org", "settings_more", "operations", "remarks"):
         page = admin.get(reverse(name)).content.decode()
@@ -210,11 +234,10 @@ def test_jine_zamereni_nema_sezonu(lab):  # noqa: F811
 def test_zacatek_sezony_jen_u_sportu(lab):  # noqa: F811
     focus, _ = _kondice(lab["org"])
     admin = _client(lab["admin"])
-    page = admin.get(reverse("sport_list")).content.decode()
-    card = page.split('data-zamereni="kondice"')[1].split("</section>")[0]
-    assert "data-bez-sezony" in card and 'name="mesic"' not in card
-    card = page.split('data-zamereni="florbal"')[1].split("</section>")[0]
-    assert 'name="mesic"' in card and "data-bez-sezony" not in card
+    page = admin.get(reverse("sport_detail", args=[focus.pk])).content.decode()
+    assert "data-bez-sezony" in page and 'name="mesic"' not in page
+    page = admin.get(reverse("sport_detail", args=[lab["florbal"].pk])).content.decode()
+    assert 'name="mesic"' in page and "data-bez-sezony" not in page
 
     # přepnutí na jiné zaměření měsíc nesmaže – vrátí se, když z něj bude zase sport
     florbal = lab["florbal"]

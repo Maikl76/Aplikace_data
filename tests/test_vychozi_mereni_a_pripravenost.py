@@ -394,7 +394,8 @@ def test_mdc_z_dat_ulozi_s_zdrojem(lab):
     assert metric.mdc == 3.0                                     # obecná hodnota zůstala
     assert ThresholdIndex().mdc_value(metric, subjects[0]) == 2.86
     assert AuditLog.objects.filter(detail__nastaveni="mdc_z_dat").exists()
-    assert "spočítat z dat" in client.get(reverse("mdc_settings")).content.decode()
+    question = reverse("result_setup", args=[metric.pk]) + "?otazka=zmena"
+    assert "Podrobný výpočet z našich měření" in client.get(question).content.decode()
 
     # odhad ze všech klientů je obecná hodnota; dosavadní zůstane v historii
     client.post(url, {**params, "skupina": "", "kombinace": "", "uroven": "95"})

@@ -2,11 +2,11 @@
 {% load ui %}
 {% block title %}Normy – {{ metric.name }} – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="normy" %}
+{% if sport %}{% include "catalog/_tabs.html" with tab="sporty" %}{% else %}{% include "catalog/_tabs.html" with tab="produkty" %}{% endif %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div>
-    <a href="{% url 'norms_settings' %}{% if sport %}?pro={{ sport.pk }}{% endif %}#ukazatel-{{ metric.pk }}" class="text-sm link">← Normy</a>
-    <h1 class="text-2xl font-semibold mt-1">{{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
+    <a href="{% url 'result_setup' metric.pk %}?otazka=srovnani{% if sport %}&amp;pro={{ sport.pk }}{% endif %}" class="text-sm link">← {{ metric.name }}</a>
+    <h1 class="text-2xl font-semibold mt-1">Srovnávací hodnoty (normy): {{ metric.name }}{% if metric.unit %} <span class="text-muted font-normal text-lg">[{{ metric.unit }}]</span>{% endif %}</h1>
     <p class="text-sm text-muted mt-1 max-w-3xl">Normy se liší podle sportu, věku, pohlaví, úrovně, strany, režimu, rychlosti i testu.
       Pro klienta platí <strong>nejkonkrétnější platná norma, která na něj sedí</strong> – pro z-skóre ta s průměrem ± SD, pro postavení ta s percentily.
       Pro jednu skupinu platí vždy jen jedna norma – ostatní jsou návrhy.</p>

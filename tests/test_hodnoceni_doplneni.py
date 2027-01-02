@@ -115,7 +115,7 @@ def test_doplneni_jeden_po_druhem(lab, model, no_pubmed):  # noqa: F811
     proposal = ChangeThreshold.objects.get(metric=grip, status=ChangeThreshold.Status.PROPOSED)
     assert proposal.value == round(1.96 * math.sqrt(2) * 1.2, 2) and proposal.sport == tenis
     assert "data-posledni-doplneni" in html and "1 návrh MDC čeká na schválení." in html
-    assert (f'href="/nastaveni/mdc/{grip.pk}/?pro={tenis.pk}&amp;zpet=hodnoceni">1 návrh MDC'
+    assert (f'href="/nastaveni/mdc/{grip.pk}/?pro={tenis.pk}#navrhy">1 návrh MDC'
             in html)
     # buňka změny u stisku teď čeká na schválení; co skončilo bez návrhu, se znovu nezkouší,
     # dokud se v knihovně nic nezmění

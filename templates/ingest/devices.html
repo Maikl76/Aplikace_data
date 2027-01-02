@@ -2,7 +2,7 @@
 {% load ui %}
 {% block title %}Přístroje – FTVS{% endblock %}
 {% block content %}
-{% if measure %}{% include "ingest/_tabs.html" with tab="dalsi" %}<a href="{% url 'import_more' %}" class="text-sm link">← Další nastavení</a>{% else %}<a href="{% url 'test_list' %}" class="text-sm link">← Testy</a>{% endif %}
+{% if v_metodice %}{% include "catalog/_tabs.html" with tab="dalsi" zpet=1 %}{% else %}{% include "ingest/_tabs.html" with tab="dalsi" %}<a href="{% url 'import_more' %}" class="text-sm link">← Další nastavení</a>{% endif %}
 <h1 class="text-2xl font-semibold mt-1">Přístroje</h1>
 <p class="text-sm text-muted mt-1 mb-4 max-w-2xl">Soubory z těchto přístrojů aplikace pozná sama.</p>
 {% if waiting %}

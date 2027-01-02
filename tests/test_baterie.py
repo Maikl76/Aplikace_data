@@ -200,7 +200,8 @@ def test_baterie_se_prenese_s_katalogem(lab):
 
 def test_sport_bez_baterie_si_ji_muze_zalozit(lab):
     *_, hokej, client = lab
-    assert "Založit balíček pro celý sport" in client.get("/sporty/").content.decode()
-    client.post(f"/sporty/{hokej.pk}/baterie/", {"category": ""})
+    url = f"/sporty/{hokej.pk}/?krok=1"
+    assert "Založit balíček pro celý sport" in client.get(url).content.decode()
+    assert client.post(f"/sporty/{hokej.pk}/baterie/", {"category": ""}).url == url
     assert TestBattery.objects.filter(sport=hokej, category="").count() == 1
-    assert "Založit balíček pro celý sport" not in client.get("/sporty/").content.decode()
+    assert "Založit balíček pro celý sport" not in client.get(url).content.decode()

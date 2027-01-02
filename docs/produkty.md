@@ -180,8 +180,8 @@ Podrobně v [zprávách](zpravy.md#jak-zpráva-vypadá).
 ## Co je u produktu na řadě
 
 Co chybí, počítá `apps/catalog/answers.py` (`ProductState`): popis pro klienta → testy → hlavní
-výsledek u každého testu → nezodpovězené otázky u výsledků. Stejnou větu ukazuje *Kdo za co
-odpovídá* i Asistentka (`docs/odpovednosti.md`). Produkt je *připravený*, když má
+výsledek u každého testu → nezodpovězené otázky u výsledků. Stejnou větu ukazuje i Asistentka
+(`docs/odpovednosti.md`). Když u některého výsledku čeká návrh, řádek má štítek *čeká návrh*. Produkt je *připravený*, když má
 popis, testy a u všech hlavních výsledků všechny odpovědi; zpráva se ale vydá i z nehotového.
 
 ## Přenos nastavení

@@ -98,7 +98,7 @@ role. Výzkumník nic nemění, nabízí se mu proto jen to, co může číst na
 | knihovna článků (úpravy) | ano | ne | ano | ne |
 
 **Nároky sportu a poznatky z článků:** nároky sportu (Metodika testování →
-Další nastavení → Nároky sportu) mění a schvaluje metodik toho sportu (sport v rozsahu účtu
+Sporty → sport, krok *Na čem záleží*) mění a schvaluje metodik toho sportu (sport v rozsahu účtu
 a nastavení sportů) nebo správce. Poznatek z článku pro sport schvaluje
 stejný metodik – i bez oprávnění k úpravám knihovny článků; obecný poznatek
 (pro všechny sporty) metodik produktu nebo správce. Zařadit navržený
@@ -114,7 +114,7 @@ Viz *docs/clanky.md*.
 **Čtyři otázky u výsledku** (Metodika testování → Produkty, *docs/metodika.md*) – popis pro
 klienta, normy, MDC a upozornění – nastavuje **metodik odpovědný za produkt sám, bez dalšího
 schválení**: obecné hodnoty i hodnoty pro sport, který má v rozsahu účtu. Hodnotu, normu a pravidlo
-jen pro svůj sport smí zapsat i metodik toho sportu (nastavení sportů). Ostatní s nastavením testů,
+jen pro svůj sport (volba *Pro koho*) smí zapsat i metodik toho sportu (nastavení sportů). Ostatní s nastavením testů,
 sportů nebo s úpravami knihovny hodnotu navrhnou a odpovědný metodik ji použije.
 
 Přístroje (*Metodika testování → Další nastavení → Přístroje*, adresy
@@ -222,13 +222,12 @@ správce nezapne; měření nezadává.
 Odpovídá jen s oprávněním: za produkt metodik s produktem v rozsahu
 a zapnutým *nastavením testů*, za sport metodik se sportem v rozsahu
 a zapnutým *nastavením sportů* – bez nastavení jen čte. Za co nikdo
-neodpovídá, nastavuje jen správce. Souhrnný seznam s tím, co u kterého
-produktu a sportu chybí, je v *Metodika testování → Další nastavení → Kdo za co odpovídá*
-(`docs/odpovednosti.md`).
+neodpovídá, nastavuje jen správce. Kdo odpovídá a jak daleko co je, je
+u každého řádku v seznamu produktů a sportů (`docs/odpovednosti.md`).
 
 Co to znamená uvnitř stránek nastavení:
 
-- **Sporty a balíčky**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
+- **Sporty**: vidí a upravuje jen přidělené sporty a zaměření; u sportu
   je napsáno, který metodik za něj odpovídá (správce tak vidí sporty bez
   metodika). Nový sport zakládá jen účet se všemi sporty (jinak by ho
   sám neviděl) – totéž u „nový sport“ při zakládání klienta.
@@ -237,14 +236,14 @@ Co to znamená uvnitř stránek nastavení:
   v některém produktu, za který účet odpovídá (a jeho ukazatele, přístroj
   a co se z něj načítá); ostatní jsou ke čtení („jen čtení“). U testu je
   napsáno, ve kterých produktech je a který metodik za ně odpovídá.
-- **Popisy pro klienta**: popis doplní každý metodik, kterého se týká –
+- **Popisy pro klienta** (otázka *Co to číslo znamená?* u výsledku): popis doplní každý metodik, kterého se týká –
   s nastavením testů u ukazatelů a testů svých produktů, s nastavením
   sportů u testů v balíčcích svých sportů (popis čtou jeho klienti
-  a trenéři); ostatní řádky jsou „jen čtení“, laborant a výzkumník jen čtou.
+  a trenéři); ostatní ho jen čtou.
   Popis je jeden pro všechny sporty. Uloží se jen to, co uživatel na stránce
   změnil: stránka otevřená déle nepřepíše popis, který mezitím uložil
-  kolega (když změnili totéž pole oba, uživatel dostane svou verzi zpátky ve
-  zprávě). Návrh modelem doplní jen řádky, které účet smí upravit.
+  kolega (když změnili totéž pole oba, uživateli jeho text zůstane v poli
+  a aplikace napíše, jak zní teď).
 - **MDC, SWC a normy**: mění je metodik odpovědný za produkt, ve kterém se ukazatel měří (obecné
   i pro sport v rozsahu účtu), hodnotu pro sport i metodik toho sportu;
   ostatní s nastavením testů nebo sportů přidají návrh. Metodik sportu bez nastavení testů pracuje

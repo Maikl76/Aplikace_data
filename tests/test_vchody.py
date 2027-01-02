@@ -324,10 +324,7 @@ def test_uvnitr_se_nic_nemeni(lab, client):
 
 
 SETTINGS_PAGES = ["/sporty/", "/sporty/testy/", "/sporty/produkty/", "/nastaveni/metodika/",
-                  "/nastaveni/dotazniky/", "/nastaveni/mdc/", "/nastaveni/normy/",
-                  "/nastaveni/pravidla/", "/nastaveni/naroky/", "/nastaveni/hodnoceni/",
-                  "/nastaveni/popisy/", "/nastaveni/odpovednosti/",
-                  "/nastaveni/sablony-zprav/", "/nastaveni/import/", "/clanky/",
+                  "/nastaveni/dotazniky/", "/nastaveni/pravidla/", "/nastaveni/sablony-zprav/", "/nastaveni/import/", "/clanky/",
                   "/clanky/poznatky/", "/clanky/novy/", "/genetika/geny/", "/genetika/revize/",
                   "/genetika/dalsi/", "/genetika/dalsi/testy/", "/genetika/dalsi/zakazane-vety/",
                   "/genetika/laborator/", "/genetika/karta/nova/",
@@ -344,7 +341,11 @@ def test_stranky_nastaveni_zvenku_funguji_bez_dat_sportovcu(lab, settings):
     pages = SETTINGS_PAGES + [f"/nastaveni/mdc/{metric.pk}/", f"/nastaveni/normy/ukazatel/{metric.pk}/",
                               f"/sporty/testy/{protocol.pk}/",
                               f"/nastaveni/dotazniky/{questionnaire.pk}/",
-                              "/nastaveni/sablony-zprav/testovani/sportovec/vse/"]
+                              "/nastaveni/sablony-zprav/testovani/sportovec/vse/",
+                              f"/nastaveni/hodnoceni/?pro={lab['sport'].pk}",
+                              *[f"/sporty/{lab['sport'].pk}/?krok={n}" for n in "1234"],
+                              *[f"/sporty/vysledky/{metric.pk}/?otazka={q}&pro={lab['sport'].pk}"
+                                for q in ("popis", "srovnani", "zmena", "upozorneni")]]
     if rule is not None:
         pages.append(f"/nastaveni/pravidla/{rule.pk}/")
     with outer(settings):
@@ -376,8 +377,8 @@ def test_vnejsi_vchod_ma_vlastni_menu_a_pruh(lab, settings):
         assert "/kolegove/" not in html and "/nastaveni/dalsi/" not in html
         assert "Hledat klienta" not in html and "asistentka.js" not in html
         assert 'id="vnejsi-pravidla"' in html and "vnejsi-vchod.js" in html
-        tabs = client.get("/nastaveni/normy/").content.decode()
-        assert "Interní reference" not in tabs.split("ml-lista", 1)[1].split("</nav>", 1)[0]
+        # srovnání s našimi klienty se počítá z měření – zvenku není ani v Dalším nastavení
+        assert 'data-dalsi="reference"' not in client.get("/nastaveni/metodika/").content.decode()
 
 
 def test_zmena_nastaveni_zvenku_se_ulozi_a_zapise_do_auditu(lab, settings):

@@ -618,10 +618,12 @@ def test_hodnota_pro_sport_zustava_metodikovi_sportu(lab):
     norm = norms.propose(metric, user=lab["ota"], organization=lab["org"], sport=lab["tenis"],
                          mean=33.0, sd=4.0, source_citation="Tenisová studie, 2020, vzorek 80")
     norms.activate(norm, user=lab["ota"], reason="tenis")
-    page = _client(lab["ota"]).get(_url(metric))
-    assert "Vlastní hodnoty už má: Tenis" in page.content.decode()
-    choice = next(c for c in _client(lab["eva"]).get(_url(metric, "srovnani"))
-                  .context["compare"].literature)
+    # hodnota tenisu je vidět po volbě Pro koho: Tenis, mezi společnými není
+    eva = _client(lab["eva"])
+    page = eva.get(_url(metric, "srovnani"))
+    assert page.context["compare"].literature == []
+    assert [s.name for s, _ in page.context["pro_koho"]["sporty"]] == ["Tenis"]
+    choice, = eva.get(_url(metric, "srovnani", pro=lab["tenis"].pk)).context["compare"].literature
     assert choice.title == "Tenis: 33 ± 4 cm" and choice.checked and not choice.locked
 
 

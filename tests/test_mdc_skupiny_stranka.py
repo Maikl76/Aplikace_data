@@ -164,7 +164,6 @@ def test_obecnou_hodnotu_navrhne_kdo_neodpovida_za_druh_testu(lab):  # noqa: F81
     laborant = User.objects.create(username="lab", organization=org, role=Role.LAB)
     assert _client(laborant).get(_url(metric)).status_code == 200      # číst může
     assert _client(laborant).post(_url(metric), _form(lab)).status_code == 403
-    assert _client(laborant).post(reverse("mdc_settings"), {}).status_code == 403
 
 
 def test_spatne_vyplneny_formular(lab):  # noqa: F811
@@ -199,15 +198,19 @@ def test_swc_z_normy(lab):  # noqa: F811
     assert ChangeThreshold.objects.get(norm=other).status == Status.REJECTED
 
 
-def test_prehled_ukazuje_skupiny_a_navrhy(lab):  # noqa: F811
-    metric = lab["metric"]
+def test_hodnoty_a_navrhy_sportu_jsou_videt_u_vysledku_i_u_sportu(lab):  # noqa: F811
+    from apps.catalog import answers
+
+    metric, client = lab["metric"], _client(lab["admin"])
     thresholds.activate(thresholds.propose(metric, "mdc", value=2.0, sport=lab["florbal"],
                                            source_kind="literatura", citation="x"))
     thresholds.propose(metric, "mdc", value=1.5, sport=lab["hokej"], source_kind="literatura",
                        citation="y")
-    page = _client(lab["admin"]).get(reverse("mdc_settings")).content.decode()
-    cell = page.split(f'href="{_url(metric)}" data-skupiny>')[1].split("</td>")[0]
-    assert "skupiny: 1" in cell and "návrhy: 1" in cell
+    page = client.get(answers.result_url(metric, answers.CHANGE)).content.decode()
+    assert f"Vlastní hodnotu už mají: {lab['florbal'].name} (2 cm)" in page
+    rows = {code: client.get(reverse("sport_detail", args=[lab[code].pk]) + "?krok=3")
+            .content.decode() for code in ("florbal", "hokej")}
+    assert "chyba měření 2,0 cm" in rows["florbal"] and "čeká návrh" in rows["hokej"]
 
 
 # --- návrhy z literatury ------------------------------------------------------------------

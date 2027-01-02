@@ -41,7 +41,7 @@ Kde se výchozí měření projeví:
 
 ## MDC z vlastních dat
 
-Nastavení → *MDC u ukazatelů* → u ukazatele *spočítat z dat*
+U výsledku otázka *Je změna skutečná?* → *Podrobný výpočet z našich měření*
 (`apps/analytics/reliability.py`). Vyberete skupinu (tým, sport, nebo
 všichni v rozsahu účtu), období a největší odstup měření ve dnech.
 
@@ -112,7 +112,7 @@ také.
 
 ### Pravidla
 
-Pravidla mají dva nové druhy podmínky (stavitel v Nastavení → *Pravidla*
+Pravidla mají dva nové druhy podmínky (stavitel v Dalším nastavení → *Složitější upozornění*
 je nabízí):
 
     {"answer": "ranni.spanek_h", "op": "<", "value": 6}   # odpověď v dotazníku dne

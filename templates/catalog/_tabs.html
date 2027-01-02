@@ -1,12 +1,10 @@
-{# Metodika testování: tři místa – Produkty, Články, Další nastavení (docs/metodika.md). Všechny ostatní stránky metodiky patří pod Další nastavení. #}
-<nav class="ml-lista ml-tri" aria-label="Metodika testování">
+{# Metodika testování: čtyři místa – Produkty, Sporty, Články, Další nastavení (docs/metodika.md). zpet=1 = stránka pod Dalším nastavením. #}
+<nav class="ml-lista ml-tri ml-ctyri" aria-label="Metodika testování">
   <div class="ml-mrizka">
-    {% if tab == "produkty" or tab == "clanky" %}{% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
+    {% include "catalog/_tab.html" with kod="sporty" adresa="sport_list" nazev="Sporty" ikona="activity" skupina="hodnotime" %}
     {% include "catalog/_tab.html" with kod="clanky" adresa="article_list" nazev="Články" ikona="book" skupina="vysvetlujeme" %}
     {% include "catalog/_tab.html" with kod="dalsi" adresa="method_settings" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" %}
-    {% else %}{% include "catalog/_tab.html" with kod="produkty" adresa="products" nazev="Produkty" ikona="package" skupina="merime" %}
-    {% include "catalog/_tab.html" with kod="clanky" adresa="article_list" nazev="Články" ikona="book" skupina="vysvetlujeme" %}
-    {% include "catalog/_tab.html" with kod="dalsi" adresa="method_settings" nazev="Další nastavení" ikona="settings" skupina="odpovednosti" tab="dalsi" %}{% endif %}
   </div>
 </nav>
-{% if request.GET.zpet == "hodnoceni" %}{% include "catalog/_zpet_hodnoceni.html" %}{% elif tab != "produkty" and tab != "clanky" and tab != "dalsi" %}<p class="mb-2"><a href="{% url 'method_settings' %}" class="text-sm link" data-zpet-dalsi>← Další nastavení</a></p>{% endif %}
+{% if zpet %}<p class="mb-2"><a href="{% url 'method_settings' %}" class="text-sm link" data-zpet-dalsi>← Další nastavení</a></p>{% endif %}

@@ -1,0 +1,24 @@
+{% load ui %}
+{# Sport, krok 4: návrhy z článků ke schválení a po schopnostech, co v tréninku pomáhá. #}
+<h2 class="card-title">Co pomáhá v tréninku</h2>
+<p class="text-sm text-2 mt-1 mb-2">Když má klient v něčem rezervu, zpráva mu řekne, co s ní. Jen to, co je v článku a co tu schválíte.</p>
+{% if navrhy %}
+<section class="mt-4 mb-5" id="navrhy"><h3 class="font-medium">Čeká na schválení ({{ navrhy|length }})</h3>
+  {% for r in navrhy %}{% include "catalog/_sport_insight.html" with p=r.insight otevrit=forloop.first %}{% endfor %}</section>
+{% endif %}
+{% if navrhy and schopnosti %}<h3 class="font-medium">Podle schopností</h3>{% endif %}
+{% for s in schopnosti %}
+<details class="postup rozbal" data-schopnost="{{ s.ability.code }}">
+  <summary class="postup-radek"><span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+    <strong>{{ s.ability.name }}</strong>
+    {% if s.missing %}<span class="badge badge-warn">doplnit</span>{% endif %}
+    <span class="rozbal-popis">{% if s.rady %}{{ s.rady|length }} {{ s.rady|length|tvar:"rada,rady,rad" }} do tréninku{% if s.s_planem %}, {{ s.s_planem }} s plánem{% endif %}{% else %}zatím chybí, co pomáhá{% endif %}</span></summary>
+  <div class="rozbal-obsah">
+    {% for r in s.rady %}{% include "catalog/_sport_insight.html" with p=r.insight %}{% endfor %}
+    {% if s.proc %}<p class="text-sm font-medium mt-3">Proč na tom záleží</p>{% for r in s.proc %}{% include "catalog/_sport_insight.html" with p=r.insight %}{% endfor %}{% endif %}
+    {% if not s.rady and not s.proc %}<p class="text-sm text-muted">Z článků zatím nic.</p>{% endif %}
+  </div>
+</details>
+{% empty %}{% if not navrhy %}<p class="text-sm text-2 mt-2">Nejdřív určete, na čem ve sportu záleží. Ke každé schopnosti se pak doplní, co v tréninku pomáhá.</p>{% endif %}{% endfor %}
+{% if ostatni %}<section class="mt-4"><h3 class="font-medium">Další schválené poznatky</h3>{% for r in ostatni %}{% include "catalog/_sport_insight.html" with p=r.insight %}{% endfor %}</section>{% endif %}
+{% if muze %}<p class="text-sm mt-4 flex flex-wrap gap-3">{% if hodnoceni %}<a class="link" href="{% url 'sport_chain' %}?pro={{ sport.pk }}#doplneni">Najít návrhy v našich článcích</a>{% endif %}<a class="link" href="{% url 'insight_list' %}?sport={{ sport.pk }}#pridat">Zapsat poznatek ručně</a></p>{% endif %}

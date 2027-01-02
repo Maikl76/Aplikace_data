@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ sport.name }} – sporty – FTVS{% endblock %}
+{% block content %}
+{% include "catalog/_tabs.html" with tab="sporty" %}
+<div data-sport="{{ sport.code }}">
+<a href="{% url 'sport_list' %}" class="text-sm link">← Sporty</a>
+<h1 class="text-2xl font-semibold mt-1">{{ sport.name }}</h1>
+
+{% if steps_nav|length > 1 %}
+<ol class="vys-kroky" aria-label="Kroky sportu">
+  {% for s in steps_nav %}<li class="{% if s.done %}hotovo{% endif %}{% if s.current %} ted{% endif %}"><a href="?krok={{ s.key }}" {% if s.current %}aria-current="step"{% endif %} data-krok="{{ s.key }}"><span class="vys-kroky-text">{{ s.n }}. {{ s.title }}</span>{% if s.done %}<span class="sr-only"> – hotovo</span>{% endif %}</a></li>{% endfor %}
+</ol>
+{% endif %}
+
+<div class="vys-mrizka">
+  <section class="card p-5 min-w-0" data-krok-stranka="{{ step }}">
+    {% if step == "1" %}{% include "catalog/_sport_tests.html" %}
+    {% elif step == "2" %}{% include "catalog/_sport_demands.html" %}
+    {% elif step == "3" %}{% include "catalog/_sport_values.html" %}
+    {% else %}{% include "catalog/_sport_training.html" %}{% endif %}
+    <div class="vys-akce">
+      {% if dalsi_krok %}<a class="btn btn-primary" href="?krok={{ dalsi_krok }}" data-dalsi-krok>Další krok</a>
+      {% else %}<a class="btn btn-primary" href="{% url 'sport_list' %}">Zpět na sporty</a>{% endif %}
+    </div>
+  </section>
+  {% if ukazka or preview %}<aside id="ukazka">{% if ukazka %}{% include "catalog/_sport_preview.html" %}{% else %}{% include "catalog/_result_preview.html" %}{% endif %}</aside>{% endif %}
+</div>
+
+{% include "catalog/_sport_more.html" %}
+</div>
+{% endblock %}

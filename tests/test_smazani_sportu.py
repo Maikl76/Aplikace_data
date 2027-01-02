@@ -31,13 +31,13 @@ def lab(db, client):
 def test_odkaz_jen_pro_spravu_sportu(lab):
     org, user, hokej, client = lab
     url = f"/sporty/{hokej.pk}/smazat/"
-    assert url in client.get("/sporty/").content.decode()
+    assert url in client.get(f"/sporty/{hokej.pk}/").content.decode()
 
     # účet s omezeným rozsahem (jen některé sporty) sport nesmaže
     profile = access.grant(user, all_sports=False)
     profile.sports.set([hokej])
     access.forget(user)
-    assert url not in client.get("/sporty/").content.decode()
+    assert url not in client.get(f"/sporty/{hokej.pk}/").content.decode()
     response = client.post(url)
     assert response.status_code == 302 and Sport.objects.filter(pk=hokej.pk).exists()
 

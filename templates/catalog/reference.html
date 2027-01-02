@@ -1,11 +1,10 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}Interní reference – FTVS{% endblock %}
+{% block title %}Srovnání s našimi klienty – FTVS{% endblock %}
 {% block content %}
-{% include "catalog/_tabs.html" with tab="reference" %}
+{% include "catalog/_tabs.html" with tab="dalsi" zpet=1 %}
 <div class="mb-5">
-  <div class="eyebrow">Metodika testování</div>
-  <h1 class="text-2xl font-semibold">Interní referenční hodnoty{% if sport %} – {{ sport.name }}{% endif %}</h1>
+  <h1 class="text-2xl font-semibold">Srovnání s našimi klienty{% if sport %} – {{ sport.name }}{% endif %}</h1>
   <p class="text-sm text-muted mt-1 max-w-3xl">Pásmo P25–P75 a medián z vlastních měření pracoviště: pro každý hlavní výsledek a skupinu klientů stejného sportu, pohlaví a věku v den měření (podle pravidel sportu i úrovně), z poslední hodnoty dne každého klienta. <strong>O postavení hodnoty rozhoduje jako první</strong>: ve zprávě (srovnání v tabulce výsledků i v části Co to znamená pro váš sport) platí vlastní data, má-li skupina aspoň minimum klientů; jinak norma a nakonec cílové pásmo metodika (<a class="link" href="{% url 'about' %}#vyhodnoceni">jak se rozhoduje</a>). V laboratoři je pásmo i v dlaždicích a grafech na kartě klienta (v grafu jen tam, kde pro klienta není norma s průměrem ± SD) a v týmovém přehledu.</p>
 </div>
 
@@ -20,7 +19,7 @@
     {% else %}Obecná pravidla platí pro každý sport, který nemá vlastní. Vlastní pravidla sportu nastavuje jeho metodik po výběru sportu.{% endif %}</p>
 </nav>
 
-{% steps steps heading="Stav interních referencí" may_act=is_admin %}
+{% steps steps heading="Stav srovnání" may_act=is_admin %}
 
 <div class="grid lg:grid-cols-3 gap-4 mb-5">
   <section class="card p-4" id="pracoviste">
@@ -139,5 +138,5 @@
     </tbody>
   </table>
 </div>
-<p class="text-xs text-muted mt-3">Kurzívou jsou sloučené skupiny (dospělí, mládež, všechny věky) – ukážou se a použijí, jen když věková skupina některého klienta nemá dost klientů. U skupin pod minimem jsou jen počty: z čísel malé skupiny by šly dopočítat hodnoty jednotlivých klientů. Spočítaná pásma se nepřenášejí s katalogem (přenesou se jen volby pracoviště a pravidla skupin) a nejsou v žádném exportu. Citovatelné srovnání dává jen <a class="link" href="{% url 'norms_settings' %}">norma se zdrojem</a>.</p>
+<p class="text-xs text-muted mt-3">Kurzívou jsou sloučené skupiny (dospělí, mládež, všechny věky) – ukážou se a použijí, jen když věková skupina některého klienta nemá dost klientů. U skupin pod minimem jsou jen počty: z čísel malé skupiny by šly dopočítat hodnoty jednotlivých klientů. Spočítaná pásma se nepřenášejí s katalogem (přenesou se jen volby pracoviště a pravidla skupin) a nejsou v žádném exportu. Citovatelné srovnání dávají jen hodnoty z článku.</p>
 {% endblock %}

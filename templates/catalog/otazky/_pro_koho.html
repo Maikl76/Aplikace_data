@@ -1,0 +1,10 @@
+{# Pro koho odpověď platí: všichni, sporty s vlastní hodnotou a v rozbalení ostatní (result_views._scopes). #}
+{% if pro_koho.sporty or pro_koho.dalsi %}
+<div class="flex flex-wrap items-center gap-2 mt-3" role="group" aria-label="Pro koho" data-pro-koho>
+  <span class="text-sm font-medium">Pro koho:</span>
+  <a class="vyber-cip{% if not sport %} je-vybrany{% endif %}" href="{{ pro_koho.vsichni }}"{% if not sport %} aria-current="true"{% endif %}>Všichni</a>
+  {% for s, url in pro_koho.sporty %}<a class="vyber-cip{% if sport and sport.pk == s.pk %} je-vybrany{% endif %}" href="{{ url }}"{% if sport and sport.pk == s.pk %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}
+  {% if pro_koho.dalsi %}<details class="text-sm"><summary class="link cursor-pointer">jiný sport</summary>
+    <span class="flex flex-wrap gap-2 mt-2">{% for s, url in pro_koho.dalsi %}<a class="vyber-cip" href="{{ url }}">{{ s.name }}</a>{% endfor %}</span></details>{% endif %}
+</div>
+{% endif %}

@@ -255,7 +255,7 @@ def test_baterie_nabizi_jen_testy_katalogu_pracoviste(lab):
     cizi = Organization.objects.create(name="Jiná laboratoř", short_name="jina")
     tajny = Protocol.objects.create(organization=cizi, code="tajny", name="Cizí test",
                                     family=TestFamily.OTHER)
-    page = client.get("/sporty/").content.decode()
+    page = client.get(f"/sporty/{hokej.pk}/?krok=1").content.decode()
     assert "Cizí test" not in page and "Sprint 30 m" in page
     response = client.post(f"/sporty/baterie/{battery.pk}/pridat/", {"protocol": tajny.pk})
     assert response.status_code == 404 and not battery.items.filter(protocol=tajny).exists()

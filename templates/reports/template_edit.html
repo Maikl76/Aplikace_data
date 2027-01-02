@@ -2,7 +2,7 @@
 {% load ui %}
 {% block title %}Jak zpráva vypadá – FTVS{% endblock %}
 {% block content %}
-{% if vnejsi_vchod %}{% include "catalog/_tabs.html" with tab="sablony" %}{% else %}{% include "reports/_tabs.html" with tab="podoba" %}{% endif %}
+{% if v_metodice %}{% include "catalog/_tabs.html" with tab="dalsi" zpet=1 %}{% else %}{% include "reports/_tabs.html" with tab="podoba" %}{% endif %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
   <div>
     <div class="eyebrow">Jak zpráva vypadá · {{ kind_label }}</div>
