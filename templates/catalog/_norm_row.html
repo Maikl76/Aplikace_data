@@ -1,13 +1,21 @@
-{# Řádek platné normy na stránce ukazatele: pro koho, hodnoty, zdroj, kolika sedí, kdo rozhodl, akce. #}
-<tr data-skupina="{{ n.pk }}"{% if sport and n.sport_id == sport.pk %} style="background: var(--accent-soft)"{% endif %}>
-  <td class="font-medium">{{ n.scope_label }}{% if not n.sport_id %} <span class="block text-xs text-muted font-normal">obecná – když norma sportu nesedí</span>{% endif %}</td>
-  <td class="tabular-nums">{{ n.values_text }}{% if n.from_graph %} <span class="badge" title="Hodnotu odečetl člověk z grafu v článku – je přibližná." data-z-clanku>odečteno z grafu</span>{% endif %}{% if n.incomplete %} <span class="badge badge-warn" title="Chybí hodnoty, nebo je citace neúplná">doplnit</span>{% endif %}</td>
-  <td class="text-2">{% include "catalog/_norm_source.html" %}</td>
-  <td class="tabular-nums max-md:hidden">{% if n.fits is None %}<span class="text-muted" title="Kolika klientům norma sedí, je vidět jen v laboratoři.">—</span>{% else %}{{ n.fits }}{% endif %}</td>
-  <td class="text-xs text-muted max-md:hidden">{{ n.decider_label|default:"—" }}{% if n.decided_at %}<br>{{ n.decided_at|date:"j. n. Y" }}{% endif %}</td>
-  {% if may_propose %}<td class="text-xs whitespace-nowrap">{% if n.may_decide %}
-    <a class="link" href="{% url 'norm_new' %}?nahradit={{ n.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}">nová verze</a>
-    · <a class="link" href="{% url 'norm_edit' n.pk %}">opravit citaci</a>
-    {% include "catalog/_mdc_retire.html" with r=n %}
-  {% else %}<span class="text-muted" title="{% if n.sport_id %}Rozhoduje metodik tohoto sportu{% else %}Obecnou normu mění správce nebo metodik odpovědný za produkt{% endif %}">jen ke čtení</span>{% endif %}</td>{% endif %}
-</tr>
+{% load ui %}
+{# Skupina na stránce S čím se výsledek srovnává: běžné rozmezí na společné ose, po rozkliknutí zdroj a úprava. r = norm_views._range_rows #}
+{% ifchanged r.head %}{% if r.more %}<h3 class="hod-skupina">{{ r.head }}</h3>{% endif %}{% endifchanged %}
+<details class="rozbal" data-skupina="{{ r.norm.pk }}">
+  <summary>
+    <span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+    <span class="min-w-0">{% if r.more %}{{ r.more }}{% else %}<strong>{{ r.head }}</strong>{% endif %}{% if r.norm.lab_value %} <span class="badge">naše hodnoty</span>{% endif %}{% if r.incomplete %} <span class="badge badge-warn">doplnit</span>{% endif %}</span>
+    <span class="hod-osa" aria-hidden="true">{% if r.start %}<i style="left: {{ r.start }}%; width: {{ r.width }}%"></i>{% endif %}</span>
+    <span class="hod-cislo"><span class="hod-co">Běžné rozmezí</span> {{ r.text|default:"–" }}</span>
+  </summary>
+  <div class="rozbal-obsah" style="padding-left: 2rem">
+    <p class="text-sm"><strong>{{ r.norm.values_text }}{{ unit }}</strong>{% if r.norm.from_graph %} <span class="badge" data-z-clanku>odečteno z grafu, přibližné</span>{% endif %}{% if r.fits is not None %}<span class="text-2"> · patří sem {{ r.fits }} {{ r.fits|tvar:"náš klient,naši klienti,našich klientů" }}</span>{% endif %}</p>
+    <div class="text-sm text-2 mt-1">{% include "catalog/_norm_source.html" with r=r.norm %}</div>
+    {% if r.norm.decider_label %}<p class="text-xs text-muted mt-1">{{ r.norm.decider_label }}{% if r.norm.decided_at %}, {{ r.norm.decided_at|date:"j. n. Y" }}{% endif %}</p>{% endif %}
+    {% if r.may_decide %}<div class="hod-uprava">
+      <a class="btn btn-sm" href="{% url 'norm_new' %}?nahradit={{ r.norm.pk }}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}">Změnit</a>
+      <a class="btn btn-sm" href="{% url 'norm_edit' r.norm.pk %}">Opravit zdroj</a>
+      {% include "catalog/_mdc_retire.html" with r=r.norm %}</div>
+    {% else %}<p class="text-xs text-muted mt-2">Jen ke čtení, hodnoty mění {{ r.who }}.</p>{% endif %}
+  </div>
+</details>

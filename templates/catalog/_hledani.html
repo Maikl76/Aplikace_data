@@ -1,0 +1,5 @@
+{# Poslední hledání hodnoty v článcích (MDC, SWC, normy): kdy, pro koho a jak dopadlo. #}
+{% if ai.searches %}<ul class="text-xs text-muted mt-3 grid gap-1" data-hledani>
+  {% for s in ai.searches %}<li>{{ s.created_at|date:"j. n. Y H:i" }}, {{ s.scope_label }}:
+    {% if s.status == "bezi" and not s.stalled %}<strong>hledá se…</strong>{% elif s.status == "bezi" %}nedokončilo se{% elif s.status == "chyba" %}<span style="color: var(--bad)">nepodařilo se, {{ s.note }}</span>{% else %}návrhů {{ s.found }}{% if s.note %}, {{ s.note }}{% endif %}{% endif %}</li>{% endfor %}
+</ul>{% endif %}

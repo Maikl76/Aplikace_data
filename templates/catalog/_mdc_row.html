@@ -1,0 +1,26 @@
+{% load ui %}
+{# Skupina na stránce Kdy je změna skutečná: pruh a dvě hodnoty, po rozkliknutí zdroje a úprava. r = threshold_views._value_rows #}
+{% ifchanged r.head %}{% if r.more %}<h3 class="hod-skupina">{{ r.head }}</h3>{% endif %}{% endifchanged %}
+<details class="rozbal" data-skupina="{{ r.group.pk|default:'vsichni' }}">
+  <summary>
+    <span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+    <span class="min-w-0">{% if r.more %}{{ r.more }}{% else %}<strong>{{ r.head }}</strong>{% endif %}{% if r.note %}<span class="hod-vic">{{ r.note }}</span>{% endif %}</span>
+    <span class="hod-pruh" aria-hidden="true">{% if r.sum %}<i class="je-sum" style="width: {{ r.sum }}%"></i>{% if r.mala %}<i class="je-mala" style="width: {{ r.mala }}%"></i>{% endif %}<i class="je-skutecna"></i>{% endif %}</span>
+    {% for v in r.values %}<span class="hod-cislo{% if not v.own or v.value is None %} je-prevzata{% endif %}"><span class="hod-co">{{ v.title }} od</span> {{ v.text|default:"zatím není" }}</span>{% endfor %}
+  </summary>
+  <div class="rozbal-obsah hod-podrobnosti">
+    {% for v in r.values %}
+    <div data-druh="{{ v.kind }}">
+      <h3 class="text-sm font-medium">{{ v.title }} <span class="text-muted font-normal">{% if v.kind == "swc" %}SWC{% else %}MDC{% if v.own %}{{ v.record.mdc_level|default_if_none:"" }}{% endif %}{% endif %}</span></h3>
+      {% if v.value is None %}<p class="text-sm text-muted mt-1">{% if v.kind == "mdc" %}Bez ní zpráva změnu neposoudí, jen napíše, o kolik se výsledek liší.{% else %}Bez ní zpráva neřekne, jestli je změna velká, nebo malá.{% endif %}</p>
+      {% elif not v.own %}<p class="text-sm text-muted mt-1">Vlastní nemá, platí {% if v.record and not v.record.is_general %}hodnota pro {{ v.record.scope_label }}{% else %}společná{% endif %}.</p>
+      {% else %}<div class="text-sm text-2 mt-1">{% if v.record %}{% include "catalog/_mdc_source.html" with r=v.record %}{% else %}{{ v.source|default:"zdroj neuveden" }}{% endif %}</div>
+        {% if v.record.decider_label %}<p class="text-xs text-muted mt-1">{{ v.record.decider_label }}{% if v.record.decided_at %}, {{ v.record.decided_at|date:"j. n. Y" }}{% endif %}</p>{% endif %}{% endif %}
+      {% if v.own and r.may_decide %}<div class="hod-uprava">
+        <a class="btn btn-sm" href="?{% if v.record %}nahradit={{ v.record.pk }}{% else %}druh={{ v.kind }}{% endif %}{% if sport %}&amp;pro={{ sport.pk }}{% endif %}#pridat">{% if v.value is None %}Doplnit{% else %}Změnit{% endif %}</a>
+        {% if v.record %}{% include "catalog/_mdc_retire.html" with r=v.record %}{% endif %}</div>{% endif %}
+    </div>
+    {% endfor %}
+    {% if not r.may_decide %}<p class="text-xs text-muted">Jen ke čtení, hodnoty mění {{ r.who }}.</p>{% endif %}
+  </div>
+</details>

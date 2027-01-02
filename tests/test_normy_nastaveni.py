@@ -60,8 +60,8 @@ def test_neuplna_norma_se_oznaci_a_za_odpoved_se_nepocita(org):
     _, lab = _user(org, Role.LAB, "laborant")
     _, key, _ = _catalog(org)
     url = reverse("norm_metric", args=[key.pk])
-    assert "Přidat normu nebo návrh" in client.get(url).content.decode()
-    assert "Přidat normu nebo návrh" not in lab.get(url).content.decode()
+    assert "Přidat hodnoty" in client.get(url).content.decode()
+    assert "Přidat hodnoty" not in lab.get(url).content.decode()
     Norm.objects.create(organization=org, metric=key, mean=100, source_citation="krátké")
     assert "doplnit" in client.get(url).content.decode()
     assert not answers.result(admin, key).answers["srovnani"]
@@ -85,10 +85,11 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     page = client.get(url + f"?ukazatel={key.pk}")
     assert page.status_code == 200
     text = page.content.decode()
-    assert "Hlavní výsledky" in text and f'value="{key.pk}" selected' in text
+    assert f'name="metric" value="{key.pk}"' in text
+    assert "Hlavní výsledky" in client.get(url).content.decode()      # bez výsledku se vybere
     assert 'data-citace="Novák J., Svoboda P. (2021). Jump height norms in floorball. J Sports Sci."' in text
     assert 'data-doi="10.1234/abcd"' in text
-    assert "Uložit a platí" in text and "Uložit jako návrh" in text
+    assert "Uložit, platí hned" in text and "Uložit jako návrh" in text
     assert "Test (přístroj)" in text                  # test ukazatele jde vybrat
 
     # bez zdroje, s průměrem bez SD a s věkem naopak neprojde
@@ -112,7 +113,8 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     assert norm.percentiles == {"10": 24.0, "50": 30.0, "90": 36.0}
     assert norm.source_doi == "10.1234/abcd" and norm.organization == org
     text = client.get(resp.url).content.decode()
-    assert "sedí na 1" in text and "ženy · národní úroveň" in text and "30,5 ± 4,2" in text
+    assert "patří sem 1 náš klient" in text and "ženy · národní úroveň" in text
+    assert "30,5 ± 4,2" in text
     assert "percentily P10 24, P50 30, P90 36" in text
     # výběr normy ve zprávě: sedí na sportovkyni národní úrovně, ne na trénovaného muže
     woman, man = Subject.objects.order_by("code")
@@ -121,7 +123,7 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     # nová verze: rozšířit na všechny – stará zůstane v historii, nahrazení chce odůvodnění
     new_version = url + f"?nahradit={norm.pk}"
     page = client.get(new_version)
-    assert page.status_code == 200 and "Nová verze normy" in page.content.decode()
+    assert page.status_code == 200 and "Změnit hodnoty: ženy" in page.content.decode()
     assert page.context["data"]["mean"] == "30.5" and page.context["data"]["sex"] == "F"
     client.post(new_version, _norm_data(other, sex="", level="", mean="31", sd="4", platna="1",
                                         nahradit=str(norm.pk), reason="větší studie"))
@@ -147,7 +149,7 @@ def test_norma_se_zalozi_se_zdrojem_nahradi_opravi_a_vyradi(org):
     edit = reverse("norm_edit", args=[latest.pk])
     assert lab.get(edit).status_code == 403
     page = client.get(edit)
-    assert page.status_code == 200 and page.context["fits"] == 2
+    assert page.status_code == 200
     client.post(edit, {"source_citation": "Novák J. et al. (2021). Opravená citace výskoku.",
                        "source_doi": "10.1234/abcd", "note": "doplněno"})
     latest.refresh_from_db()

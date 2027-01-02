@@ -28,9 +28,13 @@ MDC nastavíte u výsledku v otázce **Je změna skutečná?** (`docs/metodika.m
 spočítaná z vlastních opakovaných měření, nebo zapsaná. Volbou **Pro koho** platí pro všechny,
 nebo jen pro jeden sport; sport se ke společné hodnotě vrátí možností *Společná hodnota*.
 
-Odkaz **Podrobnosti a historie** u otázky otevře hodnoty pro skupiny (věk, pohlaví, strana, režim),
-SWC, návrhy a historii. Stránka začíná kartou, co pro vybraný sport platí a kdo o tom rozhoduje.
-Metodik sportu bez nastavení testů tam pracuje vždy pro svůj sport.
+Odkaz **Podrobnosti a historie** u otázky otevře stránku *Kdy je změna skutečná*. Každá skupina
+(všichni, sport, věk, pohlaví, strana, režim) je jeden řádek s pruhem: šrafovaná část je jen
+nepřesnost měření, modrá skutečná změna; když je SWC větší než MDC, světle modrá část je změna
+skutečná, ale malá. Pruhy jsou na společné ose. Šedé číslo skupina nemá vlastní – platí pro ni
+z nejkonkrétnější širší skupiny, stejně jako ve zprávě. Po rozkliknutí je vidět zdroj, kdo rozhodl
+a tlačítka *Změnit* a *Zrušit*. Nahoře jsou návrhy, když nějaké čekají; přidání hodnoty a historie
+jsou sbalené. Kdo přijde od sportu, má jeho skupiny první.
 
 **Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
@@ -101,17 +105,17 @@ Každá hodnota má **zdroj**:
 
 ## Odkud návrhy přicházejí
 
-- **Od kolegy:** formulář *Přidat hodnotu nebo návrh* → *Uložit jako návrh*.
-- **SWC z norem:** každá norma ukazatele se směrodatnou odchylkou nabídne
+- **Od kolegy:** *Přidat hodnotu → Zapsat* → *Uložit jako návrh*.
+- **SWC z norem** (*Převzít ze srovnávacích hodnot*): každá norma ukazatele se směrodatnou odchylkou nabídne
   SWC = 0,2 × SD pro svou skupinu (sport, pohlaví, věk, úroveň, strana)
   i s citací normy. Přijmout, nebo odmítnout (odmítnutá se znovu nenabídne).
-- **Z vlastních dat:** *Podrobný výpočet z našich měření* u otázky. Odhad ze sportu
+- **Z vlastních dat:** *Spočítat z našich měření*. Odhad ze sportu
   (u týmu z jeho sportu) se uloží jako hodnota pro tento sport – uloží ho
   metodik sportu. Odhad ze všech klientů je obecná hodnota – uloží ho
   správce nebo metodik odpovědný za produkt. Výsledek ze
   strany (L/P) platí pro tuto stranu. Odhad rovnou platí; předchozí hodnota
   zůstane v historii.
-- **Z literatury (AI):** *Navrhnout z literatury* pro zvolenou skupinu.
+- **Z literatury (AI):** *Najít v článcích* pro zvolenou skupinu.
 
 ### Návrh z literatury (AI)
 

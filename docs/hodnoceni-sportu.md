@@ -103,7 +103,7 @@ neschvaluje.**
 Co od poslední změny v knihovně článků skončilo bez návrhu, se znovu nezkouší
 (výsledek by byl stejný) – stránka to napíše. Zkusí se to znovu, až v knihovně
 přibude nebo se změní článek; normu a MDC jde hned zkusit i u ukazatele
-(*Navrhnout z literatury*). Doplnění nedokončené kvůli restartu aplikace se
+(*Najít v článcích*). Doplnění nedokončené kvůli restartu aplikace se
 po 30 minutách bez pohybu uzavře jako nedokončené.
 
 Modelu odchází jen katalog a články – nic o klientech.

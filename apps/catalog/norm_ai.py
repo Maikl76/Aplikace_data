@@ -137,7 +137,7 @@ def execute(search_pk: int) -> None:
 
 
 def start_view(request, metric, sport=None):
-    """Formulář „Navrhnout normu z literatury“ na stránce normy ukazatele."""
+    """Formulář „Najít v článcích“ na stránce normy ukazatele."""
     from .threshold_views import ScopeError, read_scope
 
     url = reverse("norm_metric", args=[metric.pk]) + (f"?pro={sport.pk}" if sport else "")

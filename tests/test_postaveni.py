@@ -131,7 +131,7 @@ def test_formular_normy_podminky_platnosti(reference_lab):  # noqa: F811
     _, admin = _user(org_, Role.ADMIN, "spravce")
     metric = MetricDef.objects.get(code="cmj_height")
     page = admin.get(reverse("norm_new") + f"?ukazatel={metric.pk}").content.decode()
-    assert "Podmínky platnosti" in page and 'name="mass_min"' in page
+    assert "Pro koho" in page and 'name="mass_min"' in page
     data = {"metric": str(metric.pk), "mean": "35", "sd": "4", "mass_min": "80",
             "mass_max": "70", "source_citation": "Smyšlený autor (2024). Norma. Časopis."}
     page = admin.post(reverse("norm_new"), data).content.decode()
@@ -141,7 +141,7 @@ def test_formular_normy_podminky_platnosti(reference_lab):  # noqa: F811
     norm = Norm.objects.get(metric=metric, mass_min=70)
     assert norm.mass_max == 80.5 and norm.status == Norm.Status.ACTIVE
     page = admin.get(reverse("norm_metric", args=[metric.pk])).content.decode()
-    assert "Podmínky platnosti" in page and "hmotnost 70–80,5 kg" in page
+    assert "hmotnost 70–80,5 kg" in page
 
 
 def test_zkouska_s_hmotnosti(reference_lab):  # noqa: F811

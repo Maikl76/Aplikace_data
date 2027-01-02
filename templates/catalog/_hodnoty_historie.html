@@ -1,0 +1,18 @@
+{% load ui %}
+{# Historie hodnot (MDC a SWC, normy): co přestalo platit, kdo to rozhodl a proč. history = záznamy s .co (hodnota slovy) a .novy (čím se nahradila) #}
+{% if history %}
+<section class="card px-5 mt-4">
+  <details class="postup rozbal" id="historie">
+    <summary class="postup-radek"><span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+      <strong>Historie ({{ history|length }})</strong><span class="rozbal-popis">Co platilo dřív, kdo to změnil a proč.</span></summary>
+    <div class="rozbal-obsah"><ul class="vys-seznam">
+      {% for r in history %}{% with kdo=r.replaced_by|default:r %}
+      <li><span class="min-w-0" style="flex: 1 1 16rem"><strong>{{ r.scope_label }}</strong>: {{ r.co }}{% if r.novy %} → {{ r.novy }}{% endif %}
+          <span class="block text-sm text-2">{{ kdo.decided_at|default:r.updated_at|date:"j. n. Y" }}{% if kdo.decider_label %}, {{ kdo.decider_label }}{% endif %}{% if kdo.reason %}: {{ kdo.reason }}{% endif %}</span>
+          <span class="block text-xs text-muted">{{ r.source_label|truncatechars:110 }}</span></span>
+        <span class="badge">{{ r.get_status_display }}</span></li>
+      {% endwith %}{% endfor %}
+    </ul></div>
+  </details>
+</section>
+{% endif %}

@@ -1,141 +1,82 @@
 {% extends "base.html" %}
 {% load ui %}
-{% block title %}{% if replace %}Nová verze normy {{ replace.metric.name }}{% else %}Nová norma{% endif %} – FTVS{% endblock %}
+{% block title %}{% if replace %}Změnit srovnávací hodnoty{% else %}Nové srovnávací hodnoty{% endif %}{% if metric %} – {{ metric.name }}{% endif %} – FTVS{% endblock %}
 {% block content %}
-<div class="mb-5">
-  <a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% else %}{% url 'products' %}{% endif %}{% if sport %}?pro={{ sport.pk }}{% endif %}" class="text-sm link">← {% if metric %}Normy – {{ metric.name }}{% else %}Produkty{% endif %}</a>
-  <h1 class="text-2xl font-semibold mt-1">{% if replace %}Nová verze normy pro „{{ replace.scope_label }}“{% else %}Nová norma nebo návrh{% endif %}</h1>
-  <p class="text-sm text-muted mt-1 max-w-2xl">Pět částí: ukazatel, podmínky platnosti, hodnoty, zdroj, poznámka. Prázdné kritérium znamená „platí obecně“; vyplněné platí jen tam, kde sedí (norma pro národní úroveň se nepoužije na klienta s rekreační úrovní).
-    {% if replace %}Uložením „Uložit a platí“ dosavadní normu nahradíte – zůstane v historii i s vaším odůvodněním.{% endif %}</p>
-</div>
+{% if sport %}{% include "catalog/_tabs.html" with tab="sporty" %}{% else %}{% include "catalog/_tabs.html" with tab="produkty" %}{% endif %}
+<div class="max-w-4xl">
+<a href="{% if metric %}{% url 'norm_metric' metric.pk %}{% if sport %}?pro={{ sport.pk }}{% endif %}{% else %}{% url 'products' %}{% endif %}" class="text-sm link">← {% if metric %}{{ metric.name }}{% else %}Produkty{% endif %}</a>
+<h1 class="text-2xl font-semibold mt-1">{% if replace %}Změnit hodnoty: {{ replace.scope_label }}{% else %}Nové srovnávací hodnoty{% endif %}</h1>
+<p class="text-sm text-2 mt-1 mb-4">{% if replace %}Dosavadní hodnoty zůstanou v historii.{% else %}Najdete je v článku nebo ve vlastních měřeních. Zpráva podle nich řekne, jestli je výsledek hodně, nebo málo.{% endif %}</p>
 
-<form method="post" class="space-y-5 max-w-4xl pb-6">
-  {% csrf_token %}
+<form method="post" class="card p-5 grid gap-5">{% csrf_token %}
   <input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
   {% if replace %}<input type="hidden" name="nahradit" value="{{ replace.pk }}">{% endif %}
+  {% if metric %}<input type="hidden" name="metric" value="{{ data.metric }}">{% else %}
+  <label class="block"><span class="text-sm font-medium">Výsledek</span>
+    <select name="metric" required class="input mt-1">
+      <option value="">vyberte</option>
+      <optgroup label="Hlavní výsledky">{% for m in key_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
+      <optgroup label="Ostatní ukazatele">{% for m in other_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
+    </select></label>{% endif %}
 
-  <section class="card p-5">
-    <div class="flex items-start gap-3 mb-4">
-      <span class="krok-cislo">1</span>
-      <div><h2 class="card-title">Ukazatel</h2><p class="text-sm text-muted">Ke kterému ukazateli norma patří. U hlavních výsledků chybí norma nejvíc.</p></div>
-    </div>
-    <label class="block max-w-md">
-      <span class="text-sm font-medium">Ukazatel</span>
-      <select name="metric" required class="input mt-1" {% if replace %}disabled{% endif %}>
-        <option value="">— vyberte —</option>
-        <optgroup label="Hlavní výsledky">{% for m in key_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
-        <optgroup label="Ostatní ukazatele">{% for m in other_metrics %}<option value="{{ m.pk }}" {% if data.metric == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}{% if m.unit %} [{{ m.unit }}]{% endif %}</option>{% endfor %}</optgroup>
-      </select>
-      {% if replace %}<input type="hidden" name="metric" value="{{ data.metric }}"><span class="text-xs text-muted">Nová verze patří k témuž ukazateli.</span>{% endif %}
-    </label>
-  </section>
-
-  <section class="card p-5">
-    <div class="flex items-start gap-3 mb-4">
-      <span class="krok-cislo">2</span>
-      <div><h2 class="card-title">Podmínky platnosti</h2><p class="text-sm text-muted">Za jakých podmínek norma platí – populace ze zdroje. Co nevyplníte, norma neomezuje. Klient bez vyplněné úrovně na normu s úrovní nemá nárok{% if restricted %}; vybrat jde jen ze sportů, za které odpovídáte{% endif %}.</p></div>
-    </div>
-    <div class="grid sm:grid-cols-3 gap-4">
-      <label class="block"><span class="text-sm font-medium">Sport / zaměření</span>
-        <select name="sport" class="input mt-1">{% if allow_general %}<option value="">všechna (obecná norma)</option>{% else %}<option value="" {% if not data.sport %}selected{% endif %}>všechna (obecná norma – jen jako návrh)</option>{% endif %}{% for s in sports %}<option value="{{ s.pk }}" {% if data.sport == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+  <fieldset class="hod-zapis-skupina"><legend class="card-title mb-2">Pro koho</legend>
+    <div class="skupina-pole">
+      <label class="block"><span class="text-sm font-medium">Sport</span>
+        <select name="sport" class="input mt-1"><option value="">všichni{% if not allow_general %} (jen jako návrh){% endif %}</option>{% for s in sports %}<option value="{{ s.pk }}" {% if data.sport == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
       <label class="block"><span class="text-sm font-medium">Pohlaví</span>
         <select name="sex" class="input mt-1">{% for value, label in sexes %}<option value="{{ value }}" {% if data.sex == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-      <label class="block"><span class="text-sm font-medium">Úroveň</span>
-        <select name="level" class="input mt-1"><option value="">všechny úrovně</option>{% for value, label in levels %}<option value="{{ value }}" {% if data.level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <label class="block"><span class="text-sm font-medium">Věk od</span>
-        <input name="age_min" value="{{ data.age_min }}" inputmode="numeric" class="input mt-1" placeholder="např. 15"></label>
+        <input name="age_min" value="{{ data.age_min }}" inputmode="numeric" class="input mt-1"></label>
       <label class="block"><span class="text-sm font-medium">Věk do</span>
-        <input name="age_max" value="{{ data.age_max }}" inputmode="numeric" class="input mt-1" placeholder="např. 18"></label>
-      <div></div>
-      <label class="block"><span class="text-sm font-medium">Hmotnost od (kg)</span>
-        <input name="mass_min" value="{{ data.mass_min }}" inputmode="decimal" class="input mt-1" placeholder="např. 60"></label>
-      <label class="block"><span class="text-sm font-medium">Hmotnost do (kg)</span>
-        <input name="mass_max" value="{{ data.mass_max }}" inputmode="decimal" class="input mt-1" placeholder="např. 75">
-        <span class="text-xs text-muted">Hmotnost v den měření; bez vážení ten den se norma nepoužije.</span></label>
-      <div></div>
-      <label class="block"><span class="text-sm font-medium">Strana</span>
-        <select name="side" class="input mt-1"><option value="">bez ohledu na stranu</option>{% for value, label in sides %}<option value="{{ value }}" {% if data.side == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-        <span class="text-xs text-muted">Oboustranná hodnota sedí na „Oboustranně“; norma pro dominantní stranu platí pro tu, kterou má klient zapsanou v údajích.</span></label>
-      <label class="block"><span class="text-sm font-medium">Režim</span>
-        <select name="mode" class="input mt-1"><option value="">všechny režimy</option>{% for value, label in modes %}<option value="{{ value }}" {% if data.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-      <label class="block"><span class="text-sm font-medium">Rychlost (°/s)</span>
-        <input name="speed" value="{{ data.speed }}" inputmode="decimal" class="input mt-1" placeholder="jen u izokinetiky">
-        <span class="text-xs text-muted">Norma pro 210 °/s je jiná než pro 300 °/s.</span></label>
-      {% if protocols %}
-        <label class="block sm:col-span-3"><span class="text-sm font-medium">Test (přístroj)</span>
-          <select name="protocol" class="input mt-1" style="max-width: 28rem"><option value="">v kterémkoli testu</option>{% for p in protocols %}<option value="{{ p.pk }}" {% if data.protocol == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}{% if p.device %} ({{ p.device }}){% endif %}</option>{% endfor %}</select>
-          <span class="text-xs text-muted">Norma změřená jiným přístrojem nebo výpočtem nemusí být srovnatelná (výška výskoku z doby letu a z impulzu síly se systematicky liší).</span></label>
-      {% endif %}
+        <input name="age_max" value="{{ data.age_max }}" inputmode="numeric" class="input mt-1"></label>
     </div>
-  </section>
+    <details class="mt-2"{% if narrow %} open{% endif %}><summary class="link text-sm cursor-pointer">Upřesnit (úroveň, hmotnost, strana, test)</summary>
+      <p class="text-xs text-muted mt-1">Vyplňte jen to, čím se skupina ze studie liší. Koho tu klient nesplní, s tím ho zpráva nesrovná.</p>
+      <div class="skupina-pole mt-2">
+        <label class="block"><span class="text-sm font-medium">Úroveň</span>
+          <select name="level" class="input mt-1"><option value="">všechny</option>{% for value, label in levels %}<option value="{{ value }}" {% if data.level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-sm font-medium">Strana</span>
+          <select name="side" class="input mt-1"><option value="">bez ohledu</option>{% for value, label in sides %}<option value="{{ value }}" {% if data.side == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-sm font-medium">Hmotnost od (kg)</span>
+          <input name="mass_min" value="{{ data.mass_min }}" inputmode="decimal" class="input mt-1"></label>
+        <label class="block"><span class="text-sm font-medium">Hmotnost do (kg)</span>
+          <input name="mass_max" value="{{ data.mass_max }}" inputmode="decimal" class="input mt-1"></label>
+        <label class="block"><span class="text-sm font-medium">Režim</span>
+          <select name="mode" class="input mt-1"><option value="">všechny</option>{% for value, label in modes %}<option value="{{ value }}" {% if data.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="block"><span class="text-sm font-medium">Rychlost (°/s)</span>
+          <input name="speed" value="{{ data.speed }}" inputmode="decimal" class="input mt-1" placeholder="u izokinetiky"></label>
+        {% if protocols %}<label class="block" style="grid-column: 1 / -1"><span class="text-sm font-medium">Test (přístroj)</span>
+          <select name="protocol" class="input mt-1"><option value="">v kterémkoli testu</option>{% for p in protocols %}<option value="{{ p.pk }}" {% if data.protocol == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}{% if p.device %} ({{ p.device }}){% endif %}</option>{% endfor %}</select></label>{% endif %}
+      </div></details>
+  </fieldset>
 
-  <section class="card p-5">
-    <div class="flex items-start gap-3 mb-4">
-      <span class="krok-cislo">3</span>
-      <div><h2 class="card-title">Hodnoty</h2><p class="text-sm text-muted">Průměr a SD, nebo percentily – v jednotkách ukazatele. Zpráva počítá z-skóre z průměru a SD a postavení (např. P50–P75) z percentilů, které zdroj uvádí.</p></div>
-    </div>
-    <div class="grid sm:grid-cols-3 gap-4">
+  <fieldset class="hod-zapis-skupina"><legend class="card-title mb-2">Hodnoty{% if unit %} ({{ unit }}){% endif %}</legend>
+    <div class="skupina-pole">
       <label class="block"><span class="text-sm font-medium">Průměr</span>
         <input name="mean" value="{{ data.mean }}" inputmode="decimal" class="input mt-1"></label>
-      <label class="block"><span class="text-sm font-medium">SD</span>
+      <label class="block"><span class="text-sm font-medium">Rozptyl (SD)</span>
         <input name="sd" value="{{ data.sd }}" inputmode="decimal" class="input mt-1"></label>
-      <label class="block"><span class="text-sm font-medium">Velikost vzorku (n)</span>
+      <label class="block"><span class="text-sm font-medium">Počet lidí</span>
         <input name="sample_size" value="{{ data.sample_size }}" inputmode="numeric" class="input mt-1"></label>
     </div>
-    <details class="mt-3 text-sm"{% if has_percentiles %} open{% endif %}>
-      <summary class="cursor-pointer link">Percentily (nepovinné)</summary>
+    <details class="mt-2"{% if has_percentiles %} open{% endif %}><summary class="link text-sm cursor-pointer">Studie uvádí percentily</summary>
       <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 mt-2">
-        {% for p, value in percentile_rows %}
-          <label class="block"><span class="text-xs text-2">P{{ p }}</span>
-            <input name="p{{ p }}" value="{{ value }}" inputmode="decimal" class="input mt-1 text-sm py-1"></label>
-        {% endfor %}
-      </div>
-    </details>
-  </section>
+        {% for p, value in percentile_rows %}<label class="block"><span class="text-sm font-medium">P{{ p }}</span>
+          <input name="p{{ p }}" value="{{ value }}" inputmode="decimal" class="input mt-1"></label>{% endfor %}
+      </div></details>
+  </fieldset>
 
-  <section class="card p-5">
-    <div class="flex items-start gap-3 mb-4">
-      <span class="krok-cislo">4</span>
-      <div><h2 class="card-title">Zdroj</h2><p class="text-sm text-muted">Bez zdroje nejde normu uložit: zpráva by neobhájila, proti čemu klienta srovnává (zdroje použitých norem jsou ve zprávě pod tabulkou). Článek z knihovny předvyplní citaci a DOI.</p></div>
-    </div>
-    {% if articles %}
-      <label class="block max-w-xl mb-3"><span class="text-sm font-medium">Článek z knihovny</span> <span class="text-xs text-muted">– nepovinné</span>
-        <select id="clanek" name="article" class="input mt-1"><option value="">— vybrat a předvyplnit —</option>{% for a in articles %}<option value="{{ a.pk }}" data-citace="{{ a.citation }}" data-doi="{{ a.doi }}" {% if data.article == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></label>
-    {% endif %}
-    <div class="grid sm:grid-cols-3 gap-4">
-      <label class="block sm:col-span-2"><span class="text-sm font-medium">Citace</span>
-        <textarea name="source_citation" rows="2" required minlength="10" maxlength="500" class="input mt-1" placeholder="autoři (rok). název. časopis.">{{ data.source_citation }}</textarea></label>
-      <label class="block"><span class="text-sm font-medium">DOI</span> <span class="text-xs text-muted">– nepovinné</span>
-        <input name="source_doi" value="{{ data.source_doi }}" maxlength="120" class="input mt-1" placeholder="10.1234/abcd"></label>
-    </div>
-  </section>
+  <fieldset class="grid gap-3"><legend class="card-title mb-2">Odkud jsou</legend>
+    {% include "catalog/_norm_zdroj_pole.html" with article=data.article citation=data.source_citation doi=data.source_doi note=data.note %}
+  </fieldset>
 
-  <section class="card p-5">
-    <div class="flex items-start gap-3 mb-4">
-      <span class="krok-cislo">5</span>
-      <div><h2 class="card-title">Poznámka{% if may_decide_any %} a odůvodnění{% endif %}</h2><p class="text-sm text-muted">Co je dobré vědět: metoda měření ve zdroji, odlišný protokol, přepočet jednotek.{% if may_decide_any %} Odůvodnění je nutné, když pro skupinu už norma platí a vy ji „Uložit a platí“ nahrazujete.{% endif %}</p></div>
-    </div>
-    <textarea name="note" rows="2" class="input" maxlength="2000" placeholder="poznámka">{{ data.note }}</textarea>
-    {% if may_decide_any %}<label class="block mt-3"><span class="text-sm font-medium">Odůvodnění{% if replace %} – proč nahrazujete platnou normu{% endif %}</span>
-      <input name="reason" value="{{ data.reason }}" maxlength="2000" class="input mt-1" {% if replace %}required{% endif %}></label>{% endif %}
-  </section>
+  {% if may_decide_any %}<label class="block"><span class="text-sm font-medium">Proč se hodnoty mění</span>{% if not replace %} <span class="text-xs text-muted">jen když pro skupinu už nějaké platí</span>{% endif %}
+    <input name="reason" value="{{ data.reason }}" maxlength="2000" class="input mt-1" {% if replace %}required{% endif %}></label>{% endif %}
 
-  <div class="flex flex-wrap items-center gap-2 sticky bottom-0 py-3" style="background: var(--page)">
-    {% if may_decide_any %}<button name="platna" value="1" class="btn btn-primary">{% icon "check" %}Uložit a platí</button>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if may_decide_any %}<button name="platna" value="1" class="btn btn-primary">{% if replace %}Změnit hodnoty{% else %}Uložit, platí hned{% endif %}</button>{% endif %}
     <button class="btn{% if not may_decide_any %} btn-primary{% endif %}">Uložit jako návrh</button>
-    <span class="text-xs text-muted">{% if may_decide_any %}„Uložit a platí“ normu rovnou použije u skupiny, za kterou odpovídáte; {% endif %}„Uložit jako návrh“ ji nechá k rozhodnutí tomu, kdo za skupinu odpovídá.</span>
   </div>
 </form>
-<script>
-  (function () {
-    const select = document.getElementById('clanek');
-    if (!select) return;
-    select.addEventListener('change', function () {
-      const option = this.selectedOptions[0];
-      if (!option || !option.dataset.citace) return;
-      document.querySelector('[name=source_citation]').value = option.dataset.citace;
-      document.querySelector('[name=source_doi]').value = option.dataset.doi || '';
-    });
-  })();
-</script>
+</div>
 {% endblock %}

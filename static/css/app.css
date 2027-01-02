@@ -1050,7 +1050,7 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .postup[open] > summary > .postup-sipka { transform: rotate(90deg); }
 /* Řádek seznamu, který se rozbalí (sport, schopnost, podrobnosti): název a jednou větou co v něm je */
 .rozbal { border-top: 1px solid var(--border); scroll-margin-top: 5rem; }
-h2 + .rozbal { border-top: 0; }
+h2 + .rozbal, .card > .rozbal:only-child { border-top: 0; }
 .rozbal > summary.postup-radek { padding: .75rem 0; }
 .rozbal > summary:hover strong { color: var(--accent-strong); }
 .rozbal-popis { flex: 1 1 100%; padding-left: 1.5rem; color: var(--text-2); font-size: .875rem; }
@@ -1256,6 +1256,55 @@ details > summary.btn::-webkit-details-marker { display: none; }
 .im-novy { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem .75rem; }
 .im-upresnit { flex: 1 1 100%; }
 .pr-seznam > template + li { border-top: 0; }
+
+/* Podrobnosti výsledku (mdc_metric, norm_metric): skupina = řádek s pruhem na společné ose, zdroj po rozkliknutí */
+.hod { --sloupce: 1rem minmax(8rem, 14rem) minmax(4rem, 1fr) 9rem; padding: 1rem 1.25rem; scroll-margin-top: 5rem; }
+.hod-dve { --sloupce: 1rem minmax(8rem, 14rem) minmax(4rem, 1fr) 6rem 6rem; }
+.hod-nadpis { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.hod-hlava, .hod > .rozbal > summary { display: grid; grid-template-columns: var(--sloupce); gap: .3rem 1rem; align-items: center; }
+.hod-hlava { margin-top: .75rem; padding-bottom: .35rem; color: var(--muted); font-size: .8rem; text-align: right; }
+.hod > .rozbal > summary { padding: .9rem 0; cursor: pointer; list-style: none; }
+.hod > .rozbal > summary::-webkit-details-marker { display: none; }
+.hod > .rozbal[open] > summary .postup-sipka { transform: rotate(90deg); }
+.hod-skupina { padding: .9rem 0 0 2rem; border-top: 1px solid var(--border); font-weight: 600; font-size: 1rem; }
+.hod-skupina + .rozbal { border-top: 0; }
+.hod-vic { display: block; color: var(--text-2); font-size: .85rem; }
+.hod-cislo { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hod-cislo.je-prevzata { font-weight: 400; color: var(--muted); }
+.hod-pruh, .hod-osa { height: .85rem; border-radius: .425rem; background: var(--surface-2); }
+.hod-pruh { display: flex; gap: 2px; overflow: hidden; }
+.hod-osa { position: relative; }
+.hod-osa i { position: absolute; top: 0; bottom: 0; border-radius: .425rem; background: var(--accent); }
+.hod-pruh .je-skutecna { flex: 1; }
+.je-sum { background: repeating-linear-gradient(135deg, var(--border-strong) 0 3px, var(--surface-2) 3px 6px); }
+.je-mala { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.je-skutecna { background: var(--accent); }
+.hod-legenda { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding-top: .9rem; border-top: 1px solid var(--border); color: var(--text-2); font-size: .82rem; }
+.hod-legenda span { display: inline-flex; align-items: center; gap: .4rem; }
+.hod-legenda i { width: 1.4rem; height: .7rem; border-radius: .35rem; flex: none; }
+.hod-podrobnosti { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; padding-left: 2rem; }
+.hod-uprava { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; margin-top: .6rem; }
+.hod-zrusit > summary { list-style: none; }
+.hod-zrusit > summary::-webkit-details-marker { display: none; }
+.hod-zrusit[open] { flex: 1 1 100%; }
+.hod-navrhy { padding: 1rem 1.25rem; margin-bottom: 1rem; border-left: 4px solid var(--warn); scroll-margin-top: 5rem; }
+.hod-prevzit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .65rem 0; border-top: 1px solid var(--border); }
+.hod-prevzit:first-child, h2 + .hod-prevzit { border-top: 0; }
+.hod-odkaz { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; padding: .75rem 0; }
+.hod-odkaz:hover strong { color: var(--accent-strong); }
+.hod-zapis .input, .hod-zapis-skupina .input { min-height: 2.5rem; }
+.hod-zapis { display: grid; grid-template-columns: 8rem 12rem 1fr; gap: .6rem .75rem; align-items: end; }
+@media (min-width: 641px) { .hod-co { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 640px) {
+  .hod-hlava { display: none; }
+  .hod-nadpis { margin-bottom: .75rem; }
+  .hod > .rozbal > summary { grid-template-columns: 1rem minmax(0, 1fr); }
+  .hod > .rozbal > summary > :nth-child(n + 3) { grid-column: 2; }
+  .hod-cislo { display: flex; justify-content: space-between; }
+  .hod-co { color: var(--text-2); font-weight: 400; }
+  .hod-podrobnosti { padding-left: 1.5rem; }
+  .hod-zapis { grid-template-columns: 1fr; }
+}
 
 /* Nastavení → Pracoviště: část aplikace a kde se používá; sporty jen u „Jen u vybraných“ */
 #moduly { scroll-margin-top: 5rem; }

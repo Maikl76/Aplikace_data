@@ -1,0 +1,23 @@
+{# Zdroj normy do formuláře: článek z knihovny předvyplní citaci a DOI. article = pk článku, citation, doi, note #}
+{% if articles %}<label class="block"><span class="text-sm font-medium">Článek z knihovny</span> <span class="text-xs text-muted">vyplní citaci za vás</span>
+  <select id="clanek" name="article" class="input mt-1"><option value="">žádný</option>{% for a in articles %}<option value="{{ a.pk }}" data-citace="{{ a.citation }}" data-doi="{{ a.doi }}" {% if article|stringformat:"s" == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.label }}</option>{% endfor %}</select></label>{% endif %}
+<label class="block"><span class="text-sm font-medium">Citace</span>
+  <textarea name="source_citation" rows="2" required minlength="10" maxlength="500" class="input mt-1" placeholder="autoři (rok). název. časopis.">{{ citation }}</textarea></label>
+<details{% if doi or note %} open{% endif %}><summary class="link text-sm cursor-pointer">DOI a poznámka</summary>
+  <div class="grid gap-3 mt-2">
+    <label class="block"><span class="text-sm font-medium">DOI</span>
+      <input name="source_doi" value="{{ doi }}" maxlength="120" class="input mt-1" placeholder="10.1234/abcd"></label>
+    <label class="block"><span class="text-sm font-medium">Poznámka</span>
+      <textarea name="note" rows="2" maxlength="2000" class="input mt-1" placeholder="co je dobré vědět, třeba jiný způsob měření">{{ note }}</textarea></label>
+  </div></details>
+<script>
+  (function () {
+    var select = document.getElementById("clanek");
+    if (select) select.addEventListener("change", function () {
+      var option = this.selectedOptions[0];
+      if (!option || !option.dataset.citace) return;
+      document.querySelector("[name=source_citation]").value = option.dataset.citace;
+      document.querySelector("[name=source_doi]").value = option.dataset.doi || "";
+    });
+  })();
+</script>

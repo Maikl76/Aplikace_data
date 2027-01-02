@@ -376,7 +376,7 @@ def test_mdc_z_dat_ulozi_s_zdrojem(lab):
     params = {"skupina": f"tym-{team.pk}", "od": D1.isoformat(), "do": D4.isoformat(),
               "odstup": "3"}
     html = client.get(url, params).content.decode()
-    assert "MDC z vlastních dat" in html and "5 klientů · 10 párů" in html
+    assert "Spočítat z našich měření" in html and "5 klientů · 10 párů" in html
     sport = subjects[0].sport
     assert f"Uložit pro „{sport.name}“" in html                    # tým → jeho sport
     client.post(url, {**params, "kombinace": "", "uroven": "95", "swc": "1"})

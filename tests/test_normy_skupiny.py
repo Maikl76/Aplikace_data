@@ -50,6 +50,31 @@ def _form(metric, **extra):
     return data
 
 
+# --- co platí ------------------------------------------------------------------------------------
+
+def test_bezna_rozmezi_skupin_jsou_na_jedne_ose(lab):  # noqa: F811
+    metric, florbal = lab["metric"], lab["florbal"]
+    _norm(metric, mean=30.0, sd=4.0)
+    _norm(metric, sport=lab["hokej"], mean=None, sd=None, percentiles={"50": 40.0})
+    _norm(metric, sport=florbal, sex="F", mean=None, sd=None,
+          percentiles={"25": 28.0, "50": 31.0, "75": 34.0})
+    page = _client(lab["admin"]).get(_url(metric, florbal))
+    rows = page.context["rows"]
+    assert [(r["head"], r["more"], r["text"]) for r in rows] == [
+        ("Všichni", "", "27,3–32,7 cm"), ("Florbal", "ženy", "28,0–34,0 cm"),
+        ("Hokej", "", "")]                                     # z jednoho percentilu rozmezí není
+    # pruhy mají společnou osu: stejný rozdíl v cm je stejná délka
+    everyone, women, hockey = rows
+    assert float(women["width"]) / float(everyone["width"]) == pytest.approx(6 / 5.4, abs=.01)
+    assert float(women["start"]) > float(everyone["start"]) and "start" not in hockey
+    assert "Kdo do žádné" not in page.content.decode()           # jedna platí pro všechny
+    Norm.objects.filter(sport=None).update(status=Status.RETIRED)
+    for ours, words in ((False, "srovnání ve zprávě nedostane"), (True, "jen s našimi klienty")):
+        lab["org"].reference_enabled = ours
+        lab["org"].save()
+        assert words in _client(lab["admin"]).get(_url(metric)).content.decode()
+
+
 # --- převod a výběr ------------------------------------------------------------------------------
 
 def test_prevod_dosavadnich_norem(lab):  # noqa: F811
@@ -188,17 +213,16 @@ def test_metodik_sportu_rozhoduje_o_normach_sveho_sportu(lab):  # noqa: F811
     eva = _sport_methodologist(lab, "eva", florbal)
     client = _client(eva)
     page = client.get(_url(metric)).content.decode()
-    assert "Co tu doplníte, platí pro <strong>sport Florbal</strong>" in page
-    assert "Pro sport Florbal teď platí" in page and "tady rozhodujete vy" in page
-    assert "Pro sport Florbal zatím norma není – ani obecná." in page
+    assert "Zatím nic." in page and "Přidat hodnoty" in page
     form = client.get(reverse("norm_new") + f"?ukazatel={metric.pk}").content.decode()
     assert f'<option value="{florbal.pk}" selected>' in form and "Hokej" not in form
-    assert "všechna (obecná norma – jen jako návrh)" in form
+    assert "všichni (jen jako návrh)" in form
 
     client.post(reverse("norm_new"), _form(metric, sport=florbal.pk, platna=1))
     own = Norm.objects.get(sport=florbal)
     assert own.status == Status.ACTIVE and own.decided_by == eva and own.proposed_by == eva
-    assert "norma pro sport Florbal" in client.get(_url(metric)).content.decode()
+    row, = client.get(_url(metric)).context["rows"]
+    assert row["head"] == "Florbal" and row["may_decide"]
 
     # obecnou normu jen navrhne; přijmout ji nemůže
     client.post(reverse("norm_new"), _form(metric, platna=1, mean=33))
@@ -220,7 +244,8 @@ def test_metodik_sportu_rozhoduje_o_normach_sveho_sportu(lab):  # noqa: F811
     access.forget(fp)
     fp_client = _client(fp)
     page = fp_client.get(_url(metric)).content.decode()
-    assert "Petr Vzorový" in page and "rozhodujete vy" in page
+    assert 'value="prijmout"' in page                       # o návrhu obecné normy rozhodne
+    assert "Jen ke čtení, hodnoty mění Eva Metodická." in page      # o florbalu ne
     fp_client.post(_url(metric), {"akce": "prijmout", "zaznam": general.pk,
                                   "reason": "větší vzorek"})
     general.refresh_from_db()
@@ -244,7 +269,7 @@ def test_navrh_prijeti_nahrazeni_a_historie(lab):  # noqa: F811
     client.post(reverse("norm_new"), _form(metric, sport=florbal.pk, mean=32))   # návrh
     proposal = Norm.objects.get(status=Status.PROPOSED)
     page = client.get(_url(metric)).content.decode()
-    assert "Návrhy k rozhodnutí" in page and "teď platí 30 ± 4" in page
+    assert "Čeká na rozhodnutí" in page and "Teď platí 30 ± 4 cm, Novák J et al. (2021)." in page
     # přijetí bez odůvodnění nejde – pro skupinu už norma platí
     response = client.post(_url(metric), {"akce": "prijmout", "zaznam": proposal.pk}, follow=True)
     assert "napište, proč ji nahrazujete" in response.content.decode()

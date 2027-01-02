@@ -15,7 +15,7 @@ Fungují stejně jako MDC a SWC:
 
 Stránky (odkaz *Podrobnosti a historie* u otázky Je to hodně, nebo málo?):
 stránka ukazatele (co platí, skupiny, návrhy, návrh z literatury, historie),
-formulář normy v pěti částech (nová norma, návrh, nová verze) a oprava
+formulář normy (nová norma, návrh, nová verze) a oprava
 citace. Pro klienta platí nejkonkrétnější platná norma, která na něj sedí
 (apps.analytics.services.find_norm).
 """
@@ -37,8 +37,9 @@ from apps.subjects.models import Subject
 from . import norms as rules
 from . import protocol_setup as setup
 from .models import PERCENTILE_KEYS, MetricDef, Norm, Protocol
+from .result_setup import _unit
 from .steps import catalog_status
-from .threshold_views import context_for, deciders, products_label, qualifier_options
+from .threshold_views import context_for, heading, product_codes, qualifier_options
 
 PERCENTILES = PERCENTILE_KEYS
 SEX = [("", "obě pohlaví"), ("F", "ženy"), ("M", "muži")]
@@ -162,6 +163,37 @@ def _incomplete(norm) -> bool:
 
 # --- stránka ukazatele ------------------------------------------------------------------------
 
+def _range_rows(user, metric, active, sport) -> list[dict]:
+    """Co platí: skupina a její běžné rozmezí na společné ose; vybraný sport první."""
+    from apps.analytics.charts import cz
+    from apps.reports.sentences import middle_half
+
+    people, codes = access.Responsibility(user.organization), product_codes(metric)
+    rows = []
+    for norm in sorted(active, key=lambda n: (
+            bool(n.sport_id), sport is None or n.sport_id != sport.pk,
+            n.sport.name if n.sport_id else "", n.sex, n.age_min or 0, n.pk)):
+        head, more = heading(norm)
+        half = middle_half({"norm": norm if norm.mean is not None and norm.sd else None,
+                            "norm_pct": norm})
+        rows.append({
+            "norm": norm, "head": head, "more": more, "half": half,
+            "text": "–".join(cz(x, metric.decimals) for x in half) + _unit(metric) if half else "",
+            "may_decide": rules.may_decide(user, metric, norm.sport_id),
+            "fits": _fits(user, norm), "incomplete": _incomplete(norm),
+            "who": ", ".join(people.for_sport(norm.sport_id) if norm.sport_id
+                             else people.for_products(codes)) or "správce"})
+    drawn = [row["half"] for row in rows if row["half"]]
+    if drawn:                                  # všechna rozmezí na jedné ose, aby šla porovnat
+        low, high = min(x for x, _ in drawn), max(x for _, x in drawn)
+        room = (high - low) * .2 or abs(high) * .2 or 1
+        for row in rows:
+            if row["half"]:
+                start, end = (100 * (x - low + room) / (high - low + 2 * room) for x in row["half"])
+                row.update(start=f"{start:.1f}", width=f"{end - start:.1f}")
+    return rows
+
+
 @login_required
 def norm_metric(request, pk):
     metric = _metric(request, pk)
@@ -178,34 +210,30 @@ def norm_metric(request, pk):
 
     norms = list(_norms(user, metric))
     active = [n for n in norms if n.status == Status.ACTIVE]
-    for norm in active:
-        norm.may_decide = rules.may_decide(user, metric, norm.sport_id)
-        norm.fits = _fits(user, norm)
-        norm.incomplete = _incomplete(norm)
-    general = sorted((n for n in active if not n.sport_id),
-                     key=lambda n: (-n.specificity, n.scope_label))
-    groups = sorted((n for n in active if n.sport_id),
-                    key=lambda n: (n.sport.name, -n.specificity, n.scope_label))
+    unit = _unit(metric)
     proposals = sorted((n for n in norms if n.status == Status.PROPOSED),
                        key=lambda n: n.created_at, reverse=True)
     for norm in proposals:
         norm.may_decide = rules.may_decide(user, metric, norm.sport_id)
-        norm.current = rules.active_for_scope(norm)
-        norm.who = _who_decides(norm)
+        now = rules.active_for_scope(norm)
+        norm.text = norm.values_text + unit
+        norm.ted = f"{now.values_text}{unit}, {now.short_source}" if now is not None else ""
     history = sorted((n for n in norms if n.status in (Status.REPLACED, Status.RETIRED,
                                                        Status.REJECTED)),
                      key=lambda n: n.decided_at or n.updated_at, reverse=True)
-    own = [n for n in groups if sport is not None and n.sport_id == sport.pk]
+    for norm in history:
+        norm.co = norm.values_text + unit
+        norm.novy = norm.replaced_by.values_text + unit if norm.replaced_by else ""
     return render(request, "catalog/norm_metric.html", {
-        "metric": metric, "kind_label": products_label(metric),
-        **context, "may_propose": may_propose,
-        "may_decide": rules.may_decide(user, metric, sport),
-        "deciders": deciders(user, metric, sport),
-        "general_deciders": deciders(user, metric, None),
-        "own": own, "general": general, "groups": groups, "proposals": proposals,
+        "metric": metric, "unit": unit, **context, "may_propose": may_propose,
+        "rows": _range_rows(user, metric, active, sport),
+        "for_all": any(n.is_general for n in active),
+        "our_clients": bool(user.organization and user.organization.reference_enabled
+                            and metric.own_data is not False),
+        "proposals": proposals,
         "history": history, "ai": norm_ai.state(metric),
-        "initial_context": {"sport": sport.pk if sport else None},
-        "form_sports": context["sports"], "allow_general": not context["restricted"],
+        "initial": {"sport": sport.pk if sport else None},
+        "allow_general": not context["restricted"],
         "protocols": _protocols(metric), "levels": Subject.Level.choices,
         "sides": [(Side.LEFT, "levá"), (Side.RIGHT, "pravá"), (Side.BILATERAL, "oboustranně")],
         "qualifiers": qualifier_options(metric),
@@ -394,7 +422,7 @@ def article_choices():
 @login_required
 def norm_new(request):
     """
-    Formulář normy v pěti částech: nová norma nebo návrh (z přehledu či stránky
+    Formulář normy: nová norma nebo návrh (z přehledu či stránky
     ukazatele), nebo nová verze platné normy (?nahradit=…, skupina a čísla
     předvyplněné; uložení starou nahradí s odůvodněním).
     """
@@ -433,7 +461,7 @@ def norm_new(request):
             if sport_ctx is not None:
                 data["sport"] = str(sport_ctx.pk)
     metric = next((m for m in metrics if str(m.pk) == data["metric"]), None)
-    # „Uložit a platí“ jen tomu, kdo může u ukazatele o něčem rozhodnout (o které
+    # „Uložit, platí hned“ jen tomu, kdo může u ukazatele o něčem rozhodnout (o které
     # skupině smí, ověří uložení; jinak se norma uloží jako návrh)
     if metric is not None:
         decides_any = rules.may_decide(user, metric, None) or any(
@@ -449,6 +477,9 @@ def norm_new(request):
         "sexes": SEX, "levels": Subject.Level.choices, "sides": Side.choices,
         "modes": MODES, "percentile_rows": [(p, data[f"p{p}"]) for p in PERCENTILES],
         "has_percentiles": any(data[f"p{p}"] for p in PERCENTILES),
+        "narrow": any(data[f] for f in ("level", "side", "mass_min", "mass_max", "mode", "speed",
+                                        "protocol")),
+        "unit": _unit(metric).strip() if metric else "",
         "articles": article_choices(), "may_decide_any": decides_any,
     })
 
@@ -515,6 +546,5 @@ def norm_edit(request, pk):
             messages.info(request, "Beze změny.")
         return redirect(_url(metric, "platne"))
     return render(request, "catalog/norm_edit.html", {
-        "norm": norm, "metric": metric, "fits": _fits(user, norm),
-        "articles": article_choices(),
+        "norm": norm, "metric": metric, "unit": _unit(metric), "articles": article_choices(),
     })

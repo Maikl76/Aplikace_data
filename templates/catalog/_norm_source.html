@@ -1,5 +1,4 @@
-{# Zdroj normy: citace, velikost vzorku, DOI, článek z knihovny, poznámka. #}
-<span class="block">{{ n.source_citation }}{% if n.sample_size %} (n = {{ n.sample_size }}){% endif %}</span>
-{% if n.source_doi %}<a class="link text-xs" href="{{ n.doi_url }}" target="_blank" rel="noopener">DOI {{ n.source_doi }}</a>{% endif %}
-{% if n.article_id %}<a class="link text-xs" href="{% url 'article_edit' n.article_id %}">v knihovně</a>{% endif %}
-{% if n.note %}<span class="block text-xs text-muted">{{ n.note|truncatechars:160 }}</span>{% endif %}
+{# Zdroj normy: citace, počet lidí, DOI, článek z knihovny, poznámka. r = norma #}
+{{ r.source_citation }}{% if r.sample_size %} (n = {{ r.sample_size }}){% endif %}
+{% if r.source_doi or r.article_id %}<span class="block text-xs">{% if r.source_doi %}<a class="link" href="{{ r.doi_url }}" target="_blank" rel="noopener">DOI {{ r.source_doi }}</a>{% endif %}{% if r.source_doi and r.article_id %} · {% endif %}{% if r.article_id %}<a class="link" href="{% url 'article_edit' r.article_id %}">článek v knihovně</a>{% endif %}</span>{% endif %}
+{% if r.note %}<span class="block text-xs text-muted mt-1">{{ r.note|truncatechars:160 }}</span>{% endif %}

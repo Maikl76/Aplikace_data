@@ -286,7 +286,7 @@ def test_normy_odectene_z_grafu(lab):
     url = reverse("norm_metric", args=[lab["metric"].pk]) + f"?pro={lab['florbal'].pk}"
     html = client.get(url).content.decode()
     assert html.count("data-z-clanku>odečteno z grafu</span>") == 2
-    assert "Navrhl jazykový model z literatury" not in html
+    assert html.count("číslo z grafu je jen přibližné") == 2 and "Našla AI" not in html
 
 
 @pytest.mark.parametrize(("values", "error"), [

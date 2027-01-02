@@ -48,10 +48,11 @@ Normu nastavíte u výsledku v otázce **Je to hodně, nebo málo?** (`docs/meto
 hodnoty z článku, nebo zapsat vlastní hodnoty laboratoře – i víc najednou. Volbou **Pro koho**
 platí pro všechny, nebo jen pro jeden sport.
 
-Odkaz **Podrobnosti a historie** u otázky otevře stránku výsledku se všemi podmínkami: co pro
-vybraný sport platí, platné normy (s tím, kolika aktivním klientům pracoviště dnes sedí), návrhy
-k rozhodnutí, návrh z literatury a historie. Metodik sportu bez nastavení testů tam pracuje vždy
-pro svůj sport; obecné normy vidí vedle.
+Odkaz **Podrobnosti a historie** u otázky otevře stránku *S čím se výsledek srovnává*. Každá skupina
+je jeden řádek a její běžné rozmezí (prostřední polovina skupiny) je nakreslené na společné ose, takže
+jde skupiny porovnat pohledem. Po rozkliknutí je vidět zdroj, kolik našich klientů do skupiny patří
+a tlačítka *Změnit*, *Opravit zdroj* a *Zrušit*. Nahoře jsou návrhy, když nějaké čekají, dole hledání
+v článcích a historie. Kdo přijde od sportu, má jeho skupiny první.
 
 **Rozhoduje vždy ten, kdo za ukazatel odpovídá:**
 
@@ -61,8 +62,8 @@ pro svůj sport; obecné normy vidí vedle.
 - správce smí vše.
 
 Ostatní kolegové s nastavením testů nebo sportů přidají **návrh**. Metodik
-sportu obecnou normu jen navrhne („všechna (obecná norma – jen jako
-návrh)“). Laborant normy jen čte.
+sportu obecnou normu jen navrhne („všichni (jen jako návrh)“).
+Laborant normy jen čte.
 
 ## Jedna platná norma pro skupinu
 
@@ -70,17 +71,17 @@ Pro tutéž skupinu platí **jedna norma z literatury** a vedle ní může plati
 hodnotami laboratoře** (`Norm.lab_value`, zapsaná u výsledku volbou *Zapíšu vlastní hodnoty*). Zpráva
 ukáže obě srovnání.
 
-- **Nová norma**: formulář v pěti částech (ukazatel, podmínky platnosti, hodnoty,
-  zdroj, poznámka). „Uložit a platí“ ji použije u skupiny, za kterou
-  odpovídáte; „Uložit jako návrh“ ji nechá k rozhodnutí.
+- **Nová norma** (*Přidat hodnoty*): pro koho, hodnoty a odkud jsou; méně časté údaje
+  (úroveň, hmotnost, strana, test, percentily, DOI) jsou sbalené. *Uložit, platí hned*
+  ji použije u skupiny, za kterou odpovídáte; *Uložit jako návrh* ji nechá k rozhodnutí.
 - **Návrh** nic nemění, dokud ho nepřijme ten, kdo za skupinu odpovídá.
   Když pro skupinu už norma platí, přijetí ji nahradí – to chce odůvodnění.
-- **Nová verze**: změna čísel nebo skupiny. Formulář je předvyplněný; uložení
+- **Nová verze** (*Změnit*): změna čísel nebo skupiny. Formulář je předvyplněný; uložení
   dosavadní normu nahradí (i když se změnila skupina, třeba z „ženy · národní
   úroveň“ na všechny) – s odůvodněním.
-- **Oprava citace**: překlep v citaci, doplněné DOI, poznámka nebo článek
+- **Oprava citace** (*Opravit zdroj*): překlep v citaci, doplněné DOI, poznámka nebo článek
   z knihovny se opraví přímo, bez nové verze (oprava je v auditu).
-- **Vyřazení** místo smazání: platná norma přestane platit, vždy s odůvodněním.
+- **Vyřazení** místo smazání (*Zrušit*): platná norma přestane platit, vždy s odůvodněním.
 
 Nahrazené, vyřazené a odmítnuté normy zůstávají v **historii** i s tím, kdo,
 kdy a proč rozhodl.
@@ -103,7 +104,7 @@ kdy a proč rozhodl.
 
 ## Návrh z literatury (AI)
 
-Na stránce ukazatele *Navrhnout normu z literatury* pro zvolenou skupinu –
+Na stránce *S čím se výsledek srovnává* → *Najít v článcích* pro zvolenou skupinu –
 stejná cesta jako u MDC:
 
 1. Jazykový model napíše 1–2 anglické dotazy do PubMedu na normativní

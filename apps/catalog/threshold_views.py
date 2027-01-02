@@ -1,18 +1,18 @@
 """
-MDC a SWC jednoho ukazatele – obecná hodnota a hodnoty pro skupiny klientů.
+Kdy je změna skutečná: chyba měření (MDC) a důležitá změna (SWC) jednoho ukazatele, pro
+všechny a pro skupiny klientů.
 
 U výsledku otázka Je změna skutečná? → Podrobnosti a historie. Na jedné stránce:
 
-- platné hodnoty (obecná a pro skupiny – sport či zaměření, pohlaví, věk,
-  úroveň, strana, test) se zdrojem a s tím, kdo a kdy rozhodl;
-- návrhy k rozhodnutí: od kolegů, od AI z literatury a automaticky SWC
-  z norem (0,2 × SD);
-- přidání hodnoty nebo návrhu;
+- co platí: řádek pro každou skupinu (sport či zaměření, pohlaví, věk, úroveň, strana, test)
+  s pruhem, odkud je změna skutečná; po rozkliknutí zdroj, kdo rozhodl, změna a zrušení;
+- návrhy kolegů a AI z literatury, jen když nějaké čekají;
+- přidání: zapsat, najít v článcích, spočítat z našich měření, převzít SWC ze srovnávacích
+  hodnot (0,2 × SD) – sbalené;
 - historie (nahrazené, vyřazené a odmítnuté hodnoty i s odůvodněním).
 
-Stránka ukazuje, pro koho se pracuje („Pro koho“): metodik s výběrem sportů
-pracuje pro své sporty (co doplní, platí pro jeho sport), správce a účet se
-všemi sporty pro obecnou hodnotu nebo pro vybraný sport.
+``?pro=<sport>`` = odkud se přišlo: jeho řádky jsou první a formulář ho má předvybraný. Metodik
+s výběrem sportů pracuje vždy pro svůj sport.
 
 Rozhoduje vždy ten, kdo za oblast odpovídá: o hodnotě pro sport metodik toho
 sportu (jako u norem), o obecné hodnotě správce nebo metodik odpovědný za produkt. Navrhnout smí každý s nastavením testů nebo sportů.
@@ -33,6 +33,7 @@ from apps.subjects.models import Subject
 
 from . import thresholds
 from .models import ChangeThreshold, MetricDef, Norm, Protocol
+from .result_setup import _unit
 
 Kind = ChangeThreshold.Kind
 Status = ChangeThreshold.Status
@@ -272,94 +273,148 @@ def _cz(value) -> str:
 
 # --- stránka -----------------------------------------------------------------------------
 
-def _rows(metric, kind):
-    records = list(ChangeThreshold.objects.filter(metric=metric, kind=kind)
-                   .select_related("sport", "protocol", "article", "replaced_by"))
-    general = thresholds.general(metric, kind)
-    active = [r for r in records if r.status == Status.ACTIVE]
-    general_record = next((r for r in active if r.is_general), None)
-    if general_record is not None and (general is None or general_record.value != general.value):
-        general_record = None          # obecná hodnota změněná mimo tuto stránku (administrace)
-    groups = sorted((r for r in active if not r.is_general),
-                    key=lambda r: (r.sport.name if r.sport_id else "", r.specificity, r.pk))
-    proposals = [r for r in records if r.status == Status.PROPOSED]
-    for proposal in proposals:      # co by návrh nahradil
-        same = next((a for a in active if a.scope_key == proposal.scope_key), None)
-        proposal.current_value = (same.value if same else
-                                  general.value if proposal.is_general and general else None)
-    return {"general": general, "general_record": general_record, "groups": groups,
-            "proposals": proposals,
-            "history": sorted((r for r in records if r.status in (Status.REPLACED, Status.RETIRED,
-                                                                  Status.REJECTED)),
-                              key=lambda r: r.decided_at or r.updated_at, reverse=True)}
+TITLES = {Kind.MDC: "Skutečná změna", Kind.SWC: "Důležitá změna"}
+
+
+def _words(metric, value) -> str:
+    return _cz(value) + _unit(metric)
+
+
+def heading(record) -> tuple[str, str]:
+    """Skupina do seznamu (MDC i normy): („Tenis“, „dívky · 12–13 let“); celý sport bez druhé části."""
+    label = record.scope_label
+    if label == record.GENERAL_LABEL:
+        return "Všichni", ""
+    if not record.sport_id:
+        return "Všechny sporty", label
+    head, _, more = label.partition(" · ")
+    return head, more
+
+
+def _value_rows(metric, user, active, sport) -> list[dict]:
+    """
+    Co platí: řádek pro všechny a pro každou skupinu s vlastní hodnotou (vybraný sport první).
+    Co skupina vlastní nemá, bere jako ve zprávě z nejkonkrétnější hodnoty, která na ni platí.
+    """
+    people, codes = access.Responsibility(user.organization), product_codes(metric)
+    general = {kind: thresholds.general(metric, kind) for kind in TITLES}
+
+    def value(kind, group) -> dict:
+        records = [r for r in active if r.kind == kind]
+        record = max((r for r in records if group is not None and not r.is_general
+                      and r.covers(group)), key=lambda r: (r.specificity, r.pk), default=None)
+        found = general[kind] if record is None else record
+        if record is None and found is not None:
+            # obecná hodnota změněná mimo tuto stránku (administrace) záznam nemá
+            record = next((r for r in records if r.is_general and r.value == found.value), None)
+        number = getattr(found, "value", None)
+        return {
+            "kind": kind, "title": TITLES[kind], "value": number, "record": record,
+            "text": "" if number is None else _words(metric, number),
+            "source": getattr(found, "source", ""),
+            "own": group is None or getattr(record, "scope_key", None) == group.scope_key}
+
+    groups = {r.scope_key: r for r in active if not r.is_general}
+    rows = []
+    for group in [None, *sorted(groups.values(), key=lambda r: (
+            sport is None or r.sport_id != sport.pk, r.sport.name if r.sport_id else "",
+            r.specificity, r.age_min or 0, r.pk))]:
+        sport_id = getattr(group, "sport_id", None)
+        head, more = heading(group) if group else ("Všichni", "")
+        rows.append({
+            "group": group, "head": head, "more": more,
+            "note": "kdo nemá hodnotu své skupiny" if group is None and groups else "",
+            "values": [value(kind, group) for kind in TITLES],
+            "may_decide": thresholds.may_decide(user, metric, sport_id),
+            "who": ", ".join(people.for_sport(sport_id) if sport_id
+                             else people.for_products(codes)) or "správce"})
+    top = 1.4 * max((v["value"] for r in rows for v in r["values"] if v["value"]), default=1)
+    for row in rows:                           # pruhy jsou na společné ose, aby šly porovnat
+        mdc, swc = (v["value"] or 0 for v in row["values"])
+        if mdc:
+            row["sum"] = f"{100 * mdc / top:.1f}"
+            row["mala"] = f"{100 * (swc - mdc) / top:.1f}" if swc > mdc else ""
+    return rows
+
+
+def _proposals(metric, user, records) -> list:
+    """Čekající návrhy a co by každý nahradil."""
+    out = [r for r in records if r.status == Status.PROPOSED]
+    for proposal in out:
+        same = next((r for r in records if r.status == Status.ACTIVE and r.kind == proposal.kind
+                     and r.scope_key == proposal.scope_key), None)
+        now = same or (thresholds.general(metric, proposal.kind) if proposal.is_general else None)
+        proposal.text = f"{TITLES[proposal.kind]} od {_words(metric, proposal.value)}"
+        proposal.ted = _words(metric, now.value) if now is not None else ""
+        proposal.may_decide = thresholds.may_decide(user, metric, proposal.sport_id)
+    return out
+
+
+def _history(metric, records) -> list:
+    """Co přestalo platit nebo se odmítlo, od nejnovějšího."""
+    out = sorted((r for r in records if r.status in (Status.REPLACED, Status.RETIRED,
+                                                     Status.REJECTED)),
+                 key=lambda r: r.decided_at or r.updated_at, reverse=True)
+    for record in out:
+        record.co = f"{TITLES[record.kind].lower()} od {_words(metric, record.value)}"
+        record.novy = _words(metric, record.replaced_by.value) if record.replaced_by else ""
+    return out
+
+
+def _initial(metric, sport, replace, get, typed) -> dict:
+    """Čím je formulář předvyplněný: po chybě tím, co v něm bylo, jinak skupinou."""
+    if typed is not None:
+        number = typed.get("sport") or ""
+        return {**typed.dict(), "sport": int(number) if number.isdigit() else None}
+    if replace is not None:
+        return {**{name: getattr(replace, name) for name in (
+            "kind", "sex", "age_min", "age_max", "level", "side", "mode", "speed")},
+            "sport": replace.sport_id, "protocol": replace.protocol_id}
+    return {"kind": get.get("druh") if get.get("druh") in Kind.values else Kind.MDC,
+            "sport": sport.pk if sport else None}
 
 
 @login_required
 def mdc_metric(request, pk):
     metric = _metric(request, pk)
-    user = request.user
     context = context_for(request, general=True)
-    sport = context["sport"]
-    may_propose = thresholds.may_propose(user)
     if request.method == "POST":
-        if not may_propose:
+        if not thresholds.may_propose(request.user):
             return render(request, "core/odepreno.html",
                           {"duvod": "MDC a SWC navrhuje metodik (nastavení testů nebo sportů) "
                                     "nebo správce." + access.HINT}, status=403)
-        return _post(request, metric, sport)
+        return _post(request, metric, context)
+    return _page(request, metric, context)
+
+
+def _page(request, metric, context, typed=None):
+    """Stránka; ``typed`` = formulář, který nešel uložit (vyplněné hodnoty v něm zůstanou)."""
     from . import threshold_ai
 
-    mdc, swc = _rows(metric, Kind.MDC), _rows(metric, Kind.SWC)
+    user, sport = request.user, context["sport"]
+    records = list(ChangeThreshold.objects.filter(metric=metric)
+                   .select_related("sport", "protocol", "article", "replaced_by"))
     suggestions = norm_suggestions(metric)
-    for block in (mdc, swc):        # kdo smí u které hodnoty rozhodovat
-        if block["general_record"] is not None:
-            block["general_record"].may_decide = thresholds.may_decide(user, metric, None)
-        for record in block["groups"] + block["proposals"]:
-            record.may_decide = thresholds.may_decide(user, metric, record.sport_id)
-        block["general_may_decide"] = thresholds.may_decide(user, metric, None)
     for item in suggestions:
         item["may_decide"] = thresholds.may_decide(user, metric, item["norm"].sport_id)
-    # „nahradit“ u platné hodnoty předvyplní formulář touž skupinou
-    replace = ChangeThreshold.objects.filter(pk=request.GET.get("nahradit") or 0,
-                                             metric=metric).first()
-    kind = request.GET.get("druh") if request.GET.get("druh") in Kind.values else Kind.MDC
-    initial = {"kind": replace.kind if replace else kind,
-               "sport": replace.sport_id if replace else (sport.pk if sport else None),
-               "sex": replace.sex if replace else "",
-               "age_min": replace.age_min if replace else None,
-               "age_max": replace.age_max if replace else None,
-               "level": replace.level if replace else "", "side": replace.side if replace else "",
-               "mode": replace.mode if replace else "",
-               "speed": replace.speed if replace else None,
-               "protocol": replace.protocol_id if replace else None}
+    # „Změnit“ u platné hodnoty předvyplní formulář touž skupinou
+    wanted = (typed or request.GET).get("nahradit") or ""
+    replace = next((r for r in records if str(r.pk) == wanted and r.status == Status.ACTIVE), None)
+    rows = _value_rows(metric, user, [r for r in records if r.status == Status.ACTIVE], sport)
     return render(request, "catalog/mdc_metric.html", {
-        "metric": metric, "kind_label": products_label(metric),
-        **context, "may_propose": may_propose,
-        "may_decide": thresholds.may_decide(user, metric, sport),
-        "may_decide_any": (thresholds.may_decide(user, metric, None)
-                           or any(thresholds.may_decide(user, metric, s.pk)
-                                  for s in context["sports"])),
+        "metric": metric, "unit": _unit(metric).strip(), **context,
+        "may_propose": thresholds.may_propose(user),
+        "may_decide_any": any(thresholds.may_decide(user, metric, s)
+                              for s in [None, *context["sports"]]),
+        "rows": rows, "s_pruhem": any(r.get("sum") for r in rows),
+        "s_malou": any(r.get("mala") for r in rows),
+        "proposals": _proposals(metric, user, records), "norm_suggestions": suggestions,
+        "history": _history(metric, records),
+        "replace": replace, "typed": typed is not None,
+        "initial": _initial(metric, sport, replace, request.GET, typed),
         "initial_context": {"sport": sport.pk if sport else None},
-        "deciders": deciders(user, metric, sport),
-        "general_deciders": deciders(user, metric, None),
-        "now": [{"kind": k, "record": sport_value(metric, k, sport),
-                 "general": thresholds.general(metric, k)} for k in (Kind.MDC, Kind.SWC)],
-        "blocks": [
-            {"kind": Kind.MDC, "title": "MDC – nejmenší detekovatelná změna", "rows": mdc,
-             "help": "Změna menší než MDC může být jen chyba měření – zpráva o ní neřekne "
-                     "„zlepšení“. Vlastnost měření: přístroj, protokol, testující, populace."},
-            {"kind": Kind.SWC, "title": "SWC – nejmenší prakticky významná změna", "rows": swc,
-             "help": "Obvykle 0,2 × SD mezi klienty dané skupiny – homogenní tým má menší SWC "
-                     "než smíšená skupina. Vlastnost populace."},
-        ],
-        "proposals": mdc["proposals"] + swc["proposals"],
-        "history": sorted(mdc["history"] + swc["history"],
-                          key=lambda r: r.decided_at or r.updated_at, reverse=True),
-        "replace": replace if replace and replace.status == Status.ACTIVE else None,
-        "initial": initial, "norm_suggestions": suggestions,
-        "proposal_count": len(mdc["proposals"]) + len(swc["proposals"]) + len(suggestions),
-        "form_sports": context["sports"], "allow_general": not context["restricted"],
-        "protocols": _protocols(metric),
+        "writing": bool(typed or replace or request.GET.get("druh")),
+        "allow_general": not context["restricted"], "protocols": _protocols(metric),
         "articles": _articles(metric)[:100], "levels": Subject.Level.choices, "sides": SIDES,
         "qualifiers": qualifier_options(metric),
         "source_kinds": [c for c in Source.choices if c[0] != Source.EARLIER],
@@ -376,11 +431,11 @@ def _not_yours(request, metric, sport, record_sport=None):
     return redirect(_url(metric, "navrhy", sport))
 
 
-def _post(request, metric, sport):
-    user = request.user
+def _post(request, metric, context):
+    user, sport = request.user, context["sport"]
     action = request.POST.get("akce", "")
     if action == "pridat":
-        return _add(request, metric, sport)
+        return _add(request, metric, context)
     if action == "navrh_ai":
         from . import threshold_ai
 
@@ -424,12 +479,12 @@ def _post(request, metric, sport):
             record_audit(request, metric, record, "vyřazena")
             messages.success(request, f"{record.get_kind_display()} pro „{record.scope_label}“ "
                                       "vyřazena – pro tuto skupinu teď platí obecnější hodnota.")
-            return redirect(_url(metric, sport=sport))
+            return redirect(_url(metric, "plati", sport))
     except thresholds.ThresholdError as exc:
         messages.error(request, str(exc))
-        return redirect(_url(metric, sport=sport))
+        return redirect(_url(metric, "plati", sport))
     messages.error(request, "Neznámá akce.")
-    return redirect(_url(metric, sport=sport))
+    return redirect(_url(metric, "plati", sport))
 
 
 def _activate(request, metric, record, reason, sport=None):
@@ -444,16 +499,16 @@ def _activate(request, metric, record, reason, sport=None):
     record_audit(request, metric, record, "platí")
     messages.success(request, f"{record.get_kind_display()} {_cz(record.value)} {metric.unit} teď "
                               f"platí pro „{record.scope_label}“.")
-    return redirect(_url(metric, sport=sport))
+    return redirect(_url(metric, "plati", sport))
 
 
-def _add(request, metric, sport):
-    user = request.user
+def _add(request, metric, context):
+    user, sport = request.user, context["sport"]
     try:
         kind, fields = _read_value(request.POST, user, metric)
     except ValueError as exc:
         messages.error(request, str(exc))
-        return redirect(_url(metric, "pridat", sport))
+        return _page(request, metric, context, typed=request.POST)
     record = thresholds.propose(metric, kind, user=user, **fields)
     decides = thresholds.may_decide(user, metric, record.sport_id)
     if request.POST.get("platna") and decides:
@@ -466,7 +521,7 @@ def _add(request, metric, sport):
         record_audit(request, metric, record, "platí")
         messages.success(request, f"{record.get_kind_display()} {_cz(record.value)} {metric.unit} "
                                   f"platí pro „{record.scope_label}“.")
-        return redirect(_url(metric, sport=sport))
+        return redirect(_url(metric, "plati", sport))
     record_audit(request, metric, record, "návrh")
     who = ("metodik tohoto sportu" if record.sport_id
            else "správce nebo metodik odpovědný za produkt")

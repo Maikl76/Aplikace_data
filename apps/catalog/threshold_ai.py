@@ -202,7 +202,7 @@ def execute(search_pk: int, runner=None) -> None:
 
 
 def start_view(request, metric, sport=None):
-    """Formulář „Navrhnout z literatury“ na stránce ukazatele (``sport`` = kontext stránky)."""
+    """Formulář „Najít v článcích“ na stránce ukazatele (``sport`` = kontext stránky)."""
     from .threshold_views import ScopeError, read_scope
 
     url = reverse("mdc_metric", args=[metric.pk]) + (f"?pro={sport.pk}" if sport else "")

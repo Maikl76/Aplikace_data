@@ -412,7 +412,7 @@ def test_metodik_nastavuje_jen_sve_sporty_a_metodiky(lab):
                        follow=True).content.decode()
     assert "Tady jen navrhujete" in text
     assert Norm.objects.get(pk=theirs.pk).status == Norm.Status.ACTIVE
-    assert "jen ke čtení" in client.get(metric_url).content.decode()
+    assert "Jen ke čtení" in client.get(metric_url).content.decode()
     client.post(reverse("norm_new"), {"metric": cmj_height.pk, "sport": "", "mean": "31", "sd": "2",
                                       "platna": "1",
                                       "source_citation": "Citace dostatečně dlouhá pro normu napříč"})

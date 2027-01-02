@@ -1,0 +1,42 @@
+{% load ui %}
+{# Zapsat hodnotu MDC nebo SWC; po chybě zůstane vyplněná (initial). #}
+<form method="post" action="#pridat" class="grid gap-4">{% csrf_token %}
+  <input type="hidden" name="akce" value="pridat"><input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">
+  {% if replace %}<input type="hidden" name="nahradit" value="{{ replace.pk }}">{% endif %}
+  <div class="skupina-pole dve" role="radiogroup" aria-label="Co zapisujete">
+    <label class="vyber"><input type="radio" name="kind" value="mdc" {% if initial.kind != "swc" %}checked{% endif %}>
+      <span><strong>Skutečná změna</strong><span class="block text-sm text-2">od kolika to není jen nepřesnost měření (MDC)</span></span></label>
+    <label class="vyber"><input type="radio" name="kind" value="swc" {% if initial.kind == "swc" %}checked{% endif %}>
+      <span><strong>Důležitá změna</strong><span class="block text-sm text-2">od kolika už něco znamená v praxi (SWC)</span></span></label>
+  </div>
+  {% include "catalog/_mdc_scope.html" %}
+  <div class="hod-zapis">
+    <label class="block"><span class="text-sm font-medium">Hodnota{% if unit %} ({{ unit }}){% endif %}</span>
+      <input name="value" value="{{ initial.value }}" inputmode="decimal" required class="input mt-1"></label>
+    <label class="block"><span class="text-sm font-medium">Odkud je</span>
+      <select name="source_kind" required class="input mt-1"><option value="">vyberte</option>{% for value, label in source_kinds %}<option value="{{ value }}" {% if initial.source_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label class="block"><span class="text-sm font-medium">Zdroj</span>
+      <input name="citation" value="{{ initial.citation }}" maxlength="500" class="input mt-1" placeholder="Novák (2024), nebo kdy jste měřili a kolik lidí"></label>
+  </div>
+  <details{% if typed %} open{% endif %}><summary class="link text-sm cursor-pointer">Další údaje (článek, počet lidí, výpočet)</summary>
+    <div class="skupina-pole mt-2">
+      <label class="block" style="grid-column: 1 / -1"><span class="text-sm font-medium">Článek z knihovny</span>
+        <select name="article" class="input mt-1"><option value="">žádný</option>{% for a in articles %}<option value="{{ a.pk }}" {% if initial.article == a.pk|stringformat:"s" %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+      <label class="block"><span class="text-sm font-medium">DOI</span><input name="doi" value="{{ initial.doi }}" maxlength="120" class="input mt-1"></label>
+      <label class="block"><span class="text-sm font-medium">Počet lidí</span><input name="sample_size" value="{{ initial.sample_size }}" inputmode="numeric" class="input mt-1"></label>
+      <label class="block"><span class="text-sm font-medium">Jistota MDC</span>
+        <select name="mdc_level" class="input mt-1"><option value="">neuvedeno</option><option value="95" {% if initial.mdc_level == "95" %}selected{% endif %}>95 %</option><option value="90" {% if initial.mdc_level == "90" %}selected{% endif %}>90 %</option></select></label>
+      <label class="block"><span class="text-sm font-medium">Typická chyba</span>
+        <input name="typical_error" value="{{ initial.typical_error }}" inputmode="decimal" class="input mt-1" placeholder="TE nebo SEM"></label>
+      <label class="block"><span class="text-sm font-medium">Výpočet SWC</span>
+        <select name="swc_method" class="input mt-1"><option value="">neuvedeno</option>{% for value, label in swc_methods %}<option value="{{ value }}" {% if initial.swc_method == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label class="block" style="grid-column: 1 / -1"><span class="text-sm font-medium">Jak hodnota vznikla</span>
+        <textarea name="detail" rows="2" class="input mt-1">{{ initial.detail }}</textarea></label>
+    </div></details>
+  {% if may_decide_any %}<label class="block"><span class="text-sm font-medium">Proč se hodnota mění</span>{% if not replace %} <span class="text-xs text-muted">jen když pro skupinu už nějaká platí</span>{% endif %}
+    <input name="reason" value="{{ initial.reason }}" maxlength="2000" class="input mt-1" {% if replace %}required{% endif %}></label>{% endif %}
+  <div class="flex flex-wrap gap-2">
+    {% if may_decide_any %}<button name="platna" value="1" class="btn btn-primary">{% if replace %}Změnit hodnotu{% else %}Uložit, platí hned{% endif %}</button>{% endif %}
+    <button class="btn{% if not may_decide_any %} btn-primary{% endif %}">Uložit jako návrh</button>
+  </div>
+</form>

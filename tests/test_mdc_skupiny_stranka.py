@@ -49,9 +49,11 @@ def _form(lab, **extra):  # noqa: F811
 def test_spravce_prida_hodnotu_pro_skupinu_a_nahradi_ji_s_oduvodnenim(lab):  # noqa: F811
     metric, admin = lab["metric"], lab["admin"]
     client = _client(admin)
-    page = client.get(_url(metric)).content.decode()
-    assert "obecná – všichni" in page and "rozhodujete vy" in page
-    assert "Navrhnout z literatury" in page
+    page = client.get(_url(metric))
+    row, = page.context["rows"]                    # zatím jen společná hodnota
+    assert row["head"] == "Všichni" and row["may_decide"]
+    assert [v["text"] for v in row["values"]] == ["3 cm", ""]
+    assert "Najít v článcích" in page.content.decode() and 'id="navrhy"' not in page.content.decode()
 
     client.post(_url(metric), _form(lab, platna="1"))
     record = ChangeThreshold.objects.get(metric=metric, sport=lab["florbal"])
@@ -87,7 +89,7 @@ def test_nahradit_predvyplni_skupinu(lab):  # noqa: F811
         metric, "mdc", value=2.0, sport=lab["florbal"], sex="F", age_min=15, age_max=19,
         source_kind="literatura", citation="studie"))
     page = _client(lab["admin"]).get(_url(metric) + f"?nahradit={record.pk}").content.decode()
-    assert "Nahradit hodnotu pro „Florbal · ženy · 15–19 let“" in page
+    assert "Změnit hodnotu: Florbal · ženy · 15–19 let" in page and 'id="pridat" open' in page
     assert f'<option value="{lab["florbal"].pk}" selected>' in page
     assert 'name="age_min" inputmode="numeric" value="15"' in page
 
@@ -108,27 +110,23 @@ def test_metodik_sportu_pracuje_pro_svuj_sport(lab):  # noqa: F811
     eva = _sport_methodologist(lab, "eva", florbal)
     client = _client(eva)
     page = client.get(_url(metric)).content.decode()
-    assert "Pro sport Florbal teď platí" in page and "tady rozhodujete vy" in page
-    assert "Pro sport Florbal zatím vlastní hodnota není – platí obecná." in page
-    assert "Co tu doplníte, platí pro <strong>sport Florbal</strong>" in page
-    assert "Obecné hodnoty (všichni)" not in page                 # obecnou nevybírá
-    assert "všechny sporty (obecná hodnota)" not in page and "Hokej" not in page
+    assert "všichni (jen jako návrh)" in page and "Hokej" not in page
     assert f'<option value="{florbal.pk}" selected>' in page
-    general_row = page.split('data-platne="mdc"')[1].split("</tr>")[1]
-    assert "jen ke čtení" in general_row
+    shared = page.split('data-skupina="vsichni"')[1].split("</details>")[0]
+    assert "Jen ke čtení, hodnoty mění" in shared and "nahradit=" not in shared
 
     client.post(_url(metric), _form(lab, platna="1"))             # sport = florbal
     record = ChangeThreshold.objects.get(metric=metric, sport=florbal)
     assert record.status == Status.ACTIVE and record.decided_by == eva
     page = client.get(_url(metric)).content.decode()
-    assert "hodnota pro sport Florbal" in page
+    own = page.split(f'data-skupina="{record.pk}"')[1]
+    assert f"?nahradit={record.pk}&amp;pro={florbal.pk}#pridat" in own
 
     # jiný sport nezadá; obecnou hodnotu jen navrhne (rozhodne správce nebo metodik produktu)
     response = client.post(_url(metric), _form(lab, platna="1", value="1,5",
                                                sport=lab["hokej"].pk), follow=True)
     assert "Vyberte sport ze svého rozsahu" in response.content.decode()
     assert not ChangeThreshold.objects.filter(metric=metric, value=1.5).exists()
-    assert "všechny sporty (obecná – jen jako návrh)" in page
     response = client.post(_url(metric), _form(lab, platna="1", value="1,6", sport=""),
                            follow=True)
     assert "rozhodne správce nebo metodik odpovědný za produkt" in response.content.decode()
@@ -148,8 +146,6 @@ def test_obecnou_hodnotu_navrhne_kdo_neodpovida_za_druh_testu(lab):  # noqa: F81
     spiro = User.objects.create(username="spiro", organization=org, role=Role.METHODOLOGIST)
     access.grant(spiro, configured=True, all_families=False, families=["spiro"])
     client = _client(spiro)
-    page = client.get(_url(metric)).content.decode()
-    assert "Obecné hodnoty (všichni)" in page and "vy můžete přidat návrh" in page
     client.post(_url(metric), _form(lab, platna="1", sport=""))
     proposal = ChangeThreshold.objects.get(metric=metric, sport=None, value=2.1)
     assert proposal.status == Status.PROPOSED and proposal.proposed_by == spiro
@@ -172,8 +168,12 @@ def test_spatne_vyplneny_formular(lab):  # noqa: F811
     for extra, text in [({"value": ""}, "kladné číslo"), ({"value": "abc"}, "musí být čísla"),
                         ({"source_kind": ""}, "druh zdroje"),
                         ({"citation": ""}, "napište zdroj")]:
-        response = client.post(_url(metric), _form(lab, **extra), follow=True)
-        assert text in response.content.decode()
+        response = client.post(_url(metric), _form(lab, detail="dlouhý popis", **extra))
+        html = response.content.decode()
+        assert text in html and 'id="pridat" open' in html
+        # co bylo vyplněné, ve formuláři zůstane
+        assert "dlouhý popis</textarea>" in html
+        assert f'<option value="{lab["florbal"].pk}" selected>' in html
     assert not ChangeThreshold.objects.filter(metric=metric, sport=lab["florbal"]).exists()
 
 
@@ -339,7 +339,37 @@ def test_navrh_ukaze_co_by_nahradil(lab):  # noqa: F811
                                   source_kind="literatura", citation="b")
     general = thresholds.propose(metric, "mdc", value=2.8, source_kind="literatura", citation="c")
     page = _client(lab["admin"]).get(_url(metric)).content.decode()
-    card = page.split(f'data-navrh="{proposal.pk}"')[1].split("</article>")[0]
-    assert "teď platí 2.5 cm" in card or "teď platí 2,5 cm" in card
-    card = page.split(f'data-navrh="{general.pk}"')[1].split("</article>")[0]
-    assert "teď platí 3.0 cm" in card or "teď platí 3,0 cm" in card
+    for record, now in ((proposal, "2,5 cm"), (general, "3 cm")):
+        card = page.split(f'data-navrh="{record.pk}"')[1].split("</form>")[0]
+        assert f"Teď platí {now}." in card and 'name="reason"' in card and "required" in card
+
+
+def test_skupina_bez_vlastni_hodnoty_ma_tu_co_na_ni_plati(lab):  # noqa: F811
+    """Řádek skupiny ukazuje totéž, co použije zpráva: co nemá vlastní, z nejkonkrétnější širší."""
+    metric, florbal = lab["metric"], lab["florbal"]
+
+    def value(kind, number, **scope):
+        return thresholds.activate(thresholds.propose(
+            metric, kind, value=number, source_kind="literatura", citation="x", **scope))
+
+    value("mdc", 2.0, sport=florbal)
+    value("mdc", 9.0, sport=lab["hokej"])
+    value("mdc", 1.5, sport=florbal, sex="F", age_min=15, age_max=19)
+    value("swc", 0.5, sport=florbal, sex="F", age_min=16, age_max=17)
+    value("swc", 4.0, sport=florbal, sex="M")
+    value("swc", 0.7, sport=florbal, sex="F")
+    page = _client(lab["admin"]).get(_url(metric) + f"?pro={florbal.pk}")
+    rows = {" · ".join(filter(None, [r["head"], r["more"]])): r for r in page.context["rows"]}
+    assert list(rows)[:2] == ["Všichni", "Florbal"] and list(rows)[-1].endswith("Hokej")
+    shown = {name: [(v["value"], v["own"]) for v in r["values"]] for name, r in rows.items()}
+    assert shown["Florbal · dívky · 16–17 let"] == [(1.5, False), (0.5, True)]
+    assert shown["Florbal · muži"] == [(2.0, False), (4.0, True)]
+    assert shown["Florbal · ženy"] == [(2.0, False), (0.7, True)]     # ne hodnota jen pro 15–19 let
+    assert shown["Florbal"] == [(2.0, True), (None, False)]
+    # pruh: odkud je změna skutečná a dokud je jen malá, všechny na jedné ose
+    men, girls = rows["Florbal · muži"], rows["Florbal · dívky · 16–17 let"]
+    assert float(men["mala"]) == pytest.approx(float(men["sum"]), abs=.2) and girls["mala"] == ""
+    assert float(girls["sum"]) / float(men["sum"]) == pytest.approx(.75, abs=.01)
+    # kdo přijde od hokeje, má první hokej
+    page = _client(lab["admin"]).get(_url(metric) + f"?pro={lab['hokej'].pk}")
+    assert [r["head"] for r in page.context["rows"]][:2] == ["Všichni", "Hokej"]

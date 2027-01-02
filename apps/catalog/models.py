@@ -550,6 +550,15 @@ class GroupScope:
             return protocol_id is not None and self.protocol_id == protocol_id
         return True
 
+    def covers(self, other) -> bool:
+        """Platí záznam i pro celou skupinu ``other`` – je stejná, nebo užší?"""
+        if ((self.age_min or 0) > (other.age_min or 0)
+                or (self.age_max or 200) < (other.age_max or 200)):
+            return False
+        return all(mine is None or mine == theirs for name, mine, theirs in zip(
+            self.SCOPE_FIELDS, self.scope_key, other.scope_key, strict=True)
+            if not name.startswith("age_"))
+
 
 class ReviewedMixin:
     """Kdo navrhl a rozhodl – k zobrazení (celé jméno, u účtu bez jména přihlašovací)."""
