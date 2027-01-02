@@ -172,9 +172,9 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         if n and s["position"] < n:
             row.gaps.append(Gap(f"Jestli je to hodně, nebo málo, řekne zpráva jen "
                                 f"u {s['position']} {ze(n)} výsledků.", row.url, optional=True))
-        if n and s["change"] < n and on["mdc"]:
+        if s["change"] < s["change_asked"]:
             row.gaps.append(Gap(f"Jestli je změna skutečná, řekne zpráva jen u {s['change']} "
-                                f"{ze(n)} výsledků.", row.url, optional=True))
+                                f"{ze(s['change_asked'])} výsledků.", row.url, optional=True))
         if s["warnings"]:
             row.gaps.append(Gap("Upozornění, která kvůli chybějícím hodnotám nesednou: "
                                 f"{s['warnings']}.", row.url, optional=True))

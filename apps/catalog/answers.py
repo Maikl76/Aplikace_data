@@ -49,11 +49,14 @@ QUESTIONS = (
 BY_KEY = {q.key: q for q in QUESTIONS}
 
 
-def questions(organization=None) -> list[Question]:
-    """Otázky, které pracoviště používá – bez MDC (Co aplikace ukazuje) se na změnu neptá."""
+def questions(organization=None, metric=None) -> list[Question]:
+    """
+    Otázky, které pracoviště používá (u výsledku ``metric``) – kde se nepoužívá MDC (Co aplikace
+    ukazuje), se na změnu neptá.
+    """
     from apps.core import modules
 
-    mdc = modules.enabled("mdc", organization)
+    mdc = modules.enabled("mdc", organization) and (metric is None or modules.mdc_asked(metric))
     return [q for q in QUESTIONS if q.key != CHANGE or mdc]
 
 
@@ -93,7 +96,7 @@ class Answers:
         from apps.rules.models import Rule
         from apps.rules.souvislosti import parts
 
-        self.questions = questions(organization)
+        self.organization = organization
         self.own_data_on = bool(getattr(organization, "reference_enabled", False))
         ids = [m.pk for m in metrics]
         codes = {m.code for m in metrics}
@@ -121,7 +124,7 @@ class Answers:
 
     def state(self, metric) -> ResultState:
         return ResultState(metric, {q.key: self._answered(metric, q.key)
-                                    for q in self.questions})
+                                    for q in questions(self.organization, metric)})
 
 
 # --- produkt -------------------------------------------------------------------------------------

@@ -215,7 +215,8 @@ u sportu se schválenými nároky): schopnosti s důležitostí, postavením
 a ukazateli, proč na nich ve sportu záleží, směr tréninku ze schválených
 poznatků z článků a pořadí priorit. Tady model **smí vykládat** – říct, co
 je silná stránka a kde rezerva a co z toho plyne; čísla dál hlídá kontrola
-čísel a dávkování psát nesmí. Podrobně v [naroky-sportu.md](naroky-sportu.md).
+čísel a dávkování psát nesmí – cíl a plán do *Co s tím* skládá aplikace, ne model.
+Podrobně v [naroky-sportu.md](naroky-sportu.md).
 
 **Zdroje.** Odkazy `[n]` a seznam zdrojů má jen zpráva pro lékaře, a to u nálezů
 a doporučení. Model články dostane jako podklad, odkazy mu pokyn zakazuje, a kdyby je

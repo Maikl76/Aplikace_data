@@ -1,4 +1,4 @@
-{# Doporučení z vydaných zpráv v období, jejich plnění a komentář diagnostika. #}
+{# Doporučení z vydaných zpráv v období, jejich plnění a komentář diagnostika. #}{% load bloky %}
 <h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení v období a jejich plnění</h2>
 {% if period_recommendations %}
   {% for block in period_recommendations %}
@@ -8,7 +8,7 @@
       <tbody>
       {% for r in block.rows %}
         <tr>
-          <td>{{ r.text|linebreaksbr }}</td>
+          <td>{{ r.text|rozpis }}</td>
           <td class="posouzeni {% if r.status == 'plnilo' %}better{% elif r.status == 'neplnilo' %}worse{% endif %}">{% if r.status %}{{ r.label }}{% if r.reviewed_on %}<br><span class="pokusy">posouzeno {{ r.reviewed_on|date:"d.m.y" }}</span>{% endif %}{% if r.note %}<br><span class="pokusy">{{ r.note }}</span>{% endif %}{% else %}<span class="pokusy">neposouzeno</span>{% endif %}</td>
         </tr>
       {% endfor %}

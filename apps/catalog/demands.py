@@ -154,7 +154,8 @@ def save(demand, post, *, organization) -> list[str]:
     demand.importance = importance
     demand.why = " ".join((post.get("why") or "").split())[:MAX_WHY]
     demand.note = (post.get("note") or "").strip()[:1000]
-    demand.save(update_fields=["importance", "why", "note", "updated_at"])
+    demand.rests_on = [code for code in other_abilities(demand) if code in post.getlist("stoji_na")]
+    demand.save(update_fields=["importance", "why", "note", "rests_on", "updated_at"])
     for item in removed:
         item.delete()
     for item, low, high, source in updates:
@@ -168,6 +169,12 @@ def save(demand, post, *, organization) -> list[str]:
             if (new_low is not None or new_high is not None) else "",
             order=max((item.order for item, *_ in updates), default=-1) + 1)
     return []
+
+
+def other_abilities(demand) -> dict[str, str]:
+    """{kód: název} ostatních schopností sportu – na kterých z nich tahle může stát."""
+    return dict(SportDemand.objects.filter(sport=demand.sport).exclude(pk=demand.pk)
+                .exclude(status=Status.RETIRED).values_list("ability__code", "ability__name"))
 
 
 def approve(demand, *, user) -> str:
@@ -223,6 +230,8 @@ def rows(sport) -> list[dict]:
             indicators.append({"item": item, "metric": item.metric, "basis": basis,
                                "basis_kind": kind, "measured": item.metric_id in measured})
         out.append({"demand": demand, "indicators": indicators,
+                    "others": [(d.ability.code, d.ability.name, d.ability.code in demand.rests_on)
+                               for d in demands if d is not demand and d.status != Status.RETIRED],
                     "no_basis": sum(i["basis_kind"] == "nic" for i in indicators),
                     "not_measured": sum(not i["measured"] for i in indicators)})
     return out

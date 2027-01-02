@@ -13,6 +13,7 @@
 </div>
 
 {% include "catalog/_mdc_context.html" with url_base=request.path %}
+{% if mdc_only %}<p class="text-sm mb-4" data-mdc-jen>Zprávy MDC a SWC používají jen pro: <strong>{{ mdc_only.names|join:", " }}</strong>. Vybírá to správce v <em>Nastavení → Pracoviště</em>.</p>{% endif %}
 
 
 <form method="post">{% csrf_token %}<input type="hidden" name="pro" value="{{ sport.pk|default:'' }}">

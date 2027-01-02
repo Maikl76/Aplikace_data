@@ -4,7 +4,7 @@ Metodika testování → Nároky sportu a Články → Poznatky z článků.
 Nároky sportu spravuje metodik sportu (nebo správce): schopnosti navrhne podle baterie,
 doplní důležitost, proč a cílová pásma a schválí je. Poznatky z článků navrhne model
 (s doslovnou větou, kterou aplikace v textu ověří), nebo je někdo zapíše; do zpráv jdou až
-po schválení a znění pro klienta nesmí obsahovat čísla ani dávkování.
+po schválení a znění pro klienta nesmí obsahovat čísla ani dávkování – ta patří do plánu.
 """
 
 import json
@@ -279,6 +279,48 @@ def test_fronta_schvaleni_zamitnuti_a_navrat(lab):
     assert not Insight.objects.exists()
 
 
+def test_plan_u_poznatku_a_na_cem_schopnost_stoji(lab):
+    tenis = lab["tenis"]
+    eva, client = _user(lab["org"], Role.METHODOLOGIST, "metodik", sports=[tenis],
+                        name=("Eva", "Metodická"), settings_sports=True, articles=True)
+    for code in ("vybusna-sila", "stisk", "max-sila"):
+        demands.approve(demands.propose(tenis, Ability.objects.get(code=code), user=eva), user=eva)
+    demands.retire(SportDemand.objects.get(ability__code="max-sila"), user=eva)
+    jump = MetricDef.objects.get(code="cmj_height")
+    insight = _insight(lab, _article(sports=[tenis]), kind=Insight.Kind.TRAINING,
+                       ability="vybusna-sila", text="Zařadit odrazy.")
+    url = reverse("insight_list")
+    page = client.get(url).content.decode()
+    assert "U článku není vyplněný věk od a do" in page      # dítě by plán nedostalo
+
+    plan = {"plan": " Osm týdnů,  dvakrát týdně:\r\n\r\n• odraz snožmo, 3 série po 6 ",
+            "plan_metric": str(jump.pk), "effect": "9,5 %"}
+    for bad, text in (({"effect": "hodně"}, "zadejte číslem"), ({"effect": "950"}, "od 0 do 100"),
+                      ({"plan_metric": ""}, "Vyberte i výsledek")):
+        page = client.post(url, {**_form(insight, **plan, **{}), **bad, "akce": "schvalit"},
+                           follow=True).content.decode()
+        assert text in page
+        insight.refresh_from_db()
+        assert insight.status == "navrh" and not insight.plan
+    client.post(url, {**_form(insight, **plan), "akce": "schvalit"})
+    insight.refresh_from_db()
+    assert insight.status == "schvaleno" and (insight.metric, insight.effect) == (jump, 9.5)
+    assert insight.plan == "Osm týdnů, dvakrát týdně:\n• odraz snožmo, 3 série po 6"
+    # stránka otevřená před aktualizací plán v poli nemá – uložením se neztratí
+    client.post(url, {**_form(insight), "akce": "ulozit", "stav": "schvaleno"})
+    insight.refresh_from_db()
+    assert insight.plan and insight.status == "schvaleno"
+
+    # na čem schopnost stojí: jen ostatní platné schopnosti sportu
+    demand = SportDemand.objects.get(ability__code="vybusna-sila")
+    page = client.get(_url(tenis)).content.decode()
+    assert "s plánem" in page and "Na čem stojí?" in page
+    client.post(_url(), {"pro": tenis.pk, "narok": demand.pk, "importance": "3", "akce": "ulozit",
+                         "stoji_na": ["stisk", "max-sila", "vybusna-sila", "neznama"]})
+    demand.refresh_from_db()
+    assert demand.rests_on == ["stisk"]
+
+
 def test_schvaleni_poznatku_zaradi_navrzeny_clanek_jen_s_opravnenim(lab):
     tenis = lab["tenis"]
     article = _article(status=Article.Status.SUGGESTED, sports=[tenis])
@@ -429,6 +471,21 @@ def test_ai_navrhne_poznatky_a_kontrola_je_v_kodu(lab, model):  # noqa: F811
     assert Insight.objects.count() == 1
 
 
+def test_ai_navrhne_plan_jen_s_cisly_z_clanku(lab, model):  # noqa: F811
+    eva, _ = _user(lab["org"], Role.METHODOLOGIST, "metodik", sports=[lab["tenis"]],
+                   settings_sports=True, articles=True)
+    good = {**DOBRY, "druh": "trenink", "schopnost": "vybusna-sila",
+            "pro_klienta": "Zařadit odrazy.", "plan": "8 týdnů:\n\n• odrazy  snožmo",
+            "citace": "Eight weeks of plyometric training improved countermovement jump height "
+                      "by 9%."}
+    model.reply = _reply(good, {**good, "schopnost": "rychlost", "plan": "8 týdnů, 3× týdně"},
+                         {**DOBRY, "plan": "8 týdnů"})       # co rozhoduje, plán nemá
+    run = insight_ai.start(user=eva, article=_article(sports=[lab["tenis"]]))
+    plans = {p.ability.code: p.plan for p in Insight.objects.all()}
+    assert plans == {"vybusna-sila": "8 týdnů:\n• odrazy snožmo", "rychlost": "", "rameno": ""}
+    assert "jeho čísla v textu článku nejsou" in run.notes[0]["text"]
+
+
 def test_ai_pro_sport_projde_jen_zarazene_clanky_bez_poznatku(lab, model):  # noqa: F811
     tenis = lab["tenis"]
     eva, client = _user(lab["org"], Role.METHODOLOGIST, "metodik", sports=[tenis],
@@ -574,12 +631,14 @@ def test_naroky_a_poznatky_se_prenesou_s_katalogem(lab):
     item.target_low, item.target_high, item.target_source = 45.0, 55.0, "dohoda trenérů"
     item.save()
     demands.approve(demand, user=eva)
+    SportDemand.objects.filter(pk=demand.pk).update(rests_on=["vybusna-sila"])
     proposal = demands.propose(tenis, Ability.objects.get(code="vybusna-sila"), user=eva)
     article = _article(sports=[tenis], doi="10.1/serve")
     approved = _insight(lab, article)
     insights.approve(approved, user=eva)
     rejected = _insight(lab, article, kind=Insight.Kind.TRAINING, ability="vybusna-sila",
-                        text="Zařadit plyometrický trénink.")
+                        text="Zařadit plyometrický trénink.", plan="Osm týdnů:\n• odrazy",
+                        effect=9.0, metric=MetricDef.objects.get(code="cmj_height"))
     insights.reject(rejected, user=eva, reason="malý vzorek")
 
     data = json.loads(json.dumps(export_catalog(), default=str))
@@ -611,5 +670,18 @@ def test_naroky_a_poznatky_se_prenesou_s_katalogem(lab):
     assert got["schvaleno"].client_text == approved.client_text
     assert got["schvaleno"].article == article and got["schvaleno"].sport == tenis
     assert got["schvaleno"].ability.code == "rameno" and got["schvaleno"].quote_verified is False
-    assert got["zamitnuto"].reason == "malý vzorek"
+    assert got["zamitnuto"].reason == "malý vzorek" and back.rests_on == ["vybusna-sila"]
+    assert (got["zamitnuto"].plan, got["zamitnuto"].effect, got["zamitnuto"].metric.code) == (
+        "Osm týdnů:\n• odrazy", 9.0, "cmj_height")
+    # soubor ze starší verze plán nezná – načtením se nesmaže
+    for item in data["poznatky"]:
+        for key in ("plan", "effect", "metrika"):
+            del item[key]
+    # neúplný soubor (jen na čem schopnost stojí) nechá ukazatele být
+    stisk = next(d for d in data["naroky_sportu"] if d["schopnost"] == "stisk")
+    data["naroky_sportu"] = [{"sport": stisk["sport"], "schopnost": "stisk", "rests_on": []}]
+    import_catalog(data)
+    assert Insight.objects.get(pk=got["zamitnuto"].pk).metric.code == "cmj_height"
+    back.refresh_from_db()
+    assert back.rests_on == [] and back.why and back.indicators.count() == 1
     assert got["zamitnuto"].decided_by_name == "Eva Metodická"

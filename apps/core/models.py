@@ -62,6 +62,9 @@ class Organization(TimeStampedModel):
         "ukazovat MDC a SWC", default=True,
         help_text="Vypnuto: změna se ve zprávách jen popíše (o kolik), bez posouzení, "
                   "zda je skutečná.")
+    mdc_only = models.JSONField(
+        "MDC a SWC jen pro", default=dict, blank=True,
+        help_text="Kódy sportů a produktů, u kterých se MDC a SWC použijí; prázdné = u všech.")
     show_demands = models.BooleanField(
         "ukazovat Nároky sportu", default=True,
         help_text="Vypnuto: zpráva bez části „Co to znamená pro váš sport“.")

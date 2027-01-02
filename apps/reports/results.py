@@ -43,7 +43,7 @@ def change_verdict(metric, delta: float, mdc=UNSET, swc=None) -> tuple[str, str]
     """
     if round(delta, metric.decimals) == 0:
         return "beze změny", "noise"
-    if not mdc_on():
+    if not mdc_on(mdc):
         # MDC vypnuté (Co aplikace ukazuje): jen o kolik a kterým směrem, bez posouzení
         return ("vyšší" if delta > 0 else "nižší"), "plain"
     mdc = resolve(metric, mdc)

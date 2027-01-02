@@ -42,6 +42,7 @@ def _organization(request):
 @access.require("manage")
 def organization_settings(request):
     """Název pracoviště, týmy a co aplikace dělá a ukazuje. Jedno tlačítko uloží všechno."""
+    from apps.catalog.models import TestKind
     from apps.subjects.models import Sport, Team
 
     org = _organization(request)
@@ -50,16 +51,24 @@ def organization_settings(request):
     sports = list(Sport.objects.for_user(request.user).order_by("name"))
     teams = list(Team.objects.filter(organization=org).select_related("sport")
                  .annotate(klientu=Count("subjects")).order_by("sport__name", "name"))
+    products = TestKind.choices()
     if request.method == "POST":
-        _save_organization(request, org, sports, teams)
+        _save_organization(request, org, sports, teams, products)
         return redirect("workplace_org")
     return render(request, "core/organization.html", {
         "org": org, "sports": sports, "teams": teams,
+        "mdc_choice": [
+            {"title": title, "field": field, "options": [
+                (code, name, code in modules.chosen(org.mdc_only, field)) for code, name in options]}
+            for title, field, options in (
+                ("Sporty – všechny výsledky jejich klientů", "sporty",
+                 [(s.code, s.name) for s in sports]),
+                ("Produkty – jejich výsledky u všech klientů", "produkty", products))],
         "modules": [{"key": m.key, "label": m.label, "off_text": m.off_text,
                      "on": getattr(org, m.field)} for m in modules.MODULES]})
 
 
-def _save_organization(request, org, sports, teams) -> None:
+def _save_organization(request, org, sports, teams, products) -> None:
     post, problems, done = request.POST, [], {}
     with transaction.atomic():
         name = " ".join(post.get("nazev", "").split())[:200]
@@ -75,7 +84,9 @@ def _save_organization(request, org, sports, teams) -> None:
                 if getattr(org, field) != (key in post):
                     setattr(org, field, key in post)
                     done[label] = "zapnuto" if key in post else "vypnuto"
-        org.save(update_fields=["name", *(field for _, _, field in switches), "updated_at"])
+            _save_mdc_only(post, org, sports, products, done)
+        org.save(update_fields=["name", *(field for _, _, field in switches), "mdc_only",
+                                "updated_at"])
         problems += _save_teams(post, org, sports, teams, done)
     if done:
         record(request, AuditLog.Action.UPDATE, org, nastaveni="pracoviste",
@@ -83,6 +94,19 @@ def _save_organization(request, org, sports, teams) -> None:
     for problem in problems:
         messages.warning(request, problem)
     messages.success(request, "Pracoviště je uložené.")
+
+
+def _save_mdc_only(post, org, sports, products, done: dict) -> None:
+    """Pro které sporty a produkty MDC a SWC platí; nic nevybráno = pro všechny."""
+    offered = {"sporty": [(s.code, s.name) for s in sports], "produkty": products}
+    only = {field: [code for code, _ in options if code in post.getlist(f"mdc_{field}")]
+            for field, options in offered.items()}
+    only = only if any(only.values()) else {}
+    if only != org.mdc_only:
+        org.mdc_only = only
+        done["MDC a SWC pro"] = ", ".join(
+            name for field, options in offered.items() for code, name in options
+            if code in only.get(field, [])) or "všechny sporty a produkty"
 
 
 def _save_teams(post, org, sports, teams, done: dict) -> list[str]:

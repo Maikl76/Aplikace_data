@@ -67,7 +67,7 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
                                    "reference_enabled": True, "reference_min_subjects": 10,
                                    "reference_source": "vyzkum",
                                    # Co aplikace ukazuje – vše zapnuté
-                                   "show_sport_chain": True, "show_mdc": True,
+                                   "show_sport_chain": True, "show_mdc": True, "mdc_only": {},
                                    "show_demands": True, "show_sports": True}]
 
     _druha_instance(org)

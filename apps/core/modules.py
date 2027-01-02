@@ -7,7 +7,8 @@ asistentky a z nápovědy; zprávy ji nepoužijí:
 
 - **Hodnocení sportu** – stránka, co ve sportu chybí, aby zpráva hodnotila;
 - **MDC** (a SWC) – nejmenší skutečná změna; zprávy a karty u změny napíšou jen, o kolik
-  se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná;
+  se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná. Zapnout jde
+  i jen pro vybrané sporty a produkty (``MdcOnly``), u ostatních platí totéž co po vypnutí;
 - **Nároky sportu** – které schopnosti ve sportu rozhodují; zpráva bez části
   „Co to znamená pro váš sport“;
 - **Sporty a balíčky** – testuje se podle produktů nebo jednotlivých testů; sport
@@ -56,6 +57,16 @@ MODULES = (
 BY_KEY = {m.key: m for m in MODULES}
 _PATHS = [(re.compile(p), m) for m in MODULES for p in m.paths]
 
+@dataclass(frozen=True)
+class MdcOnly:
+    """Kde se MDC a SWC použijí, když ne všude: klienti sportů, výsledky produktů."""
+
+    names: tuple           # vybrané sporty a produkty slovy
+    sports: frozenset
+    metrics: frozenset     # výsledky vybraných produktů
+    asked: frozenset       # a k nim výsledky z balíčků vybraných sportů (na ty se ptá metodika)
+
+
 TTL = 5.0                  # s – jak dlouho platí načtený stav instalace (výpočty bez účtu)
 _cache: dict = {}
 
@@ -75,10 +86,57 @@ def _installation() -> dict:
     from .models import Organization
 
     rows = list(Organization.objects.filter(is_active=True)
-                .values(*(m.field for m in MODULES)))
+                .values("mdc_only", *(m.field for m in MODULES)))
     flags = {m.key: not rows or any(r[m.field] for r in rows) for m in MODULES}
-    _cache.update(at=now, flags=flags)
+    _cache.update(at=now, flags=flags,
+                  mdc_only=_mdc_only([r["mdc_only"] for r in rows if r["show_mdc"]]))
     return flags
+
+
+def chosen(only, key: str) -> list[str]:
+    """Kódy z ``Organization.mdc_only`` (``sporty``, ``produkty``); cizí tvar ze souboru = nic."""
+    found = only.get(key) if isinstance(only, dict) else None
+    return [code for code in found if isinstance(code, str)] if isinstance(found, list) else []
+
+
+def _mdc_only(choices: list) -> MdcOnly | None:
+    """Výběr všech pracovišť dohromady; None = všude (stačí jedno pracoviště bez výběru)."""
+    if not choices or not all(chosen(c, "sporty") or chosen(c, "produkty") for c in choices):
+        return None
+    from apps.catalog.models import ProtocolMetric, TestKind
+    from apps.subjects.models import Sport
+
+    sports = list(Sport.objects.filter(
+        code__in=[code for c in choices for code in chosen(c, "sporty")]))
+    kinds = list(TestKind.objects.filter(
+        code__in=[code for c in choices for code in chosen(c, "produkty")]))
+    if not sports and not kinds:
+        return None                # vybrané sporty a produkty mezitím někdo smazal
+    measured = ProtocolMetric.objects.values_list("metric_id", flat=True)
+    metrics = frozenset(measured.filter(protocol__products__in=kinds))
+    return MdcOnly(
+        tuple(chosen_one.name for chosen_one in [*sports, *kinds]),
+        frozenset(sport.pk for sport in sports), metrics, metrics | frozenset(
+            measured.filter(protocol__battery_items__battery__sport__in=sports)))
+
+
+def mdc_only() -> MdcOnly | None:
+    """Omezení MDC a SWC na sporty a produkty; None = použijí se všude."""
+    _installation()
+    return _cache["mdc_only"]
+
+
+def mdc_asked(metric) -> bool:
+    """Ptá se metodika u výsledku, jestli je změna skutečná?"""
+    only = mdc_only()
+    return only is None or metric.pk in only.asked
+
+
+def mdc_applies(metric, sport_id) -> bool:
+    """Posuzuje se u výsledku klienta tohoto sportu, jestli je změna skutečná?"""
+    only = mdc_only()
+    return enabled("mdc") and (only is None or sport_id in only.sports
+                               or metric.pk in only.metrics)
 
 
 def forget() -> None:

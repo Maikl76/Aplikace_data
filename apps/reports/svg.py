@@ -16,7 +16,8 @@ import math
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
-from apps.analytics.charts import PALETTE, STATUS_WARNING, _trend_subtitle, _y_range, cz
+from apps.analytics.charts import PALETTE, STATUS_WARNING, _y_range, cz, trend_subtitle
+from apps.catalog.thresholds import UNSET, resolve
 
 SPARK = "#2a78d6"                # minigraf v kartě výsledku (tisk)
 
@@ -63,8 +64,6 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     a čárkovaná čára výchozí hodnoty. ``mdc`` = hodnota pro klienta
     (řada ji nese); bez ní obecná hodnota ukazatele.
     """
-    from apps.catalog.thresholds import UNSET, resolve
-
     mdc = resolve(metric, UNSET if mdc is None else mdc)
     width, height = 340, 180
     left, right, top, bottom = 46, 16, 20, 28
@@ -180,8 +179,8 @@ def trend_svg(metric, points, *, norm=None, goal=None, season_from=None, baselin
     return _svg(width, height, parts, label=f"Vývoj: {metric.name}")
 
 
-def trend_caption(metric, points) -> str:
-    return _trend_subtitle(metric, [v for _, v in points])
+def trend_caption(metric, points, mdc=UNSET) -> str:
+    return trend_subtitle(metric, [v for _, v in points], mdc)
 
 
 def asymmetry_svg(rows, *, threshold_pct: float) -> str:

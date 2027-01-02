@@ -90,7 +90,8 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
     from apps.catalog.thresholds import UNSET, resolve
     from apps.reports.results import change_verdict, signed
 
-    mdc = resolve(metric, UNSET if mdc is None else mdc)
+    mdc = UNSET if mdc is None else mdc
+    limit = resolve(metric, mdc)
 
     from .charts import cz
 
@@ -150,7 +151,7 @@ def compare(metric, points, *, sport=None, baseline_date=None, baseline_label=""
         if best_day == last_day:
             state = ("nový " if metric.direction == Direction.LOWER else "nové ") + best_label(metric)
             kind = "best"
-        elif mdc is not None and abs(delta) < mdc:
+        elif limit is not None and abs(delta) < limit:
             state, kind = "na úrovni maxima (rozdíl v pásmu chyby měření)", "noise"
         else:
             state = (f"o {cz(abs(shown_delta(best_value)), d)} "

@@ -15,7 +15,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.core import access
+from apps.core import access, modules
 from apps.core.audit import record
 from apps.core.models import AuditLog
 
@@ -164,6 +164,7 @@ def mdc_settings(request):
         "rows": in_batteries, "others": others, "can_edit": can_edit, **context,
         "any_editable": any(r["editable"] for r in in_batteries + others),
         "key_total": len(status["key_metrics"]), "key_missing": len(status["no_mdc"]),
+        "mdc_only": modules.mdc_only(),
     })
 
 

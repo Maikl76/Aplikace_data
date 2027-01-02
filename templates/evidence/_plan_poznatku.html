@@ -1,0 +1,13 @@
+{# Tréninkový plán k poznatku „co funguje v tréninku“ (apps.reports.goal_plan). p = poznatek, u nového None. #}
+<details class="text-sm" data-plan{% if p.plan %} open{% endif %}><summary class="cursor-pointer link">Tréninkový plán{% if not p.plan %} (přidat){% endif %}</summary>
+  <p class="text-xs text-muted mt-1">Jen u „co funguje v tréninku“. Dostane ho klient, na kterého sedí věk a pohlaví lidí ve studii{% if p and p.article.population_text %} ({{ p.article.population_text }}){% endif %}. Ostatní dostanou jen směr.</p>
+  {% if p and not p.article.states_age %}<p class="text-xs mt-1" style="color: var(--warn)">U článku není vyplněný věk od a do, klienti do 18 let plán nedostanou. <a class="link" href="{% url 'article_edit' p.article.pk %}">Doplnit u článku</a></p>{% endif %}
+  <label class="block mt-2"><span class="font-medium">Co přesně dělat</span> <span class="text-xs text-muted">– kolikrát týdně, jak dlouho a které cviky, každý na vlastní řádek</span>
+    <textarea name="plan" rows="8" maxlength="1000" class="input mt-1 text-sm" placeholder="Osm týdnů, dvakrát týdně po rozcvičce:&#10;• hod medicinbalem od prsou, 3 série po 8">{{ p.plan }}</textarea></label>
+  <div class="flex flex-wrap items-end gap-3 mt-2">
+    <label class="block"><span class="text-xs text-2">Který výsledek zlepší</span>
+      <select name="plan_metric" class="input mt-1 text-sm"><option value="">kterýkoli výsledek schopnosti</option>{% for m in plan_metrics %}<option value="{{ m.pk }}"{% if p.metric_id == m.pk %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>
+    <label class="block"><span class="text-xs text-2">O kolik procent ve studii</span>
+      <input name="effect" value="{{ p.effect|default_if_none:'' }}" inputmode="decimal" maxlength="6" class="input mt-1 text-sm" style="width: 7rem"></label>
+  </div>
+</details>

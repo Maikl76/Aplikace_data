@@ -276,7 +276,8 @@ def product_detail(request, code):
             {"state": r, "url": answers.result_url(r.metric, "", kind),
              "next_url": answers.result_url(r.metric, r.next, kind) if r.next else "",
              "questions": [{"q": q, "answered": r.answers[q.key]}
-                           for q in answers.questions(org)]} for r in state.results],
+                           for q in answers.questions(org, r.metric)]} for r in state.results],
+            asks_change=any(answers.CHANGE in r.answers for r in state.results),
             preview=(result_preview.build(shown.metric, user, state=shown) if shown else None))
     return render(request, "catalog/product.html", context)
 

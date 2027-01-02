@@ -39,7 +39,14 @@
       <label class="flex items-start gap-2" id="zpravy"><input type="checkbox" name="auto_draft" class="mt-1"{% if org.auto_draft %} checked{% endif %}>
         <span><strong>Zprávy připravovat samy</strong><span class="block text-xs text-muted">Jakmile mají všechny testy dne hodnoty, zpráva čeká na kontrolu. Nic se samo nevydává.</span></span></label>
       {% for m in modules %}<label class="flex items-start gap-2"><input type="checkbox" name="{{ m.key }}" class="mt-1"{% if m.on %} checked{% endif %}>
-        <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Po vypnutí: {{ m.off_text }}</span></span></label>{% endfor %}
+        <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Po vypnutí: {{ m.off_text }}</span></span></label>
+      {% if m.key == "mdc" %}<div class="ps-mdc" id="mdc-kde">
+        <p>Pro které sporty a produkty? <span class="text-xs text-muted">Když nic nevyberete, platí všude.</span></p>
+        {% for c in mdc_choice %}{% if c.options %}<p class="text-xs text-2 mt-2" id="mdc-{{ c.field }}">{{ c.title }}</p>
+        <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="mdc-{{ c.field }}">
+          {% for code, name, on in c.options %}<label class="vyber-cip im-cip"><input type="checkbox" name="mdc_{{ c.field }}" value="{{ code }}"{% if on %} checked{% endif %}>{{ name }}</label>{% endfor %}
+        </div>{% endif %}{% endfor %}
+      </div>{% endif %}{% endfor %}
     </div>
   </section>
   <div class="vys-akce"><button class="btn btn-primary">Uložit</button></div>

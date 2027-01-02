@@ -37,6 +37,11 @@ DERIVED = [
 # v mřížce a do vyplněnosti testu se nepočítají
 DERIVED_METRICS = {spec["metric"] for spec in DERIVED} | COMPUTED
 
+# Z čeho je který poměr: {poměr: (čitatel, jmenovatel)}. IR/ER počítá přístroj, ostatní aplikace.
+# Poměr mimo cílové pásmo se zlepšuje tou složkou, která je slabší (apps/reports/goal_plan.py).
+PARTS = {spec["metric"]: (spec["numerator"][0], spec["denominator"][0]) for spec in DERIVED} | {
+    "ir_er_ratio": ("shoulder_ir_torque", "shoulder_er_torque")}
+
 REF_PREFIX = "odvozeno:"
 
 

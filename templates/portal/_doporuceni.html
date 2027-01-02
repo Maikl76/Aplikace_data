@@ -1,4 +1,4 @@
-{# Doporučení z poslední zprávy pro čtenáře a jak se plnila (posuzuje laboratoř při dalším měření). #}
+{# Doporučení z poslední zprávy pro čtenáře a jak se plnila (posuzuje laboratoř při dalším měření). #}{% load bloky %}
 {% if doporuceni %}
   <h2 class="eyebrow mb-2">Doporučení z poslední zprávy</h2>
   <div class="card p-4 mb-8 text-sm" id="doporuceni">
@@ -6,7 +6,7 @@
     <ul class="space-y-2">
       {% for r in doporuceni.rows %}
         <li class="flex flex-wrap items-start gap-2">
-          <span class="flex-1 min-w-0 whitespace-pre-line">{{ r.text }}</span>
+          <span class="flex-1 min-w-0">{{ r.text|rozpis }}</span>
           {% if r.status %}<span class="badge {% if r.status == 'plnilo' %}badge-good{% elif r.status == 'neplnilo' %}badge-warn{% elif r.status == 'castecne' %}badge-accent{% endif %}" title="{% if r.date %}posouzeno při měření {{ r.date|date:'d.m.Y' }}{% endif %}">{{ r.label }}</span>{% else %}<span class="badge">zatím neposouzeno</span>{% endif %}
           {% if r.note %}<span class="w-full text-xs text-muted">{{ r.note }}</span>{% endif %}
         </li>

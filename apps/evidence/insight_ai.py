@@ -57,6 +57,10 @@ a s tím, kdo ve studii byl.
 dávkování. U druhu "naroky" proč na schopnosti ve sportu záleží; u druhu "trenink" \
 směr tréninku (co zařadit), ne předpis – žádné počty sérií, opakování, procenta ani \
 kolikrát týdně.
+   U druhu "trenink" navíc do pole "plan" česky vypiš, jak se ve studii trénovalo: kolik \
+týdnů, kolikrát týdně a které cviky, každý cvik na vlastní řádek s „• “ na začátku, se \
+sériemi a opakováními. Jen to, co v textu článku stojí; co neuvádí, vynech. Když článek \
+dávku ani cviky neuvádí, nech "plan" prázdný.
 7. Neslibuj výsledek a nepiš diagnózy. Kde měla studie malý vzorek nebo jinou \
 populaci, formuluj opatrně.
 8. Nejvýš čtyři poznatky.
@@ -65,7 +69,7 @@ z celého textu článku. Citaci pak opiš z řádku „Věta“ přesně, jak t
 
 Odpověz POUZE objektem JSON v tomto tvaru:
 {"poznatky": [{"druh": "naroky|trenink", "schopnost": "kód", "sport": "kód nebo prázdné",
-"zjisteni": "…", "pro_klienta": "…", "citace": "doslovná věta z článku"}]}"""
+"zjisteni": "…", "pro_klienta": "…", "plan": "…", "citace": "doslovná věta z článku"}]}"""
 
 
 class SuggestError(Exception):
@@ -263,6 +267,8 @@ def propose(item: dict, article, text: str, run, lookup) -> tuple[Insight | None
     """Jeden návrh od modelu: kontrola v kódu a uložení. (poznatek, důvod zahození)"""
     from apps.rules.ai import _quote_in
 
+    from .ai_draft import unsupported_numbers
+
     kind = KINDS.get(str(item.get("druh") or "").strip().lower())
     if kind is None:
         return None, "neznámý druh poznatku"
@@ -283,9 +289,16 @@ def propose(item: dict, article, text: str, run, lookup) -> tuple[Insight | None
         return None, ("stejný poznatek už metodik zamítl"
                       if existing.status == Insight.Status.REJECTED
                       else "poznatek pro tuto schopnost už z článku je")
+    plan = str(item.get("plan") or "") if kind == Insight.Kind.TRAINING else ""
+    plan = "\n".join(" ".join(line.split()) for line in plan.splitlines() if line.strip())
+    if unsupported_numbers(plan, text):        # dávka, která v článku není, se ani nenavrhne
+        run.notes.append({"clanek": str(article), "text": "Plán se zahodil, jeho čísla v textu "
+                                                          "článku nejsou."})
+        plan = ""
     insight = Insight.objects.create(
         article=article, kind=kind, sport=sport, ability=ability, statement=statement,
-        client_text=client, quote=quote, quote_verified=True, status=Insight.Status.PROPOSED,
+        client_text=client, plan=plan[:insights.MAX_PLAN], quote=quote, quote_verified=True,
+        status=Insight.Status.PROPOSED,
         source=Insight.Source.AI, ai_model=run.model,
         proposed_by_name=(run.started_by.get_full_name() if run.started_by_id else ""))
     return insight, ""

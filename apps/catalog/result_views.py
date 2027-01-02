@@ -138,7 +138,7 @@ def result_setup_view(request, pk):
     user, metric = request.user, _metric(request, pk)
     product = _product(request, metric)
     can_edit = thresholds.may_decide(user, metric)
-    keys = [q.key for q in answers.questions(user.organization)]
+    keys = [q.key for q in answers.questions(user.organization, metric)]
     question = request.GET.get("otazka") or ""
     question = question if question in keys else ""
 
@@ -156,7 +156,7 @@ def result_setup_view(request, pk):
     state = answers.result(user, metric)
     questions = [{"q": q, "n": n, "answered": state.answers[q.key], "current": q.key == question,
                   "url": answers.result_url(metric, q.key, product)}
-                 for n, q in enumerate(answers.questions(user.organization), start=1)]
+                 for n, q in enumerate(answers.questions(user.organization, metric), start=1)]
     current = next((q for q in questions if q["current"]), None)
     context = {
         "metric": metric, "product": product, "tests": _tests(metric), "can_edit": can_edit,

@@ -1,8 +1,35 @@
 """Filtry pro bloky zprávy (volby bloků se uplatní až při vykreslení)."""
 
 from django import template
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
 
 register = template.Library()
+
+
+@register.filter
+def rozpis(text):
+    """
+    Doporučení po řádcích (apps.reports.goal_plan): cíl tučně, u dalších řádků popisek, cviky
+    odsazené. Zalomení je i jako <br>, podle něj se řádky poznají při úpravě kliknutím (markup).
+    """
+    from apps.reports.goal_plan import GOAL, LABELS
+
+    lines = (text or "").splitlines()
+    if len(lines) < 2:
+        return text or ""
+    out = []
+    for line in lines:
+        label, colon, rest = line.partition(":")
+        if not colon or label not in LABELS:
+            out.append(format_html('<span class="rozpis{}">{}</span>',
+                                   " bod" if line[:1] in "•-–" else "", line))
+        elif label == GOAL:
+            out.append(format_html('<strong class="rozpis cil">{}</strong>', line))
+        else:
+            out.append(format_html('<span class="rozpis"><strong>{}:</strong>{}</span>',
+                                   label, rest))
+    return mark_safe("<br>\n".join(out))      # každý řádek už je ošetřený
 
 
 @register.filter

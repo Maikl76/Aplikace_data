@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from django.utils import timezone
 
 from .models import DemandIndicator, ReviewStatus, SportDemand
+from .thresholds import value
 
 LIVE_RULES = (ReviewStatus.ACTIVE, ReviewStatus.PROPOSED)
 
@@ -183,10 +184,10 @@ def evaluate(sport, inputs: Inputs, user) -> dict:
     if inputs.previous is not None:
         mdc, swc = row["mdc"], row["swc"]
         limits = []
-        if mdc is not None:
+        if mdc:
             limits.append(f"MDC {_cz(mdc.value, metric)}{unit}"
                           + (f" ({mdc.label})" if mdc.label else " (obecná)"))
-        if swc is not None:
+        if swc:
             limits.append(f"SWC {_cz(swc.value, metric, 1)}{unit}")
         change = {"text": f"{row['delta_txt']}{unit} proti minulé hodnotě {row['previous_txt']}"
                           f"{unit} – {row['verdict']}",
@@ -195,7 +196,7 @@ def evaluate(sport, inputs: Inputs, user) -> dict:
     return {"inputs": inputs, "who": who(inputs), "metric": metric,
             "value_txt": row["value_txt"] + unit, "position": position, "change": change,
             "rules": rules_for(sport, inputs, subject, row, day, user),
-            "meaning": _meaning(sport, indicator, judged, subject, day)}
+            "meaning": _meaning(sport, indicator, judged, subject, day, row)}
 
 
 def _cz(value, metric, extra: int = 0) -> str:
@@ -221,7 +222,7 @@ def rules_for(sport, inputs: Inputs, subject, row, day, user) -> dict:
              .filter(status__in=LIVE_RULES).order_by("-status", "name"))
     entry = {"metric": metric, "value": inputs.value, **row["qualifiers"],
              "protocol": row.get("protocol"), "date": day,
-             "mdc": row["mdc"].value if row["mdc"] is not None else None}
+             "mdc": value(row["mdc"])}
     previous = ({row["key"]: {"value": inputs.previous, "date": None}}
                 if inputs.previous is not None else {})
     context = engine.trial_context(day, subject, {row["key"]: entry}, previous)
@@ -264,8 +265,9 @@ def _why_not(rule, kinds: set, inputs: Inputs, row, has_sd: bool) -> str:
     if "change" in kinds and inputs.previous is None:
         return "pravidlo na změnu – zadejte minulou hodnotu"
     require = any(leaf.get("require_mdc", True) for leaf in _leaves(rule) if "change" in leaf)
-    if "change" in kinds and require and row["mdc"] is None:
-        return "chybí MDC – pravidlo na změnu nesedne"
+    if "change" in kinds and require and not row["mdc"]:
+        return ("chybí MDC – pravidlo na změnu nesedne" if row["mdc"] is None else
+                "MDC se tu nepoužívá – pravidlo na změnu nesedne")
     if "z" in kinds and not has_sd:
         return "chybí norma s průměrem a SD – pravidlo na z-skóre nesedne"
     return "hodnota hranici pravidla nepřekročila"
@@ -279,9 +281,12 @@ def _leaves(rule) -> list[dict]:
 
 # --- co to znamená pro sport ---------------------------------------------------------------------
 
-def _meaning(sport, indicator, judged: dict, subject, day) -> dict | None:
-    """Schopnost, důležitost a verdikt jako v části zprávy „Co to znamená pro váš sport“."""
-    from apps.reports import sport_profile
+def _meaning(sport, indicator, judged: dict, subject, day, row) -> dict | None:
+    """
+    Schopnost, důležitost a verdikt jako v části zprávy „Co to znamená pro váš sport“, u rezervy
+    i doporučení s cílem a plánem (z jedné hodnoty: bez složek poměru a bez ostatních schopností).
+    """
+    from apps.reports import goal_plan, sport_profile
 
     if indicator is None:
         return None
@@ -302,5 +307,6 @@ def _meaning(sport, indicator, judged: dict, subject, day) -> dict | None:
             "text": texts.get(standing, ""),
             "proposal": demand.status != SportDemand.Status.ACTIVE,
             "why": demand.why.strip() or next((i["text"] for i in found["naroky"]), ""),
-            "training": [t["text"] for t in found["trenink"][:sport_profile.MAX_TRAINING]]
-            if standing == sport_profile.RESERVE else []}
+            "goal": goal_plan.build(row, judged, indicator, subject=subject, rows=[row],
+                                    insights=found["trenink"], base={}, restricted=False)
+            if standing == sport_profile.RESERVE else None}

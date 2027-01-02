@@ -46,8 +46,10 @@ def chain_steps(data) -> list[dict]:
              f"Zpráva posoudí, jestli je hodnota hodně, nebo málo, u {s['position']} {ze(n)} "
              "ukazatelů (cílové pásmo nebo norma).",
              url=url("postaveni", chain.link("norms_settings", sport=sport)), button="Normy"),
-        step(3, "Změna", n > 0 and s["change"] == n,
-             f"Zpráva pozná skutečnou změnu u {s['change']} {ze(n)} ukazatelů (MDC).",
+        step(3, "Změna", n > 0 and s["change"] == s["change_asked"],
+             f"Zpráva pozná skutečnou změnu u {s['change']} {ze(s['change_asked'])} ukazatelů "
+             "(MDC)." if s["change_asked"] or not n else
+             "MDC a SWC se u sportu nepoužívají, zpráva napíše jen, o kolik se hodnota změnila.",
              url=url("zmena", chain.link("mdc_settings", sport=sport)), button="MDC"),
         step(4, "Pravidla", s["rules"] > 0 and not s["warnings"],
              f"Platná pravidla: {s['rules']}."

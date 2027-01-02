@@ -84,8 +84,8 @@ podrobná zapne). Ukáže se, jen když sport klienta má platné nároky; je po
 (vyřadit jde jen u konkrétní zprávy) a do uložených podob a rozepsaných zpráv se zařadí sama.
 
 V **krátké** zprávě pro klienta a trenéra ji zastupuje *To hlavní* (věta, co je silná
-stránka a kde je rezerva) a *Co s tím*: priority se schváleným směrem tréninku jsou na
-stránce zprávy v nabídce doporučení a předvybrané.
+stránka a kde je rezerva) a *Co s tím*: priority s cílem a plánem jsou na stránce zprávy
+v nabídce doporučení a ty, které říkají i co dělat, jsou předvybrané.
 
 - **Schopnost** dostane verdikt podle většiny svých ukazatelů (poměr mimo
   cílové pásmo je rezerva vždy – silné svaly ho nevyváží): *silná
@@ -96,12 +96,49 @@ stránce zprávy v nabídce doporučení a předvybrané.
   nad tolerancí (u ukazatele ten největší). Výsledky, které o verdiktu rozhodly,
   má krátká zpráva mezi kartami, i když je test nemá jako klíčové.
 - **Priority na další období** – rezervy seřazené podle důležitosti ve
-  sportu a podle toho, jak daleko jsou od úrovně; nejvýš tři. Směr tréninku
-  u priority je **jen ze schválených poznatků** „co funguje v tréninku“.
+  sportu a podle toho, jak daleko jsou od úrovně; nejvýš tři. U každé je **cíl
+  a plán** (níže).
 - **Co ověřit příště** – zopakovat ukazatele priorit; schopnosti, které
   sport vyžaduje (rozhodující a důležité) a tentokrát se neměřily (nejvýš tři).
 - **Tabulka schopností** (volba části): důležitost, ukazatele, hodnota,
   postavení. V živé verzi je sbalená pod odkazem.
+
+### Cíl a plán u priority
+
+Ke každé prioritě složí aplikace z výsledků klienta nejvýš čtyři řádky (`apps/reports/goal_plan.py`):
+
+| Řádek | Odkud je |
+|---|---|
+| **Cíl** | kam výsledek dostat, aby přestal být rezervou: kraj běžného rozmezí (vlastní data, norma), nebo cílového pásma. Cíl domluvený s klientem má přednost. |
+| **Proč** | co je to za hranici a co z toho, **na čem schopnost stojí**, klient už má v pořádku a kde je rezerva i tam |
+| **Co dělat** | tréninkový plán ze schváleného poznatku, jinak jen směr tréninku |
+| **Co čekat** | o kolik se výsledek zlepšil ve studii, přepočtené na hodnotu klienta |
+
+- **Poměr dvou sil** (IR/ER, DSI, EUR) se zlepšuje tou slabší. Cíl je proto u ní: zevní rotace
+  z 21,3 na 25,6 Nm, aby poměr z 1,80 klesl na 1,50. Když se složky neměřily nebo k poměru
+  nesedí, je cílem poměr sám.
+- **Na čem stojí** se zaškrtne u schopnosti v Nárocích sportu (rychlost podání stojí na výbušné
+  síle nohou, na rameni…). Bez toho věta ve zprávě není.
+- **Plán dostane jen klient, na kterého sedí lidé ve studii:** pohlaví a věk u článku. Klientovi
+  do 18 let ho zpráva dá, jen když článek věk od a do uvádí; když věk klienta neznáme, nedá ho.
+  Plán pro jiný výsledek schopnosti se nepoužije. Ostatní dostanou směr a člověk, který zprávu
+  vydává, vidí u doporučení proč.
+- **Složení těla** (hmotnost, tuk, svalová hmota) číselný cíl nedostane nikdy – předepsat
+  dítěti procento tuku by mohlo ublížit. Rezerva zůstane jen pojmenovaná, se schváleným směrem.
+- V jedné zprávě jsou nejvýš **dva různé plány**; třetí cíl dostane směr. Když jeden plán pomáhá
+  dvěma cílům, vypíše se jednou a druhý cíl na něj odkáže.
+- **Obecnou radu z pravidla** ke stejnému výsledku („Zvážit explozivní trénink“) cíl s plánem
+  nahradí a stránka zprávy to u něj napíše; s odškrtnutým cílem se rada vrátí. Závažný nález
+  a rada, kterou někdo ve zprávě přepsal, zůstanou vždycky.
+- **Platné omezení zátěže** (externí vyšetření) plán zastaví: zůstane směr a věta, ať ho klient
+  nejdřív probere s lékařem nebo fyzioterapeutem.
+- Bez schváleného poznatku zůstane cíl a důvod; trénink si aplikace nevymyslí a doporučení se jen
+  nabídne (není předvybrané).
+- Je-li očekávané zlepšení menší než chyba měření, napíše to aplikace k nabídce doporučení (ne
+  čtenáři): jedno měření ho nemusí poznat.
+
+Cíl se počítá vždy z dnešních výsledků, proto se cíl z minulé zprávy znovu nenabízí; jak se plnil,
+zůstává vidět.
 
 **Úprava diagnostikem.** Když některý čtenář dostane podrobnou zprávu, je na stránce
 zprávy *Víc možností → Závěr pro sport*: čtyři pole, věta na řádek. Dokud diagnostik nic nezmění, sestavuje
@@ -129,8 +166,9 @@ priorit. K pevným pravidlům přibudou další (jen když profil existuje):
 
 - model **smí říct**, co je silná stránka a kde rezerva, a dát je do souvislosti se
   změnami; jen z toho, co ve faktech je;
-- **jak trénovat, do textu nepíše** – směr tréninku má část *Co s tím* a návrh
-  doporučení, i tam bez dávkování (plán sestaví trenér);
+- u rezervy dostane i **cíl** (z jaké hodnoty na jakou) a smí ho zmínit;
+- **jak trénovat, do textu nepíše** – to má část *Co s tím*, kam plán skládá aplikace ze
+  schváleného poznatku. Ani doporučení, která model navrhuje, dávkování nemají;
 - seznamy z části zprávy neopisuje.
 
 Čísla dál hlídá kontrola čísel. Sport bez platných nároků má fakta i pokyny
@@ -144,20 +182,25 @@ ní **poznatek**, který z něj někdo vytáhl a který schválil metodik sportu
 | Druh | K čemu ve zprávě |
 |---|---|
 | **Co ve sportu rozhoduje** | věta, proč na schopnosti ve sportu záleží (když ji nárok sportu nemá vlastní); podklad pro nároky sportu |
-| **Co funguje v tréninku** | směr tréninku u schopnosti, která je u klienta rezervou (nejvýš dva směry) |
+| **Co funguje v tréninku** | u schopnosti, která je u klienta rezervou: tréninkový plán, nebo směr tréninku (nejvýš dva směry) |
 
 Poznatek má: článek, druh, sport (nebo obecný – pro všechny sporty),
 schopnost, **co studie zjistila** (pro laboratoř, s čísly a s tím, kdo ve
 studii byl), **znění pro klienta** (jedna věta do zprávy) a **doslovnou větu
 ze zdroje**.
 
-**Znění pro klienta je bez čísel a bez dávkování** – zpráva říká směr, plán
-sestaví trenér. Aplikace schválení odmítne, když je ve znění číslice nebo
-slova „týdně“, „denně“, „sérií“, „opakování“.
+**Znění pro klienta je bez čísel a bez dávkování** – říká směr. Aplikace schválení
+odmítne, když je ve znění číslice nebo slova „týdně“, „denně“, „sérií“, „opakování“.
+
+**Tréninkový plán** jde přidat k poznatku „co funguje v tréninku“: co přesně dělat, kolikrát
+týdně a jak dlouho (cvik na řádek), který výsledek zlepší a o kolik procent se ve studii
+zlepšil. Schvaluje se spolu s poznatkem. Komu ho zpráva dá, rozhoduje věk a pohlaví lidí ve
+studii (údaje u článku) – viz *Cíl a plán u priority*.
 
 Odkud poznatek je:
 
-- **návrh modelu** – *Navrhnout poznatky modelem* projde zařazené články
+- **návrh modelu** (i s plánem, když článek dávku uvádí; plán s číslem, které v článku není,
+  aplikace zahodí) – *Navrhnout poznatky modelem* projde zařazené články
   sportu, které ještě žádný poznatek nemají (nejvýš 10 najednou; nejdřív ty
   s poznatky v podkladech, bez těch, ve kterých AI v celém textu poznatek
   nenašla), nebo jeden článek – na stránce článku tlačítkem *Navrhnout
@@ -183,7 +226,7 @@ znění pro klienta vnesla dávkování, ho mezi návrhy vrátí sama.
 
 Do zprávy jde poznatek schválený, ze zařazeného článku, pro sport klienta
 nebo obecný – poznatek pro sport má přednost před obecným, pak rozhoduje
-shoda populace studie s klientem a síla důkazu.
+shoda populace studie s klientem, studie ze stejného sportu a síla důkazu.
 
 ## Zdroje jen pro lékaře
 
@@ -206,6 +249,9 @@ a rozhodl, je v balíčku jen celým jménem. Běhy návrhů modelem se nepřen�
   (ukazatel, cílové pásmo, zdroj); `apps/evidence/models.py` – `Insight`,
   `InsightRun`; `Report.conclusion` (úprava závěru). Migrace catalog
   `0023_naroky_sportu`, evidence `0007_poznatky`, reports `0021_zaver_pro_sport`.
+- Cíl a plán: `apps/reports/goal_plan.py` (`build`), zobrazení po řádcích filtr `rozpis`,
+  složky poměrů `apps/analytics/derived.PARTS`; `Insight.plan`, `metric`, `effect`,
+  `Article.covers`, `SportDemand.rests_on`. Testy `tests/test_cil_a_plan.py`.
 - Výpočet: `apps/reports/sport_profile.py` – `build(session, rows, asymmetries,
   hidden=, group=)`, `conclusion`, `for_report` (úprava diagnostika, zdroje jen
   lékaři), `clean_parts`, `edited_parts`, `parts_text`, `facts`, `uses_group`.

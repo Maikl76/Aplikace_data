@@ -56,6 +56,8 @@ def test_hodnota_pod_normou_se_zmenou_a_nalezem(lab):  # noqa: F811
     assert (meaning["ability"], meaning["importance"]) == ("Výbušná síla nohou", "rozhodující")
     assert meaning["standing_label"] == "rezerva" and "priority" in meaning["text"]
     assert meaning["why"] == "Výbušnost rozhoduje o startu." and not meaning["proposal"]
+    # i doporučení, jak by stálo ve zprávě: 25. percentil normy 32 ± 4 je 29,3 cm
+    assert meaning["goal"]["text"].startswith("Cíl: výška výskoku ze 24,0 na 29,3 cm\nProč: ")
 
 
 def test_cilove_pasmo_a_zavislosti_pravidel(lab):  # noqa: F811

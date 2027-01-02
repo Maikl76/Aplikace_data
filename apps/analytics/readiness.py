@@ -106,12 +106,13 @@ def _mdc_for(session, entry):
 
 def _performance(session, values: dict, reference: dict, against: str) -> list[dict]:
     """Klíčové ukazatele: změna proti výchozímu (minulému) měření a je-li to zhoršení nad MDC."""
+    from apps.core.modules import mdc_applies
     from apps.reports.results import change_verdict, signed
 
     from .charts import cz
     from .queries import _primary_protocols
 
-    out = []
+    out, subject = [], session.subject
     for _code, keys in sorted(_main_keys(values, _primary_protocols()).items(),
                              key=lambda kv: values[kv[1][0]]["metric"].name):
         metric = values[keys[0]]["metric"]
@@ -131,7 +132,8 @@ def _performance(session, values: dict, reference: dict, against: str) -> list[d
                                                              - kb[1]["value"]))
         mdc = _mdc_for(session, values[key])
         if mdc is None:
-            item["verdict"] = "nelze posoudit (není určená chyba měření)"
+            item["verdict"] = ("nelze posoudit (není určená chyba měření)" if mdc_applies(
+                metric, subject.sport_id) else "změna se neposuzuje")
             out.append(item)
             continue
         value, base = values[key]["value"], before["value"]

@@ -603,7 +603,7 @@ def custom_chart(report, context, volby) -> dict | None:
                                      baseline=(baseline_point(report.subject, s["points"])
                                                if against == "vychozi" else None),
                                      mdc=s.get("mdc")),
-                "caption": svg.trend_caption(s["metric"], s["points"])})
+                "caption": svg.trend_caption(s["metric"], s["points"], s["mdc"])})
     elif kind in ("sloupce", "profil") and session is None:
         return None                               # sloupce a profil patří ke dni měření
     elif kind == "sloupce":

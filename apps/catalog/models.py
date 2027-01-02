@@ -1651,6 +1651,10 @@ class SportDemand(ReviewedMixin, TimeStampedModel):
         "proč na ní ve sportu záleží – pro klienta", blank=True,
         help_text="Jedna až dvě věty bez čísel: k čemu klient schopnost ve hře nebo závodě "
                   "potřebuje. Ukáže se ve zprávě u silných stránek a rezerv.")
+    rests_on = models.JSONField(
+        "na kterých dalších schopnostech stojí", default=list, blank=True,
+        help_text="Kódy schopností sportu. Když je tahle u klienta rezervou, zpráva řekne, co "
+                  "z nich už v pořádku má a kde je rezerva i tam.")
     note = models.TextField("interní poznámka", blank=True)
     status = models.CharField("stav", max_length=10, choices=Status.choices,
                               default=Status.PROPOSED, db_index=True)

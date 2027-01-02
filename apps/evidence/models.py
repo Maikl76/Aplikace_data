@@ -219,6 +219,21 @@ class Article(TimeStampedModel):
         return True
 
 
+    @property
+    def states_age(self) -> bool:
+        return bool(self.population_age_min and self.population_age_max)
+
+    def covers(self, subject, day=None) -> bool:
+        """
+        Smí klient dostat plán ze studie? Jen když na něj sedí její pohlaví i věk. U dítěte musí
+        studie věk uvádět – co fungovalo dospělým, mu aplikace nepředepíše.
+        """
+        age = subject.age_on(day)
+        if age is None or not self.matches_population(subject, day):
+            return False
+        return age >= 18 or self.states_age
+
+
 class Insight(TimeStampedModel):
     """
     Poznatek z článku – jedna věc, kterou studie říká a kterou zpráva smí použít.
@@ -230,7 +245,8 @@ class Insight(TimeStampedModel):
     Poznatek navrhne model (s doslovnou větou ze zdroje, kterou aplikace ověří) nebo
     člověk; do zpráv jde až **schválený** – schvaluje metodik sportu, obecný poznatek
     správce nebo metodik se všemi sporty. Znění pro klienta je bez čísel a bez
-    dávkování: zpráva říká směr, ne předpis.
+    dávkování, říká směr. K poznatku o tréninku jde přidat **plán** (co dělat, kolikrát
+    týdně, jak dlouho): dostane ho jen klient, na kterého sedí lidé ze studie.
     """
 
     class Kind(models.TextChoices):
@@ -267,6 +283,14 @@ class Insight(TimeStampedModel):
         "znění pro klienta",
         help_text="U „co ve sportu rozhoduje“: proč na schopnosti ve sportu záleží. "
                   "U „co funguje“: směr tréninku. Bez čísel a bez dávkování.")
+    plan = models.TextField(
+        "tréninkový plán pro klienta", blank=True,
+        help_text="Jen u „co funguje“: co přesně dělat, kolikrát týdně a jak dlouho – podle "
+                  "studie. Dostane ho klient, na kterého sedí věk a pohlaví lidí ve studii.")
+    metric = models.ForeignKey("catalog.MetricDef", verbose_name="který výsledek plán zlepší",
+                               on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name="+")
+    effect = models.FloatField("o kolik procent se ve studii zlepšil", null=True, blank=True)
     quote = models.TextField("doslovná věta ze zdroje", blank=True,
                              help_text="Přesně jak v článku stojí – podle ní se poznatek ověřuje.")
     quote_verified = models.BooleanField(

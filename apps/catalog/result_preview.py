@@ -10,7 +10,7 @@ O skutečných klientech se nečte nic; srovnání s našimi klienty je jen v la
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.db.models import Q
 from django.utils import timezone
@@ -101,8 +101,10 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
     zatím neřekne. ``current`` = otázka, kterou metodik právě nastavuje (zvýrazní se).
     """
     from apps.analytics.services import NormIndex
+    from apps.core import modules
     from apps.reports import sentences
     from apps.rules import simple
+    from apps.subjects.models import Sport
 
     from . import thresholds
 
@@ -123,6 +125,11 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
         if group is not None and group["n"] >= group["min"]:
             people.append(_from_group(group))
     people = people or [Person()]
+    # MDC jen pro vybrané sporty: ukázkový klient je z nich, jinak by změnu neposoudila
+    only = modules.mdc_only()
+    if only is not None and metric.pk in only.asked - only.metrics:
+        sport = Sport.objects.filter(pk__in=only.sports).first()
+        people = [replace(p, sport=p.sport or sport) for p in people]
 
     def row_for(person: Person):
         value = round(_value(metric, rules, person.norm, mdc), metric.decimals)
@@ -146,7 +153,7 @@ def build(metric, user, *, state=None, current: str = "") -> dict:
                           "Srovnání se ukáže u klientů, pro které vybrané hodnoty platí."]
     lines = [{"key": q.key, "answered": state.answers[q.key], "current": q.key == current,
               "texts": [t for t in texts[q.key] if t] if state.answers[q.key] else [],
-              "missing": q.missing} for q in answers.questions(org)]
+              "missing": q.missing} for q in answers.questions(org, metric)]
     unit = sentences.unit_of(metric)
     return {"who": person.words, "metric": metric, "value": row["value_txt"] + unit,
             "previous": row["previous_txt"] + unit, "lines": lines, "state": state}

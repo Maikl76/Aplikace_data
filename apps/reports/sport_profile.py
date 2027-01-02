@@ -11,8 +11,8 @@ a jak si v nich klient stojí:
    **cílové pásmo** nároku (hranice metodika); bez všeho postavení posoudit nejde;
 2. ze svých ukazatelů dostane schopnost verdikt: silná stránka / na úrovni / rezerva;
 3. rezervy se seřadí podle důležitosti schopnosti ve sportu – první tři jsou **priority**;
-4. k prioritám se přiloží **směr tréninku** ze schválených poznatků z článků
-   (apps.evidence.Insight) – jen směr, žádné dávkování.
+4. k prioritám se spočítá **cíl a plán** (goal_plan.py): kam výsledek dostat, proč, co dělat
+   a co čekat – směr tréninku i plán jen ze schválených poznatků (apps.evidence.Insight).
 
 Všechno tu je výpočet nad daty, která zpráva už má (stejné hodnoty, normy a chyby měření
 jako tabulky výsledků) – jazykový model nic neposuzuje, jen z toho smí psát. Výsledek je
@@ -25,8 +25,9 @@ from __future__ import annotations
 from django.db.models import Q
 
 from apps.catalog.models import Direction, SportDemand
-from apps.core.cestina import maly_zacatek
 
+from . import goal_plan
+from .goal_plan import MAX_TRAINING, NORM, OWN, TARGET
 from .removed import NOTHING
 
 # postavení ukazatele
@@ -41,7 +42,6 @@ PARTS = (("silne", "Silné stránky"), ("rezervy", "Kde je rezerva"),
 LOW_PERCENTILE, HIGH_PERCENTILE = 25, 75    # pod / nad = mimo prostřední polovinu skupiny
 MAX_PRIORITIES = 3
 MAX_UNMEASURED = 3                          # neměřených schopností v „co ověřit příště“
-MAX_TRAINING = 2                            # směrů tréninku u jedné schopnosti
 MAX_INDICATORS = 4                          # ukazatelů schopnosti v tabulce
 MAX_ITEM = 600                              # délka jedné věty závěru (úprava diagnostika)
 MAX_ITEMS = 8
@@ -122,7 +122,6 @@ def _against_group(row, band) -> tuple[str, str, float, str]:
 
 
 # podle čeho se o postavení rozhodlo (pořadí rozhodování, docs/postaveni.md)
-OWN, NORM, TARGET = "vlastni_data", "norma", "pasmo"
 BASIS_LABELS = {OWN: "vlastní data", NORM: "norma", TARGET: "cílové pásmo"}
 NO_BASIS_WORDS = "postavení nelze posoudit – chybí vlastní data, norma i cílové pásmo"
 
@@ -211,11 +210,12 @@ def _insights(sport, abilities, subject, day) -> dict:
     rows = (Insight.objects.filter(status=Insight.Status.APPROVED, ability__in=abilities,
                                    article__status=Article.Status.APPROVED)
             .filter(Q(sport=sport) | Q(sport__isnull=True))
-            .select_related("article", "ability"))
+            .select_related("article", "ability", "metric").prefetch_related("article__sports"))
     scored = []
     for insight in rows:
         matches = insight.article.matches_population(subject, day)
-        scored.append(((insight.sport_id is None, not matches, insight.article.evidence_rank,
+        scored.append(((insight.sport_id is None, not matches,
+                        not insight.article.has_sport(sport), insight.article.evidence_rank,
                         -(insight.article.year or 0), insight.pk), insight, matches))
     out: dict = {}
     for _, insight, matches in sorted(scored, key=lambda item: item[0]):
@@ -223,6 +223,10 @@ def _insights(sport, abilities, subject, day) -> dict:
         bucket[insight.kind].append({
             "text": insight.client_text.strip(), "statement": insight.statement.strip(),
             "source": str(insight.article), "population_matches": matches,
+            # plán: pro který výsledek je, o kolik ho ve studii zlepšil a smí-li ho klient dostat
+            "plan": insight.plan.strip(), "effect": insight.effect,
+            "metric": insight.metric.code if insight.metric_id else "",
+            "covers": insight.article.covers(subject, day),
         })
     return out
 
@@ -276,14 +280,18 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
     # whole = postavení schopností i s vyřazenými výsledky, telling = na čem stojí jejich verdikt,
     # bands = co o které hodnotě řeklo cílové pásmo
     abilities, whole, telling, bands = [], [], [], []
+    origins: dict[str, dict] = {}              # {kód schopnosti: {klíč ukazatele: (řádek, nárok)}}
     for demand in demands:
         indicators, metric_ids, missing, gone = [], set(), [], []
+        origin = origins[demand.ability.code] = {}
         for item in demand.indicators.all():
             metric_ids.add(item.metric_id)
             measured, away = by_metric.get(item.metric_id, []), lost.get(item.metric_id, [])
             if not measured and not away:
                 missing.append(item.metric.name)
-            indicators.extend(_indicator(row, item) for row in measured)
+            for row in measured:
+                indicators.append(_indicator(row, item))
+                origin[tuple(indicators[-1]["key"])] = (row, item)
             gone.extend(_indicator(row, item) for row in away)
         whole.append(_ability_standing([*indicators, *gone]))
         telling += [i["key"] for i in [*indicators, *gone]
@@ -307,6 +315,7 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
         found = insights.get(demand.ability_id, {"trenink": [], "naroky": []})
         why = demand.why.strip() or next((i["text"] for i in found["naroky"]), "")
         abilities.append({
+            "code": demand.ability.code,
             "ability": _ability_name(demand),
             "ability_text": demand.ability.client_text,
             "importance": demand.importance,
@@ -328,7 +337,13 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
     abilities.sort(key=lambda r: -r["importance"])       # stabilní: uvnitř důležitosti pořadí nároků
     reserves = sorted((r for r in abilities if r["standing"] == RESERVE),
                       key=lambda r: (-r["importance"], -r["severity"]))
-    sources = sorted({i["source"] for r in abilities for i in r["training"] + r["evidence"]})
+    # v pořádku je jen schopnost, kterou nevyvrací ani nic z vyřazených výsledků
+    fine = {d.ability.code for d, standing in zip(demands, whole, strict=True)
+            if standing in (STRONG, AT_LEVEL)}
+    _add_goals(reserves[:MAX_PRIORITIES], abilities, demands, origins, insights, subject, rows,
+               fine)
+    sources = sorted({i["source"] for r in abilities for i in r["training"] + r["evidence"]}
+                     | {r["goal"]["source"] for r in reserves if r.get("goal", {}).get("planned")})
     profile = {
         "sport": subject.sport.name,
         "is_sport": subject.sport.is_sport,
@@ -354,6 +369,38 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
         "chybí vlastní data, norma i cílové pásmo. Přehled ukazuje, které schopnosti "
         f"{'sport' if subject.sport.is_sport else 'zaměření'} vyžaduje a co se měřilo.")
     return profile
+
+
+def _add_goals(priorities, abilities, demands, origins, insights, subject, rows, fine) -> None:
+    """
+    Cíl a plán k prioritám (``goal``). Má-li schopnost víc ukazatelů, které o rezervě rozhodly,
+    dostane přednost ten, ke kterému je plán, jinak nejvzdálenější od úrovně.
+    """
+    from apps.external.models import ExternalExam
+
+    if not priorities:
+        return
+    restricted = ExternalExam.active_restriction_for(subject) is not None
+    by_code, used = {d.ability.code: d for d in demands}, {}
+    for ability in priorities:
+        demand = by_code[ability["code"]]
+        base = {"ok": [r["ability"] for r in abilities if r["code"] in demand.rests_on
+                       and r["standing"] in (STRONG, AT_LEVEL) and r["code"] in fine],
+                "weak": [r["ability"] for r in abilities if r["code"] in demand.rests_on
+                         and r["standing"] == RESERVE and r is not ability]}
+        found = insights.get(demand.ability_id, {"trenink": []})["trenink"]
+        goals = []
+        for indicator in ability["indicators"]:
+            if indicator["standing"] in DECISIVE[RESERVE]:
+                row, item = origins[ability["code"]][tuple(indicator["key"])]
+                if goal := goal_plan.build(row, indicator, item, subject=subject, rows=rows,
+                                           insights=found, base=base, restricted=restricted,
+                                           used=used):
+                    goals.append({**goal, "result": [indicator["key"][0], indicator["key"][4]]})
+        if goals:
+            goal = ability["goal"] = min(goals, key=lambda g: not g["planned"])
+            if goal["planned"]:
+                used.setdefault(goal["plan"], goal["name"])
 
 
 def add_telling(blocks, profile) -> None:
@@ -406,10 +453,9 @@ def conclusion(profile: dict) -> dict[str, list[str]]:
     priorities = []
     for name in profile["priorities"]:
         row = by_name[name]
-        directions = "; ".join(t["text"].rstrip(". ") if n == 0
-                               else maly_zacatek(t["text"].rstrip(". "))
-                               for n, t in enumerate(t for t in row["training"] if t["text"]))
-        priorities.append(f"{name}: {directions}." if directions else f"{name}.")
+        directions = goal_plan.directions(row["training"])
+        priorities.append(row["goal"]["text"] if row.get("goal") else
+                          f"{name}: {directions}." if directions else f"{name}.")
     later = []
     for name in profile["priorities"]:
         metrics = ", ".join(dict.fromkeys(i["name"] for i in by_name[name]["indicators"]
@@ -423,8 +469,9 @@ def conclusion(profile: dict) -> dict[str, list[str]]:
         later.append(f"{row['ability']} ({row['importance_label']}): tentokrát bez měření – "
                      "doplnit test.")
     parts = {"silne": strengths, "rezervy": reserves, "priority": priorities, "priste": later}
-    # věta = jeden řádek (formulář úprav má větu na řádek; „proč“ může mít odstavce)
-    return {key: [" ".join(item.split()) for item in items] for key, items in parts.items()}
+    # věta = jeden řádek („proč“ může mít odstavce); jen cíl a plán má řádky záměrně
+    return {key: items if key == "priority" else [" ".join(item.split()) for item in items]
+            for key, items in parts.items()}
 
 
 def clean_parts(raw) -> dict[str, list[str]]:
@@ -501,6 +548,8 @@ def facts(profile: dict, *, sources: bool = True) -> dict:
             out["proc_na_ni_ve_sportu_zalezi"] = row["why"]
         if row["sides"]:
             out["stranove_rozdily"] = row["sides"]
+        if row.get("goal"):
+            out["cil"] = row["goal"]["title"]
         if row["standing"] == RESERVE and row["training"]:
             out["smer_treninku"] = [t["text"] for t in row["training"] if t["text"]]
         if row["standing"] == NOT_MEASURED:

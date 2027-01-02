@@ -14,7 +14,7 @@ a značkou, ne červenou barvou.
 from dataclasses import dataclass
 
 from apps.catalog.models import Direction
-from apps.catalog.thresholds import mdc_on, metric_mdc
+from apps.catalog.thresholds import UNSET, mdc_on, metric_mdc, resolve
 
 # Slot 1 a 2 kategorické palety. Tmavý režim je samostatně nakrokovaný,
 # ne automaticky zesvětlený – až aplikace dostane přepínač, použije se.
@@ -253,7 +253,7 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
         })
         note = (note + " " if note else "") + (
             "Modré pásmo = výchozí měření ± MDC: změna uvnitř pásma je v chybě měření."
-            if band_mdc else "Čárkovaně výchozí měření." if not mdc_on() else
+            if band_mdc else "Čárkovaně výchozí měření." if not mdc_on(mdc) else
             "Čárkovaně výchozí měření; u ukazatele není určená chyba měření, takže nejde říct, "
             "zda je změna skutečná.")
 
@@ -288,7 +288,7 @@ def trend_chart(metric, points, *, qualifiers=None, norm=None, goal=None, season
         element_id=_element_id("trend", metric, qualifiers),
         figure={"data": traces, "layout": layout},
         title=f"{metric.name} — {label}" if label else metric.name,
-        subtitle=_trend_subtitle(metric, values),
+        subtitle=trend_subtitle(metric, values, UNSET if mdc is None else mdc),
         note=note,
     )
 
@@ -327,8 +327,8 @@ def _edge_label(index: int, values: list, metric) -> str:
     return cz(values[index], metric.decimals)
 
 
-def _trend_subtitle(metric, values: list) -> str:
-    """Slovní shrnutí trendu. Bez MDC se nic netvrdí."""
+def trend_subtitle(metric, values: list, mdc=UNSET) -> str:
+    """Slovní shrnutí trendu. Bez MDC se nic netvrdí. ``mdc`` = hodnota pro klienta."""
     if len(values) < 2:
         return "jediné měření – trend zatím nelze posoudit"
 
@@ -336,14 +336,15 @@ def _trend_subtitle(metric, values: list) -> str:
     if round(delta, metric.decimals) == 0:
         return "beze změny mezi prvním a posledním měřením"
     unit = "" if metric.unit in ("", "-") else f" {metric.unit}"      # poměr nemá jednotku
-    if not mdc_on():                    # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
+    if not mdc_on(mdc):                 # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
         return f"změna {_delta(delta, metric)}{unit} mezi prvním a posledním měřením"
-    if metric.mdc is None:
+    limit = resolve(metric, mdc)
+    if limit is None:
         return (f"změna {_delta(delta, metric)}{unit} – zatím nejde říct, jestli je skutečná "
                 f"(u ukazatele není určená chyba měření)")
-    if not metric.change_is_real(delta):
+    if abs(delta) < limit:
         return (f"změna {_delta(delta, metric)}{unit} je v pásmu chyby měření "
-                f"(±{cz(metric.mdc, metric.decimals)}{unit})")
+                f"(±{cz(limit, metric.decimals)}{unit})")
 
     if metric.direction == Direction.HIGHER:
         word = "zlepšení" if delta > 0 else "zhoršení"
@@ -352,7 +353,7 @@ def _trend_subtitle(metric, values: list) -> str:
     else:
         word = "posun"
     return (f"{word} o {cz(abs(delta), metric.decimals)}{unit} "
-            f"(víc než chyba měření {cz(metric.mdc, metric.decimals)}{unit})")
+            f"(víc než chyba měření {cz(limit, metric.decimals)}{unit})")
 
 
 def _delta(value: float, metric) -> str:

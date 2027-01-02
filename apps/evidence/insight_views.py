@@ -158,6 +158,7 @@ def _post(request, filters, sports):
                                 ability=_ability(user, post.get("ability")),
                                 statement=post.get("statement"),
                                 client_text=post.get("client_text"), quote=post.get("quote") or "")
+        errors += insights.clean_plan(insight, post, organization=user.organization)
         if errors:
             for error in errors:
                 messages.error(request, error)
@@ -203,6 +204,8 @@ def _post(request, filters, sports):
                                 ability=_ability(user, post.get("ability")),
                                 statement=post.get("statement"),
                                 client_text=post.get("client_text"), quote=post.get("quote"))
+        if "plan" in post:                  # starší otevřená stránka pole nemá – plán zůstane
+            errors += insights.clean_plan(insight, post, organization=user.organization)
         if errors:
             for error in errors:
                 messages.error(request, error)
@@ -288,6 +291,7 @@ def insight_list(request):
         "may_any": may_any, "can_articles": _can_edit_articles(user),
         "totals": totals, "status_filters": STATUS_FILTERS, "kinds": Insight.Kind.choices,
         "abilities": list(demands.abilities(user.organization)),
+        "plan_metrics": insights.plan_metrics(user.organization),
         "article": article,
         "articles": (Article.objects.exclude(status=Article.Status.REJECTED)
                      .order_by("-year", "title") if may_any else []),

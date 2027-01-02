@@ -52,7 +52,8 @@ ní ukázka zprávy. Každá odpověď je ve zprávě **jedna věta**.
   srovnání, která na klienta sedí; o postavení rozhoduje první v pořadí (`docs/postaveni.md`).
 - **Horší než běžné rozmezí:** místo čísla jde v poslední otázce zvolit horší čtvrtinu srovnávací
   skupiny. Potřebuje hodnoty s průměrem a rozptylem; když se odškrtnou, aplikace na to upozorní.
-- S vypnutým MDC (*Co aplikace ukazuje*, `docs/moduly.md`) se na změnu neptá – otázky jsou tři.
+- Kde se MDC nepoužívá (je vypnuté, nebo platí jen pro jiné sporty a produkty – `docs/moduly.md`),
+  na změnu se neptá a otázky jsou tři.
 
 Odpovědi jsou obyčejné záznamy, které zpráva používala vždycky (popis, norma, MDC, pravidlo). Proto
 jsou vidět i v Dalším nastavení a mají tam historii: kdo, kdy a proč co změnil.

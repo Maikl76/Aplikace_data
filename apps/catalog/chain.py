@@ -34,6 +34,8 @@ from urllib.parse import urlencode
 from django.db.models import Q
 from django.urls import reverse
 
+from apps.core import modules
+
 from . import thresholds
 from .models import (
     ChangeThreshold,
@@ -297,6 +299,8 @@ class _Context:
 
     def change(self, metric) -> Cell:
         sport = self.sport
+        if not modules.mdc_applies(metric, sport.pk):
+            return Cell(NONE, "zpráva napíše jen, o kolik")
         url = link("mdc_metric", metric.pk, sport=sport)
         records = self.thresholds.get(metric.pk, [])
         unit = "" if metric.unit in ("", "-") else f" {metric.unit}"
@@ -342,7 +346,7 @@ class _Context:
         norm_sd = any(n.has_sd for n in self.norms.get(metric.pk, [])
                       if n.status == ReviewStatus.ACTIVE)
         for rule, kind in active.values():
-            if kind == "change" and change.state not in (OK,):
+            if kind == "change" and change.state not in (OK, NONE):
                 warnings.append(f"Pravidlo „{rule.name}“ na změnu nesedne – chybí MDC.")
             if kind == "z" and not norm_sd:
                 warnings.append(f"Pravidlo „{rule.name}“ na z-skóre nesedne – chybí norma "
@@ -406,7 +410,7 @@ class _Context:
             if row["position"].state not in (OK,):
                 warnings.append(f"Genetická zpráva u oblasti neřekne, kde klient stojí "
                                 f"v ukazateli {row['metric'].name} – chybí norma.")
-            if row["change"].state not in (OK,):
+            if row["change"].state not in (OK, NONE):
                 warnings.append(f"Genetická zpráva u oblasti neřekne, zda je změna "
                                 f"{row['metric'].name} skutečná – chybí MDC.")
         genes = ", ".join(sorted({v.topic for v, _ in cards}))
@@ -453,6 +457,7 @@ def _summary(sport, demands, abilities, rows, context) -> dict:
         "metrics": total,
         "position": sum(1 for r in rows if r["position"].state == OK),
         "change": sum(1 for r in rows if r["change"].state == OK),
+        "change_asked": sum(1 for r in rows if r["change"].state != NONE),
         "rules": len(rules),
         "demands": len(active_demands), "demands_proposed": len(demands) - len(active_demands),
         "abilities_with_insights": with_insights, "abilities": len(abilities),

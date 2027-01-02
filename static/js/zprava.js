@@ -261,7 +261,7 @@
       var ul = el(dok, "[data-seznam-rad]");
       if (!ul) return;                                       // část zatím není, přinese ji server
       var jsou = vse(ul, "li"), kratka = !dok.querySelector("[data-rady-podrobne]");
-      function radek(druh, klic, text) {
+      function radek(druh, klic, text, podoba) {
         var je = jsou.filter(function (li) {
           var u = el(li, "[data-u]");
           return u && (klic ? u.dataset.klic === klic : u.textContent.trim() === text);
@@ -270,13 +270,13 @@
         var li = dok.createElement("li"), s = dok.createElement("span");
         s.dataset.u = druh;
         s.dataset.klic = klic || "";
-        s.textContent = text;
+        if (podoba) s.innerHTML = podoba.innerHTML; else s.textContent = text;     // řádky cíle a plánu poslal server
         li.appendChild(s);
         return li;
       }
       var nove = vse(form, 'input[name="rada"]:checked').map(function (i) {
         var k = klicRady(i);
-        return radek(k.druh, k.klic, i.dataset.text);
+        return radek(k.druh, k.klic, i.dataset.text, i.parentNode.querySelector("[data-podoba]"));
       });
       if (kratka && vlastni) radky(vlastni.value).forEach(function (t) { nove.push(radek("vlastni", "", t)); });
       ul.textContent = "";

@@ -349,7 +349,7 @@ def context(report) -> dict:
         "svg": svg.trend_svg(r["metric"], r["points"], norm=r["norm"],
                              goal=r["goal"].target if r["goal"] else None, season_from=season_from,
                              mdc=r.get("mdc")),
-        "caption": svg.trend_caption(r["metric"], r["points"]), "norm": r["norm"],
+        "caption": svg.trend_caption(r["metric"], r["points"], r["mdc"]), "norm": r["norm"],
         "metric": r["metric"], "klic": f"{r['metric'].code}|{r['label']}",
         "place": r["chart_place"],
     } for r in rows if len(r["points"]) >= 2]

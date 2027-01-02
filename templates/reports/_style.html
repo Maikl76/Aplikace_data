@@ -86,7 +86,10 @@
     .zaver-cast { border-left: 3px solid #c3c2b7; padding-left: 3mm; break-inside: avoid; }
     .zaver-cast.silne { border-left-color: #2f9e5b; }
     .zaver-cast.rezervy { border-left-color: #fab219; }
-    .zaver-cast.priority { border-left-color: #2a78d6; }
+    /* cíl a plán má víc řádků: pod mřížkou přes celou šířku a smí přejít na další stránku
+       (zlom uvnitř mřížky WeasyPrint neumí a na PDF by spadl) */
+    .zaver-cast.priority { border-left-color: #2a78d6; margin-bottom: 4mm; break-inside: auto; }
+    .zaver-cast.priority li { margin-bottom: 2mm; }
     .zaver-nadpis { font-weight: 700; margin: 0 0 1mm; }
     .zaver-cast ul, .zaver-cast ol { margin: 0; padding-left: 5mm; }
     @media screen and (max-width: 640px) { .zaver { grid-template-columns: 1fr; } }
@@ -107,14 +110,21 @@
     /* krátká zpráva: to hlavní, co s tím, karty klíčových výsledků */
     .kr-hlavni, .kr-rady { padding: 3mm 4mm; margin: 4mm 0; border-left: 4px solid #2a78d6;
                            background: #eef4fc; break-inside: avoid; }
-    .kr-rady { border-left-color: #1f7a4d; background: #ecf6f0; }
+    .kr-rady { border-left-color: #1f7a4d; background: #ecf6f0; break-inside: auto;
+               box-decoration-break: clone; }
     .kr-hlavni h2, .kr-rady h2 { margin: 0 0 1.5mm; }
     .kr-hlavni p { margin: 0 0 1.5mm; }
     .kr-hlavni p:last-child { margin-bottom: 0; }
     .kr-rady ul { margin: 0; padding-left: 5mm; }
-    .kr-rady li { margin-bottom: 1mm; }
+    .kr-rady li { margin-bottom: 2mm; }
     .kr-nalez { margin: 1.5mm 0 0; }
     .kr-duvod { display: block; font-size: 9pt; color: #52514e; }
+    /* plán smí přejít na další stránku, ale ne uprostřed řádku a ne hned za cílem */
+    .rozpis { display: block; margin-top: 1mm; break-inside: avoid; }
+    .rozpis + br { display: none; }
+    @media screen { [data-u]:has(> .rozpis) { display: block; } }
+    .rozpis.cil { font-size: 1.08em; margin-top: 0; break-after: avoid; }
+    .rozpis.bod { margin-top: 0; padding-left: 4mm; text-indent: -3mm; }
     .kr-kapitola { font-size: 11pt; margin: 4mm 0 2mm; }
     .kr-karty { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; }
     .kr-karta { border: 1px solid #d9d8d1; border-radius: 2mm; padding: 2.5mm 3.5mm;

@@ -78,7 +78,8 @@ ukazatele a proč na ní ve sportu záleží. Tady smíš vykládat: jednou nebo
 co je silná stránka, kde je rezerva a proč na tom ve sportu záleží – v pořadí pole priority. \
 Seznam schopností nevypisuj. Opírej se jen o to, co ve faktech je; schopnost, která v poli \
 není, nehodnoť a postavení „nelze posoudit“ nevykládej.
-18. Jak trénovat, do textu nepiš – směr má zpráva v části „Co s tím“ a plán sestaví trenér."""
+18. Pole cil u rezervy říká, z jaké hodnoty na jakou se má klient dostat; smíš ho zmínit. \
+Jak trénovat, do textu nepiš – cíl i plán má zpráva v části „Co s tím“."""
 
 PERIOD_NOTE = """Tohle je SOUHRN ZA OBDOBÍ přes víc testovacích dnů (pole obdobi: od, do, \
 dny měření, testy), ne zpráva z jednoho dne. Pole klicove_ukazatele má u každého \

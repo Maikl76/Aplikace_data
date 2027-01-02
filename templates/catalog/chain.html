@@ -26,7 +26,7 @@
     {% with s=data.summary %}
       <ul class="text-sm mt-2 space-y-1">
         <li>Postavení (je to hodně, nebo málo): <strong>{{ s.position }} {{ s.metrics|ze }}</strong> ukazatelů</li>
-        <li>Skutečná změna (MDC): <strong>{{ s.change }} {{ s.metrics|ze }}</strong> ukazatelů</li>
+        {% if s.change_asked %}<li>Skutečná změna (MDC): <strong>{{ s.change }} {{ s.change_asked|ze }}</strong> ukazatelů</li>{% endif %}
         <li>Platná pravidla: <strong>{{ s.rules }}</strong>{% if s.warnings %} · <span style="color: var(--bad)">nesedne kvůli chybějící MDC nebo normě: {{ s.warnings }}</span>{% endif %}</li>
         <li>Schopnosti s poznatkem z literatury: <strong>{{ s.abilities_with_insights }} {{ s.abilities|ze }}</strong></li>
       </ul>

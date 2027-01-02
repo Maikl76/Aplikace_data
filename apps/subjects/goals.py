@@ -56,9 +56,6 @@ def meets(metric, value: float, target: float, mdc=None) -> bool:
         return value >= target
     if metric.direction == Direction.LOWER:
         return value <= target
-    from apps.catalog.thresholds import metric_mdc
-
-    mdc = metric_mdc(metric) if mdc is None else mdc
     return abs(value - target) <= (mdc or 0)
 
 
@@ -84,9 +81,10 @@ class Progress:
         self.current = self.points[-1][1] if self.points else None
         self.current_date = self.points[-1][0] if self.points else None
         # MDC, která pro klienta platí (skupina podle sportu a věku), jinak obecná
-        from apps.catalog.thresholds import mdc_for, value
+        from apps.catalog.thresholds import mdc_for, mdc_on, value
 
-        self.mdc = value(mdc_for(self.metric, self.goal.subject, day=self.current_date))
+        found = mdc_for(self.metric, self.goal.subject, day=self.current_date)
+        self.mdc, self.mdc_used = value(found), mdc_on(found)
         self.reached_on = next(
             (day for day, value_ in self.points
              if (self.goal.start_date is None or day >= self.goal.start_date)
@@ -147,9 +145,7 @@ class Progress:
             return "splněno"
         if self.status == "near":
             return "zbývá méně než chyba měření – cíl je prakticky splněn"
-        from apps.catalog.thresholds import mdc_on
-
-        if not mdc_on():            # MDC vypnuté (Co aplikace ukazuje)
+        if not self.mdc_used:       # MDC vypnuté (Co aplikace ukazuje)
             return "zbývá"
         if self.mdc is None:
             return "zbývá; u ukazatele není určená chyba měření, takže nejde říct, zda je rozdíl skutečný"

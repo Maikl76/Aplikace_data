@@ -294,7 +294,7 @@ def sides_layer(series, *, session_date=None, threshold_pct: float = 10.0) -> di
 
 def changes_layer(series, *, subject, session_date=None, basis: str = "minule") -> dict | None:
     """Změna poslední hodnoty proti minulému, nebo výchozímu měření, posouzená proti MDC."""
-    from apps.catalog.thresholds import ThresholdIndex
+    from apps.catalog.thresholds import ThresholdIndex, mdc_on
     from apps.reports.results import change_verdict, signed
 
     baseline = getattr(subject, "baseline_date", None)
@@ -303,7 +303,7 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
     if basis == "vychozi" and baseline is None:
         return None
     per_place = defaultdict(list)
-    rows = []
+    rows, judged = [], False       # judged: aspoň u jednoho ukazatele se MDC používá
     for s in series:
         if session_date is not None:
             current = (session_date, s.value_at(session_date))
@@ -324,6 +324,7 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
         delta = current[1] - before[1]
         mdc = thresholds.mdc(s.metric, subject, side=s.side, mode=s.mode, speed=s.speed,
                              day=current[0])
+        judged |= mdc_on(mdc)
         text, kind = change_verdict(s.metric, delta, mdc)
         shown = signed(round(current[1], d) - round(before[1], d), d) + unit_text(s.metric)
         for place in s.places:
@@ -358,25 +359,22 @@ def changes_layer(series, *, subject, session_date=None, basis: str = "minule") 
     summary = ", ".join(f"{n} {word}" for n, word in (
         (counts["better"], "zlepšení"), (counts["worse"], "zhoršení"),
         (counts["shift"], "posun")) if n) or "žádná změna nad chybu měření"
-    from apps.catalog.thresholds import mdc_on
-
-    if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
+    if not judged:                  # MDC vypnuté (Co aplikace ukazuje) – jen o kolik
         changed = sum(1 for r in rows if r["kind"] == "plain")
         summary = f"změněno {changed}" if changed else "beze změny"
     if basis == "vychozi":
         title, intro = "Proti výchozímu", (
             f"Poslední hodnota proti výchozímu měření ({day_text(baseline)}). "
             + ("Zlepšení a zhoršení jen tam, kde změna přesahuje chybu měření (MDC)."
-               if mdc_on() else "Ukazuje se jen, o kolik se hodnota změnila."))
+               if judged else "Ukazuje se jen, o kolik se hodnota změnila."))
     else:
         title, intro = "Změny", (
             "Poslední hodnota proti minulému měření téhož ukazatele. "
             + ("Zlepšení a zhoršení jen tam, kde změna přesahuje chybu měření (MDC); bez MDC "
-               "se o změně nemluví." if mdc_on() else
+               "se o změně nemluví." if judged else
                "Ukazuje se jen, o kolik se hodnota změnila."))
     return _layer("vychozi" if basis == "vychozi" else "zmeny", title, intro, states, rows,
-                  kinds=("worse", "better", "shift", "noise", "unknown") if mdc_on()
-                  else ("plain", "noise"),
+                  kinds=("worse", "better", "shift", "plain", "noise", "unknown"),
                   summary=f"{summary} (z {len(rows)} ukazatelů)")
 
 

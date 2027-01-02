@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui ai %}
+{% load ui ai bloky %}
 {% block content %}
 <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
   <div class="flex items-center gap-3 min-w-0">
@@ -186,7 +186,7 @@
     <form method="post" action="{% url 'session_followup' session.pk %}" class="px-4 pb-4 space-y-3 text-sm">{% csrf_token %}
       {% for r in followup.rows %}
         <div class="rounded-lg p-3" style="background: var(--surface-2)">
-          <div class="whitespace-pre-line">{{ r.text }}</div>
+          <div>{{ r.text|rozpis }}</div>
           <div class="flex flex-wrap gap-1.5 mt-2">
             {% for value, label in followup_statuses %}
               <label class="btn btn-sm cursor-pointer{% if r.status == value %} btn-primary{% endif %}"><input type="radio" name="stav_{{ r.index }}" value="{{ value }}" class="sr-only" {% if r.status == value %}checked{% endif %} onchange="this.closest('div').querySelectorAll('label').forEach(l => l.classList.remove('btn-primary')); this.closest('label').classList.add('btn-primary')">{{ label }}</label>

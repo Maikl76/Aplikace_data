@@ -688,7 +688,7 @@ def report_context(report) -> dict:
                                  season_from=season_from,
                                  baseline=baseline_point(session.subject, s["points"]),
                                  mdc=s.get("mdc")),
-            "caption": svg.trend_caption(s["metric"], s["points"]),
+            "caption": svg.trend_caption(s["metric"], s["points"], s["mdc"]),
             "norm": s["norm"], "metric": s["metric"], "place": place,
             "klic": f"{s['metric'].code}|{results.qualifier_label(s['qualifiers'])}",
         }
@@ -732,7 +732,8 @@ def add_advice(report, context: dict) -> None:
     """
     Vybraná doporučení mimo pravidla (priorita sportu, minulá zpráva, návrh modelu) k těm
     z pravidel – pro všechny podoby zprávy stejně. Prioritu, kterou zpráva vypisuje v části
-    Co to znamená pro váš sport, podruhé neopakuje. Vydaná zpráva je má ve snímku.
+    Co to znamená pro váš sport, podruhé neopakuje a obecnou radu z pravidla vedle cíle s plánem
+    ke stejnému výsledku taky ne. Vydaná zpráva je má ve snímku.
     """
     if report.snapshot:
         return
@@ -741,12 +742,16 @@ def add_advice(report, context: dict) -> None:
     shown = {e["blok"] for e in blocks.composition_of(report) if e["zap"]}
     texts = [a for a in advice.chosen(report, context)
              if not (a["zdroj"] == advice.PRIORITY and "naroky" in shown)]
+    planned = advice.planned_results(report, context)
+    context["recommendation_items"] = [i for i in context["recommendation_items"]
+                                       if not advice.replaced_by(i, planned)]
+    context["recommendations"] = [i["text"] for i in context["recommendation_items"]]
     known = set(context["recommendations"])
     for item in advice.for_reader(texts, report.edits):
         if item["text"] and item["text"] not in known:
             known.add(item["text"])
             context["recommendations"].append(item["text"])
-            context.setdefault("recommendation_items", []).append(item)
+            context["recommendation_items"].append(item)
 
 
 def _products(session) -> list[dict]:

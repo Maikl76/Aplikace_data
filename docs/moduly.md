@@ -15,6 +15,14 @@ Vypnutá část zmizí také z otázek u výsledku, z **Kdo za co odpovídá**, 
 asistentky a z nápovědy (kapitoly i časté otázky). Její stránky se neotevřou – místo nich
 je věta, kde se část zapíná.
 
+**MDC a SWC jen pro některé sporty a produkty.** Pod přepínačem se vybere, kde platí; když
+se nevybere nic, platí všude. Vybraný **sport** znamená všechny výsledky jeho klientů, vybraný
+**produkt** jeho výsledky u všech klientů. U ostatních je všechno jako po vypnutí: zpráva, graf,
+karta klienta, cíl, postava i týmový přehled napíšou jen, o kolik se hodnota změnila. Na *Je
+změna skutečná?* se metodika ptá u výsledků vybraných produktů a u výsledků z balíčků vybraných
+sportů. Pravidlo na změnu „víc než chyba měření“ jinde nesedne. Výběr (`Organization.mdc_only`,
+kódy sportů a produktů) se přenáší s nastavením.
+
 **Data zůstanou.** Vypnutím se nic nemaže (MDC, nároky, balíčky); po zapnutí je vše zpátky.
 Přepínače se přenášejí s nastavením (Nastavení → Další nastavení → Přenos nastavení).
 

@@ -1,4 +1,4 @@
-{% load ui %}
+{% load ui bloky %}
 <section class="card p-4 mb-4" id="zkouska" data-zkouska>
   <h2 class="card-title">Zkouška na hodnotě</h2>
   <p class="text-sm text-muted mt-1 max-w-3xl">Zadejte hodnotu ukazatele (a minulou, chcete-li vidět posouzení změny) pro smyšleného klienta
@@ -62,7 +62,8 @@
           <dd>{% if trial.meaning %}{{ trial.meaning.ability }} ({{ trial.meaning.importance }}): <strong>{{ trial.meaning.standing_label }}</strong> – {{ trial.meaning.text }}.
               {% if trial.meaning.proposal %}<span class="badge badge-warn">nárok je návrh – do zprávy jde až schválený</span>{% endif %}
               {% if trial.meaning.why %}<div class="text-xs">Proč na tom záleží: {{ trial.meaning.why }}</div>{% endif %}
-              {% for t in trial.meaning.training %}<div class="text-xs">Směr tréninku z literatury: {{ t }}</div>{% endfor %}
+              {% if trial.meaning.goal %}<div class="text-sm mt-1" data-zk="cil">{{ trial.meaning.goal.text|rozpis }}</div>
+                {% for n in trial.meaning.goal.notes %}<div class="text-xs text-muted">Do zprávy nejde: {{ n }}.</div>{% endfor %}{% endif %}
             {% else %}<span class="text-muted">Ukazatel nepatří k žádné schopnosti v nárocích sportu – v části <em>Co to znamená pro váš sport</em> se neobjeví.</span>{% endif %}</dd></div>
       </dl>
     </div>

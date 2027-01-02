@@ -8,8 +8,6 @@ MDC – a vždy je napsaný slovy, ne jen barvou.
 
 from django.utils.safestring import mark_safe
 
-from apps.catalog.thresholds import UNSET
-
 from .charts import both_themes, cz, qualifier_label, trend_chart
 from .compare import compare, season_line
 from .queries import primary_metric_series
@@ -104,8 +102,7 @@ def kpi_tiles(subject, *, limit: int = 6, goals=None, reference=None) -> list[di
         if len(points) >= 2:
             previous = points[-2][1]
             tile["delta_txt"] = signed(round(last, d) - round(previous, d), d)
-            _, kind = change_verdict(metric, last - previous, s.get("mdc") or UNSET,
-                                     s.get("swc"))
+            _, kind = change_verdict(metric, last - previous, s["mdc"], s["swc"])
             css, icon, text = VERDICTS.get(kind, VERDICTS["noise"])
             tile["verdict"] = {"css": css, "icon": icon, "text": text}
         tiles.append(tile)

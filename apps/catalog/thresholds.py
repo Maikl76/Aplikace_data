@@ -37,12 +37,15 @@ class Threshold:
     """Hodnota MDC nebo SWC, která pro klienta platí, a odkud je."""
 
     kind: str
-    value: float
+    value: float | None         # None jen u OFF
     scope: str                  # „florbal · ženy · 15–19 let“ / „obecná – všichni“
     source: str                 # krátký popis zdroje
     record_id: int | None = None
     typical_error: float | None = None
     level: int | None = None
+
+    def __bool__(self) -> bool:
+        return self.value is not None
 
     @property
     def is_general(self) -> bool:
@@ -55,6 +58,8 @@ class Threshold:
 
 
 GENERAL_SCOPE = "obecná – všichni"
+# MDC se u klienta a výsledku nepoužívá (Co aplikace ukazuje); None = jen chybí její hodnota
+OFF = Threshold("", None, "", "")
 
 
 def general(metric, kind: str) -> Threshold | None:
@@ -98,8 +103,10 @@ class ThresholdIndex:
 
     def pick(self, metric, kind: str, subject=None, *, side: str = "", mode: str = "",
              speed=None, protocol=None, day=None) -> Threshold | None:
-        if not mdc_on():
-            return None             # MDC a SWC vypnuté (Co aplikace ukazuje)
+        from apps.core import modules
+
+        if not modules.mdc_applies(metric, subject.sport_id if subject is not None else None):
+            return OFF
         records = self._by.get((metric.pk, kind), [])
         if subject is not None and records:
             age = subject.age_on(day)
@@ -134,14 +141,15 @@ def value(threshold: Threshold | None) -> float | None:
 UNSET = object()
 
 
-def mdc_on() -> bool:
+def mdc_on(mdc=UNSET) -> bool:
     """
-    Ukazuje pracoviště MDC (Nastavení → Co aplikace ukazuje)? Vypnuté = jako by MDC ani SWC
-    nebyla, a zprávy u změny napíšou jen, o kolik se hodnota změnila (bez vět o chybě měření).
+    Posuzuje se, jestli je změna skutečná (Nastavení → Co aplikace ukazuje)? ``mdc`` = hodnota
+    pro klienta z ThresholdIndex; OFF = pro jeho sport a tenhle výsledek ne. Vypnuté = zprávy
+    u změny napíšou jen, o kolik se hodnota změnila (bez vět o chybě měření).
     """
     from apps.core import modules
 
-    return modules.enabled("mdc")
+    return mdc != OFF and modules.enabled("mdc")
 
 
 def metric_mdc(metric) -> float | None:

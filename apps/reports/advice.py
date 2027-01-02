@@ -6,7 +6,9 @@ i víc, nebo napíše vlastní. Nabízí se
 
 - doporučení z **pravidel** laboratoře (předvybraná; odškrtnuté = úprava zprávy „skryto“,
   stejně dohledatelná jako úprava kliknutím ve zprávě),
-- **priority** z nároků sportu se směrem tréninku ze schválených poznatků (předvybrané),
+- **priority** z nároků sportu: cíl, proč, co dělat a co čekat (goal_plan.py; předvybrané ty,
+  ke kterým je schválený plán nebo směr tréninku); obecnou radu z pravidla ke stejnému výsledku
+  cíl s plánem nahradí,
 - doporučení z **minulé zprávy** i s tím, jak se plnilo,
 - návrh **jazykového modelu** (jen když ho někdo vyžádal; do zprávy až po zaškrtnutí).
 
@@ -17,15 +19,22 @@ nedostane: trenér genetiku nevidí, a proto ji mají klient a lékař ve vlastn
 from __future__ import annotations
 
 from . import adjust, markup
+from .goal_plan import GOAL
 
 RULE, PRIORITY, PREVIOUS, MODEL = "pravidlo", "priorita", "minule", "model"
 LABELS = {RULE: "podle pravidla laboratoře", PRIORITY: "podle nároků sportu",
           PREVIOUS: "z minulé zprávy", MODEL: "návrh AI"}
-MAX_TEXT = 1000
+MAX_TEXT = 2000
+
+
+def _lines(text: str) -> str:
+    """Text bez přebytečných mezer; řádky (Cíl, Proč, Co dělat, Co čekat) zůstanou."""
+    lines = (" ".join(line.split()) for line in (text or "").splitlines())
+    return "\n".join(line for line in lines if line)[:MAX_TEXT]
 
 
 def _offer(kind: str, key, text: str, *, why: str = "", on: bool = False) -> dict:
-    return {"klic": f"{kind}:{key}", "zdroj": kind, "text": " ".join((text or "").split())[:MAX_TEXT],
+    return {"klic": f"{kind}:{key}", "zdroj": kind, "text": _lines(text),
             "proc": why, "on": on, "popis": LABELS[kind]}
 
 
@@ -34,9 +43,17 @@ def offers(report, context: dict) -> list[dict]:
     Nabídka k zaškrtnutí v pořadí: pravidla, priority sportu, návrh modelu, minulá zpráva;
     nakonec dřív vybraná doporučení, která se už nenabízejí (změnila se data nebo návrh).
     """
-    out = [_offer(RULE, i["key"], i["text"], why=i.get("why", ""), on=not i["hidden"])
-           for i in context.get("advice_rules") or []]
-    out += _priorities(context)
+    planned, rules, replaced = planned_results(report, context), [], {}
+    for i in context.get("advice_rules") or []:
+        if goal := replaced_by(i, planned):
+            replaced.setdefault(goal, []).append(f"„{i['text']}“")
+        else:
+            rules.append(_offer(RULE, i["key"], i["text"], why=i.get("why", ""),
+                                on=not i["hidden"]))
+    out = rules + _priorities(context)
+    for item in out:
+        if texts := replaced.get(item["klic"]):
+            item["proc"] += f"; místo obecné rady z pravidla {', '.join(texts)}"
     out += [_offer(MODEL, n, text) for n, text in
             enumerate((report.advice_offer or {}).get("texty") or [], start=1)]
     out += _previous(context)
@@ -54,14 +71,34 @@ def offers(report, context: dict) -> list[dict]:
     return out
 
 
+def planned_results(report, context: dict) -> dict:
+    """{(ukazatel, strana): klíč doporučení} – ke kterým výsledkům dává zpráva cíl s plánem."""
+    picked = {a["klic"] for a in chosen(report, context)}
+    return {o["vysledek"]: o["klic"] for o in _priorities(context)
+            if o["vysledek"] and o["klic"] in picked}
+
+
+def replaced_by(rule_item: dict, planned: dict) -> str:
+    """Klíč cíle, který o všech výsledcích pravidla říká totéž přesněji; s jeho odškrtnutím se
+    rada z pravidla vrátí. Větu, kterou někdo přepsal, nenahradí nic."""
+    goals = [planned.get(level, "") for level in rule_item["levels"]]
+    return goals[0] if all(goals) and not rule_item["adjusted"] else ""
+
+
 def _priorities(context: dict) -> list[dict]:
-    """Priority z profilu sportu; předvybrané ty, které říkají i směr tréninku."""
+    """Priority z profilu sportu; předvybrané ty, které říkají i co dělat."""
     profile = context.get("sport_profile") or {}
+    goals = {r["goal"]["text"]: r for r in profile.get("abilities") or [] if r.get("goal")}
     out = []
     for text in (profile.get("parts") or {}).get("priority") or []:
         name, _, direction = text.partition(":")
-        out.append(_offer(PRIORITY, name.strip().lower()[:80], text, on=bool(direction.strip()),
-                          why="rezerva vůči nárokům sportu"))
+        on, notes, result = bool(direction.strip()), [], None
+        if row := goals.get(text):             # závěr upravený člověkem cíl nemá, je to věta
+            name, on, notes = row["ability"], row["goal"]["on"], row["goal"]["notes"]
+            result = tuple(row["goal"].get("result") or ()) if row["goal"].get("planned") else None
+        out.append({**_offer(PRIORITY, name.strip().lower()[:80], text, on=on,
+                             why="; ".join(["rezerva vůči nárokům sportu", *notes])),
+                    "vysledek": result})
     return out
 
 
@@ -75,7 +112,8 @@ def _previous(context: dict) -> list[dict]:
     number, genetic = state["report"], _genetic_texts(state["report"])
     out = []
     for n, row in enumerate(state["rows"]):
-        if not row["text"] or row["text"] in genetic:
+        # cíl se počítá z dnešních výsledků znovu, ten z minula má stará čísla
+        if not row["text"] or row["text"] in genetic or row["text"].startswith(f"{GOAL}: "):
             continue
         done = (row.get("label") or "").lower()
         out.append(_offer(PREVIOUS, f"{number.pk}:{row.get('index', n)}", row["text"],
@@ -156,13 +194,13 @@ def rewrite(report, key: str, text: str) -> str | None:
     Přepíše doporučení pro všechny čtenáře; prázdný text ho ze zprávy odebere (v nabídce zůstane
     nezaškrtnuté). Vrací předchozí znění, None = takové doporučení ve zprávě není.
     """
-    text, before = " ".join((text or "").split())[:MAX_TEXT], text_of(report, key)
+    text, before = _lines(text), text_of(report, key)
     if before is None:
         return None
     if key.startswith(f"{OWN}:"):
         lines = (report.custom_note or "").splitlines()
         at = next(i for i, raw in enumerate(lines) if _clean(raw) and own_key(_clean(raw)) == key)
-        lines[at:at + 1] = [text] if text else []
+        lines[at:at + 1] = [" ".join(text.split())] if text else []
         report.custom_note = "\n".join(lines).strip()
         report.save(update_fields=["custom_note", "updated_at"])
         return before

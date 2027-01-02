@@ -188,11 +188,23 @@ def apply_findings(findings, adjustments) -> list:
     return out
 
 
+def _level_of(finding) -> tuple | None:
+    """
+    Výsledek (ukazatel, strana), jehož výši pravidlo hodnotí. None = hodnotí něco jiného (změnu,
+    rozdíl stran, víc věcí naráz), nebo je nález závažný – takové doporučení cíl nenahradí.
+    """
+    from apps.rules.models import Severity
+
+    if finding.severity == Severity.HIGH or not {"metric", "z"} & set(finding.rule.condition):
+        return None
+    return finding.values.get("metric_code"), finding.values.get("side")
+
+
 def recommendation_items(findings, adjustments=None, *, with_hidden: bool = False) -> list[dict]:
     """
     Doporučení z pravidel bez opakování a bez potlačených nálezů – s klíčem (klíč
-    nálezu, ze kterého doporučení vzešlo jako první), s nálezem jako důvodem a s úpravami
-    této zprávy. Skrytý nález své doporučení nevydá; vydá ho jiný nález se stejným
+    nálezu, ze kterého doporučení vzešlo jako první), s nálezem jako důvodem, s výsledky,
+    o kterých je (``levels``), a s úpravami této zprávy. Skrytý nález své doporučení nevydá; vydá ho jiný nález se stejným
     doporučením. ``with_hidden`` = i doporučení skrytá v této zprávě (nabídka k zaškrtnutí).
     """
     from apps.rules.engine import formatter
@@ -209,9 +221,11 @@ def recommendation_items(findings, adjustments=None, *, with_hidden: bool = Fals
         key = getattr(finding, "adjust_key", "") or finding_key(finding)
         if text in items:                  # totéž doporučení z víc pravidel: úprava platí pro něj,
             items[text]["keys"].append(key)         # ať ji někdo uložil u kteréhokoli nálezu
+            items[text]["levels"].append(_level_of(finding))
             continue
         items[text] = {"druh": DOPORUCENI, "key": key, "keys": [key], "text": text,
-                       "original": text, "adjusted": False, "why": finding.text, "hidden": False}
+                       "original": text, "adjusted": False, "why": finding.text, "hidden": False,
+                       "levels": [_level_of(finding)]}
     out = []
     for text, item in items.items():
         found = next((entries[k] for k in item["keys"] if k in entries), None)

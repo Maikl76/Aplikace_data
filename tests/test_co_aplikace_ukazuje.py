@@ -153,7 +153,7 @@ def test_bez_mdc_jen_o_kolik(lab):  # noqa: F811
     assert results.change_verdict(metric, -1.0) == ("nižší", "plain")
     assert results.change_verdict(metric, 0.0) == ("beze změny", "noise")
     assert thresholds.resolve(metric) is None and thresholds.metric_mdc(metric) is None
-    assert thresholds.ThresholdIndex().mdc(metric) is None
+    assert thresholds.ThresholdIndex().mdc(metric) is thresholds.OFF
     text = facts._assessment(metric, 3.0)
     assert text == facts.PLAIN_CHANGE and "chyb" not in text.replace("chybu měření nepoužívá", "")
     lines = narrative.changes([{"metrika": "Stisk", "upresneni": "", "jednotka": "kg",
@@ -163,6 +163,70 @@ def test_bez_mdc_jen_o_kolik(lab):  # noqa: F811
     # data zůstala
     metric.refresh_from_db()
     assert metric.mdc == 2.0
+
+
+def test_mdc_jen_pro_vybrane_sporty_a_produkty(lab):  # noqa: F811
+    """Vybraný sport (všechny výsledky jeho klientů) a produkt (u všech); jinde jako vypnuté."""
+    from datetime import date
+
+    from apps.catalog import answers, chain, result_preview
+    from apps.catalog.models import MetricDef
+    from apps.reports import svg
+    from apps.subjects.goals import Progress
+    from apps.subjects.models import Goal, Subject
+
+    org, grip, client = lab["org"], lab["grip_m"], _client(lab["admin"])
+    sprint = MetricDef.objects.get(protocol_metrics__protocol__products__code="field", mdc=0.05)
+    tenista, hokejista = (
+        Subject.objects.create(organization=org, code=code, sport=sport)
+        for code, sport in (("FTVS-0101", lab["tenis"]), ("FTVS-0102", lab["hokej"])))
+    url, post = reverse("workplace_org"), {"nazev": org.name, "prepinace": "1", "auto_draft": "on",
+                                           "mdc": "on", "naroky": "on", "sporty": "on",
+                                           "hodnoceni": "on"}
+    assert "Když nic nevyberete, platí všude" in client.get(url).content.decode()
+
+    def judged(metric, subject):
+        return results.change_verdict(metric, 5.0, thresholds.ThresholdIndex().mdc(metric, subject))
+
+    # nic nevybráno = všude; jen tenis = u hokejisty jen „vyšší“
+    assert judged(grip, hokejista)[1] == "better"
+    client.post(url, {**post, "mdc_sporty": ["tenis", "neznamy"]})
+    org.refresh_from_db()
+    assert org.mdc_only == {"sporty": ["tenis"], "produkty": []}
+    assert AuditLog.objects.latest("pk").detail["MDC_a_SWC_pro"] == lab["tenis"].name
+    assert judged(grip, tenista)[1] == "better" and judged(grip, hokejista) == ("vyšší", "plain")
+    assert "používají jen pro: <strong>Tenis</strong>" in client.get(
+        reverse("mdc_settings")).content.decode()
+    # ukázka zprávy u výsledku je klient vybraného sportu, jinak by na změnu neodpověděla
+    change = next(x for x in result_preview.build(grip, lab["admin"])["lines"] if x["key"] == "zmena")
+    assert "skutečné" in change["texts"][0]
+    off = thresholds.ThresholdIndex().mdc(grip, hokejista)
+    assert facts._assessment(grip, 5.0, off) == facts.PLAIN_CHANGE
+    points = [(date(2026, 1, 1), 40.0), (date(2026, 6, 1), 45.0)]
+    assert svg.trend_caption(grip, points, off).startswith("změna +5")
+    assert svg.trend_caption(grip, points).startswith("zlepšení o 5")
+    goal = Goal(subject=hokejista, metric=grip, target_value=46.0)
+    assert Progress(goal, points).verdict() == "zbývá"
+    goal.subject = tenista
+    assert "chyba měření" in Progress(goal, points).verdict()
+    # Hodnocení sportu hokeji chybějící MDC nevyčítá, u tenisu se na změnu ptá dál
+    assert chain.build(lab["hokej"], lab["admin"])["summary"]["change_asked"] == 0
+    assert chain.build(lab["tenis"], lab["admin"])["summary"]["change_asked"] > 0
+
+    # produkt k tomu: jeho výsledky u všech klientů
+    client.post(url, {**post, "mdc_sporty": "tenis", "mdc_produkty": "field"})
+    assert judged(sprint, hokejista)[1] == "better" and judged(grip, hokejista)[1] == "plain"
+    # jen produkt: u výsledku mimo něj se metodika na změnu neptá
+    client.post(url, {**post, "mdc_produkty": "field"})
+    assert "zmena" in [q.key for q in answers.questions(org, sprint)]
+    assert "zmena" not in [q.key for q in answers.questions(org, grip)]
+    assert judged(grip, tenista)[1] == "plain"
+
+    # smazaný sport ani cizí tvar ze souboru nesmí MDC potichu vypnout všude
+    for only in ({"sporty": ["uz-neni"], "produkty": []}, {"sporty": "tenis"}, ["tenis"]):
+        org.mdc_only = only
+        org.save()
+        assert judged(grip, hokejista)[1] == "better", only
 
 
 def test_bez_naroku_zprava_bez_casti_pro_sport(lab):  # noqa: F811
@@ -186,9 +250,10 @@ def test_instalace_bez_uctu_a_prenos(lab):  # noqa: F811
     assert not modules.enabled("mdc")              # výpočty bez účtu (jediné pracoviště)
     data = transfer.export_catalog()
     item = next(i for i in data["pracoviste"] if i["organizace"] == "ftvs")
-    assert item["show_mdc"] is False and item["show_sports"] is True
+    assert item["show_mdc"] is False and item["show_sports"] is True and item["mdc_only"] == {}
+    item["mdc_only"] = {"sporty": ["tenis"], "produkty": []}
     lab["org"].show_mdc = True
     lab["org"].save()
     transfer.import_catalog(data, default_org=lab["org"])
     lab["org"].refresh_from_db()
-    assert lab["org"].show_mdc is False
+    assert lab["org"].show_mdc is False and lab["org"].mdc_only["sporty"] == ["tenis"]

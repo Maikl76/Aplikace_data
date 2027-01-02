@@ -1,9 +1,9 @@
 {# Doporučení z pravidel, komentář diagnostika, plnění minulých doporučení (volba minula). #}
-<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení</h2>
+{% load bloky %}<h2>{% if b.cislo %}{{ b.cislo }}. {% endif %}Doporučení</h2>
 <div data-rady-podrobne>
 {% if recommendations %}
   <ul class="doporuceni" data-seznam-rad>
-    {% for r in recommendation_items %}<li><span data-u="{{ r.druh }}" data-klic="{{ r.key }}"{% if r.adjusted %} data-upraveno{% endif %}>{{ r.text }}</span></li>{% endfor %}
+    {% for r in recommendation_items %}<li><span data-u="{{ r.druh }}" data-klic="{{ r.key }}"{% if r.adjusted %} data-upraveno{% endif %}>{{ r.text|rozpis }}</span></li>{% endfor %}
   </ul>
 {% endif %}
 {% if report.custom_note %}
@@ -22,7 +22,7 @@
     <tbody>
     {% for r in previous_recommendations.rows %}
       <tr>
-        <td>{{ r.text|linebreaksbr }}</td>
+        <td>{{ r.text|rozpis }}</td>
         <td class="posouzeni {% if r.status == 'plnilo' %}better{% elif r.status == 'neplnilo' %}worse{% endif %}">{% if r.status %}{{ r.label }}{% if r.note %}<br><span class="pokusy">{{ r.note }}</span>{% endif %}{% else %}<span class="pokusy">neposouzeno</span>{% endif %}</td>
       </tr>
     {% endfor %}

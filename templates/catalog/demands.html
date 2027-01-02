@@ -118,10 +118,14 @@
             </tbody>
           </table>
         </div>
+        {% if r.others %}
+        <div><p class="text-sm font-medium" id="stoji-{{ d.pk }}">Na čem stojí? <span class="text-xs text-muted font-normal">Když je {{ d.ability.name }} u klienta rezervou, zpráva řekne, co z toho už má v pořádku a kde je rezerva i tam.</span></p>
+          <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="stoji-{{ d.pk }}">{% for code, name, on in r.others %}<label class="vyber-cip im-cip"><input type="checkbox" name="stoji_na" value="{{ code }}"{% if on %} checked{% endif %}>{{ name }}</label>{% endfor %}</div></div>
+        {% endif %}
         {% if r.insights %}
           <details class="text-sm">
             <summary class="cursor-pointer link">schválené poznatky z článků ({{ r.insights|length }})</summary>
-            <ul class="mt-2 space-y-1 text-2">{% for p in r.insights %}<li><span class="badge">{{ p.get_kind_display }}</span> {{ p.client_text }} <span class="text-xs text-muted">– {{ p.article }}{% if not p.sport_id %} · obecný{% endif %}</span></li>{% endfor %}</ul>
+            <ul class="mt-2 space-y-1 text-2">{% for p in r.insights %}<li><span class="badge">{{ p.get_kind_display }}</span> {{ p.client_text }}{% if p.plan %} <span class="badge badge-good">s plánem</span>{% endif %} <span class="text-xs text-muted">– {{ p.article }}{% if not p.sport_id %} · obecný{% endif %}</span></li>{% endfor %}</ul>
           </details>
         {% endif %}
         <label class="block"><span class="text-xs text-2">Interní poznámka (do zprávy nejde)</span>
@@ -186,7 +190,8 @@
     <li><strong>Postavení ukazatele</strong> se bere v pořadí: vlastní data (klienti pracoviště ve stejné skupině, má-li dost klientů), norma, která pro klienta platí, a nakonec cílové pásmo (pod 25. percentilem = pod úrovní, nad 75. = nad úrovní). Bez všech tří postavení posoudit nejde.</li>
     <li><strong>Cílové pásmo</strong> vyplňte tam, kde platí pro všechny klienty sportu (poměry, indexy, dohodnuté hranice). U ukazatelů závislých na věku a pohlaví je lepší norma.</li>
     <li><strong>Schopnost</strong> je silná stránka, na úrovni, nebo rezerva podle většiny svých ukazatelů. <strong>Priority</strong> jsou rezervy seřazené podle důležitosti – nejvýš tři.</li>
-    <li><strong>Směr tréninku</strong> u priority je jen ze schválených poznatků z článků – bez dávkování; plán sestaví trenér.</li>
+    <li><strong>Cíl</strong> u priority spočítá aplikace z výsledků klienta: kam se má dostat, aby to přestala být rezerva. Poměr dvou sil se zlepšuje tou slabší.</li>
+    <li><strong>Co dělat</strong> je jen ze schválených poznatků z článků. Má-li poznatek tréninkový plán, dostane ho klient, na kterého sedí věk a pohlaví lidí ve studii a který nemá omezení zátěže. Ostatní dostanou jen směr.</li>
     <li>Závěr si diagnostik před vydáním zprávy může upravit.</li>
   </ul>
 </section>

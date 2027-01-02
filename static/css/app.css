@@ -752,6 +752,13 @@ body.zp-ramec .zz { gap: .7rem; }
 .zz-co-s-tim { border-left: 4px solid var(--good); }
 .zz-to-hlavni .zz-text p + p { margin-top: .4rem; }
 .zz-duvod { display: block; font-size: .82rem; color: var(--muted); }
+/* doporučení po řádcích: Cíl, Proč, Co dělat (cviky odsazené), Co čekat – apps/reports/goal_plan.py */
+.rozpis { display: block; margin-top: .3rem; }
+.rozpis + br { display: none; }
+.rozpis.cil { font-size: 1.05em; margin-top: 0; }
+.rozpis.bod { margin-top: 0; padding-left: 1.1rem; text-indent: -.75rem; }
+.zz-co-s-tim li:has(.cil) + li { margin-top: 1rem; }
+[data-u]:has(> .rozpis) { display: block; }     /* v úpravách se zvýrazní celé, ne jen zbytek řádku */
 .zz-nalez { margin-top: .5rem; }
 .zz-cisla { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.1rem; }
 .zz-hodnota em { font-size: .82rem; font-style: normal; font-weight: 500; color: var(--muted); }
@@ -776,7 +783,7 @@ body.zp-ramec .zz { gap: .7rem; }
 .zz-veta { font-size: .88rem; line-height: 1.4; margin-top: .35rem; color: var(--text-2); }
 /* co to znamená pro sport: čtyři části závěru a karty schopností */
 .zz-zaver { display: grid; gap: .7rem; }
-@media (min-width: 640px) { .zz-zaver { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 640px) { .zz-zaver { grid-template-columns: 1fr 1fr; grid-auto-flow: dense; } .zz-zaver-cast.priority { grid-column: 1 / -1; } }
 .zz-zaver-cast { border-left: 3px solid var(--border-strong); padding: .1rem 0 .1rem .8rem; }
 .zz-zaver-cast.silne { border-left-color: var(--good); }
 .zz-zaver-cast.rezervy { border-left-color: var(--warn); }
@@ -1241,3 +1248,7 @@ details > summary.btn::-webkit-details-marker { display: none; }
 .im-novy { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem .75rem; }
 .im-upresnit { flex: 1 1 100%; }
 .pr-seznam > template + li { border-top: 0; }
+
+/* Nastavení → Pracoviště: pro které sporty a produkty MDC platí (jen když je zapnuté) */
+.ps-mdc { margin-left: 1.55rem; }
+label:has(> input[name="mdc"]:not(:checked)) + .ps-mdc { display: none; }

@@ -115,8 +115,10 @@ def test_postaveni_schopnosti_priority_a_zaver(lab):  # noqa: F811
     assert parts["rezervy"][0].startswith("Maximální síla (rozhodující): ")
     assert "1700 N – pod úrovní srovnávací skupiny" in parts["rezervy"][0]
     assert parts["rezervy"][0].endswith("Síla nohou je základ pro souboje a rychlé změny směru.")
-    # bez schváleného poznatku je priorita jen pojmenovaná – žádný vymyšlený trénink
-    assert parts["priority"] == ["Maximální síla.", "Síla stisku."]
+    # bez schváleného poznatku jen cíl a důvod (test_cil_a_plan) – žádný vymyšlený trénink
+    assert [p.split("\n")[0] for p in parts["priority"]] == [
+        "Cíl: vrcholová síla (IMTP) z 1700 na 1798 N", "Cíl: síla stisku ruky ze 41,0 na 45,0 kg"]
+    assert "Co dělat" not in "".join(parts["priority"])
     assert parts["priste"][0].startswith("Maximální síla: zopakovat měření – ")
     assert parts["priste"][0].endswith(" – a ověřit, zda se rezerva zmenšuje.")
     assert "Vytrvalost (důležitá): tentokrát bez měření – doplnit test." in parts["priste"]
@@ -235,8 +237,8 @@ def test_smer_treninku_jen_ze_schvalenych_poznatku(lab):  # noqa: F811
     report = _report(lab)
     profile = services.report_context(report)["sport_profile"]
     # poznatek pro sport první, obecný za ním; nic neschváleného ani z jiného sportu
-    assert profile["parts"]["priority"][0] == (
-        "Maximální síla: Zařadit těžký silový trénink dolních končetin; "
+    assert profile["parts"]["priority"][0].endswith(
+        "\nCo dělat: Zařadit těžký silový trénink dolních končetin; "
         "obecně pomáhá postupné zvyšování zátěže.")
     text = sport_profile.parts_text(profile["parts"])
     for wrong in ("Navržený", "tenisty", "zamítnutého", "Plyometrie"):
@@ -285,7 +287,7 @@ def test_cast_ve_zprave_v_zive_verzi_a_po_vydani_se_nemeni(lab):  # noqa: F811
     for heading in ("Silné stránky", "Kde je rezerva", "Priority na další období",
                     "Co ověřit příště"):
         assert heading in part
-    assert "Maximální síla: Zařadit těžký silový trénink dolních končetin." in part
+    assert "<strong>Co dělat:</strong> Zařadit těžký silový trénink dolních končetin." in part
     assert "v tomto testování se neměřila" in part              # vytrvalost v tabulce
     live = web.render(report, context)
     assert "Co to znamená pro váš sport (Florbal)" in live
@@ -305,7 +307,7 @@ def test_cast_ve_zprave_v_zive_verzi_a_po_vydani_se_nemeni(lab):  # noqa: F811
     attached = json.loads(report.data_json.read().decode())["profil_sportu"]
     assert attached["priority"] == ["Maximální síla", "Síla stisku"]
     assert attached["schopnosti"][0]["postaveni"] == "rezerva"
-    assert attached["zaver"]["priority"][0].startswith("Maximální síla: Zařadit")
+    assert attached["zaver"]["priority"][0].startswith("Cíl: vrcholová síla (IMTP) z 1700")
     assert attached["zaver_upravil_diagnostik"] is False
     # změna nároků ani poznatků vydanou zprávu nezmění
     SportDemand.objects.all().delete()
@@ -347,10 +349,8 @@ def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
     """Věta závěru se přepíše kliknutím ve zprávě; dokud platí, tabulka i ostatní věty jsou živé."""
     _profile(lab)
     page = _page(lab)
-    priorita = page.jednotka("Maximální síla")["text"]
-    veta = next(t for t in sport_profile.parts_text(services.report_context(page.report)[
-        "sport_profile"]["parts"]).split("\n") if t.startswith("Maximální síla") and ":" not in t)
-    assert priorita
+    veta = services.report_context(page.report)["sport_profile"]["parts"]["priority"][0]
+    assert page.jednotka("Cíl: vrcholová síla")["text"] == veta      # řádky se úpravou neztratí
     page.prepis(veta, "Síla nohou: dvakrát týdně silový trénink.")
     html = page.zprava(upravy=False)
     part = html.split("Co to znamená pro váš sport (Florbal)")[1].split("<h2>")[0]
@@ -363,7 +363,7 @@ def test_zaver_upravi_diagnostik_a_vrati_ho_k_datum(lab):  # noqa: F811
     # vrátit jde ze seznamu úprav
     klic = next(iter(page.report.adjustments["veta"]))
     page.uprav("vratit", druh="veta", klic=klic)
-    assert veta in page.zprava(upravy=False)
+    assert veta.split("\n")[0] in page.zprava(upravy=False)
 
 
 def test_nova_verze_prevezme_upraveny_zaver(lab):  # noqa: F811
@@ -431,6 +431,7 @@ def test_fakta_a_pokyny_pro_model(lab, model, settings):  # noqa: F811
                                                                     "Síla stisku"]
     strength = profile["schopnosti"][0]
     assert strength["smer_treninku"] == ["Zařadit těžký silový trénink dolních končetin."]
+    assert strength["cil"] == "vrcholová síla (IMTP) z 1700 na 1798 N"
     assert strength["ukazatele"][0]["hodnota"] == "1700 N"
     # silná stránka směr tréninku nedostává; neměřená schopnost říká, co chybí
     by_name = {s["schopnost"]: s for s in profile["schopnosti"]}
@@ -472,7 +473,7 @@ def test_priority_sportu_jsou_v_nabidce_doporuceni(lab):  # noqa: F811
     strength = next(r for r in rows if "Zařadit těžký silový trénink" in r)
     assert "checked" in strength and "podle nároků sportu" in strength
     # priorita bez schváleného směru se jen nabízí
-    grip = next(r for r in rows if "Síla stisku" in r)
+    grip = next(r for r in rows if "Cíl: síla stisku ruky" in r)
     assert "checked" not in grip
     html = services.render_html(report)
     assert html.index("Co s tím") < html.index("Zařadit těžký silový trénink dolních končetin.")

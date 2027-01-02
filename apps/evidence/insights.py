@@ -8,8 +8,10 @@ schválil metodik sportu:
   a rezerv, podklad pro nároky sportu);
 - **co funguje v tréninku** – směr tréninku pro schopnost, která je u klienta rezervou.
 
-Znění pro klienta je **bez čísel a bez dávkování**: zpráva říká směr, plán sestaví trenér.
-Čísla ze studie patří do pole „co studie zjistila“ (pro laboratoř).
+Znění pro klienta je **bez čísel a bez dávkování**, říká směr. K poznatku o tréninku jde přidat
+**plán**: co dělat, kolikrát týdně a jak dlouho, který výsledek zlepší a o kolik. Dostane ho jen
+klient, na kterého sedí lidé ze studie (Article.covers); ostatním zpráva řekne směr. Ostatní
+čísla ze studie patří do pole „co studie zjistila“ (pro laboratoř).
 
 O poznatku pro sport rozhoduje metodik toho sportu (nebo správce), o obecném poznatku
 (pro všechny sporty) metodik produktů, metodik se všemi sporty nebo správce.
@@ -25,7 +27,8 @@ from django.utils import timezone
 from .models import Article, Insight
 
 Status = Insight.Status
-MAX_STATEMENT, MAX_CLIENT, MAX_QUOTE = 600, 300, 1200
+MAX_STATEMENT, MAX_CLIENT, MAX_QUOTE, MAX_PLAN = 600, 300, 1200, 1000
+MAX_EFFECT = 100              # procent zlepšení; víc je překlep
 
 # číslice a slova, která dělají ze směru předpis (kolikrát, kolik sérií)
 _DOSAGE = re.compile(r"\d|\b(?:týdně|denně|sérií|série|sériích|opakování)\b", re.IGNORECASE)
@@ -51,9 +54,9 @@ def client_problem(text: str) -> str:
     if not text:
         return "Doplňte znění pro klienta – jen to jde do zprávy."
     if found := _DOSAGE.search(text):
-        return (f"Znění pro klienta je bez čísel a bez dávkování („{found.group(0)}“) – zpráva "
-                "říká směr, plán sestaví trenér. Čísla ze studie patří do pole „co studie "
-                "zjistila“.")
+        return (f"Znění pro klienta je bez čísel a bez dávkování („{found.group(0)}“), říká "
+                "směr. Kolikrát týdně a jak dlouho patří do tréninkového plánu, ostatní čísla "
+                "ze studie do pole „co studie zjistila“.")
     return ""
 
 
@@ -76,6 +79,39 @@ def visible(user):
     return (Insight.objects.filter(Q(sport__isnull=True)
                                    | Q(sport__organization=user.organization))
             .select_related("article", "sport", "ability"))
+
+
+def plan_metrics(organization) -> list:
+    """
+    Výsledky, které může plán zlepšit: ty, kterými se měří schopnosti sportů (o nich zpráva
+    mluví), a složky poměrů (poměr se zlepšuje slabší silou).
+    """
+    from apps.analytics.derived import PARTS
+    from apps.catalog import protocol_setup
+
+    metrics = protocol_setup.available_metrics(organization)
+    return list(metrics.filter(Q(demand_indicators__isnull=False)
+                               | Q(code__in={code for pair in PARTS.values() for code in pair}))
+                .distinct())
+
+
+def clean_plan(insight, post, *, organization) -> list[str]:
+    """Plán z formuláře: řádky zůstanou, procento musí být rozumné číslo."""
+    errors = []
+    lines = [" ".join(line.split()) for line in (post.get("plan") or "").splitlines()]
+    insight.plan = "\n".join(line for line in lines if line)[:MAX_PLAN]
+    raw = (post.get("effect") or "").replace(",", ".").replace("%", "").strip()
+    try:
+        insight.effect = float(raw) if raw else None
+    except ValueError:
+        errors.append("O kolik procent se výsledek zlepšil, zadejte číslem (třeba 3,8).")
+    if insight.effect is not None and not 0 < insight.effect <= MAX_EFFECT:
+        errors.append(f"Zlepšení zadejte v procentech od 0 do {MAX_EFFECT}.")
+    raw = (post.get("plan_metric") or "").strip()
+    insight.metric = next((m for m in plan_metrics(organization) if str(m.pk) == raw), None)
+    if insight.effect and insight.metric is None:
+        errors.append("Vyberte i výsledek, který se o ta procenta zlepšil.")
+    return errors
 
 
 def clean(insight, *, kind, sport, ability, statement, client_text, quote=None) -> list[str]:

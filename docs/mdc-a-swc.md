@@ -21,6 +21,9 @@ Obě čísla se mezi skupinami klientů liší:
 
 ## Kde a kdo
 
+Zprávy MDC a SWC používají tam, kde je správce zapnul: všude, nebo jen u vybraných sportů
+a produktů (**Nastavení → Pracoviště**, `docs/moduly.md`). Stránka MDC to nahoře připomene.
+
 Obecnou MDC u hlavního výsledku nastavíte nejrychleji u produktu v otázce **Je změna skutečná?**
 (`docs/metodika.md`): hodnota z článku, spočítaná z vlastních opakovaných měření, nebo zapsaná.
 

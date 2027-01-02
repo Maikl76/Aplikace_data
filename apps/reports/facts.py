@@ -250,7 +250,7 @@ def _assessment(metric, delta: float, mdc=UNSET, swc=None) -> str:
     ``mdc`` = hodnota pro klienta (skupina); bez ní obecná hodnota ukazatele.
     ``swc`` (pro klienta) doplní u skutečné změny praktickou významnost.
     """
-    if not mdc_on():                # MDC vypnuté (Co aplikace ukazuje)
+    if not mdc_on(mdc):             # MDC vypnuté (Co aplikace ukazuje)
         return PLAIN_CHANGE
     mdc = resolve(metric, mdc)
     if mdc is None:
@@ -285,10 +285,8 @@ def _long_term(metric, points, value, subject, mdc=UNSET, swc=None) -> dict:
     from apps.analytics.compare import compare
 
     d = metric.decimals
-    mdc = resolve(metric, mdc)
     cmp = compare(metric, points, sport=subject.sport, baseline_date=subject.baseline_date,
-                  baseline_label=subject.baseline_label, mdc=UNSET if mdc is None else mdc,
-                  swc=swc)
+                  baseline_label=subject.baseline_label, mdc=mdc, swc=swc)
     item = {}
     if (b := cmp["baseline"]) and not b["is_baseline"]:
         item["proti_vychozimu_mereni"] = {
@@ -379,11 +377,11 @@ def _key_metrics(session) -> list[dict]:
             # si ho ověří odečtením čísel, která vidí (37,5 − 36,9 = 0,6).
             item["zmena"] = round(item["hodnota"] - item["predchozi_hodnota"], d)
             item["zmena_posouzeni"] = _assessment(metric, delta, mdc, swc)
-            if mdc is not None:
+            if mdc:
                 item["mdc"] = round(mdc.value, d)
                 if not mdc.is_general:          # MDC pro skupinu, do které klient patří
                     item["mdc_plati_pro"] = mdc.scope
-            if swc is not None:                 # nejmenší prakticky významná změna
+            if swc:                             # nejmenší prakticky významná změna
                 item["swc"] = round(swc.value, d + 1)
                 if not swc.is_general:
                     item["swc_plati_pro"] = swc.scope

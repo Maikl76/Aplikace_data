@@ -10,7 +10,7 @@
     <h1 class="text-2xl font-semibold">Poznatky z článků{% if article %} – {{ article }}{% endif %}</h1>
     <p class="text-sm text-muted mt-1 max-w-3xl">Článek sám do zprávy nejde. Do zprávy jde <strong>poznatek</strong>, který z něj někdo vytáhl a který schválil metodik sportu:
       <strong>co ve sportu rozhoduje</strong> (věta, proč na schopnosti záleží) a <strong>co funguje v tréninku</strong> (směr tréninku tam, kde má klient rezervu).
-      Klient a trenér dostanou jen <em>znění pro klienta</em> – bez čísel a bez dávkování; plán sestaví trenér.</p>
+      Klient a trenér dostanou <em>znění pro klienta</em>, a když k němu přidáte tréninkový plán, i ten.</p>
   </div>
   <div class="flex flex-wrap gap-2">
     <a href="{% url 'article_list' %}" class="btn btn-sm">{% icon "book" %}Články</a>
@@ -130,6 +130,7 @@
         <label class="block"><span class="text-sm font-medium">Znění pro klienta</span> <span class="text-xs text-muted">– {% if p.is_training %}směr tréninku, když je schopnost rezervou{% else %}proč na schopnosti ve sportu záleží{% endif %}; bez čísel a dávkování</span>
           <textarea name="client_text" rows="2" maxlength="300" class="input mt-1 text-sm"{% if r.problem %} style="border-color: var(--warn)"{% endif %}>{{ p.client_text }}</textarea>
           {% if r.problem %}<span class="block text-xs mt-1" style="color: var(--warn)">{{ r.problem }}</span>{% endif %}</label>
+        {% include "evidence/_plan_poznatku.html" %}
         <details class="text-sm"><summary class="cursor-pointer link">upravit doslovnou větu ze zdroje</summary>
           <textarea name="quote" rows="2" maxlength="1200" class="input mt-2 text-sm">{{ p.quote }}</textarea>
           <p class="text-xs text-muted mt-1">Přesně jak v článku stojí – aplikace ji po uložení znovu vyhledá v abstraktu nebo v textu PDF.</p></details>
@@ -154,6 +155,7 @@
           <div><dt class="text-xs text-2">Sport · schopnost</dt><dd>{% if p.sport_id %}{{ p.sport.name }}{% else %}obecný{% endif %} · {{ p.ability.name|default:"—" }}</dd></div>
           <div><dt class="text-xs text-2">Co studie zjistila</dt><dd>{{ p.statement }}</dd></div>
           <div><dt class="text-xs text-2">Znění pro klienta</dt><dd>{{ p.client_text }}</dd></div>
+          {% if p.plan %}<div><dt class="text-xs text-2">Tréninkový plán</dt><dd>{{ p.plan|linebreaksbr }}</dd></div>{% endif %}
         </dl>
         <p class="text-xs text-muted mt-2">Rozhoduje {% if p.sport_id %}metodik sportu {{ p.sport.name }}{% else %}správce nebo metodik se všemi sporty{% endif %}.</p>
       {% endif %}
@@ -204,6 +206,7 @@
       <textarea name="statement" rows="2" maxlength="600" class="input mt-1 text-sm" required></textarea></label>
     <label class="block"><span class="text-sm font-medium">Znění pro klienta</span> <span class="text-xs text-muted">– jedna věta, bez čísel a dávkování</span>
       <textarea name="client_text" rows="2" maxlength="300" class="input mt-1 text-sm" required></textarea></label>
+    {% include "evidence/_plan_poznatku.html" with p=None %}
     <label class="block"><span class="text-sm font-medium">Doslovná věta ze zdroje</span> <span class="text-xs text-muted">– nepovinná; aplikace ji v textu článku vyhledá</span>
       <textarea name="quote" rows="2" maxlength="1200" class="input mt-1 text-sm"></textarea></label>
     <button class="btn btn-primary btn-sm">{% icon "plus" %}Zapsat jako návrh</button>

@@ -63,7 +63,8 @@ SKIP = {"id", "created_at", "updated_at", "organization"}
 ORGANIZATION_SETTINGS = ("auto_draft", "reference_enabled", "reference_min_subjects",
                          "reference_source",
                          # Co aplikace ukazuje (apps/core/modules.py)
-                         "show_sport_chain", "show_mdc", "show_demands", "show_sports")
+                         "show_sport_chain", "show_mdc", "mdc_only", "show_demands",
+                         "show_sports")
 
 
 def instance_label() -> str:
@@ -298,8 +299,10 @@ def _demands() -> list[dict]:
 def _insights() -> list[dict]:
     return [
         {"clanek": _article_key(p.article), "sport": _sport(p.sport),
-         "schopnost": p.ability.code if p.ability_id else None, **_plain(p)}
-        for p in Insight.objects.select_related("article", "sport__organization", "ability")
+         "schopnost": p.ability.code if p.ability_id else None,
+         "metrika": p.metric.code if p.metric_id else None, **_plain(p)}
+        for p in Insight.objects.select_related("article", "sport__organization", "ability",
+                                                "metric")
         .order_by("article__year", "article__title", "kind", "created_at", "pk")
     ]
 
@@ -655,7 +658,7 @@ def _import_demands(data: dict, imp) -> None:
     """
     Schopnosti podle kódu a nároky sportů podle sportu a schopnosti (sport má schopnost
     nejvýš jednou) – i s ukazateli a cílovými pásmy; ukazatel, který v souboru u nároku
-    není, se odebere.
+    není, se odebere (neúplný soubor bez seznamu ukazatelů je nechá být).
     """
     for item in data.get("schopnosti", []):
         org = imp.org(item["organizace"])
@@ -684,7 +687,7 @@ def _import_demands(data: dict, imp) -> None:
                 existing.save()
                 changed = True
         removed = demand.indicators.exclude(metric_id__in=kept)
-        if removed.exists():
+        if "ukazatele" in item and removed.exists():
             removed.delete()
             changed = True
         if changed:
@@ -700,9 +703,12 @@ def _import_insights(data: dict, imp) -> None:
                                f"{item['clanek']}.")
         sport = imp.sport(item["sport"]) if item.get("sport") else None
         ability = _ability(item.get("schopnost"), sport.organization if sport else None)
-        imp.upsert("poznatky z článků", Insight, {"uid": item["uid"]}, {
-            **_data_fields(item, "uid", "clanek", "sport", "schopnost"),
-            "article": article, "sport": sport, "ability": ability})
+        values = {**_data_fields(item, "uid", "clanek", "sport", "schopnost", "metrika"),
+                  "article": article, "sport": sport, "ability": ability}
+        if "metrika" in item:              # starší soubory plán nemají
+            values["metric"] = (imp.metric(item["metrika"], sport.organization if sport else None)
+                                if item["metrika"] else None)
+        imp.upsert("poznatky z článků", Insight, {"uid": item["uid"]}, values)
 
 
 def _import_justifications(data: dict, imp) -> None:
