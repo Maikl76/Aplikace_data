@@ -1,12 +1,8 @@
 {% load ui bloky %}
-<section class="card p-4 mb-4" id="zkouska" data-zkouska>
-  <h2 class="card-title">Zkouška na hodnotě</h2>
-  <p class="text-sm text-muted mt-1 max-w-3xl">Zadejte hodnotu ukazatele (a minulou, chcete-li vidět posouzení změny) pro smyšleného klienta
-    sportu {{ sport.name }} – jen pohlaví, věk a úroveň. Uvidíte, co by z ní řekla zpráva: postavení, změnu, která pravidla by dala nález
-    a co to znamená pro sport. Počítá se stejně jako ve zprávě, jen z nastavení metodiky – žádná data klientů.</p>
-  <form method="get" action="{% url 'sport_chain' %}#zkouska" class="grid gap-3 mt-3 sm:grid-cols-3 lg:grid-cols-6 items-end">
+{# Zkouška na hodnotě: počítá se jako ve zprávě, jen z nastavení metodiky – žádná data klientů. #}
+  <form method="get" action="{% url 'sport_chain' %}#zkouska" class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6 items-end">
     <input type="hidden" name="pro" value="{{ sport.pk }}">
-    <label class="block sm:col-span-3 lg:col-span-2"><span class="text-xs text-2">Ukazatel</span>
+    <label class="block sm:col-span-3 lg:col-span-2"><span class="text-xs text-2">Výsledek</span>
       <select name="zk_ukazatel" class="input mt-1 w-full" required>
         <option value="">– vyberte –</option>
         {% for m in try_metrics %}<option value="{{ m.pk }}"{% if try_form.zk_ukazatel == m.pk|stringformat:"d" %} selected{% endif %}>{{ m.name }}{% if m.unit and m.unit != "-" %} ({{ m.unit }}){% endif %}</option>{% endfor %}
@@ -68,4 +64,3 @@
       </dl>
     </div>
   {% endif %}
-</section>

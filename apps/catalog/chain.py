@@ -53,35 +53,12 @@ OK, PROPOSED, PARTIAL, MISSING, OPTIONAL, NONE = (
 STATE_LABELS = {OK: "platí", PROPOSED: "návrh čeká", PARTIAL: "jen zčásti", MISSING: "chybí",
                 OPTIONAL: "žádné", NONE: "–"}
 
-# Pevné pořadí vyplňování – každý krok stojí na předchozím.
-ORDER = (
-    ("naroky", "Nároky sportu", "co ve sportu rozhoduje"),
-    ("postaveni", "Postavení", "je hodnota hodně, nebo málo"),
-    ("zmena", "Změna", "je změna skutečná"),
-    ("pravidla", "Pravidla", "na co má zpráva upozornit"),
-    ("poznatky", "Poznatky", "proč a co s tím"),
-)
-
-IMPACT = {
-    "postaveni": "Zpráva neřekne, jestli je hodnota hodně, nebo málo – schopnost bude "
-                 "„nelze posoudit“.",
-    "postaveni_cast": "U ostatních klientů sportu zpráva postavení neposoudí.",
-    "zmena": "Zpráva neřekne, jestli je změna skutečná, nebo jen chyba měření.",
-    "swc": "Zpráva nepozná, jestli je změna prakticky významná.",
-    "pravidla": "U ukazatele zpráva neupozorní na žádnou hranici – nevadí, když ji "
-                "literatura neuvádí.",
-    "poznatky": "U rezervy zpráva nenabídne směr tréninku z literatury.",
-    "bez_naroku": "Ukazatel se neobjeví v části Co to znamená pro váš sport – přiřaďte ho "
-                  "ke schopnosti v Nárocích sportu.",
-}
-
 
 @dataclass
 class Cell:
     state: str
     text: str
     detail: str = ""
-    impact: str = ""              # co to udělá se zprávou (u chybějící nebo částečné buňky)
     url: str = ""
     warnings: list = field(default_factory=list)
     fill: str = ""                # co může doplnit AI z literatury: nor | mdc | pravidla | poznatky
@@ -157,11 +134,14 @@ def sport_metrics(sport) -> list[MetricDef]:
 
 def build(sport, user, *, outer: bool = False) -> dict:
     """Řetěz hodnocení pro sport: schopnosti s ukazateli, souhrn, další krok."""
+    # nároky se u sportu nepoužívají (Co aplikace ukazuje): zpráva je nečte, tak se na ně neptá
+    demands_used = modules.used("naroky", sport, user.organization)
     demands = list(SportDemand.objects.filter(sport=sport)
                    .exclude(status=SportDemand.Status.RETIRED)
                    .select_related("ability")
                    .prefetch_related("indicators__metric")
-                   .order_by("-importance", "ability__order", "ability__name"))
+                   .order_by("-importance", "ability__order", "ability__name")
+                   if demands_used else [])
     battery = sport_metrics(sport)
     indicator_metrics = {i.metric_id: i.metric for d in demands for i in d.indicators.all()}
     metrics = {m.pk: m for m in battery} | indicator_metrics
@@ -180,12 +160,13 @@ def build(sport, user, *, outer: bool = False) -> dict:
     others = [context.row(m, None) for m in battery if m.pk not in covered]
 
     rows = [r for a in abilities for r in a["rows"]] + others
-    summary = _summary(sport, demands, abilities, rows, context)
+    summary = _summary(sport, demands, abilities, rows, context) | {"demands_used": demands_used}
     return {
         "sport": sport, "abilities": abilities, "others": others, "rows": rows,
-        "summary": summary, "next": _next_step(sport, demands, abilities, others, context),
+        "summary": summary,
+        "next": _next_step(sport, demands, abilities, others, context, demands_used),
         "pending": context.pending(), "genetics_visible": context.genetics_visible,
-        "order": ORDER, "has_battery": bool(battery),
+        "has_battery": bool(battery),
         "demands_url": link("sport_demands", sport=sport),
     }
 
@@ -283,10 +264,8 @@ class _Context:
                                anchor=f"narok-{indicator.demand_id}"), True))
         if not bases:
             if proposed:
-                return Cell(PROPOSED, f"návrhy normy ke schválení: {len(proposed)}", url=url,
-                            impact=IMPACT["postaveni"])
-            return Cell(MISSING, "vlastní data, norma ani cílové pásmo",
-                        impact=IMPACT["postaveni"], url=url, fill="nor")
+                return Cell(PROPOSED, f"návrhy normy ke schválení: {len(proposed)}", url=url)
+            return Cell(MISSING, "vlastní data, norma ani cílové pásmo", url=url, fill="nor")
         text, detail, first_url, _ = bases[0]
         later = [b[0] for b in bases[1:]]
         if later:
@@ -295,7 +274,7 @@ class _Context:
             return Cell(OK, text, detail=detail, url=first_url)
         waiting = f"návrhy normy ke schválení: {len(proposed)}" if proposed else ""
         return Cell(PARTIAL, text, detail=" · ".join(x for x in (detail, waiting) if x),
-                    impact=IMPACT["postaveni_cast"], url=url, fill="" if proposed else "nor")
+                    url=url, fill="" if proposed else "nor")
 
     def change(self, metric) -> Cell:
         sport = self.sport
@@ -327,15 +306,14 @@ class _Context:
                 return Cell(OK, f"{text} · SWC {_cz(swc.value, metric, extra=1)}{unit}",
                             detail="pro " + sport.name if mdc_kind == "sport" else "obecná",
                             url=url)
-            return Cell(OK, text, detail="SWC chybí – " + IMPACT["swc"][0].lower()
-                        + IMPACT["swc"][1:], url=url)
+            return Cell(OK, text, url=url, detail="SWC chybí – zpráva nepozná, jestli je změna "
+                                                  "prakticky významná.")
         if mdc_kind == "cast":
-            return Cell(PARTIAL, f"MDC jen pro: {mdc.scope_label}", impact=IMPACT["zmena"],
-                        url=url, fill="" if proposed else "mdc")
+            return Cell(PARTIAL, f"MDC jen pro: {mdc.scope_label}", url=url,
+                        fill="" if proposed else "mdc")
         if proposed:
-            return Cell(PROPOSED, f"návrhy MDC/SWC ke schválení: {len(proposed)}",
-                        impact=IMPACT["zmena"], url=url)
-        return Cell(MISSING, "MDC", impact=IMPACT["zmena"], url=url, fill="mdc")
+            return Cell(PROPOSED, f"návrhy MDC/SWC ke schválení: {len(proposed)}", url=url)
+        return Cell(MISSING, "MDC", url=url, fill="mdc")
 
     def rules(self, metric, change: Cell, position: Cell) -> Cell:
         found = self.rules_by_metric.get(metric.pk, [])
@@ -357,7 +335,7 @@ class _Context:
             return Cell(OK, text, detail=names, url=url, warnings=warnings)
         if proposed:
             return Cell(PROPOSED, f"návrhy ke schválení: {len(proposed)}", url=url)
-        return Cell(OPTIONAL, "žádné", impact=IMPACT["pravidla"], url=url, fill="pravidla")
+        return Cell(OPTIONAL, "žádné", url=url, fill="pravidla")
 
     # --- buňky schopnosti ---
 
@@ -374,10 +352,8 @@ class _Context:
             return Cell(OK, f"{approved} schválené" + (f", {proposed} návrh" if proposed else ""),
                         url=url)
         if proposed:
-            return Cell(PROPOSED, f"{proposed} návrh čeká na schválení", url=url,
-                        impact=IMPACT["poznatky"])
-        return Cell(MISSING, "žádný poznatek", impact=IMPACT["poznatky"], url=url,
-                    fill="poznatky")
+            return Cell(PROPOSED, f"{proposed} návrh čeká na schválení", url=url)
+        return Cell(MISSING, "žádný poznatek", url=url, fill="poznatky")
 
     def genetics(self, demand, rows) -> Cell:
         """Genetické oblasti se společnými ukazateli, geny, o kterých zpráva mluví, a souvislosti."""
@@ -465,27 +441,26 @@ def _summary(sport, demands, abilities, rows, context) -> dict:
     }
 
 
-def _next_step(sport, demands, abilities, others, context) -> dict:
+def _next_step(sport, demands, abilities, others, context, demands_used) -> dict:
     """První, co chybí – v pevném pořadí nároky → postavení → změna → pravidla → poznatky."""
-    if not any(d.status == SportDemand.Status.ACTIVE for d in demands):
+    if demands_used and not any(d.status == SportDemand.Status.ACTIVE for d in demands):
         text = (f"Schvalte nároky sportu – návrhy čekají ({len(demands)})." if demands else
                 f"Začněte nároky sportu: které schopnosti jsou pro {sport.phrase} důležité "
                 "a čím se měří.")
         return {"step": "naroky", "text": text, "url": link("sport_demands", sport=sport)}
     ordered = [(a["demand"], r) for a in abilities for r in a["rows"]] + \
               [(None, r) for r in others]
-    for step, key, verb in (("postaveni", "position",
-                             "postavení (vlastní data, normu nebo cílové pásmo)"),
+    for step, key, verb in (("postaveni", "position", "normu nebo cílové pásmo"),
                             ("zmena", "change", "MDC")):
         for demand, row in ordered:
             cell = row[key]
             if cell.state in (MISSING, PARTIAL, PROPOSED):
-                where = f" ({demand.ability.name}, {demand.get_importance_display()})" \
+                where = f" – {demand.ability.name}, {demand.get_importance_display()}" \
                     if demand else ""
                 action = "Schvalte návrh" if cell.state == PROPOSED else "Doplňte"
                 what = "" if cell.state == PROPOSED else f" {verb}"
                 return {"step": step, "url": cell.url,
-                        "text": f"{action}{what} u ukazatele {row['metric'].name}{where}."}
+                        "text": f"{action}{what} u výsledku {row['metric'].name}{where}."}
     for _demand, row in ordered:
         if row["rules"].warnings:
             return {"step": "pravidla", "text": row["rules"].warnings[0],

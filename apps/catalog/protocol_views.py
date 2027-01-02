@@ -56,7 +56,9 @@ def test_list(request):
     for p in protocols:
         kinds = in_products.get(p.pk, [])
         p.produkty = kinds
-        p.baterie = sorted({item.battery.label for item in p.battery_items.all()})
+        p.baterie = sorted({item.battery.label for item in p.battery_items.all()
+                            if modules.used("sporty", item.battery.sport,
+                                            request.user.organization)})
         p.editable = can_edit and (mine is None or p.pk in mine)
         p.metodici = ", ".join(responsible.for_products([k.code for k in kinds]))
         p.klicove = [pm.metric.name for pm in p.protocol_metrics.all() if pm.is_primary]
@@ -132,6 +134,15 @@ def _product_choices(user, chosen) -> list[dict]:
             for k in _in_display_order(list(TestKind.objects.select_related("parent")))]
 
 
+def _packages(user) -> list:
+    """
+    Balíčky, do kterých jde test zařadit. Balíček sportu, u kterého se balíčky nepoužívají (Co
+    aplikace ukazuje), formulář neukazuje a uložení testu na něj nesahá.
+    """
+    return [b for b in _batteries(user).select_related("sport").order_by("sport__name", "category")
+            if modules.used("sporty", b.sport, user.organization)]
+
+
 def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
     organization = request.user.organization
     labels = TestKind.labels()
@@ -140,11 +151,9 @@ def _form(request, protocol, *, data, rows, battery_ids, from_article=None):
                 "unit": "" if m.unit == "-" else m.unit,
                 "od": setup.span_field(m.plausible_min), "do": setup.span_field(m.plausible_max)}
                for m in setup.available_metrics(organization)]
-    batteries = list(_batteries(request.user).select_related("sport").order_by("sport__name",
-                                                                               "category"))
     return render(request, "catalog/test_form.html", {
         "protocol": protocol, "data": data, "rows": rows, "metrics": metrics,
-        "batteries": batteries, "battery_ids": {str(b) for b in battery_ids},
+        "batteries": _packages(request.user), "battery_ids": {str(b) for b in battery_ids},
         "directions": Direction.choices,
         # ve kterých produktech test je – zaškrtnutím přidat, odškrtnutím odebrat
         "product_choices": _product_choices(request.user, data.get("produkty") or set()),
@@ -234,10 +243,7 @@ def _edit(request, protocol):
         messages.error(request, f"Test „{protocol.name}“ není v žádném produktu, za který "
                                 "odpovídáte – nastavuje ho metodik jeho produktu nebo správce.")
         return redirect("test_list")
-    # Sporty a balíčky vypnuté (Co aplikace ukazuje): formulář balíčky neukazuje a uložení
-    # testu na balíčky nesahá – zařazení v balíčcích zůstane, jak je
-    all_batteries = (list(_batteries(request.user))
-                     if modules.enabled("sporty", request.user.organization) else [])
+    all_batteries = _packages(request.user)
     link = _article_proposal(request.POST if request.method == "POST" else request.GET)
     if request.method == "POST":
         data = _posted_data(request.POST)

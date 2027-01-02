@@ -64,7 +64,7 @@ ORGANIZATION_SETTINGS = ("auto_draft", "reference_enabled", "reference_min_subje
                          "reference_source",
                          # Co aplikace ukazuje (apps/core/modules.py)
                          "show_sport_chain", "show_mdc", "mdc_only", "show_demands",
-                         "show_sports")
+                         "show_sports", "sport_chain_only", "demands_only", "sports_only")
 
 
 def instance_label() -> str:

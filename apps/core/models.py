@@ -54,10 +54,12 @@ class Organization(TimeStampedModel):
         default=ReferenceSource.RESEARCH)
 
     # Co aplikace ukazuje (apps.core.modules, docs/moduly.md): části Metodiky testování,
-    # které jde vypnout – zmizí z menu, postupů a nápovědy a zprávy je nepoužijí.
+    # které jde vypnout – zmizí z menu, postupů a nápovědy a zprávy je nepoužijí. Pole …_only:
+    # jen u vybraných, {"sporty": [kódy], "produkty": [kódy]}; prázdné = u všech.
     show_sport_chain = models.BooleanField(
         "ukazovat Hodnocení sportu", default=True,
         help_text="Stránka, co ve sportu chybí, aby zpráva hodnotila.")
+    sport_chain_only = models.JSONField("Hodnocení sportu jen pro", default=dict, blank=True)
     show_mdc = models.BooleanField(
         "ukazovat MDC a SWC", default=True,
         help_text="Vypnuto: změna se ve zprávách jen popíše (o kolik), bez posouzení, "
@@ -68,9 +70,11 @@ class Organization(TimeStampedModel):
     show_demands = models.BooleanField(
         "ukazovat Nároky sportu", default=True,
         help_text="Vypnuto: zpráva bez části „Co to znamená pro váš sport“.")
+    demands_only = models.JSONField("Nároky sportu jen pro", default=dict, blank=True)
     show_sports = models.BooleanField(
         "ukazovat Sporty a balíčky", default=True,
         help_text="Vypnuto: testuje se podle produktů nebo jednotlivých testů.")
+    sports_only = models.JSONField("Sporty a balíčky jen pro", default=dict, blank=True)
 
     # Denní údržba (záloha, úklid, připomínky, týdenní stav správci) – co
     # a kdy naposledy proběhlo; ukazuje to Nastavení → Další nastavení → Zálohy a provoz.

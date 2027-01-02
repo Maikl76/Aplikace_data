@@ -232,6 +232,15 @@
     var pole = document.getElementById("hledani");
     if (pole) { e.preventDefault(); pole.focus(); }
   });
+  // Odkaz na místo ve sbalené části (…#zamereni-tenis) ji rozbalí a ukáže.
+  function rozbalCil() {
+    var cil = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), d = cil && cil.closest("details");
+    if (!d) return;
+    for (; d; d = d.parentElement.closest("details")) d.open = true;
+    cil.scrollIntoView();
+  }
+  rozbalCil();
+  window.addEventListener("hashchange", rozbalCil);
   // Nalezené klienty jde vybrat z klávesnice: šipky nahoru a dolů, Enter otevře vybraného, jinak prvního.
   (function () {
     var pole = document.getElementById("hledani"), kam = document.getElementById("vysledky-hledani");

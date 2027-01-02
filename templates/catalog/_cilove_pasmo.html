@@ -1,0 +1,6 @@
+{# Cílové pásmo výsledku v nárocích sportu. Vstup: pole (pk ukazatele, nebo „novy“), nazev, od, do, zdroj. #}
+<div class="flex flex-wrap items-end gap-2 mt-1">
+  <label class="block"><span class="block text-xs text-2">od</span><input type="text" inputmode="decimal" name="od_{{ pole }}" value="{{ od|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo od – {{ nazev }}"></label>
+  <label class="block"><span class="block text-xs text-2">do</span><input type="text" inputmode="decimal" name="do_{{ pole }}" value="{{ do|default_if_none:'' }}" class="input text-sm py-1" style="width: 6rem" aria-label="Cílové pásmo do – {{ nazev }}"></label>
+  <label class="block"><span class="block text-xs text-2">odkud je</span><input type="text" name="zdroj_{{ pole }}" value="{{ zdroj|default_if_none:'' }}" maxlength="300" class="input text-sm py-1" style="width: 14rem; max-width: 100%" placeholder="citace nebo dohoda pracoviště" aria-label="Odkud je cílové pásmo – {{ nazev }}"></label>
+</div>

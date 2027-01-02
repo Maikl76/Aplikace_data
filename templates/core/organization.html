@@ -34,20 +34,24 @@
 
   <section class="card p-5" id="moduly" data-moduly>
     <h2 class="card-title">Co aplikace dělá a ukazuje</h2>
-    <p class="text-xs text-muted">Co vypnete, zmizí ze stránek, z nápovědy i ze zpráv. Data zůstanou a zapnutím se všechno vrátí.</p>
-    <div class="space-y-3 text-sm mt-3">
-      <label class="flex items-start gap-2" id="zpravy"><input type="checkbox" name="auto_draft" class="mt-1"{% if org.auto_draft %} checked{% endif %}>
-        <span><strong>Zprávy připravovat samy</strong><span class="block text-xs text-muted">Jakmile mají všechny testy dne hodnoty, zpráva čeká na kontrolu. Nic se samo nevydává.</span></span></label>
-      {% for m in modules %}<label class="flex items-start gap-2"><input type="checkbox" name="{{ m.key }}" class="mt-1"{% if m.on %} checked{% endif %}>
-        <span><strong>{{ m.label }}</strong><span class="block text-xs text-muted">Po vypnutí: {{ m.off_text }}</span></span></label>
-      {% if m.key == "mdc" %}<div class="ps-mdc" id="mdc-kde">
-        <p>Pro které sporty a produkty? <span class="text-xs text-muted">Když nic nevyberete, platí všude.</span></p>
-        {% for c in mdc_choice %}{% if c.options %}<p class="text-xs text-2 mt-2" id="mdc-{{ c.field }}">{{ c.title }}</p>
-        <div class="flex flex-wrap gap-2 mt-1" role="group" aria-labelledby="mdc-{{ c.field }}">
-          {% for code, name, on in c.options %}<label class="vyber-cip im-cip"><input type="checkbox" name="mdc_{{ c.field }}" value="{{ code }}"{% if on %} checked{% endif %}>{{ name }}</label>{% endfor %}
-        </div>{% endif %}{% endfor %}
-      </div>{% endif %}{% endfor %}
-    </div>
+    <label class="flex items-start gap-2 mt-3" id="zpravy"><input type="checkbox" name="auto_draft" class="mt-1"{% if org.auto_draft %} checked{% endif %}>
+      <span><strong>Zprávy připravovat samy</strong><span class="block text-sm text-2">Jakmile mají všechny testy dne hodnoty, zpráva čeká na kontrolu. Nic se samo nevydává.</span></span></label>
+    {% for p in parts %}<fieldset class="ps-cast" id="cast-{{ p.key }}">
+      <legend class="font-semibold">{{ p.label }}</legend>
+      <p class="text-sm text-2">{{ p.text }} <span class="text-muted">{{ p.off_text }}</span></p>
+      <div class="flex flex-wrap gap-2 mt-2">
+        <label class="vyber-cip im-cip"><input type="radio" name="{{ p.key }}" value="vse"{% if p.state == "vse" %} checked{% endif %}>U všech</label>
+        {% if p.groups %}<label class="vyber-cip im-cip"><input type="radio" name="{{ p.key }}" value="vybrane"{% if p.state == "vybrane" %} checked{% endif %}>Jen u vybraných</label>{% endif %}
+        <label class="vyber-cip im-cip"><input type="radio" name="{{ p.key }}" value="ne"{% if p.state == "ne" %} checked{% endif %}>Nepoužívat</label>
+      </div>
+      <div class="ps-kde">
+        {% for field, title, options in p.groups %}{% if title %}<p class="text-xs text-2 mt-3">{{ title }}</p>{% endif %}
+        <div class="flex flex-wrap gap-2 {% if title %}mt-1{% else %}mt-3{% endif %}" role="group" aria-label="{{ title|default:'Sporty' }}">
+          {% for code, name, on in options %}<label class="vyber-cip im-cip"><input type="checkbox" name="{{ p.key }}_{{ field }}" value="{{ code }}"{% if on %} checked{% endif %}>{{ name }}</label>{% endfor %}
+        </div>{% endfor %}
+      </div>
+    </fieldset>{% endfor %}
+    <p class="text-sm text-muted mt-3">Nic se tím nesmaže. Co znovu zapnete, bude tak, jak jste to nechali.</p>
   </section>
   <div class="vys-akce"><button class="btn btn-primary">Uložit</button></div>
 </form>

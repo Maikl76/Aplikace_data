@@ -25,44 +25,52 @@ from .models import SportFill
 from .threshold_views import context_for
 
 
-def chain_steps(data) -> list[dict]:
-    """Pět kroků v pevném pořadí – stejná součástka kroků jako jinde v aplikaci."""
-    s = data["summary"]
-    sport = data["sport"]
-    nxt = data["next"]
+def questions(data) -> list[dict]:
+    """
+    Na co zpráva klientovi sportu odpoví: u každé otázky co už umí a kde se doplní zbytek.
+    Otázky částí, které se u sportu nepoužívají (Co aplikace ukazuje), chybí.
+    """
+    s, sport, nxt = data["summary"], data["sport"], data["next"]
     n, waiting = s["metrics"], s["demands_proposed"]
 
-    def url(key, default):
-        return nxt["url"] if nxt["step"] == key and nxt["url"] else default
+    def question(key, title, done, text, url, button, *, optional=False):
+        url = nxt["url"] if nxt["step"] == key and nxt["url"] else url      # rovnou co chybí
+        return {**step(0, title, done, text, url=url, button=button, optional=optional),
+                "key": key}
 
-    return [
-        step(1, "Nároky sportu", s["demands"] > 0,
-             (f"Platí pro {s['demands']} {plural(s['demands'], 'schopnost', 'schopnosti', 'schopností')}"
-              + (f", {waiting} {plural(waiting, 'návrh čeká', 'návrhy čekají', 'návrhů čeká')}"
-                 if waiting else "") + "."
-              if s["demands"] else "Které schopnosti jsou pro sport důležité a čím se měří."),
-             url=data["demands_url"], button="Nároky sportu"),
-        step(2, "Postavení", n > 0 and s["position"] == n,
-             f"Zpráva posoudí, jestli je hodnota hodně, nebo málo, u {s['position']} {ze(n)} "
-             "ukazatelů (cílové pásmo nebo norma).",
-             url=url("postaveni", chain.link("norms_settings", sport=sport)), button="Normy"),
-        step(3, "Změna", n > 0 and s["change"] == s["change_asked"],
-             f"Zpráva pozná skutečnou změnu u {s['change']} {ze(s['change_asked'])} ukazatelů "
-             "(MDC)." if s["change_asked"] or not n else
-             "MDC a SWC se u sportu nepoužívají, zpráva napíše jen, o kolik se hodnota změnila.",
-             url=url("zmena", chain.link("mdc_settings", sport=sport)), button="MDC"),
-        step(4, "Pravidla", s["rules"] > 0 and not s["warnings"],
-             f"Platná pravidla: {s['rules']}."
-             + (f" Nesedne kvůli chybějící MDC nebo normě: {s['warnings']}." if s["warnings"]
-                else " Pravidlo vzniká jen tam, kde literatura uvádí hranici."),
-             url=url("pravidla", chain.link("rules_settings", sport=sport)), button="Pravidla"),
-        step(5, "Poznatky", s["abilities"] > 0 and s["abilities_with_insights"] == s["abilities"],
-             f"Schopnosti s poznatkem z literatury: {s['abilities_with_insights']} "
-             f"{ze(s['abilities'])}.",
-             url=url("poznatky", reverse("insight_list") + "?" + urlencode(
-                 {"sport": sport.pk, "stav": "vse", "zpet": "hodnoceni"})),
-             button="Poznatky"),
-    ]
+    out = []
+    if s["demands_used"]:
+        count = s["demands"]
+        out.append(question(
+            "naroky", "Na čem ve sportu záleží?", count > 0,
+            (f"Na {count} {plural(count, 'schopnosti', 'schopnostech', 'schopnostech')}."
+             if count else "Zatím není určeno.")
+            + (f" {waiting} {plural(waiting, 'návrh čeká', 'návrhy čekají', 'návrhů čeká')} "
+               "na schválení." if waiting else ""), data["demands_url"], "Nároky sportu"))
+    out.append(question(
+        "postaveni", "Je to hodně, nebo málo?", n > 0 and s["position"] == n,
+        f"Zpráva to řekne u {s['position']} {ze(n)} výsledků." if n else
+        "Zatím není co hodnotit.", chain.link("norms_settings", sport=sport), "Normy"))
+    if s["change_asked"]:
+        out.append(question(
+            "zmena", "Je změna skutečná?", s["change"] == s["change_asked"],
+            f"Zpráva to pozná u {s['change']} {ze(s['change_asked'])} výsledků.",
+            chain.link("mdc_settings", sport=sport), "MDC"))
+    out.append(question(
+        "pravidla", "Kdy má zpráva upozornit?", s["rules"] > 0 and not s["warnings"],
+        (f"Platných upozornění: {s['rules']}." if s["rules"] else
+         "Zatím nikdy. Nevadí to, hranice není v literatuře u všeho.")
+        + (f" Neukáže se {s['warnings']}, chybí k tomu MDC nebo norma." if s["warnings"] else ""),
+        chain.link("rules_settings", sport=sport), "Pravidla", optional=not s["warnings"]))
+    if s["demands_used"]:
+        out.append(question(
+            "poznatky", "Proč na tom záleží a co pomáhá?",
+            s["abilities"] > 0 and s["abilities_with_insights"] == s["abilities"],
+            f"Větu z článků má {s['abilities_with_insights']} {ze(s['abilities'])} schopností."
+            if s["abilities"] else "Nejdřív určete, na čem ve sportu záleží.",
+            reverse("insight_list") + "?" + urlencode(
+                {"sport": sport.pk, "stav": "vse", "zpet": "hodnoceni"}), "Poznatky"))
+    return out
 
 
 @login_required
@@ -71,12 +79,12 @@ def sport_chain(request):
     if user.organization is None:
         messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
-    context = context_for(request)
+    context = context_for(request, part="hodnoceni")
     sport = context["sport"] or (context["sports"][0] if context["sports"] else None)
     data = chain.build(sport, user, outer=entrance.is_outer()) if sport is not None else None
     return render(request, "catalog/chain.html", {
         **context, "sport": sport, "tab": "hodnoceni", "data": data,
-        "chain_steps": chain_steps(data) if data else [],
+        "questions": questions(data) if data else [],
         **(_fill_context(sport, user, data) if data else {}),
         **(_try_context(request, sport, data) if data else {}),
     })
@@ -127,7 +135,7 @@ def sport_chain_fill(request):
     from apps.reports.ai_models import is_offered
     from apps.reports.narrative import plural
 
-    context = context_for(request)
+    context = context_for(request, part="hodnoceni")
     sport = context["sport"]
     if sport is None:
         messages.error(request, "Vyberte sport, pro který se mají návrhy doplnit.")
@@ -158,7 +166,7 @@ def sport_chain_fill(request):
 def sport_chain_fill_state(request, pk):
     """Průběh doplňování (HTMX dotaz); hotovo → obnovit stránku."""
     fill = get_object_or_404(SportFill.objects.select_related("sport"), pk=pk)
-    if fill.sport_id not in {s.pk for s in context_for(request)["sports"]}:
+    if fill.sport_id not in {s.pk for s in context_for(request, part="hodnoceni")["sports"]}:
         return HttpResponse(status=404)
     chain_fill.latest(fill.sport)                  # nedokončené po restartu se uzavře
     fill.refresh_from_db()

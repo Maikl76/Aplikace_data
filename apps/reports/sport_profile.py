@@ -244,8 +244,8 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
     from apps.core import modules
 
     subject = session.subject
-    if not subject.sport_id or not modules.enabled("naroky", session.organization):
-        return None                 # bez sportu, nebo Nároky sportu vypnuté (Co aplikace ukazuje)
+    if not subject.sport_id or not modules.used("naroky", subject.sport, session.organization):
+        return None       # bez sportu, nebo se u něj nároky nepoužívají (Co aplikace ukazuje)
     demands = list(SportDemand.objects.filter(sport_id=subject.sport_id,
                                               status=SportDemand.Status.ACTIVE)
                    .select_related("ability", "sport")

@@ -22,6 +22,8 @@ from dataclasses import dataclass
 
 from django.utils import timezone
 
+from apps.core import modules
+
 from .models import DemandIndicator, ReviewStatus, SportDemand
 from .thresholds import value
 
@@ -154,6 +156,8 @@ def own_data_org(user):
 
 def _indicator_for(sport, metric):
     """Ukazatel nároku sportu (platný nárok má přednost před návrhem)."""
+    if not modules.used("naroky", sport, sport.organization):
+        return None
     return (DemandIndicator.objects.filter(demand__sport=sport, metric=metric)
             .exclude(demand__status=SportDemand.Status.RETIRED)
             .select_related("demand__ability", "demand__sport")

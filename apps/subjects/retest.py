@@ -21,6 +21,8 @@ from django.conf import settings
 from django.db.models import Count, Max
 from django.utils import timezone
 
+from apps.core import modules
+
 from .models import Guardian, RetestReminder, Subject, SubjectIdentity
 
 logger = logging.getLogger(__name__)
@@ -81,6 +83,12 @@ class Plan:
         return self.status in ("overdue", "soon")
 
     @property
+    def by_package(self) -> bool:
+        """Může termín určit balíček? Bez sportu, nebo kde se balíčky nepoužívají, ne."""
+        return bool(self.subject.sport_id) and modules.used(
+            "sporty", self.subject.sport, self.subject.organization)
+
+    @property
     def interval_text(self) -> str:
         if not self.weeks:
             return ""
@@ -98,7 +106,7 @@ class Plan:
             if self.weeks and self.last_date is None:
                 return (f"Zatím bez měření; po prvním měření se termín dalšího spočítá "
                         f"({self.interval_text}).")
-            if not self.subject.sport_id:            # balíček pro sport se ho netýká
+            if not self.by_package:
                 return "Bez plánu opakování: nastavte klientovi vlastní interval nebo termín."
             return ("Bez plánu opakování: nastavte interval u balíčku pro sport, nebo vlastní "
                     "u klienta.")
@@ -134,14 +142,16 @@ class Plan:
 # --- výpočet ----------------------------------------------------------------------------------
 
 def _batteries_for(subjects) -> dict:
-    """Balíček podle (sport, kategorie) pro dané klienty – jedním dotazem."""
+    """Balíček podle (sport, kategorie) pro dané klienty – jedním dotazem; jen kde se používá."""
     from apps.catalog.models import TestBattery
 
     sports = {s.sport_id for s in subjects if s.sport_id}
     if not sports:
         return {}
     return {(b.sport_id, (b.category or "").lower()): b
-            for b in TestBattery.objects.filter(sport_id__in=sports)}
+            for b in TestBattery.objects.filter(sport_id__in=sports)
+            .select_related("sport__organization")
+            if modules.used("sporty", b.sport, b.sport.organization)}
 
 
 def _weeks_for(subject, batteries: dict) -> tuple[int | None, str]:

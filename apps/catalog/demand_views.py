@@ -120,6 +120,10 @@ def _post(request, sport):
         record(request, AuditLog.Action.UPDATE, demand, sport=sport.name, schopnost=name,
                dulezitost=demand.get_importance_display(), stav=demand.get_status_display(),
                ukazatele=[i.metric.code for i in demand.indicators.select_related("metric")])
+        if action == "schvalit":            # rovnou na další návrh, který čeká
+            waiting = [r["demand"] for r in demands.rows(sport)
+                       if r["demand"].status == SportDemand.Status.PROPOSED]
+            return redirect(_url(sport, f"narok-{waiting[0].pk}" if waiting else "naroky"))
         return redirect(_url(sport, f"narok-{demand.pk}"))
     messages.error(request, "Neznámá akce.")
     return redirect(_url(sport))
@@ -131,7 +135,7 @@ def sport_demands(request):
     if user.organization is None:
         messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
-    context = context_for(request)
+    context = context_for(request, part="naroky")
     sport = context["sport"]
     if request.method == "POST":
         if sport is None:

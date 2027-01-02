@@ -25,21 +25,22 @@ Kdo za který sport odpovídá a co u kterého sportu chybí, ukáže
 
 ## Co na stránce je
 
-- **Kroky** nároky → postavení → změna → pravidla → poznatky a věta **Teď:**
-  první věc, která chybí, v tomto pevném pořadí (rozhodující schopnosti první).
-- **Co zpráva pro sport teď umí:** u kolika ukazatelů posoudí postavení
-  a skutečnou změnu, kolik platí pravidel (a kolik jich nesedne kvůli chybějící
-  MDC nebo normě), kolik schopností má poznatek; co čeká na schválení.
-- **Schopnosti** seřazené podle důležitosti. U každé poznatky (a genetika,
-  viz níže) a tabulka ukazatelů se sloupci *Postavení*, *Změna*, *Pravidla*.
-- **Ukazatele bez nároku** – klíčové ukazatele z balíčku, které nepatří
-  k žádné schopnosti: ve zprávě jsou v tabulce výsledků, ale ne v části
-  *Co to znamená pro váš sport*.
+- **Na co zpráva odpoví** – pět otázek z tabulky výše. U každé *hotovo*, nebo *doplnit*,
+  kolika výsledků se to týká a odkaz rovnou na to, co chybí. Otázka části, která se u sportu
+  nepoužívá (nároky, MDC – `docs/moduly.md`), tu není.
+- **Teď:** první věc, která chybí, v pevném pořadí nároky → postavení → změna → pravidla →
+  poznatky (rozhodující schopnosti první).
+- Sbalené podrobnosti: **Výsledek po výsledku**, **Doplnit návrhy z knihovny** a **Zkouška
+  na hodnotě**.
+
+**Výsledek po výsledku** má schopnosti seřazené podle důležitosti, u každé poznatky (a genetiku,
+viz níže) a tabulku výsledků se sloupci *Hodně, nebo málo?*, *Skutečná změna?*, *Upozornění*.
+*Výsledky mimo nároky* jsou klíčové ukazatele z balíčku, které nepatří k žádné schopnosti: ve
+zprávě jsou v tabulce výsledků, ale ne v části *Co to znamená pro váš sport*.
 
 Stav buňky: **platí**, **návrh čeká** (na schválení), **jen zčásti** (norma
 nebo MDC jen pro část klientů – třeba jen ženy), **chybí**, u pravidel
-**žádné** (nevadí, když literatura hranici neuvádí). U chybějící nebo částečné
-buňky je jedna věta, co to udělá se zprávou.
+**žádné** (nevadí, když literatura hranici neuvádí).
 
 ### Postavení
 
@@ -128,7 +129,7 @@ v `docs/clanky.md`.
 
 ## Zkouška na hodnotě
 
-Dole na stránce: zadejte ukazatel, hodnotu (a minulou, chcete-li posouzení
+Rozbalí se dole na stránce: zadejte ukazatel, hodnotu (a minulou, chcete-li posouzení
 změny) a smyšleného klienta – jen pohlaví, věk a úroveň. Uvidíte, co by
 o hodnotě řekla zpráva:
 

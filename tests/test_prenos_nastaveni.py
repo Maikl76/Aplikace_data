@@ -68,7 +68,9 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
                                    "reference_source": "vyzkum",
                                    # Co aplikace ukazuje – vše zapnuté
                                    "show_sport_chain": True, "show_mdc": True, "mdc_only": {},
-                                   "show_demands": True, "show_sports": True}]
+                                   "show_demands": True, "show_sports": True,
+                                   "sport_chain_only": {}, "demands_only": {},
+                                   "sports_only": {}}]
 
     _druha_instance(org)
     counts = transfer.import_catalog(data, default_org=org)

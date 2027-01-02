@@ -46,17 +46,17 @@ def battery_options(user, sport=None, category: str = "") -> tuple:
     """
     Balíčky pro sport, které jde vybrat: (výchozí pro sport a kategorii, všechny v pořadí).
     Nejdřív balíčky sportu klienta nebo skupiny (výchozí první), pak ostatní v rozsahu účtu –
-    třeba pro hosta z jiného sportu. S vypnutými balíčky žádné.
+    třeba pro hosta z jiného sportu. Balíček sportu, u kterého se balíčky nepoužívají, se nenabízí.
     """
     from apps.catalog.models import TestBattery
     from apps.core import modules
     from apps.subjects.models import Sport
 
-    if modules.off_for(user, "sporty"):
-        return None, []
-    found = list(TestBattery.objects.filter(sport__in=Sport.objects.for_user(user))
+    sports = [s for s in Sport.objects.for_user(user)
+              if modules.used("sporty", s, user.organization)]
+    found = list(TestBattery.objects.filter(sport__in=sports)
                  .select_related("sport").prefetch_related("items__protocol"))
-    default = TestBattery.for_sport(sport, category)
+    default = TestBattery.for_sport(sport, category) if sport in sports else None
     mine = getattr(sport, "pk", None)
     default_pk = getattr(default, "pk", None)
     return default, sorted(found, key=lambda b: (

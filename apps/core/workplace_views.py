@@ -58,15 +58,35 @@ def organization_settings(request):
         return redirect("workplace_org")
     return render(request, "core/organization.html", {
         "org": org, "sports": sports, "teams": teams,
-        "mdc_choice": [
-            {"title": title, "field": field, "options": [
-                (code, name, code in modules.chosen(org.mdc_only, field)) for code, name in options]}
-            for title, field, options in (
-                ("Sporty – všechny výsledky jejich klientů", "sporty",
-                 [(s.code, s.name) for s in sports]),
-                ("Produkty – jejich výsledky u všech klientů", "produkty", products))],
-        "modules": [{"key": m.key, "label": m.label, "off_text": m.off_text,
-                     "on": getattr(org, m.field)} for m in modules.MODULES]})
+        "parts": [_part(org, module, sports, products) for module in modules.MODULES]})
+
+
+EVERYWHERE, CHOSEN, NOWHERE = "vse", "vybrane", "ne"       # kde se část používá
+
+
+def _offer(module, sports, products) -> list[tuple]:
+    """
+    Z čeho se u části vybírá: [(pole, nadpis, [(kód, název)])]. Jen MDC a SWC patří k výsledku, a tím
+    i k produktu; ostatní části patří ke sportu.
+    """
+    codes = [(s.code, s.name) for s in sports]
+    if module.key != "mdc":
+        return [("sporty", "", codes)]
+    return [("sporty", "Podle sportu: všechny výsledky jeho klientů", codes),
+            ("produkty", "Podle produktu: jeho výsledky u všech klientů", products)]
+
+
+def _part(org, module, sports, products) -> dict:
+    """Jedna část pro stránku: k čemu je, kde se používá a z čeho se vybírá."""
+    only = getattr(org, module.only)
+    groups = [(field, title, [(code, name, code in modules.chosen(only, field))
+                              for code, name in options])
+              for field, title, options in _offer(module, sports, products) if options]
+    picked = any(on for _, _, options in groups for _, _, on in options)
+    return {"key": module.key, "label": module.label, "text": module.text,
+            "off_text": module.off_text, "groups": groups,
+            "state": NOWHERE if not getattr(org, module.field) else
+            CHOSEN if picked else EVERYWHERE}
 
 
 def _save_organization(request, org, sports, teams, products) -> None:
@@ -77,17 +97,13 @@ def _save_organization(request, org, sports, teams, products) -> None:
             problems.append("Pracoviště musí mít název, zůstal původní.")
         elif name != org.name:
             org.name = done["nazev"] = name
-        # co aplikace dělá a ukazuje: zaškrtnuté zůstane, ostatní se vypne
-        switches = [("auto_draft", "Zprávy připravovat samy", "auto_draft"),
-                    *((m.key, m.label, m.field) for m in modules.MODULES)]
-        if "prepinace" in post:
-            for key, label, field in switches:
-                if getattr(org, field) != (key in post):
-                    setattr(org, field, key in post)
-                    done[label] = "zapnuto" if key in post else "vypnuto"
-            _save_mdc_only(post, org, sports, products, done)
-        org.save(update_fields=["name", *(field for _, _, field in switches), "mdc_only",
-                                "updated_at"])
+        if "prepinace" in post and org.auto_draft != ("auto_draft" in post):
+            org.auto_draft = "auto_draft" in post
+            done["Zprávy připravovat samy"] = "zapnuto" if org.auto_draft else "vypnuto"
+        for module in modules.MODULES:
+            problems += _save_part(post, org, module, _offer(module, sports, products), done)
+        org.save(update_fields=["name", "auto_draft", *(m.field for m in modules.MODULES),
+                                *(m.only for m in modules.MODULES), "updated_at"])
         problems += _save_teams(post, org, sports, teams, done)
     if done:
         record(request, AuditLog.Action.UPDATE, org, nastaveni="pracoviste",
@@ -97,17 +113,29 @@ def _save_organization(request, org, sports, teams, products) -> None:
     messages.success(request, "Pracoviště je uložené.")
 
 
-def _save_mdc_only(post, org, sports, products, done: dict) -> None:
-    """Pro které sporty a produkty MDC a SWC platí; nic nevybráno = pro všechny."""
-    offered = {"sporty": [(s.code, s.name) for s in sports], "produkty": products}
-    only = {field: [code for code, _ in options if code in post.getlist(f"mdc_{field}")]
-            for field, options in offered.items()}
-    only = only if any(only.values()) else {}
-    if only != org.mdc_only:
-        org.mdc_only = only
-        done["MDC a SWC pro"] = ", ".join(
-            name for field, options in offered.items() for code, name in options
-            if code in only.get(field, [])) or "všechny sporty a produkty"
+def _save_part(post, org, module, offer, done: dict) -> list[str]:
+    """Část u všech, jen u vybraných, nebo nikde. Co ve formuláři není, zůstane, jak je."""
+    state, before = post.get(module.key), (getattr(org, module.field), getattr(org, module.only))
+    if state == NOWHERE:
+        now, said = (False, before[1]), "nepoužívá se"      # výběr čeká na příští zapnutí
+    elif state == EVERYWHERE:
+        now, said = (True, {}), "u všech"
+    elif state == CHOSEN:
+        only = {field: [code for code, _ in options
+                        if code in post.getlist(f"{module.key}_{field}")]
+                for field, _, options in offer}
+        if not any(only.values()):
+            what = "sport ani produkt" if len(offer) > 1 else "sport"
+            return [f"{module.label}: nevybrali jste žádný {what}, zůstalo to, jak to bylo."]
+        now, said = (True, only), "jen " + ", ".join(
+            name for field, _, options in offer for code, name in options if code in only[field])
+    else:
+        return []
+    if now != before:
+        setattr(org, module.field, now[0])
+        setattr(org, module.only, now[1])
+        done[module.label] = said
+    return []
 
 
 def _save_teams(post, org, sports, teams, done: dict) -> list[str]:

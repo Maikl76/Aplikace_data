@@ -25,7 +25,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from apps.core import access
+from apps.core import access, modules
 from apps.core.audit import record as audit
 from apps.core.models import AuditLog
 from apps.measurements.models import Measurement, Mode, Side
@@ -95,13 +95,17 @@ def _sports(user):
     return thresholds.user_sports(user)
 
 
-def context_for(request, *, general: bool = False) -> dict:
+def context_for(request, *, general: bool = False, part: str = "") -> dict:
     """
     Pro koho se v MDC pracuje: sport (metodik s výběrem sportů vždy svůj sport),
     nebo obecné hodnoty (None) – správce a metodik produktu, dokud sport nevybere.
     ``general`` = stránka s obecnými hodnotami (MDC, normy); jinde se vybírá jen ze sportů.
+    ``part`` = část aplikace (apps/core/modules.py): jen sporty, u kterých se používá.
     """
     sports = list(_sports(request.user))
+    everyone = len(sports)
+    if part:
+        sports = [s for s in sports if modules.used(part, s, request.user.organization)]
     restricted = (thresholds.only_sports(request.user) if general
                   else thresholds.restricted_to_sports(request.user))
     wanted = (request.POST.get("pro") if request.method == "POST" else None) \
@@ -109,7 +113,8 @@ def context_for(request, *, general: bool = False) -> dict:
     sport = next((s for s in sports if str(s.pk) == wanted), None)
     if sport is None and restricted and sports:
         sport = sports[0]
-    return {"sport": sport, "sports": sports, "restricted": restricted}
+    return {"sport": sport, "sports": sports, "restricted": restricted,
+            "unused": len(sports) < everyone}
 
 
 def sport_value(metric, kind, sport):

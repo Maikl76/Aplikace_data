@@ -1047,7 +1047,14 @@ a.btn.jen-v-laboratori, a.nav-link.jen-v-laboratori { text-decoration: none; }
 .postup > summary.postup-radek::-webkit-details-marker { display: none; }
 .postup-sipka { display: inline-flex; align-self: center; color: var(--muted); transition: transform .15s ease; }
 .postup-sipka svg { width: 1rem; height: 1rem; }
-.postup[open] .postup-sipka { transform: rotate(90deg); }
+.postup[open] > summary > .postup-sipka { transform: rotate(90deg); }
+/* Řádek seznamu, který se rozbalí (sport, schopnost, podrobnosti): název a jednou větou co v něm je */
+.rozbal { border-top: 1px solid var(--border); scroll-margin-top: 5rem; }
+h2 + .rozbal { border-top: 0; }
+.rozbal > summary.postup-radek { padding: .75rem 0; }
+.rozbal > summary:hover strong { color: var(--accent-strong); }
+.rozbal-popis { flex: 1 1 100%; padding-left: 1.5rem; color: var(--text-2); font-size: .875rem; }
+.rozbal-obsah { padding: .25rem 0 1.25rem 1.5rem; }
 
 /* Produkty (Metodika testování → Produkty) */
 .produkt-popis { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; }
@@ -1249,9 +1256,12 @@ details > summary.btn::-webkit-details-marker { display: none; }
 .im-upresnit { flex: 1 1 100%; }
 .pr-seznam > template + li { border-top: 0; }
 
-/* Nastavení → Pracoviště: pro které sporty a produkty MDC platí (jen když je zapnuté) */
-.ps-mdc { margin-left: 1.55rem; }
-label:has(> input[name="mdc"]:not(:checked)) + .ps-mdc { display: none; }
+/* Nastavení → Pracoviště: část aplikace a kde se používá; sporty jen u „Jen u vybraných“ */
+#moduly { scroll-margin-top: 5rem; }
+.ps-cast { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .9rem; }
+.ps-cast > legend { float: left; width: 100%; }        /* nadpis pod čarou, ne v ní */
+.ps-cast > legend + * { clear: both; }
+.ps-cast:not(:has(input[value="vybrane"]:checked)) .ps-kde { display: none; }
 
 /* Historie (Nastavení → Další nastavení): čas, kdo, co se stalo, čeho se to týká */
 .hi-seznam { list-style: none; margin: 0; padding: 0; }

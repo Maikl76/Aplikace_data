@@ -142,8 +142,7 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
 
     from . import chain
 
-    on = modules.flags(user)
-    if not on["sporty"]:
+    if not modules.enabled("sporty", user.organization):
         return []
     resp = resp or access.Responsibility(user.organization)
     is_admin = access.manage(user)
@@ -151,19 +150,20 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
     for sport in Sport.objects.for_user(user).order_by("kind", "name"):
         data = chain.build(sport, user, outer=outer)
         s = data["summary"]
+        uses = {m.key: modules.used(m.key, sport, user.organization) for m in modules.MODULES}
         people = resp.for_sport(sport.pk)
         row = Row("sport", str(sport.pk), sport.name, people=people,
                   mine=resp.sport_is_mine(user, sport.pk) if not is_admin else not people,
-                  url=(reverse("sport_chain") if on["hodnoceni"] else reverse("norms_settings"))
+                  url=reverse("sport_chain" if uses["hodnoceni"] else "norms_settings")
                   + f"?pro={sport.pk}", obj=sport)
         if not people and resp.active:
             row.gaps.append(Gap("Nikdo za sport neodpovídá – nastavuje ho jen správce. "
                                 "Odpovědného metodika určí správce v Nastavení → Kolegové.",
                                 reverse("colleagues") if is_admin else ""))
-        if not data["has_battery"]:
+        if uses["sporty"] and not data["has_battery"]:
             row.gaps.append(Gap("Bez balíčku pro sport – testovací den se nepředvyplní.",
                                 reverse("sport_list") + f"#zamereni-{sport.code}", optional=True))
-        if not s["demands"] and on["naroky"]:
+        if not s["demands"] and uses["naroky"]:
             row.gaps.append(Gap(("Nároky sportu čekají na schválení." if s["demands_proposed"]
                                  else "Není určené, co ve sportu rozhoduje – zpráva neřekne, co "
                                       "je u klienta silná stránka."), data["demands_url"],
@@ -181,11 +181,11 @@ def sport_rows(user, resp=None, *, outer: bool = False) -> list[Row]:
         pending = data["pending"]
         waiting = [f"{label} {pending[key]}" for key, label in
                    (("normy", "normy"), ("mdc", "MDC"), ("pravidla", "pravidla"))
-                   if pending.get(key) and (key != "mdc" or on["mdc"])]
+                   if pending.get(key) and (key != "mdc" or s["change_asked"])]
         if waiting:
             row.gaps.append(Gap("Čeká na schválení: " + ", ".join(waiting) + ".", row.url,
                                 optional=True))
-        if s["abilities"] and s["abilities_with_insights"] < s["abilities"] and on["naroky"]:
+        if s["abilities_with_insights"] < s["abilities"]:
             row.gaps.append(Gap(f"Poznatek z literatury má {s['abilities_with_insights']} "
                                 f"z {s['abilities']} schopností.", row.url, optional=True))
         row.cells = {"battery": data["has_battery"], "demands": s["demands"],

@@ -144,13 +144,12 @@ def test_retez_pro_sport(lab):
     assert ratio["position"].state == chain.OK
     assert ratio["position"].text == "cílové pásmo 0,75–1,00"
     assert grip["position"].state == chain.PARTIAL and "Tenis · ženy" in grip["position"].text
-    assert "ostatních klientů" in grip["position"].impact
     assert sprint["position"].state == chain.PROPOSED
 
     # změna: MDC platí, SWC chybí; MDC chybí; návrh MDC
     assert cmj["change"].state == chain.OK and cmj["change"].text == "MDC 2,0 cm"
     assert "SWC chybí" in cmj["change"].detail
-    assert ratio["change"].state == chain.MISSING and "chyba měření" in ratio["change"].impact
+    assert ratio["change"].state == chain.MISSING
     assert sprint["change"].state == chain.PROPOSED
 
     # pravidla a závislosti; pravidlo jiného sportu ani souvislost s genotypem se nepočítá
@@ -178,8 +177,8 @@ def test_retez_pro_sport(lab):
     assert data["pending"] == {"normy": 1, "mdc": 1, "pravidla": 0}
     # další krok: první nevyřešené postavení podle důležitosti schopnosti
     assert data["next"]["step"] == "postaveni"
-    assert data["next"]["text"] == ("Doplňte postavení (vlastní data, normu nebo cílové pásmo) "
-                                    "u ukazatele Síla stisku (Síla stisku, doplňková).")
+    assert data["next"]["text"] == ("Doplňte normu nebo cílové pásmo u výsledku Síla stisku – "
+                                    "Síla stisku, doplňková.")
 
 
 def test_genetika_bez_souvislosti_a_zavislost_na_norme(lab):
@@ -215,8 +214,15 @@ def test_stranka_odkazy_a_cesta_zpet(lab):
     assert "data-zpet-dalsi" in html                # stránka patří do Dalšího nastavení
     assert 'data-schopnost="vybusna-sila"' in html and 'data-bez-naroku' in html
     assert "Genetika (kontext, hodnocení nemění)" in html
-    assert "Pořadí: nároky → postavení → změna → pravidla → poznatky" in html
-    assert "Postavení (je to hodně, nebo málo): <strong>2 ze 4</strong>" in html
+    # pět otázek: co už zpráva umí, a odkaz rovnou na to, co chybí
+    questions = {q["key"]: q for q in response.context["questions"]}
+    assert list(questions) == ["naroky", "postaveni", "zmena", "pravidla", "poznatky"]
+    assert questions["naroky"]["done"] and questions["naroky"]["text"] == (
+        "Na 2 schopnostech. 1 návrh čeká na schválení.")
+    assert questions["postaveni"]["text"] == "Zpráva to řekne u 2 ze 4 výsledků."
+    assert questions["postaveni"]["url"] == response.context["data"]["next"]["url"]
+    assert "Neukáže se 2, chybí k tomu MDC nebo norma." in questions["pravidla"]["text"]
+    assert html.count('data-hotovo="1"') == 1 and "Je to hodně, nebo málo?" in html
     assert f'href="/nastaveni/normy/ukazatel/{lab["grip"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' \
         in html
     assert f'href="/nastaveni/mdc/{lab["ratio"].pk}/?pro={tenis.pk}&amp;zpet=hodnoceni"' in html
@@ -254,4 +260,4 @@ def test_sport_bez_baterie_a_naroku(lab):
     data = chain.build(empty, lab["admin"])
     assert data["abilities"] == [] and data["others"] == [] and not data["has_battery"]
     html = _client(lab["admin"]).get(f"/nastaveni/hodnoceni/?pro={empty.pk}").content.decode()
-    assert "Sport zatím nemá nároky" in html and "nemá balíček testů" in html
+    assert "Zatím není určeno." in html and "nemá nároky ani balíček testů" in html

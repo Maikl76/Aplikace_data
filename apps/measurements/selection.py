@@ -204,7 +204,9 @@ class Offer:
         return {"products": products, "packages": [r for r in packages if r not in rest],
                 "other_packages": rest, "tests": tests, "result": result, "why": choice.why,
                 "notes": [r["note"] for r in packages + products if r["checked"] and r["note"]],
-                "packages_off": modules.off_for(self.user, "sporty"),
+                "packages_off": modules.off_for(self.user, "sporty") or (
+                    self.sport is not None
+                    and not modules.used("sporty", self.sport, self.user.organization)),
                 "sport_without": (self.sport.name if self.sport is not None
                                   and not any(r["same_sport"] for r in packages) else "")}
 

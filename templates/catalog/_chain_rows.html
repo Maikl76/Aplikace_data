@@ -1,0 +1,10 @@
+{# Hodnocení sportu: výsledky a co u nich platí. Vstup: rows. #}
+<div class="hs-tabulka mt-2">
+  <div class="hs-radek hs-hlavicka" aria-hidden="true"><span>Výsledek</span><span>Hodně, nebo málo?</span><span>Skutečná změna?</span><span>Upozornění</span></div>
+  {% for r in rows %}<div class="hs-radek" data-ukazatel="{{ r.metric.code }}">
+    <div class="hs-bunka"><strong>{{ r.metric.name }}</strong>{% if r.metric.unit and r.metric.unit != "-" %} <span class="text-xs text-muted">[{{ r.metric.unit }}]</span>{% endif %}</div>
+    {% include "catalog/_chain_cell.html" with cell=r.position key="postaveni" label="Hodně, nebo málo?" %}
+    {% include "catalog/_chain_cell.html" with cell=r.change key="zmena" label="Skutečná změna?" %}
+    {% include "catalog/_chain_cell.html" with cell=r.rules key="pravidla" label="Upozornění" %}
+  </div>{% endfor %}
+</div>

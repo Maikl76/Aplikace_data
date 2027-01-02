@@ -1,72 +1,31 @@
 {% extends "base.html" %}
 {% load ui %}
+{% block title %}{% if moduly.sporty %}Sporty a balíčky{% else %}Sporty{% endif %} – FTVS{% endblock %}
 {% block content %}
 {% include "catalog/_tabs.html" with tab="sporty" %}
-<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
-  <div>
-    <div class="eyebrow">Metodika testování</div>
-    {% if not moduly.sporty %}
-    <h1 class="text-2xl font-semibold">Sporty klientů</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl" data-bez-bateri>Sport u klienta určuje, které normy a interní reference platí.
-      Balíčky pro sport pracoviště nepoužívá (Nastavení → Pracoviště) – testuje se podle produktů nebo jednotlivých testů.</p>
-    {% else %}
-    <h1 class="text-2xl font-semibold">Sporty a balíčky testů</h1>
-    <p class="text-sm text-muted mt-1 max-w-2xl">Zaměření klienta je <strong>sport</strong>
-      (florbal, tenis), nebo <strong>jiné zaměření</strong> bez sportu – třeba kondice a zdraví
-      pro rekreanty. Balíček určuje, které testy se podle zaměření (a kategorie) předvyplní při
-      novém testovacím dni. Úpravy nemění nic z toho, co už je naměřené.</p>
-    <p class="text-sm mt-1 max-w-2xl" data-poradi>Pořadí: <strong>sport → balíček</strong> (vybírá hotové testy
-      z katalogu – ty zakládá metodik testu) → nároky sportu → postavení → MDC pro sport → pravidla a poznatky;
-      od nároků dál ukazuje vše <a class="link" href="{% url 'sport_chain' %}">Hodnocení sportu</a>. Kdo za který
-      sport odpovídá, je u sportu a v <a class="link" href="{% url 'responsibilities' %}">Kdo za co odpovídá</a>.</p>
-    {% endif %}
-  </div>
-  {% if may_add_sport %}
-  <form method="post" class="flex flex-wrap gap-2" id="pridat-sport">
-    {% csrf_token %}
-    <input name="name" required placeholder="Název, např. Lední hokej" class="input" style="width: min(16rem, 100%)" aria-label="Název sportu nebo zaměření">
-    <select name="druh" class="input w-auto" aria-label="Druh">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
-    <button type="submit" class="btn btn-primary">{% icon "plus" %}Přidat</button>
-  </form>
-  {% else %}<p class="text-xs text-muted" id="pridat-sport">Nový sport nebo zaměření zakládá správce nebo účet se všemi sporty a zaměřeními.</p>{% endif %}
+<div class="mb-4">
+  {% if moduly.sporty %}
+  <h1 class="text-2xl font-semibold">Sporty a balíčky</h1>
+  <p class="text-sm text-2 mt-1 max-w-3xl">Balíček je seznam testů, které se ve sportu měří. Klientovi se při novém testování zaškrtne sám. Co už je naměřené, se úpravou balíčku nezmění.</p>
+  {% else %}
+  <h1 class="text-2xl font-semibold">Sporty</h1>
+  <p class="text-sm text-2 mt-1 max-w-3xl" data-bez-bateri>Sport u klienta určuje, které normy pro něj platí. Balíčky testů pracoviště nepoužívá, zapínají se v Nastavení → Pracoviště.</p>
+  {% endif %}
 </div>
 
-
 {% for skupina in skupiny %}
-<section class="mb-8" id="{{ skupina.kod }}" aria-labelledby="{{ skupina.kod }}-nadpis">
-  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
-    <h2 class="text-lg font-semibold" id="{{ skupina.kod }}-nadpis">{{ skupina.nazev }}</h2>
-    <span class="text-sm text-muted">{{ skupina.popis }}</span>
-  </div>
-  <div class="grid lg:grid-cols-2 gap-4">
+<section class="card px-5 py-4 mb-4 max-w-3xl" id="{{ skupina.kod }}" aria-labelledby="{{ skupina.kod }}-nadpis">
+  <h2 class="card-title" id="{{ skupina.kod }}-nadpis">{{ skupina.nazev }}</h2>
   {% for sport in skupina.polozky %}
-    <section class="card p-4 min-w-0" id="zamereni-{{ sport.code }}" data-zamereni="{{ sport.code }}">
-      <div class="flex items-baseline justify-between gap-3 mb-1">
-        <h3 class="text-lg font-semibold">{{ sport.name }}{% if not sport.is_sport %} <span class="badge align-middle">jiné zaměření</span>{% endif %}</h3>
-        <span class="flex items-baseline gap-3">
-          {% if not vnejsi_vchod %}<a class="text-sm link" href="{% url 'subject_list' %}?sport={{ sport.pk }}">{{ sport.pocet_sportovcu }} {{ sport.pocet_sportovcu|tvar:"klient,klienti,klientů" }}</a>{% endif %}
-          {% if may_add_sport %}<a class="text-xs text-muted hover:underline" href="{% url 'sport_delete' sport.pk %}" title="Ukáže, co se smaže, a zeptá se">smazat</a>{% endif %}
-        </span>
-      </div>
-      <p class="text-xs text-muted mb-2">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika – odpovědnost přidělí správce v Nastavení → Kolegové.{% endif %}</p>
-      <form method="post" action="{% url 'sport_season' sport.pk %}" class="flex flex-wrap items-center gap-2 text-xs mb-3">
-        {% csrf_token %}
-        <label class="inline-flex items-center gap-1" title="Sport, nebo jiné zaměření bez sportu – mění popisky (u klienta „Sport“, nebo „Zaměření“); jiné zaměření nemá sezónu.">
-          <span class="text-muted">Druh</span>
-          <select name="druh" class="input text-xs py-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}" {% if sport.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-        </label>
-        {% if sport.is_sport %}
-        <label class="inline-flex items-center gap-1" title="Od tohoto měsíce se na kartě klienta, v portálu i ve zprávě srovnává „od začátku sezóny“.">
-          <span class="text-muted">Sezóna začíná</span>
-          <select name="mesic" class="input text-xs py-1 w-auto">
-            <option value="">v lednu (kalendářní rok)</option>
-            {% for n, name in months %}<option value="{{ n }}" {% if sport.season_start_month == n %}selected{% endif %}>v {{ name }}</option>{% endfor %}
-          </select>
-        </label>
-        {% else %}<span class="text-muted" data-bez-sezony title="Rekreanti a skupiny bez sportu sezónu nemají – na kartě, v portálu ani ve zprávě se srovnání od začátku sezóny neukazuje.">bez sezóny</span>{% endif %}
-        <button type="submit" class="btn btn-sm">Uložit</button>
-      </form>
-      {% if moduly.sporty %}
+  <details class="postup rozbal" id="zamereni-{{ sport.code }}" data-zamereni="{{ sport.code }}">
+    <summary class="postup-radek">
+      <span class="postup-sipka" aria-hidden="true">{% icon "chevron-right" %}</span>
+      <strong>{{ sport.name }}</strong>
+      {% if not vnejsi_vchod %}<span class="text-sm text-muted">{{ sport.pocet_sportovcu }} {{ sport.pocet_sportovcu|tvar:"klient,klienti,klientů" }}</span>{% endif %}
+      {% if moduly.sporty %}<span class="rozbal-popis">{% if not sport.balicky %}balíček se nepoužívá{% else %}{% for b in sport.baterie %}<span class="block">{% if b.category %}{{ b.category|capfirst }}: {% endif %}{% for item in b.items.all %}{{ item.protocol.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color: var(--warn)">zatím bez testů</span>{% endfor %}</span>{% empty %}<span style="color: var(--warn)">zatím bez balíčku</span>{% endfor %}{% endif %}</span>{% endif %}
+    </summary>
+    <div class="rozbal-obsah">
+      {% if sport.balicky %}
       <div class="space-y-3">
         {% for battery in sport.baterie %}{% include "catalog/_battery.html" %}{% endfor %}
         {% if not sport.ma_obecnou %}
@@ -78,21 +37,53 @@
         {% endif %}
       </div>
       <details class="mt-3">
-        <summary class="text-sm link cursor-pointer">+ balíček pro kategorii</summary>
+        <summary class="text-sm link cursor-pointer">Jiné testy pro některou kategorii</summary>
         <form method="post" action="{% url 'battery_add' sport.pk %}" class="mt-2 flex flex-wrap gap-2">
           {% csrf_token %}
-          <input name="category" required placeholder="Kategorie, např. {% if sport.is_sport %}dorost{% else %}senioři{% endif %}" class="input w-48">
-          <input name="name" placeholder="Název (nepovinné)" class="input w-48">
-          <button type="submit" class="btn btn-sm">Založit</button>
+          <input name="category" required placeholder="Kategorie, např. {% if sport.is_sport %}dorost{% else %}senioři{% endif %}" aria-label="Kategorie" class="input w-48">
+          <input name="name" placeholder="Název (nepovinné)" aria-label="Název balíčku" class="input w-48">
+          <button type="submit" class="btn btn-sm">Založit balíček</button>
         </form>
-        <p class="text-xs text-muted mt-1">Klient s touto kategorií dostane tento balíček; ostatní balíček celého {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}.</p>
+        <p class="text-xs text-muted mt-1">Klient s touto kategorií dostane tento balíček, ostatní balíček celého {% if sport.is_sport %}sportu{% else %}zaměření{% endif %}.</p>
       </details>
+      {% elif moduly.sporty %}
+      <p class="text-sm text-2" data-balicek-se-nepouziva>U tohoto sportu se balíček nepoužívá. Testy vybíráte podle produktu nebo po jednom. Zapne ho {% kam "workplace_org" "Nastavení → Pracoviště" %}.</p>
       {% endif %}
-    </section>
-  {% empty %}
-    <div class="card p-6 text-sm text-muted lg:col-span-2">{{ skupina.prazdne }}</div>
-  {% endfor %}
-  </div>
+      <details class="mt-3">
+        <summary class="text-sm link cursor-pointer">Sezóna, druh a smazání</summary>
+        <form method="post" action="{% url 'sport_season' sport.pk %}" class="flex flex-wrap items-end gap-3 mt-2 text-sm">
+          {% csrf_token %}
+          <label class="block"><span class="text-xs text-2">Druh</span>
+            <select name="druh" class="input mt-1 w-auto">{% for value, label in kinds %}<option value="{{ value }}" {% if sport.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+          {% if sport.is_sport %}
+          <label class="block"><span class="text-xs text-2">Sezóna začíná</span>
+            <select name="mesic" class="input mt-1 w-auto">
+              <option value="">v lednu (kalendářní rok)</option>
+              {% for n, name in months %}<option value="{{ n }}" {% if sport.season_start_month == n %}selected{% endif %}>v {{ name }}</option>{% endfor %}
+            </select></label>
+          {% endif %}
+          <button type="submit" class="btn btn-sm">Uložit</button>
+        </form>
+        <p class="text-xs text-muted mt-1">{% if sport.is_sport %}Od začátku sezóny se na kartě, v portálu i ve zprávě počítá srovnání.{% else %}<span data-bez-sezony>Jiné zaměření je bez sezóny, srovnání od jejího začátku se neukazuje.</span>{% endif %}</p>
+        {% if may_add_sport %}<p class="text-sm mt-2"><a class="link" href="{% url 'sport_delete' sport.pk %}">Smazat {{ sport.phrase }}</a> <span class="text-xs text-muted">Nejdřív uvidíte, co se smaže.</span></p>{% endif %}
+      </details>
+      <p class="text-xs text-muted mt-3">{% if sport.metodici %}Odpovídá metodik: {{ sport.metodici }}{% else %}Bez metodika, odpovědnost přidělí správce v Nastavení → Kolegové{% endif %}{% if not vnejsi_vchod %} · <a class="link" href="{% url 'subject_list' %}?sport={{ sport.pk }}">klienti sportu</a>{% endif %}</p>
+    </div>
+  </details>
+  {% empty %}<p class="text-sm text-muted mt-1">{{ skupina.prazdne }}</p>{% endfor %}
 </section>
 {% endfor %}
+
+{% if may_add_sport %}
+<section class="card px-5 py-4 max-w-3xl" id="pridat-sport">
+  <h2 class="card-title">Přidat sport nebo zaměření</h2>
+  <form method="post" class="flex flex-wrap gap-2 mt-2">
+    {% csrf_token %}
+    <input name="name" required placeholder="Název, např. Lední hokej" class="input" style="width: min(16rem, 100%)" aria-label="Název sportu nebo zaměření">
+    <select name="druh" class="input w-auto" aria-label="Druh">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+    <button type="submit" class="btn btn-primary">{% icon "plus" %}Přidat</button>
+  </form>
+  <p class="text-xs text-muted mt-1">Jiné zaměření je pro klienty bez sportu, třeba kondice a zdraví nebo senioři.</p>
+</section>
+{% else %}<p class="text-xs text-muted" id="pridat-sport">Nový sport nebo zaměření zakládá správce nebo účet se všemi sporty a zaměřeními.</p>{% endif %}
 {% endblock %}

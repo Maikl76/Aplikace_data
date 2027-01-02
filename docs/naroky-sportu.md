@@ -19,7 +19,11 @@ sportu* (`docs/hodnoceni-sportu.md`), i se *Zkouškou na hodnotě*.
 ## Nároky sportu
 
 *Metodika testování → Další nastavení → Nároky sportu.* Nahoře se vybírá sport nebo zaměření;
-bez výběru je přehled sportů účtu (kolik nároků platí, kolik návrhů čeká).
+bez výběru je přehled sportů účtu (kolik nároků platí, kolik návrhů čeká). Nároky nemusí mít každý
+sport: u kterých se používají, vybírá správce (`docs/moduly.md`).
+
+Každá schopnost je jeden řádek: jak moc na ní záleží, proč a čím se měří. Kliknutím se rozbalí
+k úpravě. Návrh, který čeká na schválení, je rozbalený sám; po schválení se rozbalí další.
 
 **Schopnost** je pohybová kvalita: maximální síla, výbušná síla nohou,
 odrazová pružnost, využití síly v rychlém pohybu, zrychlení a rychlost,

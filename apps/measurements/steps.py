@@ -40,11 +40,13 @@ def session_steps(session, runs, unstable, reports, followup=None, may_draft=Tru
 
     runs = [r for r in runs if r.protocol.code not in planning.DERIVED_PROTOCOLS]
     # den podle produktů: testy vybrané při zakládání (co se neměří, operátor odškrtl);
-    # jinak balíček dne nebo sportu klienta (jen se zapnutými balíčky pro sport)
+    # jinak balíček dne nebo sportu klienta (jen u sportu, u kterého se balíčky používají)
     kinds = list(session.products.all())
     battery = None
-    if not kinds and modules.enabled("sporty", session.organization):
+    if not kinds:
         battery = session.battery if session.battery_id else planning.battery_for(session.subject)
+        if battery and not modules.used("sporty", battery.sport, session.organization):
+            battery = None
     wanted = ([p for p in battery.protocols() if p.code not in planning.DERIVED_PROTOCOLS]
               if battery else [])
     have = {r.protocol_id for r in runs}

@@ -83,7 +83,7 @@ def test_prehled_a_navrh_podle_baterie(lab):
     _, admin = _user(lab["org"], Role.ADMIN, "spravce")
     page = admin.get(_url()).content.decode()
     assert "Sporty a zaměření" in page and "Tenis" in page and "Florbal" in page
-    assert "zpráva jen konstatuje výsledky" in page
+    assert "zatím nic, zpráva jen ukáže výsledky" in page
 
     page = admin.get(_url(tenis)).content.decode()
     assert "Nároky sportu – Tenis" in page and "zatím nemá žádné nároky" in page
@@ -101,6 +101,14 @@ def test_prehled_a_navrh_podle_baterie(lab):
     # návrhy do zpráv nejdou, dokud je metodik neschválí
     assert not SportDemand.objects.filter(sport=tenis, status="plati").exists()
     assert "Uložit a schválit" in admin.get(_url(tenis) + "&stav=vse").content.decode()
+    # rozbalený je první návrh, po schválení stránka přejde na další
+    rows = [r["demand"] for r in demands.rows(tenis)]
+    assert page.count('data-stav="navrh"') == 0 and admin.get(_url(tenis)).content.decode().count(
+        'data-stav="navrh" open') == 1
+    response = admin.post(_url(), {"pro": tenis.pk, "narok": rows[0].pk, "akce": "schvalit",
+                                   "importance": "2"})
+    assert response.url.endswith(f"#narok-{rows[1].pk}")
+    SportDemand.objects.filter(pk=rows[0].pk).update(status="navrh")
     # druhé spuštění už nemá co navrhnout
     assert "není co navrhnout" in admin.post(
         _url(), {"pro": tenis.pk, "akce": "navrhnout"}, follow=True).content.decode()

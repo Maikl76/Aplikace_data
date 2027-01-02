@@ -165,10 +165,11 @@ def fixed_rules(*, profile: bool = False) -> str:
 def has_profile(session) -> bool:
     """Má sport klienta platné nároky sportu (zpráva pak má profil a model smí vykládat)?"""
     from apps.catalog.models import SportDemand
+    from apps.core import modules
 
-    sport_id = session.subject.sport_id if session is not None else None
-    return bool(sport_id) and SportDemand.objects.filter(
-        sport_id=sport_id, status=SportDemand.Status.ACTIVE).exists()
+    sport = session.subject.sport if session is not None else None
+    return (sport is not None and modules.used("naroky", sport, session.organization)
+            and SportDemand.objects.filter(sport=sport, status=SportDemand.Status.ACTIVE).exists())
 
 
 def period_system_prompt(organization) -> str:

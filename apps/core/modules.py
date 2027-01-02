@@ -1,20 +1,21 @@
 """
 Co aplikace ukazuje (Nastavení → Pracoviště; docs/moduly.md).
 
-Části Metodiky testování, které jde vypnout, aby aplikace byla jednodušší. Vypnutá část
-zmizí z menu (Další nastavení metodiky), z postupů, z Kdo za co odpovídá, z rad
-asistentky a z nápovědy; zprávy ji nepoužijí:
+Části Metodiky testování, které jde používat u všech sportů, jen u vybraných, nebo vůbec. Část,
+kterou pracoviště nepoužívá, zmizí z menu (Další nastavení metodiky), z postupů, z Kdo za co
+odpovídá, z rad asistentky a z nápovědy; zprávy ji nepoužijí. U nevybraného sportu platí totéž
+(``used``), jen stránka části zůstane pro ostatní sporty.
 
-- **Hodnocení sportu** – stránka, co ve sportu chybí, aby zpráva hodnotila;
-- **MDC** (a SWC) – nejmenší skutečná změna; zprávy a karty u změny napíšou jen, o kolik
-  se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná. Zapnout jde
-  i jen pro vybrané sporty a produkty (``MdcOnly``), u ostatních platí totéž co po vypnutí;
-- **Nároky sportu** – které schopnosti ve sportu rozhodují; zpráva bez části
+- **Sporty a balíčky** – bez balíčku se testuje podle produktů nebo jednotlivých testů; sport
+  u klienta zůstává (podle něj platí normy a interní reference);
+- **Nároky sportu** – které schopnosti ve sportu rozhodují; bez nich je zpráva bez části
   „Co to znamená pro váš sport“;
-- **Sporty a balíčky** – testuje se podle produktů nebo jednotlivých testů; sport
-  u klienta zůstává (podle něj platí normy a interní reference).
+- **MDC** (a SWC) – nejmenší skutečná změna; bez ní zprávy a karty u změny napíšou jen, o kolik
+  se hodnota změnila (vyšší / nižší), bez posouzení, zda je změna skutečná. Vybrat jde
+  i produkty (``MdcOnly``): MDC patří k výsledku, ostatní části ke sportu;
+- **Hodnocení sportu** – stránka, co ve sportu chybí, aby zpráva hodnotila.
 
-Výchozí je vše zapnuté. Přepínač je u pracoviště; výpočty bez účtu (zpráva na pozadí,
+Výchozí je vše u všech. Nastavuje se u pracoviště; výpočty bez účtu (zpráva na pozadí,
 příkazy správy) se řídí pracovišti instalace – část je vypnutá, když ji vypnula všechna
 aktivní pracoviště (instalace má zpravidla jedno).
 """
@@ -29,30 +30,36 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Module:
     key: str
-    field: str
+    field: str             # Organization: používá se část?
+    only: str              # Organization: jen u vybraných, {"sporty": [kódy], "produkty": [kódy]}
     label: str
-    off_text: str          # co vypnutí udělá – věta pro nastavení
+    text: str              # k čemu je – věta pro nastavení
+    off_text: str          # co se stane bez ní
     paths: tuple = ()      # adresy stránek části (začátek cesty)
 
 
+# v pořadí, v jakém se při testování projeví
 MODULES = (
-    Module("hodnoceni", "show_sport_chain", "Hodnocení sportu",
-           "Z Dalšího nastavení zmizí Hodnocení sportu (co ve sportu chybí, aby zpráva "
-           "hodnotila).",
-           (r"^/nastaveni/hodnoceni/",)),
-    Module("mdc", "show_mdc", "MDC a SWC",
-           "U výsledků zmizí otázka „Je změna skutečná?“ a z Dalšího nastavení MDC. Zprávy "
-           "a karty u změny napíšou jen, o kolik se hodnota změnila (vyšší, nižší).",
-           (r"^/nastaveni/mdc/",)),
-    Module("naroky", "show_demands", "Nároky sportu",
-           "Z Dalšího nastavení zmizí Nároky sportu a ze zpráv část „Co to znamená pro váš "
-           "sport“.",
-           (r"^/nastaveni/naroky/",)),
-    Module("sporty", "show_sports", "Sporty a balíčky",
-           "Zmizí skládání testů pro sporty; testuje se podle produktů nebo jednotlivých testů. "
-           "Sport u klienta zůstane, platí podle něj normy.",
+    Module("sporty", "show_sports", "sports_only", "Sporty a balíčky",
+           "Balíček je seznam testů pro sport. Klientovi se při novém testování zaškrtne sám "
+           "a podle něj se hlídá, kdy má znovu přijít.",
+           "Bez balíčku vybíráte testy podle produktu nebo po jednom.",
            # seznam sportů (/sporty/) zůstává – sport u klienta je potřeba pro normy
            (r"^/sporty/\d+/baterie/", r"^/sporty/baterie/", r"^/sporty/polozka/")),
+    Module("naroky", "show_demands", "demands_only", "Nároky sportu",
+           "Určíte, na čem ve sportu záleží. Klient pak ve zprávě uvidí, v čem je silný, kde má "
+           "rezervu a co s ní.",
+           "Bez nároků ve zprávě není část „Co to znamená pro váš sport“.",
+           (r"^/nastaveni/naroky/",)),
+    Module("mdc", "show_mdc", "mdc_only", "MDC a SWC",
+           "Zpráva pozná, jestli se klient opravdu změnil, nebo je rozdíl jen nepřesnost měření.",
+           "Bez nich zpráva napíše jen, o kolik se hodnota změnila.",
+           (r"^/nastaveni/mdc/",)),
+    Module("hodnoceni", "show_sport_chain", "sport_chain_only", "Hodnocení sportu",
+           "Kontrola pro metodika: co zpráva pro sport umí a co je potřeba doplnit. Klient ji "
+           "nevidí.",
+           "Na zprávy nemá vliv.",
+           (r"^/nastaveni/hodnoceni/",)),
 )
 BY_KEY = {m.key: m for m in MODULES}
 _PATHS = [(re.compile(p), m) for m in MODULES for p in m.paths]
@@ -79,6 +86,16 @@ def enabled(key: str, organization=None) -> bool:
     return _installation().get(key, True)
 
 
+def used(key: str, sport, organization) -> bool:
+    """
+    Používá se část u tohoto sportu? Bez výběru u všech, i u klienta bez sportu.
+    (MDC má ve výběru i produkty – viz ``mdc_applies``.)
+    """
+    codes = chosen(getattr(organization, BY_KEY[key].only, None), "sporty")
+    return enabled(key, organization) and (
+        not codes or (sport is not None and sport.code in codes))
+
+
 def _installation() -> dict:
     now = time.monotonic()
     if _cache and now - _cache["at"] < TTL:
@@ -94,7 +111,7 @@ def _installation() -> dict:
 
 
 def chosen(only, key: str) -> list[str]:
-    """Kódy z ``Organization.mdc_only`` (``sporty``, ``produkty``); cizí tvar ze souboru = nic."""
+    """Kódy z výběru části (``sporty``, ``produkty``); cizí tvar ze souboru = nic."""
     found = only.get(key) if isinstance(only, dict) else None
     return [code for code in found if isinstance(code, str)] if isinstance(found, list) else []
 
@@ -137,6 +154,20 @@ def mdc_applies(metric, sport_id) -> bool:
     only = mdc_only()
     return enabled("mdc") and (only is None or sport_id in only.sports
                                or metric.pk in only.metrics)
+
+
+def forget_sport(sport) -> None:
+    """Smazaný sport zmizí z výběrů. Část, která byla jen u něj, se vypne: ostatním se nic nezmění."""
+    org = sport.organization
+    for module in MODULES:
+        only = getattr(org, module.only)
+        if sport.code in chosen(only, "sporty"):
+            only = {**only, "sporty": [c for c in chosen(only, "sporty") if c != sport.code]}
+            if not any(only.values()):
+                only = {}
+                setattr(org, module.field, False)
+            setattr(org, module.only, only)
+    org.save(update_fields=[name for m in MODULES for name in (m.field, m.only)])
 
 
 def forget() -> None:
