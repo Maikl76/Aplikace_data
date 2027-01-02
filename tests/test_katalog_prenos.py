@@ -23,9 +23,9 @@ def katalog(db):
                                        family=TestFamily.DYNAMOMETRY, default_trials=5)
     ProtocolMetric.objects.create(protocol=protocol, metric=metric, is_primary=True,
                                   sides=["L", "R"], speeds=[210])
-    Norm.objects.create(metric=metric, sport=tenis, sex="F", mean=1.1, sd=0.1,
-                        speed=210, source_citation="Autor 2020")
     article = Article.objects.create(title="Rotátory ramene", doi="10.1/abc", year=2020)
+    Norm.objects.create(metric=metric, sport=tenis, sex="F", mean=1.1, sd=0.1, article=article,
+                        speed=210, source_citation="Autor 2020")
     rule = Rule.objects.create(organization=org, code="ir_er", name="Poměr IR/ER",
                                condition={"metric": "ir_er_ratio", "op": "<", "value": 1.0},
                                finding_template="x", status="navrh")
@@ -56,6 +56,7 @@ def test_katalog_projde_tam_a_zpet(katalog):
     assert pm.protocol.default_trials == 5 and pm.sides == ["L", "R"] and pm.is_primary
     norm = Norm.objects.get()
     assert norm.sport.code == "tenis" and norm.mean == 1.1
+    assert norm.article.doi == "10.1/abc"       # článek přišel ve stejném souboru
     rule = Rule.objects.get()
     assert rule.organization == katalog and rule.is_active is False
     assert rule.rule_articles.get().article.doi == "10.1/abc"

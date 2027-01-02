@@ -55,7 +55,7 @@
       <div></div>
       <label class="block"><span class="text-sm font-medium">Strana</span>
         <select name="side" class="input mt-1"><option value="">bez ohledu na stranu</option>{% for value, label in sides %}<option value="{{ value }}" {% if data.side == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-        <span class="text-xs text-muted">Oboustranná hodnota sedí na „Oboustranně“; norma pro dominantní stranu se nepoužije na druhou.</span></label>
+        <span class="text-xs text-muted">Oboustranná hodnota sedí na „Oboustranně“; norma pro dominantní stranu platí pro tu, kterou má klient zapsanou v údajích.</span></label>
       <label class="block"><span class="text-sm font-medium">Režim</span>
         <select name="mode" class="input mt-1"><option value="">všechny režimy</option>{% for value, label in modes %}<option value="{{ value }}" {% if data.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <label class="block"><span class="text-sm font-medium">Rychlost (°/s)</span>

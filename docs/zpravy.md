@@ -124,7 +124,7 @@ kliknutím na nadpis části. Zpráva z testovacího dne může mít tyto část
 | **Co klient absolvoval a co dostává** (vždy; jen den s [produkty](produkty.md#zprávy-podle-produktů)) | za každý produkt dne název, co klient absolvoval a co dostává; modul s poznámkou, ke kterému produktu patří | – |
 | **To hlavní** (krátká zpráva) | text z otázky Co je hlavní? | – |
 | **Co s tím** (krátká zpráva) | vybraná doporučení a vlastní text, nález bez doporučení | – |
-| **Co jsme naměřili** (krátká zpráva) | klíčové výsledky jako karty s větami; v účtu klienta pod nimi všechny hodnoty | nejvýš karet |
+| **Co jsme naměřili** (krátká zpráva) | klíčové výsledky jako karty s větami (ukazatel měřený ve víc režimech a rychlostech má jednu kartu – kombinaci, o které zpráva mluví, jinak první) a výsledky, na kterých stojí silná stránka nebo rezerva; v účtu klienta pod nimi všechny hodnoty | nejvýš karet |
 | **Hodnoty v tabulce** (krátká zpráva pro trenéra) | klíčové ukazatele na jednom místě i se stranami | – |
 | **Co příště** (krátká zpráva) | kdy přijít na další testování a kde klient najde výsledky | – |
 | **Souhrn** (podrobná) | týž text jako To hlavní, jako první kapitola | – |

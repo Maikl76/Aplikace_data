@@ -32,6 +32,15 @@ def canonical_side(side: str) -> str:
     return Side.BILATERAL if side in ("", Side.BILATERAL) else side
 
 
+def real_side(side: str, dominant: str = "") -> str:
+    """Dominantní/nedominantní strana jako levá/pravá, když u klienta víme, která to je."""
+    side = canonical_side(side)
+    if side in (Side.DOMINANT, Side.NONDOMINANT) and dominant in (Side.LEFT, Side.RIGHT):
+        other = Side.LEFT if dominant == Side.RIGHT else Side.RIGHT
+        return dominant if side == Side.DOMINANT else other
+    return side
+
+
 class Mode(models.TextChoices):
     CONCENTRIC = "con", "Koncentricky"
     ECCENTRIC = "ecc", "Excentricky"

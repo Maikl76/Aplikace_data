@@ -95,6 +95,11 @@ def test_balicek_nese_nove_casti_a_projde_do_druhe_instance(instance):
     assert Team.objects.get().updated_at <= before or True   # týmy beze změny se nepřepisují
     assert third["týmy"]["beze_zmeny"] == 1
 
+    # test přidaný do balíčku pro sport náhled ohlásí, i když se balíček sám nezměnil
+    data["baterie"][0]["protokoly"].append({"kod": "imtp", "verze": 1})
+    assert transfer.import_catalog(data, default_org=org)["balíčky pro sport"]["zmenene"] == 1
+    assert transfer.import_catalog(data, default_org=org)["balíčky pro sport"]["beze_zmeny"] == 1
+
 
 def test_nahled_nasucho_nic_nezmeni(instance):
     org, _, _ = instance

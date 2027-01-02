@@ -45,7 +45,7 @@ import string
 from apps.analytics import queries
 from apps.analytics.services import NEED_SD, NormIndex, find_norm
 from apps.external.models import ExternalExam
-from apps.measurements.models import canonical_side
+from apps.measurements.models import real_side
 
 from .models import Finding, Severity
 
@@ -615,14 +615,15 @@ def _op(condition):
     return OPERATORS[symbol]
 
 
-def _matches_where(entry: dict, where: dict) -> bool:
+def _matches_where(entry: dict, where: dict, subject=None) -> bool:
+    dominant = getattr(subject, "dominant_side", "") or ""
     for key, expected in (where or {}).items():
         actual = entry.get(key)
         if key == "speed" and actual is not None and expected is not None:
             if float(actual) != float(expected):
                 return False
         elif key == "side":
-            if canonical_side(actual or "") != canonical_side(expected or ""):
+            if real_side(actual or "", dominant) != real_side(expected or "", dominant):
                 return False
         elif actual != expected:
             return False
@@ -638,7 +639,7 @@ def _eval_metric(condition, context) -> list[dict]:
     for entry in context["values"].values():
         if entry["metric"].code != condition["metric"]:
             continue
-        if not _matches_where(entry, where):
+        if not _matches_where(entry, where, context["subject"]):
             continue
         if compare(entry["value"], threshold):
             values = _values_for(entry, threshold=threshold)
@@ -703,7 +704,7 @@ def _eval_change(condition, context) -> list[dict]:
     for key, entry in context["values"].items():
         if entry["metric"].code != condition["change"]:
             continue
-        if not _matches_where(entry, where):
+        if not _matches_where(entry, where, context["subject"]):
             continue
         before = reference.get(key)
         if before is None:
@@ -787,7 +788,7 @@ def _eval_z(condition, context) -> list[dict]:
         metric = entry["metric"]
         if metric.code != condition["z"]:
             continue
-        if not _matches_where(entry, where):
+        if not _matches_where(entry, where, context["subject"]):
             continue
         norm = find_norm(metric, context["subject"], side=entry["side"],
                          mode=entry["mode"], speed=entry["speed"],

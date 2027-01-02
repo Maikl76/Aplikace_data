@@ -46,7 +46,7 @@ je hodnota na obou stranách a karta na to upozorní.
 |---|---|---|
 | **Změny** | poslední hodnota proti minulému měření téhož ukazatele, posouzená proti MDC: ↑ zlepšení, ↓ zhoršení, ↕ posun (ukazatel bez směru); šedá = v pásmu chyby měření, čárkovaně = chybí MDC | karta, trenér, zpráva |
 | **Proti výchozímu** | totéž proti výchozímu měření (je-li nastavené) | karta, trenér, zpráva |
-| **Strany** | rozdíl levé a pravé strany v % silnější strany; nad 10 % (stejný práh jako tabulka stranových rozdílů) je označená slabší strana („slabší o 14 %“), u ukazatelů, kde je nižší lepší (výchylka ve stoji), horší strana | karta, trenér, zpráva |
+| **Strany** | rozdíl levé a pravé strany v % silnější strany; nad 10 % (stejný práh jako tabulka stranových rozdílů; výjimku pro hrající paži má jen tabulka a zpráva) je označená slabší strana („slabší o 14 %“), u ukazatelů, kde je nižší lepší (výchylka ve stoji), horší strana | karta, trenér, zpráva |
 | **Složení těla** | segmenty z posledního měření složení (u trupu po polovinách „L / P“) | karta, trenér, zpráva |
 | **Co se měřilo** | kde a kdy naposledy; datum u místa, kde je starší než poslední měření | karta, trenér |
 | **Omezení zátěže** | kde platí omezení od lékaře (část těla a strana z vyšetření) | **jen laboratoř** |

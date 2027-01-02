@@ -19,7 +19,10 @@ Za jakých podmínek norma platí (prázdné = bez omezení):
 - sport nebo zaměření, pohlaví, věk od–do (věk v den měření), úroveň,
 - hmotnost od–do v kg (hmotnost v den měření – tělesná hmotnost zvážená ten
   den; bez vážení ten den se norma s hmotností nepoužije),
-- strana, režim a rychlost (izokinetika),
+- strana, režim a rychlost (izokinetika); **dominantní** a **nedominantní** strana se
+  převede na levou a pravou podle údajů klienta (bez nich se taková norma nepoužije).
+  Kdo má normu pro dominantní stranu, tomu se její převaha nad 10 % nehlásí – čeká se;
+  slabší dominantní strana se hlásí dál,
 - test (přístroj) – norma změřená jiným přístrojem nebo výpočtem nemusí být
   srovnatelná (výška výskoku z doby letu a z impulzu síly se systematicky
   liší).

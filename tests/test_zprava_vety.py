@@ -90,7 +90,7 @@ def test_vsechna_zvolena_srovnani_vedle_sebe(lab):  # noqa: F811
     assert [c["kind"] for c in row["comparisons"]] == ["laborator", "norma"]
     assert row["norm"].mean == 35.0
     assert sentences.comparisons(row)[0] == ("Podle hodnot naší laboratoře pod běžným rozmezím "
-                                             "pro ženy 18–30 let, Tenis (33,7–36,3 cm).")
+                                             "pro ženy 18–30 let, tenis (33,7–36,3 cm).")
 
 
 def test_norma_podle_druhu_a_nejkonkretnejsi(lab):  # noqa: F811

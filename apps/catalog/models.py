@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import models
 
 from apps.core.models import Organization, OrgScopedModel, TimeStampedModel
-from apps.measurements.models import Mode, Side
+from apps.measurements.models import Mode, Side, real_side
 from apps.subjects.models import Subject
 
 
@@ -489,13 +489,18 @@ class GroupScope:
         return ""
 
     @property
+    def is_youth(self) -> bool:
+        """Skupina do 17 let: mluví se o dívkách a chlapcích, ne o ženách a mužích."""
+        return bool(self.age_max and self.age_max < 18)
+
+    @property
     def scope_label(self) -> str:
         """„florbal · ženy · 15–19 let · levá strana · test CMJ“ – nebo „obecná – všichni“."""
         parts = []
         if self.sport_id:
             parts.append(self.sport.name)
         if self.sex:
-            parts.append("ženy" if self.sex == "F" else "muži")
+            parts.append({"F": ("ženy", "dívky"), "M": ("muži", "chlapci")}[self.sex][self.is_youth])
         if self.age_label:
             parts.append(self.age_label)
         if self.level:
@@ -530,7 +535,9 @@ class GroupScope:
                 return False
             if self.age_max and age > self.age_max:
                 return False
-        if self.side and self.side != (side or Side.BILATERAL):
+        # norma pro dominantní paži platí pro pravou u praváka a pro levou u leváka
+        dominant = getattr(subject, "dominant_side", "") or ""
+        if self.side and real_side(self.side, dominant) != real_side(side or "", dominant):
             return False
         if self.mode and self.mode != (mode or ""):
             return False
@@ -722,16 +729,7 @@ class Norm(GroupScope, ReviewedMixin, CatalogModel):
                    models.Index(fields=["metric", "status"])]
 
     def __str__(self):
-        parts = [self.metric.code]
-        if self.sport_id:
-            parts.append(str(self.sport))
-        if self.sex:
-            parts.append(self.get_sex_display())
-        if self.level:
-            parts.append(self.get_level_display().lower())
-        if self.side:
-            parts.append(self.get_side_display().lower())
-        return " / ".join(parts)
+        return f"{self.metric.name} – {self.scope_label}"
 
     # --- hodnoty ----------------------------------------------------------------------
 
@@ -943,7 +941,7 @@ class ChangeThreshold(GroupScope, ReviewedMixin, CatalogModel):
         indexes = [models.Index(fields=["metric", "kind", "status"])]
 
     def __str__(self):
-        return f"{self.get_kind_display()} {self.metric.code} – {self.scope_label}"
+        return f"{self.get_kind_display()} {self.metric.name} – {self.scope_label}"
 
     # --- zdroj ------------------------------------------------------------------------
 

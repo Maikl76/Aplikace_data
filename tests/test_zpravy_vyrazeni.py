@@ -166,9 +166,10 @@ def test_pocet_karet_se_vyrazenym_neuvolni(iso):
     iso.report.save()
     karty = [k for d, k in iso.krizky() if d == "ukazatel"]
     pred = [n for n in prvky(iso.zprava()) if "zz-karta" in n.css]
-    assert len(pred) == 2 and "ir_torque|/ecc/60/" in karty
+    assert len(pred) == 2 and "ir_torque|/ecc/60/" not in karty     # druhý režim je v tabulce
     iso.vyrad("ukazatel", "ir_torque|/con/60/")
-    assert len([n for n in prvky(iso.zprava()) if "zz-karta" in n.css]) == 1
+    zbyly = [n for n in prvky(iso.zprava()) if "zz-karta" in n.css]
+    assert len(zbyly) == 1 and "ir_torque" not in str(zbyly[0].attrs)
 
 
 def test_vyrazenou_cast_nenahradi_jina(s):
@@ -200,12 +201,12 @@ def test_souhrn_za_obdobi_nic_nedoplni(org):  # noqa: F811
 
 def test_jedna_strana_nebo_rezim_a_ostatni_zustanou(iso):
     lekar = Stranka(iso.client, iso.report, "lekar")
-    assert "Rotace ramene, excentricky · 60°/s" in _cte(iso, tisk=True)
-    iso.vyrad("ukazatel", "ir_torque|/ecc/60/")                       # jedna karta = obě strany
-    text = _cte(iso, tisk=True)
-    assert "excentricky" not in text and "koncentricky · 60°/s" in text
+    assert "excentricky" in _cte(lekar)
+    for strana in "LR":
+        lekar.vyrad("ukazatel", f"ir_torque|{strana}/ecc/60/")
+    assert "koncentricky · 60°/s" in _cte(iso, tisk=True)
     assert "excentricky" not in _cte(lekar)
-    assert "Vyřazeno: Rotace ramene (excentricky · 60°/s)" in iso.zprava()
+    assert "Vyřazeno: Rotace ramene (levá · excentricky · 60°/s)" in lekar.zprava()
     lekar.vyrad("ukazatel", "ir_torque|L/con/60/")                  # řádek = jedna strana
     text = _cte(lekar)
     assert "levá · koncentricky" not in text and "pravá · koncentricky" in text

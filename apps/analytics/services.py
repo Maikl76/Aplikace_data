@@ -232,19 +232,40 @@ def asymmetries_for_run(protocol_run, *, threshold_pct: float = 10.0) -> list[di
             continue
         by_key.setdefault(m.qualifier_key, {}).setdefault(m.side, []).append(m.value)
 
-    results = []
+    results, norms = [], None
     for key, sides in by_key.items():
         if Side.LEFT not in sides or Side.RIGHT not in sides:
             continue
         metric = next(m.metric for m in measurements if m.qualifier_key == key)
         left, right = metric.day_value(sides[Side.LEFT]), metric.day_value(sides[Side.RIGHT])
         index = asymmetry_index(left, right)
+        exceeds = abs(index) > threshold_pct
+        if exceeds:
+            norms = norms or NormIndex()
+            exceeds = not _sides_differ_normally(protocol_run, metric, key, index, norms)
         results.append({
             "metric": metric,
             "qualifiers": {"mode": key[1], "speed": key[2], "segment": key[3]},
             "left": left,
             "right": right,
             "index_pct": index,
-            "exceeds_threshold": abs(index) > threshold_pct,
+            "exceeds_threshold": exceeds,
         })
     return sorted(results, key=lambda r: abs(r["index_pct"]), reverse=True)
+
+
+def _sides_differ_normally(protocol_run, metric, key, index, norms) -> bool:
+    """
+    Obecná hranice rozdílu stran neplatí, když je po ruce něco přesnějšího: u poměru cílové
+    pásmo a u klienta s normou zvlášť pro dominantní stranu ta norma (v tenisu je hrající paže
+    silnější běžně). Slabší dominantní strana běžná není a hlásí se dál.
+    """
+    if metric.direction == Direction.OPTIMAL:
+        return True
+    session = protocol_run.session
+    dominant = session.subject.dominant_side
+    if (Side.LEFT if index > 0 else Side.RIGHT) != dominant:
+        return False
+    norm = find_norm(metric, session.subject, side=dominant, mode=key[1], speed=key[2],
+                     protocol=protocol_run.protocol, day=session.date, norms=norms)
+    return norm is not None and norm.side == Side.DOMINANT

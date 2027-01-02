@@ -25,6 +25,7 @@ from __future__ import annotations
 from django.db.models import Q
 
 from apps.catalog.models import Direction, SportDemand
+from apps.core.cestina import maly_zacatek
 
 from .removed import NOTHING
 
@@ -161,8 +162,9 @@ def judge(row, indicator=None) -> dict:
 
 
 def _indicator(row, demand_indicator) -> dict:
-    metric = row["metric"]
+    metric, q = row["metric"], row["qualifiers"]
     out = {
+        "key": [metric.code, q["mode"], q["speed"], q["segment"], q["side"]],
         "name": metric.name + (f" ({row['label']})" if row.get("label") else ""),
         "metric": metric.code,
         "value_txt": row["value_txt"], "unit": _unit(metric).strip(),
@@ -177,7 +179,9 @@ def _indicator(row, demand_indicator) -> dict:
 def _ability_standing(indicators: list[dict]) -> str:
     if not indicators:
         return NOT_MEASURED
-    below = sum(i["standing"] in (BELOW, OFF) for i in indicators)
+    if any(i["standing"] == OFF for i in indicators):
+        return RESERVE              # poměr mimo pásmo nevyváží ani silné svaly kolem
+    below = sum(i["standing"] == BELOW for i in indicators)
     above = sum(i["standing"] == ABOVE for i in indicators)
     if not below and not above and all(i["standing"] == UNKNOWN for i in indicators):
         return NO_BASIS
@@ -186,6 +190,17 @@ def _ability_standing(indicators: list[dict]) -> str:
     if above > below:
         return STRONG
     return AT_LEVEL
+
+
+# ukazatele, které o silné stránce nebo rezervě rozhodly
+DECISIVE = {STRONG: (ABOVE,), RESERVE: (BELOW, OFF)}
+
+
+def _ability_name(demand) -> str:
+    """„Výkon v testu blízkém sportu“ čtenáři nic neřekne – místo něj, co se měří."""
+    if demand.ability.code != "specificky-vykon":
+        return demand.ability.name
+    return ", ".join(i.metric.name for i in demand.indicators.all()) or demand.ability.name
 
 
 def _insights(sport, abilities, subject, day) -> dict:
@@ -258,7 +273,9 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
         lost.setdefault(row["metric"].pk, []).append(row)
     insights = _insights(subject.sport, [d.ability for d in demands], subject, session.date)
 
-    abilities, whole = [], []            # whole = postavení schopností i s vyřazenými výsledky
+    # whole = postavení schopností i s vyřazenými výsledky, telling = na čem stojí jejich verdikt,
+    # bands = co o které hodnotě řeklo cílové pásmo
+    abilities, whole, telling, bands = [], [], [], []
     for demand in demands:
         indicators, metric_ids, missing, gone = [], set(), [], []
         for item in demand.indicators.all():
@@ -269,22 +286,32 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
             indicators.extend(_indicator(row, item) for row in measured)
             gone.extend(_indicator(row, item) for row in away)
         whole.append(_ability_standing([*indicators, *gone]))
+        telling += [i["key"] for i in [*indicators, *gone]
+                    if i["standing"] in DECISIVE.get(whole[-1], ())]
+        bands += [[*i["key"], i["words"]] for i in indicators if i["kind"] == TARGET]
         if gone and not indicators:                # měřilo se, jen to někdo ze zprávy vyřadil
             continue
-        # posouzené ukazatele první (nejdál od úrovně), neposouzené nakonec
-        indicators.sort(key=lambda i: (i["standing"] == UNKNOWN, -i["distance"]))
+        standing = _ability_standing(indicators)
+        # první ty, které o postavení rozhodly (nejdál od úrovně), neposouzené nakonec
+        indicators.sort(key=lambda i: (i["standing"] == UNKNOWN,
+                                       i["standing"] not in DECISIVE.get(standing, ()),
+                                       -i["distance"]))
+        # rozdíly stran jdou od největšího – z režimů a rychlostí ukazatele stačí ten první
+        widest: dict[int, dict] = {}
+        for a in asymmetries:
+            if a["exceeds_threshold"] and a["metric"].pk in metric_ids:
+                widest.setdefault(a["metric"].pk, a)
         sides = [f"{a['metric'].name}{' (' + a['label'] + ')' if a.get('label') else ''}: "
                  f"stranový rozdíl {a['index_txt']} % (vyšší hodnota {a['stronger']})"
-                 for a in asymmetries
-                 if a["exceeds_threshold"] and a["metric"].pk in metric_ids]
+                 for a in widest.values()]
         found = insights.get(demand.ability_id, {"trenink": [], "naroky": []})
         why = demand.why.strip() or next((i["text"] for i in found["naroky"]), "")
         abilities.append({
-            "ability": demand.ability.name,
+            "ability": _ability_name(demand),
             "ability_text": demand.ability.client_text,
             "importance": demand.importance,
             "importance_label": demand.get_importance_display(),
-            "standing": _ability_standing(indicators),
+            "standing": standing,
             "indicators": indicators[:MAX_INDICATORS],
             "not_measured": missing,
             "sides": sides,
@@ -308,6 +335,8 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
         "abilities": abilities,
         "priorities": [r["ability"] for r in reserves[:MAX_PRIORITIES]],
         "sources": sources,
+        "telling": telling,
+        "bands": bands,
     }
     profile["parts"] = conclusion(profile)
     assessed = [r for r in abilities if r["standing"] in (STRONG, AT_LEVEL, RESERVE)]
@@ -327,18 +356,38 @@ def build(session, rows=None, asymmetries=None, *, hidden=NOTHING, removed=()) -
     return profile
 
 
+def add_telling(blocks, profile) -> None:
+    """
+    O čem zpráva mluví jako o silné stránce nebo rezervě, to v ní musí být i vidět: výsledky,
+    které o tom rozhodly, patří mezi klíčové, i když je test jako klíčové nemá.
+    """
+    told = {tuple(key[:4]) for key in (profile or {}).get("telling") or []}
+    for block in blocks:
+        known = {r["metric"].pk for r in block["short"]}
+        block["telling"] = told
+        block["short"] = block["short"] + [r for r in block["rows"] if r["metric"].pk not in known
+                                           and combination(r) in told]
+
+
+def combination(row) -> tuple:
+    """Ukazatel s režimem, rychlostí a segmentem – bez strany."""
+    q = row["qualifiers"]
+    return row["metric"].code, q["mode"], q["speed"], q["segment"]
+
+
 # --- závěr ve čtyřech částech ---------------------------------------------------------
 
-def _indicator_phrase(indicator: dict) -> str:
+def _indicator_phrase(indicator: dict, ability: str) -> str:
     unit = f" {indicator['unit']}" if indicator["unit"] else ""
-    return f"{indicator['name']} {indicator['value_txt']}{unit} – {indicator['words']}"
+    name = "" if indicator["name"] == ability else f"{indicator['name']} "
+    return f"{name}{indicator['value_txt']}{unit} – {indicator['words']}"
 
 
 def _ability_sentence(row: dict, standings: tuple) -> str:
     shown = [i for i in row["indicators"] if i["standing"] in standings] or [
         i for i in row["indicators"] if i["standing"] != UNKNOWN]
     text = f"{row['ability']} ({row['importance_label']}): " + "; ".join(
-        _indicator_phrase(i) for i in shown[:3]) + "."
+        _indicator_phrase(i, row["ability"]) for i in shown[:3]) + "."
     return text + (f" {row['why']}" if row["why"] else "")
 
 
@@ -357,14 +406,16 @@ def conclusion(profile: dict) -> dict[str, list[str]]:
     priorities = []
     for name in profile["priorities"]:
         row = by_name[name]
-        directions = "; ".join(t["text"].rstrip(". ") for t in row["training"] if t["text"])
+        directions = "; ".join(t["text"].rstrip(". ") if n == 0
+                               else maly_zacatek(t["text"].rstrip(". "))
+                               for n, t in enumerate(t for t in row["training"] if t["text"]))
         priorities.append(f"{name}: {directions}." if directions else f"{name}.")
     later = []
     for name in profile["priorities"]:
         metrics = ", ".join(dict.fromkeys(i["name"] for i in by_name[name]["indicators"]
                                           if i["standing"] in (BELOW, OFF)))
-        later.append(f"{name}: zopakovat měření – {metrics} – a ověřit, zda se rezerva "
-                     "zmenšuje.")
+        what = "" if metrics == name else f" – {metrics} –"
+        later.append(f"{name}: zopakovat měření{what} a ověřit, zda se rezerva zmenšuje.")
     # co sport vyžaduje a tentokrát se neměřilo (nejdůležitější první, ať seznam nezahltí)
     unmeasured = [row for row in abilities if row["standing"] == NOT_MEASURED
                   and row["importance"] >= SportDemand.Importance.IMPORTANT]

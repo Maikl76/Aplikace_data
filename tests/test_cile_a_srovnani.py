@@ -144,7 +144,7 @@ def test_cil_postup_karta_a_kroky(org):
     assert not steps["Cíle"]["done"] and steps["Cíle"]["optional"] and steps["Cíle"]["button"] == "Nastavit cíl"
     assert [m.code for m in page.context["goal_metrics"]][0] == "cmj_vyska"
 
-    text = client.post(url, {"metrika": metric.pk, "cil": "40", "do": "2026-12-31",
+    text = client.post(url, {"metrika": metric.pk, "cil": "40", "do": "2099-12-31",
                              "poznamka": "s trenérem"}, follow=True).content.decode()
     goal = Goal.objects.get()
     assert goal.start_value == 38.0 and goal.start_date == date(2026, 1, 15) and goal.set_by == lab
@@ -196,7 +196,7 @@ def test_portal_cile_popisy_a_slovnicek(org):
     protocol.athlete_text = "Stojíte na desce, podřepnete a vyskočíte co nejvýš, třikrát."
     protocol.save()
     _history(org, subject, protocol, metric)
-    goals.create(subject, metric, 40.0, due_date=date(2026, 12, 31))
+    goals.create(subject, metric, 40.0, due_date=date(2099, 12, 31))
 
     identity = SubjectIdentity.objects.create(subject=subject)
     identity.set_names("Jana", "Nová")

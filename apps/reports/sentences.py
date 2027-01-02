@@ -21,6 +21,7 @@ from __future__ import annotations
 from apps.analytics.charts import cz
 from apps.catalog.models import Direction
 from apps.catalog.thresholds import swc_value
+from apps.core.cestina import maly_zacatek
 
 LOW, HIGH = 25, 75
 MIDDLE_SD = 0.6745                    # 25. a 75. percentil normálního rozdělení = ± 0,6745 SD
@@ -34,19 +35,19 @@ def unit_of(metric) -> str:
 # --- 2. je to hodně, nebo málo -------------------------------------------------------------------
 
 def group_phrase(norm) -> str:
-    """Pro koho norma platí, za slovo „pro“: „ženy 18–30 let, tenis“, „skupinu 15–19 let“."""
-    who = {"F": "ženy", "M": "muže"}.get(norm.sex, "")
+    """
+    Pro koho norma platí, za slovo „pro“: „ženy 18–30 let, tenis“, „skupinu 15–19 let“.
+    Režim a rychlost věta neopakuje – stojí u hodnoty, ke které patří.
+    """
+    who = ({"F": "dívky", "M": "chlapce"} if norm.is_youth
+           else {"F": "ženy", "M": "muže"}).get(norm.sex, "")
     rest = []
     if norm.sport_id:
-        rest.append(norm.sport.name)
+        rest.append(maly_zacatek(norm.sport.name))
     if norm.level:
         rest.append(norm.get_level_display().lower())
     if norm.side:
         rest.append(norm.get_side_display().lower() + " strana")
-    if norm.mode:
-        rest.append(norm.get_mode_display().lower())
-    if norm.speed is not None:
-        rest.append(f"{norm.speed:g} °/s".replace(".", ","))
     if norm.has_mass:
         rest.append(norm.mass_label)
     if not who and not norm.age_label and not rest:

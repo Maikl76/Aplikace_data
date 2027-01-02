@@ -823,12 +823,16 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
             values["retest_weeks"] = item["retest_weeks"]
         battery = imp.upsert("balíčky pro sport", TestBattery,
                              {"sport": sport, "category": item["category"]}, values)
+        tests = BatteryItem.objects.filter(battery=battery).values_list("protocol_id", "order")
+        before = set(tests)
         for order, ref in enumerate(item["protokoly"], start=1):
             protocol = Protocol.objects.filter(code=ref["kod"], version=ref["verze"]).first()
             if protocol is None:
                 raise ImportError_(f"Protokol „{ref['kod']}“ z balíčku v souboru chybí.")
             BatteryItem.objects.update_or_create(battery=battery, protocol=protocol,
                                                  defaults={"order": order})
+        if set(tests.all()) != before:
+            imp.changed_relations("balíčky pro sport")       # náhled řekne i přidaný test
 
     from apps.booking.models import Offer
 
@@ -897,8 +901,6 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
                        {"questionnaire": questionnaire, "code": q["code"]},
                        _data_fields(q, "code"))
 
-    _import_norms(data, imp)
-
     for item in data.get("clanky", []):
         key = _article_key(Article(**{k: item.get(k) for k in ("doi", "pmid", "title",
                                                                   "year")}))
@@ -919,6 +921,7 @@ def import_catalog(data: dict, *, default_org: Organization | None = None,
         if changed:
             imp.changed_relations("články")
 
+    _import_norms(data, imp)             # po článcích, aby norma ze stejného souboru svůj našla
     _import_thresholds(data, imp)
     _import_reference_rules(data, imp)
     _import_demands(data, imp)

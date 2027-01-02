@@ -12,10 +12,12 @@ from datetime import timedelta
 
 from apps.analytics.charts import cz
 from apps.catalog.models import Direction
+from apps.core.cestina import maly_zacatek
 
 from . import results as results_module
 from . import svg
 from .removed import NOTHING, variant
+from .sport_profile import combination
 
 
 def _unit(metric) -> str:
@@ -259,9 +261,14 @@ SIDES = {"L": "levá", "R": "pravá"}
 MIN_SPARK = 3                       # vývoj čárou až od tří měření
 
 
-def _group(row) -> tuple:
-    q = row["qualifiers"]
-    return row["metric"].pk, q["mode"], q["speed"], q["segment"]
+def _one_combination(rows, telling) -> list[dict]:
+    """
+    Ukazatel měřený ve víc režimech a rychlostech má jednu kartu: kombinaci, o které zpráva
+    mluví, jinak první. Ostatní jsou v tabulce všech hodnot. Vybírá se i z vyřazených, aby
+    se místo vyřazené karty neukázala jiná.
+    """
+    lead = next((r for r in rows if combination(r) in telling), rows[0])
+    return [r for r in rows if combination(r) == combination(lead)]
 
 
 def _change(row, *, side: str = "") -> dict:
@@ -281,11 +288,25 @@ def _development(context, row) -> list[float]:
     return [value for _, value in points] if len(points) >= MIN_SPARK else []
 
 
-def _card(context, rows, texts: dict) -> dict:
+def _compared(rows, bands: dict) -> list[str]:
+    """Srovnání pro každou stranu, která ho má; stejné věty obou stran jen jednou."""
+    from . import sentences
+
+    told = {}
+    for r in rows:
+        side = r["qualifiers"]["side"]
+        words = bands.get((*combination(r), side))
+        told[SIDES.get(side, "")] = sentences.comparisons(r) or (
+            [f"{words[:1].upper()}{words[1:]}."] if words else [])
+    if len(rows) < 2 or len({tuple(texts) for texts in told.values()}) == 1:
+        return next(iter(told.values()))
+    return [f"{side.capitalize()}: {maly_zacatek(text)}"
+            for side, texts in told.items() for text in texts]
+
+
+def _card(context, rows, texts: dict, bands: dict) -> dict:
     """Jedna karta: ukazatel (a režim, rychlost…), jeho hodnota a strany, pokud se měřily zvlášť."""
     from apps.analytics.overview import sparkline
-
-    from . import sentences
 
     main = next((r for r in rows if r["qualifiers"]["side"] in ("", "B")), None)
     sided = [r for r in rows if r["qualifiers"]["side"] in SIDES]
@@ -310,7 +331,7 @@ def _card(context, rows, texts: dict) -> dict:
         "code": metric.code, "label": label, "variant": variant(lead["qualifiers"], side=False),
         "text": str(texts.get(metric.code, "")),
         "text_adjusted": getattr(texts.get(metric.code), "adjusted", False),
-        "comparisons": sentences.comparisons(lead),
+        "comparisons": _compared([lead] if len(values) == 1 else sided, bands),
         "own": lead.get("own") is not None, "changes": changes,
         "spark": sparkline(course), "spark_print": svg.spark_svg(course)}
 
@@ -320,6 +341,9 @@ def key_results(report, context, volby) -> dict | None:
     texts = {getattr(t, "key", ""): _Reworded(t[1], getattr(t, "adjusted", False))
              for t in context.get("metric_texts") or []}
     limit, chapters, count, told = volby.get("nejvys", 12), [], 0, set()
+    # kde o postavení rozhodlo cílové pásmo sportu, řekne karta ono
+    bands = {tuple(key): words
+             for *key, words in (context.get("sport_profile") or {}).get("bands") or []}
     if context.get("period"):
         cards = _period_cards(context, texts, limit)
         return {"title": "Výsledky za období", "chapters": [{"kapitola": "", "items": cards}],
@@ -327,16 +351,17 @@ def key_results(report, context, volby) -> dict | None:
     for block in context.get("results_all") or context.get("results") or []:
         groups: dict[tuple, list] = {}
         for row in block["short"]:
-            groups.setdefault(_group(row), []).append(row)
+            groups.setdefault((row["metric"].pk, row["qualifiers"]["segment"]), []).append(row)
         for rows in groups.values():
             if count >= limit:
                 break
             count += 1                        # počítá se i vyřazený, jiný místo něj nepřibude
-            rows = [r for r in rows if not r.get("removed")]
+            rows = [r for r in _one_combination(rows, block.get("telling") or ())
+                    if not r.get("removed")]
             if not rows:
                 continue
             code = rows[0]["metric"].code
-            card = _card(context, rows, {} if code in told else texts)
+            card = _card(context, rows, {} if code in told else texts, bands)
             card["run"] = block["run"].pk     # opravit číslo jde kliknutím ve zprávě
             card["anchor"] = f"{block['protocol'].code}|{code}|{card['label']}"
             told.add(code)                    # co ukazatel znamená, stačí říct jednou

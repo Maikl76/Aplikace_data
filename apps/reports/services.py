@@ -720,6 +720,8 @@ def report_context(report) -> dict:
         context["sport_profile"] = sport_profile.for_report(report, sport_profile.build(
             session, [r for block in context["results"] for r in block["rows"]], asymmetries,
             removed=results.removed_rows(context["results_all"])))
+    sport_profile.add_telling(context["results_all"], context["sport_profile"])
+    context["metric_texts"] = _metric_texts(report, context["results"])
     add_advice(report, context)
     # bloky ve skladbě zprávy (zapnuté, s čísly kapitol) – až nad hotovými daty
     context["blocks"] = blocks.instances(report, context)
@@ -787,7 +789,10 @@ def _metric_texts(report, blocks) -> list[tuple[str, str]]:
     Co klíčové ukazatele znamenají – pro klienta, nebo pro trenéra; lékaři nic.
     S vlastním zněním této zprávy (úpravy), jinak z Popisů pro klienta.
     """
-    metrics = [row["metric"] for block in blocks for row in block["rows"] if row["is_primary"]]
+    from .sport_profile import combination
+
+    metrics = [row["metric"] for block in blocks for row in block["rows"]
+               if row["is_primary"] or combination(row) in block.get("telling", ())]
     return adjust.metric_texts(metrics, report.audience, report.edits)
 
 

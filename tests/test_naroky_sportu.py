@@ -237,7 +237,7 @@ def test_smer_treninku_jen_ze_schvalenych_poznatku(lab):  # noqa: F811
     # poznatek pro sport první, obecný za ním; nic neschváleného ani z jiného sportu
     assert profile["parts"]["priority"][0] == (
         "Maximální síla: Zařadit těžký silový trénink dolních končetin; "
-        "Obecně pomáhá postupné zvyšování zátěže.")
+        "obecně pomáhá postupné zvyšování zátěže.")
     text = sport_profile.parts_text(profile["parts"])
     for wrong in ("Navržený", "tenisty", "zamítnutého", "Plyometrie"):
         assert wrong not in text

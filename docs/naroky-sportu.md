@@ -87,12 +87,14 @@ V **krátké** zprávě pro klienta a trenéra ji zastupuje *To hlavní* (věta,
 stránka a kde je rezerva) a *Co s tím*: priority se schváleným směrem tréninku jsou na
 stránce zprávy v nabídce doporučení a předvybrané.
 
-- **Schopnost** dostane verdikt podle většiny svých ukazatelů: *silná
+- **Schopnost** dostane verdikt podle většiny svých ukazatelů (poměr mimo
+  cílové pásmo je rezerva vždy – silné svaly ho nevyváží): *silná
   stránka*, *na úrovni*, *rezerva*; *nelze posoudit* (chybí opora),
   *neměřeno*.
 - **Silné stránky** a **Kde je rezerva** – věta s hodnotou, postavením
   a s tím, proč na schopnosti ve sportu záleží; u rezerv i stranové rozdíly
-  nad tolerancí.
+  nad tolerancí (u ukazatele ten největší). Výsledky, které o verdiktu rozhodly,
+  má krátká zpráva mezi kartami, i když je test nemá jako klíčové.
 - **Priority na další období** – rezervy seřazené podle důležitosti ve
   sportu a podle toho, jak daleko jsou od úrovně; nejvýš tři. Směr tréninku
   u priority je **jen ze schválených poznatků** „co funguje v tréninku“.

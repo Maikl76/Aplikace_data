@@ -74,9 +74,14 @@ def compose(session, findings, citations, facts: dict | None = None) -> str:
     lines += changes(facts.get("klicove_metriky") or [], names_only=NAMES_ONLY in facts)
     lines += _profile(facts.get("profil_sportu"))
     if over := [a for a in facts.get("asymetrie") or [] if a["nad_prahem"]]:
+        # u ukazatele měřeného ve víc režimech a rychlostech stačí ten největší rozdíl
+        largest = list({a["metrika"]: a for a in reversed(over)}.values())[::-1]
+        dominant = {"L": "vlevo", "R": "vpravo"}.get(session.subject.dominant_side)
         names = "; ".join(
             f"{maly_zacatek(a['metrika'])}{', ' + a['upresneni'] if a['upresneni'] else ''} "
-            f"{_cz(a['rozdil_procent'])} % (vyšší {a['vyssi_hodnota']})" for a in over[:3])
+            f"{_cz(a['rozdil_procent'])} % (vyšší {a['vyssi_hodnota']}"
+            f"{', dominantní strana' if a['vyssi_hodnota'] == dominant else ''})"
+            for a in largest[:3])
         lines.append(f"Rozdíl mezi stranami nad {over[0]['prah_procent']} %: {names}.")
     lines += [goal_sentence(c) for c in (facts.get("cile") or [])[:2]]
     if not lines and NAMES_ONLY in facts:                # klíčové výsledky někdo vyřadil
@@ -131,7 +136,7 @@ def changes(metrics: list[dict], *, since: str = "proti minulému měření",
     best = [m for m in metrics if m not in same
             and str((m.get("osobni_maximum") or {}).get("stav", "")).startswith("nov")]
     if best:
-        record = all(m["osobni_maximum"]["stav"].startswith("nový") for m in best)
+        record = any(m["osobni_maximum"]["stav"].startswith("nový") for m in best)
         lines.append(f"{'Nový osobní rekord' if record else 'Nové osobní maximum'}: "
                      f"{_names(best)}.")
     told = {m["metrika"] for group in (*kinds.values(), best) for m in group}

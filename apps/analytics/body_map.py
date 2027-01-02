@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from django.db.models import Q
 
 from apps.catalog.models import BodyRegion, Direction
-from apps.measurements.models import Measurement, Side, canonical_side
+from apps.measurements.models import Measurement, Side, canonical_side, real_side
 
 from .charts import cz, qualifier_label
 from .queries import _primary_protocols, canonical_protocol
@@ -86,10 +86,7 @@ def place_keys(region: str, side: str, dominant: str = "") -> list[str]:
     """Místa na postavě („noha-L“) pro oblast a stranu měření."""
     if region not in SIDED:
         return [region]
-    side = canonical_side(side or "")
-    if side in (Side.DOMINANT, Side.NONDOMINANT) and dominant in ("L", "R"):
-        other = "R" if dominant == "L" else "L"
-        side = dominant if side == Side.DOMINANT else other
+    side = real_side(side or "", dominant)
     if side in ("L", "R"):
         return [f"{region}-{side}"]
     return [f"{region}-L", f"{region}-R"]
