@@ -55,8 +55,7 @@ def sport_list(request):
                                     "neviděl.")
             return redirect("sport_list")
         if name and org is None:
-            messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
-                                    "u uživatele vyberte organizaci.")
+            messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         elif name:
             code = slugify(name)[:32] or "zamereni"
             sport, created = Sport.objects.get_or_create(

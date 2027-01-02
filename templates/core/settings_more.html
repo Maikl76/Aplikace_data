@@ -11,7 +11,7 @@
     <ul class="pr-seznam mt-1">
       <li data-dalsi="zalohy"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'operations' %}">Zálohy a provoz</a><p class="text-sm text-2">{{ operations.text }}</p></div>{% if operations.problems %}<span class="badge badge-warn">něco nesedí</span>{% else %}<span class="badge badge-good">v pořádku</span>{% endif %}</li>
       <li data-dalsi="prenos"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'transfer_settings' %}">Přenos nastavení</a><p class="text-sm text-2">Testy, normy, články a genetika do jiné instalace. Klienti a měření ne.</p></div></li>
-      {% if user.is_staff %}<li data-dalsi="administrace"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="/admin/">Administrace</a><p class="text-sm text-2">Pro pokročilé: záznam o tom, kdo co otevřel a změnil, a technické tabulky.</p></div></li>{% endif %}
+      <li data-dalsi="historie"><div class="min-w-0 pr-radek-text"><a class="font-medium link" href="{% url 'history' %}">Historie</a><p class="text-sm text-2">Kdo co otevřel, změnil, vydal a smazal.</p></div></li>
     </ul>
   </section>
   <section class="card px-5 py-4">

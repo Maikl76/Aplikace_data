@@ -96,7 +96,7 @@ SECTION_PATHS = {
     "zpravy": ("/zpravy/", "/nastaveni/sablony-zprav/"),
     # Nastavení (jen správce): Kolegové, Pracoviště, Další nastavení a co je pod ním
     "nastaveni": ("/kolegove/", "/nastaveni/pracoviste/", "/nastaveni/dalsi/",
-                  "/nastaveni/provoz/", "/nastaveni/prenos/", "/pripominky/",
+                  "/nastaveni/provoz/", "/nastaveni/prenos/", "/nastaveni/historie/", "/pripominky/",
                   "/asistentka/dotazy/"),
 }
 

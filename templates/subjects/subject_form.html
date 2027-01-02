@@ -39,7 +39,7 @@
   </div>
 {% endif %}
 
-<form method="post" class="space-y-4 max-w-3xl" novalidate>
+<form method="post" enctype="multipart/form-data" class="space-y-4 max-w-3xl" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}<p class="text-sm" style="color: var(--bad)">{{ form.non_field_errors|join:" " }}</p>{% endif %}
 
@@ -127,11 +127,17 @@
   <section class="card p-5">
     <h2 class="card-title">Souhlasy</h2>
     <p class="text-sm text-muted mb-3">Zaškrtněte, k čemu klient (u nezletilého zákonný zástupce) dal souhlas.
-      {% if subject %}Odškrtnutí souhlas ode dneška odvolá.{% endif %}
-      Podepsaný dokument přikládá správce v administraci.</p>
+      {% if subject %}Odškrtnutí souhlas ode dneška odvolá.{% endif %}</p>
     <div class="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
       {% for choice in form.consents %}<label class="flex items-center gap-2">{{ choice.tag }}{{ choice.choice_label }}</label>{% endfor %}
     </div>
+    {% if form.consent_document %}
+      <label class="block mt-4">
+        <span class="text-sm font-medium">{{ form.consent_document.label }}</span> <span class="text-xs text-muted">– {{ form.consent_document.help_text }}</span>
+        {{ form.consent_document }}
+        {% for e in form.consent_document.errors %}<span class="text-xs block" style="color: var(--bad)">{{ e }}</span>{% empty %}{% if form.files.consent_document %}<span class="text-xs block" style="color: var(--warn)">Vyberte ho prosím znovu, prohlížeč si ho nepamatuje.</span>{% endif %}{% endfor %}
+      </label>
+    {% endif %}
     {% if dokumenty %}
       <p class="text-sm mt-3"><span class="text-muted">Podepsané dokumenty:</span>
         {% for c in dokumenty %}<a class="link" href="{% url 'consent_document' c.pk %}" target="_blank">{{ c.get_scope_display }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>

@@ -490,6 +490,10 @@ def session_detail(request, pk):
         # den založený omylem jde smazat, dokud je prázdný (bez hodnot, dotazníků a zpráv)
         "may_delete": (access.can(request.user, "measure") and not measured and not reports
                        and not removal.session_blockers(session)),
+        # a den s hodnotami zapsaný k jinému klientovi smaže správce
+        "erase": ({"contents": removal.contents(session),
+                   "reports": removal.released_reports(session)}
+                  if access.manage(request.user) and removal.session_blockers(session) else None),
     })
 
 
@@ -734,20 +738,32 @@ def _date_text(date) -> str:
 
 @login_required
 def session_delete(request, pk):
-    """Smazat testovací den založený omylem – jen prázdný (apps.measurements.removal)."""
+    """
+    Smazat testovací den založený omylem (apps.measurements.removal): prázdný kdokoli, kdo měří;
+    i s hodnotami jen správce, který opíše kód klienta.
+    """
+    from apps.core import access
+    from apps.reports.services import ReportError
+
     session = get_object_or_404(TestSession.objects.for_user(request.user)
                                 .select_related("subject"), pk=pk)
     if request.method != "POST":
         return redirect("session_detail", pk=pk)
     code, day, subject_pk = session.subject.code, session.date, session.subject_id
+    filled = "potvrzeni" in request.POST and access.manage(request.user)
+    if filled and request.POST["potvrzeni"].strip().upper() != code.upper():
+        messages.error(request, f"Pro potvrzení opište kód klienta ({code}).")
+        return redirect(reverse("session_detail", args=[pk]) + "#smazat-den")
     try:
         with transaction.atomic():
             entry = record(request, AuditLog.Action.DELETE, session, subject_code=code)
-            entry.detail = removal.delete_session(session)
+            entry.detail = (removal.erase_session(session, user=request.user) if filled
+                            else removal.delete_session(session))
             entry.save(update_fields=["detail"])
-    except ValueError as exc:
-        messages.error(request, f"{exc} Smazat jde jen prázdný testovací den; den, ve kterém "
-                                "už něco je, odstraní správce v administraci.")
+    except (ValueError, ReportError) as exc:
+        messages.error(request, str(exc) if filled else
+                       f"{exc} Smazat jde jen prázdný testovací den; den, ve kterém už něco je, "
+                       "smaže jen správce.")
         return redirect("session_detail", pk=pk)
     messages.success(request, f"Testovací den {_date_text(day)} klienta {code} byl smazán.")
     return redirect("subject_detail", pk=subject_pk)

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Historie – Nastavení – FTVS{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" with tab="dalsi" %}
+<a href="{% url 'settings_more' %}" class="text-sm link">← Další nastavení</a>
+<h1 class="text-2xl font-semibold mt-1">Historie</h1>
+<p class="text-sm text-muted mt-1 mb-4">Kdo co otevřel, změnil, vydal a smazal. Zapisuje se sama a smazat z ní nejde nic.</p>
+
+<form method="get" id="filtry" class="card p-4 mb-4">
+  {# Enter v poli odešle první tlačítko formuláře – bez tohohle by přepnul výběr na Změny #}
+  <button name="co" value="{{ kind }}" class="sr-only" tabindex="-1" aria-hidden="true">Hledat</button>
+  <div class="flex flex-wrap gap-1 text-sm" role="group" aria-label="Co ukázat">
+    {% for key, label, _ in kinds %}<button name="co" value="{{ key }}" class="btn btn-sm{% if key == kind %} btn-primary{% endif %}"{% if key == kind %} aria-current="true"{% endif %}>{{ label }}</button>{% endfor %}
+  </div>
+  <div class="flex flex-wrap items-end gap-3 mt-3">
+    <label class="block"><span class="text-xs text-2">Kdo</span>
+      <select name="kdo" class="input mt-1 text-sm">
+        <option value="">kdokoli</option>
+        {% for p in people %}<option value="{{ p.pk }}"{% if p == who %} selected{% endif %}>{{ p.get_full_name|default:p.username }}</option>{% endfor %}
+      </select></label>
+    <label class="block"><span class="text-xs text-2">Klient</span>
+      <input name="klient" value="{{ client }}" class="input mt-1 text-sm" placeholder="jméno nebo kód" autocomplete="off"></label>
+    <label class="block"><span class="text-xs text-2">Den</span>
+      <input type="date" name="den" value="{{ day }}" class="input mt-1 text-sm"></label>
+    <button name="co" value="{{ kind }}" class="btn btn-sm">{% icon "search" %}Hledat</button>
+    {% if filtered %}<a href="?co={{ kind }}" class="link text-sm" style="padding-bottom: .4rem">Zrušit výběr</a>{% endif %}
+  </div>
+</form>
+
+{% for day, rows in days %}
+  <section class="card px-5 py-4 mb-4">
+    <h2 class="card-title">{{ day }}</h2>
+    <ul class="hi-seznam mt-1">
+      {% for r in rows %}
+        <li data-zaznam>
+          <span class="hi-cas tabular-nums">{{ r.time }}</span>
+          <span class="hi-kdo">{{ r.who }}</span>
+          <span class="hi-druh"><span class="badge {{ r.chip.1 }}">{{ r.chip.0 }}</span></span>
+          <span class="hi-co"><strong class="font-medium">{{ r.title }}</strong>{% if r.client %} · {% if r.url %}<a class="link" href="{{ r.url }}">{{ r.client }}</a>{% else %}{{ r.client }}{% endif %}{% endif %}{% if r.count > 1 %} <span class="text-muted">{{ r.count }}×</span>{% endif %}{% if r.text %}<span class="hi-text">{{ r.text }}</span>{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% empty %}
+  <div class="card p-6 text-sm text-muted">{% if filtered %}Tomuhle výběru nic neodpovídá.{% else %}Zatím tu nic není.{% endif %}</div>
+{% endfor %}
+{% if older %}<a href="?{{ older }}" class="btn btn-sm">Starší</a>{% endif %}
+{% endblock %}

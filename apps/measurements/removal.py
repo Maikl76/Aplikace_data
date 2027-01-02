@@ -4,7 +4,8 @@ Odstranění testovacího dne nebo testu založeného omylem.
 Naměřená data se nemažou – neplatný pokus se jen označí a zůstává dohledatelný. Odstranit
 proto jde jen to, co je prázdné: testovací den bez jediné hodnoty, dotazníku, zprávy,
 posouzeného doporučení a nahraného souboru; test dne bez hodnot a bez RPE. Den, ve kterém
-už něco je, smí odstranit jen správce v administraci.
+už něco je (zapsaný k jinému klientovi), smaže jen správce a musí opsat kód klienta. Den
+s vydanou zprávou nesmaže nikdo, zpráva zůstává v archivu.
 """
 
 from django.db import transaction
@@ -48,6 +49,42 @@ def delete_session(session) -> dict:
     info = {"datum": session.date.isoformat(),
             "testy": [run.protocol.name for run in
                       session.protocol_runs.select_related("protocol").order_by("pk")]}
+    session.delete()
+    return info
+
+
+def released_reports(session) -> list[str]:
+    """Čísla zpráv, kvůli kterým den smazat nejde (vydané, nahrazené i stažené z oběhu)."""
+    return list(session.reports.exclude(status="draft").order_by("pk")
+                .values_list("report_number", flat=True))
+
+
+def contents(session) -> dict:
+    """Co smazáním dne i s hodnotami natrvalo zmizí (pro potvrzení a do historie)."""
+    counts = {
+        "hodnot": Measurement.objects.filter(trial__protocol_run__session=session).count(),
+        "dotazníků a RPE": session.responses.count(),
+        "rozepsaných zpráv": session.reports.count(),
+        "posouzených doporučení": session.recommendation_reviews.count()}
+    return {name: n for name, n in counts.items() if n}
+
+
+@transaction.atomic
+def erase_session(session, *, user) -> dict:
+    """Smaže testovací den i s tím, co v něm je. Vrací, co zmizelo (do auditu)."""
+    from apps.reports import services
+
+    if numbers := released_reports(session):
+        raise ValueError(f"K testovacímu dni je vydaná zpráva {', '.join(numbers)}, "
+                         "proto smazat nejde.")
+    info = {"datum": session.date.isoformat(),
+            "testy": [run.protocol.name for run in
+                      session.protocol_runs.select_related("protocol").order_by("pk")],
+            "smazano": ", ".join(f"{name}: {n}" for name, n in contents(session).items())}
+    for report in session.reports.all():
+        services.delete_draft(report, user=user)
+    # soubor z přístroje se nemaže, zůstává u importu
+    RawFile.objects.filter(protocol_run__session=session).update(protocol_run=None)
     session.delete()
     return info
 

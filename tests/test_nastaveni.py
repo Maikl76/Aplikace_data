@@ -71,15 +71,15 @@ def test_nastaveni_ma_tri_mista_a_jen_pro_spravce(org):
         menu = text.split("<nav", 1)[1].split("</nav>", 1)[0]
         assert ">Nastavení<" in menu and "Kolegové" not in menu and "Připomínky" not in menu
     # v Dalším nastavení je jen to, co nemá místo jinde: žádné dlaždice s položkami menu
-    for name in ("operations", "transfer_settings", "remarks", "assistant_questions"):
+    for name in ("operations", "transfer_settings", "history", "remarks", "assistant_questions"):
         assert f'href="{reverse(name)}"' in text, name
     more = text.split('class="dalsi-mrizka"', 1)[1].split("</main>", 1)[0]
     for name in ("products", "article_list", "import_profiles", "genetics_home", "booking_list"):
         assert f'href="{reverse(name)}"' not in more, name
-    assert 'href="/admin/"' in more                         # pro pokročilé, jen správce
+    assert "/admin/" not in more                            # technické rozhraní se nenabízí
 
     pages = ("colleagues", "colleague_new", "workplace_org", "settings_more", "operations",
-             "backup_copy", "transfer_settings", "remarks", "assistant_questions")
+             "backup_copy", "transfer_settings", "history", "remarks", "assistant_questions")
     for role in (Role.LAB, Role.METHODOLOGIST, Role.RESEARCHER):
         _, other = _user(org, role, role)
         for name in pages:

@@ -47,8 +47,9 @@ def items(user) -> list[Item]:
         return []
     org = user.organization
     if org is None:
-        return [Item("ucet", "Váš účet nemá pracoviště", "Přiřadí ho správce serveru "
-                     "v administraci.", "Administrace", "/admin/core/user/")]
+        # jen na serveru s víc pracovišti, jinak ho účet dostane při přihlášení sám
+        return [Item("ucet", "Váš účet nemá pracoviště", "Přiřadí ho správce serveru.",
+                     "Vybrat pracoviště", f"/admin/core/user/{user.pk}/change/")]
     return [*_operations(org), *_security(user, org), *_people(user, org), *_method(user),
             *_remarks(org)]
 

@@ -84,7 +84,7 @@
       {% for a in audit %}
         <tr><td class="tabular-nums whitespace-nowrap">{{ a.timestamp|date:"d.m.Y H:i" }}</td>
             <td>{% if a.user %}{{ a.user.get_full_name|default:a.user.get_username }} <span class="text-muted">({{ a.user.get_role_display }})</span>{% else %}—{% endif %}</td>
-            <td>{{ a.get_action_display|lower }} · {{ a.object_type }}</td></tr>
+            <td>{{ a.get_action_display|lower }} · {{ a.co }}</td></tr>
       {% empty %}<tr><td colspan="3" class="text-muted">Zatím nikdo.</td></tr>{% endfor %}
     </tbody>
   </table>

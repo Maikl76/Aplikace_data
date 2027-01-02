@@ -19,8 +19,8 @@ from django.core import signing
 from django.db import transaction
 from django.utils import timezone
 
-from . import access
-from .models import Role, User
+from . import access, entrance
+from .models import Role, User, default_organization
 from .roles import COLLEAGUE_ROLES, STAFF_ROLES, sync_groups
 
 LINK_SALT = "nastaveni-hesla"
@@ -42,6 +42,17 @@ def suggest_username(first_name: str, last_name: str) -> str:
     while User.objects.filter(username__iexact=name).exists():
         name, n = f"{base}{n}", n + 1
     return name
+
+
+def give_workplace(sender, user, **kwargs) -> None:
+    """
+    Po přihlášení: účet kolegy bez pracoviště (založený příkazem createsuperuser) dostane to
+    jediné, které tu je. Co smí, tím nezíská, to potvrzuje správce v Kolegové.
+    """
+    if (user.organization_id is None and user.role in COLLEAGUE_ROLES
+            and not entrance.is_outer() and (organization := default_organization())):
+        user.organization = organization
+        user.save(update_fields=["organization"])
 
 
 @transaction.atomic

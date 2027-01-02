@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from apps.analytics import overview, queries
 from apps.analytics.compare import has_season, season_phrase
+from apps.core import history
 from apps.core.audit import record
 from apps.core.models import AuditLog, Role
 from apps.measurements import questionnaires
@@ -233,9 +234,11 @@ def consents(request, pk):
     available = [c for c in accounts.coaches(subject.organization) if c.pk not in used]
     for c in available:
         c.label = accounts.coach_label(c)
-    audit = (AuditLog.objects.filter(subject_code=subject.code)
-             .exclude(user=request.user).select_related("user")
-             .order_by("-timestamp")[:40])
+    audit = list(AuditLog.objects.filter(subject_code=subject.code)
+                 .exclude(user=request.user).select_related("user")
+                 .order_by("-timestamp")[:40])
+    for entry in audit:
+        entry.co = history.noun(entry)
     from apps.genetics import clients as genetic_clients
     from apps.genetics import services as genetics
 

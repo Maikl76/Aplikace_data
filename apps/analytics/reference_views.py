@@ -164,7 +164,7 @@ def reference_settings(request):
     user = request.user
     org = user.organization
     if org is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     context = context_for(request)
     sport = context["sport"]

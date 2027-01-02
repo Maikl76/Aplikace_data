@@ -293,7 +293,7 @@
 </div>
 
 {% if may_delete and not read_only %}
-  {# den založený omylem: dokud je prázdný, jde smazat – naměřená data se nemažou nikdy #}
+  {# den založený omylem: dokud je prázdný, jde smazat #}
   <form method="post" action="{% url 'session_delete' session.pk %}" id="smazat-den"
         class="mt-6 text-sm text-muted flex flex-wrap items-center gap-2"
         onsubmit="return confirm('Smazat testovací den {{ session.date|date:'j. n. Y' }}? Je bez hodnot – smaže se i se založenými testy.')">
@@ -301,5 +301,22 @@
     <span>Testovací den založený omylem (jiný klient nebo datum)? Dokud v něm nic není, jde smazat.</span>
     <button type="submit" class="btn btn-sm" style="color: var(--bad)">{% icon "trash" %}Smazat testovací den</button>
   </form>
+{% elif erase and not read_only %}
+  {# den s hodnotami zapsaný k jinému klientovi: jen správce a s opsaným kódem #}
+  <details id="smazat-den" class="mt-6 text-sm text-muted">
+    <summary class="link cursor-pointer">Testovací den zapsaný omylem k jinému klientovi?</summary>
+    {% if erase.reports %}
+      <p class="mt-2">Smazat ho nejde, protože je k němu vydaná zpráva {{ erase.reports|join:", " }}. Zprávu můžete stáhnout z oběhu, v archivu ale zůstane i s dnem.</p>
+    {% else %}
+      <form method="post" action="{% url 'session_delete' session.pk %}" class="mt-2">
+        {% csrf_token %}
+        <p>Natrvalo zmizí všechno, co v něm je{% if erase.contents %} ({% for name, n in erase.contents.items %}{{ name }}: {{ n }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}. Vrátit to jde jen ze zálohy.</p>
+        <div class="flex flex-wrap items-center gap-2 mt-2">
+          <input name="potvrzeni" class="input" style="width: 11rem" placeholder="opište {{ session.subject.code }}" aria-label="Pro potvrzení opište kód klienta" autocomplete="off">
+          <button type="submit" class="btn btn-sm" style="color: var(--bad)">{% icon "trash" %}Smazat i s hodnotami</button>
+        </div>
+      </form>
+    {% endif %}
+  </details>
 {% endif %}
 {% endblock %}

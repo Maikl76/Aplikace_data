@@ -69,7 +69,7 @@ def chain_steps(data) -> list[dict]:
 def sport_chain(request):
     user = request.user
     if user.organization is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     context = context_for(request)
     sport = context["sport"] or (context["sports"][0] if context["sports"] else None)

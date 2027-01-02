@@ -168,7 +168,8 @@ Sdílený dotazník `genetika` (Katalog → Dotazníky) vzniká ze seedu podle o
 podkladů: osm oddílů (profil a cíle, trénink a výkon, pohybový aparát,
 regenerace, kofein, laktóza a výživa, hmotnost a metabolický kontext,
 dostupnost dalších informací). Není to validovaný formulář – laboratoř ho
-dokončí v administraci; seed existující otázky nepřepisuje.
+dokončí v *Metodika testování → Další nastavení → Dotazníky*; seed existující
+otázky nepřepisuje.
 
 - Osnova podle podkladů rozlišuje i subjektivní obtíže a doloženou diagnózu
   (*Byly obtíže vyšetřeny lékařem nebo fyzioterapeutem?*), načasování

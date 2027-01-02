@@ -395,8 +395,7 @@ Nejčastější příčiny:
 | *disk I/O error* při záloze, *Disk quota exceeded*, *marshal data too short* | účet má plnou kvótu – viz *Místo na disku* v části *Aktualizace po změnách* |
 | *has no attribute*, *No module named* při aktualizaci | knihovna zůstala po přerušené instalaci napůl; pusťte `bash deploy/pa-update.sh` znovu, opraví ji |
 | po aktualizaci chybí data | `bash deploy/pa-update.sh --obnovit` vrátí stav před poslední aktualizací |
-| aplikace je prázdná a přidání sportu či klienta skončí chybou | účet nemá vyplněnou organizaci; aktualizace ji doplní sama, jinak v administraci u uživatele vyberte organizaci |
-| *Administrace genetiky* (nebo jiná nová část administrace) hlásí „nenalezeno“ | skupiny oprávnění rolí jsou ze starší verze; aktualizace je srovná sama, jinak `python manage.py seed_roles` (superuživatele se netýká) |
+| aplikace je prázdná a přidání sportu či klienta skončí chybou | účet nemá pracoviště; doplní se samo při dalším přihlášení, odhlaste se a přihlaste znovu |
 
 ## Co tu nepoběží
 

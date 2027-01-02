@@ -61,7 +61,7 @@ aplikace poběží i v ostrém nasazení. Reálná data sem nepatří.
 | `zalozit.bat` | jednou na novém počítači: prostředí, knihovny, `.env`, databáze, ukázková data |
 | `spustit.bat` | pokaždé: stáhne novou verzi (`git pull`), upraví databázi, spustí aplikaci a ve vlastních oknech hlídač sledované složky a denní údržbu (záloha, úklid, připomínky, týdenní stav správci) |
 | `zalohovat.bat` | záloha navíc, mimo denní: databáze, nahrané soubory a `.env` s klíči do `Zalohy-FTVS` (nebo do složky zadané jako parametr) |
-| `ulozit-katalog.bat` | po změně katalogu v administraci: uloží ho do repozitáře a nahraje |
+| `ulozit-katalog.bat` | po změně nastavení: uloží ho do repozitáře a nahraje |
 | `nacist-katalog.bat` | na druhém počítači: načte uložený katalog |
 | `nacist-z-pythonanywhere.bat` | zkušební provoz: načte kopii celé aplikace stažené na PythonAnywhere (*Nastavení → Další nastavení → Přenos nastavení*); lokální stav nejdřív zazálohuje – viz [docs/vice-pocitacu.md](docs/vice-pocitacu.md) |
 | `vyzkouset-vchody.bat` | zkouška serveru se dvěma vchody na vlastním počítači: `localhost:8000` celá aplikace, `localhost:8001` vnější vchod jen pro nastavení (heslo a kód z telefonu); aplikace spuštěná přes `spustit.bat` musí být zavřená – viz [docs/server.md](docs/server.md) |
@@ -100,7 +100,7 @@ fiktivní klienty; pro testování na reálných tvarech dat stávající Excely
 nejdřív anonymizujte.
 
 **Metrika je záznam v databázi, ne konstanta v kódu.** Nový test se zakládá
-v administraci (`catalog`), ne editací slovníků a nasazením nové verze.
+v aplikaci (*Metodika testování*), ne editací slovníků a nasazením nové verze.
 
 **Kvalifikátory nepatří do názvu metriky.** Strana, režim, rychlost a segment
 jsou pole na `Measurement`. Díky tomu platí jedno pravidlo pro asymetrii
@@ -121,7 +121,7 @@ identita žije šifrovaně v odděleném trezoru s vlastním oprávněním.
 |---|---|
 | `apps/core` | organizace, uživatelé, role, audit, scoping |
 | `apps/subjects` | klienti, oddělená identita, souhlasy |
-| `apps/catalog` | protokoly, metriky, normy – hlavní obyvatel administrace |
+| `apps/catalog` | protokoly, metriky, normy |
 | `apps/measurements` | testovací dny, pokusy, měření, zdrojové soubory |
 | `apps/ingest` | adaptéry na formáty přístrojů, staging, validace |
 | `apps/analytics` | z-skóry, trendy, MDC/SWC, asymetrie |
@@ -175,25 +175,18 @@ Jedno omezení, které nejde obejít: **původní formát nerozlišoval stranu.*
 Historická data se proto importují bez strany a asymetrii z nich spočítat
 nelze. Nová měření už stranu nesou.
 
-## Administrace
+## Správa
 
-`http://localhost:8000/admin/` — správa všeho, co se nedělá v běžném provozu.
+Všechno se nastavuje v aplikaci: testy, normy a pravidla v *Metodice testování*, lidé,
+pracoviště, zálohy a historie (kdo co otevřel, změnil a smazal) v *Nastavení*
+([docs/nastaveni.md](docs/nastaveni.md)).
 
-Po prvním nasazení spusťte jednou:
+Technické rozhraní Djanga (`/admin/`) zůstává jen pro programátora. Aplikace do něj nikde
+neodkazuje a pustí jen správce (`is_staff`). Po prvním nasazení spusťte jednou:
 
 ```bash
 python manage.py seed_roles     # skupiny oprávnění pro role
 ```
-
-### Nový test
-
-1. **Katalog → Metriky** — založit metriky, které test produkuje (kód,
-   jednotka, žádoucí směr, MDC/SWC, obvyklé rozmezí).
-2. **Katalog → Protokoly** — založit protokol a dole v tabulce k němu
-   přidat metriky i s kvalifikátory: `sides` `["L","R"]`, `modes`
-   `["con","ecc"]`, `speeds` `[210, 300]`, `segments`.
-
-Zadávací obrazovka pro ten test vznikne sama — nic se neprogramuje.
 
 ### Lidé a přístup
 
@@ -217,12 +210,7 @@ popisuje [docs/nastaveni.md](docs/nastaveni.md), přístupy
 | **Klient / zákonný zástupce** | vlastní portál `/muj/`: své výsledky, zprávy pro klienta, dotazníky, souhlasy a sdílení s trenérem; účet vzniká z pozvánky (karta klienta, potvrzení objednávky) nebo odkazem na e‑mail uložený v laboratoři (viz [docs/portal.md](docs/portal.md)) |
 | **Trenér** | vlastní portál `/trener/`: jen klienti, kteří mu sdílení potvrdili, jménem; trendy, přehled skupiny, zprávy pro trenéra; o sdílení žádá kódem klienta |
 
-Do administrace se dostane jen uživatel s příznakem **„Stav týmu"**
-(`is_staff`).
-
-**Trenéři a klienti do administrace nepatří.** Administrace Djanga umí
-oprávnění na úrovni modelu, ne řádku — trenér by v ní viděl všechny týmy.
-Pracují v portálu (`/muj/`, `/trener/`), který hlídá, na čí data vidí
+Trenéři a klienti pracují v portálu (`/muj/`, `/trener/`), který hlídá, na čí data vidí
 (`apps/subjects/access.py`); účet trenéra zakládá správce na stránce
 Kolegové, účet klienta vzniká z pozvánky.
 
@@ -255,8 +243,8 @@ ProtocolMetric(metric=shoulder_ir_torque,
                sides=["L","R"], modes=["con","ecc"], speeds=[210,300])
 ```
 
-Z toho vznikne 8 řádků × počet pokusů. Nový protokol založený v administraci
-tedy dostane obrazovku sám, bez psaní formuláře.
+Z toho vznikne 8 řádků × počet pokusů. Nový test tedy dostane
+obrazovku sám, bez psaní formuláře.
 
 Obrazovka počítá s tabletem u přístroje: velká pole, číselná klávesnice
 (`inputmode="decimal"`), čárka i tečka jako oddělovač, tlačítko pro uložení

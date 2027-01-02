@@ -40,7 +40,7 @@ def _forget_stale(organization):
 def transfer_settings(request):
     org = request.user.organization
     if org is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     _forget_stale(org)
     if request.method == "POST":

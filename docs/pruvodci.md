@@ -25,8 +25,7 @@ Kdo se naučí jednu část, umí všechny.
   a krokem. Správce připomínky vyřizuje v *Nastavení → Další nastavení →
   Připomínky kolegů*; odpověď uvidí i autor na stránce, kde psal. Model
   `Remark` v `apps/core/models.py`.
-- **Administrace jen pro pokročilé.** Co se dělá běžně, má být v aplikaci;
-  u kroku, který ještě vede do administrace, to tlačítko říká.
+- **Nic nevede do administrace Djanga.** Co má kdo dělat, má být v aplikaci.
 
 ## Kde kroky jsou
 

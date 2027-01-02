@@ -7,6 +7,8 @@ otisky jména (a jména s datem narození), aby ho pozdější export z VALD
 nebo jiného přístroje poznal a nezaložil podruhé.
 """
 
+from functools import partial
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -72,8 +74,8 @@ def _learn_name(subject, first_name, last_name, birth_date):
         SubjectExternalId.objects.get_or_create(subject=subject, system=system, value=value)
 
 
-def _consents(subject, wanted: set[str]):
-    today = timezone.localdate()
+def _consents(subject, data):
+    wanted, today = set(data.get("consents", [])), timezone.localdate()
     valid = [c for c in subject.consents.all() if c.is_valid]
     for scope in FORM_CONSENTS:
         granted = [c for c in valid if c.scope == scope]
@@ -81,9 +83,28 @@ def _consents(subject, wanted: set[str]):
             Consent.objects.create(subject=subject, scope=scope, granted_on=today,
                                    note="zadáno v aplikaci")
         elif scope not in wanted:
-            for consent in granted:         # může jich být víc (objednávka, administrace)
+            for consent in granted:         # může jich být víc (i z objednávky)
                 consent.revoked_on = today
                 consent.save(update_fields=["revoked_on", "updated_at"])
+    if data.get("consent_document"):
+        _attach_document(subject, data["consent_document"])
+
+
+def _attach_document(subject, upload):
+    """
+    Jeden podepsaný papír platí pro všechny zaškrtnuté souhlasy. Přiloží se k těm, které dokument
+    ještě nemají; když ho mají všechny, nový ho nahradí (oprava špatného skenu).
+    """
+    valid = [c for c in subject.consents.filter(scope__in=FORM_CONSENTS) if c.is_valid]
+    first, *others = [c for c in valid if not c.document] or valid
+    old = {c.document.name for c in (first, *others) if c.document}
+    first.document.save(f"{subject.code}-{upload.name}", upload)
+    for consent in others:
+        consent.document = first.document.name
+        consent.save(update_fields=["document", "updated_at"])
+    for name in old:
+        if not Consent.objects.filter(document=name).exists():
+            transaction.on_commit(partial(first.document.storage.delete, name))
 
 
 def _apply_profile(subject, organization, data):
@@ -116,7 +137,7 @@ def _apply(subject, identity, organization, data):
     identity.save()
     _learn_name(subject, data["first_name"].strip(), data["last_name"].strip(),
                 data["birth_date"])
-    _consents(subject, set(data.get("consents", [])))
+    _consents(subject, data)
 
 
 def choices_for(user, subject=None) -> dict:
@@ -188,7 +209,7 @@ def update_subject(subject, data) -> Subject:
 def update_profile(subject, data) -> Subject:
     """Úprava účtem bez oprávnění ke jménům: identita (jméno, narození, kontakty) zůstane."""
     _apply_profile(subject, subject.organization, data)
-    _consents(subject, set(data.get("consents", [])))
+    _consents(subject, data)
     return subject
 
 

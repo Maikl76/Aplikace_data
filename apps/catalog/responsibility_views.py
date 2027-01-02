@@ -17,7 +17,7 @@ from . import responsibility
 def responsibilities(request):
     user = request.user
     if user.organization is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     data = responsibility.overview(user, outer=entrance.is_outer())
     mine = request.GET.get("moje") == "1"

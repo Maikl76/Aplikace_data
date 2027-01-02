@@ -73,7 +73,7 @@ ALLOWED_PATHS = (
 LAB_ONLY_PATHS = (
     r"^/nastaveni/provoz/",              # provoz, zálohy, klíče
     r"^/nastaveni/prenos/",              # balíčky nastavení a kopie aplikace
-    r"^/nastaveni/(pracoviste|dalsi)/",  # pracoviště, týmy a další nastavení
+    r"^/nastaveni/(pracoviste|dalsi|historie)/",   # pracoviště, týmy, kdo co dělal
     r"^/nastaveni/mdc/\d+/z-dat/",       # odhad MDC z vlastních měření
     r"^/nastaveni/pravidla/(\d+/)?zkouska/",   # zkouška pravidla na skutečných testovacích dnech
     r"^/nastaveni/reference/",           # interní reference se počítají z vlastních měření

@@ -158,7 +158,7 @@ def warn_names(request, result: dict) -> None:
         messages.warning(request, (
             f"Jména nových klientů ({result['jmena_neulozena']}) se neuložila – chybí "
             f"šifrovací klíč. Spusťte aplikaci přes spustit.bat, klíč se doplní sám; "
-            f"jména pak doplníte v administraci (Identity klientů)."))
+            f"jména pak doplníte na kartě klienta (Upravit údaje)."))
 
 
 def upload_target(request) -> dict:

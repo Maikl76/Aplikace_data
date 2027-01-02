@@ -240,7 +240,7 @@ def insight_list(request):
 
     user = request.user
     if user.organization is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     sports = _sports(user)
     filters = _filters(request, sports)

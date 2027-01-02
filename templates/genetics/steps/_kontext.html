@@ -20,7 +20,7 @@
       </div>
       {% if s.kind == "measurement" %}
         {% if s.cond_nested %}
-          <p class="text-xs text-muted">Podmínka má vnořené skupiny – tady se nemění; zapište ji jako samostatné pravidlo, nebo ji zjednodušte v administraci.</p>
+          <p class="text-xs text-muted">Podmínka má vnořené skupiny, tady se nemění. Zaškrtněte smazat a zapište ji jako samostatné pravidlo.</p>
         {% else %}
           {% with sid=s.pk|stringformat:"s" %}{% include "genetics/steps/_podminka.html" with prefix="sc_c_"|add:sid row=s.cond %}{% endwith %}
         {% endif %}

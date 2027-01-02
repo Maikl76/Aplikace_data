@@ -100,8 +100,9 @@ přidaný omylem (nebo který se nakonec neměřil) se ze dne odebere na své
 stránce tlačítkem **Odebrat test z dne**, dokud nemá hodnotu, RPE ani nahraný
 soubor. Obojí smí účet, který zadává měření, a zapíše se do auditu. Naměřená
 data se nemažou: chybný pokus se označí jako neplatný, chybná hodnota se
-opraví (s důvodem, má-li den zprávu). Den, ve kterém už něco je, smí
-odstranit jen správce v administraci.
+opraví (s důvodem, má-li den zprávu). Den, ve kterém už něco je
+(třeba zapsaný k jinému klientovi), smaže jen správce dole na jeho stránce a musí
+opsat kód klienta. Den s vydanou zprávou nesmaže nikdo.
 
 ## Týmové testování
 

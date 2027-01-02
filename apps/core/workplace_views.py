@@ -4,6 +4,8 @@ disku, klíče a model. Kolegové mají vlastní soubor (colleague_views.py), p�
 (remark_views.py). Metodika, genetika, zprávy a import mají své další nastavení u sebe.
 """
 
+from datetime import date, datetime, time, timedelta
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -12,7 +14,7 @@ from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from . import access, backup, backup_copy, entrance, maintenance, modules
+from . import access, backup, backup_copy, entrance, history, maintenance, modules
 from .audit import record
 from .models import AuditLog, Remark, Role, TwoFactor, User
 from .roles import COLLEAGUE_ROLES
@@ -31,8 +33,7 @@ def workplace(request):
 def _organization(request):
     """Pracoviště správce; bez něj není co nastavovat (vrací None a řekne proč)."""
     if request.user.organization is None:
-        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru "
-                                "v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
     return request.user.organization
 
 
@@ -218,6 +219,49 @@ def _outside(org) -> dict | None:
             "inside": settings.TWO_FACTOR_INSIDE,
             "with_code": TwoFactor.objects.filter(user__in=accounts,
                                                   confirmed_at__isnull=False).count()}
+
+
+# --- Historie -----------------------------------------------------------------------------
+
+@login_required
+@access.require("manage")
+def history_page(request):
+    """Kdo co otevřel, změnil, vydal a smazal (apps/core/history.py). Jen ke čtení."""
+    from apps.subjects import search
+
+    get = request.GET
+    kind, _, actions = next((k for k in history.KINDS if k[0] == get.get("co")), history.KINDS[0])
+    entries = history.visible(request.user)
+    people = User.objects.filter(pk__in=entries.order_by().values("user")).order_by(
+        "last_name", "username")
+    who = next((p for p in people if str(p.pk) == get.get("kdo")), None)
+    entries = entries.filter(action__in=actions)
+    if who is not None:
+        entries = entries.filter(user=who)
+    if client := get.get("klient", "").strip():
+        found = {s.code for s in search.search(request.user, client, limit=None)}
+        entries = entries.filter(subject_code__in=found | {client.upper()})
+    try:                        # rozmezím, ne timestamp__date: to by prošlo celou tabulku
+        day = date.fromisoformat(get.get("den", ""))
+        start, end = (timezone.make_aware(datetime.combine(d, time.min))
+                      for d in (day, day + timedelta(days=1)))
+    except (ValueError, OverflowError):
+        day = None
+    else:
+        entries = entries.filter(timestamp__gte=start, timestamp__lt=end)
+    if (before := get.get("pred", "")).isdigit() and len(before) < 19:      # víc databáze nebere
+        entries = entries.filter(pk__lt=before)
+    page = list(entries[:history.PAGE + 1])
+    older = ""
+    if len(page) > history.PAGE:
+        params = get.copy()
+        params["pred"] = page[history.PAGE - 1].pk
+        older = params.urlencode()
+    return render(request, "core/history.html", {
+        "days": history.days(history.lines(page[:history.PAGE], request.user)), "older": older,
+        "kinds": history.KINDS, "kind": kind, "people": people, "who": who,
+        "client": client, "day": day.isoformat() if day else "",
+        "filtered": bool(client or day or who)})
 
 
 # --- Zálohy a provoz ----------------------------------------------------------------------

@@ -73,7 +73,7 @@ def test_ucet_bez_pracoviste_pri_vice_pracovistich_dostane_vysvetleni(db):
     client = Client()
     client.force_login(user)
     response = client.post("/sporty/", {"name": "Florbal"}, follow=True)
-    assert response.status_code == 200 and "nemá přiřazené pracoviště" in response.content.decode()
+    assert response.status_code == 200 and "Účet nemá pracoviště" in response.content.decode()
     assert not Sport.objects.exists()
 
 

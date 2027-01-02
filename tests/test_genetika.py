@@ -654,7 +654,7 @@ def test_skupiny_roli_dosahnou_na_genetiku(org):
     assert admin_client.get("/admin/genetics/").status_code == 200
     assert admin_client.get("/admin/genetics/genecard/").status_code == 200
     page = admin_client.get("/genetika/dalsi/").content.decode()
-    assert "administrace genetiky" in page  # jen jako „pro pokročilé“
+    assert "/admin/" not in page            # aplikace do technického rozhraní neposílá
     researcher, r_client = _user(org, Role.RESEARCHER, "vyzkum-staff")
     researcher.is_staff = True
     researcher.save()

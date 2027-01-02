@@ -31,6 +31,7 @@ urlpatterns = [
          name="colleague_access"),                                              # starý odkaz
     path("nastaveni/pracoviste/", workplace_views.organization_settings, name="workplace_org"),
     path("nastaveni/dalsi/", workplace_views.settings_more, name="settings_more"),
+    path("nastaveni/historie/", workplace_views.history_page, name="history"),
     path("nastaveni/provoz/", workplace_views.operations, name="operations"),
     path("nastaveni/provoz/kopie/", workplace_views.backup_copy_place, name="backup_copy"),
     path("nastaveni/prenos/", transfer_views.transfer_settings, name="transfer_settings"),

@@ -6,9 +6,12 @@ class CoreConfig(AppConfig):
     verbose_name = "Jádro"
 
     def ready(self):
+        from django.contrib.auth.signals import user_logged_in
         from django.db.backends.signals import connection_created
 
-        from . import entrance, sqlite
+        from . import colleagues, entrance, sqlite
+
+        user_logged_in.connect(colleagues.give_workplace, dispatch_uid="ftvs_pracoviste_uctu")
 
         # Režim deníku SQLite podle místa databáze (WAL jen na místním disku).
         connection_created.connect(sqlite.on_connection_created,

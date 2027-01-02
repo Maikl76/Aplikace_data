@@ -10,7 +10,7 @@ Tři místa:
 |---|---|
 | **Kolegové** | kdo s aplikací pracuje, které klienty vidí a co smí |
 | **Pracoviště** | název do hlavičky zpráv, týmy, co aplikace dělá a ukazuje ([moduly.md](moduly.md)) |
-| **Další nastavení** | zálohy a provoz, přenos nastavení, připomínky kolegů, dotazy asistentce, šifrovací klíče a jazykový model, přihlášení z internetu, administrace |
+| **Další nastavení** | zálohy a provoz, přenos nastavení, historie, připomínky kolegů, dotazy asistentce, šifrovací klíče a jazykový model, přihlášení z internetu |
 
 ## Nový kolega: tři otázky na jedné stránce
 
@@ -66,6 +66,17 @@ Kolega ji napíše v *Připomínce* vlevo dole (nebo u postupu na stránce). Spr
 nastavení → Připomínky kolegů* a počet nových je u Nastavení v menu. Odpověď vidí **i autor**: na téže
 stránce, kde psal; na novou odpověď ho upozorní číslo u Připomínky.
 
+## Historie
+
+*Další nastavení → Historie*: kdo co otevřel, změnil, vydal, stáhl a smazal, po dnech a česky.
+U opraveného čísla je i z kolika na kolik a proč, u účtu co kolega nově smí. Nahoře se vybere, co
+ukázat (na začátku jen změny), a případně kolega, klient nebo den. Stejné záznamy hned po sobě jsou
+jeden řádek s počtem. Nic se z ní nemaže.
+
+Záznam (`AuditLog`) vede aplikace sama; `apps/core/history.py` ho jen překládá. Kdo přidá do
+`record(…)` novou podrobnost, dá jí tamtéž české jméno, jinak neprojde `tests/test_historie.py`.
+Technické rozhraní Djanga (`/admin/`) aplikace nikde nenabízí.
+
 ## Pro programátora
 
 - `apps/core/colleague_form.py` – `Answers`: z formuláře, z uloženého účtu, věty do ukázky, kontrola
@@ -74,4 +85,5 @@ stránce, kde psal; na novou odpověď ho upozorní číslo u Připomínky.
 - `apps/core/workplace_views.py` – Pracoviště, Další nastavení, Zálohy a provoz, kopie zálohy.
 - `apps/core/attention.py` – Čeká na správce; problémy provozu z `maintenance.status(...)["problems"]`.
 - `apps/core/remark_views.py` – připomínky; `Remark.seen_at` = autor si odpověď přečetl.
-- Testy: `tests/test_nastaveni_kolegove.py`, `tests/test_nastaveni_spravce.py`, `tests/test_kopie_zalohy.py`.
+- Testy: `tests/test_nastaveni_kolegove.py`, `tests/test_nastaveni_spravce.py`, `tests/test_kopie_zalohy.py`,
+  `tests/test_historie.py`.

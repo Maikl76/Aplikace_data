@@ -58,7 +58,7 @@ class Command(BaseCommand):
             problems += 1
             self.stdout.write(self.style.ERROR(
                 f"Účty bez pracoviště – v aplikaci neuvidí nic: {', '.join(missing)}. "
-                f"V administraci u nich vyberte organizaci."))
+                f"Doplní se samo, když se znovu přihlásí."))
         self.stdout.write(f"Obsah: klienti {Subject.objects.count()}, sporty "
                           f"{Sport.objects.count()}, zprávy {Report.objects.count()}, účty "
                           f"{User.objects.filter(is_active=True).count()}.")

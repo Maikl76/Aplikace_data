@@ -332,11 +332,11 @@ def subject_new(request):
         return redirect("subject_list")
     organization = request.user.organization or booking.organization()
     if organization is None:
-        messages.error(request, "Účet nemá přiřazené pracoviště – v administraci "
-                                "u uživatele vyberte organizaci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("subject_list")
     may_add_sport = access.may_add_sport(request.user)
-    form = SubjectForm(request.POST or None, **services.choices_for(request.user),
+    form = SubjectForm(request.POST or None, request.FILES or None,
+                       **services.choices_for(request.user),
                        initial=services.preset_for(request.user), new_sport=may_add_sport,
                        visible=partial(access.would_see, request.user))
     if request.method == "POST":
@@ -388,7 +388,7 @@ def subject_edit(request, pk):
     options = {**services.choices_for(request.user, subject), "identity": identity,
                "unnamed": unnamed, "new_sport": access.may_add_sport(request.user)}
     if request.method == "POST":
-        form = SubjectForm(request.POST, **options,
+        form = SubjectForm(request.POST, request.FILES, **options,
                            visible=partial(access.would_see, request.user))
         if not identity or (unnamed and form.is_valid() and not form.cleaned_data["last_name"]):
             if form.is_valid():

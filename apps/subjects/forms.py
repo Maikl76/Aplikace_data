@@ -9,6 +9,10 @@ from apps.catalog.models import TestKind
 from .models import Consent, Sex, Sport, Subject, Team
 from .services import FORM_CONSENTS
 
+# podepsaný souhlas: druh souboru podle obsahu, ne podle přípony (otevírá se v prohlížeči)
+SCANS = ((b"%PDF-", ".pdf"), (b"\xff\xd8\xff", ".jpg"), (b"\x89PNG\r\n\x1a\n", ".png"))
+MAX_SCAN_MB = 20
+
 
 class _FocusIterator(ModelChoiceIterator):
     """Sporty a jiná zaměření ve dvou skupinách – skupiny jen, když nějaké jiné zaměření je."""
@@ -73,11 +77,16 @@ class SubjectForm(forms.Form):
         label="Souhlasy", required=False, widget=forms.CheckboxSelectMultiple,
         choices=[(s.value, s.label) for s in FORM_CONSENTS],
         initial=[Consent.Scope.TESTING, Consent.Scope.LONGITUDINAL])
+    consent_document = forms.FileField(
+        label="Podepsaný souhlas", required=False,
+        widget=forms.FileInput(attrs={"accept": "application/pdf,image/jpeg,image/png"}),
+        help_text="PDF nebo fotka, přiloží se k zaškrtnutým souhlasům")
     confirm_duplicate = forms.BooleanField(required=False)
 
-    # Šifrovaná identita: vidí a upravuje ji jen účet s oprávněním „Jména klientů“.
+    # Šifrovaná identita: vidí a upravuje ji jen účet s oprávněním „Jména klientů“. Podepsaný
+    # souhlas k ní patří, je na něm jméno a podpis.
     IDENTITY_FIELDS = ("first_name", "last_name", "birth_date", "email", "phone",
-                       "confirm_duplicate")
+                       "consent_document", "confirm_duplicate")
 
     def __init__(self, *args, sports=None, teams=None, products=None, identity=True,
                  visible=None, unnamed=False, new_sport=True, **kwargs):
@@ -118,6 +127,8 @@ class SubjectForm(forms.Form):
                 if name not in named and name not in self.errors:
                     self.add_error(name, "Doplňte, nebo nechte jméno, příjmení, datum narození "
                                          "i kontakt prázdné.")
+        if data.get("consent_document") and not data.get("consents"):
+            self.add_error("consent_document", "Zaškrtněte, k čemu podepsaný souhlas je.")
         team = data.get("team")
         if team is not None and data.get("sport") is None and not data.get("new_sport"):
             data["sport"] = team.sport               # tým patří ke sportu, nemusí se psát dvakrát
@@ -130,6 +141,21 @@ class SubjectForm(forms.Form):
             self.add_error(None, "Takového klienta byste pak neviděli. Vyberte mu sport, produkt "
                                  "nebo tým, který máte ve svém přístupu.")
         return data
+
+    def clean_consent_document(self):
+        upload = self.cleaned_data["consent_document"]
+        if upload is None:
+            return None
+        if upload.size > MAX_SCAN_MB * 1024 * 1024:
+            raise forms.ValidationError(f"Soubor je větší než {MAX_SCAN_MB} MB.")
+        head = upload.read(8)
+        upload.seek(0)
+        kind = next((ext for magic, ext in SCANS if head.startswith(magic)), None)
+        if kind is None:
+            raise forms.ValidationError("Podepsaný souhlas nahrajte jako PDF nebo fotku "
+                                        "(JPG, PNG).")
+        upload.name = f"souhlas{kind}"          # v původním názvu bývá jméno klienta
+        return upload
 
     def clean_birth_date(self):
         value = self.cleaned_data["birth_date"]

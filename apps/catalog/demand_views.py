@@ -129,7 +129,7 @@ def _post(request, sport):
 def sport_demands(request):
     user = request.user
     if user.organization is None:
-        messages.error(request, "Účet nemá pracoviště – přiřadí ho superuživatel v administraci.")
+        messages.error(request, "Účet nemá pracoviště, přiřadí ho správce serveru.")
         return redirect("workplace")
     context = context_for(request)
     sport = context["sport"]

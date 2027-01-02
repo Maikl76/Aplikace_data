@@ -82,6 +82,7 @@ TARGETS = (
     Target("provoz", "Zálohy a provoz", "operations", "manage"),
     Target("kopie_zalohy", "Kopie zálohy na jiném místě", "operations", "manage", "[data-kopie]"),
     Target("prenos", "Přenos nastavení mezi instalacemi", "transfer_settings", "manage"),
+    Target("historie", "Historie – kdo co otevřel a změnil", "history", "manage"),
     Target("objednavky", "Objednávky", "booking_list", "bookings"),
     Target("ucet", "Můj účet – heslo a kód z telefonu", "my_account"),
     Target("o_aplikaci", "O aplikaci – nápověda", "about"),
